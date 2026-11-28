@@ -2,7 +2,7 @@
   <!--
     SKYNET.Hook: makes the ORIGINAL Valve steam_api64.dll that Dota loads behave like our emulator, by memory patching.
     Library = the EasyHook entry assembly (HookEntryPoint) injected into dota2.exe by skynet-hook.exe.
-    Stage 1a: extracted unchanged from DeveloperTools\SkynetOriginalHookSpike (which stays as the reference).
+    Stage 1a: extracted from DeveloperTools\SkynetOriginalHookSpike (which stays as the reference). Stage 1b: embedded specs, ini config, role, Dota path.
   -->
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
@@ -24,12 +24,12 @@
 
   <ItemGroup>
     <!-- Tracer code reused unchanged by link (same as the spike). -->
-    <Compile Include="..\DeveloperTools\SkynetGc\DotaLocator.cs" Link="reused\DotaLocator.cs" />
     <Compile Include="..\DeveloperTools\SkynetIfaceHook\Spec.cs" Link="reused\Spec.cs" />
     <Compile Include="..\DeveloperTools\SkynetIfaceHook\Types.cs" Link="reused\Types.cs" />
     <Compile Include="..\DeveloperTools\SkynetIfaceHook\Interposers.cs" Link="reused\Interposers.cs" />
     <Compile Include="..\steam_api\Managers\SdrCertPatcher.cs" Link="reused\SdrCertPatcher.cs" />
-    <!-- Loose spec folder; flows to skynet-hook.exe and SkynetHookCheck outputs through the project reference. -->
-    <None Include="..\DeveloperTools\InterfaceLayoutCheck\header-spec\*.txt" Link="meta\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The 247 header-spec files are embedded (resource "specs/<name>.txt", read by SpecStore); an optional meta\ folder beside the exe
+         or the SKYNET_HOOK_SPECS env var overrides them, so no loose copy is shipped. -->
+    <EmbeddedResource Include="..\DeveloperTools\InterfaceLayoutCheck\header-spec\*.txt" LogicalName="specs/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

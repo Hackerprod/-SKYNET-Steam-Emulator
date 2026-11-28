@@ -1,8 +1,6 @@
 using System.Diagnostics;
 using System.Text;
-using System.Text.RegularExpressions;
 using EasyHook;
-using SKYNET.Gc;
 using SKYNET.Iface;
 
 using SKYNET.Hook;
@@ -12,7 +10,7 @@ namespace SKYNET.Hook.Launcher;
 /// <summary>
 /// skynet-hook.exe
 ///   run     [--out DIR] [--dota DIR] [--ini PATH] [--server URL] [--account N] [--persona S] [--instance S]
-///           [--stage 1..4] [--seconds N] [--stage1-secs N] [--args "..."] [--kill] [--allow-running]
+///           [--stage 1..4] [--seconds N] [--stage1-secs N] [--args "..."] [--role client|dedicated] [--log-suffix S] [--kill] [--allow-running]
 ///           Starts dota2.exe with NO emulator DLL (the original steam_api64.dll loads) and injects SKYNET.Hook.dll.
 ///   selftest                                                    builds every spec'd interface object offline
 /// </summary>
@@ -32,21 +30,27 @@ internal static class Program
         return 2;
     }
 
-    private static string SpecDir => Path.Combine(AppContext.BaseDirectory, "meta");
+    /// <summary>Optional spec override folder: meta\ beside the exe when it exists (specs are embedded in SKYNET.Hook.dll otherwise).</summary>
+    private static string SpecDir { get { var d = Path.Combine(AppContext.BaseDirectory, "meta"); return Directory.Exists(d) ? d : ""; } }
 
     private static int Run(string[] a)
     {
-        var win64 = Opt(a, "--dota") ?? DotaLocator.Win64Dir();
-        if (win64 == null) { Console.Error.WriteLine("dota2.exe not found; pass --dota <...\\game\\bin\\win64>"); return 2; }
+        var win64 = Opt(a, "--dota"); var dotaFrom = "--dota";
+        if (win64 == null) win64 = DotaPath.Win64Dir(out dotaFrom);
+        if (win64 == null) { Console.Error.WriteLine("dota2.exe not found (launcher library, Steam registry/libraries); pass --dota <...\\game\\bin\\win64>"); return 2; }
         if (!a.Contains("--allow-running") && Process.GetProcessesByName("dota2").Length > 0)
         { Console.Error.WriteLine("dota2.exe is already running; refusing to start a second one (pass --allow-running to override)."); return 3; }
 
-        var ini = Opt(a, "--ini") ?? Path.Combine(win64, "SKYNET", "steam_api.ini");
-        string IniVal(string k) { try { foreach (var l in File.ReadAllLines(ini)) { var m = Regex.Match(l, @"^\s*" + k + @"\s*=\s*(.*?)\s*$"); if (m.Success) return m.Groups[1].Value; } } catch { } return ""; }
-        var server = Opt(a, "--server") ?? (IniVal("ServerUrl") is { Length: > 0 } su ? su : "http://10.0.0.1:27080/");
-        var account = uint.TryParse(Opt(a, "--account") ?? IniVal("FallbackAccountId"), out var ac) ? ac : 0u;
-        var persona = Opt(a, "--persona") ?? IniVal("FallbackPersonaName");
-        var instance = Opt(a, "--instance") ?? "spike" + Guid.NewGuid().ToString("N").Substring(0, 24);
+        var gameArgs = ("-console -novid -condebug " + (Opt(a, "--args") ?? "")).Trim();
+        var ini = Opt(a, "--ini") ?? HookConfig.DefaultIniPath(win64);
+        // Explicit overrides only; the payload reads the ini itself (same HookConfig.Resolve, so the log shows exactly what it used).
+        var server = Opt(a, "--server") ?? "";
+        var account = Opt(a, "--account") ?? "";
+        var persona = Opt(a, "--persona") ?? "";
+        var instance = Opt(a, "--instance") ?? "";
+        var role = HookConfig.ResolveRole(Opt(a, "--role") ?? "", gameArgs);          // env SKYNET_PROCESS_ROLE first, then -dedicated; passed explicitly, not left to env inheritance
+        var logSuffix = HookConfig.SanitiseSuffix(Opt(a, "--log-suffix") ?? Environment.GetEnvironmentVariable("SKYNET_LOG_SUFFIX") ?? "");
+        var cfg = HookConfig.Resolve(ini, server, account, persona, instance, role, logSuffix, gameArgs);
         var stage = int.TryParse(Opt(a, "--stage"), out var st) ? st : 4;
         var seconds = int.TryParse(Opt(a, "--seconds"), out var sc) ? sc : 150;
         var s1 = int.TryParse(Opt(a, "--stage1-secs"), out var s1s) ? s1s : 60;
@@ -56,13 +60,14 @@ internal static class Program
 
         var exe = Path.Combine(win64, "dota2.exe");
         var hook = typeof(HookEntryPoint).Assembly.Location;
-        Environment.SetEnvironmentVariable("SteamAppId", "570");
-        Environment.SetEnvironmentVariable("SteamGameId", "570");
+        Environment.SetEnvironmentVariable("SteamAppId", cfg.ReportedAppId.ToString());
+        Environment.SetEnvironmentVariable("SteamGameId", cfg.ReportedAppId.ToString());
         Directory.SetCurrentDirectory(win64);
-        var gameArgs = ("-console -novid -condebug " + (Opt(a, "--args") ?? "")).Trim();
         Console.WriteLine("starting " + exe + " " + gameArgs + " (original steam_api64.dll, no emulator DLL), out=" + outDir);
-        RemoteHooking.CreateAndInject(exe, gameArgs, 0, InjectionOptions.Default, hook, hook, out var pid, outDir, SpecDir, server, account, persona, instance, stage, s1, 1);
-        Console.WriteLine("{\"pid\":" + pid + ",\"dir\":" + Json.Str(outDir) + ",\"server\":" + Json.Str(server) + ",\"account\":" + account + ",\"stage\":" + stage + "}");
+        Console.WriteLine("dota folder: " + win64 + " (" + dotaFrom + ")");
+        Console.WriteLine("config: " + cfg);
+        RemoteHooking.CreateAndInject(exe, gameArgs, 0, InjectionOptions.Default, hook, hook, out var pid, outDir, SpecDir, ini, server, account, persona, instance, stage, s1, 1, role, logSuffix);
+        Console.WriteLine("{\"pid\":" + pid + ",\"dir\":" + Json.Str(outDir) + ",\"server\":" + Json.Str(cfg.ServerUrl) + ",\"account\":" + cfg.AccountId + ",\"stage\":" + stage + ",\"role\":" + Json.Str(cfg.Role) + "}");
 
         var sw = Stopwatch.StartNew();
         Process? p = null; try { p = Process.GetProcessById(pid); } catch { }
@@ -89,9 +94,8 @@ internal static class Program
         Factory.SpecDir = SpecDir; Factory.Stage = 1;
         Log.Open(Path.Combine(Path.GetTempPath(), "skynet-orig-selftest"));
         var bad = 0; var n = 0; var slots = 0;
-        foreach (var f in Directory.GetFiles(SpecDir, "*.txt"))
+        foreach (var name in SpecStore.Names())
         {
-            var name = Path.GetFileNameWithoutExtension(f);
             var p = Factory.Get(name, false); n++;
             var o = Factory.ByPtr(p);
             if (o == null) { bad++; Console.WriteLine("no object for " + name); continue; }

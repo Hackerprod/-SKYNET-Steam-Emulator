@@ -8,37 +8,45 @@ namespace SKYNET.Hook;
 
 /// <summary>
 /// Injected into dota2.exe started WITHOUT any emulator DLL. Waits for the original steam_api64.dll, memory-patches its
-/// exports (Hooks) and records measurable per-stage evidence to stages.json / hits.tsv / friends_calls.jsonl / spike.log.
+/// exports (Hooks) and records measurable per-stage evidence to stages.json / steam_api[.suffix].hits.tsv / friends_calls.jsonl / steam_api[.suffix].log.
 /// </summary>
 public sealed class HookEntryPoint : IEntryPoint
 {
     private readonly string _dir;
     private readonly int _stage1Secs;
     private readonly bool _s3test;
-    private readonly string _spec;
+    private string _hitsFile = "steam_api.hits.tsv";
     private readonly long _t0 = Stopwatch.GetTimestamp();
 
-    public HookEntryPoint(RemoteHooking.IContext ctx, string outDir, string specDir, string server, uint account, string persona, string instance, int maxStage, int stage1Secs, int stage3Test)
+    // Pass-through arguments (all primitives, set by skynet-hook.exe): empty string = "not given, use the ini / environment".
+    //   iniPath: steam_api.ini to read (default <game exe dir>\SKYNET\steam_api.ini); server/account/persona/instance: explicit overrides of the ini values;
+    //   role: client|dedicated (empty = env SKYNET_PROCESS_ROLE, then -dedicated on the command line); logSuffix: steam_api.<suffix>.log (empty = env SKYNET_LOG_SUFFIX).
+    public HookEntryPoint(RemoteHooking.IContext ctx, string outDir, string specDir, string iniPath, string server, string account, string persona, string instance, int maxStage, int stage1Secs, int stage3Test, string role, string logSuffix)
     {
-        _dir = outDir; _spec = specDir; _stage1Secs = stage1Secs; _s3test = stage3Test != 0;
+        _dir = outDir; _stage1Secs = stage1Secs; _s3test = stage3Test != 0;
     }
 
-    public void Run(RemoteHooking.IContext ctx, string outDir, string specDir, string server, uint account, string persona, string instance, int maxStage, int stage1Secs, int stage3Test)
+    public void Run(RemoteHooking.IContext ctx, string outDir, string specDir, string iniPath, string server, string account, string persona, string instance, int maxStage, int stage1Secs, int stage3Test, string role, string logSuffix)
     {
         try
         {
-            Log.Open(outDir);
-            Srv.C = new Cfg { Server = server, AccountId = account, Persona = persona, Instance = instance, MaxStage = maxStage, Stage1Secs = stage1Secs };
-            Factory.SpecDir = specDir; Factory.Stage = maxStage;
+            var exeDir = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule!.FileName)!;
+            var cfg = HookConfig.Resolve(string.IsNullOrWhiteSpace(iniPath) ? HookConfig.DefaultIniPath(exeDir) : iniPath, server ?? "", account ?? "", persona ?? "", instance ?? "", role ?? "", logSuffix ?? "", Environment.CommandLine);
+            _hitsFile = cfg.HitsFileName;
+            Log.Open(outDir, cfg.LogFileName);
+            Srv.C = new Cfg { Server = cfg.ServerUrl, AccountId = cfg.AccountId, Persona = cfg.PersonaName, Instance = cfg.ClientInstanceId, MaxStage = maxStage, Stage1Secs = stage1Secs,
+                AppId = cfg.AppId, ReportedAppId = cfg.ReportedAppId, Language = cfg.Language, Role = cfg.Role, UseActiveWebUser = cfg.UseActiveWebUser };
+            Factory.SpecDir = specDir ?? ""; Factory.Stage = maxStage;
             Diag.HookExit();
-            Log.W("payload up in pid " + Process.GetCurrentProcess().Id + " maxStage=" + maxStage + " server=" + server + " account=" + account);
+            Log.W("payload up in pid " + Process.GetCurrentProcess().Id + " maxStage=" + maxStage + " server=" + cfg.ServerUrl + " account=" + cfg.AccountId);
+            Log.W("config: " + cfg);
+            Log.W("specs: " + SpecStore.Names().Count + " available, override folder " + (string.IsNullOrEmpty(Factory.SpecDir) ? "(none)" : Factory.SpecDir) + (Environment.GetEnvironmentVariable("SKYNET_HOOK_SPECS") is { Length: > 0 } sd ? " env SKYNET_HOOK_SPECS=" + sd : ""));
             // The game calls SteamAPI_Init microseconds after it loads steam_api64.dll, so polling for the module is a lost race
             // (measured: "SteamAPI_Init failed" at +0.01 s of the game log). Load the SAME file ourselves while the process is
             // still suspended and patch it before the main thread runs; the game's later LoadLibrary reuses this module.
             IntPtr pre = IntPtr.Zero;
             try
             {
-                var exeDir = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule!.FileName)!;
                 pre = N.LoadLibrary(Path.Combine(exeDir, "steam_api64.dll"));
                 Log.W("pre-wake LoadLibrary(steam_api64.dll) = 0x" + ((long)pre).ToString("X"));
                 if (pre != IntPtr.Zero) { var n0 = Hooks.Install(pre); foreach (var r in Hooks.Report) Log.W("hook: " + r); Log.W("pre-wake hooks installed: " + n0 + "/" + Hooks.Report.Count); _preInstalled = true; }
@@ -166,7 +174,7 @@ public sealed class HookEntryPoint : IEntryPoint
     {
         try
         {
-            File.WriteAllText(Path.Combine(_dir, "hits.tsv"), Factory.HitsTsv());
+            File.WriteAllText(Path.Combine(_dir, _hitsFile), Factory.HitsTsv());
             var up = Hooks.FirstInitTick == 0 ? 0 : (Environment.TickCount - Hooks.FirstInitTick) / 1000.0;
             var ifaces = Factory.Requested.ToList();
             var s1 = Hooks.InitCalls > 0 && Hooks.InitRet == 0 && ifaces.Count > 0 && up >= _stage1Secs;

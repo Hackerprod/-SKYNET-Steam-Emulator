@@ -13,7 +13,8 @@ internal static class Gs
     private static string _product = "", _desc = "", _modDir = "", _name = "", _map = "", _specName = "", _tags = "", _data = "", _region = "", _version = "";
     private static bool _dedicated, _password, _logged, _anonymous = true;
     private static int _max, _bots, _port, _query;
-    private static uint _specPort, _ip, _flags, _appId = 570;
+    private static uint _specPort, _ip, _flags;
+    private static uint _appId => Srv.C.AppId;
     private static ulong _steamId;
     private static string _token = "";
     private static readonly ConcurrentQueue<Action> Work = new ConcurrentQueue<Action>();

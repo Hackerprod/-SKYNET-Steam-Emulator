@@ -7,8 +7,9 @@ namespace SKYNET.Hook;
 internal sealed class Cfg
 {
     public string Server = "http://10.0.0.1:27080/";
-    public uint AppId = 570, AccountId;
-    public string Persona = "", Instance = "";
+    public uint AppId = 570, ReportedAppId = 570, AccountId;
+    public string Persona = "", Instance = "", Language = "english", Role = "client";
+    public bool UseActiveWebUser = true;
     public int Stage1Secs = 60;
     public int MaxStage = 4;
     public bool Stage3Test = true;
@@ -25,8 +26,8 @@ internal static class Srv
     public static ulong SelfId;
     public static string SelfName = "";
     public static volatile bool HasSession;
-    /// <summary>This process is a dedicated server (-dedicated): all its GC traffic and callbacks are game-server side.</summary>
-    public static readonly bool Dedicated = Environment.CommandLine.IndexOf("-dedicated", StringComparison.OrdinalIgnoreCase) >= 0;
+    /// <summary>This process is a dedicated server (role from env SKYNET_PROCESS_ROLE / launcher argument, else -dedicated): all its GC traffic and callbacks are game-server side.</summary>
+    public static bool Dedicated => C.Role == "dedicated";
     private static readonly object SessLock = new object();
 
     public static string? Send(string method, string path, object? body, int timeoutMs, out int status)
@@ -71,7 +72,7 @@ internal static class Srv
             var req = new Dictionary<string, object>
             {
                 ["AccountId"] = C.AccountId, ["SteamId"] = steam, ["AppId"] = C.AppId, ["PersonaName"] = C.Persona,
-                ["ClientInstanceId"] = C.Instance, ["ProcessRole"] = Environment.CommandLine.IndexOf("-dedicated", StringComparison.OrdinalIgnoreCase) >= 0 ? "dedicated" : "client", ["UseActiveWebUser"] = true,
+                ["ClientInstanceId"] = C.Instance, ["ProcessRole"] = C.Role, ["UseActiveWebUser"] = C.UseActiveWebUser,
             };
             var txt = Send("POST", "api/auth/steam/session", req, timeoutMs, out var st);
             Log.W("session POST status=" + st + " bytes=" + (txt?.Length ?? -1));

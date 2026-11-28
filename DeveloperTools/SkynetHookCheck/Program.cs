@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 using EasyHook;
-using SKYNET.Gc;
 using SKYNET.Iface;
 
 using SKYNET.Hook;
@@ -12,7 +11,8 @@ namespace SKYNET.Hook.Check;
 /// <summary>
 /// SkynetHookCheck.exe
 ///   compare --mine friends_calls.jsonl --emu steam_api.log     equivalence of the ISteamFriends answers vs an emulator log
-///   selftest                                                    builds every spec'd interface object offline
+///   slots --baseline FILE --hits hits.tsv                       every baseline slot must be hit again, and still overridden when the baseline says OVERRIDE
+///   selftest                                                    builds every spec'd interface object offline (embedded specs; meta\ beside the exe or SKYNET_HOOK_SPECS override them)
 /// </summary>
 internal static class Program
 {
@@ -24,13 +24,46 @@ internal static class Program
         switch (args.Length > 0 ? args[0] : "")
         {
             case "compare": return Compare(rest);
+            case "slots": return Slots(rest);
             case "selftest": return SelfTest();
         }
-        Console.Error.WriteLine("SkynetHookCheck.exe compare|selftest ...");
+        Console.Error.WriteLine("SkynetHookCheck.exe compare|slots|selftest ...");
         return 2;
     }
 
-    private static string SpecDir => Path.Combine(AppContext.BaseDirectory, "meta");
+    /// <summary>Optional override folder: meta\ beside the exe when it exists; the specs are embedded in SKYNET.Hook.dll.</summary>
+    private static string SpecDir { get { var d = Path.Combine(AppContext.BaseDirectory, "meta"); return Directory.Exists(d) ? d : ""; } }
+
+    // ---- slots: regression gate. Baseline lines: "<interface>.<method>\tOVERRIDE|DEFAULT" (GS interfaces keep the "GS " prefix, as in hits.tsv). ----
+    private static int Slots(string[] a)
+    {
+        var bf = Opt(a, "--baseline"); var hf = Opt(a, "--hits");
+        if (bf == null || hf == null) { Console.Error.WriteLine("slots --baseline <baseline.txt> --hits <steam_api[.suffix].hits.tsv>"); return 2; }
+        var baseline = new Dictionary<string, bool>(StringComparer.Ordinal);       // key -> must be overridden
+        foreach (var raw in File.ReadAllLines(bf))
+        {
+            var l = raw.TrimEnd('\r', '\n'); if (l.Trim().Length == 0 || l[0] == '#') continue;
+            var f = l.Split('\t');
+            baseline[f[0].Trim()] = f.Length > 1 && string.Equals(f[1].Trim(), "OVERRIDE", StringComparison.OrdinalIgnoreCase);   // name-only legacy line = no override requirement
+        }
+        var hits = new Dictionary<string, bool>(StringComparer.Ordinal);           // key -> overridden now
+        var lines = File.ReadAllLines(hf);
+        for (var i = 1; i < lines.Length; i++)                                      // columns: interface, method, hits, override, first_caller
+        {
+            var f = lines[i].Split('\t'); if (f.Length < 4) continue;
+            var k = f[0] + "." + f[1];
+            hits[k] = (hits.TryGetValue(k, out var prev) && prev) || string.Equals(f[3], "yes", StringComparison.OrdinalIgnoreCase);
+        }
+        var missing = baseline.Keys.Where(k => !hits.ContainsKey(k)).OrderBy(k => k, StringComparer.Ordinal).ToList();
+        var lost = baseline.Where(kv => kv.Value && hits.TryGetValue(kv.Key, out var o) && !o).Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal).ToList();
+        var extra = hits.Keys.Where(k => !baseline.ContainsKey(k)).OrderBy(k => k, StringComparer.Ordinal).ToList();
+        foreach (var k in missing) Console.WriteLine("MISSING " + k + " (baseline " + (baseline[k] ? "OVERRIDE" : "DEFAULT") + ", not hit)");
+        foreach (var k in lost) Console.WriteLine("LOST-OVERRIDE " + k + " (baseline OVERRIDE, now DEFAULT)");
+        foreach (var k in extra) Console.WriteLine("extra " + k + " (" + (hits[k] ? "OVERRIDE" : "DEFAULT") + ")");
+        var ok = missing.Count == 0 && lost.Count == 0;
+        Console.WriteLine("slots: baseline " + baseline.Count + " (" + baseline.Count(kv => kv.Value) + " override), hits " + hits.Count + ", missing " + missing.Count + ", lost-override " + lost.Count + ", extra " + extra.Count + " => " + (ok ? "PASS" : "FAIL"));
+        return ok ? 0 : 1;
+    }
 
     // ---- compare: our recorded ISteamFriends answers vs the emulator's log lines (same regexes as skynet-gc iface diff Rules) ----
 
@@ -87,9 +120,8 @@ internal static class Program
         Factory.SpecDir = SpecDir; Factory.Stage = 1;
         Log.Open(Path.Combine(Path.GetTempPath(), "skynet-orig-selftest"));
         var bad = 0; var n = 0; var slots = 0;
-        foreach (var f in Directory.GetFiles(SpecDir, "*.txt"))
+        foreach (var name in SpecStore.Names())
         {
-            var name = Path.GetFileNameWithoutExtension(f);
             var p = Factory.Get(name, false); n++;
             var o = Factory.ByPtr(p);
             if (o == null) { bad++; Console.WriteLine("no object for " + name); continue; }

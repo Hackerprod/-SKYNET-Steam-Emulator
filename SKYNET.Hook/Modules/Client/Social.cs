@@ -213,7 +213,7 @@ internal static class Social
             for (var i = 0; i < 24; i += 8) Marshal.WriteInt64(p, i, 0);
             if (ok)
             {
-                var app = self ? Srv.C.AppId : u!.App;
+                var app = self ? Srv.C.ReportedAppId : u!.App;
                 Marshal.WriteInt64(p, 0, (long)(((ulong)app & 0xFFFFFF) | (1UL << 24)));
                 if (!self) { Marshal.WriteInt32(p, 8, (int)u!.GsIp); Marshal.WriteInt16(p, 12, (short)u.GsPort); Marshal.WriteInt16(p, 14, (short)u.GsPort); Marshal.WriteInt64(p, 16, (long)u.Lobby); }
             }

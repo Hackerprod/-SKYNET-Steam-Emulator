@@ -32,7 +32,8 @@ internal sealed class IfaceObj
 /// </summary>
 internal static class Factory
 {
-    public static string SpecDir = "";
+    /// <summary>Optional override folder for the embedded specs (see SpecStore).</summary>
+    public static string SpecDir { get => SpecStore.OverrideDir; set => SpecStore.OverrideDir = value ?? ""; }
     public static int Stage = 1;                      // overrides are enabled by stage
     private static readonly ConcurrentDictionary<string, IfaceObj?> Objs = new ConcurrentDictionary<string, IfaceObj?>();
     private static readonly object Build = new object();
@@ -62,11 +63,8 @@ internal static class Factory
 
     private static IfaceObj? Make(string version, bool gs)
     {
-        var file = Directory.GetFiles(SpecDir, "*.txt").FirstOrDefault(f => string.Equals(Path.GetFileNameWithoutExtension(f), version, StringComparison.OrdinalIgnoreCase));
-        if (file == null) return null;
-        var specName = Path.GetFileNameWithoutExtension(file);
-        var rows = Spec.Load(file);
-        if (rows.Count == 0) return null;
+        var rows = SpecStore.Load(version, out var specName, out _);
+        if (rows == null || rows.Count == 0) return null;
         var n = rows.Max(r => r.Index) + 1;
         var obj = new IfaceObj { Spec = specName, Gs = gs, Slots = new ObjSlot[n] };
         obj.Vtable = Marshal.AllocHGlobal(n * 8);

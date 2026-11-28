@@ -5,7 +5,7 @@ using System.Web.Script.Serialization;
 
 namespace SKYNET.Hook;
 
-/// <summary>Append-only text log (spike.log), flushed per line. Safe to call from any thread, never throws.</summary>
+/// <summary>Append-only text log (steam_api[.suffix].log, same name rule as the emulator), flushed per line. Safe to call from any thread, never throws.</summary>
 internal static class Log
 {
     private static readonly object L = new object();
@@ -13,11 +13,11 @@ internal static class Log
     private static readonly long T0 = Stopwatch.GetTimestamp();
     public static string Dir = "";
 
-    public static void Open(string dir)
+    public static void Open(string dir, string fileName = "steam_api.log")
     {
         Dir = dir;
         Directory.CreateDirectory(dir);
-        _w = new StreamWriter(new FileStream(Path.Combine(dir, "spike.log"), FileMode.Append, FileAccess.Write, FileShare.ReadWrite), new UTF8Encoding(false)) { AutoFlush = true };
+        _w = new StreamWriter(new FileStream(Path.Combine(dir, fileName), FileMode.Append, FileAccess.Write, FileShare.ReadWrite), new UTF8Encoding(false)) { AutoFlush = true };
     }
 
     public static void W(string msg)

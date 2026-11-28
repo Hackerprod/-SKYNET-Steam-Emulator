@@ -82,14 +82,14 @@ internal static class Overrides
                 case "GetAPICallFailureReason": return (o, r) => -1;
                 case "GetAPICallResult": return (o, r) => { var ok = Hub.GetCallResult((ulong)r[1], (IntPtr)r[2], (int)r[3], (int)r[4], out var f); if (r[5] != 0) Marshal.WriteByte((IntPtr)r[5], (byte)(f ? 1 : 0)); return ok ? 1 : 0; };
                 case "GetServerRealTime": return (o, r) => (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                case "GetAppID": return (o, r) => Srv.C.AppId;
+                case "GetAppID": return (o, r) => Srv.C.ReportedAppId;
                 case "GetConnectedUniverse": return (o, r) => 1;
-                case "GetSteamUILanguage": return (o, r) => (long)N.Str("english");
+                case "GetSteamUILanguage": return (o, r) => (long)N.Str(Srv.C.Language);
                 case "GetIPCountry": return (o, r) => (long)N.Str("US");
             }
             return null;
         }
-        if (spec.StartsWith("STEAMAPPS_INTERFACE_VERSION") && m == "GetCurrentGameLanguage") return (o, r) => (long)N.Str("english");
+        if (spec.StartsWith("STEAMAPPS_INTERFACE_VERSION") && m == "GetCurrentGameLanguage") return (o, r) => (long)N.Str(Srv.C.Language);
         if (Factory.Stage >= 4 && spec == "SteamGameCoordinator001")
         {
             switch (m)
