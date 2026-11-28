@@ -63,6 +63,62 @@ internal static class Hub
         lock (L) Regs.RemoveAll(r => r.P == p && r.Result && (call == 0 || r.Call == call));
     }
 
+    // ---- SteamAPICall_t results (ISteamUtils polling and RegisterCallResult delivery) ----
+    private sealed class Done { public int Id; public byte[] Data = null!; }
+    private static readonly Dictionary<ulong, Done> Completed = new Dictionary<ulong, Done>();
+    private static long _call = 0x5A00000000L;
+
+    public static ulong NewCall() => (ulong)Interlocked.Increment(ref _call);
+
+    /// <summary>Complete an async call: it becomes pollable and is handed to the registered call result (delivered on the game thread).</summary>
+    public static void CompleteCall(ulong call, int id, byte[] data)
+    {
+        lock (L) Completed[call] = new Done { Id = id, Data = data };
+    }
+
+    public static bool IsCallCompleted(ulong call, out bool failed) { failed = false; lock (L) return Completed.ContainsKey(call); }
+
+    public static bool GetCallResult(ulong call, IntPtr buf, int size, int expected, out bool failed)
+    {
+        failed = false;
+        lock (L)
+        {
+            if (!Completed.TryGetValue(call, out var d)) return false;
+            if (expected != 0 && expected != d.Id) { Log.W("GetAPICallResult: expected " + expected + " but call has " + d.Id); return false; }
+            var n = Math.Min(size, d.Data.Length);
+            if (buf != IntPtr.Zero && n > 0) Marshal.Copy(d.Data, 0, buf, n);
+            return true;
+        }
+    }
+
+    private static void DeliverCallResults(bool gs)
+    {
+        var todo = new List<Tuple<Reg, Done>>();
+        lock (L)
+        {
+            foreach (var r in Regs.Where(r => r.Result && r.Gs == gs).ToArray())
+                if (Completed.TryGetValue(r.Call, out var d)) { todo.Add(Tuple.Create(r, d)); Regs.Remove(r); }
+        }
+        foreach (var t in todo)
+        {
+            var r = t.Item1; var d = t.Item2;
+            IntPtr buf = IntPtr.Zero;
+            try
+            {
+                var size = Fn<SizeD>(r.P, 2)(r.P);
+                var cap = Math.Max(Math.Max(size, d.Data.Length), 64);
+                buf = Marshal.AllocHGlobal(cap);
+                for (var i = 0; i < cap; i += 8) Marshal.WriteInt64(buf, i, 0);
+                Marshal.Copy(d.Data, 0, buf, d.Data.Length);
+                Fn<RunResD>(r.P, 0)(r.P, buf, 0, r.Call);
+                lock (L) { DeliveredTotal++; Delivered[d.Id] = (Delivered.TryGetValue(d.Id, out var n) ? n : 0) + 1; }
+                Log.W("call result delivered call=" + r.Call + " id=" + d.Id);
+            }
+            catch (Exception ex) { DeliveryFaults++; Log.W("call result delivery call=" + r.Call + " fault: " + ex.Message); }
+            finally { if (buf != IntPtr.Zero) Marshal.FreeHGlobal(buf); }
+        }
+    }
+
     public static bool HasRegistration(int id) { lock (L) return Regs.Any(r => r.Id == id && !r.Result); }
 
     public static void Post(int id, byte[] data, bool gs = false)
@@ -74,6 +130,7 @@ internal static class Hub
     public static void Run(bool gs)
     {
         if (!gs) RunCallbacksCalls++;
+        DeliverCallResults(gs);
         List<Pending> batch;
         lock (L)
         {

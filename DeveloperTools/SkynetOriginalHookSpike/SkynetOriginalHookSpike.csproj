@@ -29,6 +29,7 @@
     <Compile Include="..\SkynetIfaceHook\Spec.cs" Link="reused\Spec.cs" />
     <Compile Include="..\SkynetIfaceHook\Types.cs" Link="reused\Types.cs" />
     <Compile Include="..\SkynetIfaceHook\Interposers.cs" Link="reused\Interposers.cs" />
+    <Compile Include="..\..\steam_api\Managers\SdrCertPatcher.cs" Link="reused\SdrCertPatcher.cs" />
     <None Include="..\InterfaceLayoutCheck\header-spec\*.txt" Link="meta\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

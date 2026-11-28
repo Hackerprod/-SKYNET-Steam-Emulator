@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 
 namespace SKYNET.OrigSpike;
@@ -33,7 +33,7 @@ internal static class GcBridge
 
     public static long SendMessage(IfaceObj o, uint rawType, IntPtr data, uint cub)
     {
-        var gsCtx = o.Gs;
+        var gsCtx = o.Gs || Srv.Dedicated;
         if (cub > 0 && data == IntPtr.Zero) return 4;   // k_EGCResultInvalidMessage
         var msg = rawType & 0x7FFFFFFF;
         var bytes = new byte[cub];
@@ -46,7 +46,7 @@ internal static class GcBridge
         var gs = gsCtx || GsTypes.Contains(msg);
         Work.Add(() =>
         {
-            var resp = Srv.GcExchange(msg, body, job, gs, Srv.SelfId);
+            var resp = Srv.GcExchange(msg, body, job, gs, gs ? Gs.SteamId : Srv.SelfId);
             if (resp == null) { Interlocked.Increment(ref ExchangeFail); return; }
             Interlocked.Increment(ref ExchangeOk);
             foreach (var m in J.L(resp, "Messages"))
@@ -61,7 +61,7 @@ internal static class GcBridge
     }
 
     /// <summary>EventPump gc_message: PushServerMessage(type, payload, job, protobuf).</summary>
-    public static void PushServerMessage(uint type, byte[] body, ulong job, bool proto) => Push(type, body, job, proto, false);
+    public static void PushServerMessage(uint type, byte[] body, ulong job, bool proto) => Push(type, body, job, proto, Srv.Dedicated);
 
     private static void Push(uint type, byte[] body, ulong job, bool proto, bool gs)
     {
@@ -78,7 +78,7 @@ internal static class GcBridge
     {
         lock (L)
         {
-            var q = o.Gs ? GsQ : ClientQ;
+            var q = (o.Gs || Srv.Dedicated) ? GsQ : ClientQ;
             if (q.Count > 0) { if (pSize != IntPtr.Zero) Marshal.WriteInt32(pSize, q.Peek().Value.Length); return 1; }
         }
         if (pSize != IntPtr.Zero) Marshal.WriteInt32(pSize, 0);
@@ -91,7 +91,7 @@ internal static class GcBridge
         uint size = 0, type = 0;
         lock (L)
         {
-            var q = o.Gs ? GsQ : ClientQ;
+            var q = (o.Gs || Srv.Dedicated) ? GsQ : ClientQ;
             if (q.Count > 0)
             {
                 var m = q.Peek();

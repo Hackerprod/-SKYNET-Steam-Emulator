@@ -25,6 +25,8 @@ internal static class Srv
     public static ulong SelfId;
     public static string SelfName = "";
     public static volatile bool HasSession;
+    /// <summary>This process is a dedicated server (-dedicated): all its GC traffic and callbacks are game-server side.</summary>
+    public static readonly bool Dedicated = Environment.CommandLine.IndexOf("-dedicated", StringComparison.OrdinalIgnoreCase) >= 0;
     private static readonly object SessLock = new object();
 
     public static string? Send(string method, string path, object? body, int timeoutMs, out int status)
@@ -69,7 +71,7 @@ internal static class Srv
             var req = new Dictionary<string, object>
             {
                 ["AccountId"] = C.AccountId, ["SteamId"] = steam, ["AppId"] = C.AppId, ["PersonaName"] = C.Persona,
-                ["ClientInstanceId"] = C.Instance, ["ProcessRole"] = "client", ["UseActiveWebUser"] = true,
+                ["ClientInstanceId"] = C.Instance, ["ProcessRole"] = Environment.CommandLine.IndexOf("-dedicated", StringComparison.OrdinalIgnoreCase) >= 0 ? "dedicated" : "client", ["UseActiveWebUser"] = true,
             };
             var txt = Send("POST", "api/auth/steam/session", req, timeoutMs, out var st);
             Log.W("session POST status=" + st + " bytes=" + (txt?.Length ?? -1));
@@ -94,6 +96,14 @@ internal static class Srv
         if (t == null || st / 100 != 2) { Log.W("GET api/friends status=" + st); return null; }
         var o = J.Parse(t) as System.Collections.IEnumerable;
         return o?.Cast<object>().ToList();
+    }
+
+    public static string? GetSdrRelayIni()
+    {
+        var t = Send("GET", "api/networking/sdr/relays", null, 6000, out var st);
+        if (t == null || st / 100 != 2) return null;
+        var ini = J.S(J.Parse(t), "Ini");
+        return string.IsNullOrWhiteSpace(ini) ? null : ini;
     }
 
     public static object? UserRaw(ulong id)

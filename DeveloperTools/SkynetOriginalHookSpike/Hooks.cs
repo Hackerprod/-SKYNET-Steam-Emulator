@@ -52,7 +52,7 @@ internal static class Hooks
         ok += P(mod, "SteamGameServer_GetHSteamUser", new IntD(() => 2));
         ok += P(mod, "SteamGameServer_GetHSteamPipe", new IntD(() => 2));
         ok += P(mod, "SteamGameServer_BSecure", new BoolD(() => 0));
-        ok += P(mod, "SteamGameServer_GetSteamID", new U64D(() => 0));
+        ok += P(mod, "SteamGameServer_GetSteamID", new U64D(() => Gs.SteamId));
         ok += P(mod, "SteamGameServer_Shutdown", new VoidD(() => Log.W("SteamGameServer_Shutdown")));
         ok += P(mod, "SteamGameServer_RunCallbacks", new VoidD(() => Hub.Run(true)));
         ok += P(mod, "SteamAPI_RunCallbacks", new VoidD(() => Hub.Run(false)));
@@ -64,7 +64,7 @@ internal static class Hooks
         ok += P(mod, "SteamInternal_FindOrCreateUserInterface", new FindD((u, v) => Find("FindOrCreateUserInterface", v, false)));
         ok += P(mod, "SteamInternal_FindOrCreateGameServerInterface", new FindD((u, v) => Find("FindOrCreateGameServerInterface", v, true)));
         ok += P(mod, "SteamInternal_CreateInterface", new CreateD(v => Find("CreateInterface", v, false)));
-        ok += P(mod, "SteamInternal_GameServer_Init_V2", new GsInitV2D((a, b, c, d, e, f, g) => { Log.W("SteamInternal_GameServer_Init_V2 -> 0"); Bump(); return 0; }));
+        ok += P(mod, "SteamInternal_GameServer_Init_V2", new GsInitV2D((a, b, c, d, e, f, g) => { Log.W("SteamInternal_GameServer_Init_V2 ip=" + a + " port=" + b + " query=" + c + " -> 0"); Bump(); Gs.Init(a, b, c, N.ReadStr((long)e)); return 0; }));
         ok += P(mod, "SteamClient", new ClientD(() => Factory.Get("SteamClient023", false)));
         return ok;
     }
@@ -103,6 +103,8 @@ internal static class Hooks
         StartSession();
         return 0;
     }
+
+    public static void StartSessionPublic() => StartSession();
 
     private static void StartSession()
     {

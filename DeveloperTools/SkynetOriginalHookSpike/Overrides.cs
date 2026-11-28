@@ -24,6 +24,8 @@ internal static class Overrides
                 case "HasFriend": return (o, r) => Social.HasFriend(r);
                 case "GetFriendRichPresence": return (o, r) => Social.GetFriendRichPresence(r);
                 case "GetFriendGamePlayed": return (o, r) => Social.GetFriendGamePlayed(r);
+                case "SetRichPresence": return (o, r) => Social.SetRichPresence(r);
+                case "RequestUserInformation": return (o, r) => Social.RequestUserInformation(r);
             }
             return null;
         }
@@ -45,20 +47,40 @@ internal static class Overrides
             }
             return null;
         }
+        if (Regex.IsMatch(spec, @"^SteamGameServer\d+$"))
+        {
+            return Gs.Handled.Contains(m) ? (o, r) => Gs.Dispatch(m, r) : null;
+        }
         if (Regex.IsMatch(spec, @"^SteamUser\d+$"))
         {
             switch (m)
             {
+                case "GetAuthSessionTicket": return (o, r) => Auth.GetTicket((IntPtr)r[1], (int)r[2], (IntPtr)r[3], false);
+                case "BeginAuthSession": return (o, r) => Auth.Begin((IntPtr)r[1], (int)r[2], (ulong)r[3], false);
+                case "EndAuthSession": return (o, r) => { Auth.End((ulong)r[1], false); return 0; };
+                case "CancelAuthTicket": return (o, r) => { Auth.Cancel((uint)r[1], false); return 0; };
                 case "GetSteamID": return (o, r) => { Marshal.WriteInt64((IntPtr)r[1], (long)(Srv.SelfId != 0 ? Srv.SelfId : 76561197960265728UL + Srv.C.AccountId)); return r[1]; };
                 case "BLoggedOn": return (o, r) => 1;
                 case "GetHSteamUser": return (o, r) => 1;
             }
             return null;
         }
+        if (Regex.IsMatch(spec, @"^STEAMHTTP_INTERFACE_VERSION\d+$"))
+        {
+            return Http.Handled.Contains(m) ? (o, r) => Http.Call(m, r) : null;
+        }
+        if (Regex.IsMatch(spec, @"^SteamNetworkingSocketsSerialized\d+$"))
+        {
+            if (m == "GetCertAsync") return (o, r) => NetSerialized.GetCertAsync();
+            return null;
+        }
         if (Regex.IsMatch(spec, @"^SteamUtils\d+$"))
         {
             switch (m)
             {
+                case "IsAPICallCompleted": return (o, r) => { var ok = Hub.IsCallCompleted((ulong)r[1], out var f); if (r[2] != 0) Marshal.WriteByte((IntPtr)r[2], (byte)(f ? 1 : 0)); return ok ? 1 : 0; };
+                case "GetAPICallFailureReason": return (o, r) => -1;
+                case "GetAPICallResult": return (o, r) => { var ok = Hub.GetCallResult((ulong)r[1], (IntPtr)r[2], (int)r[3], (int)r[4], out var f); if (r[5] != 0) Marshal.WriteByte((IntPtr)r[5], (byte)(f ? 1 : 0)); return ok ? 1 : 0; };
                 case "GetServerRealTime": return (o, r) => (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 case "GetAppID": return (o, r) => Srv.C.AppId;
                 case "GetConnectedUniverse": return (o, r) => 1;

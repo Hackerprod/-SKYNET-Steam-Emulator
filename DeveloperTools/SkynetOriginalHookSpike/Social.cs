@@ -221,4 +221,57 @@ internal static class Social
         Rec("GetFriendGamePlayed", new[] { id.ToString() }, ok ? "true" : "false", id);
         return ok ? 1 : 0;
     }
+
+    // ---- own rich presence: queued and sent to PUT api/presence, like APIClient's presence worker ----
+
+    private static readonly ConcurrentDictionary<string, string> PendingPresence = new ConcurrentDictionary<string, string>();
+    private static readonly AutoResetEvent PresenceSignal = new AutoResetEvent(false);
+    private static int _presenceStarted;
+    public static readonly ConcurrentDictionary<string, string> OwnRich = new ConcurrentDictionary<string, string>();
+
+    public static long SetRichPresence(long[] r)
+    {
+        var key = N.ReadStr(r[1]); var val = N.ReadStr(r[2]);
+        if (string.IsNullOrEmpty(key)) return 0;
+        OwnRich[key] = val ?? "";
+        PendingPresence[key] = val ?? "";
+        Rec("SetRichPresence", new[] { key, val ?? "" }, "true");
+        Log.W("SetRichPresence " + key + "=" + (val ?? ""));
+        if (Interlocked.Exchange(ref _presenceStarted, 1) == 0) new Thread(PresenceLoop) { IsBackground = true, Name = "spike-presence" }.Start();
+        PresenceSignal.Set();
+        return 1;
+    }
+
+    private static void PresenceLoop()
+    {
+        while (true)
+        {
+            PresenceSignal.WaitOne(250);
+            if (PendingPresence.IsEmpty) continue;
+            if (!Srv.HasSession) { Thread.Sleep(200); continue; }
+            foreach (var key in PendingPresence.Keys.ToList())
+            {
+                if (!PendingPresence.TryRemove(key, out var value)) continue;
+                Srv.Send("PUT", "api/presence", new Dictionary<string, object> { ["Key"] = key, ["Value"] = value }, 5000, out var st);
+                Log.W("PUT api/presence " + key + "=" + value + " status=" + st);
+            }
+            if (PendingPresence.IsEmpty)
+            {
+                var me = Srv.UserRaw(Srv.SelfId);
+                var rp = J.Get(me, "RichPresence") as IDictionary<string, object>;
+                Log.W("server rich presence of self: keys=" + (rp?.Count ?? -1) + " status=" + (rp != null && rp.TryGetValue("status", out var sv) ? sv : "<none>") + " lobby=" + (rp != null && rp.TryGetValue("lobby", out var lv) ? lv : "<none>"));
+            }
+        }
+    }
+
+    /// <summary>Same answer as SteamFriends.RequestUserInformation: false when we already have the user, true while it is being fetched.</summary>
+    public static long RequestUserInformation(long[] r)
+    {
+        var id = (ulong)r[1];
+        if (id == Srv.SelfId) { Rec("RequestUserInformation", new[] { id.ToString() }, "false", id); return 0; }
+        var known = _by.ContainsKey(id) || Strangers.ContainsKey(id);
+        if (!known) Find(id);
+        Rec("RequestUserInformation", new[] { id.ToString() }, known ? "false" : "true", id);
+        return known ? 0 : 1;
+    }
 }
