@@ -110,26 +110,22 @@ jobs:
       - name: Build SKYNET.Hook
         run: dotnet build SKYNET.Hook/SKYNET.Hook.csproj -c Release
 
-      - name: Build skynet-hook launcher
-        run: dotnet build SKYNET.Hook.Launcher/SKYNET.Hook.Launcher.csproj -c Release
-
       - name: Build SkynetHookCheck
         run: dotnet build DeveloperTools/SkynetHookCheck/SkynetHookCheck.csproj -c Release
 
       # The specs are embedded in SKYNET.Hook.dll: run the self-test from a folder that has no meta\ beside the exe (builds every
-      # spec'd interface object offline) and fail on a mismatch with the expected totals, for the check tool and the launcher.
+      # spec'd interface object offline) and fail on a mismatch with the expected totals.
       - name: Self-test from a clean folder (247 interface objects, 7374 slots, 0 problems)
         shell: pwsh
         run: |
-          foreach ($proj in @(@{ Dir = "DeveloperTools/SkynetHookCheck/bin/Release/net472"; Exe = "SkynetHookCheck.exe" }, @{ Dir = "SKYNET.Hook.Launcher/bin/Release/net472"; Exe = "skynet-hook.exe" })) {
-            $clean = Join-Path $env:RUNNER_TEMP ("clean-" + [IO.Path]::GetFileNameWithoutExtension($proj.Exe))
-            New-Item -ItemType Directory -Force $clean | Out-Null
-            Copy-Item (Join-Path $proj.Dir "*") $clean -Recurse -Force -Exclude meta
-            if (Test-Path (Join-Path $clean "meta")) { Write-Error "meta\ must not be beside the exe for this test"; exit 1 }
-            $out = & (Join-Path $clean $proj.Exe) selftest | Out-String
-            Write-Output $out
-            if ($LASTEXITCODE -ne 0 -or $out -notmatch "247 interface objects, 7374 slots built, 0 problems") {
-              Write-Error "selftest ($($proj.Exe)) did not report the expected totals"
-              exit 1
-            }
+          $dir = "DeveloperTools/SkynetHookCheck/bin/Release/net472"
+          $clean = Join-Path $env:RUNNER_TEMP "clean-SkynetHookCheck"
+          New-Item -ItemType Directory -Force $clean | Out-Null
+          Copy-Item (Join-Path $dir "*") $clean -Recurse -Force -Exclude meta
+          if (Test-Path (Join-Path $clean "meta")) { Write-Error "meta\ must not be beside the exe for this test"; exit 1 }
+          $out = & (Join-Path $clean "SkynetHookCheck.exe") selftest | Out-String
+          Write-Output $out
+          if ($LASTEXITCODE -ne 0 -or $out -notmatch "247 interface objects, 7374 slots built, 0 problems") {
+            Write-Error "selftest did not report the expected totals"
+            exit 1
           }

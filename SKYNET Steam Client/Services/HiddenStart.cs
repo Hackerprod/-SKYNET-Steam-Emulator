@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace SKYNET.Hook.Launcher;
+namespace SKYNET.Client.Services;
 
 /// <summary>
 /// ShowWindow=false start: EasyHook's CreateAndInject has no STARTUPINFO control, and the game allocates its console window itself

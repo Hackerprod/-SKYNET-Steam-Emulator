@@ -18,7 +18,7 @@ public sealed class HookEntryPoint : IEntryPoint
     private string _hitsFile = "steam_api.hits.tsv"; private string _stopFile = "STOP"; private string _stagesFile = "stages.json";
     private readonly long _t0 = Stopwatch.GetTimestamp();
 
-    // Pass-through arguments (all primitives, set by skynet-hook.exe): empty string = "not given, use the ini / environment".
+    // Pass-through arguments (all primitives, set by the launcher (HookInjector)): empty string = "not given, use the ini / environment".
     //   iniPath: steam_api.ini to read (default <game exe dir>\SKYNET\steam_api.ini); server/account/persona/instance: explicit overrides of the ini values;
     //   role: client|dedicated (empty = env SKYNET_PROCESS_ROLE, then -dedicated on the command line); logSuffix: steam_api.<suffix>.log (empty = env SKYNET_LOG_SUFFIX).
     public HookEntryPoint(RemoteHooking.IContext ctx, string outDir, string specDir, string iniPath, string server, string account, string persona, string instance, int maxStage, int stage1Secs, int stage3Test, string role, string logSuffix)
@@ -59,7 +59,7 @@ public sealed class HookEntryPoint : IEntryPoint
         catch (Exception ex) { Log.W("PAYLOAD FATAL " + ex); SignalReady(); }
     }
 
-    /// <summary>Lets the process run: a hidden start (skynet-hook --show-window false) created it suspended and waits for the named event; CreateAndInject children are woken by EasyHook.</summary>
+    /// <summary>Lets the process run: a hidden start (launcher with SKYNET_SHOW_WINDOW=false) created it suspended and waits for the named event; CreateAndInject children are woken by EasyHook.</summary>
     private static void SignalReady()
     {
         try

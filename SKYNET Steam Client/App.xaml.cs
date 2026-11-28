@@ -240,7 +240,19 @@ public partial class App : Application
                 return;
             }
 
-            HeadlessLog($"launched pid={result.Process!.Id}; waiting for exit...");
+            HeadlessLog($"launched pid={result.Process!.Id}");
+
+            // A caller that supervises the game itself (the server's dedicated launcher) sets SKYNET_LAUNCH_PID_FILE: the pid is
+            // written there and the launcher exits at once; the game keeps running.
+            var pidFile = Environment.GetEnvironmentVariable("SKYNET_LAUNCH_PID_FILE");
+            if (!string.IsNullOrWhiteSpace(pidFile))
+            {
+                File.WriteAllText(pidFile, result.Process.Id.ToString());
+                Shutdown(0);
+                return;
+            }
+
+            HeadlessLog("waiting for exit...");
             await Task.Run(() => result.Process.WaitForExit());
             HeadlessLog("game exited.");
             Shutdown(0);
@@ -268,7 +280,8 @@ public partial class App : Application
             {
                 Name = Path.GetFileNameWithoutExtension(target),
                 ExecutablePath = target,
-                AppId = ReadSteamAppId(Path.GetDirectoryName(target)),
+                AppId = ReadSteamAppId(Path.GetDirectoryName(target)) is var id and not 0 ? id
+                    : string.Equals(Path.GetFileName(target), "dota2.exe", StringComparison.OrdinalIgnoreCase) ? 570u : 0u,
                 Arch = PeArch.Detect(target)
             };
 

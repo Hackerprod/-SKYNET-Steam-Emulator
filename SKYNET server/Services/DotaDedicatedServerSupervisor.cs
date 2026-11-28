@@ -18,16 +18,12 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
     private readonly string _contentRoot;
     private string _executablePath = string.Empty;
     private string _workingDirectory = string.Empty;
-    private readonly string _payloadDllPath;
     private readonly string _diagnosticsDirectory;
     private readonly int _tvPortOffset;
     private readonly TimeSpan _startupTimeout;
     private readonly bool _showWindow;
-    // GameCoordinator:Dota:Dedicated:Launcher = "payload" (default: inject the emulator steam_api64.dll, InjectedProcessLauncher)
-    // or "hook" (start through skynet-hook.exe, which injects the in-memory hook into the original steam_api64.dll).
-    // The old ExternalLauncher key (path of skynet-hook.exe) still works: with Launcher unset it selects "hook" using that path.
-    private readonly bool _useHook;
-    private readonly string _hookLauncherPath;
+    // The dedicated server is always started through the launcher ("SKYNET Steam Client.exe --launch <dota2.exe> -- <args>"), which injects SKYNET.Hook.dll.
+    private readonly string _launcherPath;
     private readonly Dictionary<ulong, DedicatedReservation> _reservations = new();
 
     public DotaDedicatedServerSupervisor(
@@ -43,44 +39,18 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
         // The Dota folder is a single setting owned by the state service (saved in the admin page, detected from Steam
         // the first time); it is read at each launch so a change takes effect without restarting.
         _dotaPath = () => services.GetService<SteamApiStateService>()?.GetConfiguredDotaPath() ?? string.Empty;
-        _payloadDllPath = ResolvePath(
-            configuration.GetValue<string>("GameCoordinator:Dota:Dedicated:PayloadDllPath"),
-            environment.ContentRootPath,
-            Path.Combine("..", "SKYNET Steam Client", "payload", "x64", "steam_api64.dll"));
         _diagnosticsDirectory = Path.GetFullPath(Path.Combine(environment.ContentRootPath, "..", ".tmp"));
         _tvPortOffset = Math.Clamp(configuration.GetValue("GameCoordinator:Dota:Dedicated:TvPortOffset", 10000), 1, 30000);
         _startupTimeout = TimeSpan.FromSeconds(Math.Clamp(configuration.GetValue("GameCoordinator:Dota:Dedicated:StartupTimeoutSeconds", 120), 10, 180));
         _showWindow = configuration.GetValue("GameCoordinator:Dota:Dedicated:ShowWindow", true);
-        var legacyLauncher = configuration.GetValue<string>("GameCoordinator:Dota:Dedicated:ExternalLauncher") ?? string.Empty;
-        var launcher = (configuration.GetValue<string>("GameCoordinator:Dota:Dedicated:Launcher") ?? string.Empty).Trim();
-        if (launcher.Length == 0)
-        {
-            launcher = legacyLauncher.Length > 0 ? "hook" : "payload";
-        }
-        if (!launcher.Equals("hook", StringComparison.OrdinalIgnoreCase) && !launcher.Equals("payload", StringComparison.OrdinalIgnoreCase))
-        {
-            logger.LogWarning("Unknown GameCoordinator:Dota:Dedicated:Launcher '{Launcher}', using 'payload'.", launcher);
-            launcher = "payload";
-        }
-        _useHook = launcher.Equals("hook", StringComparison.OrdinalIgnoreCase);
-        var configuredHelper = configuration.GetValue<string>("GameCoordinator:Dota:Dedicated:HookLauncherPath");
-        if (string.IsNullOrWhiteSpace(configuredHelper))
-        {
-            configuredHelper = legacyLauncher;
-        }
-        _hookLauncherPath = ResolveHookLauncher(configuredHelper, environment.ContentRootPath);
-        logger.LogInformation("Dedicated launcher: {Launcher} (hook helper {Helper}), ShowWindow={ShowWindow}", _useHook ? "hook" : "payload", _hookLauncherPath, _showWindow);
+        _launcherPath = ResolveLauncher(environment.ContentRootPath);
+        logger.LogInformation("Dedicated launcher: {Launcher}, ShowWindow={ShowWindow}", _launcherPath, _showWindow);
     }
 
-    // Default helper location: hook\skynet-hook.exe beside the server (published layout), else the repository build output.
-    private static string ResolveHookLauncher(string? configured, string contentRoot)
+    // Default launcher location: ..\Client\SKYNET Steam Client.exe (published layout, Server and Client side by side), else the repository build output.
+    private static string ResolveLauncher(string contentRoot)
     {
-        if (!string.IsNullOrWhiteSpace(configured))
-        {
-            return ResolvePath(configured, contentRoot, string.Empty);
-        }
-
-        var published = Path.GetFullPath(Path.Combine(contentRoot, "hook", "skynet-hook.exe"));
+        var published = Path.GetFullPath(Path.Combine(contentRoot, "..", "Client", "SKYNET Steam Client.exe"));
         if (File.Exists(published))
         {
             return published;
@@ -88,7 +58,7 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
 
         foreach (var config in new[] { "Release", "Debug" })
         {
-            var dev = Path.GetFullPath(Path.Combine(contentRoot, "..", "SKYNET.Hook.Launcher", "bin", config, "net472", "skynet-hook.exe"));
+            var dev = Path.GetFullPath(Path.Combine(contentRoot, "..", "SKYNET Steam Client", "bin", config, "net472", "SKYNET Steam Client.exe"));
             if (File.Exists(dev))
             {
                 return dev;
@@ -98,90 +68,54 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
         return published;
     }
 
-    // Runs "<helper> run --detach ..." and returns the dota2 process it starts. The helper creates the game (hidden when
-    // ShowWindow is false), prints {"pid":N,...} when the game is up and exits; the game keeps running without it
-    // (measured), so the supervisor tracks the game process itself. Role and log suffix go both as helper arguments
-    // (passed to the payload explicitly) and as environment variables of the helper and the game.
-    private Process LaunchThroughHook(List<string> arguments, IReadOnlyDictionary<string, string> environmentVariables, string logSuffix)
+    // Runs "<launcher> --launch <dota2.exe> -- <args>" (the launcher's normal headless launch: resolves the session, writes
+    // steam_api.ini, injects, starts the game). Everything else travels as environment variables of the launcher process, which
+    // the game inherits: role, log suffix, SKYNET_DEDICATED_*, SKYNET_SHOW_WINDOW, and SKYNET_LAUNCH_PID_FILE (the launcher writes
+    // the game pid there and exits at once; the game keeps running without it, so the supervisor tracks the game process itself).
+    private Process LaunchThroughLauncher(List<string> arguments, IReadOnlyDictionary<string, string> environmentVariables, string logSuffix)
     {
-        if (!File.Exists(_hookLauncherPath))
+        if (!File.Exists(_launcherPath))
         {
-            throw new FileNotFoundException("The hook launcher (skynet-hook.exe) was not found.", _hookLauncherPath);
+            throw new FileNotFoundException("The launcher (SKYNET Steam Client.exe) was not found.", _launcherPath);
         }
 
-        var startInfo = new ProcessStartInfo(_hookLauncherPath)
+        var pidFile = Path.Combine(_diagnosticsDirectory, $"dota_dedicated_{logSuffix}.pid");
+        Directory.CreateDirectory(_diagnosticsDirectory);
+        File.Delete(pidFile);
+
+        var startInfo = new ProcessStartInfo(_launcherPath)
         {
             UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
             CreateNoWindow = true,
-            WorkingDirectory = Path.GetDirectoryName(_hookLauncherPath) ?? string.Empty
+            WorkingDirectory = Path.GetDirectoryName(_launcherPath) ?? string.Empty
         };
         foreach (var pair in environmentVariables)
         {
             startInfo.Environment[pair.Key] = pair.Value;
         }
-        startInfo.ArgumentList.Add("run");
-        startInfo.ArgumentList.Add("--dota");
-        startInfo.ArgumentList.Add(Path.GetDirectoryName(_executablePath) ?? string.Empty);
-        startInfo.ArgumentList.Add("--role");
-        startInfo.ArgumentList.Add("dedicated");
-        startInfo.ArgumentList.Add("--log-suffix");
-        startInfo.ArgumentList.Add(logSuffix);
-        startInfo.ArgumentList.Add("--show-window");
-        startInfo.ArgumentList.Add(_showWindow ? "true" : "false");
-        foreach (var pair in environmentVariables)
+        startInfo.Environment["SKYNET_SHOW_WINDOW"] = _showWindow ? "true" : "false";
+        startInfo.Environment["SKYNET_LAUNCH_PID_FILE"] = pidFile;
+        startInfo.ArgumentList.Add("--launch");
+        startInfo.ArgumentList.Add(_executablePath);
+        startInfo.ArgumentList.Add("--");
+        foreach (var argument in arguments)
         {
-            startInfo.ArgumentList.Add("--env");
-            startInfo.ArgumentList.Add($"{pair.Key}={pair.Value}");
-        }
-        startInfo.ArgumentList.Add("--detach");
-        startInfo.ArgumentList.Add("--allow-running");
-        startInfo.ArgumentList.Add("--args");
-        startInfo.ArgumentList.Add(string.Join(" ", arguments));
-        var runner = Process.Start(startInfo) ?? throw new InvalidOperationException("The hook launcher did not start.");
-        var errors = new System.Text.StringBuilder();
-        runner.ErrorDataReceived += (_, e) =>
-        {
-            if (e.Data != null)
-            {
-                lock (errors) { errors.AppendLine(e.Data); }
-            }
-        };
-        runner.BeginErrorReadLine();
-
-        var deadline = DateTime.UtcNow.AddSeconds(60);
-        while (true)
-        {
-            var remaining = deadline - DateTime.UtcNow;
-            var read = Task.Run(() => runner.StandardOutput.ReadLine());
-            if (remaining <= TimeSpan.Zero || !read.Wait(remaining))
-            {
-                break;
-            }
-
-            var line = read.Result;
-            if (line == null)
-            {
-                break;
-            }
-
-            var marker = line.IndexOf("\"pid\":", StringComparison.Ordinal);
-            if (line.StartsWith("{", StringComparison.Ordinal) && marker >= 0)
-            {
-                var digits = new string(line.Skip(marker + 6).TakeWhile(char.IsDigit).ToArray());
-                if (int.TryParse(digits, out var pid))
-                {
-                    _ = Task.Run(() => { try { while (runner.StandardOutput.ReadLine() != null) { } } catch { } });
-                    return Process.GetProcessById(pid);
-                }
-            }
+            startInfo.ArgumentList.Add(argument);
         }
 
-        try { runner.Kill(true); } catch { }
-        string detail;
-        lock (errors) { detail = errors.ToString().Trim(); }
-        throw new InvalidOperationException("The hook launcher did not report a game process id." + (detail.Length > 0 ? " " + detail : string.Empty));
+        using var runner = Process.Start(startInfo) ?? throw new InvalidOperationException("The launcher did not start.");
+        if (!runner.WaitForExit(90_000))
+        {
+            try { runner.Kill(true); } catch { }
+            throw new InvalidOperationException("The launcher did not finish within 90 s (see %AppData%\\SKYNET\\client\\launcher.log).");
+        }
+
+        if (!File.Exists(pidFile) || !int.TryParse(File.ReadAllText(pidFile).Trim(), out var pid))
+        {
+            throw new InvalidOperationException($"The launcher exited with code {runner.ExitCode} without reporting a game process id (see %AppData%\\SKYNET\\client\\launcher.log).");
+        }
+
+        return Process.GetProcessById(pid);
     }
 
     public DedicatedLaunchResult Start(ulong lobbyId, string? requestedMap)
@@ -219,11 +153,6 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
             if (!Directory.Exists(_workingDirectory))
             {
                 return DedicatedLaunchResult.Failed($"Dota dedicated working directory was not found at '{_workingDirectory}'.");
-            }
-
-            if (!_useHook && !File.Exists(_payloadDllPath))
-            {
-                return DedicatedLaunchResult.Failed($"Dota dedicated emulator payload was not found at '{_payloadDllPath}'.");
             }
 
             var port = AllocatePortLocked(settings.DedicatedPortStart);
@@ -288,23 +217,15 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
                 // launcher's payload DLL, not any stale steam_api64.dll beside Dota.
                 // steam_api resolves its ini and SKYNET logs from Dota's exe folder,
                 // while the executable bytes remain untouched on disk.
-                var process = _useHook
-                    ? LaunchThroughHook(arguments, environmentVariables, environmentVariables["SKYNET_LOG_SUFFIX"])
-                    : InjectedProcessLauncher.Launch(
-                        _executablePath,
-                        _payloadDllPath,
-                        arguments,
-                        _workingDirectory,
-                        environmentVariables,
-                        _showWindow);
-                File.WriteAllText(outputPath, _useHook ? $"Launched through hook launcher: {_hookLauncherPath}{Environment.NewLine}" : $"Launched through payload injection: {_payloadDllPath}{Environment.NewLine}");
+                var process = LaunchThroughLauncher(arguments, environmentVariables, environmentVariables["SKYNET_LOG_SUFFIX"]);
+                File.WriteAllText(outputPath, $"Launched through the launcher: {_launcherPath}{Environment.NewLine}");
                 File.WriteAllText(errorPath, string.Empty);
 
                 var reservation = new DedicatedReservation(lobbyId, port, map, process, DateTime.UtcNow);
                 _reservations[lobbyId] = reservation;
                 _logger.LogInformation(
-                    "Started Dota dedicated server pid {ProcessId} for lobby {LobbyId} on port {Port} map {Map}. Launcher: {Launcher}. Payload: {Payload}. Args: {Arguments}. Stdout: {StdoutPath}. Stderr: {StderrPath}",
-                    process.Id, lobbyId, port, map, _useHook ? "hook" : "payload", _useHook ? _hookLauncherPath : _payloadDllPath, string.Join(" ", arguments), outputPath, errorPath);
+                    "Started Dota dedicated server pid {ProcessId} for lobby {LobbyId} on port {Port} map {Map}. Launcher: {Launcher}. Args: {Arguments}. Stdout: {StdoutPath}. Stderr: {StderrPath}",
+                    process.Id, lobbyId, port, map, _launcherPath, string.Join(" ", arguments), outputPath, errorPath);
                 return new DedicatedLaunchResult(true, port, reservation.State, string.Empty);
             }
             catch (Exception ex)
