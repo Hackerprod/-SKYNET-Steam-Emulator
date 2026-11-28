@@ -154,7 +154,7 @@ namespace SKYNET.Callback
         #endregion
     }
 
-    [StructLayout(LayoutKind.Sequential, Pack = Platform.StructPackSize)]
+    [StructLayout(LayoutKind.Sequential, Pack = Platform.StructPlatformPackSize)]
     public struct FriendRichPresenceUpdate_t : ICallbackData
     {
         public ulong m_steamIDFriend; // CSteamID

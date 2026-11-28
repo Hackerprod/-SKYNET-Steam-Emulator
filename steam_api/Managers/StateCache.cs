@@ -19,12 +19,16 @@ namespace SKYNET.Managers
         // Only the server's avatar flag (a web avatar upload) asks for a re-download. A new cache entry also carries
         // 0x40 so Dota loads the image through GetSmallFriendAvatar, which RequestAvatar already guards.
         public readonly bool RefreshAvatar;
+        // The friend's rich presence dictionary changed (or a new entry arrived with one): Dota re-reads keys such as
+        // "lobby" only on FriendRichPresenceUpdate_t, never on PersonaStateChange_t.
+        public readonly bool RichChanged;
 
-        public PersonaDiff(ulong id, int flags, bool refreshAvatar = false)
+        public PersonaDiff(ulong id, int flags, bool refreshAvatar = false, bool richChanged = false)
         {
             Id = id;
             Flags = flags;
             RefreshAvatar = refreshAvatar;
+            RichChanged = richChanged;
         }
     }
 
@@ -172,6 +176,16 @@ namespace SKYNET.Managers
                     m_ulSteamID = diff.Id,
                     m_nChangeFlags = flags
                 });
+
+                if (diff.RichChanged)
+                {
+                    FriendActions.Fr($"rich-presence id={diff.Id}");
+                    CallbackManager.AddCallback(new FriendRichPresenceUpdate_t
+                    {
+                        m_steamIDFriend = diff.Id,
+                        m_nAppID = SteamEmulator.ReportedAppId
+                    });
+                }
 
                 if (diff.RefreshAvatar)
                 {
@@ -604,11 +618,11 @@ namespace SKYNET.Managers
 
             copy[np.SteamID] = np;
             r.Changed = true;
-            AddDiff(r, np.SteamID, DiffFlags(old, np));
+            AddDiff(r, np.SteamID, DiffFlags(old, np), !SameRichPresence(old?.RichPresence, np.RichPresence));
             return true;
         }
 
-        private static void AddDiff(MutateResult r, ulong id, int flags)
+        private static void AddDiff(MutateResult r, ulong id, int flags, bool richChanged = false)
         {
             if (flags == 0)
             {
@@ -619,12 +633,12 @@ namespace SKYNET.Managers
             {
                 if (r.Diffs[i].Id == id)
                 {
-                    r.Diffs[i] = new PersonaDiff(id, r.Diffs[i].Flags | flags, r.Diffs[i].RefreshAvatar);
+                    r.Diffs[i] = new PersonaDiff(id, r.Diffs[i].Flags | flags, r.Diffs[i].RefreshAvatar, r.Diffs[i].RichChanged || richChanged);
                     return;
                 }
             }
 
-            r.Diffs.Add(new PersonaDiff(id, flags));
+            r.Diffs.Add(new PersonaDiff(id, flags, false, richChanged));
         }
 
         // One mask per id per apply (see design section 6).
@@ -1115,7 +1129,7 @@ namespace SKYNET.Managers
                 var index = diffs.FindIndex(d => d.Id == id);
                 if (index >= 0)
                 {
-                    diffs[index] = new PersonaDiff(id, diffs[index].Flags | avatarFlag, true);
+                    diffs[index] = new PersonaDiff(id, diffs[index].Flags | avatarFlag, true, diffs[index].RichChanged);
                 }
                 else
                 {

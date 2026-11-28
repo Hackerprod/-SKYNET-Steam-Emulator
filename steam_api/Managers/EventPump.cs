@@ -163,6 +163,16 @@ namespace SKYNET.Managers
                     break;
 
                 case "gc_message":
+                    // The first poll replays the server's whole retained log. Pushes from before this session (old lobby
+                    // objects, chat messages) must not reach Dota: the hello it sends re-delivers the current lobby and
+                    // invites. DLL-side equivalent of a per-session floor (events carry no sequence on the wire); the
+                    // server events themselves are untouched. A push queued between login and the first poll is lost too.
+                    if (initialBatch)
+                    {
+                        FriendActions.Fr($"event type=gc_message msg={serverEvent.MessageType} result=replay-skipped");
+                        break;
+                    }
+
                     ApplyGCMessage(serverEvent);
                     break;
 
