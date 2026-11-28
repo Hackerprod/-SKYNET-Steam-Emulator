@@ -1,0 +1,122 @@
+using System.Net;
+using System.Text;
+
+namespace SKYNET.OrigSpike;
+
+/// <summary>Run configuration handed to the payload by the injector.</summary>
+internal sealed class Cfg
+{
+    public string Server = "http://10.0.0.1:27080/";
+    public uint AppId = 570, AccountId;
+    public string Persona = "", Instance = "";
+    public int Stage1Secs = 60;
+    public int MaxStage = 4;
+    public bool Stage3Test = true;
+}
+
+/// <summary>
+/// Minimal client of the SKYNET server, same contract as steam_api\Managers\APIClient.cs:
+/// POST api/auth/steam/session, GET api/friends, GET api/users/{id}, GET api/events, POST api/gamecoordinator/exchange.
+/// </summary>
+internal static class Srv
+{
+    public static Cfg C = new Cfg();
+    public static string Token = "";
+    public static ulong SelfId;
+    public static string SelfName = "";
+    public static volatile bool HasSession;
+    private static readonly object SessLock = new object();
+
+    public static string? Send(string method, string path, object? body, int timeoutMs, out int status)
+    {
+        status = 0;
+        try
+        {
+            var url = C.Server.TrimEnd('/') + "/" + path.TrimStart('/');
+            var req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = method; req.Proxy = null; req.Accept = "application/json";
+            req.Timeout = timeoutMs; req.ReadWriteTimeout = timeoutMs;
+            if (Token.Length > 0) req.Headers[HttpRequestHeader.Authorization] = "Bearer " + Token;
+            if (body != null)
+            {
+                var b = Encoding.UTF8.GetBytes(J.Dump(body));
+                req.ContentType = "application/json"; req.ContentLength = b.Length;
+                using (var rs = req.GetRequestStream()) rs.Write(b, 0, b.Length);
+            }
+            try
+            {
+                using (var resp = (HttpWebResponse)req.GetResponse()) { status = (int)resp.StatusCode; return Read(resp); }
+            }
+            catch (WebException wex) when (wex.Response is HttpWebResponse er)
+            {
+                using (er) { status = (int)er.StatusCode; return Read(er); }
+            }
+        }
+        catch (Exception ex) { Log.W("HTTP " + method + " " + path + " failed: " + ex.Message); return null; }
+    }
+
+    private static string Read(HttpWebResponse r)
+    {
+        using (var s = r.GetResponseStream()) using (var sr = new StreamReader(s, Encoding.UTF8)) return sr.ReadToEnd();
+    }
+
+    public static bool EnsureSession(int timeoutMs = 6000)
+    {
+        lock (SessLock)
+        {
+            if (HasSession) return true;
+            var steam = 76561197960265728UL + C.AccountId;
+            var req = new Dictionary<string, object>
+            {
+                ["AccountId"] = C.AccountId, ["SteamId"] = steam, ["AppId"] = C.AppId, ["PersonaName"] = C.Persona,
+                ["ClientInstanceId"] = C.Instance, ["ProcessRole"] = "client", ["UseActiveWebUser"] = true,
+            };
+            var txt = Send("POST", "api/auth/steam/session", req, timeoutMs, out var st);
+            Log.W("session POST status=" + st + " bytes=" + (txt?.Length ?? -1));
+            var o = txt == null ? null : J.Parse(txt);
+            var tok = J.S(o, "AccessToken");
+            if (tok.Length == 0) return false;
+            Token = tok;
+            var user = J.Get(o, "User");
+            var id = J.U64(user, "SteamId");
+            if (id == 0) { var acc = J.U64(user, "AccountId"); id = acc != 0 ? 76561197960265728UL + acc : steam; }
+            SelfId = id;
+            SelfName = J.S(user, "PersonaName"); if (SelfName.Length == 0) SelfName = C.Persona;
+            HasSession = true;
+            Log.W("session ok steamId=" + SelfId + " persona=" + SelfName);
+            return true;
+        }
+    }
+
+    public static List<object>? FriendsRaw()
+    {
+        var t = Send("GET", "api/friends", null, 6000, out var st);
+        if (t == null || st / 100 != 2) { Log.W("GET api/friends status=" + st); return null; }
+        var o = J.Parse(t) as System.Collections.IEnumerable;
+        return o?.Cast<object>().ToList();
+    }
+
+    public static object? UserRaw(ulong id)
+    {
+        var t = Send("GET", "api/users/" + id, null, 5000, out var st);
+        return t == null || st / 100 != 2 ? null : J.Parse(t);
+    }
+
+    public static object? Events(string cursor, int waitMs)
+    {
+        var t = Send("GET", "api/events?since=" + Uri.EscapeDataString(cursor) + "&waitMs=" + waitMs, null, waitMs + 8000, out var st);
+        return t == null || st / 100 != 2 ? null : J.Parse(t);
+    }
+
+    public static object? GcExchange(uint msgType, byte[] body, ulong sourceJob, bool gs, ulong gsSteam)
+    {
+        var req = new Dictionary<string, object>
+        {
+            ["AppId"] = C.AppId, ["MessageType"] = msgType, ["BodyBase64"] = Convert.ToBase64String(body ?? new byte[0]),
+            ["SourceJobId"] = sourceJob, ["SteamId"] = gs ? gsSteam : SelfId, ["GameServer"] = gs,
+        };
+        var t = Send("POST", "api/gamecoordinator/exchange", req, 15000, out var st);
+        Log.W("GC exchange msg=" + msgType + " status=" + st + " bytes=" + (t?.Length ?? -1));
+        return t == null ? null : J.Parse(t);
+    }
+}
