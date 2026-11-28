@@ -157,6 +157,10 @@ internal sealed class HookConfig
 
     /// <summary>steam_api.log or steam_api.&lt;suffix&gt;.log (Log.Initialize), and the hits table next to it.</summary>
     public string LogFileName => LogSuffix.Length > 0 ? "steam_api." + LogSuffix + ".log" : "steam_api.log";
+    /// <summary>STOP / stages / result files carry the log suffix too, so a client and several dedicated servers can share one folder (the game's SKYNET folder).</summary>
+    public string StopFileName => LogSuffix.Length > 0 ? "STOP." + LogSuffix : "STOP";
+    public string StagesFileName => LogSuffix.Length > 0 ? "stages." + LogSuffix + ".json" : "stages.json";
+    public string ResultFileName => LogSuffix.Length > 0 ? "result." + LogSuffix + ".json" : "result.json";
     public string HitsFileName => LogSuffix.Length > 0 ? "steam_api." + LogSuffix + ".hits.tsv" : "steam_api.hits.tsv";
 
     public override string ToString() =>

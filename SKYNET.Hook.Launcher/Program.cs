@@ -9,8 +9,11 @@ namespace SKYNET.Hook.Launcher;
 
 /// <summary>
 /// skynet-hook.exe
-///   run     [--out DIR] [--dota DIR] [--ini PATH] [--server URL] [--account N] [--persona S] [--instance S]
+///   run     [--out DIR (default <win64>\SKYNET, the emulator log folder)] [--dota DIR] [--ini PATH] [--server URL] [--account N] [--persona S] [--instance S]
 ///           [--stage 1..4] [--seconds N] [--stage1-secs N] [--args "..."] [--role client|dedicated] [--log-suffix S] [--kill] [--allow-running]
+///           [--show-window true|false] [--detach] [--env NAME=VALUE]...
+///           --show-window false: the game gets no visible window (CREATE_NO_WINDOW). --detach: print {"pid":N} and exit at once; the game keeps running.
+///           --env: set on the game process (also inherited env of this process reaches the game); role and log suffix are additionally passed as injection arguments.
 ///           Starts dota2.exe with NO emulator DLL (the original steam_api64.dll loads) and injects SKYNET.Hook.dll.
 ///   selftest                                                    builds every spec'd interface object offline
 /// </summary>
@@ -41,6 +44,9 @@ internal static class Program
         if (!a.Contains("--allow-running") && Process.GetProcessesByName("dota2").Length > 0)
         { Console.Error.WriteLine("dota2.exe is already running; refusing to start a second one (pass --allow-running to override)."); return 3; }
 
+        var showWindow = !string.Equals(Opt(a, "--show-window"), "false", StringComparison.OrdinalIgnoreCase);
+        for (var i = 0; i < a.Length - 1; i++)
+            if (string.Equals(a[i], "--env", StringComparison.OrdinalIgnoreCase)) { var kv = a[i + 1]; var eq = kv.IndexOf('='); if (eq > 0) Environment.SetEnvironmentVariable(kv.Substring(0, eq), kv.Substring(eq + 1)); }
         var gameArgs = ("-console -novid -condebug " + (Opt(a, "--args") ?? "")).Trim();
         var ini = Opt(a, "--ini") ?? HookConfig.DefaultIniPath(win64);
         // Explicit overrides only; the payload reads the ini itself (same HookConfig.Resolve, so the log shows exactly what it used).
@@ -54,9 +60,9 @@ internal static class Program
         var stage = int.TryParse(Opt(a, "--stage"), out var st) ? st : 4;
         var seconds = int.TryParse(Opt(a, "--seconds"), out var sc) ? sc : 150;
         var s1 = int.TryParse(Opt(a, "--stage1-secs"), out var s1s) ? s1s : 60;
-        var outDir = Path.GetFullPath(Opt(a, "--out") ?? Path.Combine(AppContext.BaseDirectory, "out", DateTime.Now.ToString("yyyyMMdd-HHmmss")));
+        var outDir = Path.GetFullPath(Opt(a, "--out") ?? Path.Combine(win64, "SKYNET"));
         Directory.CreateDirectory(outDir);
-        File.Delete(Path.Combine(outDir, "STOP"));
+        File.Delete(Path.Combine(outDir, cfg.StopFileName));
 
         var exe = Path.Combine(win64, "dota2.exe");
         var hook = typeof(HookEntryPoint).Assembly.Location;
@@ -66,8 +72,24 @@ internal static class Program
         Console.WriteLine("starting " + exe + " " + gameArgs + " (original steam_api64.dll, no emulator DLL), out=" + outDir);
         Console.WriteLine("dota folder: " + win64 + " (" + dotaFrom + ")");
         Console.WriteLine("config: " + cfg);
-        RemoteHooking.CreateAndInject(exe, gameArgs, 0, InjectionOptions.Default, hook, hook, out var pid, outDir, SpecDir, ini, server, account, persona, instance, stage, s1, 1, role, logSuffix);
-        Console.WriteLine("{\"pid\":" + pid + ",\"dir\":" + Json.Str(outDir) + ",\"server\":" + Json.Str(cfg.ServerUrl) + ",\"account\":" + cfg.AccountId + ",\"stage\":" + stage + ",\"role\":" + Json.Str(cfg.Role) + "}");
+        int pid;
+        if (showWindow)
+            RemoteHooking.CreateAndInject(exe, gameArgs, 0, InjectionOptions.Default, hook, hook, out pid, outDir, SpecDir, ini, server, account, persona, instance, stage, s1, 1, role, logSuffix);
+        else
+        {
+            pid = HiddenStart.StartSuspendedHidden(exe, gameArgs, win64, out var hThread, out var hProcess);
+            try
+            {
+                using var ready = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.ManualReset, @"Local\SKYNET_HOOK_READY_" + pid);
+                RemoteHooking.Inject(pid, InjectionOptions.Default, hook, hook, outDir, SpecDir, ini, server, account, persona, instance, stage, s1, 1, role, logSuffix);
+                if (!ready.WaitOne(60000)) Console.Error.WriteLine("warning: payload did not signal 'patched' within 60 s; resuming anyway");
+                HiddenStart.Resume(hThread);
+            }
+            catch { HiddenStart.Terminate(hProcess); throw; }
+            finally { HiddenStart.Close(hThread); HiddenStart.Close(hProcess); }
+        }
+        Console.WriteLine("{\"pid\":" + pid + ",\"dir\":" + Json.Str(outDir) + ",\"server\":" + Json.Str(cfg.ServerUrl) + ",\"account\":" + cfg.AccountId + ",\"stage\":" + stage + ",\"role\":" + Json.Str(cfg.Role) + ",\"showWindow\":" + (showWindow ? "true" : "false") + "}");
+        if (a.Contains("--detach")) return 0;
 
         var sw = Stopwatch.StartNew();
         Process? p = null; try { p = Process.GetProcessById(pid); } catch { }
@@ -78,11 +100,11 @@ internal static class Program
             Thread.Sleep(500);
         }
         var aliveAtEnd = !exited;
-        File.WriteAllText(Path.Combine(outDir, "STOP"), "");
+        File.WriteAllText(Path.Combine(outDir, cfg.StopFileName), "");
         Thread.Sleep(1500);
         if (a.Contains("--kill") && p != null && !p.HasExited) { try { p.Kill(); } catch { } Console.WriteLine("killed our dota2.exe pid " + pid); }
-        var stages = File.Exists(Path.Combine(outDir, "stages.json")) ? File.ReadAllText(Path.Combine(outDir, "stages.json")) : "null";
-        File.WriteAllText(Path.Combine(outDir, "result.json"),
+        var stages = File.Exists(Path.Combine(outDir, cfg.StagesFileName)) ? File.ReadAllText(Path.Combine(outDir, cfg.StagesFileName)) : "null";
+        File.WriteAllText(Path.Combine(outDir, cfg.ResultFileName),
             "{\"pid\":" + pid + ",\"ranSeconds\":" + (int)sw.Elapsed.TotalSeconds + ",\"processExitedEarly\":" + (exited ? "true" : "false") + ",\"exitCode\":" + exitCode + ",\"aliveAtEnd\":" + (aliveAtEnd ? "true" : "false") + ",\"stages\":" + stages + "}");
         Console.WriteLine(exited ? "dota2.exe EXITED after " + (int)sw.Elapsed.TotalSeconds + " s, exit code 0x" + exitCode.ToString("X") : "dota2.exe alive after " + seconds + " s");
         Console.WriteLine(stages);

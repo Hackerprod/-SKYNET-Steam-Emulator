@@ -15,7 +15,7 @@ public sealed class HookEntryPoint : IEntryPoint
     private readonly string _dir;
     private readonly int _stage1Secs;
     private readonly bool _s3test;
-    private string _hitsFile = "steam_api.hits.tsv";
+    private string _hitsFile = "steam_api.hits.tsv"; private string _stopFile = "STOP"; private string _stagesFile = "stages.json";
     private readonly long _t0 = Stopwatch.GetTimestamp();
 
     // Pass-through arguments (all primitives, set by skynet-hook.exe): empty string = "not given, use the ini / environment".
@@ -32,7 +32,7 @@ public sealed class HookEntryPoint : IEntryPoint
         {
             var exeDir = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule!.FileName)!;
             var cfg = HookConfig.Resolve(string.IsNullOrWhiteSpace(iniPath) ? HookConfig.DefaultIniPath(exeDir) : iniPath, server ?? "", account ?? "", persona ?? "", instance ?? "", role ?? "", logSuffix ?? "", Environment.CommandLine);
-            _hitsFile = cfg.HitsFileName;
+            _hitsFile = cfg.HitsFileName; _stopFile = cfg.StopFileName; _stagesFile = cfg.StagesFileName;
             Log.Open(outDir, cfg.LogFileName);
             Srv.C = new Cfg { Server = cfg.ServerUrl, AccountId = cfg.AccountId, Persona = cfg.PersonaName, Instance = cfg.ClientInstanceId, MaxStage = maxStage, Stage1Secs = stage1Secs,
                 AppId = cfg.AppId, ReportedAppId = cfg.ReportedAppId, Language = cfg.Language, Role = cfg.Role, UseActiveWebUser = cfg.UseActiveWebUser };
@@ -40,6 +40,7 @@ public sealed class HookEntryPoint : IEntryPoint
             Diag.HookExit();
             Log.W("payload up in pid " + Process.GetCurrentProcess().Id + " maxStage=" + maxStage + " server=" + cfg.ServerUrl + " account=" + cfg.AccountId);
             Log.W("config: " + cfg);
+            Log.W("env: " + string.Join(" ", new[] { "SKYNET_PROCESS_ROLE", "SKYNET_LOG_SUFFIX", "SKYNET_DEDICATED_LOBBY_ID", "SKYNET_DEDICATED_PORT" }.Select(k => k + "=" + (Environment.GetEnvironmentVariable(k) ?? "(unset)"))) + " passThru role='" + (role ?? "") + "' logSuffix='" + (logSuffix ?? "") + "' cmdline=" + Environment.CommandLine);
             Log.W("specs: " + SpecStore.Names().Count + " available, override folder " + (string.IsNullOrEmpty(Factory.SpecDir) ? "(none)" : Factory.SpecDir) + (Environment.GetEnvironmentVariable("SKYNET_HOOK_SPECS") is { Length: > 0 } sd ? " env SKYNET_HOOK_SPECS=" + sd : ""));
             // The game calls SteamAPI_Init microseconds after it loads steam_api64.dll, so polling for the module is a lost race
             // (measured: "SteamAPI_Init failed" at +0.01 s of the game log). Load the SAME file ourselves while the process is
@@ -52,14 +53,60 @@ public sealed class HookEntryPoint : IEntryPoint
                 if (pre != IntPtr.Zero) { var n0 = Hooks.Install(pre); foreach (var r in Hooks.Report) Log.W("hook: " + r); Log.W("pre-wake hooks installed: " + n0 + "/" + Hooks.Report.Count); _preInstalled = true; }
             }
             catch (Exception ex) { Log.W("pre-wake patch failed: " + ex.Message); }
-            try { RemoteHooking.WakeUpProcess(); } catch { }
+            SignalReady();
             Main(maxStage);
         }
-        catch (Exception ex) { Log.W("PAYLOAD FATAL " + ex); try { RemoteHooking.WakeUpProcess(); } catch { } }
+        catch (Exception ex) { Log.W("PAYLOAD FATAL " + ex); SignalReady(); }
+    }
+
+    /// <summary>Lets the process run: a hidden start (skynet-hook --show-window false) created it suspended and waits for the named event; CreateAndInject children are woken by EasyHook.</summary>
+    private static void SignalReady()
+    {
+        try
+        {
+            if (System.Threading.EventWaitHandle.TryOpenExisting(@"Local\SKYNET_HOOK_READY_" + Process.GetCurrentProcess().Id, out var ev)) { ev.Set(); ev.Dispose(); Log.W("hidden start: ready event signalled (patched before resume)"); StartWindowHider(); return; }
+        }
+        catch (Exception ex) { Log.W("ready event: " + ex.Message); }
+        try { RemoteHooking.WakeUpProcess(); } catch { }
+    }
+
+    // The game shows its own console window explicitly (measured: STARTF_USESHOWWINDOW/SW_HIDE and CREATE_NO_WINDOW leave it visible),
+    // so in a hidden start (ShowWindow=false) every visible top-level window of this process is hidden again, polled for the process lifetime.
+    private static void StartWindowHider()
+    {
+        var t = new System.Threading.Thread(() =>
+        {
+            var pid = (uint)Process.GetCurrentProcess().Id; var first = 0L; var hidden = 0;
+            var t0 = Stopwatch.StartNew();
+            while (true)
+            {
+                try
+                {
+                    WinApi.EnumWindows((h, l) =>
+                    {
+                        WinApi.GetWindowThreadProcessId(h, out var p);
+                        if (p == pid && WinApi.IsWindowVisible(h)) { WinApi.ShowWindow(h, 0); hidden++; if (first == 0) { first = t0.ElapsedMilliseconds; Log.W("hidden start: hid first window at +" + first + " ms after resume"); } }
+                        return true;
+                    }, IntPtr.Zero);
+                }
+                catch { }
+                Thread.Sleep(15);
+            }
+        }) { IsBackground = true, Name = "skynet-hide-windows" };
+        t.Start();
+    }
+
+    private static class WinApi
+    {
+        public delegate bool EnumProc(IntPtr h, IntPtr l);
+        [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+        [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     }
 
     private bool _preInstalled;
-    private string Stop => Path.Combine(_dir, "STOP");
+    private string Stop => Path.Combine(_dir, _stopFile);
 
     private void Main(int maxStage)
     {
@@ -194,7 +241,7 @@ public sealed class HookEntryPoint : IEntryPoint
             sb.Append(" \"stage4\":{\"pass\":" + (s4 ? "true" : "false") + ",\"sent\":" + GcBridge.Sent + ",\"exchangeOk\":" + GcBridge.ExchangeOk + ",\"exchangeFail\":" + GcBridge.ExchangeFail + ",\"queued\":" + GcBridge.Queued + ",\"retrieved\":" + GcBridge.Retrieved +
                       ",\"sentTypes\":" + Json.Str(string.Join(",", GcBridge.SentTypes.OrderBy(k => k.Key).Select(k => k.Key + "x" + k.Value))) + ",\"recvTypes\":" + Json.Str(string.Join(",", GcBridge.RecvTypes.OrderBy(k => k.Key).Select(k => k.Key + "x" + k.Value))) + "},\n");
             sb.Append(" \"callbacksRegisteredById\":" + Json.Str(string.Join(",", Hub.RegisteredById.OrderBy(k => k.Key).Select(k => k.Key + "x" + k.Value))) + "\n}");
-            File.WriteAllText(Path.Combine(_dir, "stages.json"), sb.ToString());
+            File.WriteAllText(Path.Combine(_dir, _stagesFile), sb.ToString());
         }
         catch (Exception ex) { Log.W("WriteState: " + ex.Message); }
     }
