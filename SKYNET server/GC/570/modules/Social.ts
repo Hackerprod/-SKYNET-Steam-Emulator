@@ -6,6 +6,7 @@ import {
     CMsgClientToGCEmoticonDataRequest,
     CMsgClientToGCSocialFeedPostCommentRequest,
     CMsgDOTAJoinChatChannel,
+    CMsgDOTAChatMember,
     CMsgDOTAJoinChatChannelResponse,
     CMsgDOTAJoinChatChannelResponse_Result,
     CMsgGCMatchDetailsRequest,
@@ -71,6 +72,9 @@ export class Social {
         const channel = ctx.services.chat.join(channelName, channelType);
 
         if (channel === null) {
+            ctx.logger.info(
+                "Chat: join refused account=" + ctx.accountId + " name=" + channelName + " type=" + channelType + " (channel full)"
+            );
             ctx.reply({
                 response: 0,
                 channelName,
@@ -80,25 +84,44 @@ export class Social {
             return true;
         }
 
+        ctx.logger.info(
+            "Chat: join account=" + ctx.accountId + " name=" + channel.channelName + " type=" + channel.channelType +
+            " channelId=" + channel.channelId + " members=" + channel.members.length + " justJoined=" + channel.justJoined
+        );
+
         bindPrivateChatRuntimeChannel(channel.channelName, channel.channelId, {
             steamId: ctx.steamId,
             accountId: ctx.accountId,
             personaName: ctx.personaName
         });
 
+        // Regional channels return only the joiner (captured); every other channel type
+        // lists all current members.
+        const members: CMsgDOTAChatMember[] = [];
+        if (channel.channelType === 0) {
+            members.push({
+                steamId: ctx.steamId,
+                personaName: ctx.personaName,
+                channelUserId: channel.channelUserId,
+                status: 0
+            });
+        } else {
+            for (const member of channel.members) {
+                members.push({
+                    steamId: member.steamId,
+                    personaName: member.personaName,
+                    channelUserId: member.channelUserId,
+                    status: 0
+                });
+            }
+        }
+
         ctx.reply({
             response: 0,
             channelName: channel.channelName,
             channelId: channel.channelId,
             maxMembers: channel.maxMembers,
-            members: [
-                {
-                    steamId: ctx.steamId,
-                    personaName: ctx.personaName,
-                    channelUserId: channel.channelUserId,
-                    status: 0
-                }
-            ],
+            members,
             channelType: channel.channelType,
             result: CMsgDOTAJoinChatChannelResponse_Result.JoinSuccess,
             channelUserId: channel.channelUserId,

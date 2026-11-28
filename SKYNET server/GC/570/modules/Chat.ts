@@ -89,7 +89,8 @@ export class Chat {
         const channel = ctx.services.chat.get(channelId);
         if (channel === null || !channel.isMember) {
             ctx.logger.info(
-                "Chat: dropped message from account " + ctx.accountId + " for unknown channel " + channelId
+                "Chat: dropped message from account " + ctx.accountId + " for unknown channel " + channelId +
+                " (known: " + ctx.services.chat.all().map((known) => known.channelId).join(",") + ")"
             );
             return true;
         }
@@ -107,9 +108,9 @@ export class Chat {
             eventId: sender.activeEventId,
             badgeLevel: sender.level,
             eventLevel: sender.level,
-            shareProfileAccountId: request.shareProfileAccountId,
-            sharePartyId: request.sharePartyId,
-            shareLobbyId: request.shareLobbyId,
+            shareProfileAccountId: request.shareProfileAccountId ? request.shareProfileAccountId : undefined,
+            sharePartyId: request.sharePartyId ? request.sharePartyId : undefined,
+            shareLobbyId: request.shareLobbyId ? request.shareLobbyId : undefined,
             chatWheelMessage: request.chatWheelMessage
         };
 
@@ -123,11 +124,14 @@ export class Chat {
             message = { ...message, coinFlip: request.coinFlip };
         }
 
-        ctx.services.chat.broadcast(
+        const delivered = ctx.services.chat.broadcast(
             channelId,
             Msg.GCChatMessage,
             ctx.encode(Proto.CMsgDOTAChatMessage, message),
             false
+        );
+        ctx.logger.info(
+            "Chat: ok account=" + ctx.accountId + " channelId=" + channelId + " len=" + text.length + " delivered=" + delivered
         );
         return true;
     }
@@ -255,7 +259,7 @@ export class Chat {
             eventId: sender.activeEventId,
             badgeLevel: sender.level,
             eventLevel: sender.level,
-            chatFlags: request.chatFlags,
+            chatFlags: request.chatFlags ? request.chatFlags : undefined,
             chatWheelMessage: request.chatWheelMessage
         };
         if (text.trim().startsWith("/roll")) {

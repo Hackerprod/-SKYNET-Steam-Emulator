@@ -405,7 +405,10 @@ public static class GcScriptSelfCheck
         var hello = plugin.Exchange(inviteeContext, RequestFor(inviteeContext, 4006, Serialize(new CMsgClientHello())));
         var staleInvite = queuedMessages.Any(message =>
             message.SteamId == inviteeContext.SteamId && message.Message.MessageType == 24
-            && Deserialize<CMsgSOCacheSubscribed>(message.Message.PayloadBase64).Objects.Any(item => item.TypeId == 2013));
+            && Deserialize<CMsgSOCacheSubscribed>(message.Message.PayloadBase64).Objects.Any(item => item.TypeId == 2011))
+            || hello.Messages.Any(message =>
+                message.MessageType == 24
+                && Deserialize<CMsgSOCacheSubscribed>(message.PayloadBase64).Objects.Any(item => item.TypeId == 2011));
         ok &= hello.Handled && hello.Messages.Any(message => message.MessageType == 4004) && !staleInvite;
         write($"hello after invited lobby gone -> handled={hello.Handled}, messages={hello.Messages.Count}, staleInvite={staleInvite}, ok={ok}");
         return ok;
@@ -425,7 +428,7 @@ public static class GcScriptSelfCheck
         var created = reply == null ? null : Deserialize<CMsgInvitationCreated>(reply.PayloadBase64);
         var queued = queuedMessages.FirstOrDefault(message => message.SteamId == inviteeSteamId && message.Message.MessageType == 24);
         var inviteCache = queued.Message == null ? null : Deserialize<CMsgSOCacheSubscribed>(queued.Message.PayloadBase64);
-        var inviteType = inviteCache?.Objects.FirstOrDefault(item => item.TypeId == 2013);
+        var inviteType = inviteCache?.Objects.FirstOrDefault(item => item.TypeId == 2011);
         var invitePayload = inviteType?.ObjectDatas.FirstOrDefault();
         var invite = invitePayload is { Length: > 0 } ? DeserializeBytes<CSODOTALobbyInvite>(invitePayload) : null;
         var inviteMember = invite?.Members.FirstOrDefault();
@@ -438,6 +441,9 @@ public static class GcScriptSelfCheck
             && inviteCache?.OwnerSoid?.Type == 4
             && inviteCache.OwnerSoid.Id == created.GroupId
             && inviteType != null
+            && inviteType.TypeId == 2011
+            && inviteCache.ServiceId == 0
+            && inviteCache.SyncVersion == 0
             && invite?.GroupId == created.GroupId
             && invite.SenderId == context.SteamId
             && invite.SenderName == context.PersonaName
@@ -479,6 +485,43 @@ public static class GcScriptSelfCheck
         return ok;
     }
 
+    private static IEnumerable<int> ScanProtoFieldNumbers(byte[] data)
+    {
+        var fields = new List<int>();
+        var i = 0;
+        ulong ReadVarint()
+        {
+            ulong value = 0;
+            var shift = 0;
+            while (i < data.Length)
+            {
+                var b = data[i++];
+                value |= (ulong)(b & 0x7F) << shift;
+                if ((b & 0x80) == 0) break;
+                shift += 7;
+            }
+            return value;
+        }
+
+        while (i < data.Length)
+        {
+            var tag = ReadVarint();
+            fields.Add((int)(tag >> 3));
+            switch ((int)(tag & 7))
+            {
+                case 0: ReadVarint(); break;
+                case 1: i += 8; break;
+                case 2:
+                    var length = (int)ReadVarint();
+                    i += length;
+                    break;
+                case 5: i += 4; break;
+                default: return fields;
+            }
+        }
+        return fields;
+    }
+
     private static bool ExpectChatFlow(
         GameCoordinatorScriptPlugin plugin,
         GameCoordinatorContext context,
@@ -516,10 +559,75 @@ public static class GcScriptSelfCheck
                 && channel.ChannelType == join.ChannelType
                 && channel.NumMembers == 1) == true;
 
+        // Non-regional channels list every member in the join response and notify the others (7013).
+        var lobbyChatName = "lobby_selfcheck";
+        var lobbyJoin1 = plugin.Exchange(
+            context,
+            Request(7009, Serialize(new CMsgDOTAJoinChatChannel { ChannelName = lobbyChatName, ChannelType = DOTAChatChannelTypet.DOTAChannelTypeLobby })));
+        queuedMessages.Clear();
+        var lobbyJoin2 = plugin.Exchange(
+            friendContext,
+            RequestFor(
+                friendContext,
+                7009,
+                Serialize(new CMsgDOTAJoinChatChannel { ChannelName = lobbyChatName, ChannelType = DOTAChatChannelTypet.DOTAChannelTypeLobby })));
+        var lobbyJoin2Message = lobbyJoin2.Messages.FirstOrDefault(message => message.MessageType == 7010);
+        var lobbyJoin2Body = lobbyJoin2Message == null
+            ? null
+            : Deserialize<CMsgDOTAJoinChatChannelResponse>(lobbyJoin2Message.PayloadBase64);
+        var lobbyJoinOtherJoined = queuedMessages.Any(message =>
+            message.SteamId == context.SteamId && message.Message.MessageType == 7013);
+        var lobbyJoinOk = lobbyJoin1.Handled
+            && lobbyJoin2Body?.Members.Count == 2
+            && lobbyJoin2Body.Members.Any(member => member.SteamId == context.SteamId)
+            && lobbyJoin2Body.Members.Any(member => member.SteamId == friendContext.SteamId)
+            && lobbyJoinOtherJoined;
+        if (lobbyJoin2Body != null)
+        {
+            plugin.Exchange(friendContext, RequestFor(friendContext, 7272, Serialize(new CMsgDOTALeaveChatChannel { ChannelId = lobbyJoin2Body.ChannelId })));
+            plugin.Exchange(context, Request(7272, Serialize(new CMsgDOTALeaveChatChannel { ChannelId = lobbyJoin2Body.ChannelId })));
+        }
+        joinOk &= lobbyJoinOk;
+        write($"chat flow -> nonRegionalJoinMembers={lobbyJoin2Body?.Members.Count}, otherJoined={lobbyJoinOtherJoined}, ok={lobbyJoinOk}");
+
         var chatBody = Serialize(new CMsgDOTAChatMessage { ChannelId = channelId, Text = "hello" });
+        var friendChannelJoin = plugin.Exchange(
+            friendContext,
+            RequestFor(
+                friendContext,
+                7009,
+                Serialize(new CMsgDOTAJoinChatChannel { ChannelName = join.ChannelName, ChannelType = join.ChannelType })));
+        var friendChannelJoinBody = friendChannelJoin.Messages
+            .Where(message => message.MessageType == 7010)
+            .Select(message => Deserialize<CMsgDOTAJoinChatChannelResponse>(message.PayloadBase64))
+            .FirstOrDefault();
+        queuedMessages.Clear();
         var chatResponse = plugin.Exchange(context, Request(7273, chatBody));
         var chatOk = chatResponse.Handled
             && chatResponse.Messages.Count == 0;
+
+        // The recipient must get a plain-text message: no share/flag fields present (proto2 has-bits).
+        var deliveredChat = queuedMessages.FirstOrDefault(message =>
+            message.SteamId == friendContext.SteamId && message.Message.MessageType == 7273);
+        var deliveredChatBody = deliveredChat.Message == null
+            ? null
+            : Deserialize<CMsgDOTAChatMessage>(deliveredChat.Message.PayloadBase64);
+        var forbiddenTags = new HashSet<int> { 6, 13, 15, 17, 18, 19, 20, 22, 23 };
+        var rawTagsOk = deliveredChat.Message != null
+            && !ScanProtoFieldNumbers(Convert.FromBase64String(deliveredChat.Message.PayloadBase64)).Any(forbiddenTags.Contains);
+        var chatPlainText = friendChannelJoinBody != null
+            && deliveredChatBody != null
+            && deliveredChatBody.Text == "hello"
+            && deliveredChatBody.AccountId == context.AccountId
+            && deliveredChatBody.PersonaName == context.PersonaName
+            && deliveredChatBody.ChannelId == friendChannelJoinBody.ChannelId
+            && !deliveredChatBody.ShouldSerializeShareProfileAccountId()
+            && !deliveredChatBody.ShouldSerializeSharePartyId()
+            && !deliveredChatBody.ShouldSerializeShareLobbyId()
+            && !deliveredChatBody.ShouldSerializeChatFlags()
+            && rawTagsOk;
+        write($"chat flow -> chatType plainText={chatPlainText}");
+        chatOk &= chatPlainText;
 
         var leaveResponse = plugin.Exchange(context, Request(7272, Serialize(new CMsgDOTALeaveChatChannel { ChannelId = channelId })));
         var leftMessage = leaveResponse.Messages.FirstOrDefault(message => message.MessageType == 7014);
@@ -868,7 +976,7 @@ public static class GcScriptSelfCheck
         write(
             $"dedicated attach flow -> infoHandled={infoResponse.Handled}, availableHandled={availableResponse.Handled}, " +
             $"queued={queuedMessages.Count}, state={lobby?.state}, connect={lobby?.Connect}, " +
-            $"leaderMembers={leaderLobby?.AllMembers.Count}, leaderLan={leaderLobby?.Lan}/{leaderLobby?.ServerRegion}, friendLan={friendLobby?.Lan}/{friendLobby?.ServerRegion}, " +
+            $"leaderMembers={leaderLobby?.AllMembers.Count}, leaderLan={leaderLobby?.Lan}/{leaderLobby?.ServerRegion}, friendLan={friendLobby?.Lan}/{friendLobby?.ServerRegion}, " +
             $"recipients=[{string.Join(",", queuedMessages.Select(q => $"{q.SteamId}:{q.Message.MessageType}"))}] leader={leaderContext.SteamId} friend={friendContext.SteamId}, " +
             $"serverOwnerCaches={serverOwnerCaches.Length}, serverItems={serverItems.Length}, " +
             $"heroClass={serverHeroItem?.EquippedStates.FirstOrDefault()?.NewClass}, " +

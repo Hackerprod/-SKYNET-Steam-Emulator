@@ -31,9 +31,10 @@ export const DOTA_SO_SERVER_STATIC_LOBBY = 2016;
 // Protocol versions used by the GC welcome/SO cache handshake.
 export const DOTA_GC_SOCACHE_FILE_VERSION = 20;
 
-// The working lobby invite flow currently uses the 2013 cache bucket. Keep this
-// value separate from DOTA_SO_LOBBY_INVITE_CANONICAL so we can document the
-// canonical mapping without changing the validated lobby wire flow.
+// 2013 is the empty bucket carried inside the lobby cache bundle (captured from a
+// real client: [2004, 2013, 2014, 2015, 2016]). It is NOT the pending lobby invite:
+// that SO is DOTA_SO_LOBBY_INVITE_CANONICAL (2011, client.dll
+// CProtoBufSharedObject<CSODOTALobbyInvite, 2011>).
 //
 // Keep this as a direct literal. The TypeScript runtime may evaluate imported
 // const-to-const aliases before the referenced export is materialized, which can

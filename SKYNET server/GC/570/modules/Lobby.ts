@@ -84,13 +84,17 @@ import {
     DOTA_SO_SERVER_STATIC_LOBBY,
     DOTA_SO_SERVICE_GAME,
     DOTA_SO_STATIC_LOBBY,
+    DOTA_SO_LOBBY_INVITE_CANONICAL,
     DOTA_SO_WORKING_LOBBY_INVITE_CACHE,
     SO_OWNER_INVITE,
     SO_OWNER_LOBBY_GROUP
 } from "./shared/soIds";
 
 const LOBBY_OBJECT_TYPE_ID = DOTA_SO_LOBBY;
-const LOBBY_INVITE_OBJECT_TYPE_ID = DOTA_SO_WORKING_LOBBY_INVITE_CACHE;
+// Empty bucket inside the lobby cache bundle (captured from a real client).
+const LOBBY_BUNDLE_BUCKET_TYPE_ID = DOTA_SO_WORKING_LOBBY_INVITE_CACHE;
+// Pending lobby invite SO: client.dll CProtoBufSharedObject<CSODOTALobbyInvite, 2011>.
+const LOBBY_INVITE_SO_TYPE_ID = DOTA_SO_LOBBY_INVITE_CANONICAL;
 const LOBBY_STATIC_OBJECT_TYPE_ID = DOTA_SO_STATIC_LOBBY;
 const LOBBY_SERVER_OBJECT_TYPE_ID = DOTA_SO_SERVER_LOBBY;
 const LOBBY_SERVER_STATIC_OBJECT_TYPE_ID = DOTA_SO_SERVER_STATIC_LOBBY;
@@ -1126,6 +1130,9 @@ function joinLobbyState(ctx: RawMessageContext, lobby: LobbyState, passKey: stri
     if (lobby.state !== LOBBY_UI || (!bypassPassword && lobby.passKey !== "" && lobby.passKey !== passKey)) {
         return false;
     }
+    if (lobby.members.length >= MAX_MEMBERS && findMember(lobby, ctx.steamId) === null) {
+        return false;
+    }
 
     leaveCurrent(ctx, lobby.lobbyId);
     const member = ensureMember(lobby, ctx.steamId, ctx.accountId, ctx.personaName, ctx.clock.now(), ctx);
@@ -1613,10 +1620,10 @@ function buildLobbySoCacheSubscribed(ctx: GcContextBase, lobby: LobbyState, remo
     return {
         objects: [
             subscribedType(LOBBY_OBJECT_TYPE_ID, [ctx.encode(Proto.CSODOTALobby, buildLobbyObject(lobby, remoteMember))]),
-            // Practice lobby caches include an empty lobby-invite SO bucket.
-            // Dota uses the same type id for pending lobby invites targeted
-            // at owner type 4, so both flows must stay on 2013.
-            subscribedType(LOBBY_INVITE_OBJECT_TYPE_ID, [
+            // Practice lobby caches include an empty bucket of type 2013 (matches the
+            // capture). Pending lobby invites are a different SO type (2011), see
+            // LOBBY_INVITE_SO_TYPE_ID.
+            subscribedType(LOBBY_BUNDLE_BUCKET_TYPE_ID, [
                 ctx.encode(Proto.CSODOTALobbyInvite, buildLobbyInviteObject())
             ]),
             subscribedType(LOBBY_STATIC_OBJECT_TYPE_ID, [
@@ -1659,7 +1666,7 @@ function buildLobbyMultipleObjects(
         return {
             objectsModified: [
                 {
-                    typeId: LOBBY_INVITE_OBJECT_TYPE_ID,
+                    typeId: LOBBY_BUNDLE_BUCKET_TYPE_ID,
                     objectData: ctx.encode(Proto.CSODOTALobbyInvite, buildLobbyInviteObject())
                 },
                 {
@@ -2057,14 +2064,12 @@ function buildInviteSubscribed(ctx: GcContextBase, invite: LobbyInviteState): CM
     return {
         objects: [
             {
-                typeId: LOBBY_INVITE_OBJECT_TYPE_ID,
+                typeId: LOBBY_INVITE_SO_TYPE_ID,
                 objectData: [ctx.encode(Proto.CSODOTALobbyInvite, buildInviteObject(invite))]
             }
         ],
         version: invite.inviteId,
-        ownerSoid: { type: LOBBY_INVITE_OWNER_TYPE, id: invite.lobbyId },
-        serviceId: LOBBY_SERVICE_ID,
-        syncVersion: invite.inviteId
+        ownerSoid: { type: LOBBY_INVITE_OWNER_TYPE, id: invite.lobbyId }
     };
 }
 
