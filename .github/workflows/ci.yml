@@ -96,3 +96,33 @@ jobs:
           }
           Write-Output "No C# compile errors (the DllExport native-emit failure above, if any, is expected under dotnet build)."
           exit 0
+
+  hook:
+    name: Build SKYNET.Hook and self-test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build SKYNET.Hook
+        run: dotnet build SKYNET.Hook/SKYNET.Hook.csproj -c Release
+
+      - name: Build skynet-hook launcher
+        run: dotnet build SKYNET.Hook.Launcher/SKYNET.Hook.Launcher.csproj -c Release
+
+      - name: Build SkynetHookCheck
+        run: dotnet build DeveloperTools/SkynetHookCheck/SkynetHookCheck.csproj -c Release
+
+      # Builds every spec'd interface object offline; fails on a mismatch with the expected totals.
+      - name: Self-test (247 interface objects, 7374 slots, 0 problems)
+        shell: pwsh
+        run: |
+          $out = dotnet run --project DeveloperTools/SkynetHookCheck -c Release --no-build -- selftest | Out-String
+          Write-Output $out
+          if ($LASTEXITCODE -ne 0 -or $out -notmatch "247 interface objects, 7374 slots built, 0 problems") {
+            Write-Error "selftest did not report the expected totals"
+            exit 1
+          }
