@@ -23,6 +23,9 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
     private readonly int _tvPortOffset;
     private readonly TimeSpan _startupTimeout;
     private readonly bool _showWindow;
+    // Optional: launch the dedicated through the in-memory hook experiment (DeveloperTools/SkynetOriginalHookSpike) instead of
+    // injecting the emulator DLL. Empty (default) keeps the normal payload injection.
+    private readonly string _externalLauncher;
     private readonly Dictionary<ulong, DedicatedReservation> _reservations = new();
 
     public DotaDedicatedServerSupervisor(
@@ -46,6 +49,55 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
         _tvPortOffset = Math.Clamp(configuration.GetValue("GameCoordinator:Dota:Dedicated:TvPortOffset", 10000), 1, 30000);
         _startupTimeout = TimeSpan.FromSeconds(Math.Clamp(configuration.GetValue("GameCoordinator:Dota:Dedicated:StartupTimeoutSeconds", 120), 10, 180));
         _showWindow = configuration.GetValue("GameCoordinator:Dota:Dedicated:ShowWindow", true);
+        _externalLauncher = configuration.GetValue<string>("GameCoordinator:Dota:Dedicated:ExternalLauncher") ?? string.Empty;
+    }
+
+    // Runs "<launcher> run --dota <win64> --out <dir> --args <game args> --allow-running" and returns the dota2 process it
+    // starts (the launcher prints {"pid":N,...} when the game is up and keeps running until the game exits).
+    private Process LaunchThroughExternalLauncher(List<string> arguments, string outputPath)
+    {
+        var launcher = Path.GetFullPath(_externalLauncher);
+        var startInfo = new ProcessStartInfo(launcher)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            CreateNoWindow = true,
+            WorkingDirectory = Path.GetDirectoryName(launcher) ?? string.Empty
+        };
+        startInfo.ArgumentList.Add("run");
+        startInfo.ArgumentList.Add("--dota");
+        startInfo.ArgumentList.Add(Path.GetDirectoryName(_executablePath) ?? string.Empty);
+        startInfo.ArgumentList.Add("--out");
+        startInfo.ArgumentList.Add(outputPath + ".hook");
+        startInfo.ArgumentList.Add("--seconds");
+        startInfo.ArgumentList.Add("86400");
+        startInfo.ArgumentList.Add("--allow-running");
+        startInfo.ArgumentList.Add("--args");
+        startInfo.ArgumentList.Add(string.Join(" ", arguments));
+        var runner = Process.Start(startInfo) ?? throw new InvalidOperationException("The external launcher did not start.");
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (DateTime.UtcNow < deadline)
+        {
+            var line = runner.StandardOutput.ReadLine();
+            if (line == null)
+            {
+                break;
+            }
+
+            var marker = line.IndexOf("\"pid\":", StringComparison.Ordinal);
+            if (line.StartsWith("{", StringComparison.Ordinal) && marker >= 0)
+            {
+                var digits = new string(line.Skip(marker + 6).TakeWhile(char.IsDigit).ToArray());
+                if (int.TryParse(digits, out var pid))
+                {
+                    _ = Task.Run(() => { try { while (runner.StandardOutput.ReadLine() != null) { } } catch { } });
+                    return Process.GetProcessById(pid);
+                }
+            }
+        }
+
+        try { runner.Kill(); } catch { }
+        throw new InvalidOperationException("The external launcher did not report a game process id.");
     }
 
     public DedicatedLaunchResult Start(ulong lobbyId, string? requestedMap)
@@ -152,13 +204,15 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
                 // launcher's payload DLL, not any stale steam_api64.dll beside Dota.
                 // steam_api resolves its ini and SKYNET logs from Dota's exe folder,
                 // while the executable bytes remain untouched on disk.
-                var process = InjectedProcessLauncher.Launch(
-                    _executablePath,
-                    _payloadDllPath,
-                    arguments,
-                    _workingDirectory,
-                    environmentVariables,
-                    _showWindow);
+                var process = _externalLauncher.Length > 0
+                    ? LaunchThroughExternalLauncher(arguments, outputPath)
+                    : InjectedProcessLauncher.Launch(
+                        _executablePath,
+                        _payloadDllPath,
+                        arguments,
+                        _workingDirectory,
+                        environmentVariables,
+                        _showWindow);
                 File.WriteAllText(outputPath, $"Launched through payload injection: {_payloadDllPath}{Environment.NewLine}");
                 File.WriteAllText(errorPath, string.Empty);
 
