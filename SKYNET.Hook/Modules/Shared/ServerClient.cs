@@ -43,6 +43,7 @@ internal static class Srv
                 req.ContentType = "application/json"; req.ContentLength = b.Length;
                 using (var rs = req.GetRequestStream()) rs.Write(b, 0, b.Length);
             }
+            else if (method != "GET") req.ContentLength = 0;   // bodyless POST (lobby join/leave): without it some HTTP stacks answer 411
             try
             {
                 using (var resp = (HttpWebResponse)req.GetResponse()) { status = (int)resp.StatusCode; return Read(resp); }
@@ -113,6 +114,7 @@ internal static class Srv
     public static object? Events(string cursor, int waitMs)
     {
         var t = Send("GET", "api/events?since=" + Uri.EscapeDataString(cursor) + "&waitMs=" + waitMs, null, waitMs + 8000, out var st);
+        if (st == 401) { Log.W("events -> 401, session reset"); HasSession = false; Token = ""; }   // the event loop logs in again
         return t == null || st / 100 != 2 ? null : J.Parse(t);
     }
 

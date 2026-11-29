@@ -177,7 +177,11 @@ internal static class EventLoop
         {
             try
             {
-                if (!Srv.HasSession) { Thread.Sleep(500); continue; }
+                if (!Srv.HasSession)
+                {
+                    if (!Srv.EnsureSession(3000)) { Thread.Sleep(1000); continue; }   // server restarted / token expired: new session, new cursor (its first batch is a replay)
+                    cursor = "";
+                }
                 var initial = cursor.Length == 0;
                 var env = Srv.Events(cursor, 1000);
                 if (env == null) { Thread.Sleep(500); continue; }
@@ -194,6 +198,9 @@ internal static class EventLoop
                         case "persona_state_changed": case "friend_added": case "friend_request_received": case "friend_request_sent":
                         case "friend_presence_changed": case "friend_removed":
                             if (!initial) social = true;
+                            break;
+                        case "lobby_created": case "lobby_updated": case "lobby_member_updated": case "lobby_joined": case "lobby_left": case "lobby_removed":
+                            if (!initial) Lobbies.OnEvent(t, e);
                             break;
                         case "gc_message":
                             if (initial || J.S(e, "PayloadBase64").Length == 0) break;
