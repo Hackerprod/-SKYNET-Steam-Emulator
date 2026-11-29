@@ -10,17 +10,15 @@ namespace SKYNET.Hook;
 /// <summary>
 /// ISteamFriends Get{Small,Medium,Large}FriendAvatar and ISteamUtils GetImageSize/GetImageRGBA, following the legacy flow:
 /// an unknown avatar returns -1 and is downloaded (GET api/users/{id}/avatar, PNG) on a worker thread; once decoded the three
-/// sizes (32/64/184 RGBA) get stable handles and AvatarImageLoaded_t (334) + PersonaStateChange(avatar) are posted.
+/// sizes (32/64/184 RGBA) get stable handles in the Images registry and AvatarImageLoaded_t (334) + PersonaStateChange(avatar) are posted.
 /// </summary>
 internal static class Avatars
 {
-    private sealed class Av { public int[] H = new int[3]; public byte[][] Rgba = new byte[3][]; public byte[]? Png; }
+    private sealed class Av { public int[] H = new int[3]; public byte[]? Png; }
 
     private static readonly int[] Dim = { 32, 64, 184 };
     private static readonly ConcurrentDictionary<ulong, Av> ById = new ConcurrentDictionary<ulong, Av>();
-    private static readonly ConcurrentDictionary<int, KeyValuePair<Av, int>> ByHandle = new ConcurrentDictionary<int, KeyValuePair<Av, int>>();
     private static readonly ConcurrentDictionary<ulong, long> Fetching = new ConcurrentDictionary<ulong, long>();   // id -> tick of last failure (0 = in flight)
-    private static int _next;
 
     /// <summary>Image handle of size 0 small (32), 1 medium (64), 2 large (184); -1 while unknown (the download is started).</summary>
     public static int Handle(ulong id, int size)
@@ -31,13 +29,8 @@ internal static class Avatars
         return -1;
     }
 
-    /// <summary>Square side of an image handle, 0 when unknown.</summary>
-    public static int Side(int handle) => ByHandle.TryGetValue(handle, out var e) ? Dim[e.Value] : 0;
-
     /// <summary>The avatar as the server sent it (PNG), for the overlay window; null while unknown.</summary>
     public static byte[]? Png(ulong id) => ById.TryGetValue(id, out var av) ? av.Png : null;
-
-    public static byte[]? Rgba(int handle) => ByHandle.TryGetValue(handle, out var e) ? e.Key.Rgba[e.Value] : null;
 
     private static void Request(ulong id)
     {
@@ -70,15 +63,13 @@ internal static class Avatars
             using (var s = resp.GetResponseStream()) using (var ms = new MemoryStream()) { s.CopyTo(ms); body = ms.ToArray(); }
         }
         var rgba = Decode(body);
-        var created = false;
         if (!ById.TryGetValue(id, out var av))
         {
-            var n = new Av();
-            for (var i = 0; i < 3; i++) { n.H[i] = Interlocked.Increment(ref _next); n.Rgba[i] = rgba[i]; }
-            av = ById.GetOrAdd(id, n);
-            if (av == n) { created = true; for (var i = 0; i < 3; i++) ByHandle[n.H[i]] = new KeyValuePair<Av, int>(n, i); }
+            av = new Av();
+            for (var i = 0; i < 3; i++) av.H[i] = Images.Alloc(Dim[i], Dim[i], rgba[i]);
+            ById[id] = av;
         }
-        if (!created) for (var i = 0; i < 3; i++) av.Rgba[i] = rgba[i];
+        else for (var i = 0; i < 3; i++) Images.Replace(av.H[i], Dim[i], Dim[i], rgba[i]);
         av.Png = body;
         var d = new byte[20];   // AvatarImageLoaded_t { CSteamID id; int image, wide, tall }
         BitConverter.GetBytes(id).CopyTo(d, 0);
@@ -103,9 +94,11 @@ internal static class Avatars
     }
 
     /// <summary>Resize to size x size (high quality bicubic, as the legacy ImageHelper) and return RGBA bytes, row-major.</summary>
-    public static byte[] ToRgba(Image src, int size)
+    public static byte[] ToRgba(Image src, int size) => ToRgba(src, size, size);
+
+    public static byte[] ToRgba(Image src, int w, int h)
     {
-        using (var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb))
+        using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb))
         {
             using (var g = Graphics.FromImage(bmp))
             using (var ia = new ImageAttributes())
@@ -113,10 +106,10 @@ internal static class Avatars
                 g.CompositingMode = CompositingMode.SourceCopy; g.CompositingQuality = CompositingQuality.HighQuality;
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.SmoothingMode = SmoothingMode.HighQuality;
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality; ia.SetWrapMode(WrapMode.TileFlipXY);
-                g.DrawImage(src, new Rectangle(0, 0, size, size), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel, ia);
+                g.DrawImage(src, new Rectangle(0, 0, w, h), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel, ia);
             }
-            var bd = bmp.LockBits(new Rectangle(0, 0, size, size), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-            var o = new byte[size * size * 4];
+            var bd = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            var o = new byte[w * h * 4];
             try { Marshal.Copy(bd.Scan0, o, 0, o.Length); } finally { bmp.UnlockBits(bd); }
             for (var i = 0; i < o.Length; i += 4) { var b = o[i]; o[i] = o[i + 2]; o[i + 2] = b; }   // BGRA -> RGBA
             return o;

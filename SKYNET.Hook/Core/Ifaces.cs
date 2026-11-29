@@ -17,6 +17,7 @@ internal sealed class ObjSlot
 }
 
 [UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long DF(long a, long b, float c);
+[UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long DFD(long a, long b, float c, double d);   // (this, name, float, double): ISteamUserStats::UpdateAvgRateStat, the float in xmm2 and the double in xmm3
 [UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long D12(long a1, long a2, long a3, long a4, long a5, long a6, long a7, long a8, long a9, long a10, long a11, long a12);   // arity 9..12 (ISteamUser::GetVoice): the extra arguments are read from the stack
 
 internal sealed class IfaceObj
@@ -74,6 +75,8 @@ internal static class Factory
             s.Impl = Overrides.Find(specName, row, gs);
             if (s.Impl != null && row.ParamTypes.Length == 2 && row.ParamTypes[1].Trim() == "float")   // (this, name, float): the float travels in xmm2, not in a register of D4
                 s.Del = new DF((a, b, f) => Dispatch(s, new[] { a, b, (long)BitConverter.ToInt32(BitConverter.GetBytes(f), 0), 0L }));
+            else if (s.Impl != null && row.ParamTypes.Length == 3 && row.ParamTypes[1].Trim() == "float" && row.ParamTypes[2].Trim() == "double")
+                s.Del = new DFD((a, b, f, d) => Dispatch(s, new[] { a, b, (long)BitConverter.ToInt32(BitConverter.GetBytes(f), 0), BitConverter.DoubleToInt64Bits(d) }));
             else if (s.Plan.Arity <= 4) s.Del = new D4((a, b, c, d) => Dispatch(s, new[] { a, b, c, d }));
             else if (s.Plan.Arity > 8) s.Del = new D12((a, b, c, d, e, f, g, h, i, j, k, l) => Dispatch(s, new[] { a, b, c, d, e, f, g, h, i, j, k, l }));
             else s.Del = new D8((a, b, c, d, e, f, g, h) => Dispatch(s, new[] { a, b, c, d, e, f, g, h }));
