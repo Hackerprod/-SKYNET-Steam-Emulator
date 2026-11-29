@@ -18,9 +18,10 @@ namespace SKYNET.Hook;
 ///    prices (the "price" property, in cents) and the promo rules (the "promo" property) are read from that cache, as in the legacy.
 ///  - RequestEligiblePromoItemDefinitionsIDs (4703), StartPurchase (4704, grants through api/inventory/purchase) and RequestPrices (4705) complete
 ///    their SteamAPICall_t at once (callback structs use the Windows pack-8 layout, like LobbyCreated_t).
-///  - Left to the DEFAULT slots because the legacy returned a stub value: TradeItems (always false), InspectItem (empty by-id lookup, ignores the token),
-///    SendItemDropHeartbeat (empty) and the property-update family (StartUpdateProperties, RemoveProperty, SetProperty*, SubmitUpdateProperties:
-///    they only edited a local item table that nothing ever filled, so Submit returned an empty Ok result and nothing reached the server).
+///  - InspectItem is an empty by-id lookup (the token is ignored). The property-update family (StartUpdateProperties, RemoveProperty, SetProperty* in every spelling,
+///    SubmitUpdateProperties) is the legacy one: a handle is recorded, a change on a known handle answers true, and Submit answers an Ok result without items
+///    (InvalidParam for an unknown handle); the changes edited a local item table that nothing ever filled, so nothing reaches the server.
+///  - Left to the DEFAULT slots because the legacy returned a stub value: TradeItems (always false) and SendItemDropHeartbeat (empty).
 /// SteamItemDetails_t = 16 bytes: u64 itemId @0, i32 definition @8, u16 quantity @12, u16 flags @14. r[0] = this; CSteamID by value = one register.
 /// </summary>
 internal static class SteamInventory
@@ -35,6 +36,8 @@ internal static class SteamInventory
     private static readonly Dictionary<int, Dictionary<string, string>> Defs = new Dictionary<int, Dictionary<string, string>>();
     private static readonly BlockingCollection<Action> Work = new BlockingCollection<Action>();
     private static int _handle = 1, _started, _loading;
+    private static long _updateHandle;
+    private static readonly HashSet<ulong> Updates = new HashSet<ulong>();   // open SteamInventoryUpdateHandle_t
 
     public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
     {
@@ -75,6 +78,15 @@ internal static class SteamInventory
             case "GetItemsWithPrices": return row.ParamNames.Length == 4
                 ? (o, r) => ItemsWithPrices(r[1], r[2], r[3], (uint)r[4])      // V003: current + base prices
                 : (o, r) => ItemsWithPrices(r[1], r[2], 0, (uint)r[3]);        // V002: one price array
+            case "InspectItem": return (o, r) => Out(r[1], Begin(() => Op("POST", "api/inventory/items/by-id", Body("ItemIds", new List<ulong>())), false));
+            case "StartUpdateProperties": return (o, r) => { var h = (ulong)Interlocked.Increment(ref _updateHandle); lock (Updates) Updates.Add(h); return (long)h; };
+            case "RemoveProperty": case "SetProperty": case "SetPropertyString": case "SetPropertyBool": case "SetPropertyInt64": case "SetPropertyFloat":
+                return (o, r) => { lock (Updates) return Updates.Contains((ulong)r[1]) && N.ReadStr(r[3]).Length > 0 ? 1 : 0; };
+            case "SubmitUpdateProperties": return (o, r) =>
+            {
+                bool known; lock (Updates) known = Updates.Remove((ulong)r[1]);
+                return Out(r[2], Begin(() => new R { Ok = true, Status = known ? EOk : EInvalidParam }, known));
+            };
             case "GetItemPrice": return row.ParamNames.Length == 3
                 ? (o, r) => ItemPrice((int)r[1], r[2], r[3])
                 : (o, r) => ItemPrice((int)r[1], r[2], 0);

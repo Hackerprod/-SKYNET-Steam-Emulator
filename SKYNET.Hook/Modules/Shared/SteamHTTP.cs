@@ -5,8 +5,8 @@ namespace SKYNET.Hook;
 
 /// <summary>
 /// ISteamHTTP (STEAMHTTP_INTERFACE_VERSION001..003): no real network access, like the legacy SteamHTTP.cs. The SDR config fetch is answered from
-/// our own config, two Dota store/pro-circuit pages get the same local stub bodies the legacy returned, every other URL gets 200 "{}".
-/// Responses carry the Content-Type and Content-Length headers the legacy generated.
+/// our own config, two web page URLs (a partner events listing and a pro registration data page) get the same fixed local stub bodies the legacy returned, every other URL gets 200 "{}".
+/// SetCookie, ReleaseCookieContainer and GetHTTPStreamingResponseBodyData answer true (the default branch of Call). Responses carry the Content-Type and Content-Length headers the legacy generated.
 /// </summary>
 internal static class Http
 {
@@ -31,7 +31,7 @@ internal static class Http
         "SetHTTPRequestContextValue", "SetHTTPRequestNetworkActivityTimeout", "SetHTTPRequestHeaderValue", "SetHTTPRequestGetOrPostParameter", "SetHTTPRequestUserAgentInfo",
         "SetHTTPRequestRequiresVerifiedCertificate", "SetHTTPRequestAbsoluteTimeoutMS", "SetHTTPRequestCookieContainer", "SetHTTPRequestRawPostBody",
         "PrioritizeHTTPRequest", "DeferHTTPRequest", "GetHTTPResponseHeaderSize", "GetHTTPResponseHeaderValue", "GetHTTPRequestWasTimedOut",
-        "GetHTTPDownloadProgressPct",
+        "GetHTTPDownloadProgressPct", "SetCookie", "ReleaseCookieContainer", "GetHTTPStreamingResponseBodyData",
     };
 
     /// <summary>Local response body for a URL (the legacy BuildLocalResponseBody).</summary>
