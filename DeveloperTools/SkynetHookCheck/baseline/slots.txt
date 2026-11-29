@@ -141,3 +141,5 @@ SteamUtils010.IsSteamChinaLauncher	DEFAULT
 SteamUtils010.RunFrame	DEFAULT
 SteamUtils010.SetOverlayNotificationInset	OVERRIDE
 SteamUtils010.SetOverlayNotificationPosition	OVERRIDE
+GS SteamGameServer014.CreateUnauthenticatedUserConnection	OVERRIDE
+SteamFriends017.HasFriend	OVERRIDE
