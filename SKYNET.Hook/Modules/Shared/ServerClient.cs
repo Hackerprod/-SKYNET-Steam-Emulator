@@ -145,7 +145,11 @@ internal static class Srv
         var tok = Token;
         var t = Send("GET", "api/events?since=" + Uri.EscapeDataString(cursor) + "&waitMs=" + waitMs, null, waitMs + 8000, out var st);
         if (st == 401) { Log.W("events -> 401, session reset"); Invalidate(tok); }   // the event loop logs in again and sees the new epoch
-        return t == null || st / 100 != 2 ? null : J.Parse(t);
+        if (t == null || st / 100 != 2) return null;
+        var env = J.Parse(t);
+        // The server answers a token it does not know (server restarted, session expired) with 200 and an EMPTY cursor; a live session always gets one ("0" at least).
+        if (tok.Length > 0 && J.S(env, "Cursor").Length == 0) { Log.W("events: the server does not know this session (restart or expiry): session reset"); Invalidate(tok); return null; }
+        return env;
     }
 
     public static object? GcExchange(uint msgType, byte[] body, ulong sourceJob, bool gs, ulong gsSteam)
@@ -155,7 +159,7 @@ internal static class Srv
             ["AppId"] = C.AppId, ["MessageType"] = msgType, ["BodyBase64"] = Convert.ToBase64String(body ?? new byte[0]),
             ["SourceJobId"] = sourceJob, ["SteamId"] = gs ? gsSteam : SelfId, ["GameServer"] = gs,
         };
-        var t = Send("POST", "api/gamecoordinator/exchange", req, 15000, out var st);
+        var t = Call("POST", "api/gamecoordinator/exchange", req, 15000, out var st);   // 401 (server restarted): log in again and retry once
         Log.W("GC exchange msg=" + msgType + " status=" + st + " bytes=" + (t?.Length ?? -1));
         return t == null ? null : J.Parse(t);
     }
