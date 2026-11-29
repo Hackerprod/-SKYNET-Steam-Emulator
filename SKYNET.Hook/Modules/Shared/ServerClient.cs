@@ -27,6 +27,9 @@ internal static class Srv
     public static bool Dedicated => C.Role == "dedicated";
     private static readonly object SessLock = new object();
 
+    /// <summary>The event long poll, lobby worker, P2P sender and avatar downloads share one host: the default limit of 2 connections would queue them behind each other; Nagle/Expect-100 add latency to small POSTs.</summary>
+    static Srv() { ServicePointManager.DefaultConnectionLimit = 32; ServicePointManager.UseNagleAlgorithm = false; ServicePointManager.Expect100Continue = false; }
+
     public static string? Send(string method, string path, object? body, int timeoutMs, out int status)
     {
         status = 0;

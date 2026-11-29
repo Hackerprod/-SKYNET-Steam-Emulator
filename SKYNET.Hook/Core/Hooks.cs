@@ -202,6 +202,9 @@ internal static class EventLoop
                         case "lobby_created": case "lobby_updated": case "lobby_member_updated": case "lobby_joined": case "lobby_left": case "lobby_removed":
                             if (!initial) Lobbies.OnEvent(t, e);
                             break;
+                        case "p2p_packet":
+                            if (!initial) SteamNetworking.OnEvent(e);
+                            break;
                         case "gc_message":
                             if (initial || J.S(e, "PayloadBase64").Length == 0) break;
                             var tj = J.Get(e, "TargetJobId");
