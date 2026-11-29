@@ -47,7 +47,7 @@ internal static class EventLoop
                             if (!initial) OverlayHost.OnInvite(t, e);
                             break;
                         case "p2p_packet":
-                            if (!initial) SteamNetworking.OnEvent(e);
+                            if (!initial) { if (Net.IsFrame(e)) Net.OnFrame(e); else SteamNetworking.OnEvent(e); }
                             break;
                         case "gc_message":
                             if (initial || J.S(e, "PayloadBase64").Length == 0) break;

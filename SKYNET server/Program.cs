@@ -62,6 +62,14 @@ if (args.Contains("--verify-identity"))
     return;
 }
 
+// Self-check for the sockets relay: a frame addressed to a game server reaches the session that registered it, a session speaks only as its own game servers,
+// close/reject frames carry an end reason.
+if (args.Contains("--verify-p2p"))
+{
+    Environment.ExitCode = SteamApiStateService.RunP2PSelfCheck(Console.WriteLine) ? 0 : 1;
+    return;
+}
+
 // Self-check for the friend lists/events the server hands out: pending requests in both
 // directions with an explicit relationship, one event per side, and the delete-user cleanup.
 if (args.Contains("--verify-friends"))
@@ -798,9 +806,9 @@ api.MapPost("/auth/tickets/cancel", (ApiCancelAuthTicketRequest payload, SteamAp
 });
 
 api.MapPost("/gameservers/register", (HttpRequest request, ApiGameServerState payload, SteamApiStateService state) =>
-    Results.Ok(state.RegisterGameServer(payload, request.HttpContext.Connection.RemoteIpAddress?.ToString())));
+    Results.Ok(state.RegisterGameServer(payload, request.HttpContext.Connection.RemoteIpAddress?.ToString(), SteamApiStateService.GetBearerToken(request))));
 api.MapPost("/gameservers/logon", (HttpRequest request, ApiGameServerState payload, SteamApiStateService state) =>
-    Results.Ok(state.LogOnGameServer(payload, request.HttpContext.Connection.RemoteIpAddress?.ToString())));
+    Results.Ok(state.LogOnGameServer(payload, request.HttpContext.Connection.RemoteIpAddress?.ToString(), SteamApiStateService.GetBearerToken(request))));
 api.MapDelete("/gameservers/{steamId}", (ulong steamId, SteamApiStateService state) =>
     state.LogOffGameServer(steamId) ? Results.Ok() : Results.NotFound());
 api.MapPut("/gameservers/state", (HttpRequest request, ApiGameServer payload, SteamApiStateService state) =>

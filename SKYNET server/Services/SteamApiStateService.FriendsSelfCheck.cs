@@ -37,6 +37,7 @@ public sealed partial class SteamApiStateService
         Set("_sessionTimeout", TimeSpan.FromMinutes(30));
         Set("_gameServerLeaseTimeout", TimeSpan.FromSeconds(90));
         Set("_gameServerLeases", new Dictionary<ulong, DateTime>());
+        Set("_gameServerOwners", new Dictionary<ulong, (ulong SteamId, string ProcessRole, string ClientInstanceId)>());
         Set("_logger", NullLogger<SteamApiStateService>.Instance);
         Set("_state", new ApiState());
         Set("_nextEventSequence", InitialEventSequence());

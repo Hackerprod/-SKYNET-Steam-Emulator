@@ -458,6 +458,8 @@ public sealed class ApiEvent
     public uint SourceConnectionId { get; set; }
     public uint TargetConnectionId { get; set; }
     public ulong RemoteSteamId { get; set; }
+    /// <summary>The game server identity a p2p_packet was addressed to, when it belongs to the receiving session (0 = the user).</summary>
+    public ulong TargetSteamId { get; set; }
     public int FriendRelationship { get; set; }
     public string RequestId { get; set; } = string.Empty;
     public string Server { get; set; } = string.Empty;
@@ -776,6 +778,8 @@ public sealed class ApiP2PPacketSend
     public int VirtualPort { get; set; }
     public uint SourceConnectionId { get; set; }
     public uint TargetConnectionId { get; set; }
+    /// <summary>The identity the sender speaks as: a game server id registered by the sending session (0 = the user).</summary>
+    public ulong LocalSteamId { get; set; }
 }
 
 public sealed class ApiP2PPacketBatch

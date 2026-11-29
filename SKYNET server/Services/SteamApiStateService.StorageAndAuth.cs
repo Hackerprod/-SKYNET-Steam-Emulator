@@ -297,7 +297,7 @@ public sealed partial class SteamApiStateService
         }
     }
 
-    public ApiGameServerResult RegisterGameServer(ApiGameServerState request, string? remoteIp = null)
+    public ApiGameServerResult RegisterGameServer(ApiGameServerState request, string? remoteIp = null, string? token = null)
     {
         lock (_sync)
         {
@@ -311,14 +311,19 @@ public sealed partial class SteamApiStateService
 
             _state.GameServers[serverId] = server;
             _gameServerLeases[serverId] = DateTime.UtcNow;
+            if (!string.IsNullOrEmpty(token) && TryGetSession(token, out var owner))
+            {
+                _gameServerOwners[serverId] = (owner.SteamId, owner.ProcessRole, owner.ClientInstanceId);
+            }
+
             _dotaDedicatedServers?.ObserveRegistration(serverId, server);
             SaveState();
             return new ApiGameServerResult { Success = true, PublicIP = publicIp, Secure = secure, SteamId = serverId };
         }
     }
 
-    public ApiGameServerResult LogOnGameServer(ApiGameServerState request, string? remoteIp = null) =>
-        RegisterGameServer(request, remoteIp);
+    public ApiGameServerResult LogOnGameServer(ApiGameServerState request, string? remoteIp = null, string? token = null) =>
+        RegisterGameServer(request, remoteIp, token);
 
     public bool LogOffGameServer(ulong steamId)
     {
@@ -331,6 +336,7 @@ public sealed partial class SteamApiStateService
         lock (_sync)
         {
             _gameServerLeases.Remove(steamId);
+            _gameServerOwners.Remove(steamId);
             var removed = _state.GameServers.Remove(steamId);
             if (removed)
             {
@@ -416,6 +422,7 @@ public sealed partial class SteamApiStateService
         foreach (var steamId in stale)
         {
             _gameServerLeases.Remove(steamId);
+            _gameServerOwners.Remove(steamId);
             _state.GameServers.Remove(steamId);
         }
 
@@ -684,10 +691,37 @@ public sealed partial class SteamApiStateService
         ApiP2PPacketSend request,
         P2PTransportKind transport)
     {
-        EnqueueEvent(request.RemoteSteamId, new ApiEvent
+        // Sockets frames are addressed to identities, and a game server is an identity of the session that registered it: the frame goes to that session (with the
+        // id it was addressed to) and that session may answer as the game server. Everything else (legacy P2P) keeps addressing users only.
+        var sender = session.SteamId;
+        var recipient = request.RemoteSteamId;
+        var target = 0UL;
+        var role = string.Empty;
+        var instance = string.Empty;
+        if (P2PTransportProtocol.IsSockets(transport))
+        {
+            if (request.LocalSteamId != 0 &&
+                _gameServerOwners.TryGetValue(request.LocalSteamId, out var speaker) &&
+                speaker.SteamId == session.SteamId &&
+                string.Equals(speaker.ClientInstanceId, session.ClientInstanceId, StringComparison.Ordinal))
+            {
+                sender = request.LocalSteamId;
+            }
+
+            if (_gameServerOwners.TryGetValue(request.RemoteSteamId, out var owner) && _state.GameServers.ContainsKey(request.RemoteSteamId))
+            {
+                target = request.RemoteSteamId;
+                recipient = owner.SteamId;
+                role = owner.ProcessRole;
+                instance = owner.ClientInstanceId;
+            }
+        }
+
+        EnqueueEvent(recipient, new ApiEvent
         {
             Type = "p2p_packet",
-            RemoteSteamId = session.SteamId,
+            RemoteSteamId = sender,
+            TargetSteamId = target,
             PayloadBase64 = request.BufferBase64,
             Channel = request.Channel,
             TransportVersion = request.TransportVersion,
@@ -695,7 +729,7 @@ public sealed partial class SteamApiStateService
             VirtualPort = request.VirtualPort,
             SourceConnectionId = request.SourceConnectionId,
             TargetConnectionId = request.TargetConnectionId
-        });
+        }, role, instance);
     }
 
     private static byte NormalizeGameServerSecurity(ApiGameServer server)
