@@ -23,8 +23,9 @@ internal static class Program
             case "slots": return Slots(rest);
             case "selftest": return SelfTest(rest);
             case "iat": return Iat(rest);
+            case "netsockets": return NetSockets.Run();
         }
-        Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest|iat ...");
+        Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest|netsockets|iat ...");
         return 2;
     }
 
@@ -134,6 +135,27 @@ internal static class Program
         return "";
     }
 
+    /// <summary>Offline half of the slots gate: every baseline slot recorded as OVERRIDE (baseline\*.txt next to the sources, found by walking up from the exe) is still bound to an override in the objects the Factory builds.</summary>
+    private static int BaselineBound()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir != null && !Directory.Exists(Path.Combine(dir, "baseline"))) { var up = Path.Combine(dir, "DeveloperTools", "SkynetHookCheck", "baseline"); if (Directory.Exists(up)) { dir = Path.GetDirectoryName(up); break; } dir = Path.GetDirectoryName(dir); }
+        if (dir == null) { Console.WriteLine("selftest baseline: skipped (no baseline folder found)"); return 0; }
+        var bad = 0; var n = 0;
+        foreach (var file in Directory.GetFiles(Path.Combine(dir, "baseline"), "*.txt"))
+            foreach (var raw in File.ReadAllLines(file))
+            {
+                var l = raw.TrimEnd((char)13, (char)10); if (l.Trim().Length == 0 || l[0] == '#') continue;
+                var f = l.Split((char)9); if (f.Length < 2 || !string.Equals(f[1].Trim(), "OVERRIDE", StringComparison.OrdinalIgnoreCase)) continue;
+                var key = f[0].Trim(); var gs = key.StartsWith("GS ", StringComparison.Ordinal); if (gs) key = key.Substring(3);
+                var dot = key.IndexOf('.'); var o = Factory.ByPtr(Factory.Get(key.Substring(0, dot), gs)); n++;
+                var slot = o?.Slots.FirstOrDefault(x => x != null && x.Row.Name == key.Substring(dot + 1));
+                if (slot == null || slot.Impl == null) { bad++; Console.WriteLine("selftest baseline: " + Path.GetFileName(file) + " " + f[0] + " is no longer an override"); }
+            }
+        Console.WriteLine("selftest baseline: " + n + " OVERRIDE slots still bound" + (bad == 0 ? " ok" : " FAIL"));
+        return bad;
+    }
+
     private static int SelfTest(string[] a)
     {
         Log.Open(Path.Combine(Path.GetTempPath(), "skynet-hook-selftest"));
@@ -150,6 +172,8 @@ internal static class Program
         // the real DLLs are optional: --dota2 FILE / --farm FILE (or env SKYNET_CHECK_DOTA2_API / SKYNET_CHECK_FARM_API), else the Steam library folders of the PC; absent = skipped
         bad += CheckDll("dota2", DllArg(a, "--dota2", "SKYNET_CHECK_DOTA2_API", @"steamapps\common\dota 2 beta\game\bin\win64\steam_api64.dll"), new[] { "GetFileAttributesExW" });
         bad += CheckDll("farm", DllArg(a, "--farm", "SKYNET_CHECK_FARM_API", @"steamapps\common\FarmTogether\steam_api64.dll"), new[] { "GetModuleFileNameA" });
+        bad += NetSockets.Run();
+        bad += BaselineBound();
         var pr = ShimImports.SelfTestAttach(out var what);
         foreach (var x in pr) Console.WriteLine("selftest attach: " + x);
         Console.WriteLine("selftest attach: " + what + (pr.Count == 0 ? " ok" : " FAIL"));
