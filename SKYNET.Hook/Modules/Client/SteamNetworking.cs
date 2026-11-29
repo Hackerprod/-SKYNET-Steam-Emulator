@@ -23,7 +23,7 @@ internal static class SteamNetworking
 {
     private sealed class Pkt { public ulong From; public byte[] Data = null!; }
 
-    private const int MaxQueue = 2048, MaxPacket = 1024 * 1024, MaxBatch = 64;
+    private const int MaxQueue = 2048, MaxIncoming = 4096, MaxPacket = 1024 * 1024, MaxBatch = 64;
     private static readonly ConcurrentDictionary<int, ConcurrentQueue<Pkt>> Incoming = new ConcurrentDictionary<int, ConcurrentQueue<Pkt>>();
     private static readonly ConcurrentDictionary<ulong, byte> Sessions = new ConcurrentDictionary<ulong, byte>();
     private static readonly ConcurrentQueue<Dictionary<string, object>> Outgoing = new ConcurrentQueue<Dictionary<string, object>>();
@@ -129,15 +129,17 @@ internal static class SteamNetworking
             Note("request", "P2PSessionRequest_t from " + from);
             Hub.Post(1202, BitConverter.GetBytes(from));
         }
-        Incoming.GetOrAdd(channel, _ => new ConcurrentQueue<Pkt>()).Enqueue(new Pkt { From = from, Data = data });
+        var q = Incoming.GetOrAdd(channel, _ => new ConcurrentQueue<Pkt>());
+        q.Enqueue(new Pkt { From = from, Data = data });
+        while (q.Count > MaxIncoming && q.TryDequeue(out _)) Note("overflow", "incoming queue of channel " + channel + " full, dropped the oldest packet");
         Note("recv", "p2p_packet from " + from + " ch " + channel + " " + data.Length + " bytes");
     }
 
     private static int Post(List<Dictionary<string, object>> batch, bool single)
     {
         var st = 0;
-        if (single) { foreach (var p in batch) Srv.Send("POST", "api/network/p2p/send", p, 4000, out st); return st; }
-        Srv.Send("POST", "api/network/p2p/send-batch", new Dictionary<string, object> { ["Packets"] = batch }, 4000, out st);
+        if (single) { foreach (var p in batch) Srv.Call("POST", "api/network/p2p/send", p, 4000, out st); return st; }
+        Srv.Call("POST", "api/network/p2p/send-batch", new Dictionary<string, object> { ["Packets"] = batch }, 4000, out st);
         return st;
     }
 
@@ -154,7 +156,6 @@ internal static class SteamNetworking
                 while (batch.Count < MaxBatch && Outgoing.TryDequeue(out var p)) { Interlocked.Decrement(ref _queued); batch.Add(p); }
                 if (batch.Count == 0) continue;
                 var st = Post(batch, false);
-                if (st == 401) { Srv.HasSession = false; Srv.Token = ""; if (Srv.EnsureSession(3000)) st = Post(batch, false); }
                 if (st / 100 != 2) { Note("batchfail", "send-batch of " + batch.Count + " -> HTTP " + st + ", sending one by one"); if (st != 0) Post(batch, true); }
             }
             catch (Exception ex) { Log.W("[P2P] dispatch failed: " + ex.Message); Thread.Sleep(100); }

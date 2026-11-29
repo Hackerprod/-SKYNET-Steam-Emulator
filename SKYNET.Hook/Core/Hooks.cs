@@ -119,7 +119,7 @@ internal static class Hooks
         // One bounded attempt on the init call, then keep trying in the background.
         var ok = false;
         try { ok = Srv.EnsureSession(5000); } catch (Exception ex) { Log.W("session: " + ex.Message); }
-        ThreadPool.QueueUserWorkItem(_ =>
+        if (!ok) ThreadPool.QueueUserWorkItem(_ =>
         {
             while (!Srv.HasSession) { Thread.Sleep(3000); try { Srv.EnsureSession(5000); } catch { } }
             Social.Refresh(true);
@@ -182,15 +182,15 @@ internal static class EventLoop
     private static void Loop()
     {
         var cursor = "";
+        var epoch = -1;
         while (true)
         {
             try
             {
-                if (!Srv.HasSession)
-                {
-                    if (!Srv.EnsureSession(3000)) { Thread.Sleep(1000); continue; }   // server restarted / token expired: new session, new cursor (its first batch is a replay)
-                    cursor = "";
-                }
+                if (!Srv.HasSession && !Srv.EnsureSession(3000)) { Thread.Sleep(1000); continue; }
+                // any relogin (here or in a worker that got a 401) changes the epoch: new session, new cursor (its first batch is a replay)
+                var e0 = Srv.SessionEpoch;
+                if (e0 != epoch) { epoch = e0; cursor = ""; }
                 var initial = cursor.Length == 0;
                 var env = Srv.Events(cursor, 1000);
                 if (env == null) { Thread.Sleep(500); continue; }

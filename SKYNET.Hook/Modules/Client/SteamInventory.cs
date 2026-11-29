@@ -214,11 +214,9 @@ internal static class SteamInventory
     }
 
     /// <summary>One server call (worker only); on 401 the session is re-established once and the call retried.</summary>
-    private static object? Api(string method, string path, object? body, int timeoutMs = 4000, bool retry = true)
+    private static object? Api(string method, string path, object? body, int timeoutMs = 4000)
     {
-        Srv.EnsureSession(3000);
-        var t = Srv.Send(method, path, body, timeoutMs, out var st);
-        if (st == 401) { Log.W("[Inventory] " + method + " " + path + " -> 401, session reset"); Srv.HasSession = false; Srv.Token = ""; return retry ? Api(method, path, body, timeoutMs, false) : null; }
+        var t = Srv.Call(method, path, body, timeoutMs, out var st);
         if (t == null || st / 100 != 2) { if (t != null) Log.W("[Inventory] " + method + " " + path + " -> HTTP " + st + " " + (t.Length > 200 ? t.Substring(0, 200) : t)); return null; }
         return J.Parse(t) ?? new Dictionary<string, object>();
     }

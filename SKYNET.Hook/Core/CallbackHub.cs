@@ -59,7 +59,7 @@ internal static class Hub
     }
 
     // ---- SteamAPICall_t results (ISteamUtils polling and RegisterCallResult delivery) ----
-    private sealed class Done { public int Id; public byte[] Data = null!; }
+    private sealed class Done { public int Id; public byte[] Data = null!; public int Tick = Environment.TickCount; }
     private static readonly Dictionary<ulong, Done> Completed = new Dictionary<ulong, Done>();
     private static long _call = 0x5A00000000L;
 
@@ -68,7 +68,15 @@ internal static class Hub
     /// <summary>Complete an async call: it becomes pollable and is handed to the registered call result (delivered on the game thread).</summary>
     public static void CompleteCall(ulong call, int id, byte[] data)
     {
-        lock (L) Completed[call] = new Done { Id = id, Data = data };
+        lock (L)
+        {
+            Completed[call] = new Done { Id = id, Data = data };
+            if (Completed.Count > 256)   // results are read right after completion: drop the ones nobody asked for in 10 minutes
+            {
+                var now = Environment.TickCount;
+                foreach (var k in Completed.Where(c => unchecked(now - c.Value.Tick) > 600000).Select(c => c.Key).ToList()) Completed.Remove(k);
+            }
+        }
     }
 
     public static bool IsCallCompleted(ulong call, out bool failed) { failed = false; lock (L) return Completed.ContainsKey(call); }

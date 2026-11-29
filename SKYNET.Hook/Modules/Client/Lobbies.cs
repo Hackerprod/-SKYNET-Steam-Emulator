@@ -35,6 +35,7 @@ internal static class Lobbies
     }
 
     private static readonly ConcurrentDictionary<ulong, Lobby> Cache = new ConcurrentDictionary<ulong, Lobby>();
+    private static readonly ConcurrentDictionary<ulong, int> Asked = new ConcurrentDictionary<ulong, int>();   // lobby id -> tick of the last refresh queued for a cache miss
     private static readonly ConcurrentDictionary<string, string> DataAwaiting = new ConcurrentDictionary<string, string>();
     private static readonly System.Collections.Concurrent.BlockingCollection<Action> Work = new System.Collections.Concurrent.BlockingCollection<Action>();
     private static readonly List<Dictionary<string, object>> NumFilters = new List<Dictionary<string, object>>();
@@ -122,7 +123,13 @@ internal static class Lobbies
     private static Lobby? Get(ulong id)
     {
         if (Cache.TryGetValue(id, out var l)) return l;
-        if (id != 0) Enqueue(() => Refresh(id, false));
+        if (id != 0)
+        {
+            var now = Environment.TickCount;
+            if (Asked.TryGetValue(id, out var t) && unchecked(now - t) < 3000) return null;   // one refresh per lobby per 3 s, however often the game asks
+            Asked[id] = now;
+            Enqueue(() => Refresh(id, false));
+        }
         return null;
     }
 
@@ -258,11 +265,9 @@ internal static class Lobbies
     }
 
     /// <summary>One server call; on 401 the session is re-established once and the call retried (like the legacy client). Timeout 4 s: below the game's own 10 s wait on LobbyCreated_t.</summary>
-    private static object? Api(string method, string path, object? body, bool retry = true)
+    private static object? Api(string method, string path, object? body)
     {
-        Srv.EnsureSession(3000);
-        var t = Srv.Send(method, path, body, 4000, out var st);
-        if (st == 401) { Log.W("[Lobby] " + method + " " + path + " -> 401, session reset"); Srv.HasSession = false; Srv.Token = ""; return retry ? Api(method, path, body, false) : null; }
+        var t = Srv.Call(method, path, body, 4000, out var st);
         if (method != "GET") Note("api " + method, method + " " + path + " -> " + st);
         if (t == null || st / 100 != 2) { if (t != null) Log.W("[Lobby] " + method + " " + path + " -> HTTP " + st + " " + (t.Length > 200 ? t.Substring(0, 200) : t)); return null; }
         return J.Parse(t) ?? new Dictionary<string, object>();

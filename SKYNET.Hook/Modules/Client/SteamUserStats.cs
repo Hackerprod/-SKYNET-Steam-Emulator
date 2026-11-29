@@ -198,11 +198,9 @@ internal static class SteamUserStats
     }
 
     /// <summary>One server call; on 401 the session is re-established once and the call retried (like Lobbies.Api).</summary>
-    private static object? Api(string method, string path, object? body, bool retry = true)
+    private static object? Api(string method, string path, object? body)
     {
-        Srv.EnsureSession(3000);
-        var t = Srv.Send(method, path, body, 8000, out var st);
-        if (st == 401) { Log.W("[Stats] " + method + " " + path + " -> 401, session reset"); Srv.HasSession = false; Srv.Token = ""; return retry ? Api(method, path, body, false) : null; }
+        var t = Srv.Call(method, path, body, 8000, out var st);
         if (t == null || st / 100 != 2) { Log.W("[Stats] " + method + " " + path + " -> HTTP " + st); return null; }
         return J.Parse(t) ?? new Dictionary<string, object>();
     }
@@ -228,7 +226,7 @@ internal static class SteamUserStats
             {
                 BitConverter.GetBytes((ulong)Srv.C.ReportedAppId).CopyTo(b, 0);
                 BitConverter.GetBytes(ok ? 1 : 2).CopyTo(b, 8);
-                BitConverter.GetBytes(id).CopyTo(b, 12);
+                BitConverter.GetBytes(id).CopyTo(b, 16);   // pack 8: the CSteamID is 8-aligned
             });
             if (c != 0) Hub.CompleteCall(c, 1101, d); else Hub.Post(1101, d);
         });

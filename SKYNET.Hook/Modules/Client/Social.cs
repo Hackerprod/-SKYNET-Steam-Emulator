@@ -431,16 +431,11 @@ internal static class Social
     {
         var add = item.Kind == FKind.Add;
         var path = add ? "api/friends/request" : "api/friends/" + item.Id + (item.Kind == FKind.Accept ? "/accept" : "/remove");
-        for (var attempt = 0; attempt < 2; attempt++)
-        {
-            if (!Srv.EnsureSession()) return 2;
-            Srv.Send("POST", path, add ? new Dictionary<string, object> { ["SteamId"] = item.Id } : null, 8000, out var st);
-            Log.W("[FR] POST " + path + " status=" + st);
-            if (st == 401) { Srv.HasSession = false; Srv.Token = ""; continue; }
-            if (st / 100 == 2) return 0;
-            if (st == 400 && (item.Kind == FKind.Remove || item.Kind == FKind.Ignore)) return 1;   // nothing to remove: the goal state is reached
-            return 2;
-        }
+        if (!Srv.EnsureSession()) return 2;
+        Srv.Call("POST", path, add ? new Dictionary<string, object> { ["SteamId"] = item.Id } : null, 8000, out var st);
+        Log.W("[FR] POST " + path + " status=" + st);
+        if (st / 100 == 2) return 0;
+        if (st == 400 && (item.Kind == FKind.Remove || item.Kind == FKind.Ignore)) return 1;   // nothing to remove: the goal state is reached
         return 2;
     }
 

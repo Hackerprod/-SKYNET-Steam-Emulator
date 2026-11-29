@@ -60,7 +60,7 @@ internal static class Overrides
                 return (o, r) =>
                 {
                     var gsHandle = false;
-                    foreach (var h in hIdx) if (r[h] == Hooks.GsHandle) gsHandle = true;
+                    foreach (var h in hIdx) if ((int)r[h] == Hooks.GsHandle) gsHandle = true;
                     var ver = N.ReadStr(r[1 + vi]);
                     if (gsHandle && !isGs && !gs) Log.W("GS handle route: " + m + " " + ver);
                     return (long)Factory.Get(ver, isGs || gs || gsHandle);

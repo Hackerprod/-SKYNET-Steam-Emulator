@@ -23,6 +23,9 @@ internal static class Srv
     public static ulong SelfId;
     public static string SelfName = "";
     public static volatile bool HasSession;
+    /// <summary>Bumped every time a new session is established (first login and every relogin): loops that keep server-side cursors compare it to know they must re-sync.</summary>
+    private static int _epoch;
+    public static int SessionEpoch => Volatile.Read(ref _epoch);
     /// <summary>This process is a dedicated server (role passed by the launcher): all its GC traffic and callbacks are game-server side.</summary>
     public static bool Dedicated => C.Role == "dedicated";
     private static readonly object SessLock = new object();
@@ -64,6 +67,27 @@ internal static class Srv
         using (var s = r.GetResponseStream()) using (var sr = new StreamReader(s, Encoding.UTF8)) return sr.ReadToEnd();
     }
 
+    /// <summary>Drops the session after a 401, but only if it still is the one that failed: another thread may already have renewed it.</summary>
+    public static void Invalidate(string failedToken)
+    {
+        lock (SessLock) { if (HasSession && Token == failedToken) { HasSession = false; Token = ""; } }
+    }
+
+    /// <summary>The one authenticated server call: logs in when needed; on 401 invalidates that token, logs in again and retries once.</summary>
+    public static string? Call(string method, string path, object? body, int timeoutMs, out int status)
+    {
+        EnsureSession(3000);
+        var tok = Token;
+        var t = Send(method, path, body, timeoutMs, out status);
+        if (status == 401)
+        {
+            Log.W(method + " " + path + " -> 401, session reset");
+            Invalidate(tok);
+            if (EnsureSession(3000)) t = Send(method, path, body, timeoutMs, out status);
+        }
+        return t;
+    }
+
     public static bool EnsureSession(int timeoutMs = 6000)
     {
         lock (SessLock)
@@ -86,8 +110,9 @@ internal static class Srv
             if (id == 0) { var acc = J.U64(user, "AccountId"); id = acc != 0 ? 76561197960265728UL + acc : steam; }
             SelfId = id;
             SelfName = J.S(user, "PersonaName"); if (SelfName.Length == 0) SelfName = C.Persona;
+            Interlocked.Increment(ref _epoch);
             HasSession = true;
-            SteamUserStats.Definitions(o);
+            try { SteamUserStats.Definitions(o); } catch (Exception ex) { Log.W("stats definitions: " + ex.Message); }
             Log.W("session ok steamId=" + SelfId + " persona=" + SelfName);
             return true;
         }
@@ -117,8 +142,9 @@ internal static class Srv
 
     public static object? Events(string cursor, int waitMs)
     {
+        var tok = Token;
         var t = Send("GET", "api/events?since=" + Uri.EscapeDataString(cursor) + "&waitMs=" + waitMs, null, waitMs + 8000, out var st);
-        if (st == 401) { Log.W("events -> 401, session reset"); HasSession = false; Token = ""; }   // the event loop logs in again
+        if (st == 401) { Log.W("events -> 401, session reset"); Invalidate(tok); }   // the event loop logs in again and sees the new epoch
         return t == null || st / 100 != 2 ? null : J.Parse(t);
     }
 
