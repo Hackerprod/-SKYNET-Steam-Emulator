@@ -110,7 +110,7 @@ The launcher log is `%AppData%\SKYNET\client\launcher.log`.
 | --- | --- |
 | Server self-checks (no port is bound; each exits non-zero on failure) | `dotnet "SKYNET server\bin\Debug\net8.0\SKYNET server.dll" --verify-persistence` / `--verify-gc-ts` / `--verify-dota-cosmetics` / `--verify-presence` / `--verify-identity` / `--verify-friends` |
 | Hook self-test: builds every embedded interface spec offline, expects `247 interface objects, 7374 slots built, 0 problems` | `DeveloperTools\SkynetHookCheck\bin\Release\net472\SkynetHookCheck.exe selftest` |
-| Slots gate: after a client run of a few minutes and a dedicated run, every slot of the baseline must be hit again (union of the `--hits` files) and the overrides must still be active | `SkynetHookCheck.exe slots --baseline DeveloperTools\SkynetHookCheck\baseline\slots.txt --hits <client hits.tsv> --hits <dedicated hits.tsv>` |
+| Slots gate: after a client run of a few minutes and a dedicated run, every slot of the baseline must be hit again (union of the `--hits` files) and the overrides must still be active; the baseline includes the game-server authentication slots, which only a played match reaches, so slots the run did not reach are listed as `MISSING` | `SkynetHookCheck.exe slots --baseline DeveloperTools\SkynetHookCheck\baseline\slots.txt --hits <client hits.tsv> --hits <dedicated hits.tsv>` |
 | GC TypeScript typecheck, lint, format | in `SKYNET server\GC\570`: `npm run` scripts (see `SKYNET server/GC/README.md`) |
 | Real GC capture and flow analysis, interface tracer | `DeveloperTools\SkynetGc` (see its README) |
 | The same tools for AI agents over MCP | `DeveloperTools\SkynetMcp` (see its README; offline check `selftest.ps1`) |
