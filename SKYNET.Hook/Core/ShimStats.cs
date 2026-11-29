@@ -11,7 +11,7 @@ internal static class ShimStats
     public static long FileFake, FilePass, FreeFake, FreePass, ShellBlocked;
     public static long BGetPoll, BGetDeliver, GetRes, Warn;
     public static long Faults, Collisions;                    // exceptions caught in a thunk/export; a real handle equal to a fake constant
-    public static long ExpCreate, ExpFreeCb, ExpRelTls, ExpKnown, ExpMissing, ExpHsUser;   // calls of the fake steamclient exports other than BGetCallback/GetAPICallResult
+    public static long ExpCreate, ExpFreeCb, ExpRelTls, ExpKnown, ExpMissing, ExpHsUser, IfaceNoSpec;   // calls of the fake steamclient exports other than BGetCallback/GetAPICallResult
     public static long RealMod, RealReg;                      // last real module handle / registry handle the thunks passed through (collision sampling)
 
     public static void Reset()
@@ -20,7 +20,7 @@ internal static class ShimStats
         RegOpenFake = RegOpenPass = RegQueryFake = RegQueryPass = RegQueryMiss = RegCloseFake = RegClosePass = 0;
         FileFake = FilePass = FreeFake = FreePass = ShellBlocked = 0;
         BGetPoll = BGetDeliver = GetRes = Warn = 0;
-        Faults = Collisions = ExpCreate = ExpFreeCb = ExpRelTls = ExpKnown = ExpMissing = ExpHsUser = 0;
+        Faults = Collisions = ExpCreate = ExpFreeCb = ExpRelTls = ExpKnown = ExpMissing = ExpHsUser = IfaceNoSpec = 0;
     }
 
     public static long RegPass => RegOpenPass + RegQueryPass + RegClosePass;
@@ -33,6 +33,6 @@ internal static class ShimStats
         + " shellexec_blocked=" + ShellBlocked
         + " bgetcb_poll=" + BGetPoll + " deliver=" + BGetDeliver + " getres=" + GetRes
         + " exp_create=" + ExpCreate + " exp_freecb=" + ExpFreeCb + " exp_reltls=" + ExpRelTls + " exp_known=" + ExpKnown + " exp_missing=" + ExpMissing + " exp_hsuser=" + ExpHsUser
-        + " q_max=" + Hub.QMax + " q_depth=" + Hub.Depth + " q_drop=" + Hub.QDrop + " q_noreader=" + Hub.QNoReader
+        + " iface_nospec=" + IfaceNoSpec + " q_max=" + Hub.QMax + " q_depth=" + Hub.Depth + " q_drop=" + Hub.QDrop + " q_noreader=" + Hub.QNoReader
         + " faults=" + Faults + " collisions=" + Collisions + " real_mod=0x" + RealMod.ToString("X") + " real_reg=0x" + RealReg.ToString("X") + " SHIM-WARN=" + Warn;
 }

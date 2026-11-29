@@ -190,6 +190,22 @@ internal static class Program
         return bad;
     }
 
+    /// <summary>A version with no spec file gets a generic table of default slots (not NULL): calling a slot returns 0 and is counted.</summary>
+    private static int NoSpecCheck()
+    {
+        var before = ShimStats.IfaceNoSpec;
+        var p = Factory.Get("SteamSelfTestNoSpec001", false);
+        var ok = p != IntPtr.Zero && ShimStats.IfaceNoSpec == before + 1 && Factory.Get("SteamSelfTestNoSpec001", false) == p && ShimStats.IfaceNoSpec == before + 1;
+        if (ok)
+        {
+            var vt = System.Runtime.InteropServices.Marshal.ReadIntPtr(p);
+            var f = (SKYNET.Iface.D4)System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer(System.Runtime.InteropServices.Marshal.ReadIntPtr(vt, 37 * 8), typeof(SKYNET.Iface.D4));
+            ok = f((long)p, 1, 2, 3) == 0 && Factory.ByPtr(p)!.Slots[37].Hits == 1;
+        }
+        Console.WriteLine("selftest nospec: generic table for an unknown interface version" + (ok ? " ok" : " FAIL"));
+        return ok ? 0 : 1;
+    }
+
     private static int SelfTest(string[] a)
     {
         Log.Open(Path.Combine(Path.GetTempPath(), "skynet-hook-selftest"));
@@ -206,6 +222,7 @@ internal static class Program
         // the real DLLs are optional: --dota2 FILE / --farm FILE (or env SKYNET_CHECK_DOTA2_API / SKYNET_CHECK_FARM_API), else the Steam library folders of the PC; absent = skipped
         bad += CheckDll("dota2", DllArg(a, "--dota2", "SKYNET_CHECK_DOTA2_API", @"steamapps\common\dota 2 beta\game\bin\win64\steam_api64.dll"), new[] { "GetFileAttributesExW" });
         bad += CheckDll("farm", DllArg(a, "--farm", "SKYNET_CHECK_FARM_API", @"steamapps\common\FarmTogether\steam_api64.dll"), new[] { "GetModuleFileNameA" });
+        bad += NoSpecCheck();
         bad += StructChecks();
         bad += NetSockets.Run();
         bad += MatchmakingServers.Run();

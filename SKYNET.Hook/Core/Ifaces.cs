@@ -37,6 +37,7 @@ internal static class Factory
 {
     private static readonly ConcurrentDictionary<string, IfaceObj?> Objs = new ConcurrentDictionary<string, IfaceObj?>();
     private static readonly object Build = new object();
+    private const int GenericSlots = 256;   // slots of the table for a version with no spec; the game only calls the ones its SDK version has
     private static readonly List<object> Keep = new List<object>();
 
     public static IEnumerable<IfaceObj> All => Objs.Values.Where(o => o != null)!;
@@ -51,7 +52,7 @@ internal static class Factory
             {
                 o = Make(version, gs);
                 Objs[key] = o;
-                Log.W("interface requested: " + (gs ? "GS " : "") + version + " -> " + (o == null ? "NULL (no spec file)" : "0x" + ((long)o.Ptr).ToString("X") + " slots=" + o.Slots.Length));
+                Log.W("interface requested: " + (gs ? "GS " : "") + version + " -> " + (o == null ? "NULL" : "0x" + ((long)o.Ptr).ToString("X") + " slots=" + o.Slots.Length));
             }
             return o == null ? IntPtr.Zero : o.Ptr;
         }
@@ -62,8 +63,17 @@ internal static class Factory
     private static IfaceObj? Make(string version, bool gs)
     {
         var rows = SpecStore.Load(version, out var specName);
-        if (rows == null || rows.Count == 0) return null;
-        var n = rows.Max(r => r.Index) + 1;
+        var generic = rows == null || rows.Count == 0;
+        if (generic)
+        {
+            // A version without a spec file (a newer SDK than the committed specs): a table of default slots (return 0) instead of NULL, so the game
+            // starts and degrades; the log and the nospec counter name the version, and each called slot is logged as <version>.slot<N>.
+            Interlocked.Increment(ref ShimStats.IfaceNoSpec);
+            Log.W("interface " + (gs ? "GS " : "") + version + " has no spec file: generic table of " + GenericSlots + " default slots");
+            specName = version;
+            rows = Enumerable.Range(0, GenericSlots).Select(i => new SpecRow { Index = i, Name = "slot" + i }).ToList();
+        }
+        var n = rows!.Max(r => r.Index) + 1;
         var obj = new IfaceObj { Spec = specName, Gs = gs, Slots = new ObjSlot[n] };
         obj.Vtable = Marshal.AllocHGlobal(n * 8);
         obj.Ptr = Marshal.AllocHGlobal(16);
@@ -71,8 +81,8 @@ internal static class Factory
         for (var i = 0; i < n; i++) Marshal.WriteInt64(obj.Vtable, i * 8, 0);
         foreach (var row in rows)
         {
-            var s = new ObjSlot { Owner = obj, Row = row, Plan = Spec.Build(specName, row), Name = specName + "." + row.Name };
-            s.Impl = Overrides.Find(specName, row, gs);
+            var s = new ObjSlot { Owner = obj, Row = row, Plan = generic ? new Plan { Iface = specName, Row = row } : Spec.Build(specName, row), Name = specName + "." + row.Name };
+            s.Impl = generic ? null : Overrides.Find(specName, row, gs);
             if (s.Impl != null && row.ParamTypes.Length == 2 && row.ParamTypes[1].Trim() == "float")   // (this, name, float): the float travels in xmm2, not in a register of D4
                 s.Del = new DF((a, b, f) => Dispatch(s, new[] { a, b, (long)BitConverter.ToInt32(BitConverter.GetBytes(f), 0), 0L }));
             else if (s.Impl != null && row.ParamTypes.Length == 3 && row.ParamTypes[1].Trim() == "float" && row.ParamTypes[2].Trim() == "double")
