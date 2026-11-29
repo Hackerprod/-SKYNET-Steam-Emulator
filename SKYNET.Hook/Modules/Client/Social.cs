@@ -275,9 +275,28 @@ internal static class Social
     {
         var dialog = N.ReadStr(r[1]).Trim().ToLowerInvariant(); var id = (ulong)r[2];
         Log.W("ActivateGameOverlayToUser dialog=" + dialog + " id=" + id);
-        FriendDialog(dialog, id);
+        if (!FriendDialog(dialog, id)) OverlayHost.UserDialog(dialog, id);   // steamid, chat, jointrade, stats, achievements, anything else: the profile window
         return 0;
     }
+
+    // ---- overlay dialogs (windows drawn by OverlayHost) ----
+
+    /// <summary>void ActivateGameOverlay(const char* pchDialog)</summary>
+    public static long ActivateGameOverlay(long[] r) { var d = N.ReadStr(r[1]); Log.W("ActivateGameOverlay dialog=" + d); OverlayHost.Dialog(d); return 0; }
+
+    /// <summary>void ActivateGameOverlayToWebPage(const char* pchURL[, mode])</summary>
+    public static long ActivateGameOverlayToWebPage(long[] r) { var u = N.ReadStr(r[1]); Log.W("ActivateGameOverlayToWebPage " + u); OverlayHost.ShowWebPage(u); return 0; }
+
+    /// <summary>void ActivateGameOverlayToStore(AppId_t nAppID[, flag])</summary>
+    public static long ActivateGameOverlayToStore(long[] r) { Log.W("ActivateGameOverlayToStore app=" + (uint)r[1]); OverlayHost.ShowStore((uint)r[1]); return 0; }
+
+    /// <summary>ActivateGameOverlayInviteDialog / ...RemotePlayTogetherInviteDialog(CSteamID steamIDLobby)</summary>
+    public static long ActivateGameOverlayInviteDialog(long[] r) { Log.W("ActivateGameOverlayInviteDialog lobby=" + (ulong)r[1]); OverlayHost.ShowInvite((ulong)r[1], null); return 0; }
+
+    /// <summary>void ActivateGameOverlayInviteDialogConnectString(const char* pchConnectString)</summary>
+    public static long ActivateGameOverlayInviteDialogConnectString(long[] r) { var c = N.ReadStr(r[1]); Log.W("ActivateGameOverlayInviteDialogConnectString " + c); OverlayHost.ShowInvite(0, c); return 0; }
+
+    public static List<SUser> All() => _sorted;
 
     // ---- ActivateGameOverlayToUser friend dialogs: friendadd / friendremove / friendrequestaccept / friendrequestignore ----
     // Port of the legacy FriendActions + StateCache.BeginLocal/ResolveAction: optimistic relationship in the model (+ PersonaStateChange_t

@@ -29,7 +29,12 @@ internal static class Overrides
                 case "GetSmallFriendAvatar": return (o, r) => Social.GetSmallFriendAvatar(r);
                 case "GetMediumFriendAvatar": return (o, r) => Social.GetMediumFriendAvatar(r);
                 case "GetLargeFriendAvatar": return (o, r) => Social.GetLargeFriendAvatar(r);
+                case "ActivateGameOverlay": return (o, r) => Social.ActivateGameOverlay(r);
                 case "ActivateGameOverlayToUser": return (o, r) => Social.ActivateGameOverlayToUser(r);
+                case "ActivateGameOverlayToWebPage": return (o, r) => Social.ActivateGameOverlayToWebPage(r);
+                case "ActivateGameOverlayToStore": return (o, r) => Social.ActivateGameOverlayToStore(r);
+                case "ActivateGameOverlayInviteDialog": case "ActivateGameOverlayRemotePlayTogetherInviteDialog": return (o, r) => Social.ActivateGameOverlayInviteDialog(r);
+                case "ActivateGameOverlayInviteDialogConnectString": return (o, r) => Social.ActivateGameOverlayInviteDialogConnectString(r);
             }
             return null;
         }
@@ -119,6 +124,9 @@ internal static class Overrides
                 case "GetConnectedUniverse": return (o, r) => 1;
                 case "GetSteamUILanguage": return (o, r) => (long)N.Str(Srv.C.Language);
                 case "GetIPCountry": return (o, r) => (long)N.Str("US");
+                case "SetOverlayNotificationPosition": return (o, r) => SteamUtils.SetOverlayNotificationPosition(r);
+                case "SetOverlayNotificationInset": return (o, r) => SteamUtils.SetOverlayNotificationInset(r);
+                case "IsOverlayEnabled": return (o, r) => 1;
                 case "GetImageSize": return (o, r) => SteamUtils.GetImageSize(r);
                 case "GetImageRGBA": return (o, r) => SteamUtils.GetImageRGBA(r);
             }

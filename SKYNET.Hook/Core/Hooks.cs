@@ -202,6 +202,9 @@ internal static class EventLoop
                         case "lobby_created": case "lobby_updated": case "lobby_member_updated": case "lobby_joined": case "lobby_left": case "lobby_removed":
                             if (!initial) Lobbies.OnEvent(t, e);
                             break;
+                        case "lobby_invite": case "game_invite":
+                            if (!initial) OverlayHost.OnInvite(t, e);
+                            break;
                         case "p2p_packet":
                             if (!initial) SteamNetworking.OnEvent(e);
                             break;

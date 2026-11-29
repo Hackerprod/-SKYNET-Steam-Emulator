@@ -14,7 +14,7 @@ namespace SKYNET.Hook;
 /// </summary>
 internal static class Avatars
 {
-    private sealed class Av { public int[] H = new int[3]; public byte[][] Rgba = new byte[3][]; }
+    private sealed class Av { public int[] H = new int[3]; public byte[][] Rgba = new byte[3][]; public byte[]? Png; }
 
     private static readonly int[] Dim = { 32, 64, 184 };
     private static readonly ConcurrentDictionary<ulong, Av> ById = new ConcurrentDictionary<ulong, Av>();
@@ -33,6 +33,9 @@ internal static class Avatars
 
     /// <summary>Square side of an image handle, 0 when unknown.</summary>
     public static int Side(int handle) => ByHandle.TryGetValue(handle, out var e) ? Dim[e.Value] : 0;
+
+    /// <summary>The avatar as the server sent it (PNG), for the overlay window; null while unknown.</summary>
+    public static byte[]? Png(ulong id) => ById.TryGetValue(id, out var av) ? av.Png : null;
 
     public static byte[]? Rgba(int handle) => ByHandle.TryGetValue(handle, out var e) ? e.Key.Rgba[e.Value] : null;
 
@@ -76,6 +79,7 @@ internal static class Avatars
             if (av == n) { created = true; for (var i = 0; i < 3; i++) ByHandle[n.H[i]] = new KeyValuePair<Av, int>(n, i); }
         }
         if (!created) for (var i = 0; i < 3; i++) av.Rgba[i] = rgba[i];
+        av.Png = body;
         var d = new byte[20];   // AvatarImageLoaded_t { CSteamID id; int image, wide, tall }
         BitConverter.GetBytes(id).CopyTo(d, 0);
         BitConverter.GetBytes(av.H[2]).CopyTo(d, 8);
