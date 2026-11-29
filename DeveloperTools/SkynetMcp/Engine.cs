@@ -139,7 +139,7 @@ internal static class Engine
         return status;
     }
 
-    /// <summary>Polls until the payload's meta leaves "waiting" (it stays waiting until the game has logged in to Steam).</summary>
+    /// <summary>Polls until the tracer's meta leaves "waiting" (it stays waiting until the game has logged in to Steam).</summary>
     public static async Task<string?> WaitMeta(string dir, int seconds)
     {
         for (var i = 0; i < seconds; i++)

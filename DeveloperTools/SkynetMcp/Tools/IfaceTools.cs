@@ -19,15 +19,13 @@ public static class IfaceTools
 
     [McpServerTool(Name = "iface_start"), Description(
         "Start tracing calls of Steam interfaces in dota2.exe (generic: any interface/version of InterfaceLayoutCheck/header-spec, e.g. SteamFriends017, ISteamUser:023, ISteamMatchmaking:9; default SteamFriends017 with 11 preset methods). mode=launch starts Dota against the real Steam client (Steam must be running and logged in); " +
-        "mode=attach injects into a running dota2.exe (pid; for a game started by the launcher/emulator pass via_emulator=true, which needs the environment variable SKYNET_IFACE_TRACER = <path of skynet-iface-hook.exe> to have been set when the game was started; the launcher overwrites steam_api.ini, so the ini key is not reliable). " +
+        "mode=attach injects into a running dota2.exe that is not hooked by the launcher (pid; a second EasyHook injection into a game started by the SKYNET launcher fails with Code 15). " +
         "Launching Dota against the real Steam client with an injected DLL carries VAC risk; use it with an account you accept that risk for, and stop the capture if a VAC popup appears. " +
         "Methods whose signature the tracer cannot decode yet (floats, by-value structs) are reported as skip records, not patched. Returns {dir,pid,interfaces,status} once the tracer wrote its meta (status ok = patched), or the error text.")]
     public static async Task<string> IfaceStart(
         [Description("launch | attach")] string mode,
         [Description("attach: pid of dota2.exe")] int? pid = null,
         [Description("launch: extra Dota arguments")] string? args = null,
-        [Description("attach (emulator): path of steam_api*.log; default is found automatically")] string? emu_log = null,
-        [Description("attach: let the emulator DLL inside the game load the tracer (needs SKYNET_IFACE_TRACER set when the game started); use this for a game started by the launcher, a second EasyHook injection fails there")] bool via_emulator = false,
         [Description("comma list: spec name (SteamUser023) or interface:version (ISteamUser:23); default SteamFriends017")] string? interfaces = null,
         [Description("comma list of method names; default: the preset (no interfaces given) or every method with a supported signature")] string? methods = null)
     {
@@ -38,9 +36,7 @@ public static class IfaceTools
         {
             if (pid == null) return "attach needs pid";
             var a = new List<string> { "iface", "attach", "--pid", pid.Value.ToString(), "--out", dir };
-            if (emu_log != null) { a.Add("--emu-log"); a.Add(emu_log); }
             Targets(a, interfaces, methods);
-            if (via_emulator) a.Add("--via-emulator");
             var (code, text) = await Engine.Run(Engine.GcExe, a, 90_000);
             if (code != 0) return $"injection failed (exit {code}); stop and report, do not work around: {Engine.Cap(text)}";
             gamePid = pid.Value;
@@ -89,7 +85,7 @@ public static class IfaceTools
         return Engine.Gc(a, 30_000);
     }
 
-    [McpServerTool(Name = "iface_status"), Description("Capture state: provider (steam|emulator), status, patched/skipped methods, records, dropped, faults, alive, marks. Without dir: the 5 newest captures.")]
+    [McpServerTool(Name = "iface_status"), Description("Capture state: provider (steam|skynet), status, patched/skipped methods, records, dropped, faults, alive, marks. Without dir: the 5 newest captures.")]
     public static Task<string> IfaceStatus(string? dir = null)
     {
         var a = new List<string> { "iface", "status" };
@@ -117,15 +113,6 @@ public static class IfaceTools
         Filters(a, steamid, null, null, between_from, between_to, iface);
         a.AddRange(new[] { "--limit", limit.ToString(), "--offset", offset.ToString() });
         return Engine.GcPaged(a, offset);
-    }
-
-    [McpServerTool(Name = "iface_diff"), Description(
-        "Emulator gate (any traced interface): compares the traced calls with the lines the emulator logged while tracing (byte range of steam_api*.log; exact rules for the ISteamFriends v017 methods, value-containment for the others). 'result: PASS' means no mismatch, nothing only in trace or only in log; dropped records or an unchanged log make it INCONCLUSIVE.")]
-    public static Task<string> IfaceDiff(string? dir = null, [Description("override of meta.emu_log")] string? emu_log = null)
-    {
-        var a = new List<string> { "iface", "diff" }; a.AddRange(Dir(dir));
-        if (emu_log != null) { a.Add("--emu-log"); a.Add(emu_log); }
-        return Engine.Gc(a, 60_000);
     }
 
     private static void Filters(List<string> a, string? steamid, string? method, string? contains, string? from, string? to, string? iface)

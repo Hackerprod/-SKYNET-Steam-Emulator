@@ -28,8 +28,6 @@ internal static class Hooks
 
     private static readonly List<Delegate> Keep = new List<Delegate>();
     public static readonly List<string> Report = new List<string>();
-    public static int InitCalls, InitRet = -1, ContextInits;
-    public static long FirstInitTick;
     private static long _ctr = 1;
     private static readonly object CtxLock = new object();
     private static bool _sessionStarted;
@@ -94,12 +92,9 @@ internal static class Hooks
 
     private static int Init(string via, IntPtr outErr)
     {
-        InitCalls++;
-        if (FirstInitTick == 0) FirstInitTick = Environment.TickCount;
         Log.W(via + " called -> forcing success (original body not run)");
         try { if (outErr != IntPtr.Zero) Marshal.WriteByte(outErr, 0, 0); } catch { }
         Bump();
-        InitRet = 0;
         StartSession();
         return 0;
     }
@@ -109,20 +104,20 @@ internal static class Hooks
     private static void StartSession()
     {
         lock (CtxLock) { if (_sessionStarted) return; _sessionStarted = true; }
-        // Like APIClient.EnsureInitialSession: one bounded attempt on the init call, then keep trying in the background.
+        // One bounded attempt on the init call, then keep trying in the background.
         var ok = false;
         try { ok = Srv.EnsureSession(5000); } catch (Exception ex) { Log.W("session: " + ex.Message); }
         ThreadPool.QueueUserWorkItem(_ =>
         {
             while (!Srv.HasSession) { Thread.Sleep(3000); try { Srv.EnsureSession(5000); } catch { } }
             Social.Refresh(true);
-            if (Factory.Stage >= 3) EventLoop.Start();
+            EventLoop.Start();
         });
         if (ok)
         {
             // friends loaded right away so the first GetFriendCount of the game already sees them
             try { Social.Refresh(true); } catch (Exception ex) { Log.W("friends: " + ex.Message); }
-            if (Factory.Stage >= 3) EventLoop.Start();
+            EventLoop.Start();
         }
     }
 
@@ -152,7 +147,6 @@ internal static class Hooks
                 {
                     Marshal.GetDelegateForFunctionPointer<CtxInitFn>(fn)(slot);
                     Marshal.WriteIntPtr(counterPtr, new IntPtr(cur));
-                    ContextInits++;
                     Log.W("SteamInternal_ContextInit initialized counter=" + cur);
                 }
             }
@@ -166,13 +160,11 @@ internal static class Hooks
 internal static class EventLoop
 {
     private static int _started;
-    public static int Polls, EventsSeen;
-    public static readonly Dictionary<string, int> Types = new Dictionary<string, int>();
 
     public static void Start()
     {
         if (Interlocked.Exchange(ref _started, 1) == 1) return;
-        new Thread(Loop) { IsBackground = true, Name = "spike-events" }.Start();
+        new Thread(Loop) { IsBackground = true, Name = "skynet-events" }.Start();
     }
 
     private static void Loop()
@@ -186,7 +178,6 @@ internal static class EventLoop
                 var initial = cursor.Length == 0;
                 var env = Srv.Events(cursor, 1000);
                 if (env == null) { Thread.Sleep(500); continue; }
-                Polls++;
                 var c = J.S(env, "Cursor");
                 if (c.Length > 0) cursor = c;
                 var evs = J.L(env, "Events");
@@ -195,8 +186,6 @@ internal static class EventLoop
                 foreach (var e in evs)
                 {
                     var t = J.S(e, "Type");
-                    lock (Types) Types[t] = (Types.TryGetValue(t, out var n) ? n : 0) + 1;
-                    EventsSeen++;
                     switch (t)
                     {
                         case "persona_state_changed": case "friend_added": case "friend_request_received": case "friend_request_sent":

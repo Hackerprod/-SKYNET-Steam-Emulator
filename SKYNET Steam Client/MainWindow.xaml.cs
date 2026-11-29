@@ -508,7 +508,6 @@ public partial class MainWindow : Window
         {
             Name = Path.GetFileNameWithoutExtension(path),
             ExecutablePath = path,
-            Arch = PeArch.Detect(path),
             AppId = TryReadAppId(path),
             IconPng = IconExtractor.ExtractPng(path)
         };

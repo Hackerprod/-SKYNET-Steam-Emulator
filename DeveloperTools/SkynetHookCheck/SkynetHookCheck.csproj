@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- SkynetHookCheck.exe: compare + selftest for SKYNET.Hook (CI). -->
+  <!-- SkynetHookCheck.exe: slots gate + selftest for SKYNET.Hook. -->
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
     <OutputType>Exe</OutputType>

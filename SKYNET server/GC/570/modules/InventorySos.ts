@@ -50,7 +50,7 @@ export function buildEconSoCacheSubscribedForInventory(
     options: EconSoCacheOptions = {}
 ): CMsgSOCacheSubscribed {
     // This is the authoritative econ snapshot Dota consumes for cosmetics.
-    // The emulator grants the imported Dota catalog as the player's owned econ
+    // The server grants the imported Dota catalog as the player's owned econ
     // inventory. Dota's armory reads these CSOEconItem objects to decide which
     // cosmetics are equipable, and reads equippedState to render the selected
     // loadout in hero preview and in-game.

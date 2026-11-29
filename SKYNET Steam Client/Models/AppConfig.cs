@@ -6,11 +6,10 @@ namespace SKYNET.Client.Models;
 /// </summary>
 public sealed class AppConfig
 {
-    /// <summary>Base URL of the SKYNET server (matches the emulator's ServerUrl).</summary>
+    /// <summary>Base URL of the SKYNET server.</summary>
     public string ServerUrl { get; set; } = "http://127.0.0.1:27080/";
 
-    /// <summary>UDP port used to auto-discover the server by broadcast (matches the
-    /// emulator's DiscoveryPort).</summary>
+    /// <summary>UDP port used to auto-discover the server by broadcast.</summary>
     public int DiscoveryPort { get; set; } = 27081;
 
     /// <summary>When true, try broadcast discovery if the configured URL is unreachable.</summary>

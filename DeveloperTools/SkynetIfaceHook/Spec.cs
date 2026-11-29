@@ -125,7 +125,7 @@ internal static class Decoder
             var name = p.Row.ParamNames[j];
             if (p.P[j] == K.I32 && Types.FlagParams.TryGetValue(name, out var table))
             {
-                // Hex like the emulator's GetFriendCount line; the diff parses numbers, so the format never matters there.
+                // Flag arguments are shown as hex; the decoded names go to the Af field.
                 list.Add("0x" + ((int)raw).ToString("X"));
                 flagNames = Types.FlagNames(table, (int)raw);
             }

@@ -3,9 +3,9 @@
 gen_header_spec.py - derive Steamworks interface vtable specs from the real Valve headers.
 
 Usage (from repo root):
-    python DeveloperTools/InterfaceLayoutGen/gen_header_spec.py                      # generate all + calibrate
+    python DeveloperTools/InterfaceLayoutGen/gen_header_spec.py                      # generate all
     python DeveloperTools/InterfaceLayoutGen/gen_header_spec.py --only SteamUser019  # one version, verbose
-    python DeveloperTools/InterfaceLayoutGen/gen_header_spec.py --no-write           # calibrate only
+    python DeveloperTools/InterfaceLayoutGen/gen_header_spec.py --no-write           # parse only, write nothing
 
 Sources (all under the repo root):
   * .tmp/goldberg_emulator_ref/sdk_includes/isteam<name><NNN>.h  per-version headers (class ISteam<Name><NNN>);
@@ -39,10 +39,9 @@ to a virtual decl; a STEAM_FLAT_NAME(X) becomes the spec MethodName (C++ overloa
 goldberg header first, else newest SDK; sources that disagree are listed as "# WARNING" lines in the spec. Every parsed
 class is cross-checked: count of `virtual` tokens must equal the parsed method count (else PARSE-ERROR).
 
-Output: DeveloperTools/InterfaceLayoutCheck/header-spec/<Version>.txt with lines
+Output: SKYNET.Hook/specs/<Version>.txt with lines
     index|MethodName|paramCount|returnType|paramTypes
-preceded by a '#' comment naming the source header(s). Calibration compares the ordered names against the
-trusted DeveloperTools/InterfaceLayoutCheck/golden/*.txt (trailing __V... and the leading IntPtr this ignored).
+preceded by a '#' comment naming the source header(s).
 """
 import argparse
 import collections
@@ -52,8 +51,7 @@ import re
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-GOLD_DIR = os.path.join(ROOT, "DeveloperTools", "InterfaceLayoutCheck", "golden")
-SPEC_DIR = os.path.join(ROOT, "DeveloperTools", "InterfaceLayoutCheck", "header-spec")
+SPEC_DIR = os.path.join(ROOT, "SKYNET.Hook", "specs")
 GB_DIR = os.path.join(ROOT, ".tmp", "goldberg_emulator_ref", "sdk_includes")
 GSE_DIR = os.path.join(ROOT, ".tmp", "goldberg_emulator", "gse_fork", "sdk", "steam")  # gbe_fork sdk folder (last-resort source)
 PROTON_DIR = os.path.join(ROOT, ".tmp", "ProtonLsteamclient", "lsteamclient")  # steamworks_sdk_<NNN[a-z]> dirs (Valve Proton)
@@ -394,23 +392,12 @@ def discover():
     return sources, warns
 
 
-# ----------------------------------------------------------------------------- golden handling
-def read_golden(path):
-    names = []
-    for ln in open(path, encoding="utf-8").read().splitlines():
-        p = ln.split("|")
-        if len(p) < 2 or ln.startswith("ERROR"):
-            return None
-        names.append(re.sub(r"__.*$", "", p[1]))
-    return names
-
-
 def disp(m):
     return m.flat or m.name
 
 
 def slot_key(m):
-    """Name identity used to compare sources: ignores emulator-style disambiguation suffixes and the dtor's class name."""
+    """Name identity used to compare sources: ignores disambiguation suffixes and the dtor's class name."""
     if m.name.startswith("~"):
         return "~"
     k = re.sub(r"^deprecated", "", re.sub(r"_", "", m.name.lower()))
@@ -462,7 +449,6 @@ def main():
     args = ap.parse_args()
 
     sources, warns = discover()
-    goldens = {os.path.splitext(os.path.basename(f))[0].lower(): f for f in glob.glob(os.path.join(GOLD_DIR, "*.txt"))}
     if not args.no_write:
         os.makedirs(SPEC_DIR, exist_ok=True)
         for f in glob.glob(os.path.join(SPEC_DIR, "*.txt")):
@@ -529,40 +515,8 @@ def main():
             for i, m in enumerate(methods):
                 fh.write("%d|%s|%d|%s|%s\n" % (i, disp(m), m.pcount, m.ret, m.params))
 
-    # calibration: golden names must equal header names; names of members of a C++ overload group may differ
-    # (the emulator invents disambiguators such as _old / Float that the header cannot know) as long as they
-    # start with the C++ name or are the flat name.
-    def eq(gname, m, in_group):
-        if gname == disp(m):
-            return True
-        g = gname.lower().replace("_", "")
-        return g.startswith(m.name.lower().replace("_", "")) or g.startswith(disp(m).lower().replace("_", ""))
-
-    matched, mism, lenient = [], [], []
-    for ver, (methods, srcs) in layouts.items():
-        g = goldens.get(ver.lower())
-        if not g:
-            continue
-        gn = read_golden(g)
-        names = [disp(m) for m in methods]
-        cnt = collections.Counter(m.name for m in methods)
-        if gn == names:
-            matched.append((ver, gn, names))
-        elif gn is not None and len(gn) == len(methods) and all(eq(x, m, cnt[m.name] > 1) for x, m in zip(gn, methods)):
-            matched.append((ver, gn, names))
-            lenient.append(ver)
-        else:
-            mism.append((ver, gn, names))
     print("generated %d specs (%d versions with disagreeing sources, %d with parse errors)" %
           (len(layouts), len(disagree), len(errors)))
-    print("calibration: %d matched / %d total (goldens covered by headers; %d matched only via overload-name leniency: %s)" % (
-        len(matched), len(matched) + len(mism), len(lenient), lenient))
-    print("goldens without header:", sorted(os.path.splitext(os.path.basename(f))[0] for k, f in goldens.items()
-                                           if k not in {v.lower() for v in layouts}))
-    for ver, gn, names in mism:
-        i = next((i for i in range(min(len(gn), len(names))) if gn[i] != names[i]), min(len(gn), len(names)))
-        print("MISMATCH %s: golden %d slots, header %d slots; first diff at %d: golden=%s header=%s" % (
-            ver, len(gn), len(names), i, gn[i] if i < len(gn) else None, names[i] if i < len(names) else None))
     for ver, e in errors.items():
         print("PARSE-ERROR", ver, e[:2])
     for w in warns:
@@ -573,7 +527,7 @@ def main():
         for n in notes:
             print("DISAGREE %s: %s" % (ver, n))
     print("source disagreements by kind:", dict(cls_count))
-    return 1 if (mism or errors) else 0
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":

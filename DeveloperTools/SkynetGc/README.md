@@ -18,11 +18,10 @@ One project, two targets of the same sources:
 | Target | Output | Purpose |
 |--------|--------|---------|
 | `net8.0-windows` | `skynet-gc.exe` | The command line: `capture`, `analyze`, `decode`, `ui`, `iface`. |
-| `net472` | `hook\skynet-gc-hook.exe` | EasyHook payload. Run by `capture` to start Dota; it is also the assembly injected into `dota2.exe`. |
+| `net472` | `hook\skynet-gc-hook.exe` | EasyHook hook assembly. Run by `capture` to start Dota; it is also the assembly injected into `dota2.exe`. |
 
-EasyHook needs .NET Framework (it uses Remoting), both to inject and to load the payload, same as the
-launcher's own injector (`SKYNET Steam Client/Services/DllInjector.cs`). Building the tool builds the
-hook and copies it, with the EasyHook native files, to `hook\` next to `skynet-gc.exe`. It also builds the interface-tracer payload (`..\SkynetIfaceHook`, net472, its own project so EasyHook finds one entry point per assembly) and copies `skynet-iface-hook.exe` and `meta\SteamFriends017.txt` there too.
+EasyHook needs .NET Framework (it uses Remoting), both to inject and to load the hook assembly. Building the tool builds the
+hook and copies it, with the EasyHook native files, to `hook\` next to `skynet-gc.exe`. It also builds the interface tracer (`..\SkynetIfaceHook`, net472, its own project so EasyHook finds one entry point per assembly) and copies `skynet-iface-hook.exe` and `meta\SteamFriends017.txt` there too.
 
 ## capture: record the real GC flow
 
@@ -50,12 +49,11 @@ account you accept that risk for, and stop the capture if a VAC popup appears.
 
 ```powershell
 & $gc iface start  [--out DIR] [--args "..."] [--dota DIR] [--interfaces LIST] [--methods LIST]   # Dota on the real Steam, tracer injected
-& $gc iface attach --pid N [--out DIR] [--emu-log PATH] [--interfaces LIST] [--methods LIST] [--via-emulator]   # into a running dota2.exe
+& $gc iface attach --pid N [--out DIR] [--interfaces LIST] [--methods LIST]   # into a running dota2.exe the launcher did not hook
 & $gc iface mark "label" ; & $gc iface stop ; & $gc iface status [--list]
 & $gc iface timeline [--iface RE] [--steamid ID] [--method RE] [--contains TEXT] [--between A B] [--limit 40] [--offset 0]
 & $gc iface query --method RE [--steamid ID] [--between A B]   # grouped: distinct args -> result, count, callers
-& $gc iface diff [--emu-log PATH]                              # tracer vs the emulator's steam_api.log
-& $gc iface selftest                                           # offline checks, no game needed
+& $gc iface selftest                                           # offline checks (readers, decoders, hook assembly), no game needed
 ```
 
 Generic over any Steam interface: records every call of the selected methods with decoded arguments, result
@@ -74,26 +72,11 @@ change made in the game is one 8-byte store per method in the interface's vtable
 puts the originals back (only if the slot still holds the tracer's pointer). Nothing is changed in an
 argument or a result. `mark` stamps the capture so `timeline`/`query` can slice between actions.
 
-`diff` is the gate against the emulator: it reads the byte range of the emulator log written while the
-tracer was active (lines `<Interface>: <Method> ...`, only for patched methods). Default rule for any
-method: every value the trace recorded (non-pointer arguments, result) must appear in a log line of that
-method, and every logged line must be explained by a trace record. Methods with an entry in the `Rules`
-table of `Iface\IfaceDiff.cs` are compared exactly instead (the ISteamFriends v017 ones: exact for
-relationship, count, by-index, persona state/name, rich presence and overlay dialog; bool only for
-`GetFriendGamePlayed`; presence only for `HasFriend` and `GetPersonaState`; arguments only for
-`RequestUserInformation`); adding a rule is adding a row. Exit 0 = clean pass. Dropped records
-or an emulator log that did not grow make the result INCONCLUSIVE (exit 1).
-
-Emulator games: a Dota started by the launcher already hosts EasyHook, and a second EasyHook injection fails (Code 15).
-Use `--via-emulator` instead: set the environment variable `SKYNET_IFACE_TRACER` to the full path of
-`skynet-iface-hook.exe` in the process that starts the game (`$env:SKYNET_IFACE_TRACER = "<hook exe>"` before running
-`SKYNET Steam Client.exe --launch ...`; the launcher creates the game with the environment it inherited), start the game, then
-`iface attach --pid N --via-emulator`. The ini key `[Debug] IfaceTracer` in `steam_api.ini` is honoured too, but the launcher
-rewrites that ini on every launch and drops unknown keys, so the variable is the supported way. With neither set the feature is
-off: no thread, no polling. The CLI writes `%TEMP%\skynet-iface\attach-request.json` (atomically); a
-thread in the emulator DLL (client process only) polls it every ~2 s, loads the payload in-process and runs it. Its
-log lines are prefixed `[IFACE]` in `steam_api.log`. Everything after attach (`mark`, `stop`, `status`, `timeline`,
-`query`, `diff`) is unchanged, and a second request is served after `stop`. Real Steam uses `iface start`.
+`attach` uses EasyHook, so it is for a Dota started outside the launcher (real Steam). A game started by
+`SKYNET Steam Client.exe` already carries `SKYNET.Hook`, and a second EasyHook injection into it fails (Code 15).
+`iface start` (the tracer starts Dota itself) is the normal way. The `provider` of a capture is `steam` when the
+process has `steamclient64.dll` (the real client; the vtable slot count is then verified against the spec) and
+`skynet` otherwise.
 
 Extending to a new interface needs no code unless it uses types that do not fit an integer register: the
 decoder tables in `SkynetIfaceHook\Types.cs` (handle typedef widths, enum names, flag parameters, out structs)
@@ -101,9 +84,7 @@ get rows; float/double (typed delegates), by-value structs and other hidden-retu
 that needs real work, and until then those methods are skipped with a reason.
 
 Launching Dota against real Steam with an injected DLL carries VAC risk. Use it deliberately, with an
-account you accept that risk for, and stop the capture if a VAC popup appears. (`attach` into a Dota that
-runs on the emulator involves no Steam session.)
-## analyze: turn a capture into a flow report
+account you accept that risk for, and stop the capture if a VAC popup appears. ## analyze: turn a capture into a flow report
 
 ```powershell
 & $gc analyze <capture-dir | gc.jsonl | decoded-json-dir> [out] [--after N --window N --baseline DIR]

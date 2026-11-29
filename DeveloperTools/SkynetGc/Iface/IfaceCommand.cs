@@ -6,14 +6,14 @@ namespace SKYNET.Gc.Iface;
 
 /// <summary>
 /// iface start|attach    run hook\skynet-iface-hook.exe (net472: EasyHook injection needs .NET Framework)
-/// iface mark|stop|status|timeline|query|diff|selftest   net8 readers/writers of the capture folder
-/// A capture folder (default %TEMP%\skynet-iface\yyyyMMdd-HHmmss) holds iface.jsonl (payload), marks.jsonl, STOP.
+/// iface mark|stop|status|timeline|query|selftest   net8 readers/writers of the capture folder
+/// A capture folder (default %TEMP%\skynet-iface\yyyyMMdd-HHmmss) holds iface.jsonl (written by the injected assembly), marks.jsonl, STOP.
 /// </summary>
 internal static class IfaceCommand
 {
     private const string Usage = @"skynet-gc iface
   start  [--out DIR] [--args ""...""] [--dota DIR] [--interfaces LIST] [--methods LIST]   launch Dota on the real Steam with the tracer (VAC risk, see README)
-  attach --pid N [--out DIR] [--emu-log PATH] [--interfaces LIST] [--methods LIST]       inject into a running dota2.exe (emulator or real Steam)
+  attach --pid N [--out DIR] [--interfaces LIST] [--methods LIST]                        inject into a running dota2.exe that the launcher did not hook (real Steam)
     LIST: spec names or interface:version, e.g. SteamFriends017,ISteamUser:023 (any file of InterfaceLayoutCheck\header-spec).
     Default: SteamFriends017 with 11 preset methods. --methods default with --interfaces: every method the type tables support.
   mark   ""label"" [--dir DIR]                         timestamped marker
@@ -21,8 +21,7 @@ internal static class IfaceCommand
   status [--dir DIR | --list] [--json]
   timeline [--dir DIR] [--iface RE] [--steamid ID] [--method RE] [--contains TEXT] [--between A B] [--limit 40] [--offset 0] [--json]
   query    [--dir DIR] --method RE [--iface RE] [--steamid ID] [--between A B] [--limit 60] [--offset 0] [--json]
-  diff   [--dir DIR] [--emu-log PATH] [--json]       tracer records vs the emulator log (exit 0 = clean pass)
-  selftest [--keep DIR]                              offline checks (decoders, diff rules, readers; also the hook exe's)
+  selftest [--keep DIR]                              offline checks (decoders, readers; also the hook exe's)
 Omitting --dir uses the newest capture folder.";
 
     private sealed class Opts
@@ -60,7 +59,7 @@ Omitting --dir uses the newest capture folder.";
         {
             if (verb is "start" or "attach") return Proxy(args);
             if (verb == "selftest") return IfaceSelfTest.Run(Opts.Parse(args.Skip(1)).Get("--keep"));
-            if (verb is not ("mark" or "stop" or "status" or "timeline" or "query" or "diff")) { Console.WriteLine(Usage); return verb == "" ? 1 : 2; }
+            if (verb is not ("mark" or "stop" or "status" or "timeline" or "query")) { Console.WriteLine(Usage); return verb == "" ? 1 : 2; }
 
             var o = Opts.Parse(args.Skip(1));
             if (verb == "status" && o.Has("--list")) return List(o.Has("--json"));
@@ -72,8 +71,7 @@ Omitting --dir uses the newest capture folder.";
                 case "stop": return Stop(dir);
                 case "status": return Status(dir, o.Has("--json"));
                 case "timeline": return Timeline(dir, o);
-                case "query": return Query(dir, o);
-                default: return IfaceDiff.Run(IfaceCapture.Load(dir), o.Get("--emu-log"), o.Has("--json"));
+                default: return Query(dir, o);
             }
         }
         catch (ArgumentException ex) { Console.Error.WriteLine(ex.Message); return 2; }
@@ -82,7 +80,7 @@ Omitting --dir uses the newest capture folder.";
     private static int Proxy(string[] args)
     {
         var exe = Path.Combine(AppContext.BaseDirectory, "hook", "skynet-iface-hook.exe");
-        if (!File.Exists(exe)) { Console.Error.WriteLine("hook payload missing: " + exe); return 2; }
+        if (!File.Exists(exe)) { Console.Error.WriteLine("hook assembly missing: " + exe); return 2; }
         var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
         foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
@@ -117,7 +115,7 @@ Omitting --dir uses the newest capture folder.";
     private static int Stop(string dir)
     {
         File.WriteAllText(Path.Combine(dir, "STOP"), "");
-        for (var i = 0; i < 40; i++)    // the payload polls every 250 ms, then drains and waits ~1 s
+        for (var i = 0; i < 40; i++)    // the injected assembly polls every 250 ms, then drains and waits ~1 s
         {
             var cap = IfaceCapture.Load(dir);
             if (cap.HasStop)
@@ -153,8 +151,7 @@ Omitting --dir uses the newest capture folder.";
             dir, provider = c.MetaStr("provider"), status = c.MetaStr("status") ?? "(no meta yet)", 
             ifaces = c.Ifaces.Select(i => new { i.Name, patched = i.Patched.OrderBy(x => x).ToList(), i.Skipped, i.Error }).ToList(),
             skipReasons = c.Skips.GroupBy(s => s.Why).Select(g => new { why = g.Key, count = g.Count() }).OrderByDescending(g => g.count).Take(5).ToList(), records = c.Calls.Count(x => !x.Self), dropped = c.Drops, faults = c.Faults,
-            alive = c.Alive(), stopped = c.HasStop, emuLog = c.MetaStr("emu_log"), emuLogMethod = c.MetaStr("emu_log_method"),
-            emuLogSize = c.HasMeta ? IfaceCapture.Long(c.Meta, "emu_log_size") : null,
+            alive = c.Alive(), stopped = c.HasStop,
             marks = c.Marks.Select(m => new { m.N, m.Label, t = Math.Round(c.T(m.Q), 1) }).ToList(),
         };
         if (json) { Console.WriteLine(JsonSerializer.Serialize(info)); return 0; }
@@ -164,7 +161,6 @@ Omitting --dir uses the newest capture folder.";
             Console.WriteLine($"{i.Name}: patched={i.patched.Count}{(i.patched.Count <= 15 ? " [" + string.Join(", ", i.patched) + "]" : "")} skipped={i.Skipped}{(i.Error != null ? " error=" + i.Error : "")}");
         foreach (var s in info.skipReasons) Console.WriteLine($"  skip x{s.count}: {s.why}");
         Console.WriteLine($"records={info.records} dropped={info.dropped} faults={info.faults}");
-        if (info.emuLog != null) Console.WriteLine($"emu_log={info.emuLog} ({info.emuLogMethod}) size_at_patch={info.emuLogSize}");
         Console.WriteLine("marks=" + info.marks.Count + (info.marks.Count > 0 ? ": " + string.Join("; ", info.marks.Select(m => $"{m.N} \"{m.Label}\" @+{m.t}s")) : ""));
         return 0;
     }

@@ -2,10 +2,9 @@
   <!--
     The one SKYNET developer CLI (single project, two targets of the same sources):
       net8.0-windows  skynet-gc.exe   the command line (capture, ui, analyze, ...)
-      net472          skynet-gc-hook.dll  the EasyHook payload injected into dota2.exe by `capture`
-                                       (Capture\GcHookEntryPoint.cs); EasyHook loads managed payloads
-                                       through the .NET Framework CLR, exactly like the launcher's
-                                       own injector (SKYNET Steam Client\Services\DllInjector.cs).
+      net472          skynet-gc-hook.dll  the EasyHook assembly injected into dota2.exe by `capture`
+                                       (Capture\GcHookEntryPoint.cs); EasyHook loads managed hook assemblies
+                                       through the .NET Framework CLR.
     Building the CLI also builds the hook and copies it to hook\ next to the exe.
   -->
   <PropertyGroup>
@@ -40,7 +39,7 @@
     <PackageReference Include="System.Management" Version="8.0.0" />
     <ProjectReference Include="..\..\SKYNET server\SKYNET server.csproj" />
     <Compile Remove="Capture\GcHookEntryPoint.cs;Capture\HookMain.cs;Capture\CaptureCommand.cs" />
-    <!-- Builds (and restores) the tracer payload; it is not referenced as a library, only copied to hook\ below. -->
+    <!-- Builds (and restores) the tracer; it is not referenced as a library, only copied to hook\ below. -->
     <ProjectReference Include="..\SkynetIfaceHook\SkynetIfaceHook.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" SetTargetFramework="TargetFramework=net472" />
   </ItemGroup>
 

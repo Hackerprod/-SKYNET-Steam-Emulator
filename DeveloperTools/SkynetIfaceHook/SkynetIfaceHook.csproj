@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    The interface tracer payload (net472): skynet-iface-hook.exe is both the injector (start / attach)
+    The interface tracer hook assembly (net472): skynet-iface-hook.exe is both the injector (start / attach)
     and the assembly injected into dota2.exe (IfaceEntryPoint). Separate from SkynetGc so that
     EasyHook finds exactly one IEntryPoint per assembly. `skynet-gc iface ...` runs it from hook\;
     building SkynetGc builds this project and copies the output there.

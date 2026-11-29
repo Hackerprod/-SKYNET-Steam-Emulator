@@ -54,15 +54,15 @@ try {
     Send "notifications/initialized" $null $true | Out-Null
     $list = Send "tools/list" @{}
     $names = @($list.result.tools | ForEach-Object { $_.name }) | Sort-Object
-    $expected = "emu_launch,game_ui,gc_analyze,gc_capture_start,gc_capture_stop,gc_decode,gc_messages,iface_diff,iface_mark,iface_query,iface_start,iface_status,iface_stop,iface_timeline".Split(",")
-    Check "tools/list has the 14 tools" (($names -join ",") -eq ($expected -join ",")) ($names -join ",")
+    $expected = "game_ui,gc_analyze,gc_capture_start,gc_capture_stop,gc_decode,gc_messages,iface_mark,iface_query,iface_start,iface_status,iface_stop,iface_timeline,launch_game".Split(",")
+    Check "tools/list has the 13 tools" (($names -join ",") -eq ($expected -join ",")) ($names -join ",")
     Check "iface_start takes interfaces/methods" (@($list.result.tools | Where-Object { $_.name -eq "iface_start" -and $_.inputSchema.properties.interfaces -and $_.inputSchema.properties.methods }).Count -eq 1)
     Check "VAC sentence in iface_start and gc_capture_start" (@($list.result.tools | Where-Object { $_.name -in "iface_start", "gc_capture_start" -and $_.description -match "VAC risk" }).Count -eq 2)
 
     # Paging: a capture bigger than one page must be readable page by page without losing a record or the continuation.
     $big = Join-Path $work "big"
     New-Item -ItemType Directory $big | Out-Null
-    $rows = @('{"k":"meta","v":1,"provider":"emulator","qfreq":10000000,"q0":0,"ifaces":[],"status":"ok"}')
+    $rows = @('{"k":"meta","v":1,"provider":"steam","qfreq":10000000,"q0":0,"ifaces":[],"status":"ok"}')
     1..300 | ForEach-Object { $rows += '{"k":"call","seq":' + $_ + ',"q":' + ($_ * 1000) + ',"tid":1,"i":"SteamFriends017","m":"GetFriendRichPresence","a":["76561197960275660","some_long_key_' + $_ + '_xxxxxxxxxxxxxxxxxxxx"],"r":"value value value value","c":"client.dll+0x5A1B20"}' }
     $rows | Set-Content (Join-Path $big "iface.jsonl") -Encoding ASCII
     foreach ($tool in "iface_timeline", "iface_query") {
@@ -81,8 +81,9 @@ try {
         }
         Check "$tool pages through all 300 records without loss ($pages pages, $cut cut by the size cap)" ($seen.Count -eq 300 -and $cut -gt 0 -and $pages -gt 1) "seen=$($seen.Count) pages=$pages cut=$cut"
         Check "$tool page stays compact" ($maxLen -lt 4400) "max=$maxLen"
-    }    $t = Call "iface_status" @{ dir = $cap }
-    Check "iface_status" ($t -match "provider=emulator status=ok" -and $t -match "records=42" -and $t -match "SteamUser023: patched=4") $t
+    }
+    $t = Call "iface_status" @{ dir = $cap }
+    Check "iface_status" ($t -match "provider=steam status=ok" -and $t -match "records=42" -and $t -match "SteamUser023: patched=4") $t
     $t = Call "iface_status" @{}
     Check "iface_status (no dir) does not fail" ($t -notmatch "^ERROR") $t
     $t = Call "iface_timeline" @{ dir = $cap; method = "Relationship"; limit = 5 }
@@ -91,8 +92,6 @@ try {
     Check "iface_timeline iface filter (generic interface)" ($t -match "SteamUser023.BLoggedOn\(\) = true" -and $t -notmatch "SteamFriends017") $t
     $t = Call "iface_query" @{ dir = $cap; method = "HasFriend|GetFriendCount" }
     Check "iface_query" ($t -match "HasFriend" -and $t -match "x2") $t
-    $t = Call "iface_diff" @{ dir = $cap }
-    Check "iface_diff" ($t -match "result: PASS" -and $t -match "mismatch: 0") $t
     $t = Call "iface_mark" @{ dir = $cap; label = "from mcp" }
     Check "iface_mark" ($t -match "^mark n=6") $t
     $t = Call "iface_stop" @{ dir = $cap }

@@ -16,7 +16,6 @@ public partial class GameSettingsWindow : Window
         InitializeComponent();
         _game = game;
 
-        TArch.ItemsSource = new[] { "Auto-detect", "x86 (32-bit)", "x64 (64-bit)" };
         Load();
     }
 
@@ -26,17 +25,11 @@ public partial class GameSettingsWindow : Window
         TExe.Text = _game.ExecutablePath;
         TAppId.Text = _game.AppId.ToString();
         TArgs.Text = _game.LaunchArguments;
-        TArch.SelectedIndex = _game.Arch switch { GameArch.X86 => 1, GameArch.X64 => 2, _ => 0 };
 
         var s = _game.Ini;
         TServerUrl.Text = s.ServerUrl;
         TLanguage.Text = s.Language;
-        CSecure.IsChecked = s.SecureNetworking;
-        CServerApi.IsChecked = s.UseServerApi;
         CActiveWeb.IsChecked = s.UseActiveWebUser;
-        CUnlockDlc.IsChecked = s.UnlockAllDlc;
-        CInventory.IsChecked = s.InventoryEnabled;
-        CLogFile.IsChecked = s.LogToFile;
     }
 
     private bool Apply()
@@ -53,22 +46,10 @@ public partial class GameSettingsWindow : Window
             return false;
         }
 
-        _game.Arch = TArch.SelectedIndex switch
-        {
-            1 => GameArch.X86,
-            2 => GameArch.X64,
-            _ => PeArch.Detect(_game.ExecutablePath)
-        };
-
         var s = _game.Ini;
         s.ServerUrl = string.IsNullOrWhiteSpace(TServerUrl.Text) ? s.ServerUrl : TServerUrl.Text.Trim();
         s.Language = string.IsNullOrWhiteSpace(TLanguage.Text) ? s.Language : TLanguage.Text.Trim();
-        s.SecureNetworking = CSecure.IsChecked == true;
-        s.UseServerApi = CServerApi.IsChecked == true;
         s.UseActiveWebUser = CActiveWeb.IsChecked == true;
-        s.UnlockAllDlc = CUnlockDlc.IsChecked == true;
-        s.InventoryEnabled = CInventory.IsChecked == true;
-        s.LogToFile = CLogFile.IsChecked == true;
         return true;
     }
 
@@ -83,7 +64,6 @@ public partial class GameSettingsWindow : Window
         if (dlg.ShowDialog(this) != true) return;
         TExe.Text = dlg.FileName;
         _game.IconPng = IconExtractor.ExtractPng(dlg.FileName);
-        TArch.SelectedIndex = PeArch.Detect(dlg.FileName) switch { GameArch.X86 => 1, GameArch.X64 => 2, _ => 0 };
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)

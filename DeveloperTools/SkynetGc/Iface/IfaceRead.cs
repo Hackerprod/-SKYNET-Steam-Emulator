@@ -31,7 +31,7 @@ internal sealed class IfaceMark
     public long Q;
 }
 
-/// <summary>One tracer capture folder: iface.jsonl (payload), marks.jsonl (`iface mark`), STOP.</summary>
+/// <summary>One tracer capture folder: iface.jsonl (written by the injected assembly), marks.jsonl (`iface mark`), STOP.</summary>
 internal sealed class IfaceCapture
 {
     public string Dir = "";

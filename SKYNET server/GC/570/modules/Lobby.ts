@@ -1741,7 +1741,7 @@ function lobbyHasTeamDetails(details: CLobbyTeamDetails[]): boolean {
 //
 // Without it (lan=true for everyone) the client ignores `connect` and does "Remote Connect ([G:1:<server id>])",
 // a P2P connection by SteamID that times out after 10 s ("Timed out attempting to connect", reason 5003): the
-// emulator does not relay the P2P signalling to a game-server identity. A lobby without server_id is no alternative
+// server does not relay the P2P signalling to a game-server identity. A lobby without server_id is no alternative
 // either (the game then dials [I:0:0] / 0.0.0.0).
 //
 // The variant only applies in state RUN (that is when the original GC sends it) and only to members who are not the

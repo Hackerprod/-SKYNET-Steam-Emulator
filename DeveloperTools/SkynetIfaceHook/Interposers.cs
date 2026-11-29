@@ -54,7 +54,7 @@ internal static class Mem
 }
 
 /// <summary>
-/// Tiny native trampolines. The original slot target may itself be a CLR thunk (the emulator's vtable is made of them);
+/// Tiny native trampolines. The original slot target may itself be a CLR thunk (a vtable made of managed delegates);
 /// Marshal.GetDelegateForFunctionPointer would unwrap such a thunk to its managed delegate and fail the cast, so the
 /// original is always called through a native `jmp` stub, which works for any target.
 /// </summary>

@@ -68,11 +68,10 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
         return published;
     }
 
-    // Runs "<launcher> --launch <dota2.exe> -- <args>" (the launcher's normal headless launch: resolves the session, writes
-    // steam_api.ini, injects, starts the game). Everything else travels as environment variables of the launcher process, which
-    // the game inherits: role, log suffix, SKYNET_DEDICATED_*, SKYNET_SHOW_WINDOW, and SKYNET_LAUNCH_PID_FILE (the launcher writes
-    // the game pid there and exits at once; the game keeps running without it, so the supervisor tracks the game process itself).
-    private Process LaunchThroughLauncher(List<string> arguments, IReadOnlyDictionary<string, string> environmentVariables, string logSuffix)
+    // Runs "<launcher> --launch <dota2.exe> --role dedicated --log-suffix <suffix> [--hidden] --pid-file <file> -- <args>": the launcher
+    // resolves the session, writes steam_api.ini, starts the game with SKYNET.Hook injected, writes the game pid to the pid file and
+    // exits at once. The game keeps running without it, so the supervisor tracks the game process itself.
+    private Process LaunchThroughLauncher(List<string> arguments, string logSuffix)
     {
         if (!File.Exists(_launcherPath))
         {
@@ -89,14 +88,18 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
             CreateNoWindow = true,
             WorkingDirectory = Path.GetDirectoryName(_launcherPath) ?? string.Empty
         };
-        foreach (var pair in environmentVariables)
-        {
-            startInfo.Environment[pair.Key] = pair.Value;
-        }
-        startInfo.Environment["SKYNET_SHOW_WINDOW"] = _showWindow ? "true" : "false";
-        startInfo.Environment["SKYNET_LAUNCH_PID_FILE"] = pidFile;
         startInfo.ArgumentList.Add("--launch");
         startInfo.ArgumentList.Add(_executablePath);
+        startInfo.ArgumentList.Add("--role");
+        startInfo.ArgumentList.Add("dedicated");
+        startInfo.ArgumentList.Add("--log-suffix");
+        startInfo.ArgumentList.Add(logSuffix);
+        if (!_showWindow)
+        {
+            startInfo.ArgumentList.Add("--hidden");
+        }
+        startInfo.ArgumentList.Add("--pid-file");
+        startInfo.ArgumentList.Add(pidFile);
         startInfo.ArgumentList.Add("--");
         foreach (var argument in arguments)
         {
@@ -200,24 +203,16 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
             arguments.Add("-vconsole");
             arguments.Add("-novid");
 
-            var environmentVariables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["SKYNET_DEDICATED_LOBBY_ID"] = lobbyId.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["SKYNET_DEDICATED_PORT"] = port.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["SKYNET_PROCESS_ROLE"] = "dedicated",
-                ["SKYNET_LOG_SUFFIX"] = $"dedicated_{lobbyId}_{port}"
-            };
+            var logSuffix = $"dedicated_{lobbyId}_{port}";
 
             try
             {
                 Directory.CreateDirectory(_diagnosticsDirectory);
                 var outputPath = Path.Combine(_diagnosticsDirectory, $"dota_dedicated_{lobbyId}_{port}_stdout.log");
                 var errorPath = Path.Combine(_diagnosticsDirectory, $"dota_dedicated_{lobbyId}_{port}_stderr.log");
-                // The dedicated process is injected before it runs so it uses the
-                // launcher's payload DLL, not any stale steam_api64.dll beside Dota.
-                // steam_api resolves its ini and SKYNET logs from Dota's exe folder,
-                // while the executable bytes remain untouched on disk.
-                var process = LaunchThroughLauncher(arguments, environmentVariables, environmentVariables["SKYNET_LOG_SUFFIX"]);
+                // The hook is injected before the game runs; it reads steam_api.ini and writes its logs in the
+                // SKYNET folder beside dota2.exe, while the game's own files stay untouched on disk.
+                var process = LaunchThroughLauncher(arguments, logSuffix);
                 File.WriteAllText(outputPath, $"Launched through the launcher: {_launcherPath}{Environment.NewLine}");
                 File.WriteAllText(errorPath, string.Empty);
 

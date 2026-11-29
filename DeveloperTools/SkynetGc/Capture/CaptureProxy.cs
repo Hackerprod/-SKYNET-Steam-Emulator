@@ -8,7 +8,7 @@ internal static class CaptureProxy
     public static int Run(string[] args)
     {
         var exe = Path.Combine(AppContext.BaseDirectory, "hook", "skynet-gc-hook.exe");
-        if (!File.Exists(exe)) { Console.Error.WriteLine("hook payload missing: " + exe); return 2; }
+        if (!File.Exists(exe)) { Console.Error.WriteLine("hook assembly missing: " + exe); return 2; }
         var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
         psi.ArgumentList.Add("start");
         foreach (var a in args) psi.ArgumentList.Add(a);

@@ -4,8 +4,7 @@ using System.Runtime.InteropServices;
 namespace SKYNET.Hook;
 
 /// <summary>
-/// ISteamGameServer overrides for the dedicated server, answering like steam_api\Steamworks\Implementation\SteamGameServer.cs
-/// and talking to the same api/gameservers/* endpoints. State changes are sent from one worker thread (never on the game's thread).
+/// ISteamGameServer overrides for the dedicated server, talking to the api/gameservers/* endpoints of the server. State changes are sent from one worker thread (never on the game's thread).
 /// </summary>
 internal static class Gs
 {
@@ -45,7 +44,7 @@ internal static class Gs
     private static void Enqueue(string what, Action a)
     {
         Work.Enqueue(() => { try { a(); } catch (Exception ex) { Log.W("GS " + what + ": " + ex.Message); } });
-        if (Interlocked.Exchange(ref _started, 1) == 0) new Thread(Loop) { IsBackground = true, Name = "spike-gs" }.Start();
+        if (Interlocked.Exchange(ref _started, 1) == 0) new Thread(Loop) { IsBackground = true, Name = "skynet-gs" }.Start();
         Signal.Set();
     }
 
@@ -248,7 +247,7 @@ internal static class Gs
     }
 }
 
-/// <summary>Auth tickets, same bytes and callbacks as steam_api\Managers\TicketManager.cs (24-byte local ticket: 20, token, steamid, date).</summary>
+/// <summary>Auth tickets (24-byte local ticket: 20, token, steamid, date).</summary>
 internal static class Auth
 {
     private static uint _current;
@@ -323,7 +322,7 @@ internal static class Auth
 
 
 /// <summary>
-/// ISteamNetworkingSocketsSerialized (default INSECURE LAN mode of steam_api\Steamworks\Implementation\SteamNetworkingSocketsSerialized.cs):
+/// ISteamNetworkingSocketsSerialized (default INSECURE LAN mode):
 /// GetCertAsync succeeds with an empty certificate, and the network status callbacks report "Current".
 /// </summary>
 internal static class NetSerialized
@@ -336,7 +335,7 @@ internal static class NetSerialized
         var call = Hub.NewCall();
         // patch the native SDR CA on this (game) thread, like EnsureSecureCertMemoryPatched
         var patched = false;
-        try { patched = SKYNET.Managers.SdrCertPatcher.TryPatchNow(); } catch (Exception ex) { Log.W("SdrCertPatcher: " + ex.Message); }
+        try { patched = SdrCertPatcher.TryPatchNow(); } catch (Exception ex) { Log.W("SdrCertPatcher: " + ex.Message); }
         Log.W("GetCertAsync -> call " + call + " CA patched=" + patched);
         ThreadPool.QueueUserWorkItem(q0 => Finish(call));
         return (long)call;

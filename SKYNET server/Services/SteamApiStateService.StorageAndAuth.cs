@@ -513,7 +513,7 @@ public sealed partial class SteamApiStateService
         }
     }
 
-    // A game server arrives with its own SteamID (the emulator makes one before it registers and the
+    // A game server arrives with its own SteamID (the hook makes one before it registers and the
     // game already uses it), so it is kept as long as it is a real GameServer/AnonGameServer ID and no
     // other live server holds it from a different endpoint. Only otherwise does the server assign one.
     private ulong ResolveGameServerSteamIdLocked(ApiGameServer server, bool anonymous)

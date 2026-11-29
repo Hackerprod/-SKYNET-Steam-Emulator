@@ -22,8 +22,7 @@ public sealed class GameCardVm : INotifyPropertyChanged
     {
         get
         {
-            var arch = Game.Arch switch { GameArch.X64 => "x64", GameArch.X86 => "x86", _ => "?" };
-            return Game.AppId > 0 ? $"AppID {Game.AppId}  •  {arch}" : $"No AppID  •  {arch}";
+            return Game.AppId > 0 ? $"AppID {Game.AppId}" : "No AppID";
         }
     }
 

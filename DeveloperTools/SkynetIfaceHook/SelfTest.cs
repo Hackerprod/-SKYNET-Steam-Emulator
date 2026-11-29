@@ -4,8 +4,8 @@ using System.Text;
 namespace SKYNET.Iface;
 
 /// <summary>
-/// Offline checks (no game, no injection). The ABI part builds a fake 80-slot vtable out of CLR thunks (what the
-/// emulator's vtable is made of), patches it, and calls each slot from native machine code (jmp [slot]) so the
+/// Offline checks (no game, no injection). The ABI part builds a fake 80-slot vtable out of CLR thunks (a slot target
+/// that is a managed thunk), patches it, and calls each slot from native machine code (jmp [slot]) so the
 /// call enters our thunk through the real x64 calling convention, with the real signatures of the 11 methods.
 /// </summary>
 internal static class SelfTest
@@ -41,7 +41,6 @@ internal static class SelfTest
         Decoders(spec);
         Writer();
         Abi(spec);
-        Request();
         Console.WriteLine("iface-hook selftest: " + _ok + " passed, " + _fail + " failed");
         return _fail == 0 ? 0 : 1;
     }
@@ -287,64 +286,5 @@ internal static class SelfTest
         Eq("hidden-return steamid", recs[2].R + " " + recs[2].Rn, Friend + " [U:1:9932]");
         Check("buffer pointer arg is hex, int arg decimal", recs[3].A.Length == 2 && recs[3].A[0].StartsWith("0x") && recs[3].A[1] == "32", string.Join(",", recs[3].A));
         GC.KeepAlive(keep);
-    }
-
-    // The request-file protocol with the emulator DLL (steam_api\Managers\IfaceTracerHost.cs): the host's field extraction is
-    // repeated here verbatim, and a fake poller plays the host.
-    private static string HostField(string json, string name)
-    {
-        var m = System.Text.RegularExpressions.Regex.Match(json, "\"" + name + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
-        return m.Success ? System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value) : string.Empty;
-    }
-
-    private static void Request()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "skynet-iface-selftest-req-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        var file = Path.Combine(dir, "attach-request.json");
-        var cap = Path.Combine(dir, "cap dir");   // backslashes and spaces must survive the JSON round trip
-        Directory.CreateDirectory(cap);
-
-        IfaceHookMain.WriteRequest(file, 4242, cap, "SteamFriends017,SteamUser023", "A,B", "");
-        var json = File.ReadAllText(file);
-        Check("request written atomically (no temp file left)", Directory.GetFiles(dir, "*.tmp").Length == 0 && File.Exists(file));
-        Eq("request dir round trip", HostField(json, "dir"), cap);
-        Eq("request interfaces", HostField(json, "interfaces"), "SteamFriends017,SteamUser023");
-        Eq("request methods", HostField(json, "methods"), "A,B");
-        Check("request pid", System.Text.RegularExpressions.Regex.Match(json, "\"pid\"\\s*:\\s*(\\d+)").Groups[1].Value == "4242");
-        IfaceHookMain.WriteRequest(file, 1, cap, "x", "", "");
-        Eq("a new request replaces the old one", HostField(File.ReadAllText(file), "interfaces"), "x");
-        File.Delete(file);
-
-        // Fake poller: takes the request (as the host does), then writes meta waiting -> ok.
-        var iface = Path.Combine(cap, "iface.jsonl");
-        string? taken = null;
-        var poller = new Thread(() =>
-        {
-            for (var i = 0; i < 100 && taken == null; i++)
-            {
-                Thread.Sleep(50);
-                if (!File.Exists(file)) continue;
-                taken = File.ReadAllText(file);
-                File.Delete(file);
-                File.WriteAllText(iface, "{\"k\":\"meta\",\"status\":\"waiting\"}\n");
-                Thread.Sleep(600);
-                File.AppendAllText(iface, "{\"k\":\"meta\",\"status\":\"ok\"}\n");
-            }
-        });
-        poller.Start();
-        var old = Console.Out; var sw = new StringWriter(); Console.SetOut(sw);
-        int code;
-        try { code = IfaceHookMain.ViaEmulator(file, 40, 4242, cap, "SteamFriends017", "", "", ",\"interfaces\":[\"SteamFriends017\"]"); } finally { Console.SetOut(old); }
-        poller.Join();
-        Check("via-emulator waits for status ok and reports", code == 0 && sw.ToString().Contains("\"status\":\"ok\"") && taken != null && HostField(taken, "dir") == cap, sw + " / " + taken);
-        Eq("LastStatus reads the last meta", IfaceHookMain.LastStatus(iface), "ok");
-
-        // Nobody picks the request up: clear error, exit 2, and the stale request is removed.
-        File.Delete(iface);
-        var olde = Console.Error; var se = new StringWriter(); Console.SetError(se);
-        try { code = IfaceHookMain.ViaEmulator(file, 2, 4242, cap, "SteamFriends017", "", "", ""); } finally { Console.SetError(olde); }
-        Check("no poller: clear error, exit 2, stale request removed", code == 2 && se.ToString().Contains("emulator did not pick up the request") && !File.Exists(file), se.ToString());
-        Directory.Delete(dir, true);
     }
 }

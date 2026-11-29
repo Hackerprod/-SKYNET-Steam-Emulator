@@ -6,7 +6,7 @@ using Org.BouncyCastle.Crypto.Signers;
 namespace SKYNET_server.Services;
 
 /// <summary>
-/// Owns the emulator's Steam Datagram (SDR) certificate authority. The CA key
+/// Owns the SKYNET Steam Datagram (SDR) certificate authority. The CA key
 /// pair is generated once and persisted, so every client on the LAN trusts the
 /// same root: the DLL patches this CA public key into steamnetworkingsockets.dll,
 /// and this service signs per-identity certs with the matching private key.

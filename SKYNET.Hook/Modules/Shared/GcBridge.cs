@@ -4,8 +4,8 @@ using System.Runtime.InteropServices;
 namespace SKYNET.Hook;
 
 /// <summary>
-/// ISteamGameCoordinator001 over api/gamecoordinator/exchange. Port of steam_api\Steamworks\Implementation\SteamGameCoordinator.cs
-/// (message framing, queues, GCMessageAvailable_t 1701); client-bound pushes arrive via the api/events "gc_message" events.
+/// ISteamGameCoordinator001 over api/gamecoordinator/exchange (message framing, queues, GCMessageAvailable_t 1701);
+/// client-bound pushes arrive via the api/events "gc_message" events.
 /// </summary>
 internal static class GcBridge
 {
@@ -15,10 +15,6 @@ internal static class GcBridge
     private static readonly object L = new object();
     private static readonly BlockingCollection<Action> Work = new BlockingCollection<Action>();
     private static Thread? _worker;
-    public static int Sent, ExchangeOk, ExchangeFail, Queued, Retrieved, Polled;
-    public static readonly ConcurrentDictionary<uint, int> SentTypes = new ConcurrentDictionary<uint, int>(), RecvTypes = new ConcurrentDictionary<uint, int>();
-
-    private static readonly HashSet<uint> GsTypes = new HashSet<uint> { 28, 4007, 4506, 4508, 4511, 7004, 7026, 7034, 7072, 7088, 7200, 7381, 7450, 7497, 7530, 7531, 8041, 8255, 8330, 8870 };
 
     private static void EnsureWorker()
     {
@@ -39,16 +35,13 @@ internal static class GcBridge
         var bytes = new byte[cub];
         if (cub > 0) Marshal.Copy(data, bytes, 0, (int)cub);
         Extract(msg, bytes, out var body, out var job);
-        Interlocked.Increment(ref Sent);
-        SentTypes.AddOrUpdate(msg, 1, (k, v) => v + 1);
         Log.W("GC SendMessage type=" + msg + " size=" + cub + " job=" + (job == InvalidJob ? "-" : job.ToString()) + (gsCtx ? " [GS]" : ""));
         EnsureWorker();
-        var gs = gsCtx || GsTypes.Contains(msg);
+        var gs = gsCtx;
         Work.Add(() =>
         {
             var resp = Srv.GcExchange(msg, body, job, gs, gs ? Gs.SteamId : Srv.SelfId);
-            if (resp == null) { Interlocked.Increment(ref ExchangeFail); return; }
-            Interlocked.Increment(ref ExchangeOk);
+            if (resp == null) return;
             foreach (var m in J.L(resp, "Messages"))
             {
                 var t = (uint)J.U64(m, "MessageType"); var pl = J.S(m, "PayloadBase64");
@@ -69,8 +62,6 @@ internal static class GcBridge
         var payload = wrap ? Build(type, body, job) : body;
         var qType = wrap ? type | ProtoMask : type;
         lock (L) (gs ? GsQ : ClientQ).Enqueue(new KeyValuePair<uint, byte[]>(qType, payload));
-        Interlocked.Increment(ref Queued);
-        RecvTypes.AddOrUpdate(type, 1, (k, v) => v + 1);
         Hub.Post(1701, BitConverter.GetBytes((uint)payload.Length), gs);
     }
 
@@ -102,7 +93,6 @@ internal static class GcBridge
                     if (size > 0) Marshal.Copy(m.Value, 0, dest, (int)size);
                     q.Dequeue();
                     result = 0;
-                    Interlocked.Increment(ref Retrieved);
                     Log.W("GC Retrieve type=" + (type & 0x7FFFFFFF) + " size=" + size);
                 }
             }

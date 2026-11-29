@@ -5,9 +5,9 @@ using System.Text;
 namespace SKYNET.Client.Services;
 
 /// <summary>
-/// ShowWindow=false start: EasyHook's CreateAndInject has no STARTUPINFO control, and the game allocates its console window itself
+/// Hidden start: EasyHook's CreateAndInject has no STARTUPINFO control, and the game allocates its console window itself
 /// (CREATE_NO_WINDOW alone does not hide it, measured), so the game is created suspended with STARTF_USESHOWWINDOW + SW_HIDE
-/// (the console window inherits the show state) and injected with RemoteHooking.Inject. The payload patches steam_api64.dll while the
+/// (the console window inherits the show state) and injected with RemoteHooking.Inject. The hook patches steam_api64.dll while the
 /// main thread is still suspended and signals the named event Local\SKYNET_HOOK_READY_&lt;pid&gt;; only then the main thread is resumed.
 /// </summary>
 internal static class HiddenStart

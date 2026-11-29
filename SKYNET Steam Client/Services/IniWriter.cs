@@ -1,18 +1,15 @@
-using System.Globalization;
 using System.Text;
 using SKYNET.Client.Models;
 
 namespace SKYNET.Client.Services;
 
 /// <summary>
-/// Writes a steam_api.ini into the game's SKYNET folder from a <see cref="GameEntry"/>.
-/// Keys/sections match what the emulator parses (steam_api/Helpers/Settings.cs);
-/// omitted keys are auto-filled by the emulator on load.
+/// Writes steam_api.ini into the game's SKYNET folder from a <see cref="GameEntry"/>; SKYNET.Hook reads it
+/// (HookConfig.Resolve: the section and key names here must match).
 /// </summary>
 public static class IniWriter
 {
     private static string B(bool v) => v ? "true" : "false";
-    private static string N(int v) => v.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>The SKYNET config folder next to the game executable.</summary>
     public static string SkynetDir(GameEntry game) => Path.Combine(game.ExeFolder, "SKYNET");
@@ -40,33 +37,11 @@ public static class IniWriter
         sb.AppendLine($"AppId = {game.AppId}");
         if (game.CompatibilityAppId != 0)
             sb.AppendLine($"CompatibilityAppId = {game.CompatibilityAppId}");
-        sb.AppendLine($"UnlockAllDLC = {B(s.UnlockAllDlc)}");
         sb.AppendLine();
 
         sb.AppendLine("[Network Settings]");
-        sb.AppendLine($"UseServerApi = {B(s.UseServerApi)}");
-        sb.AppendLine($"BroadCastPort = {N(s.BroadCastPort)}");
-        sb.AppendLine($"SecureNetworking = {B(s.SecureNetworking)}");
         sb.AppendLine($"ServerUrl = {serverUrl}");
-        sb.AppendLine($"PollIntervalMs = {N(s.PollIntervalMs)}");
-        sb.AppendLine($"HttpTimeoutMs = {N(s.HttpTimeoutMs)}");
-        sb.AppendLine($"DiscoveryPort = {N(s.DiscoveryPort)}");
         sb.AppendLine($"UseActiveWebUser = {B(s.UseActiveWebUser)}");
-        sb.AppendLine();
-
-        sb.AppendLine("[Log Settings]");
-        sb.AppendLine($"File = {B(s.LogToFile)}");
-        sb.AppendLine($"Console = {B(s.LogToConsole)}");
-        sb.AppendLine();
-
-        sb.AppendLine("[Audio Settings]");
-        sb.AppendLine($"EnableVoiceCapture = {B(s.EnableVoiceCapture)}");
-        sb.AppendLine();
-
-        sb.AppendLine("[Inventory]");
-        sb.AppendLine($"Enabled = {B(s.InventoryEnabled)}");
-        sb.AppendLine($"AutoGrantPurchases = {B(s.AutoGrantPurchases)}");
-        sb.AppendLine($"AutoGrantPromos = {B(s.AutoGrantPromos)}");
         sb.AppendLine();
 
         Directory.CreateDirectory(SkynetDir(game));
@@ -80,10 +55,9 @@ public static class IniWriter
         if (string.IsNullOrWhiteSpace(gameUrl))
             return appUrl;
 
-        // The launcher resolves/discovers the real backend before launch. The
-        // injected emulator only reads steam_api.ini, so a copied launcher must not
-        // keep a per-game localhost default when the app-level server already points
-        // to the host machine.
+        // The launcher resolves/discovers the real backend before launch. The hook only reads
+        // steam_api.ini, so a per-game localhost default must not win when the app-level server
+        // already points to the host machine.
         if (IsLoopbackUrl(gameUrl) && !IsLoopbackUrl(appUrl))
             return appUrl;
 

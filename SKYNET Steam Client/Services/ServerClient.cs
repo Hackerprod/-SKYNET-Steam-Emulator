@@ -8,7 +8,7 @@ using SKYNET.Client.Models;
 namespace SKYNET.Client.Services;
 
 /// <summary>
-/// Talks to the SKYNET server exactly like the emulator DLL: it POSTs
+/// Talks to the SKYNET server like SKYNET.Hook does: it POSTs
 /// /api/auth/steam/session with UseActiveWebUser=true, and the server resolves the
 /// web user logged in from this machine's IP (GetActiveWebUserForIp). No web user =>
 /// send the user to the web login page.
@@ -145,8 +145,8 @@ public sealed class ServerClient
     }
 
     /// <summary>
-    /// One long-poll on the server's event stream (the same GET /api/events the emulator
-    /// uses). The server holds the request until an event arrives or <paramref name="waitMs"/>
+    /// One long-poll on the server's event stream (GET /api/events, the same stream SKYNET.Hook
+    /// polls). The server holds the request until an event arrives or <paramref name="waitMs"/>
     /// elapses, so a pending poll is both the launcher's keep-alive (every authenticated call
     /// refreshes the session) and the push channel for friend / presence changes.
     /// A null <paramref name="cursor"/> is the first poll: it only learns the current cursor.

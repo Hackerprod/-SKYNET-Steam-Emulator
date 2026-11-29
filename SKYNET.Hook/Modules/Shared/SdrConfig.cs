@@ -3,12 +3,12 @@ using System.Text;
 
 namespace SKYNET.Hook;
 
-/// <summary>SDR network config JSON: copied from steam_api\Steamworks\Implementation\SteamHTTP.cs (the part that builds the config from the server's relay list).</summary>
+/// <summary>SDR network config JSON built from the server's relay list.</summary>
 internal static class SdrConfig
 {
         // Full SDR network config modelled on the reference coordinator's
         // GetSDRConfig endpoint, edited with our own relay address. The certs
-        // are CertTool-style CA certs regenerated for the emulator CA patched
+        // are CertTool-style CA certs regenerated for the SKYNET CA patched
         // into steamnetworkingsockets.dll, not the old 2021 AE8D root.
         private static readonly string[] SdrConfigCerts =
         {
@@ -75,7 +75,7 @@ internal static class SdrConfig
             if (!string.Equals(LastSdrIniSource, iniSource, StringComparison.Ordinal))
             {
                 LastSdrIniSource = iniSource;
-                SteamEmulator.Write("SteamHTTP", $"SDR relay config source: {iniSource}");
+                Log.W($"SDR relay config source: {iniSource}");
             }
 
             var values = ParseIni(iniText);
@@ -301,7 +301,7 @@ internal static class SdrConfig
                 }
                 catch (Exception ex)
                 {
-                    SteamEmulator.Write("SteamHTTP", $"SDR relay config fetch from server failed: {ex.Message}");
+                    Log.W($"SDR relay config fetch from server failed: {ex.Message}");
                 }
 
                 CachedServerSdrIni = fetched ?? CachedServerSdrIni;

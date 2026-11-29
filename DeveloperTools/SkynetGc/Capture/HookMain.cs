@@ -2,7 +2,7 @@ namespace SKYNET.Gc.Capture;
 
 /// <summary>
 /// Entry point of skynet-gc-hook.exe (the net472 build). EasyHook needs a .NET Framework process (it uses
-/// Remoting) both to inject and to load the payload, so `skynet-gc capture` delegates to this exe,
+/// Remoting) both to inject and to load the hook assembly, so `skynet-gc capture` delegates to this exe,
 /// which is also the assembly injected into dota2.exe.
 /// </summary>
 internal static class HookMain

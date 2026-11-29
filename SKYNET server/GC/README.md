@@ -66,7 +66,7 @@ host service. That keeps simple test apps possible without Dota coupling.
 
 ## Runtime Flow
 
-1. The client or dedicated server sends a GC message through the emulator DLL.
+1. The client or dedicated server sends a GC message through SKYNET.Hook.
 2. The server receives it through the Game Coordinator exchange endpoint.
 3. `GameCoordinatorScriptPlugin` resolves `GC/<appId>/gc.json` and loads only
    that app's TypeScript runtime.

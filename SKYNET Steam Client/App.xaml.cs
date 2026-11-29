@@ -91,13 +91,13 @@ public partial class App : Application
         Store.Load();
         Server.Configure(Store.Config.ServerUrl);
 
-        // Headless launch mode for automated testing:
-        //   "SKYNET Steam Client.exe" --launch <gameId|exePath>
-        // Launches the game (injected), waits for it to exit, restores, then quits.
+        // Headless launch (used by the server for dedicated servers and by the test tools):
+        //   "SKYNET Steam Client.exe" --launch <gameId|exePath> [--role client|dedicated] [--log-suffix S] [--hidden] [--pid-file F] [-- game args]
+        // Launches the game with the hook injected and waits for it to exit, or, with --pid-file, writes the game pid to F and exits at once.
         var launchRequest = ParseLaunchArgs(e.Args);
-        if (launchRequest.Target != null)
+        if (launchRequest != null)
         {
-            RunHeadless(launchRequest.Target, launchRequest.ExtraArguments);
+            RunHeadless(launchRequest);
             return;
         }
 
@@ -141,23 +141,36 @@ public partial class App : Application
         _mainWindow.Activate();
     }
 
-    private static (string? Target, string? ExtraArguments) ParseLaunchArgs(string[] args)
+    private sealed class LaunchRequest
     {
-        for (int i = 0; i < args.Length; i++)
+        public string Target = "";
+        public string? ExtraArguments;
+        public string? PidFile;
+        public LaunchOptions Options = new();
+    }
+
+    private static LaunchRequest? ParseLaunchArgs(string[] args)
+    {
+        var launch = Array.FindIndex(args, a => string.Equals(a, "--launch", StringComparison.OrdinalIgnoreCase));
+        if (launch < 0 || launch + 1 >= args.Length) return null;
+
+        var request = new LaunchRequest { Target = args[launch + 1] };
+        var separator = Array.FindIndex(args, launch + 2, a => string.Equals(a, "--", StringComparison.Ordinal));
+        var optionEnd = separator >= 0 ? separator : args.Length;
+        for (var i = launch + 2; i < optionEnd; i++)
         {
-            if (string.Equals(args[i], "--launch", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            var hasValue = i + 1 < optionEnd;
+            switch (args[i].ToLowerInvariant())
             {
-                var separator = Array.FindIndex(
-                    args,
-                    i + 2,
-                    argument => string.Equals(argument, "--", StringComparison.Ordinal));
-                var extraArguments = separator >= 0
-                    ? string.Join(" ", args.Skip(separator + 1).Select(QuoteProcessArgument))
-                    : null;
-                return (args[i + 1], extraArguments);
+                case "--role" when hasValue: request.Options.Role = args[++i]; break;
+                case "--log-suffix" when hasValue: request.Options.LogSuffix = args[++i]; break;
+                case "--pid-file" when hasValue: request.PidFile = args[++i]; break;
+                case "--hidden": request.Options.Hidden = true; break;
             }
         }
-        return (null, null);
+        if (separator >= 0)
+            request.ExtraArguments = string.Join(" ", args.Skip(separator + 1).Select(QuoteProcessArgument));
+        return request;
     }
 
     private static string QuoteProcessArgument(string value)
@@ -208,19 +221,19 @@ public partial class App : Application
         catch { }
     }
 
-    private async void RunHeadless(string target, string? extraArguments)
+    private async void RunHeadless(LaunchRequest request)
     {
         try
         {
-            HeadlessLog($"--launch target: {target}");
-            var game = ResolveGame(target);
+            HeadlessLog($"--launch target: {request.Target}");
+            var game = ResolveGame(request.Target);
             if (game == null)
             {
                 HeadlessLog("game not found");
                 Shutdown(2);
                 return;
             }
-            HeadlessLog($"resolved game: {game.Name} appId={game.AppId} arch={game.Arch} exe={game.ExecutablePath}");
+            HeadlessLog($"resolved game: {game.Name} appId={game.AppId} role={request.Options.Role} exe={game.ExecutablePath}");
 
             WebUser? user = null;
             try
@@ -231,7 +244,7 @@ public partial class App : Application
             }
             catch (Exception ex) { HeadlessLog($"session error: {ex.Message}"); }
 
-            var result = Launcher.Launch(game, Store.Config, user, extraArguments);
+            var result = Launcher.Launch(game, Store.Config, user, request.ExtraArguments, request.Options);
             Store.Save();
             if (!result.Success)
             {
@@ -242,12 +255,11 @@ public partial class App : Application
 
             HeadlessLog($"launched pid={result.Process!.Id}");
 
-            // A caller that supervises the game itself (the server's dedicated launcher) sets SKYNET_LAUNCH_PID_FILE: the pid is
+            // A caller that supervises the game itself (the server's dedicated launcher) passes --pid-file: the pid is
             // written there and the launcher exits at once; the game keeps running.
-            var pidFile = Environment.GetEnvironmentVariable("SKYNET_LAUNCH_PID_FILE");
-            if (!string.IsNullOrWhiteSpace(pidFile))
+            if (!string.IsNullOrWhiteSpace(request.PidFile))
             {
-                File.WriteAllText(pidFile, result.Process.Id.ToString());
+                File.WriteAllText(request.PidFile, result.Process.Id.ToString());
                 Shutdown(0);
                 return;
             }
@@ -281,8 +293,7 @@ public partial class App : Application
                 Name = Path.GetFileNameWithoutExtension(target),
                 ExecutablePath = target,
                 AppId = ReadSteamAppId(Path.GetDirectoryName(target)) is var id and not 0 ? id
-                    : string.Equals(Path.GetFileName(target), "dota2.exe", StringComparison.OrdinalIgnoreCase) ? 570u : 0u,
-                Arch = PeArch.Detect(target)
+                    : string.Equals(Path.GetFileName(target), "dota2.exe", StringComparison.OrdinalIgnoreCase) ? 570u : 0u
             };
 
         return null;

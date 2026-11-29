@@ -55,27 +55,14 @@
                         <Button Grid.Column="1" Content="CHANGE" Style="{StaticResource GhostButton}" Click="ChangeExe_Click" Margin="8,0,0,0" />
                     </Grid>
 
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="16" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="APP ID" Style="{StaticResource Label}" />
-                            <TextBox x:Name="TAppId" Style="{StaticResource Field}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="ARCHITECTURE" Style="{StaticResource Label}" />
-                            <ComboBox x:Name="TArch" Height="36" />
-                        </StackPanel>
-                    </Grid>
+                    <TextBlock Text="APP ID" Style="{StaticResource Label}" />
+                    <TextBox x:Name="TAppId" Style="{StaticResource Field}" />
 
                     <TextBlock Text="LAUNCH ARGUMENTS" Style="{StaticResource Label}" />
                     <TextBox x:Name="TArgs" Style="{StaticResource Field}" />
 
                     <Border Height="1" Background="{StaticResource SkynetBorder}" Margin="0,20,0,4" />
-                    <TextBlock Text="EMULATOR (steam_api.ini)" FontWeight="Bold" FontSize="12" Margin="0,10,0,0" />
+                    <TextBlock Text="SKYNET (steam_api.ini)" FontWeight="Bold" FontSize="12" Margin="0,10,0,0" />
 
                     <TextBlock Text="SERVER URL" Style="{StaticResource Label}" />
                     <TextBox x:Name="TServerUrl" Style="{StaticResource Field}" />
@@ -83,12 +70,7 @@
                     <TextBlock Text="LANGUAGE" Style="{StaticResource Label}" />
                     <TextBox x:Name="TLanguage" Style="{StaticResource Field}" />
 
-                    <CheckBox x:Name="CSecure" Content="Secure networking (SDR certificate)" />
-                    <CheckBox x:Name="CServerApi" Content="Use dedicated server API" />
                     <CheckBox x:Name="CActiveWeb" Content="Use the active web user" />
-                    <CheckBox x:Name="CUnlockDlc" Content="Unlock all DLC" />
-                    <CheckBox x:Name="CInventory" Content="Enable inventory" />
-                    <CheckBox x:Name="CLogFile" Content="Write log file" />
                 </StackPanel>
             </ScrollViewer>
 

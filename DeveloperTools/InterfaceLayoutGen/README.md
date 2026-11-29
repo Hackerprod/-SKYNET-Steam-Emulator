@@ -1,21 +1,22 @@
 # InterfaceLayoutGen
 
-Generates the vtable specs that [`InterfaceLayoutCheck`](../InterfaceLayoutCheck/README.md) compares
-`steam_api` against, by parsing Valve's real Steamworks headers instead of trusting hand-written lists.
+Generates the vtable specs that `SKYNET.Hook` embeds (`SKYNET.Hook/specs/<Version>.txt`) by parsing Valve's real
+Steamworks headers instead of trusting hand-written lists. The hook builds one interface object per spec; the spec gives
+the slot order, names and parameter types.
 
 One script: `gen_header_spec.py` (Python 3, standard library only).
 
 ```powershell
-python DeveloperTools/InterfaceLayoutGen/gen_header_spec.py                       # generate every spec and calibrate
+python DeveloperTools/InterfaceLayoutGen/gen_header_spec.py                       # generate every spec
 python DeveloperTools/InterfaceLayoutGen/gen_header_spec.py --only SteamUser019   # one version, verbose
-python DeveloperTools/InterfaceLayoutGen/gen_header_spec.py --no-write            # calibrate only, write nothing
+python DeveloperTools/InterfaceLayoutGen/gen_header_spec.py --no-write            # parse only, write nothing
 ```
 
 Run it from the repository root.
 
 ## Output
 
-`DeveloperTools/InterfaceLayoutCheck/header-spec/<Version>.txt`, one line per vtable slot:
+`SKYNET.Hook/specs/<Version>.txt`, one line per vtable slot:
 
 ```
 index|MethodName|paramCount|returnType|paramTypes
@@ -25,8 +26,8 @@ Each file starts with `#` comments naming the source header(s), any C++ overload
 (`# overload <name> slots a,b`), warnings when sources disagree, and a `# note:` when the spec comes from
 a newer SDK than the usual source.
 
-After generating, it calibrates: the ordered method names are compared with the trusted
-`InterfaceLayoutCheck/golden/*.txt`, ignoring the leading `this` pointer and trailing `__V...` suffixes.
+After a regeneration run `SkynetHookCheck selftest` (see [`SkynetHookCheck`](../SkynetHookCheck/Program.cs)): it builds every spec
+offline and prints the interface and slot totals.
 
 ## Sources (all under the repository root)
 
@@ -34,7 +35,7 @@ Reference material is not committed; put it under `.tmp/` (git-ignored):
 
 | Path | Content |
 |------|---------|
-| `.tmp/goldberg_emulator_ref/sdk_includes/` | Per-version headers `isteam<name><NNN>.h`; preferred when present. |
+| `.tmp/goldberg_emulator_ref/sdk_includes/` | Third-party collection of per-version SDK headers `isteam<name><NNN>.h`; preferred when present. |
 | `.tmp/ProtonLsteamclient/lsteamclient/steamworks_sdk_<NNN>/` | Valve's own Proton repository, SDK 0.99u to 1.65. |
 | `.tmp/SmokeAPI/res/steamworks/<sdk>/headers/steam/` | One header per interface per SDK release. |
 | `Tools/steamworks_sdk_164/sdk/public/steam/` | SDK 1.64. |

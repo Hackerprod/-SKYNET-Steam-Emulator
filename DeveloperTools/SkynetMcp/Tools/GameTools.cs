@@ -5,21 +5,21 @@ using ModelContextProtocol.Server;
 
 namespace SKYNET.Mcp.Tools;
 
-/// <summary>Starting Dota under the emulator and driving its window.</summary>
+/// <summary>Starting Dota through the SKYNET launcher and driving its window.</summary>
 [McpServerToolType]
 public static class GameTools
 {
-    [McpServerTool(Name = "emu_launch"), Description(
-        "Start a game under the SKYNET emulator (SKYNET Steam Client.exe --launch). Waits until a NEW dota2.exe has a window (<=180 s) and returns {pid}. " +
+    [McpServerTool(Name = "launch_game"), Description(
+        "Start Dota through the SKYNET launcher (SKYNET Steam Client.exe --launch). Waits until a NEW dota2.exe has a window (<=180 s) and returns {pid}. " +
         "target = path of dota2.exe, a library game name or an app id.")]
-    public static async Task<string> EmuLaunch(string target, string? args = null)
+    public static async Task<string> LaunchGame(string target, string? args = null)
     {
         var exe = Engine.LauncherExe;
         if (!File.Exists(exe)) return "launcher not found: " + exe + " (build it or set SKYNET_LAUNCHER_EXE)";
         var before = Process.GetProcessesByName("dota2").Select(p => p.Id).ToHashSet();   // other Dota clients may already run
         var a = new List<string> { "--launch", target };
         if (!string.IsNullOrWhiteSpace(args)) { a.Add("--"); a.AddRange(args.Split(' ', StringSplitOptions.RemoveEmptyEntries)); }
-        Engine.StartBackground(exe, a, Path.Combine(Engine.IfaceRoot, "emu-launch.log"));   // stdio redirected: never inherit the MCP pipes
+        Engine.StartBackground(exe, a, Path.Combine(Engine.IfaceRoot, "launch-game.log"));   // stdio redirected: never inherit the MCP pipes
         for (var i = 0; i < 180; i++)
         {
             await Task.Delay(1000);

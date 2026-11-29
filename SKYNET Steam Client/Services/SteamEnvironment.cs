@@ -31,10 +31,10 @@ namespace SKYNET.Client.Services;
 ///     client.dll; the GC never sends CMsgDOTAPopup / VAC_NOT_VERIFIED / GCToClientVACReminder.
 ///   - Not -insecure: the engine flags and the check below are identical with and without it
 ///     (the launcher used to force -insecure, which only hid nothing). Do NOT add it back.
-///   - Not a steam_api call: nothing in the emulated Steam API is consulted. dota2.exe reads
+///   - Not a steam_api call: nothing in the hooked Steam API is consulted. dota2.exe reads
 ///     the SteamPath environment variable (or -steampath) directly at startup.
 ///   - Not the network: with a direct "+connect ip:port" the handshake, auth and match work;
-///     the SDR/cert problem described in SteamHTTP.BuildSdrConfigJson was a separate bug.
+///     the SDR/cert problem was a separate bug.
 ///
 /// ROOT CAUSE
 ///   client.dll calls the pre-join check client+0x22E82A0 from FINDMATCH_JOIN

@@ -21,11 +21,11 @@ internal sealed class SUser
         return u;
     }
 
-    /// <summary>Same rule as SteamFriends.GetFriendRelationship (before the dev-only outgoing-as-friend remap).</summary>
+    /// <summary>Relationship of a user as the game sees it.</summary>
     public int Relationship => Rel == 0 ? (HasFriend ? 3 : 0) : Rel;
 }
 
-/// <summary>Friends model fed by GET api/friends, answering like steam_api\Steamworks\Implementation\SteamFriends.cs.</summary>
+/// <summary>Friends model fed by GET api/friends, answering the ISteamFriends calls.</summary>
 internal static class Social
 {
     private static volatile Dictionary<ulong, SUser> _by = new Dictionary<ulong, SUser>();
@@ -34,14 +34,9 @@ internal static class Social
     private static readonly ConcurrentDictionary<ulong, byte> Fetching = new ConcurrentDictionary<ulong, byte>();
     private static int _refreshing;
     private static long _lastRefreshTick;
-    public static int FriendTotal => _sorted.Count;
-    public static int Refreshes;
-    public static readonly ConcurrentDictionary<ulong, long> LastQueryTick = new ConcurrentDictionary<ulong, long>();
     private static readonly object Gate = new object();
 
-    public static List<SUser> Friends => _sorted;
-
-    /// <summary>Fetch api/friends and (emit) post PersonaStateChange_t for every difference, the way StateCache.Emit does.</summary>
+    /// <summary>Fetch api/friends and (emit) post PersonaStateChange_t for every difference, one per changed user.</summary>
     public static bool Refresh(bool emit)
     {
         lock (Gate)
@@ -53,7 +48,6 @@ internal static class Social
             foreach (var o in raw) { var u = SUser.From(o); if (u.Id != 0) by[u.Id] = u; }
             _by = by;
             _sorted = by.Values.OrderBy(u => u.Name ?? "", StringComparer.OrdinalIgnoreCase).ThenBy(u => u.Id).ToList();
-            Refreshes++;
             _lastRefreshTick = Environment.TickCount;
             if (emit)
                 foreach (var kv in by)
@@ -129,28 +123,14 @@ internal static class Social
 
     // ---- call implementations (iface method bodies); `r` = integer registers, r[0] = this ----
 
-    private static readonly ConcurrentDictionary<string, byte> Seen = new ConcurrentDictionary<string, byte>();
-    public static long FriendCalls;
-
-    /// <summary>Evidence of what Dota asked and what we answered (distinct tuples), in a form compare can read.</summary>
-    public static void Rec(string method, string[] args, string result, ulong id = 0)
-    {
-        Interlocked.Increment(ref FriendCalls);
-        if (id != 0) LastQueryTick[id] = Environment.TickCount;
-        var key = method + "|" + string.Join(",", args) + "|" + result;
-        if (Seen.TryAdd(key, 0))
-            Log.File2("friends_calls.jsonl", "{\"m\":" + Iface.Json.Str(method) + ",\"a\":" + Iface.Json.Arr(args) + ",\"r\":" + Iface.Json.Str(result) + "}");
-    }
-
-    public static long GetPersonaName(long[] r) { var s = Srv.SelfName; Rec("GetPersonaName", new string[0], s); return (long)N.Str(s); }
-    public static long GetPersonaState(long[] r) { Rec("GetPersonaState", new string[0], "1"); return 1; }
+    public static long GetPersonaName(long[] r) { var s = Srv.SelfName; return (long)N.Str(s); }
+    public static long GetPersonaState(long[] r) { return 1; }
 
     public static long GetFriendCount(long[] r)
     {
         var flags = (int)r[1];
         QueueRefresh();
         var n = flags == 0 ? 0 : Matching(flags).Count;
-        Rec("GetFriendCount", new[] { "0x" + flags.ToString("X") }, n.ToString());
         return n;
     }
 
@@ -160,21 +140,18 @@ internal static class Social
         var list = Matching(flags);
         ulong id = i >= 0 && i < list.Count ? list[i].Id : 0;
         Marshal.WriteInt64(hidden, (long)id);
-        Rec("GetFriendByIndex", new[] { i.ToString(), "0x" + flags.ToString("X") }, id.ToString());
         return (long)hidden;
     }
 
     public static long GetFriendRelationship(long[] r)
     {
         var id = (ulong)r[1]; var u = Find(id); var rel = u == null ? 0 : u.Relationship;
-        Rec("GetFriendRelationship", new[] { id.ToString() }, rel.ToString(), id);
         return rel;
     }
 
     public static long GetFriendPersonaState(long[] r)
     {
         var id = (ulong)r[1]; var st = id == Srv.SelfId ? 1 : (Find(id)?.State ?? 0);
-        Rec("GetFriendPersonaState", new[] { id.ToString() }, st.ToString(), id);
         return st;
     }
 
@@ -182,7 +159,6 @@ internal static class Social
     {
         var id = (ulong)r[1]; var u = Find(id);
         var name = id == Srv.SelfId ? Srv.SelfName : (string.IsNullOrWhiteSpace(u?.Name) ? "Player " + (uint)(id & 0xFFFFFFFF) : u!.Name);
-        Rec("GetFriendPersonaName", new[] { id.ToString() }, name, id);
         return (long)N.Str(name);
     }
 
@@ -190,7 +166,6 @@ internal static class Social
     {
         var id = (ulong)r[1]; var flags = (int)r[2];
         var u = Find(id); var ok = u != null && Matches(u, flags);
-        Rec("HasFriend", new[] { id.ToString() }, "", id);
         return ok ? 1 : 0;
     }
 
@@ -198,7 +173,6 @@ internal static class Social
     {
         var id = (ulong)r[1]; var key = N.ReadStr(r[2]); var u = Find(id);
         var v = u != null && u.Rich.TryGetValue(key, out var x) ? x : "";
-        Rec("GetFriendRichPresence", new[] { id.ToString(), key }, v, id);
         return (long)N.Str(v);
     }
 
@@ -218,11 +192,10 @@ internal static class Social
                 if (!self) { Marshal.WriteInt32(p, 8, (int)u!.GsIp); Marshal.WriteInt16(p, 12, (short)u.GsPort); Marshal.WriteInt16(p, 14, (short)u.GsPort); Marshal.WriteInt64(p, 16, (long)u.Lobby); }
             }
         }
-        Rec("GetFriendGamePlayed", new[] { id.ToString() }, ok ? "true" : "false", id);
         return ok ? 1 : 0;
     }
 
-    // ---- own rich presence: queued and sent to PUT api/presence, like APIClient's presence worker ----
+    // ---- own rich presence: queued and sent to PUT api/presence ----
 
     private static readonly ConcurrentDictionary<string, string> PendingPresence = new ConcurrentDictionary<string, string>();
     private static readonly AutoResetEvent PresenceSignal = new AutoResetEvent(false);
@@ -235,9 +208,8 @@ internal static class Social
         if (string.IsNullOrEmpty(key)) return 0;
         OwnRich[key] = val ?? "";
         PendingPresence[key] = val ?? "";
-        Rec("SetRichPresence", new[] { key, val ?? "" }, "true");
         Log.W("SetRichPresence " + key + "=" + (val ?? ""));
-        if (Interlocked.Exchange(ref _presenceStarted, 1) == 0) new Thread(PresenceLoop) { IsBackground = true, Name = "spike-presence" }.Start();
+        if (Interlocked.Exchange(ref _presenceStarted, 1) == 0) new Thread(PresenceLoop) { IsBackground = true, Name = "skynet-presence" }.Start();
         PresenceSignal.Set();
         return 1;
     }
@@ -264,14 +236,13 @@ internal static class Social
         }
     }
 
-    /// <summary>Same answer as SteamFriends.RequestUserInformation: false when we already have the user, true while it is being fetched.</summary>
+    /// <summary>False when we already have the user, true while it is being fetched.</summary>
     public static long RequestUserInformation(long[] r)
     {
         var id = (ulong)r[1];
-        if (id == Srv.SelfId) { Rec("RequestUserInformation", new[] { id.ToString() }, "false", id); return 0; }
+        if (id == Srv.SelfId) { return 0; }
         var known = _by.ContainsKey(id) || Strangers.ContainsKey(id);
         if (!known) Find(id);
-        Rec("RequestUserInformation", new[] { id.ToString() }, known ? "false" : "true", id);
         return known ? 0 : 1;
     }
 }

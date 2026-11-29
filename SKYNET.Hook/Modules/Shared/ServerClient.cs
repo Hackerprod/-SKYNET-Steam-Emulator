@@ -3,20 +3,17 @@ using System.Text;
 
 namespace SKYNET.Hook;
 
-/// <summary>Run configuration handed to the payload by the injector.</summary>
+/// <summary>Run configuration of this process (from steam_api.ini and the launcher arguments).</summary>
 internal sealed class Cfg
 {
     public string Server = "http://10.0.0.1:27080/";
     public uint AppId = 570, ReportedAppId = 570, AccountId;
     public string Persona = "", Instance = "", Language = "english", Role = "client";
     public bool UseActiveWebUser = true;
-    public int Stage1Secs = 60;
-    public int MaxStage = 4;
-    public bool Stage3Test = true;
 }
 
 /// <summary>
-/// Minimal client of the SKYNET server, same contract as steam_api\Managers\APIClient.cs:
+/// Minimal client of the SKYNET server, with these endpoints:
 /// POST api/auth/steam/session, GET api/friends, GET api/users/{id}, GET api/events, POST api/gamecoordinator/exchange.
 /// </summary>
 internal static class Srv
@@ -26,7 +23,7 @@ internal static class Srv
     public static ulong SelfId;
     public static string SelfName = "";
     public static volatile bool HasSession;
-    /// <summary>This process is a dedicated server (role from env SKYNET_PROCESS_ROLE / launcher argument, else -dedicated): all its GC traffic and callbacks are game-server side.</summary>
+    /// <summary>This process is a dedicated server (role passed by the launcher): all its GC traffic and callbacks are game-server side.</summary>
     public static bool Dedicated => C.Role == "dedicated";
     private static readonly object SessLock = new object();
 

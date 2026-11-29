@@ -89,7 +89,7 @@ internal static class UiCommand
         return best;
     }
 
-    // A dedicated server started by the emulator opens its own console window, which would cover the game.
+    // A dedicated server started by the server opens its own console window, which would cover the game.
     private static void MinimizeServerConsoles()
     {
         var dedicated = DedicatedPids();

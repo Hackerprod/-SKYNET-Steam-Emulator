@@ -2,13 +2,10 @@ using System.Text.Json.Serialization;
 
 namespace SKYNET.Client.Models;
 
-/// <summary>Process bitness of a game executable.</summary>
-public enum GameArch { Unknown, X86, X64 }
-
 /// <summary>
 /// A game the user added to the launcher. Persisted to the library JSON.
-/// Per-game emulator settings live in <see cref="Ini"/> and are written into a
-/// steam_api.ini next to the game when launched.
+/// Per-game settings live in <see cref="Ini"/> and are written into steam_api.ini
+/// in the game's SKYNET folder when launched.
 /// </summary>
 public sealed class GameEntry
 {
@@ -27,15 +24,13 @@ public sealed class GameEntry
     /// <summary>Extra command-line arguments passed to the game.</summary>
     public string LaunchArguments { get; set; } = "";
 
-    public GameArch Arch { get; set; } = GameArch.Unknown;
-
     /// <summary>PNG bytes of the extracted exe icon (base64 in JSON). Optional.</summary>
     public byte[]? IconPng { get; set; }
 
     public DateTimeOffset AddedUtc { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? LastPlayedUtc { get; set; }
 
-    /// <summary>Per-game emulator settings, mirrored into steam_api.ini on launch.</summary>
+    /// <summary>Per-game settings, mirrored into steam_api.ini on launch.</summary>
     public GameIniSettings Ini { get; set; } = new();
 
     [JsonIgnore]

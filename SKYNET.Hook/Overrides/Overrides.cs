@@ -10,7 +10,7 @@ internal static class Overrides
     public static Func<IfaceObj, long[], long>? Find(string spec, SpecRow row, bool gs)
     {
         var m = row.Name;
-        if (Factory.Stage >= 2 && Regex.IsMatch(spec, @"^SteamFriends\d+$"))
+        if (Regex.IsMatch(spec, @"^SteamFriends\d+$"))
         {
             switch (m)
             {
@@ -90,7 +90,7 @@ internal static class Overrides
             return null;
         }
         if (spec.StartsWith("STEAMAPPS_INTERFACE_VERSION") && m == "GetCurrentGameLanguage") return (o, r) => (long)N.Str(Srv.C.Language);
-        if (Factory.Stage >= 4 && spec == "SteamGameCoordinator001")
+        if (spec == "SteamGameCoordinator001")
         {
             switch (m)
             {

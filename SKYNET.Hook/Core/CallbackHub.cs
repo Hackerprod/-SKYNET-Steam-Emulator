@@ -4,7 +4,7 @@ namespace SKYNET.Hook;
 
 /// <summary>
 /// Our own callback registry + queue (the original steam_api64 dispatch needs a live steamclient, so its
-/// RegisterCallback/RunCallbacks are replaced). Layout facts as in steam_api\Callback\CallbackBaseInvoker.cs
+/// RegisterCallback/RunCallbacks are replaced). Layout facts
 /// (x64 CCallbackBase: vptr, u8 flags @8, i32 iCallback @12; MSVC vtable: slot0 Run(pv,ioFail,call), slot1 Run(pv), slot2 GetCallbackSizeBytes).
 /// </summary>
 internal static class Hub
@@ -21,9 +21,6 @@ internal static class Hub
     private static readonly Queue<Pending> Queue = new Queue<Pending>();
     private static readonly Dictionary<IntPtr, Delegate> Cache = new Dictionary<IntPtr, Delegate>();
 
-    public static int RegisteredTotal, UnregisteredTotal, DeliveredTotal, PostedTotal, RunCallbacksCalls, DeliveryFaults;
-    public static readonly Dictionary<int, int> Delivered = new Dictionary<int, int>();
-    public static readonly Dictionary<int, int> RegisteredById = new Dictionary<int, int>();
 
     public static void Register(IntPtr p, int id)
     {
@@ -36,8 +33,6 @@ internal static class Hub
         {
             Regs.RemoveAll(r => r.P == p && !r.Result);
             Regs.Add(new Reg { P = p, Id = id, Gs = gs });
-            RegisteredTotal++;
-            RegisteredById[id] = (RegisteredById.TryGetValue(id, out var n) ? n : 0) + 1;
         }
         Log.W("RegisterCallback id=" + id + (gs ? " [GS]" : " [client]") + " ptr=0x" + ((long)p).ToString("X"));
     }
@@ -55,7 +50,7 @@ internal static class Hub
     {
         if (p == IntPtr.Zero) return;
         try { Marshal.WriteByte(p, 8, (byte)(Marshal.ReadByte(p, 8) & ~0x01)); } catch { }
-        lock (L) { UnregisteredTotal += Regs.RemoveAll(r => r.P == p && !r.Result); }
+        lock (L) { Regs.RemoveAll(r => r.P == p && !r.Result); }
     }
 
     public static void UnregisterResult(IntPtr p, ulong call)
@@ -111,25 +106,22 @@ internal static class Hub
                 for (var i = 0; i < cap; i += 8) Marshal.WriteInt64(buf, i, 0);
                 Marshal.Copy(d.Data, 0, buf, d.Data.Length);
                 Fn<RunResD>(r.P, 0)(r.P, buf, 0, r.Call);
-                lock (L) { DeliveredTotal++; Delivered[d.Id] = (Delivered.TryGetValue(d.Id, out var n) ? n : 0) + 1; }
-                Log.W("call result delivered call=" + r.Call + " id=" + d.Id);
+                                Log.W("call result delivered call=" + r.Call + " id=" + d.Id);
             }
-            catch (Exception ex) { DeliveryFaults++; Log.W("call result delivery call=" + r.Call + " fault: " + ex.Message); }
+            catch (Exception ex) { Log.W("call result delivery call=" + r.Call + " fault: " + ex.Message); }
             finally { if (buf != IntPtr.Zero) Marshal.FreeHGlobal(buf); }
         }
     }
 
-    public static bool HasRegistration(int id) { lock (L) return Regs.Any(r => r.Id == id && !r.Result); }
 
     public static void Post(int id, byte[] data, bool gs = false)
     {
-        lock (L) { Queue.Enqueue(new Pending { Id = id, Data = data, Gs = gs }); PostedTotal++; }
+        lock (L) Queue.Enqueue(new Pending { Id = id, Data = data, Gs = gs });
     }
 
     /// <summary>Called from the hooked SteamAPI_RunCallbacks / SteamGameServer_RunCallbacks, i.e. on the game's thread.</summary>
     public static void Run(bool gs)
     {
-        if (!gs) RunCallbacksCalls++;
         DeliverCallResults(gs);
         List<Pending> batch;
         lock (L)
@@ -153,9 +145,8 @@ internal static class Hub
                     for (var i = 0; i < Math.Max(Math.Max(size, p.Data.Length), 64); i += 8) Marshal.WriteInt64(buf, i, 0);
                     Marshal.Copy(p.Data, 0, buf, p.Data.Length);
                     Fn<RunD>(r.P, 1)(r.P, buf);
-                    lock (L) { DeliveredTotal++; Delivered[p.Id] = (Delivered.TryGetValue(p.Id, out var n) ? n : 0) + 1; }
-                }
-                catch (Exception ex) { DeliveryFaults++; Log.W("callback delivery id=" + p.Id + " fault: " + ex.Message); }
+                                    }
+                catch (Exception ex) { Log.W("callback delivery id=" + p.Id + " fault: " + ex.Message); }
                 finally { if (buf != IntPtr.Zero) Marshal.FreeHGlobal(buf); }
             }
         }

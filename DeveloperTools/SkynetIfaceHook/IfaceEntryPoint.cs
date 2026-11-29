@@ -6,13 +6,14 @@ using EasyHook;
 namespace SKYNET.Iface;
 
 /// <summary>
-/// Injected into dota2.exe (real Steam or our emulator DLL). Finds ISteamFriends v017 the way the GC hook finds
-/// the GC interface, patches the vtable slots of the watched methods and records each call to iface.jsonl
-/// until a STOP file appears. See DeveloperTools\SkynetGc\README.md (iface).
+/// Injected into dota2.exe by EasyHook (a Dota on the real Steam client, started by `iface start` or outside the launcher;
+/// a process the launcher already hooked with SKYNET.Hook cannot take a second EasyHook injection). Finds the Steam
+/// interface objects the way the GC hook finds the GC interface, patches the vtable slots of the watched methods and
+/// records each call to iface.jsonl until a STOP file appears. See DeveloperTools\SkynetGc\README.md (iface).
 /// </summary>
 public sealed class IfaceEntryPoint : IEntryPoint
 {
-    private readonly string _dir, _mode, _emuLogOverride, _specDir;
+    private readonly string _dir, _mode, _specDir;
     private readonly string[] _ifaceNames, _methodNames;
     private TraceWriter _w = null!;
     private Interposer _ip = null!;
@@ -27,20 +28,19 @@ public sealed class IfaceEntryPoint : IEntryPoint
     }
 
     // Meta record fields; a later "meta" line in iface.jsonl replaces an earlier one.
-    private string _provider = "unknown", _status = "waiting", _emuLog = "", _emuLogMethod = "";
-    private long _emuSize = -1;
+    private string _provider = "unknown", _status = "waiting";
     private readonly List<IfaceState> _states = new List<IfaceState>();
     private string _modules = "{}", _exports = "{}";
     private readonly long _q0 = Stopwatch.GetTimestamp();
 
-    public IfaceEntryPoint(RemoteHooking.IContext context, string outDir, string mode, string emuLog, string specDir, string ifaces, string methods)
+    public IfaceEntryPoint(RemoteHooking.IContext context, string outDir, string mode, string specDir, string ifaces, string methods)
     {
-        _dir = outDir; _mode = mode; _emuLogOverride = emuLog; _specDir = specDir;
+        _dir = outDir; _mode = mode; _specDir = specDir;
         _ifaceNames = ifaces.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
         _methodNames = methods.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
     }
 
-    public void Run(RemoteHooking.IContext context, string outDir, string mode, string emuLog, string specDir, string ifaces, string methods)
+    public void Run(RemoteHooking.IContext context, string outDir, string mode, string specDir, string ifaces, string methods)
     {
         if (_mode == "launch") RemoteHooking.WakeUpProcess();
         try
@@ -73,7 +73,7 @@ public sealed class IfaceEntryPoint : IEntryPoint
             Thread.Sleep(100);
         }
 
-        _provider = Native.GetModuleHandle("steamclient64.dll") != IntPtr.Zero ? "steam" : "emulator";
+        _provider = Native.GetModuleHandle("steamclient64.dll") != IntPtr.Zero ? "steam" : "skynet";
         _modules = Modules();
         _exports = Exports();
         _ip = new Interposer(r => _w.Offer(r), line => _w.WriteLine(line));
@@ -90,7 +90,7 @@ public sealed class IfaceEntryPoint : IEntryPoint
             var obj = find(user, name);
             if (obj == IntPtr.Zero) { st.Error = "not available (null)"; continue; }
             var vtable = Marshal.ReadIntPtr(obj);
-            // Real Steam: the adapter's vtable must have the slot count the spec says. The emulator has no steamclient64.
+            // Real Steam: the adapter's vtable must have the slot count the spec says. Without steamclient64 (provider skynet) there is no adapter to measure.
             if (_provider == "steam")
             {
                 var n = CountSlots(vtable);
@@ -125,9 +125,6 @@ public sealed class IfaceEntryPoint : IEntryPoint
                 return;
             }
 
-        // The tracer's own acquire and self-check lines are already in the emulator log; the diff window starts here.
-        FindEmuLog();
-        _emuSize = EmuSize();
         _status = "ok";
         WriteMeta();
         _w.Flush();
@@ -190,48 +187,14 @@ public sealed class IfaceEntryPoint : IEntryPoint
     private void Finish(bool patched)
     {
         if (!patched) { _w.Drain(); WriteMeta(); _w.Flush(); return; }
-        // Size first, then stop recording: every log line before this size was produced while we were watching.
-        var sizeAtStop = EmuSize();
         _ip.Stopped = true;     // detours are pass-through from here (also after a chained second attach)
         RestoreAll();
         _w.Drain();
-        var calls = _w.Records - _ip.SelfRecorded;
-        var grew = _emuSize < 0 || sizeAtStop > _emuSize;
-        if (_emuLog.Length > 0 && !grew && calls > 0) _status = "emu-log-unchanged";
         WriteMeta();
-        _w.WriteLine("{\"k\":\"stop\",\"q\":" + Stopwatch.GetTimestamp() + ",\"emu_log_size\":" + (sizeAtStop < 0 ? "null" : sizeAtStop.ToString()) +
+        _w.WriteLine("{\"k\":\"stop\",\"q\":" + Stopwatch.GetTimestamp() +
                      ",\"records\":" + _w.Records + ",\"dropped\":" + _w.Dropped + ",\"faults\":" + _ip.FaultCount + "}");
         _w.Flush();
         Thread.Sleep(1000); // threads may still be inside a thunk; delegates are never freed
-    }
-
-    private void FindEmuLog()
-    {
-        if (_provider != "emulator") return;
-        try
-        {
-            if (_emuLogOverride.Length > 0) { _emuLog = _emuLogOverride; _emuLogMethod = "override"; return; }
-            var main = Process.GetCurrentProcess().MainModule!.FileName;
-            var folder = Path.Combine(Path.GetDirectoryName(main)!, "SKYNET");
-            // Same name rule as steam_api\Helpers\Log.cs: steam_api.log or steam_api.<SKYNET_LOG_SUFFIX>.log.
-            var suffix = Environment.GetEnvironmentVariable("SKYNET_LOG_SUFFIX");
-            var name = "steam_api.log";
-            if (!string.IsNullOrWhiteSpace(suffix))
-            {
-                foreach (var bad in Path.GetInvalidFileNameChars()) suffix = suffix!.Replace(bad, '_');
-                name = "steam_api." + suffix + ".log";
-            }
-            var exact = Path.Combine(folder, name);
-            if (File.Exists(exact)) { _emuLog = exact; _emuLogMethod = "suffix-env"; return; }
-            var newest = new DirectoryInfo(folder).GetFiles("steam_api*.log").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
-            if (newest != null) { _emuLog = newest.FullName; _emuLogMethod = "glob-newest"; }
-        }
-        catch { }
-    }
-
-    private long EmuSize()
-    {
-        try { return _emuLog.Length > 0 && File.Exists(_emuLog) ? new FileInfo(_emuLog).Length : -1; } catch { return -1; }
     }
 
     private void WriteMeta()
@@ -250,10 +213,7 @@ public sealed class IfaceEntryPoint : IEntryPoint
         }
         sb.Append(']');
         sb.Append(",\"status\":").Append(Json.Str(_status));
-        sb.Append(",\"modules\":").Append(_modules).Append(",\"exports\":").Append(_exports);
-        sb.Append(",\"emu_log\":").Append(_emuLog.Length > 0 ? Json.Str(_emuLog) : "null");
-        sb.Append(",\"emu_log_method\":").Append(_emuLogMethod.Length > 0 ? Json.Str(_emuLogMethod) : "null");
-        sb.Append(",\"emu_log_size\":").Append(_emuSize >= 0 ? _emuSize.ToString() : "null").Append('}');
+        sb.Append(",\"modules\":").Append(_modules).Append(",\"exports\":").Append(_exports).Append('}');
         _w.WriteLine(sb.ToString());
     }
 

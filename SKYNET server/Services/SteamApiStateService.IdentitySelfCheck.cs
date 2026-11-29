@@ -180,7 +180,7 @@ public sealed partial class SteamApiStateService
         Check(collision.SteamId != proposed && SteamIdAllocator.IsGameServerSteamId(collision.SteamId), "same ID from another endpoint while live => assigned a new one");
         Check(gs._state.GameServers.Count == 2 && gs._state.GameServers[proposed].Port == 27015, "...and the first server is not overwritten");
 
-        // A game server that arrives with instance 0 (what the emulator makes) is registered under the same
+        // A game server that arrives with instance 0 (what the hook makes) is registered under the same
         // account with the instance the game expects, and told so: the DLL adopts the ID it gets back.
         var instanceZero = gs.RegisterGameServer(Register(SteamIdAllocator.GameServerSteamId(1_800_000_000U, false) & ~(0xFFFFFUL << 32), 0, 27030), remote);
         Check(instanceZero.SteamId == SteamIdAllocator.GameServerSteamId(1_800_000_000U, false) && ((instanceZero.SteamId >> 32) & 0xFFFFF) == 1,

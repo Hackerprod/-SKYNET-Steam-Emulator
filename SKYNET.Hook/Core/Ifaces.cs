@@ -26,19 +26,14 @@ internal sealed class IfaceObj
 
 /// <summary>
 /// Builds the interface objects the game gets from the patched SteamInternal_FindOrCreate*Interface: { vptr } -> native
-/// vtable sized from InterfaceLayoutCheck\header-spec\&lt;version&gt;.txt, every slot a logging default (returns 0; "" for
-/// const char*; zeroed buffer for CSteamID returns) unless an override binds it by method name. Same job as
-/// steam_api\Managers\MemoryManager.CreateInterface, spec-driven instead of class-driven.
+/// vtable sized from SKYNET.Hook\specs\&lt;version&gt;.txt, every slot a logging default (returns 0; "" for
+/// const char*; zeroed buffer for CSteamID returns) unless an override binds it by method name.
 /// </summary>
 internal static class Factory
 {
-    /// <summary>Optional override folder for the embedded specs (see SpecStore).</summary>
-    public static string SpecDir { get => SpecStore.OverrideDir; set => SpecStore.OverrideDir = value ?? ""; }
-    public static int Stage = 1;                      // overrides are enabled by stage
     private static readonly ConcurrentDictionary<string, IfaceObj?> Objs = new ConcurrentDictionary<string, IfaceObj?>();
     private static readonly object Build = new object();
     private static readonly List<object> Keep = new List<object>();
-    public static readonly List<string> Requested = new List<string>();
 
     public static IEnumerable<IfaceObj> All => Objs.Values.Where(o => o != null)!;
 
@@ -52,8 +47,7 @@ internal static class Factory
             {
                 o = Make(version, gs);
                 Objs[key] = o;
-                Requested.Add((gs ? "GS " : "") + version + " -> " + (o == null ? "NULL (no spec file)" : "0x" + ((long)o.Ptr).ToString("X") + " slots=" + o.Slots.Length));
-                Log.W("interface requested: " + Requested[Requested.Count - 1]);
+                Log.W("interface requested: " + (gs ? "GS " : "") + version + " -> " + (o == null ? "NULL (no spec file)" : "0x" + ((long)o.Ptr).ToString("X") + " slots=" + o.Slots.Length));
             }
             return o == null ? IntPtr.Zero : o.Ptr;
         }
@@ -63,7 +57,7 @@ internal static class Factory
 
     private static IfaceObj? Make(string version, bool gs)
     {
-        var rows = SpecStore.Load(version, out var specName, out _);
+        var rows = SpecStore.Load(version, out var specName);
         if (rows == null || rows.Count == 0) return null;
         var n = rows.Max(r => r.Index) + 1;
         var obj = new IfaceObj { Spec = specName, Gs = gs, Slots = new ObjSlot[n] };
@@ -92,7 +86,7 @@ internal static class Factory
         return obj;
     }
 
-    public static int Faults;
+    private static int _faults;
 
     private static long Dispatch(ObjSlot s, long[] r)
     {
@@ -102,7 +96,7 @@ internal static class Factory
             try { return s.Impl(s.Owner, r); }
             catch (Exception ex)
             {
-                if (Interlocked.Increment(ref Faults) < 50) Log.W("override fault " + s.Name + ": " + ex);
+                if (Interlocked.Increment(ref _faults) < 50) Log.W("override fault " + s.Name + ": " + ex);
                 return 0;
             }
         }

@@ -7,7 +7,7 @@ namespace SKYNET.Client.Services;
 
 /// <summary>
 /// Discovers the SKYNET server on the LAN / ZeroTier network by UDP broadcast,
-/// exactly like the emulator DLL: send "SKYNET_DISCOVER" to the discovery port and
+/// by sending "SKYNET_DISCOVER" to the discovery port and
 /// wait for a "SKYNET_SERVER &lt;url&gt;" reply. Broadcasts on every up interface
 /// (including virtual ones like ZeroTier), since 255.255.255.255 alone often does
 /// not cross a ZeroTier adapter.
