@@ -29,6 +29,7 @@ internal static class Overrides
                 case "GetSmallFriendAvatar": return (o, r) => Social.GetSmallFriendAvatar(r);
                 case "GetMediumFriendAvatar": return (o, r) => Social.GetMediumFriendAvatar(r);
                 case "GetLargeFriendAvatar": return (o, r) => Social.GetLargeFriendAvatar(r);
+                case "ActivateGameOverlayToUser": return (o, r) => Social.ActivateGameOverlayToUser(r);
             }
             return null;
         }

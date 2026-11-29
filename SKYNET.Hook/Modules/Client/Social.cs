@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace SKYNET.Hook;
 
-internal sealed class SUser
+internal sealed class SUser : ICloneable
 {
     public ulong Id; public string Name = ""; public int State, Rel; public bool HasFriend; public uint App, GsIp; public ulong Lobby, GsId; public ushort GsPort;
     public Dictionary<string, string> Rich = new Dictionary<string, string>();
@@ -21,6 +21,8 @@ internal sealed class SUser
         return u;
     }
 
+    public object Clone() { var u = (SUser)MemberwiseClone(); u.Rich = new Dictionary<string, string>(Rich); return u; }
+
     /// <summary>Relationship of a user as the game sees it.</summary>
     public int Relationship => Rel == 0 ? (HasFriend ? 3 : 0) : Rel;
 }
@@ -36,31 +38,45 @@ internal static class Social
     private static long _lastRefreshTick;
     private static readonly object Gate = new object();
 
-    /// <summary>Fetch api/friends and (emit) post PersonaStateChange_t for every difference, one per changed user.</summary>
+    private static readonly object FetchGate = new object();
+    private static int _actSeq;
+
+    /// <summary>Fetch api/friends and (emit) post PersonaStateChange_t for every difference, one per changed user. Users with a friend action in flight keep their optimistic relationship; a snapshot that began before an action resolved is dropped (the resync that follows re-reads).</summary>
     public static bool Refresh(bool emit)
     {
-        lock (Gate)
+        lock (FetchGate)
         {
+            var seq = Volatile.Read(ref _actSeq);
             var raw = Srv.FriendsRaw();
             if (raw == null) return false;
-            var old = _by;
-            var by = new Dictionary<ulong, SUser>();
-            foreach (var o in raw) { var u = SUser.From(o); if (u.Id != 0) by[u.Id] = u; }
-            _by = by;
-            _sorted = by.Values.OrderBy(u => u.Name ?? "", StringComparer.OrdinalIgnoreCase).ThenBy(u => u.Id).ToList();
-            _lastRefreshTick = Environment.TickCount;
-            if (emit)
-                foreach (var kv in by)
-                {
-                    old.TryGetValue(kv.Key, out var o);
-                    var f = Diff(o, kv.Value);
-                    if (f != 0) { Hub.Post(304, Hub_Persona(kv.Key, f)); Log.W("persona diff id=" + kv.Key + " flags=0x" + f.ToString("X")); }
-                }
-            if (emit)
-                foreach (var kv in old)
-                    if (!by.ContainsKey(kv.Key)) { Hub.Post(304, Hub_Persona(kv.Key, 0x200)); }
-            return true;
+            lock (Gate)
+            {
+                if (seq != _actSeq) { Log.W("friends snapshot dropped: an action resolved meanwhile"); return false; }
+                var old = _by;
+                var by = new Dictionary<ulong, SUser>();
+                foreach (var o in raw) { var u = SUser.From(o); if (u.Id != 0) by[u.Id] = u; }
+                foreach (var kv in Pending) by[kv.Key] = WithRel(by.TryGetValue(kv.Key, out var cur) ? cur : old.TryGetValue(kv.Key, out var prev) ? prev : null, kv.Key, kv.Value.LocalRel);
+                Apply(old, by, emit);
+                _lastRefreshTick = Environment.TickCount;
+                return true;
+            }
         }
+    }
+
+    /// <summary>Install a new model and post one PersonaStateChange_t per difference (a user that disappeared reports a relationship change). Caller holds Gate.</summary>
+    private static void Apply(Dictionary<ulong, SUser> old, Dictionary<ulong, SUser> by, bool emit)
+    {
+        _by = by;
+        _sorted = by.Values.OrderBy(u => u.Name ?? "", StringComparer.OrdinalIgnoreCase).ThenBy(u => u.Id).ToList();
+        if (!emit) return;
+        foreach (var kv in by)
+        {
+            old.TryGetValue(kv.Key, out var o);
+            var f = Diff(o, kv.Value);
+            if (f != 0) { Hub.Post(304, Hub_Persona(kv.Key, f)); Log.W("persona diff id=" + kv.Key + " flags=0x" + f.ToString("X")); }
+        }
+        foreach (var kv in old)
+            if (!by.ContainsKey(kv.Key)) Hub.Post(304, Hub_Persona(kv.Key, 0x200));
     }
 
     private static byte[] Hub_Persona(ulong id, int flags) => Hub.Persona(id, flags);
@@ -146,7 +162,9 @@ internal static class Social
     public static long GetFriendRelationship(long[] r)
     {
         var id = (ulong)r[1]; var u = Find(id); var rel = u == null ? 0 : u.Relationship;
-        return rel;
+        // An outgoing request (4) is reported as friend (3): Dota's profile only offers the cancel/remove button for 3 and
+        // "add" for everything else (legacy default FriendOutgoingAsFriend=true); enumerations and flags keep the real 4.
+        return rel == 4 ? 3 : rel;
     }
 
     public static long GetFriendPersonaState(long[] r)
@@ -248,5 +266,224 @@ internal static class Social
         var known = _by.ContainsKey(id) || Strangers.ContainsKey(id);
         if (!known) Find(id);
         return known ? 0 : 1;
+    }
+
+    /// <summary>void ActivateGameOverlayToUser(const char* pchDialog, CSteamID steamID)</summary>
+    public static long ActivateGameOverlayToUser(long[] r)
+    {
+        var dialog = N.ReadStr(r[1]).Trim().ToLowerInvariant(); var id = (ulong)r[2];
+        Log.W("ActivateGameOverlayToUser dialog=" + dialog + " id=" + id);
+        FriendDialog(dialog, id);
+        return 0;
+    }
+
+    // ---- ActivateGameOverlayToUser friend dialogs: friendadd / friendremove / friendrequestaccept / friendrequestignore ----
+    // Port of the legacy FriendActions + StateCache.BeginLocal/ResolveAction: optimistic relationship in the model (+ PersonaStateChange_t
+    // 0x200), one FIFO thread POSTs api/friends/*, a failure restores the confirmed entry, then the model is re-read from the server.
+
+    private enum FKind { Add, Remove, Accept, Ignore }
+    private sealed class FItem { public ulong Id; public FKind Kind; public int Desired, Epoch, Resolved; }
+    private sealed class Pend { public int Epoch, Count, LocalRel, Created; public bool Failed; public SUser? Confirmed; }
+    private static readonly Dictionary<ulong, Pend> Pending = new Dictionary<ulong, Pend>();
+    private static readonly BlockingCollection<FItem> Queue = new BlockingCollection<FItem>();
+    private static int _epoch, _executor, _resyncRunning, _resyncWanted;
+
+    private static string Dialog(FKind k) => k == FKind.Add ? "friendadd" : k == FKind.Accept ? "friendrequestaccept" : k == FKind.Ignore ? "friendrequestignore" : "friendremove";
+
+    /// <summary>Copy of a user (or a nameless placeholder) carrying the given relationship.</summary>
+    private static SUser WithRel(SUser? src, ulong id, int rel)
+    {
+        var u = src == null ? new SUser { Id = id } : (SUser)src.Clone();
+        u.Rel = rel; u.HasFriend = rel == 3;
+        return u;
+    }
+
+    private static void Put(Dictionary<ulong, SUser> copy, ulong id, SUser? u) { if (u == null) copy.Remove(id); else copy[id] = u; }
+
+    /// <summary>0 = optimistic, 1 = unoptimistic, 2 = skip + resync. A stale model must not make a button dead: a press the model
+    /// contradicts still POSTs (the server decides) and a resync repairs the model.</summary>
+    private static int Plan(FKind k, int rel, out int desired)
+    {
+        desired = 0;
+        switch (k)
+        {
+            case FKind.Add:
+                if (rel == 0) { desired = 4; return 0; }
+                if (rel == 2) { desired = 3; return 0; }   // the server accepts the reverse request
+                return 2;
+            case FKind.Accept: if (rel == 2) { desired = 3; return 0; } return 1;
+            case FKind.Ignore: if (rel == 2) { desired = 0; return 0; } return 1;
+            default: if (rel == 3 || rel == 4 || rel == 2) { desired = 0; return 0; } return 1;   // unfriend / cancel / decline
+        }
+    }
+
+    /// <summary>ISteamFriends::ActivateGameOverlayToUser(dialog, steamID) for the friend dialogs (the game thread). False = not a friend dialog.</summary>
+    public static bool FriendDialog(string dialog, ulong id)
+    {
+        FKind kind;
+        switch (dialog)
+        {
+            case "friendadd": kind = FKind.Add; break;
+            case "friendremove": kind = FKind.Remove; break;
+            case "friendrequestaccept": kind = FKind.Accept; break;
+            case "friendrequestignore": kind = FKind.Ignore; break;
+            default:
+                if (dialog.StartsWith("friend", StringComparison.Ordinal)) { Log.W("[FR] UNKNOWN friend dialog '" + dialog + "' id=" + id); return true; }   // never falls back to the profile
+                return false;
+        }
+        try
+        {
+            if (id == 0 || id == Srv.SelfId) { Log.W("[FR] dialog=" + dialog + " id=" + id + " ignored (invalid target)"); return true; }
+            FItem? item = null; var resync = false; var named = true;
+            lock (Gate)
+            {
+                var copy = new Dictionary<ulong, SUser>(_by);
+                copy.TryGetValue(id, out var cached);
+                var known = cached ?? (Strangers.TryGetValue(id, out var st) ? st : null);
+                Pending.TryGetValue(id, out var p);
+                var rel = p != null ? p.LocalRel : (cached?.Relationship ?? 0);
+                var plan = Plan(kind, rel, out var desired);
+                Log.W("[FR] dialog=" + dialog + " id=" + id + " R=" + rel + " plan=" + (plan == 0 ? "optimistic(" + desired + ")" : plan == 1 ? "unoptimistic" : "skip-resync"));
+                if (plan == 2) resync = true;
+                else if (plan == 1) item = new FItem { Id = id, Kind = kind };
+                else
+                {
+                    if (p == null) Pending[id] = p = new Pend { Epoch = ++_epoch, Confirmed = cached, Created = Environment.TickCount };
+                    p.Count++; p.LocalRel = desired;
+                    copy[id] = WithRel(known, id, desired);
+                    item = new FItem { Id = id, Kind = kind, Desired = desired, Epoch = p.Epoch };
+                    named = !string.IsNullOrWhiteSpace(known?.Name);
+                    Apply(_by, copy, true);   // model first, PersonaStateChange_t second
+                }
+            }
+            if (resync) { RequestResync(); return true; }
+            if (!named) PreWarm(id);
+            StartExecutor();
+            Queue.Add(item!);
+        }
+        catch (Exception ex) { Log.W("[FR] dialog failed: " + ex); }
+        return true;
+    }
+
+    /// <summary>The placeholder has no name yet: fetch the profile and put it into the model.</summary>
+    private static void PreWarm(ulong id) => ThreadPool.QueueUserWorkItem(_ =>
+    {
+        try
+        {
+            var o = Srv.UserRaw(id); if (o == null) return;
+            var n = SUser.From(o);
+            lock (Gate)
+            {
+                if (!_by.TryGetValue(id, out var cur) || !string.IsNullOrWhiteSpace(cur.Name)) return;
+                n.Id = id; n.Rel = cur.Rel; n.HasFriend = cur.HasFriend;
+                var copy = new Dictionary<ulong, SUser>(_by) { [id] = n };
+                Apply(_by, copy, true);
+            }
+        }
+        catch (Exception ex) { Log.W("[FR] prewarm: " + ex.Message); }
+    });
+
+    private static void StartExecutor()
+    {
+        if (Interlocked.Exchange(ref _executor, 1) == 1) return;
+        new Thread(ExecutorLoop) { IsBackground = true, Name = "skynet-friend-actions" }.Start();
+    }
+
+    private static void ExecutorLoop()
+    {
+        while (true)
+        {
+            FItem? item = null; var outcome = 2;   // 0 ok, 1 already gone, 2 failed, 3 skipped
+            try
+            {
+                if (!Queue.TryTake(out item, 5000)) { Sweep(); continue; }
+                if (item.Epoch != 0)
+                    lock (Gate) { if (!Pending.TryGetValue(item.Id, out var p) || p.Epoch != item.Epoch) outcome = 3; }   // force-resolved by the watchdog: no POST
+                if (outcome != 3) outcome = Post(item);
+            }
+            catch (Exception ex) { Log.W("[FR] executor item failed: " + ex.Message); }
+            finally { try { if (item != null) Resolve(item, outcome); } catch (Exception ex) { Log.W("[FR] resolve failed: " + ex.Message); } }
+        }
+    }
+
+    private static int Post(FItem item)
+    {
+        var add = item.Kind == FKind.Add;
+        var path = add ? "api/friends/request" : "api/friends/" + item.Id + (item.Kind == FKind.Accept ? "/accept" : "/remove");
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            if (!Srv.EnsureSession()) return 2;
+            Srv.Send("POST", path, add ? new Dictionary<string, object> { ["SteamId"] = item.Id } : null, 8000, out var st);
+            Log.W("[FR] POST " + path + " status=" + st);
+            if (st == 401) { Srv.HasSession = false; Srv.Token = ""; continue; }
+            if (st / 100 == 2) return 0;
+            if (st == 400 && (item.Kind == FKind.Remove || item.Kind == FKind.Ignore)) return 1;   // nothing to remove: the goal state is reached
+            return 2;
+        }
+        return 2;
+    }
+
+    /// <summary>Executor thread, once per item: settle the optimistic entry (restore the confirmed one when an action failed), then resync.</summary>
+    private static void Resolve(FItem item, int outcome)
+    {
+        if (Interlocked.Exchange(ref item.Resolved, 1) == 1) return;
+        var resync = false;
+        lock (Gate)
+        {
+            if (item.Epoch == 0) resync = true;   // unoptimistic press: nothing local to settle
+            else if (Pending.TryGetValue(item.Id, out var p) && p.Epoch == item.Epoch)
+            {
+                if (outcome <= 1) p.Confirmed = WithRel(p.Confirmed, item.Id, item.Desired);
+                else p.Failed = true;
+                p.Count--;
+                Log.W("[FR] action=" + Dialog(item.Kind) + " id=" + item.Id + " outcome=" + (outcome == 0 ? "Ok" : outcome == 1 ? "OkAlreadyGone" : outcome == 3 ? "Skipped" : "Failed") + " count=" + p.Count);
+                if (p.Count > 0) return;   // later actions were planned on top of this one
+                Pending.Remove(item.Id);
+                if (p.Failed) { Log.W("[FR] restore id=" + item.Id); var copy = new Dictionary<ulong, SUser>(_by); Put(copy, item.Id, p.Confirmed); Apply(_by, copy, true); }
+                resync = true;
+            }
+            else Log.W("[FR] action=" + Dialog(item.Kind) + " id=" + item.Id + " outcome=" + outcome + " ignored-stale");
+            if (resync) Interlocked.Increment(ref _actSeq);
+        }
+        if (resync) RequestResync();
+    }
+
+    /// <summary>Executor idle tick: an entry pending for 120 s is force-resolved as a failure.</summary>
+    private static void Sweep()
+    {
+        var any = false;
+        lock (Gate)
+            foreach (var id in Pending.Where(kv => Environment.TickCount - kv.Value.Created > 120000).Select(kv => kv.Key).ToList())
+            {
+                var p = Pending[id]; Pending.Remove(id); Log.W("[FR] pending-watchdog id=" + id);
+                var copy = new Dictionary<ulong, SUser>(_by); Put(copy, id, p.Confirmed); Apply(_by, copy, true); any = true;
+            }
+        if (any) { Interlocked.Increment(ref _actSeq); RequestResync(); }
+    }
+
+    /// <summary>Re-read api/friends after local actions (debounced, a second attempt after 3 s, bursts coalesce).</summary>
+    private static void RequestResync()
+    {
+        Volatile.Write(ref _resyncWanted, 1);
+        if (Interlocked.CompareExchange(ref _resyncRunning, 1, 0) != 0) return;
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try
+            {
+                while (Interlocked.Exchange(ref _resyncWanted, 0) == 1)
+                {
+                    Thread.Sleep(300);
+                    foreach (var delay in new[] { 0, 3000 })
+                    {
+                        if (delay > 0) Thread.Sleep(delay);
+                        var ok = false;
+                        try { ok = Refresh(true); } catch (Exception ex) { Log.W("[FR] resync: " + ex.Message); }
+                        Log.W("[FR] resync result=" + (ok ? "ok" : "fail"));
+                        if (ok) break;
+                    }
+                }
+            }
+            finally { Volatile.Write(ref _resyncRunning, 0); if (Volatile.Read(ref _resyncWanted) == 1) RequestResync(); }
+        });
     }
 }
