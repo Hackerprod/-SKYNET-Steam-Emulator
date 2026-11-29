@@ -1,0 +1,119 @@
+using System.Runtime.InteropServices;
+
+namespace SKYNET.Hook;
+
+/// <summary>
+/// ISteamHTTP (STEAMHTTP_INTERFACE_VERSION001..003): no real network access, like the legacy SteamHTTP.cs. The SDR config fetch is answered from
+/// our own config, two Dota store/pro-circuit pages get the same local stub bodies the legacy returned, every other URL gets 200 "{}".
+/// Responses carry the Content-Type and Content-Length headers the legacy generated.
+/// </summary>
+internal static class Http
+{
+    private sealed class Req
+    {
+        public string Url = ""; public int Method; public ulong Ctx; public byte[] Body = new byte[0];
+        public byte[] PostBody = new byte[0]; public string PostType = "";
+    }
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, Req> Reqs = new System.Collections.Concurrent.ConcurrentDictionary<uint, Req>();
+    private static int _h = 100;
+    private const int CompletedId = 2101;   // HTTPRequestCompleted_t
+
+    public static readonly HashSet<string> Handled = new HashSet<string>
+    {
+        "CreateHTTPRequest", "SendHTTPRequest", "SendHTTPRequestAndStreamResponse", "GetHTTPResponseBodySize", "GetHTTPResponseBodyData", "ReleaseHTTPRequest",
+        "SetHTTPRequestContextValue", "SetHTTPRequestNetworkActivityTimeout", "SetHTTPRequestHeaderValue", "SetHTTPRequestGetOrPostParameter", "SetHTTPRequestUserAgentInfo",
+        "SetHTTPRequestRequiresVerifiedCertificate", "SetHTTPRequestAbsoluteTimeoutMS", "SetHTTPRequestCookieContainer", "SetHTTPRequestRawPostBody",
+        "PrioritizeHTTPRequest", "DeferHTTPRequest", "GetHTTPResponseHeaderSize", "GetHTTPResponseHeaderValue", "GetHTTPRequestWasTimedOut",
+        "GetHTTPDownloadProgressPct",
+    };
+
+    /// <summary>Local response body for a URL (the legacy BuildLocalResponseBody).</summary>
+    internal static string BodyFor(string url)
+    {
+        if (string.IsNullOrEmpty(url)) return "{}";
+        if (url.IndexOf("ISteamApps/GetSDRConfig", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            try { return SdrConfig.Json; } catch (Exception ex) { Log.W("SDR config build failed: " + ex.Message); return "{}"; }
+        }
+        if (url.IndexOf("events/ajaxgetpartnereventspageable", StringComparison.OrdinalIgnoreCase) >= 0)
+            return "{\"success\":1,\"events\":[],\"results_html\":\"\",\"last_time\":0,\"more_events\":false,\"total_count\":0}";
+        if (url.IndexOf("proregistration/getdpcdata", StringComparison.OrdinalIgnoreCase) >= 0)
+            return "{\"success\":true,\"leagues\":[],\"teams\":[],\"players\":[]}";
+        return "{}";
+    }
+
+    public static long Call(string m, long[] r)
+    {
+        switch (m)
+        {
+            case "CreateHTTPRequest":
+            {
+                var h = (uint)Interlocked.Increment(ref _h);
+                Reqs[h] = new Req { Method = (int)r[1], Url = N.ReadStr(r[2]) };
+                Log.W("HTTP create " + h + " " + Reqs[h].Url);
+                return h;
+            }
+            case "SetHTTPRequestContextValue": { if (Reqs.TryGetValue((uint)r[1], out var q)) q.Ctx = (ulong)r[2]; return 1; }
+            case "SetHTTPRequestRawPostBody":   // (h, contentType, body, len)
+            {
+                if (!Reqs.TryGetValue((uint)r[1], out var q)) return 0;
+                var b = new byte[(int)Math.Min((uint)r[4], 1 << 24)];
+                if (b.Length > 0 && r[3] != 0) Marshal.Copy((IntPtr)r[3], b, 0, b.Length);
+                q.PostBody = b; q.PostType = N.ReadStr(r[2]);
+                return 1;
+            }
+            case "SendHTTPRequest": case "SendHTTPRequestAndStreamResponse": return Send((uint)r[1], (IntPtr)r[2]);
+            case "GetHTTPResponseBodySize":
+            {
+                if (!Reqs.TryGetValue((uint)r[1], out var q) || r[2] == 0) return 0;
+                Marshal.WriteInt32((IntPtr)r[2], q.Body.Length); return 1;
+            }
+            case "GetHTTPResponseBodyData":
+            {
+                if (!Reqs.TryGetValue((uint)r[1], out var q) || r[2] == 0 || (uint)r[3] < q.Body.Length) return 0;
+                Marshal.Copy(q.Body, 0, (IntPtr)r[2], q.Body.Length); return 1;
+            }
+            case "GetHTTPResponseHeaderSize":   // (h, name, uint* size)
+            {
+                string? v = null;
+                var ok = Reqs.TryGetValue((uint)r[1], out var q) && (v = ResponseHeader(q, N.ReadStr(r[2]))) != null;
+                if (r[3] != 0) Marshal.WriteInt32((IntPtr)r[3], ok ? System.Text.Encoding.UTF8.GetByteCount(v!) + 1 : 0);
+                return ok ? 1 : 0;
+            }
+            case "GetHTTPResponseHeaderValue":  // (h, name, buf, size)
+            {
+                string? v = null;
+                if (!Reqs.TryGetValue((uint)r[1], out var q) || (v = ResponseHeader(q, N.ReadStr(r[2]))) == null) return 0;
+                var b = System.Text.Encoding.UTF8.GetBytes(v);
+                if (r[3] == 0 || (uint)r[4] < b.Length + 1) return 0;
+                Marshal.Copy(b, 0, (IntPtr)r[3], b.Length); Marshal.WriteByte((IntPtr)r[3], b.Length, 0); return 1;
+            }
+            case "ReleaseHTTPRequest": Reqs.TryRemove((uint)r[1], out _); return 1;
+            case "GetHTTPRequestWasTimedOut": if (r[2] != 0) Marshal.WriteByte((IntPtr)r[2], 0); return 1;
+            case "GetHTTPDownloadProgressPct": if (r[2] != 0) Marshal.WriteInt32((IntPtr)r[2], BitConverter.ToInt32(BitConverter.GetBytes(100f), 0)); return 1;
+            default: return 1;   // the other Set* calls
+        }
+    }
+
+    /// <summary>The headers the legacy generated for every local response.</summary>
+    private static string? ResponseHeader(Req q, string name)
+    {
+        if (string.Equals(name, "Content-Type", StringComparison.OrdinalIgnoreCase)) return "application/json; charset=utf-8";
+        if (string.Equals(name, "Content-Length", StringComparison.OrdinalIgnoreCase)) return q.Body.Length.ToString();
+        return null;
+    }
+
+    private static long Send(uint h, IntPtr pCall)
+    {
+        if (!Reqs.TryGetValue(h, out var q)) return 0;
+        q.Body = System.Text.Encoding.UTF8.GetBytes(BodyFor(q.Url));
+        var call = Hub.NewCall();
+        if (pCall != IntPtr.Zero) Marshal.WriteInt64(pCall, (long)call);
+        var d = new byte[32];                                   // HTTPRequestCompleted_t (pack 8): hRequest@0, ctx@8, success@16, status@20, bodySize@24
+        BitConverter.GetBytes(h).CopyTo(d, 0); BitConverter.GetBytes(q.Ctx).CopyTo(d, 8); d[16] = 1;
+        BitConverter.GetBytes(200).CopyTo(d, 20); BitConverter.GetBytes((uint)q.Body.Length).CopyTo(d, 24);
+        Log.W("HTTP send " + h + " url=" + q.Url + " body=" + q.Body.Length + " call=" + call);
+        ThreadPool.QueueUserWorkItem(q0 => { Thread.Sleep(250); Hub.CompleteCall(call, CompletedId, d); });
+        return 1;
+    }
+}
