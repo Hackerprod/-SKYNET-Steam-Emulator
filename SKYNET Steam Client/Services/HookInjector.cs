@@ -14,12 +14,18 @@ internal static class HookInjector
 {
     public static int Start(GameEntry game, string gameArgs, string win64, LaunchOptions options)
     {
-        var hookDll = Path.Combine(AppContext.BaseDirectory, "SKYNET.Hook.dll");
+        var baseDir = LongPath.Normalize(AppContext.BaseDirectory);
+        // EasyHook resolves its native helpers (EasyHook32/64.dll, EasyHook*Svc.exe) from DependencyPath, which defaults to the folder the
+        // launcher was started from; when that folder is reached through a short path the injection fails with Code 15.
+        Config.DependencyPath = baseDir;
+        Config.HelperLibraryLocation = baseDir;
+        var hookDll = Path.Combine(baseDir, "SKYNET.Hook.dll");
         if (!File.Exists(hookDll)) throw new FileNotFoundException("SKYNET.Hook.dll is missing beside the launcher", hookDll);
-        var hook = HookShadow.Prepare(hookDll, Path.Combine(AppContext.BaseDirectory, "EasyHook.dll"));
+        var hook = LongPath.Normalize(HookShadow.Prepare(hookDll, Path.Combine(baseDir, "EasyHook.dll")));
 
-        var outDir = IniWriter.SkynetDir(game);
-        Directory.CreateDirectory(outDir);
+        var exePath = LongPath.Normalize(game.ExecutablePath);
+        win64 = LongPath.Normalize(win64);
+        var outDir = LongPath.NormalizeFolder(IniWriter.SkynetDir(game));
         var reportedAppId = game.CompatibilityAppId != 0 ? game.CompatibilityAppId : game.AppId;
         Environment.SetEnvironmentVariable("SteamAppId", reportedAppId.ToString());
         Environment.SetEnvironmentVariable("SteamGameId", reportedAppId.ToString());
@@ -27,12 +33,12 @@ internal static class HookInjector
         int pid;
         if (!options.Hidden)
         {
-            RemoteHooking.CreateAndInject(game.ExecutablePath, gameArgs, 0, InjectionOptions.Default, hook, hook, out pid,
+            RemoteHooking.CreateAndInject(exePath, gameArgs, 0, InjectionOptions.Default, hook, hook, out pid,
                 outDir, options.Role, options.LogSuffix);
         }
         else
         {
-            pid = HiddenStart.StartSuspendedHidden(game.ExecutablePath, gameArgs, win64, out var hThread, out var hProcess);
+            pid = HiddenStart.StartSuspendedHidden(exePath, gameArgs, win64, out var hThread, out var hProcess);
             try
             {
                 using var ready = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.ManualReset, @"Local\SKYNET_HOOK_READY_" + pid);

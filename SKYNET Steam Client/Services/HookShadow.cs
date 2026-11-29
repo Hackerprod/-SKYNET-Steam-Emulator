@@ -13,12 +13,15 @@ internal static class HookShadow
     /// <summary>Copies the hook (and the files it needs beside it) to the shadow folder and returns the shadow path of the hook.</summary>
     public static string Prepare(string hookDll, string easyHookDll)
     {
+        hookDll = LongPath.Normalize(hookDll);
+        easyHookDll = LongPath.Normalize(easyHookDll);
         var hookBytes = File.ReadAllBytes(hookDll);
         var hash = Hash(hookBytes);
-        var shadowRoot = Path.Combine(Path.GetTempPath(), "SKYNETSteamClient", "hook-shadow");
+        var shadowRoot = Path.Combine(LongPath.NormalizeFolder(Path.GetTempPath()), "SKYNETSteamClient", "hook-shadow");
         var shadowDir = Path.Combine(shadowRoot, hash);
         var hookName = Path.GetFileName(hookDll);
-        Directory.CreateDirectory(shadowDir);
+        shadowDir = LongPath.NormalizeFolder(shadowDir);
+        shadowRoot = Path.GetDirectoryName(shadowDir)!;
 
         CopyIfDifferent(hookDll, hookBytes, Path.Combine(shadowDir, hookName));
         CopyIfDifferent(easyHookDll, File.ReadAllBytes(easyHookDll), Path.Combine(shadowDir, Path.GetFileName(easyHookDll)));
