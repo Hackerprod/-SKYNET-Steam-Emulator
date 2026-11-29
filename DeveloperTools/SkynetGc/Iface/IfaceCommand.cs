@@ -14,7 +14,7 @@ internal static class IfaceCommand
     private const string Usage = @"skynet-gc iface
   start  [--out DIR] [--args ""...""] [--dota DIR] [--interfaces LIST] [--methods LIST]   launch Dota on the real Steam with the tracer (VAC risk, see README)
   attach --pid N [--out DIR] [--interfaces LIST] [--methods LIST]                        inject into a running dota2.exe that the launcher did not hook (real Steam)
-    LIST: spec names or interface:version, e.g. SteamFriends017,ISteamUser:023 (any file of InterfaceLayoutCheck\header-spec).
+    LIST: spec names or interface:version, e.g. SteamFriends017,ISteamUser:023 (any file of SKYNET.Hook\specs).
     Default: SteamFriends017 with 11 preset methods. --methods default with --interfaces: every method the type tables support.
   mark   ""label"" [--dir DIR]                         timestamped marker
   stop   [--dir DIR]                                 restore the slots, finish the capture

@@ -6,7 +6,7 @@ namespace SKYNET.Iface;
 internal enum K { Void, I8, U8, I16, U16, I32, U32, I64, U64, Bool, SteamId, CStr, Ptr, Enum }
 
 /// <summary>
-/// The decoder tables, keyed by C++ type text from the header-spec. Supporting a new interface = adding rows here
+/// The decoder tables, keyed by C++ type text from the spec files. Supporting a new interface = adding rows here
 /// (aliases, enum names, flag parameters, out structs). This is the one place that needs real work for types that do
 /// not fit an integer register: float/double (typed delegates), by-value structs, other hidden-return structs.
 /// </summary>

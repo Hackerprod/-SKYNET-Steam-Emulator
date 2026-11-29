@@ -5,7 +5,7 @@ using SKYNET.Iface;
 namespace SKYNET.Hook;
 
 /// <summary>
-/// The header-spec files (SKYNET.Hook\specs\*.txt) the Factory builds interface objects from. They are embedded in
+/// The spec files (SKYNET.Hook\specs\*.txt) the Factory builds interface objects from. They are embedded in
 /// SKYNET.Hook.dll (resource "specs/&lt;name&gt;.txt"), so the hook needs no files beside it.
 /// </summary>
 internal static class SpecStore

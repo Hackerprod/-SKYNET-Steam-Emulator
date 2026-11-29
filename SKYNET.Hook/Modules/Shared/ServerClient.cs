@@ -6,7 +6,7 @@ namespace SKYNET.Hook;
 /// <summary>Run configuration of this process (from steam_api.ini and the launcher arguments).</summary>
 internal sealed class Cfg
 {
-    public string Server = "http://10.0.0.1:27080/";
+    public string Server = HookConfig.DefaultServer;
     public uint AppId = 570, ReportedAppId = 570, AccountId;
     public string Persona = "", Instance = "", Language = "english", Role = "client";
     public bool UseActiveWebUser = true;

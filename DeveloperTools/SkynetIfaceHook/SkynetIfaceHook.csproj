@@ -25,6 +25,6 @@
   <ItemGroup>
     <Compile Include="..\SkynetGc\DotaLocator.cs" Link="DotaLocator.cs" />
     <!-- The committed vtable specs (any interface/version) are the single source of slot order and signatures (read at run time). -->
-    <None Include="..\InterfaceLayoutCheck\header-spec\*.txt" Link="meta\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\SKYNET.Hook\specs\*.txt" Link="meta\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

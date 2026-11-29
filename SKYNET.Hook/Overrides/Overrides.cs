@@ -43,7 +43,19 @@ internal static class Overrides
             if (vi >= 0 && (m.StartsWith("GetISteam", StringComparison.Ordinal)))
             {
                 var isGs = m.StartsWith("GetISteamGameServer", StringComparison.Ordinal);
-                return (o, r) => (long)Factory.Get(N.ReadStr(r[1 + vi]), isGs || gs);
+                // A client process that hosts a local game server asks for its interfaces with the handles
+                // SteamGameServer_GetHSteamUser/Pipe returned (Hooks.GsHandle): those calls get the separate GS object.
+                var hIdx = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < row.ParamNames.Length; i++)
+                    if (row.ParamNames[i].StartsWith("hSteam", StringComparison.OrdinalIgnoreCase)) hIdx.Add(1 + i);
+                return (o, r) =>
+                {
+                    var gsHandle = false;
+                    foreach (var h in hIdx) if (r[h] == Hooks.GsHandle) gsHandle = true;
+                    var ver = N.ReadStr(r[1 + vi]);
+                    if (gsHandle && !isGs && !gs) Log.W("GS handle route: " + m + " " + ver);
+                    return (long)Factory.Get(ver, isGs || gs || gsHandle);
+                };
             }
             return null;
         }

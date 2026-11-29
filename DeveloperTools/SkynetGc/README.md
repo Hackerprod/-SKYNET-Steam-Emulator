@@ -59,7 +59,7 @@ account you accept that risk for, and stop the capture if a VAC popup appears.
 Generic over any Steam interface: records every call of the selected methods with decoded arguments, result
 and caller (`module+0xRVA`) to `iface.jsonl` in a capture folder (default `%TEMP%\skynet-iface\<timestamp>`;
 commands without `--dir` use the newest). `--interfaces` takes spec file names or `interface:version`
-(`SteamFriends017,ISteamUser:23`; any of the 247 files of `InterfaceLayoutCheck\header-spec`); a version is
+(`SteamFriends017,ISteamUser:23`; any of the 247 files of `SKYNET.Hook\specs`); a version is
 required when several exist, because a wrong guess would silently record nothing. Without `--interfaces` the
 tool says so and traces `SteamFriends017` (ISteamFriends v017, the first interface verified live) with 11
 preset methods (`GetPersonaState`, `GetFriendCount`, `GetFriendByIndex`, `GetFriendRelationship`,
@@ -67,7 +67,7 @@ preset methods (`GetPersonaState`, `GetFriendCount`, `GetFriendByIndex`, `GetFri
 `ActivateGameOverlayToUser`, `RequestUserInformation`). `--methods` picks names; with `--interfaces` and no
 `--methods` every method whose signature is fully known is traced, and each other method gets a `skip` record
 with the reason (floats, by-value structs, ...). Method order and signatures come from the committed
-header-spec at run time. The only
+spec files at run time. The only
 change made in the game is one 8-byte store per method in the interface's vtable (data, no code); `stop`
 puts the originals back (only if the slot still holds the tracer's pointer). Nothing is changed in an
 argument or a result. `mark` stamps the capture so `timeline`/`query` can slice between actions.

@@ -5,7 +5,7 @@ using ModelContextProtocol.Server;
 
 namespace SKYNET.Mcp.Tools;
 
-/// <summary>Steam interface tracer (skynet-gc iface ...), generic over any interface of the committed header-spec. `dir` is optional everywhere: omitted = newest capture.</summary>
+/// <summary>Steam interface tracer (skynet-gc iface ...), generic over any interface of the committed spec. `dir` is optional everywhere: omitted = newest capture.</summary>
 [McpServerToolType]
 public static class IfaceTools
 {
@@ -18,7 +18,7 @@ public static class IfaceTools
     private static List<string> Dir(string? dir) => dir == null ? new() : new() { "--dir", dir };
 
     [McpServerTool(Name = "iface_start"), Description(
-        "Start tracing calls of Steam interfaces in dota2.exe (generic: any interface/version of InterfaceLayoutCheck/header-spec, e.g. SteamFriends017, ISteamUser:023, ISteamMatchmaking:9; default SteamFriends017 with 11 preset methods). mode=launch starts Dota against the real Steam client (Steam must be running and logged in); " +
+        "Start tracing calls of Steam interfaces in dota2.exe (generic: any interface/version of SKYNET.Hook/specs, e.g. SteamFriends017, ISteamUser:023, ISteamMatchmaking:9; default SteamFriends017 with 11 preset methods). mode=launch starts Dota against the real Steam client (Steam must be running and logged in); " +
         "mode=attach injects into a running dota2.exe that is not hooked by the launcher (pid; a second EasyHook injection into a game started by the SKYNET launcher fails with Code 15). " +
         "Launching Dota against the real Steam client with an injected DLL carries VAC risk; use it with an account you accept that risk for, and stop the capture if a VAC popup appears. " +
         "Methods whose signature the tracer cannot decode yet (floats, by-value structs) are reported as skip records, not patched. Returns {dir,pid,interfaces,status} once the tracer wrote its meta (status ok = patched), or the error text.")]

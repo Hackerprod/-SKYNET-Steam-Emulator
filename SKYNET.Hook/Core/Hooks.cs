@@ -9,6 +9,8 @@ namespace SKYNET.Hook;
 /// </summary>
 internal static class Hooks
 {
+    /// <summary>What SteamGameServer_GetHSteamUser/Pipe return; Steam client calls carrying it belong to the local game server.</summary>
+    public const int GsHandle = 2;
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int InitD(IntPtr versions, IntPtr outErr);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int InitFlatD(IntPtr outErr);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate byte BoolD();
@@ -47,8 +49,8 @@ internal static class Hooks
         ok += P(mod, "SteamAPI_GetHSteamPipe", new IntD(() => 1));
         ok += P(mod, "GetHSteamUser", new IntD(() => 1));
         ok += P(mod, "GetHSteamPipe", new IntD(() => 1));
-        ok += P(mod, "SteamGameServer_GetHSteamUser", new IntD(() => 2));
-        ok += P(mod, "SteamGameServer_GetHSteamPipe", new IntD(() => 2));
+        ok += P(mod, "SteamGameServer_GetHSteamUser", new IntD(() => GsHandle));
+        ok += P(mod, "SteamGameServer_GetHSteamPipe", new IntD(() => GsHandle));
         ok += P(mod, "SteamGameServer_BSecure", new BoolD(() => 0));
         ok += P(mod, "SteamGameServer_GetSteamID", new U64D(() => Gs.SteamId));
         ok += P(mod, "SteamGameServer_Shutdown", new VoidD(() => Log.W("SteamGameServer_Shutdown")));

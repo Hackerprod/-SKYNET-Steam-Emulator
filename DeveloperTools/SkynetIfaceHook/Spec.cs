@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace SKYNET.Iface;
 
-/// <summary>One slot of a committed header-spec file: idx|Name|paramCount|returnType|"type name, type name".</summary>
+/// <summary>One slot of a committed spec file: idx|Name|paramCount|returnType|"type name, type name".</summary>
 internal sealed class SpecRow
 {
     public int Index;

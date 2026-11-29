@@ -96,7 +96,7 @@ Server (default `http://0.0.0.0:27080`, UI and API; UDP discovery on `27081`):
 dotnet run --project "SKYNET server\SKYNET server.csproj"
 ```
 
-Launcher: start `SKYNET Steam Client.exe`, add `dota2.exe` (the library accepts Dota 2 only), set the server URL in Options (or let it discover the server on the LAN) and press play. Headless:
+Launcher: start `SKYNET Steam Client.exe`, add a game executable (the library stores any exe, but a launch is refused unless the file is named `dota2.exe`), set the server URL in Options (or let it discover the server on the LAN) and press play. Headless:
 
 ```powershell
 & "SKYNET Steam Client\bin\Release\net472\SKYNET Steam Client.exe" --launch "<dota>\game\bin\win64\dota2.exe" -- -condebug
@@ -148,7 +148,7 @@ Useful logs: `<dota>\game\bin\win64\SKYNET\steam_api[.<suffix>].log` (hook), `SK
 | `Game Settings` | `AppId` | The game's AppID (`570`); keys the server-side state. |
 | `Game Settings` | `CompatibilityAppId` | Optional AppID reported to the game (`ISteamUtils::GetAppID`, presence); `0`/absent = `AppId`. |
 | `Game Settings` | `Languaje` | Game language (spelling kept). |
-| `Network Settings` | `ServerUrl` | Server base URL, default `http://127.0.0.1:27080/`. |
+| `Network Settings` | `ServerUrl` | Server base URL. The launcher writes it from its own setting (default `http://127.0.0.1:27080/`); the hook falls back to `http://10.0.0.1:27080/` (`HookConfig.DefaultServer`) only when the ini has no value. |
 | `Network Settings` | `UseActiveWebUser` | `true` (default): the user is the web user logged in from the caller's IP. |
 
 Access and refresh tokens are runtime session state and are never written to the ini. The per-game values come from the launcher's library (`%AppData%\SKYNET\client\config.json`, game settings window).

@@ -11,7 +11,7 @@ namespace SKYNET.Iface;
 ///                                                                                          injection into a game started by "SKYNET Steam Client.exe" fails with Code 15)
 ///   selftest [--spec-dir DIR]                                                              offline checks of the decoders and the interposers
 /// LIST for --interfaces: spec file names or interface:version, e.g. SteamFriends017,ISteamUser:023 (any file of
-/// InterfaceLayoutCheck\header-spec). Default: SteamFriends017 with its 11 preset methods. --methods: names (default when
+/// SKYNET.Hook\specs). Default: SteamFriends017 with its 11 preset methods. --methods: names (default when
 /// --interfaces is given: every method whose signature the type tables support; the others get a skip record).
 /// Both inject verbs print {"dir":...,"pid":N,...} first. Normally run through `skynet-gc iface ...`.
 /// </summary>
