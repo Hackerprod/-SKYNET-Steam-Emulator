@@ -29,7 +29,7 @@ public sealed class LaunchOptions
 /// <summary>
 /// Starts a game with SKYNET.Hook.dll injected. Nothing is written into the game folder except the SKYNET\steam_api.ini
 /// settings and the logs. EasyHook creates the game suspended and loads the hook before the game's own code runs; the hook
-/// patches the exports of the game's own steam_api64.dll in memory (see <see cref="HookInjector"/>).
+/// arms the game's own steam_api64.dll in memory (import slots only) (see <see cref="HookInjector"/>).
 /// Any x64 game exe can be launched; its AppID comes from steam_appid.txt beside the exe, else from the library entry.
 /// </summary>
 public sealed class GameLauncher

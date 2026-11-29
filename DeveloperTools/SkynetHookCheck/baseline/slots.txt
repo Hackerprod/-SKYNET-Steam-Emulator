@@ -89,3 +89,12 @@ SteamUtils010.InitFilterText	DEFAULT
 SteamUtils010.IsSteamChinaLauncher	DEFAULT
 SteamUtils010.SetOverlayNotificationInset	DEFAULT
 SteamUtils010.SetOverlayNotificationPosition	DEFAULT
+GS SteamGameServer015.InitGameServer	OVERRIDE
+SteamClient023.ConnectToGlobalUser	OVERRIDE
+SteamClient023.CreateLocalUser	OVERRIDE
+SteamClient023.CreateSteamPipe	OVERRIDE
+SteamClient023.Set_SteamAPI_CCheckCallbackRegisteredInProcess	OVERRIDE
+SteamClient023.SetLocalIPBinding	DEFAULT
+SteamController008.RunFrame	DEFAULT
+SteamInput006.RunFrame	DEFAULT
+SteamUtils010.RunFrame	DEFAULT

@@ -6,8 +6,8 @@ using SKYNET.Iface;
 namespace SKYNET.Hook;
 
 /// <summary>
-/// Injected into the game exe by the launcher. Loads the game's own steam_api64.dll while the process is still suspended,
-/// memory-patches its exports (Hooks) and answers the Steamworks calls from the SKYNET server. Writes steam_api[.suffix].log and
+/// Injected into the game exe by the launcher. While the process is still suspended it loads the game's own steam_api64.dll copies and patches only their
+/// import slots (ShimImports) so that the original DLL finds an in-memory steamclient64 (SteamClientShim) that answers the Steamworks calls from the SKYNET server. Writes steam_api[.suffix].log and
 /// steam_api[.suffix].hits.tsv (the slots the game called) into the SKYNET folder beside the game executable.
 /// </summary>
 public sealed class HookEntryPoint : IEntryPoint
@@ -32,17 +32,12 @@ public sealed class HookEntryPoint : IEntryPoint
             RemoteStorage.Init(outDir, cfg.AccountId);
             Log.W("hook up in pid " + Process.GetCurrentProcess().Id + " config: " + cfg);
             Log.W("specs: " + SpecStore.Names().Count + " embedded");
-            // The game calls SteamAPI_Init microseconds after it loads steam_api64.dll, so polling for the module is a lost race
-            // (measured: "SteamAPI_Init failed" at +0.01 s of the game log). Load the SAME file ourselves while the process is
-            // still suspended and patch it before the main thread runs; the game's later LoadLibrary reuses this module.
-            IntPtr pre = IntPtr.Zero;
-            try
-            {
-                pre = N.LoadLibrary(Path.Combine(exeDir, "steam_api64.dll"));
-                Log.W("pre-wake LoadLibrary(steam_api64.dll) = 0x" + ((long)pre).ToString("X"));
-                if (pre != IntPtr.Zero) { var n0 = Hooks.Install(pre); foreach (var r in Hooks.Report) Log.W("hook: " + r); Log.W("pre-wake hooks installed: " + n0 + "/" + Hooks.Report.Count); _preInstalled = true; }
-            }
-            catch (Exception ex) { Log.W("pre-wake patch failed: " + ex.Message); }
+            // The game calls SteamAPI_Init microseconds after it loads steam_api64.dll, so everything is armed while the process is still suspended:
+            // the fake steamclient64 is built, every steam_api64.dll under the game folder is loaded (by full path) and its IAT patched,
+            // and only then the game runs (a later LoadLibrary of the same file, by path or by name, reuses the patched module). No export and no
+            // system function is patched or hooked: the original steam_api64.dll runs unmodified except for its import slots.
+            try { ShimImports.Install(); ShimImports.Arm(exeDir, cfg.AppId); }
+            catch (Exception ex) { Log.W("SHIM-WARN arm failed: " + ex); }
             SignalReady();
             Main(outDir);
         }
@@ -95,30 +90,14 @@ public sealed class HookEntryPoint : IEntryPoint
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     }
 
-    private bool _preInstalled;
-
     private void Main(string outDir)
     {
-        IntPtr mod;
-        var sw = Stopwatch.StartNew();
-        while ((mod = N.GetModuleHandle("steam_api64.dll")) == IntPtr.Zero)
-        {
-            if (sw.Elapsed.TotalSeconds > 180) { Log.W("steam_api64.dll never loaded"); return; }
-            Thread.Sleep(1);
-        }
-        Log.W("steam_api64.dll loaded after " + sw.ElapsedMilliseconds + " ms base=0x" + ((long)mod).ToString("X"));
-        if (!_preInstalled)
-        {
-            var n = Hooks.Install(mod);
-            foreach (var r in Hooks.Report) Log.W("hook: " + r);
-            Log.W("LATE hooks installed (after game load): " + n + "/" + Hooks.Report.Count);
-        }
-
         // The hits table is rewritten every 2 s for as long as the game runs; the process ending ends this thread.
         while (true)
         {
             try { File.WriteAllText(Path.Combine(outDir, _hitsFile), Factory.HitsTsv()); }
             catch (Exception ex) { Log.W("hits table: " + ex.Message); }
+            try { ShimImports.MaybeLogStats(); } catch { }
             Thread.Sleep(2000);
         }
     }

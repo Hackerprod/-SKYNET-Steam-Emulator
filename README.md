@@ -8,7 +8,7 @@ SKYNET lets Dota 2 clients and Dota 2 dedicated servers run against a private ba
 | --- | --- | --- |
 | Server and Game Coordinator | `SKYNET server/` | ASP.NET Core (.NET 8) backend. Owns identity, sessions, friends, avatars, lobbies, stats, storage, tickets, game server state, P2P relay queues, SDR certificates and relay, and the Dota 2 Game Coordinator (TypeScript modules in `SKYNET server/GC/570`). Serves a Razor web UI and the `/api` surface. Starts dedicated Dota servers. |
 | Launcher | `SKYNET Steam Client/` | WPF app (.NET Framework 4.7.2). Manages the game library, writes the game's `steam_api.ini`, starts `dota2.exe` suspended, injects the hook. The server also uses it, headless, to start dedicated servers. |
-| Hook | `SKYNET.Hook/` | `SKYNET.Hook.dll` (.NET Framework 4.7.2, x64), an EasyHook entry assembly injected into `dota2.exe`. Patches the exports of the game's own `steam_api64.dll` in memory and talks to the server. |
+| Hook | `SKYNET.Hook/` | `SKYNET.Hook.dll` (.NET Framework 4.7.2, x64), an EasyHook entry assembly injected into `dota2.exe`. Gives the game's own, unmodified `steam_api64.dll` an in-memory `steamclient64` (only the DLL's import slots are patched in memory) and talks to the server. |
 | Developer tools | `DeveloperTools/` | Self-checks for the hook, GC capture and analysis, interface tracer, MCP server, spec generator. None of them is shipped. |
 
 ## How a client launch works
@@ -16,7 +16,7 @@ SKYNET lets Dota 2 clients and Dota 2 dedicated servers run against a private ba
 1. The launcher (or `SKYNET Steam Client.exe --launch <game exe|game id> [--role client|dedicated] [--log-suffix S] [--hidden] [--pid-file F] [-- game args]`) resolves the session with the server: the web user logged in from this machine, or the configured fallback account.
 2. It writes `<dota>\game\bin\win64\SKYNET\steam_api.ini` with the AppID, language, server URL, account, persona and client instance id (see Configuration).
 3. It sets the environment Steam would give the game (`SteamPath`, `SteamAppId`, `SteamGameId`), copies `SKYNET.Hook.dll` and `EasyHook.dll` to a per-build shadow folder under `%TEMP%\SKYNETSteamClient\hook-shadow`, and starts `dota2.exe` suspended with the hook injected (EasyHook). Nothing is written into the game folder except `SKYNET\`.
-4. In the still-suspended process the hook loads the game's own `steam_api64.dll` and replaces its exports in memory: `SteamAPI` init/shutdown and callback registration, `SteamInternal_FindOrCreate*Interface`, `SteamInternal_ContextInit`, `RunCallbacks`, the game-server init. The game's later load of the DLL reuses the patched module. Then the game is resumed.
+4. In the still-suspended process the hook loads every `steam_api64.dll` under the game folder and patches, in memory, only the import slots of those DLLs that point to 14 `kernel32`/`advapi32`/`shell32` functions: the DLL then finds a fake Steam registry (pid, `steamclient64.dll` path) and "loads" an in-memory `steamclient64` whose few exports (`CreateInterface`, `Steam_BGetCallback`, `Steam_GetAPICallResult`, ...) are ours. The original DLL does init, callback registration, `RunCallbacks` and call results itself; no export of it and no system function is patched. The game's later load of the DLL reuses a patched module. Then the game is resumed.
 5. The interface objects the game receives are built from the vtable specs embedded in the hook (`SKYNET.Hook/specs`, 247 interface versions). Every slot logs and returns a neutral default unless an override answers it: friends, persona and presence, AppID, language, the Game Coordinator pipe, authentication tickets, `ISteamGameServer`, SteamNetworkingSockets certificates and the SDR network config.
 6. Overrides call the server: `POST /api/auth/steam/session`, `GET /api/friends`, `GET /api/events` (long poll, delivers friend events and GC messages), `POST /api/gamecoordinator/exchange`, `/api/gameservers/*`, `/api/networking/sdr/*`. Callbacks and call results are queued by the hook and delivered from the game's own `RunCallbacks` calls.
 7. The hook patches the SDR certificate authority key inside `steamnetworkingsockets.dll` in memory, on the first certificate request, so certificates signed by the SKYNET CA validate. The file on disk is never changed.
@@ -31,7 +31,7 @@ The Game Coordinator asks `DotaDedicatedServerSupervisor` (server) to launch a l
 "SKYNET Steam Client.exe" --launch <dota2.exe> --role dedicated --log-suffix dedicated_<lobby>_<port> [--hidden] --pid-file <file> -- <game args>
 ```
 
-The launcher does the same steps as for a client with role `dedicated`, writes the game pid to the pid file and exits; the supervisor tracks the game process. With `--hidden` the game is created suspended with its window hidden, the hook is injected, and the game is resumed only after the hook signals that `steam_api64.dll` is patched (named event `Local\SKYNET_HOOK_READY_<pid>`); the hook then keeps every window of the process hidden. In the dedicated role the hook registers the game server with `/api/gameservers/*` and routes all Game Coordinator traffic as game-server traffic. The server matches the registration and the `GCGameServerInfo` message to the reservation by port, and the lobby launches. The launcher is looked up at `..\Client\SKYNET Steam Client.exe` (published layout) or at `..\SKYNET Steam Client\bin\{Release,Debug}\net472\` (repository).
+The launcher does the same steps as for a client with role `dedicated`, writes the game pid to the pid file and exits; the supervisor tracks the game process. With `--hidden` the game is created suspended with its window hidden, the hook is injected, and the game is resumed only after the hook signals that the `steam_api64.dll` copies are armed (named event `Local\SKYNET_HOOK_READY_<pid>`); the hook then keeps every window of the process hidden. In the dedicated role the hook registers the game server with `/api/gameservers/*` and routes all Game Coordinator traffic as game-server traffic. The server matches the registration and the `GCGameServerInfo` message to the reservation by port, and the lobby launches. The launcher is looked up at `..\Client\SKYNET Steam Client.exe` (published layout) or at `..\SKYNET Steam Client\bin\{Release,Debug}\net472\` (repository).
 
 ## Repository layout
 
@@ -43,8 +43,8 @@ SKYNET server/          Server, Razor UI, API, Game Coordinator host
   Data/                 Runtime databases and generated sdr-relays.ini (git-ignored)
 SKYNET Steam Client/    Launcher (WPF)
 SKYNET.Hook/            The hook
-  Entry/                HookEntryPoint (injection entry, patching, hits table)
-  Core/                 Hooks (exports), Ifaces (interface objects), CallbackHub, SpecStore, HookConfig, SdrCertPatcher
+  Entry/                HookEntryPoint (injection entry, arming, hits table)
+  Core/                 ShimImports + ShimThunks (IAT patching, fake registry), SteamClientShim (fake steamclient64), Ifaces (interface objects), CallbackHub (the two callback queues), Session, EventLoop, SpecStore, HookConfig, SdrCertPatcher
   Modules/              Client (friends), Server (game server, tickets, SDR), Shared (server client, GC bridge, SDR config)
   Overrides/            Method overrides by interface family and method name
   specs/                Vtable specs, one file per interface version (embedded in the DLL)
