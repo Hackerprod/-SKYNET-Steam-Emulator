@@ -40,7 +40,7 @@ internal static class EventLoop
                         case "friend_presence_changed": case "friend_removed":
                             if (!initial) social = true;
                             break;
-                        case "lobby_created": case "lobby_updated": case "lobby_member_updated": case "lobby_joined": case "lobby_left": case "lobby_removed":
+                        case "lobby_created": case "lobby_updated": case "lobby_member_updated": case "lobby_joined": case "lobby_left": case "lobby_removed": case "lobby_game_created":
                             if (!initial) Lobbies.OnEvent(t, e);
                             break;
                         case "lobby_invite": case "game_invite":
