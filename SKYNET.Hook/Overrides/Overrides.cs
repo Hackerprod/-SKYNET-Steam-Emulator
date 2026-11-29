@@ -78,6 +78,12 @@ internal static class Overrides
                 case "BLoggedOn": return (o, r) => 1;
                 case "GetHSteamUser": return (o, r) => 1;
                 case "GetUserDataFolder": return (o, r) => RemoteStorage.GetUserDataFolder(r);
+                case "StartVoiceRecording": return (o, r) => SteamUser.StartVoiceRecording();
+                case "StopVoiceRecording": return (o, r) => SteamUser.StopVoiceRecording();
+                case "GetAvailableVoice": return (o, r) => SteamUser.GetAvailableVoice(r);
+                case "GetVoice": return (o, r) => SteamUser.GetVoice(r);
+                case "DecompressVoice": return (o, r) => SteamUser.DecompressVoice(r);
+                case "GetVoiceOptimalSampleRate": return (o, r) => SteamUser.GetVoiceOptimalSampleRate();
             }
             return null;
         }
