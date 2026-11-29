@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace SKYNET.Hook;
 
 /// <summary>
-/// ISteamMatchmaking 009, the method set Farm Together uses to host and to find/join a game. Follows the logic of the legacy
+/// ISteamMatchmaking 009, the method set Farm Together and Spacewar use to host, find, join and start a game. Follows the logic of the legacy
 /// steam_api SteamMatchmaking (tag legacy-steam-api) against the same server endpoints and payloads:
 ///  - SetLobbyData with lobby id 0 is buffered (the game sets its session properties before CreateLobby) and sent as the initial
 ///    LobbyData of POST api/lobbies; with a real id the cached lobby changes, LobbyDataUpdate_t (505) is posted, PUT api/lobbies/{id}/data
@@ -17,6 +17,9 @@ namespace SKYNET.Hook;
 ///    and completes LobbyMatchList_t (510) with the count; GetLobbyByIndex/GetLobbyData* read the cache; JoinLobby POSTs api/lobbies/{id}/join
 ///    and completes LobbyEnter_t (504, Success=1 / Error=5), then posts 505 and LobbyChatUpdate_t (506, Entered); RequestLobbyData re-reads
 ///    the lobby and posts 505; LeaveLobby drops the cache entry, posts 506 (Left) and 505 (failed) and POSTs api/lobbies/{id}/leave.
+///  - GetLobbyMemberData reads the cached member data ("" on a miss, never NULL); SetLobbyMemberData (cached lobby, self a member) writes the
+///    cache, posts 505 (member = self) and PUTs api/lobbies/{id}/member-data; SetLobbyGameServer caches, posts 505 and PUTs
+///    api/lobbies/{id}/gameserver, the server's lobby_game_created event then posts LobbyGameCreated_t (509) to every member.
 ///  - OnEvent applies the server lobby_* events like the legacy EventPump (cache upsert, 506 for joins/leaves, 505 for data).
 /// Differences from legacy: one worker thread instead of 5 with key coalescing; the call result is not mirrored as a plain callback
 /// (the game registers no callback for 513); no offline/local lobby branch.
@@ -32,6 +35,8 @@ internal static class Lobbies
         public bool Joinable;
         public Dictionary<string, string> Data = new Dictionary<string, string>();
         public List<ulong> Members = new List<ulong>();
+        public Dictionary<ulong, Dictionary<string, string>> MemberData = new Dictionary<ulong, Dictionary<string, string>>();   // member -> key -> value
+        public ulong GsId; public uint GsIp; public uint GsPort;
     }
 
     private static readonly ConcurrentDictionary<ulong, Lobby> Cache = new ConcurrentDictionary<ulong, Lobby>();
@@ -67,6 +72,9 @@ internal static class Lobbies
             case "RequestLobbyData": return (o, r) => RequestLobbyData((ulong)r[1]) ? 1 : 0;
             case "JoinLobby": return (o, r) => (long)JoinLobby((ulong)r[1]);
             case "LeaveLobby": return (o, r) => { LeaveLobby((ulong)r[1]); return 0; };
+            case "GetLobbyMemberData": return (o, r) => (long)N.Str(GetMemberData((ulong)r[1], (ulong)r[2], N.ReadStr(r[3])));
+            case "SetLobbyMemberData": return (o, r) => { SetMemberData((ulong)r[1], N.ReadStr(r[2]), N.ReadStr(r[3])); return 0; };
+            case "SetLobbyGameServer": return (o, r) => { SetLobbyGameServer((ulong)r[1], (uint)r[2], (ushort)r[3], (ulong)r[4]); return 0; };
             case "SetLobbyType": return (o, r) => SetLobbyType((ulong)r[1], (int)r[2]) ? 1 : 0;
         }
         return null;
@@ -109,6 +117,37 @@ internal static class Lobbies
         if (Get(id) is Lobby l) { lock (l) l.Data[key] = value; PostDataUpdate(id, id); }
         Enqueue(() => { if (Api("PUT", "api/lobbies/" + id + "/data", new Dictionary<string, object> { ["Key"] = key, ["Value"] = value }) != null) Refresh(id); });
         return true;
+    }
+
+    /// <summary>"" when the lobby, the member or the key is unknown, never NULL (the game feeds the result to atoi).</summary>
+    private static string GetMemberData(ulong lobby, ulong user, string key)
+    {
+        if (!(Get(lobby) is Lobby l)) return "";
+        lock (l) return l.MemberData.TryGetValue(user, out var d) && d.TryGetValue(key, out var v) ? v : "";
+    }
+
+    /// <summary>Only for a cached lobby the user is a member of (real Steam ignores the call otherwise): cache, 505 (member = self), PUT api/lobbies/{id}/member-data, re-read.</summary>
+    private static void SetMemberData(ulong id, string key, string value)
+    {
+        Note("SetLobbyMemberData", "SetLobbyMemberData lobby=" + id + " " + key + "=" + value);
+        var self = Srv.SelfId;
+        if (!Cache.TryGetValue(id, out var l)) return;
+        lock (l)
+        {
+            if (!l.Members.Contains(self)) return;
+            if (!l.MemberData.TryGetValue(self, out var d)) l.MemberData[self] = d = new Dictionary<string, string>();
+            d[key] = value;
+        }
+        PostDataUpdate(id, self);
+        Enqueue(() => { if (Api("PUT", "api/lobbies/" + id + "/member-data", new Dictionary<string, object> { ["Key"] = key, ["Value"] = value }) != null) Refresh(id); });
+    }
+
+    /// <summary>Cache + 505, PUT api/lobbies/{id}/gameserver; every member (the host included) then gets LobbyGameCreated_t from the server event, no local copy.</summary>
+    private static void SetLobbyGameServer(ulong id, uint ip, ushort port, ulong gs)
+    {
+        Note("SetLobbyGameServer", "SetLobbyGameServer lobby=" + id + " ip=" + ip + " port=" + port + " gs=" + gs);
+        if (Cache.TryGetValue(id, out var l)) { lock (l) { l.GsId = gs; l.GsIp = ip; l.GsPort = port; } PostDataUpdate(id, id); }
+        Enqueue(() => { if (Api("PUT", "api/lobbies/" + id + "/gameserver", new Dictionary<string, object> { ["SteamIdGameServer"] = gs, ["IP"] = ip, ["Port"] = (uint)port }) != null) Refresh(id); });
     }
 
     private static bool SetLobbyJoinable(ulong id, bool joinable)
@@ -214,7 +253,8 @@ internal static class Lobbies
 
     private static void LeaveLobby(ulong id)
     {
-        Note("LeaveLobby", "LeaveLobby lobby=" + id);
+        Note("LeaveLobby", "LeaveLobby lobby=" + id + (id == 0 ? " (invalid id, nothing to leave)" : ""));
+        if (id == 0) return;   // Spacewar calls it with an invalid id when the lobby was never entered
         Cache.TryRemove(id, out _);
         PostChatUpdate(id, Srv.SelfId, 2);
         Hub.Post(505, Struct(24, b => { W64(b, 0, id); W64(b, 8, id); }));   // success = false
@@ -233,8 +273,7 @@ internal static class Lobbies
         {
             var rid = J.U64(J.Get(e, "Lobby"), "SteamId"); if (rid == 0) rid = J.U64(e, "LobbyId");
             if (rid == 0) return;
-            Cache.TryRemove(rid, out _);
-            Hub.Post(505, Struct(24, b => { W64(b, 0, rid); W64(b, 8, steam); }));
+            if (Cache.TryRemove(rid, out _)) Hub.Post(505, Struct(24, b => { W64(b, 0, rid); W64(b, 8, steam); }));   // only a lobby the game knew
             return;
         }
         var l = ParseLobby(J.Get(e, "Lobby"));
@@ -242,6 +281,8 @@ internal static class Lobbies
         Cache[l.Id] = l;
         Note("event " + type, "event " + type + " lobby=" + l.Id + " user=" + steam + " members=" + l.Members.Count);
         if (steam != 0 && (type == "lobby_joined" || type == "lobby_left")) PostChatUpdate(l.Id, steam, type == "lobby_joined" ? 1u : 2u);
+        if (type == "lobby_game_created" && (l.GsId != 0 || l.GsIp != 0 || l.GsPort != 0))
+            Hub.Post(509, Struct(24, b => { W64(b, 0, l.Id); W64(b, 8, l.GsId); BitConverter.GetBytes(l.GsIp).CopyTo(b, 16); BitConverter.GetBytes((ushort)l.GsPort).CopyTo(b, 20); }));   // LobbyGameCreated_t
         PostDataUpdate(l.Id, type == "lobby_member_updated" && steam != 0 ? steam : l.Id);
     }
 
@@ -279,7 +320,16 @@ internal static class Lobbies
         if (id == 0) return null;
         var l = new Lobby { Id = id, Owner = J.U64(o, "OwnerSteamId"), Max = J.I(o, "MaxMembers"), Joinable = J.B(o, "Joinable") };
         if (J.Get(o, "LobbyData") is IDictionary<string, object> d) foreach (var kv in d) l.Data[kv.Key] = kv.Value?.ToString() ?? "";
-        foreach (var m in J.L(o, "Members")) l.Members.Add(J.U64(m, "SteamId"));
+        foreach (var m in J.L(o, "Members"))
+        {
+            var mid = J.U64(m, "SteamId");
+            l.Members.Add(mid);
+            var md = new Dictionary<string, string>();
+            foreach (var kv in J.L(m, "Data")) md[J.S(kv, "Key")] = J.S(kv, "Value");
+            l.MemberData[mid] = md;
+        }
+        var gs = J.Get(o, "GameServer");
+        if (gs != null) { l.GsId = J.U64(gs, "SteamId"); l.GsIp = (uint)J.U64(gs, "IP"); l.GsPort = (uint)J.U64(gs, "Port"); }
         return l;
     }
 }
