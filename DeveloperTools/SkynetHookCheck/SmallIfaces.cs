@@ -1,0 +1,284 @@
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using SKYNET.Hook;
+
+namespace SKYNET.Hook.Check;
+
+/// <summary>
+/// `smallifaces`: the small interfaces (Controller, Timeline, Screenshots, Music, MusicRemote, Video, RemotePlay, HTMLSurface, AppList) and the interfaces that
+/// stay default slots (ParentalSettings, TV, AppDisableUpdate), called through the native vtables (calli, like the game). Files go to a temp data dir.
+/// </summary>
+internal static unsafe class SmallIfaces
+{
+    private delegate long N8(IntPtr fn, long a, long b, long c, long d, long e, long f, long g, long h);
+    private delegate long CF1(IntPtr fn, long a, float f);                // (this, float)
+    private delegate long CF2(IntPtr fn, long a, long b, float f);        // (this, x, float)
+    private delegate float CRet(IntPtr fn, long a);                       // float return
+    private static readonly N8 Call8 = Plumbing.Calli<N8>(typeof(long), typeof(long), typeof(long), typeof(long), typeof(long), typeof(long), typeof(long), typeof(long), typeof(long));
+    private static readonly CF1 CallF1 = Plumbing.Calli<CF1>(typeof(long), typeof(long), typeof(float));
+    private static readonly CF2 CallF2 = Plumbing.Calli<CF2>(typeof(long), typeof(long), typeof(long), typeof(float));
+    private static readonly CRet CallRet = Plumbing.Calli<CRet>(typeof(float), typeof(long));
+
+    private static int _bad;
+    private static void Check(bool ok, string what) { if (!ok) { _bad++; Console.WriteLine("smallifaces FAIL: " + what); } }
+
+    private static IfaceObj Obj(string spec, bool gs = false) => Factory.ByPtr(Factory.Get(spec, gs))!;
+    private static IntPtr Fn(IfaceObj o, string method) => Marshal.ReadIntPtr(o.Vtable, o.Slots.First(s => s != null && s.Row.Name == method).Row.Index * 8);
+    private static long C(IfaceObj o, string method, params long[] a)
+    {
+        var x = new long[7]; a.CopyTo(x, 0);
+        return Call8(Fn(o, method), (long)o.Ptr, x[0], x[1], x[2], x[3], x[4], x[5], x[6]);
+    }
+    private static long Cf(IfaceObj o, string method, float f) => CallF1(Fn(o, method), (long)o.Ptr, f);
+    private static long Cf2(IfaceObj o, string method, long a, float f) => CallF2(Fn(o, method), (long)o.Ptr, a, f);
+    private static long Bits(float f) => BitConverter.ToInt32(BitConverter.GetBytes(f), 0);
+    private static long S(string s) => (long)Marshal.StringToHGlobalAnsi(s);
+
+    private static void Drain() { while (Hub.TryDequeue(false, out _)) { } }
+    private static Hub.Pending? Wait(int id, int ms = 3000)
+    {
+        var end = Environment.TickCount + ms;
+        while (Environment.TickCount < end) { if (Hub.TryDequeue(false, out var p) && p.Id == id) return p; Thread.Sleep(5); }
+        return null;
+    }
+    private static byte[]? Result(ulong call, int size, int id)
+    {
+        var p = Marshal.AllocHGlobal(size);
+        try { if (!Hub.GetCallResult(call, p, size, id, out _)) return null; var b = new byte[size]; Marshal.Copy(p, b, 0, size); return b; }
+        finally { Marshal.FreeHGlobal(p); }
+    }
+
+    /// <summary>The parsed JSON file a background writer produces (polled until the condition holds).</summary>
+    private static object? JsonWhen(string file, Func<object?, bool> ok)
+    {
+        var end = Environment.TickCount + 4000; object? j = null;
+        while (Environment.TickCount < end)
+        {
+            try { if (File.Exists(file)) { j = J.Parse(File.ReadAllText(file)); if (j != null && ok(j)) return j; } } catch (IOException) { }
+            Thread.Sleep(20);
+        }
+        return null;
+    }
+
+    // ---- 1. binding table ----
+    private static readonly (string Rx, string[] Bound, bool ClientOnly)[] Families =
+    {
+        (@"^(SteamController\d+|STEAMCONTROLLER_INTERFACE_VERSION)$", new[] { "Init", "Shutdown", "ShowBindingPanel", "GetDigitalActionData", "GetAnalogActionData", "GetMotionData", "GetControllerBindingRevision" }, false),
+        (@"^STEAMTIMELINE_INTERFACE_V\d+$", new[] { "SetTimelineTooltip", "SetTimelineStateDescription", "ClearTimelineTooltip", "ClearTimelineStateDescription", "SetTimelineGameMode", "AddInstantaneousTimelineEvent", "AddRangeTimelineEvent", "StartRangeTimelineEvent", "UpdateRangeTimelineEvent", "EndRangeTimelineEvent", "AddTimelineEvent", "RemoveTimelineEvent", "DoesEventRecordingExist", "StartGamePhase", "EndGamePhase", "SetGamePhaseID", "DoesGamePhaseRecordingExist", "AddGamePhaseTag", "SetGamePhaseAttribute", "OpenOverlayToGamePhase", "OpenOverlayToTimelineEvent" }, true),
+        (@"^STEAMSCREENSHOTS_INTERFACE_VERSION\d+$", new[] { "WriteScreenshot", "AddScreenshotToLibrary", "AddVRScreenshotToLibrary", "TriggerScreenshot", "HookScreenshots", "IsScreenshotsHooked", "SetLocation", "TagUser", "TagPublishedFile" }, true),
+        (@"^STEAMHTMLSURFACE_INTERFACE_VERSION_\d+$", new[] { "Init", "Shutdown", "CreateBrowser", "RemoveBrowser", "LoadURL", "SetSize", "KeyDown", "KeyUp", "KeyChar", "MouseMove", "Find", "StopFind", "SetCookie", "SetPageScaleFactor", "SetBackgroundMode", "SetDPIScalingFactor", "AllowStartRequest", "JSDialogResponse", "FileLoadDialogResponse" }, true),
+        (@"^STEAMMUSIC_INTERFACE_VERSION\d+$", new[] { "BIsEnabled", "BIsPlaying", "GetPlaybackStatus", "Play", "Pause", "PlayPrevious", "PlayNext", "SetVolume", "GetVolume" }, true),
+        (@"^STEAMMUSICREMOTE_INTERFACE_VERSION\d+$", new[] { "RegisterSteamMusicRemote", "DeregisterSteamMusicRemote", "BIsCurrentMusicRemote", "BActivationSuccess", "SetDisplayName", "UpdateVolume", "SetQueueEntry", "PlaylistDidChange" }, false),
+        (@"^STEAMVIDEO_INTERFACE_V\d+$", new[] { "IsBroadcasting", "GetOPFStringForApp" }, false),
+        (@"^STEAMREMOTEPLAY_INTERFACE_VERSION\d+$", new[] { "BGetSessionClientResolution", "CreateMouseCursor" }, false),
+        (@"^STEAMAPPLIST_INTERFACE_VERSION\d+$", new[] { "GetNumInstalledApps", "GetInstalledApps", "GetAppName", "GetAppInstallDir" }, false),
+    };
+
+    private static void Binding()
+    {
+        foreach (var (rx, bound, clientOnly) in Families)
+        {
+            var names = SpecStore.Names().Where(n => Regex.IsMatch(n, rx)).ToList();
+            Check(names.Count > 0, "no spec matches " + rx);
+            foreach (var n in names)
+            {
+                foreach (var s in Obj(n).Slots.Where(x => x != null))
+                    if (bound.Contains(s.Row.Name)) Check(s.Impl != null, n + "." + s.Row.Name + " must be bound");
+                if (clientOnly) Check(Obj(n, true).Slots.All(x => x == null || x.Impl == null), n + " (game-server object) must stay default: client-only call results");
+            }
+        }
+        foreach (var n in SpecStore.Names().Where(n => Regex.IsMatch(n, @"^(STEAMPARENTALSETTINGS_INTERFACE_VERSION\d+|STEAMTV_INTERFACE_V\d+|SteamAppDisableUpdate\d+)$")))
+            Check(Obj(n).Slots.All(x => x == null || x.Impl == null), n + " must stay default slots");
+    }
+
+    // ---- 2. controller ----
+    private static void Controller()
+    {
+        var buf = Marshal.AllocHGlobal(64);
+        void Fill() { for (var i = 0; i < 64; i++) Marshal.WriteByte(buf, i, 0xCC); }
+        bool Zeros(int from, int to, byte rest) { for (var i = 0; i < 64; i++) if (Marshal.ReadByte(buf, i) != (i >= from && i < to ? 0 : rest)) return false; return true; }
+        foreach (var spec in new[] { "SteamController008", "SteamController003", "STEAMCONTROLLER_INTERFACE_VERSION" })
+        {
+            var o = Obj(spec);
+            Check(C(o, "Init", 0) == 1 && C(o, "Shutdown") == 1, spec + " Init/Shutdown");
+            if (spec == "STEAMCONTROLLER_INTERFACE_VERSION") continue;
+            Check(C(o, "ShowBindingPanel", 1) == 1, spec + " ShowBindingPanel");
+            Fill(); Check(C(o, "GetAnalogActionData", (long)buf, 1, 2) == (long)buf && Zeros(0, 13, 0xCC), spec + " GetAnalogActionData zeroes 13 bytes and returns the pointer");
+            Fill(); Check(C(o, "GetDigitalActionData", (long)buf, 1, 2) == 0 && Zeros(0, 0, 0xCC), spec + " GetDigitalActionData leaves a pointer that is not a caller local alone");
+            var sp = stackalloc byte[16]; for (var i = 0; i < 16; i++) sp[i] = 0xCC;
+            Check(C(o, "GetDigitalActionData", (long)sp, 1, 2) == (long)sp && sp[0] == 0 && sp[1] == 0 && sp[2] == 0xCC, spec + " GetDigitalActionData zeroes 2 bytes of a caller local");
+            Check(C(o, "GetDigitalActionData", 0, 1, 2) == 0, spec + " GetDigitalActionData null pointer");
+            if (spec == "SteamController003") { Check(C(o, "GetActionSetHandle", S("x")) == 0, "controller default GetActionSetHandle"); continue; }
+            Fill(); Check(C(o, "GetMotionData", (long)buf, 1) == (long)buf && Zeros(0, 40, 0xCC), spec + " GetMotionData zeroes 40 bytes");
+            Fill(); Check(C(o, "GetControllerBindingRevision", 1, (long)buf, (long)buf + 4) == 0 && Zeros(0, 8, 0xCC), spec + " GetControllerBindingRevision writes 0, 0 and returns false");
+            Check(C(o, "GetConnectedControllers", 0) == 0, "controller default GetConnectedControllers");
+        }
+        var inp = Obj("SteamInput005");
+        Fill(); Check(C(inp, "GetMotionData", (long)buf, 1) == (long)buf && Zeros(0, 40, 0xCC), "SteamInput005 GetMotionData zeroes 40 bytes");
+    }
+
+    // ---- 3. screenshots ----
+    private static void Screenshots()
+    {
+        var o = Obj("STEAMSCREENSHOTS_INTERFACE_VERSION003"); Drain();
+        var rgb = Marshal.AllocHGlobal(12); var px = new byte[] { 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120 }; Marshal.Copy(px, 0, rgb, 12);
+        Check(C(o, "WriteScreenshot", 0, 12, 2, 2) == 0 && C(o, "WriteScreenshot", (long)rgb, 0, 2, 2) == 0 && C(o, "WriteScreenshot", (long)rgb, 11, 2, 2) == 0 && C(o, "WriteScreenshot", (long)rgb, 12, 0, 2) == 0, "WriteScreenshot refuses null buffer / short buffer / empty size");
+        var h = C(o, "WriteScreenshot", (long)rgb, 12, 2, 2);
+        var ready = Wait(2301);
+        Check(h == 1 && ready != null && ready.Data.Length == 8 && BitConverter.ToInt32(ready.Data, 0) == 1 && BitConverter.ToInt32(ready.Data, 4) == 1, "WriteScreenshot returns handle 1, then ScreenshotReady_t {1, OK}");
+        var png = Path.Combine(N.DataDir, "Screenshots", "4242", "0000000001.png");
+        Check(File.Exists(png), "the png exists");
+        if (File.Exists(png))
+            using (var bmp = new System.Drawing.Bitmap(png))
+                Check(bmp.Width == 2 && bmp.Height == 2 && bmp.GetPixel(0, 0).R == 10 && bmp.GetPixel(0, 0).B == 30 && bmp.GetPixel(1, 1).R == 100, "the png decodes to 2x2 with the colours of the RGB data");
+        Check(C(o, "AddScreenshotToLibrary", S("C:\\no\\such\\file.png"), 0, 2, 2) == 0, "AddScreenshotToLibrary of a missing file");
+        var h2 = C(o, "AddScreenshotToLibrary", S(png), 0, 2, 2); var r2 = Wait(2301);
+        Check(h2 == 2 && r2 != null && BitConverter.ToInt32(r2.Data, 0) == 2 && BitConverter.ToInt32(r2.Data, 4) == 1, "AddScreenshotToLibrary imports the file (handle 2, OK)");
+        Check(C(o, "TagUser", 1, 0) == 0 && C(o, "TagUser", 1, 76561197960265730) == 1 && C(o, "TagUser", 99, 5) == 0 && C(o, "SetLocation", 99, S("x")) == 0 && C(o, "SetLocation", 1, S("Moon")) == 1 && C(o, "TagPublishedFile", 1, 7) == 1, "TagUser / SetLocation / TagPublishedFile");
+        C(o, "HookScreenshots", 1); var hooked = C(o, "IsScreenshotsHooked"); C(o, "HookScreenshots", 0);
+        Check(hooked == 1 && C(o, "IsScreenshotsHooked") == 0, "HookScreenshots / IsScreenshotsHooked");
+        Drain(); C(o, "TriggerScreenshot"); var trig = Wait(2302);
+        Check(trig != null && trig.Data.Length == 1, "TriggerScreenshot posts ScreenshotRequested_t (1 byte)");
+        var idx = JsonWhen(Path.Combine(N.DataDir, "Screenshots", "4242", "screenshots.json"), j => j is System.Collections.IEnumerable e && e.Cast<object>().Count() == 2 && e.Cast<object>().Any(x => J.S(x, "Location") == "Moon" && J.L(x, "TaggedUsers").Count == 1));
+        Check(idx != null, "the index file is written by the background writer with both records and the edits");
+        Check(Obj("STEAMSCREENSHOTS_INTERFACE_VERSION001").Slots.Length == 6, "screenshots 001 has 6 slots");
+    }
+
+    // ---- 4. timeline ----
+    private static void Timeline()
+    {
+        var dir = Path.Combine(N.DataDir, "Timeline", "4242");
+        object? Json(Func<object?, bool> ok) { var end = Environment.TickCount + 4000; while (Environment.TickCount < end) { if (Directory.Exists(dir)) foreach (var f in Directory.GetFiles(dir, "*.json")) { try { var j = J.Parse(File.ReadAllText(f)); if (j != null && ok(j)) return j; } catch (IOException) { } } Thread.Sleep(20); } return null; }
+        var o = Obj("STEAMTIMELINE_INTERFACE_V004"); Drain();
+        Cf2(o, "SetTimelineTooltip", S("tip"), 2.5f);
+        Check(Json(j => J.S(j, "Tooltip") == "tip" && Math.Abs(Convert.ToDouble(J.Get(j, "TooltipOffsetSeconds")) - 2.5) < 1e-6) != null, "SetTimelineTooltip stores text and the float offset (2.5)");
+        Cf(o, "ClearTimelineTooltip", 1.5f);
+        Check(Json(j => J.S(j, "Tooltip") == "" && Math.Abs(Convert.ToDouble(J.Get(j, "TooltipOffsetSeconds")) - 1.5) < 1e-6) != null, "ClearTimelineTooltip stores the float offset (1.5)");
+        var e1 = C(o, "AddInstantaneousTimelineEvent", S("T"), S("D"), S("I"), 5, Bits(1f), 2);
+        var e2 = C(o, "AddRangeTimelineEvent", S("T2"), S("D2"), S("I2"), 6, Bits(1f), Bits(4f), 1);
+        var e3 = C(o, "StartRangeTimelineEvent", S("T3"), S("D3"), S("I3"), 7, Bits(1f), 1);
+        C(o, "UpdateRangeTimelineEvent", e3, S("T3b"), 0, 0, 8, 1);
+        Cf2(o, "EndRangeTimelineEvent", e3, 0.5f);
+        C(o, "RemoveTimelineEvent", e1);
+        Check(e1 == 1 && e2 == 2 && e3 == 3, "event handles count 1, 2, 3");
+        var call = (ulong)C(o, "DoesEventRecordingExist", e2); var r1 = Result(call, 16, 6002);
+        Check(r1 != null && BitConverter.ToUInt64(r1, 0) == 2UL && r1[8] == 0, "DoesEventRecordingExist: call result 6002 { event 2, no recording }");
+        var cp = (ulong)C(o, "DoesGamePhaseRecordingExist", S("abc")); var r2 = Result(cp, 88, 6001);
+        Check(r2 != null && r2[0] == (byte)'a' && r2[2] == (byte)'c' && r2[3] == 0 && r2.Skip(64).All(b => b == 0), "DoesGamePhaseRecordingExist: call result 6001 (88 bytes, id then zeros)");
+        C(o, "StartGamePhase"); C(o, "SetGamePhaseID", S("abc")); C(o, "AddGamePhaseTag", S("tag"), S("ic"), S("grp"), 3); C(o, "SetGamePhaseAttribute", S("mode"), S("hard"), 2); C(o, "SetTimelineGameMode", 2); C(o, "EndGamePhase");
+        var js = Json(j => J.L(j, "Phases").Count == 1 && J.Get(J.L(j, "Phases")[0], "EndedAtUnixMs") != null);
+        Check(js != null, "phase, tag and attribute reach the file");
+        if (js != null)
+        {
+            var ev = J.L(js, "Events"); var ph = J.L(js, "Phases")[0];
+            Check(ev.Count == 2 && J.S(ev[1], "Title") == "T3b" && J.S(ev[1], "Description") == "D3" && J.Get(ev[1], "EndedAtUnixMs") != null && J.I(js, "GameMode") == 2, "events: removed one gone, update replaced the title only, range ended");
+            Check(J.S(ph, "PhaseId") == "abc" && J.L(ph, "Tags").Count == 1 && J.S(J.Get(J.Get(ph, "Attributes"), "mode"), "Value") == "hard", "the phase has its id, tag and attribute");
+        }
+        // older versions: the parameter order of AddTimelineEvent follows the row (V001: icon, title, description; V002/V003: title, description, icon)
+        var v2 = Obj("STEAMTIMELINE_INTERFACE_V002"); var v1 = Obj("STEAMTIMELINE_INTERFACE_V001");
+        var h2 = C(v2, "AddTimelineEvent", S("TitleB"), S("DescB"), S("IconB"), 1, Bits(0f), Bits(0f), 1);
+        C(v1, "AddTimelineEvent", S("IconA"), S("TitleA"), S("DescA"), 1, Bits(0f), Bits(0f), 1);
+        Cf2(v1, "SetTimelineStateDescription", S("old"), 1f);
+        var ok = Json(j => J.L(j, "Events").Count == 4 && J.S(j, "Tooltip") == "old");
+        Check(h2 == 4 && ok != null && J.S(J.L(ok, "Events")[2], "Title") == "TitleB" && J.S(J.L(ok, "Events")[2], "Icon") == "IconB" && J.S(J.L(ok, "Events")[3], "Title") == "TitleA" && J.S(J.L(ok, "Events")[3], "Icon") == "IconA", "AddTimelineEvent V001 / V002 take the title and icon from their own positions; SetTimelineStateDescription = the tooltip");
+    }
+
+    // ---- 5/6. music and music remote ----
+    private static void Music()
+    {
+        var o = Obj("STEAMMUSIC_INTERFACE_VERSION001"); Drain();
+        Check(C(o, "BIsEnabled") == 1 && C(o, "GetPlaybackStatus") == 3 && C(o, "BIsPlaying") == 0, "Music: enabled, Idle (3), not playing");
+        Cf(o, "SetVolume", 0.5f);
+        Check(CallRet(Fn(o, "GetVolume"), (long)o.Ptr) == 0.5f, "SetVolume(0.5) then GetVolume through the float return = 0.5");
+        var p = Wait(4002); Check(p != null && p.Data.Length == 4 && BitConverter.ToSingle(p.Data, 0) == 0.5f, "a volume change posts VolumeHasChanged_t {0.5}");
+        Cf(o, "SetVolume", 0.5f); Cf(o, "SetVolume", 2f);
+        Check(CallRet(Fn(o, "GetVolume"), (long)o.Ptr) == 1f, "SetVolume(2) clamps to 1");
+        Cf(o, "SetVolume", float.NaN);
+        Check(CallRet(Fn(o, "GetVolume"), (long)o.Ptr) == 1f, "SetVolume(NaN) = 1");
+        var n4002 = 0; while (Hub.TryDequeue(false, out var q)) if (q.Id == 4002) n4002++;
+        Check(n4002 == 1, "4002 only on a change (the clamp to 1 posted once): " + n4002);
+        C(o, "Play"); Thread.Sleep(400);
+        Check(C(o, "GetPlaybackStatus") == 3, "Play with an empty library keeps Idle");
+
+        var r = Obj("STEAMMUSICREMOTE_INTERFACE_VERSION001");
+        Check(C(r, "BIsCurrentMusicRemote") == 0 && C(r, "EnablePlayNext", 1) == 0 && C(r, "SetQueueEntry", 1, 1, 0) == 0 && C(r, "RegisterSteamMusicRemote", S("  ")) == 0, "MusicRemote: unregistered, every call false; blank name refused");
+        Check(C(r, "RegisterSteamMusicRemote", S("x")) == 1 && C(r, "BActivationSuccess", 1) == 1 && C(r, "BIsCurrentMusicRemote") == 1, "MusicRemote: register, activate");
+        Check(Cf(r, "UpdateVolume", 0.3f) == 1 && C(r, "PlaylistDidChange") == 1 && C(r, "SetQueueEntry", -1, 0, 0) == 0 && C(r, "SetQueueEntry", 1, 1, 0) == 1 && C(r, "SetCurrentQueueEntry", -1) == 0 && C(r, "SetDisplayName", S("n")) == 1, "MusicRemote: registered answers and argument checks");
+        Check(C(r, "DeregisterSteamMusicRemote") == 1 && C(r, "BIsCurrentMusicRemote") == 0 && C(r, "PlaylistDidChange") == 0, "MusicRemote: deregister clears");
+    }
+
+    // ---- 7/8. video and remote play ----
+    private static void VideoAndRemotePlay()
+    {
+        var b = Marshal.AllocHGlobal(32); void Fill() { for (var i = 0; i < 32; i++) Marshal.WriteByte(b, i, 0xCC); }
+        foreach (var spec in new[] { "STEAMVIDEO_INTERFACE_V001", "STEAMVIDEO_INTERFACE_V002", "STEAMVIDEO_INTERFACE_V007" })
+        {
+            var o = Obj(spec);
+            Fill(); Check(C(o, "IsBroadcasting", (long)b) == 0 && Marshal.ReadInt32(b) == 0 && Marshal.ReadByte(b, 4) == 0xCC, spec + " IsBroadcasting writes 0 viewers, returns false");
+            if (spec == "STEAMVIDEO_INTERFACE_V001") { Check(o.Slots.Length == 2, "video V001 has 2 slots"); continue; }
+            Fill(); Check(C(o, "GetOPFStringForApp", 1, (long)b + 8, (long)b) == 0 && Marshal.ReadInt32(b) == 0 && Marshal.ReadByte(b, 8) == 0 && Marshal.ReadByte(b, 9) == 0xCC, spec + " GetOPFStringForApp writes size 0 and an empty string");
+        }
+        foreach (var spec in new[] { "STEAMREMOTEPLAY_INTERFACE_VERSION001", "STEAMREMOTEPLAY_INTERFACE_VERSION004" })
+        {
+            var o = Obj(spec); var px = Marshal.AllocHGlobal(64);
+            Fill(); Check(C(o, "BGetSessionClientResolution", 1, (long)b, (long)b + 4) == 0 && Marshal.ReadInt64(b) == 0 && Marshal.ReadByte(b, 8) == 0xCC, spec + " BGetSessionClientResolution writes 0, 0");
+            if (spec.EndsWith("001")) continue;   // the cursor calls start with version 003
+            var a1 = C(o, "CreateMouseCursor", 2, 2, 0, 0, (long)px, 8); var a2 = C(o, "CreateMouseCursor", 2, 2, 1, 1, (long)px, 8);
+            Check(a1 > 0 && a2 == a1 + 1, spec + " CreateMouseCursor counts up from a non-zero id");
+            Check(C(o, "CreateMouseCursor", 2, 2, 0, 0, (long)px, 7) == 0 && C(o, "CreateMouseCursor", 2, 2, 2, 0, (long)px, 8) == 0 && C(o, "CreateMouseCursor", 2, 2, 0, 0, 0, 8) == 0 && C(o, "CreateMouseCursor", 5000, 2, 0, 0, (long)px, 20000) == 0, spec + " CreateMouseCursor validation (pitch, hot spot, null, size)");
+        }
+        var rp = Obj("STEAMREMOTEPLAY_INTERFACE_VERSION004");
+        Fill(); Marshal.WriteInt64(b, 0x1122334455667788); Check(C(rp, "GetSessionSteamID", (long)b, 1) == (long)b && Marshal.ReadInt64(b) == 0, "RemotePlay GetSessionSteamID: default zeroes the hidden CSteamID");
+    }
+
+    // ---- 9. HTML surface ----
+    private static void Html()
+    {
+        var o = Obj("STEAMHTMLSURFACE_INTERFACE_VERSION_005");
+        Check(C(o, "Init") == 1, "HTMLSurface Init answers true (starts nothing)");
+        C(o, "SetSize", 1, 100, 100); C(o, "SetCookie", S(""), S(""), S("v"), S("/"), 0, 0, 0); C(o, "KeyDown", 1, 65, 0, 0); C(o, "Find", 1, S("x"), 0, 0);
+        C(Obj("STEAMHTMLSURFACE_INTERFACE_VERSION_001"), "KeyDown", 1, 65, 0);
+        Drain();
+        var call = (ulong)C(o, "CreateBrowser", S("ua"), S("body{}"));
+        var end = Environment.TickCount + 6000; while (!Hub.IsCallCompleted(call, out _) && Environment.TickCount < end) Thread.Sleep(10);
+        var r = Result(call, 4, 4501);
+        Check(r != null, "CreateBrowser completes its call with HTML_BrowserReady_t (4501, handle " + (r == null ? "?" : BitConverter.ToUInt32(r, 0).ToString()) + ")");
+        Check(C(o, "Shutdown") == 1, "HTMLSurface Shutdown");
+        Drain();
+    }
+
+    // ---- 10/11. defaults and app list ----
+    private static void DefaultsAndAppList()
+    {
+        var pr = Obj("STEAMPARENTALSETTINGS_INTERFACE_VERSION001");
+        foreach (var m in new[] { "BIsParentalLockEnabled", "BIsParentalLockLocked", "BIsAppBlocked", "BIsAppInBlockList", "BIsFeatureBlocked", "BIsFeatureInBlockList" })
+            Check(C(pr, m, 1) == 0, "ParentalSettings." + m + " = false");
+        var tv = Obj("STEAMTV_INTERFACE_V001");
+        Check(C(tv, "IsBroadcasting", 0) == 0 && C(tv, "AddRegion", 0, 0, 0, 0) == 0, "TV: IsBroadcasting false, AddRegion 0");
+        var du = Obj("SteamAppDisableUpdate001");
+        Check(C(du, du.Slots.First(s => s != null).Row.Name, 5) == 0, "AppDisableUpdate answers the neutral default");
+
+        var o = Obj("STEAMAPPLIST_INTERFACE_VERSION001");
+        var buf = Marshal.AllocHGlobal(300); for (var i = 0; i < 300; i++) Marshal.WriteByte(buf, i, 0xCC);
+        Check((int)C(o, "GetAppName", 480, (long)buf, 64) == -1 && Marshal.ReadByte(buf) == 0, "AppList GetAppName = -1 with an empty buffer");
+        Check(C(o, "GetNumInstalledApps") == 1, "AppList GetNumInstalledApps = 1 (the reported app)");
+        for (var i = 0; i < 300; i++) Marshal.WriteByte(buf, i, 0xCC);
+        Check(C(o, "GetInstalledApps", (long)buf, 4) == 1 && Marshal.ReadInt32(buf) == 4242 && Marshal.ReadByte(buf, 4) == 0xCC && C(o, "GetInstalledApps", (long)buf, 0) == 0 && C(o, "GetInstalledApps", 0, 4) == 1, "AppList GetInstalledApps writes the reported id (max and null buffer respected)");
+        var dir = Path.GetDirectoryName(System.Diagnostics.Process.GetCurrentProcess().MainModule!.FileName)!;
+        Check((int)C(o, "GetAppInstallDir", 4242, (long)buf, 260) == System.Text.Encoding.UTF8.GetByteCount(dir) && Marshal.PtrToStringAnsi(buf) == dir, "AppList GetAppInstallDir of the reported app = the game folder");
+        Check((int)C(o, "GetAppInstallDir", 480, (long)buf, 260) == -1 && Marshal.ReadByte(buf) == 0 && C(o, "GetAppBuildId", 4242) == 0, "AppList: another app is unknown (-1), build id 0");
+    }
+
+    public static int Run()
+    {
+        _bad = 0;
+        var oldDir = N.DataDir; var oldApp = Srv.C.AppId; var oldRep = Srv.C.ReportedAppId;
+        var tmp = Path.Combine(Path.GetTempPath(), "skynet-smallifaces-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        N.DataDir = tmp; Srv.C.AppId = 4242; Srv.C.ReportedAppId = 4242;
+        try { Binding(); Controller(); Screenshots(); Timeline(); Music(); VideoAndRemotePlay(); Html(); DefaultsAndAppList(); }
+        catch (Exception ex) { _bad++; Console.WriteLine("smallifaces FAIL: exception " + ex); }
+        finally { N.DataDir = oldDir; Srv.C.AppId = oldApp; Srv.C.ReportedAppId = oldRep; }
+        Console.WriteLine("selftest smallifaces: controller, timeline, screenshots, music, music remote, video, remote play, HTML surface, app list, default-slot interfaces" + (_bad == 0 ? " ok" : " FAIL"));
+        return _bad;
+    }
+}

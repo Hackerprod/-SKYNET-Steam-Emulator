@@ -26,9 +26,10 @@ internal static class Program
             case "iat": return Iat(rest);
             case "netsockets": return NetSockets.Run();
             case "mms": return MatchmakingServers.Run();
+            case "smallifaces": Log.Open(Path.Combine(Path.GetTempPath(), "skynet-hook-selftest")); return SmallIfaces.Run() == 0 ? 0 : 1;
             case "bindmatrix": return rest.Length == 2 && rest[0] == "--write" ? Plumbing.Write(rest[1]) : 2;
         }
-        Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest|netsockets|mms|bindmatrix --write FILE|iat ...");
+        Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest|netsockets|mms|smallifaces|bindmatrix --write FILE|iat ...");
         return 2;
     }
 
@@ -146,12 +147,12 @@ internal static class Program
         foreach (var size in new[] { 2, 13 })
         {
             for (var i = 0; i < 32; i++) System.Runtime.InteropServices.Marshal.WriteByte(p, i, 0xFF);
-            var ret = SteamInput.Zeroed((long)p, size);
+            var ret = N.Zeroed((long)p, size);
             var ok = ret == (long)p;
             for (var i = 0; i < 32; i++) ok &= System.Runtime.InteropServices.Marshal.ReadByte(p, i) == (i < size ? 0 : 0xFF);
             if (!ok) { bad++; Console.WriteLine("selftest struct: zeroed " + size + " bytes wrong"); }
         }
-        if (SteamInput.Zeroed(0, 2) != 0) { bad++; Console.WriteLine("selftest struct: zeroed(null) must answer 0"); }
+        if (N.Zeroed(0, 2) != 0) { bad++; Console.WriteLine("selftest struct: zeroed(null) must answer 0"); }
         System.Runtime.InteropServices.Marshal.FreeHGlobal(p);
 
         var us = Factory.ByPtr(Factory.Get("STEAMUSERSTATS_INTERFACE_VERSION013", false));
@@ -228,6 +229,7 @@ internal static class Program
         bad += StructChecks();
         bad += NetSockets.Run();
         bad += MatchmakingServers.Run();
+        bad += SmallIfaces.Run();
         bad += BaselineBound();
         bad += Plumbing.BindMatrix();
         bad += Plumbing.FloatShapes();

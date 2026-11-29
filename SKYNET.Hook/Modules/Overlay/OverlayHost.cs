@@ -105,6 +105,10 @@ internal static class OverlayHost
         finally { complete?.Invoke(ok); }
     });
 
+    /// <summary>ISteamTimeline::OpenOverlayToGamePhase / OpenOverlayToTimelineEvent: a panel with a title, a message, summary values and a list of activities.</summary>
+    public static void ShowTimeline(string title, string message, List<OverlaySummaryItem> summary, List<OverlayActivityItem> activities) =>
+        Run(() => new OverlayRequest { Kind = OverlayKind.Timeline, Title = title, Message = message, Summary = summary, Activities = activities });
+
     // ---- server events lobby_invite / game_invite ----
 
     /// <summary>The event loop (not the replay batch): LobbyInvite_t (503) plus the "Lobby Invitation" / "Game Invitation" toast; Join posts 333 / 337 so the game decides how to join.</summary>

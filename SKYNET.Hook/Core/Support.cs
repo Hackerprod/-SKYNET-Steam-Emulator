@@ -50,6 +50,23 @@ internal static class N
 
     public static string ReadStr(long p) => p == 0 ? "" : SKYNET.Iface.Mem.ReadString((IntPtr)p);
 
+    [DllImport("kernel32.dll")] private static extern void GetCurrentThreadStackLimits(out UIntPtr low, out UIntPtr high);
+
+    /// <summary>True when the pointer lies inside this thread's stack: a small struct returned through a hidden pointer is a caller local, while a plain x64 caller keeps the first argument (a handle) in the same register and expects the struct in RAX.</summary>
+    public static bool OnCallerStack(long p)
+    {
+        GetCurrentThreadStackLimits(out var low, out var high);
+        return (ulong)p >= (ulong)low && (ulong)p < (ulong)high;
+    }
+
+    /// <summary>Zero size bytes at the hidden return pointer and hand it back (an RAX-returned struct has no pointer here: answer 0 = zeroed).</summary>
+    public static long Zeroed(long p, int size)
+    {
+        if (p < 0x10000) return 0;
+        for (var i = 0; i < size; i++) Marshal.WriteByte((IntPtr)p, i, 0);
+        return p;
+    }
+
     /// <summary>Folder the hook keeps its files in (log, hit table, per-account storage, persisted state); set once at startup.</summary>
     public static string DataDir { get; set; } = "";
 

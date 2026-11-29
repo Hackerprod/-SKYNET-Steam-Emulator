@@ -28,6 +28,15 @@ internal static class Overrides
         if (spec == "SteamMatchMaking009") return Lobbies.Find(row, gs);   // exact version: 001-008 have different CreateLobby/JoinLobby signatures
         if (Regex.IsMatch(spec, @"^STEAMAPPS_INTERFACE_VERSION\d+$")) return SteamApps.Find(row, gs);
         if (Regex.IsMatch(spec, @"^SteamInput\d+$")) return SteamInput.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^(SteamController\d+|STEAMCONTROLLER_INTERFACE_VERSION)$")) return SteamController.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^STEAMTIMELINE_INTERFACE_V\d+$")) return SteamTimeline.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^STEAMSCREENSHOTS_INTERFACE_VERSION\d+$")) return SteamScreenshots.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^STEAMHTMLSURFACE_INTERFACE_VERSION_\d+$")) return SteamHTMLSurface.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^STEAMMUSIC_INTERFACE_VERSION\d+$")) return SteamMusic.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^STEAMMUSICREMOTE_INTERFACE_VERSION\d+$")) return SteamMusicRemote.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^STEAMVIDEO_INTERFACE_V\d+$")) return SteamVideo.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^STEAMREMOTEPLAY_INTERFACE_VERSION\d+$")) return SteamRemotePlay.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^STEAMAPPLIST_INTERFACE_VERSION\d+$")) return SteamAppList.Find(row, gs);
         if (spec == "SteamGameCoordinator001") return GcBridge.Find(row, gs);
         return null;
     }

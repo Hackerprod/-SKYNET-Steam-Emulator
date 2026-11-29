@@ -57,7 +57,7 @@ internal static class Plumbing
     private delegate long CF2x(IntPtr fn, long a, long b, float f, long x, long y);     // (this, handle, float, x, y)
     private delegate float CRet(IntPtr fn, long a, long b);                             // float return
 
-    private static T Calli<T>(Type ret, params Type[] args) where T : class
+    internal static T Calli<T>(Type ret, params Type[] args) where T : class
     {
         var all = new[] { typeof(IntPtr) }.Concat(args).ToArray();
         var dm = new System.Reflection.Emit.DynamicMethod("calli", ret, all, typeof(Plumbing).Module, true);
