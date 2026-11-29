@@ -38,6 +38,9 @@ internal static class RemoteStorage
 
     public static long FileExists(long[] r) { var p = P(r[1]); return p != null && File.Exists(p) ? 1 : 0; }
 
+    // "Stop syncing with the cloud, keep the local file": nothing is synced here, so only the legacy result remains (true when the file exists).
+    public static long FileForget(long[] r) => FileExists(r);
+
     public static long GetFileSize(long[] r)
     {
         var p = P(r[1]);

@@ -102,6 +102,7 @@ internal static class Overrides
             switch (m)
             {
                 case "FileExists": return (o, r) => RemoteStorage.FileExists(r);
+                case "FileForget": return (o, r) => RemoteStorage.FileForget(r);
                 case "GetFileSize": return (o, r) => RemoteStorage.GetFileSize(r);
                 case "GetFileTimestamp": return (o, r) => RemoteStorage.GetFileTimestamp(r);
                 case "FileRead": return (o, r) => RemoteStorage.FileRead(r);
