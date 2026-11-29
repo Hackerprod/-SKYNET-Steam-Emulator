@@ -140,10 +140,21 @@ internal sealed class OverlayWindow : Form
         page.PerformLayout();
         UpdateScrollMode(page);
 
+        _noActivate = request.Kind == OverlayKind.ConfirmAction;   // invite toasts must not take the focus from the game
         Show();
         BringToFront();
-        Activate();
+        if (!_noActivate) Activate();
         _positionTimer.Start();
+    }
+
+    private bool _noActivate;
+    protected override bool ShowWithoutActivation => _noActivate;
+
+    /// <summary>Alt+F4 / close while the overlay has the focus hides it: closing the Form would end the overlay thread for good.</summary>
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; HideOverlay(); return; }
+        base.OnFormClosing(e);
     }
 
     public void HideOverlay()

@@ -157,6 +157,7 @@ internal static class OverlayHost
     /// <summary>Builds the request and shows it on the thread pool; never throws, never blocks the caller.</summary>
     private static void Run(Func<OverlayRequest> build) => ThreadPool.QueueUserWorkItem(_ =>
     {
+        if (Srv.Dedicated) return;   // no WinForms window in a dedicated server process
         try { var r = build(); if (EnsureInitialized()) { _svc!.Show(r); Log.W("overlay show " + r.Kind + " title=" + (r.Title ?? "")); } }
         catch (Exception ex) { Log.W("overlay show failed: " + ex); }
     });
