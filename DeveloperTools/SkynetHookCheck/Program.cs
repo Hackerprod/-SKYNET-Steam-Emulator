@@ -26,6 +26,7 @@ internal static class Program
             case "iat": return Iat(rest);
             case "netsockets": return NetSockets.Run();
             case "mms": return MatchmakingServers.Run();
+            case "netfamilies": return NetFamilies.Run();
             case "bindmatrix": return rest.Length == 2 && rest[0] == "--write" ? Plumbing.Write(rest[1]) : 2;
         }
         Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest|netsockets|mms|bindmatrix --write FILE|iat ...");
@@ -228,6 +229,7 @@ internal static class Program
         bad += StructChecks();
         bad += NetSockets.Run();
         bad += MatchmakingServers.Run();
+        bad += NetFamilies.Run();
         bad += BaselineBound();
         bad += Plumbing.BindMatrix();
         bad += Plumbing.FloatShapes();

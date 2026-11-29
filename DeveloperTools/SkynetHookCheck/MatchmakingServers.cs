@@ -79,7 +79,7 @@ internal static class MatchmakingServers
     private static void PumpUntil(int n)
     {
         var end = Environment.TickCount + 3000;
-        while (Log.Count < n && Environment.TickCount < end) { if (SteamMatchmakingServers.HasWork) SteamMatchmakingServers.Pump(); Thread.Sleep(5); }
+        while (Log.Count < n && Environment.TickCount < end) { if (GamePump.HasWork) GamePump.Run(); Thread.Sleep(5); }
     }
 
     public static int Run()
@@ -96,7 +96,7 @@ internal static class MatchmakingServers
         var resp = Response(false);
         var h = Call(mms, 0, 480, (long)ppch, 2, (long)resp);
         Check(h != 0, "RequestInternetServerList returns a handle");
-        WaitFor(() => SteamMatchmakingServers.HasWork);
+        WaitFor(() => GamePump.HasWork);
         Check(Log.Count == 0, "nothing is called on the worker thread");
         PumpUntil(3);
         Check(Log.SequenceEqual(new[] { "responded:0@" + h, "responded:1@" + h, "complete:0" }), "two spacewar servers (secure=1 ignored, other game filtered), sorted by name, then RefreshComplete(responded): " + string.Join(",", Log));
@@ -117,7 +117,7 @@ internal static class MatchmakingServers
 
         // release before the responses run: nothing is called
         var h3 = Call(mms, 1, 480, (long)resp);
-        WaitFor(() => SteamMatchmakingServers.HasWork); Call(mms, 6, h3); Thread.Sleep(100); SteamMatchmakingServers.Pump();
+        WaitFor(() => GamePump.HasWork); Call(mms, 6, h3); Thread.Sleep(100); GamePump.Run();
         Check(Log.Count == 0, "a released request gets no callbacks");
 
         // empty Internet list

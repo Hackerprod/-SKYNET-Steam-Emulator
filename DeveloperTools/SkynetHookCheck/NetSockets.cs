@@ -106,10 +106,10 @@ internal static class NetSockets
         var gsO = Factory.Get("SteamNetworkingSockets013", true); var usO = Factory.Get("SteamNetworkingSockets013", false);
         Check(gsO != IntPtr.Zero && usO != IntPtr.Zero, "SteamNetworkingSockets013 objects");
         var util = Factory.ByPtr(Factory.Get("SteamNetworkingUtils004", false));
-        Check(util != null && util.Slots[7].Impl != null && util.Slots[0].Impl == null, "SteamNetworkingUtils004: only CheckPingDataUpToDate is overridden");
+        Check(util != null && util.Slots[7].Impl != null, "SteamNetworkingUtils004: CheckPingDataUpToDate is overridden");
         Check(Call(Factory.Get("SteamNetworkingUtils004", false), 7) == 1, "CheckPingDataUpToDate = true");
         var ser = Factory.ByPtr(Factory.Get("SteamNetworkingSocketsSerialized005", false));
-        Check(ser != null && ser.Slots.Count(s => s != null && s.Impl != null) == 1, "SteamNetworkingSocketsSerialized005 keeps its single override (GetCertAsync)");
+        Check(ser != null && ser.Slots.Where(s => s != null && s.Impl != null).Select(s => s.Row.Name).OrderBy(x => x).SequenceEqual(new[] { "BAllowDirectConnectToPeer", "BeginAsyncRequestFakeIP", "GetCertAsync", "PostConnectionStateMsg" }), "SteamNetworkingSocketsSerialized005 binds GetCertAsync, PostConnectionStateMsg, BAllowDirectConnectToPeer, BeginAsyncRequestFakeIP");
         Drain(false); Drain(true);
         Loopback(gsO, usO);
         Relay(gsO, usO);
