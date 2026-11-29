@@ -129,6 +129,7 @@ internal static class Overrides
         if (spec == "SteamNetworking005") return SteamNetworking.Find(m);   // ISteamNetworking P2P (the UNET transport of Farm Together)
         if (spec == "SteamMatchMaking009") return Lobbies.Find(m);   // exact version: 001-008 have different CreateLobby/JoinLobby signatures
         if (Regex.IsMatch(spec, @"^STEAMAPPS_INTERFACE_VERSION\d+$")) return SteamApps.Find(m);
+        if (Regex.IsMatch(spec, @"^SteamInput\d+$")) return SteamInput.Find(m);
         if (spec == "SteamGameCoordinator001")
         {
             switch (m)
