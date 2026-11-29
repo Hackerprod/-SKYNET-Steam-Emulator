@@ -38,7 +38,7 @@ public sealed class HookEntryPoint : IEntryPoint
             // and only then the game runs (a later LoadLibrary of the same file, by path or by name, reuses the patched module). No export and no
             // system function is patched or hooked: the original steam_api64.dll runs unmodified except for its import slots.
             try { ShimImports.Install(); ShimImports.Arm(exeDir, cfg.AppId); }
-            catch (Exception ex) { Log.W("ERROR SHIM-FATAL install/arm failed, the game runs WITHOUT the shim (no steamclient): " + ex); }
+            catch (Exception ex) { Log.W("ERROR SHIM-FATAL install/arm failed, the launch is aborted: " + ex); Process.GetCurrentProcess().Kill(); return; }
             SignalReady();
             Main(outDir);
         }

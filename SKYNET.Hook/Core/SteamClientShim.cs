@@ -47,6 +47,7 @@ internal static unsafe class SteamClientShim
     public static void Build()
     {
         Sentinel = VirtualAlloc(IntPtr.Zero, (UIntPtr)0x1000, 0x3000, 0x04);
+        if (Sentinel == IntPtr.Zero) throw new InvalidOperationException("sentinel module allocation failed");
         Marshal.WriteInt16(Sentinel, 0, 0x5A4D);
         if (Sentinel == IntPtr.Zero || ((long)Sentinel & 0xFFFF) != 0) { Interlocked.Increment(ref ShimStats.Warn); Log.W("SHIM-WARN sentinel module handle 0x" + ((long)Sentinel).ToString("X") + " is not a 64 KiB aligned allocation"); }
         Exp("CreateInterface", new CreateIfaceD(CreateInterface));
