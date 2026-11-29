@@ -6,7 +6,9 @@ namespace SKYNET.Hook.Check;
 /// SkynetHookCheck.exe
 ///   slots --baseline FILE --hits hits.tsv [--hits more.tsv ...]   every baseline slot must be hit again (in the union of the hits files:
 ///                                           a client run and a dedicated run), and still overridden when the baseline says OVERRIDE
-///   selftest                                builds every spec'd interface object offline from the embedded specs
+///   selftest                                builds every spec'd interface object offline from the embedded specs; walks the import table of the
+///                                           two real steam_api64.dll files when they are on this PC (expected: 14 patched imports each)
+///   iat FILE                                prints the imports of a PE file (expanded by its section table, no LoadLibrary) the shim would patch
 /// </summary>
 internal static class Program
 {
@@ -20,8 +22,9 @@ internal static class Program
         {
             case "slots": return Slots(rest);
             case "selftest": return SelfTest();
+            case "iat": return Iat(rest);
         }
-        Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest ...");
+        Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest|iat ...");
         return 2;
     }
 
@@ -59,6 +62,64 @@ internal static class Program
         return ok ? 0 : 1;
     }
 
+    /// <summary>Expands a PE file into a heap image laid out at the section RVAs (what the loader would map), so the walker reads a file without loading it.</summary>
+    private static unsafe IntPtr Expand(string path)
+    {
+        var f = File.ReadAllBytes(path);
+        fixed (byte* fp = f)
+        {
+            var pe = fp + *(int*)(fp + 0x3C);
+            var nsec = *(ushort*)(pe + 6); var optSize = *(ushort*)(pe + 20);
+            var opt = pe + 24;
+            var sizeOfImage = *(uint*)(opt + 56); var sizeOfHeaders = *(uint*)(opt + 60);
+            var img = System.Runtime.InteropServices.Marshal.AllocHGlobal((int)sizeOfImage);
+            for (var z = 0; z < (int)sizeOfImage; z++) ((byte*)img)[z] = 0;
+            Buffer.MemoryCopy(fp, (void*)img, sizeOfImage, Math.Min(sizeOfHeaders, (uint)f.Length));
+            var sec = opt + optSize;
+            for (var i = 0; i < nsec; i++)
+            {
+                var s = sec + i * 40;
+                uint vsz = *(uint*)(s + 8), va = *(uint*)(s + 12), rsz = *(uint*)(s + 16), raw = *(uint*)(s + 20);
+                var n = Math.Min(rsz, vsz == 0 ? rsz : vsz);
+                if (raw + n > f.Length) n = (uint)Math.Max(0, f.Length - (long)raw);
+                if (va + n <= sizeOfImage) Buffer.MemoryCopy(fp + raw, (byte*)img + va, n, n);
+            }
+            return img;
+        }
+    }
+
+    private static int Iat(string[] a)
+    {
+        if (a.Length < 1) { Console.Error.WriteLine("iat <file.dll>"); return 2; }
+        var img = Expand(a[0]);
+        var warn = new List<string>();
+        var list = ShimImports.Parse(img, out var err, warn);
+        if (list == null) { Console.WriteLine("iat: " + err); return 1; }
+        foreach (var l in ShimImports.Describe(list, warn)) Console.WriteLine(l);
+        Console.WriteLine("iat: " + list.Count + " imports, " + ShimImports.PatchedCount(list) + " patched, " + warn.Count + " warnings");
+        return 0;
+    }
+
+    private static readonly string[] CommonPatched = { "LoadLibraryExW", "LoadLibraryExA", "GetModuleHandleA", "GetModuleHandleW", "GetModuleHandleExW", "GetProcAddress", "FreeLibrary", "GetModuleFileNameW", "GetFileAttributesW", "RegOpenKeyExW", "RegQueryValueExW", "RegCloseKey", "ShellExecuteW" };
+
+    /// <summary>Walks one real steam_api64.dll: exactly the expected 14 patched imports, the three unpatched ones present, no warnings. Missing file = skipped.</summary>
+    private static int CheckDll(string label, string path, string[] extra)
+    {
+        if (!File.Exists(path)) { Console.WriteLine("selftest iat " + label + ": skipped (" + path + " not on this PC)"); return 0; }
+        var bad = 0;
+        var warn = new List<string>();
+        var list = ShimImports.Parse(Expand(path), out var err, warn);
+        if (list == null) { Console.WriteLine("selftest iat " + label + ": " + err); return 1; }
+        var got = list.Where(e => e.Fn != ShimFn.None).Select(e => e.Name).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        var want = CommonPatched.Concat(extra).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        if (!got.SequenceEqual(want)) { bad++; Console.WriteLine("selftest iat " + label + ": patched set differs: got [" + string.Join(",", got) + "] want [" + string.Join(",", want) + "]"); }
+        foreach (var n in new[] { "OpenProcess", "GetExitCodeProcess", "CloseHandle" })
+            if (!list.Any(e => e.Name == n && e.Fn == ShimFn.None)) { bad++; Console.WriteLine("selftest iat " + label + ": " + n + " import missing"); }
+        if (warn.Count != 0) { bad++; foreach (var w in warn) Console.WriteLine("selftest iat " + label + ": " + w); }
+        Console.WriteLine("selftest iat " + label + ": " + got.Count + " patched imports, " + warn.Count + " warnings" + (bad == 0 ? " ok" : " FAIL"));
+        return bad;
+    }
+
     private static int SelfTest()
     {
         Log.Open(Path.Combine(Path.GetTempPath(), "skynet-hook-selftest"));
@@ -72,6 +133,8 @@ internal static class Program
             for (var i = 0; i < o.Slots.Length; i++)
                 if (System.Runtime.InteropServices.Marshal.ReadIntPtr(o.Vtable, i * 8) == IntPtr.Zero) { bad++; Console.WriteLine(name + " slot " + i + " null"); }
         }
+        bad += CheckDll("dota2", @"D:\SteamLibrary\steamapps\common\dota 2 beta\game\bin\win64\steam_api64.dll", new[] { "GetFileAttributesExW" });
+        bad += CheckDll("farm", @"D:\SteamLibrary\steamapps\common\FarmTogether\steam_api64.dll", new[] { "GetModuleFileNameA" });
         Console.WriteLine("selftest: " + n + " interface objects, " + slots + " slots built, " + bad + " problems");
         return bad == 0 ? 0 : 1;
     }
