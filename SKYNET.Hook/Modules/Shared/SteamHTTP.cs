@@ -42,7 +42,7 @@ internal static class Http
         return "{}";
     }
 
-    public static long Call(string m, long[] r)
+    public static long Call(string m, long[] r, bool gs = false)
     {
         switch (m)
         {
@@ -62,7 +62,7 @@ internal static class Http
                 q.PostBody = b; q.PostType = N.ReadStr(r[2]);
                 return 1;
             }
-            case "SendHTTPRequest": case "SendHTTPRequestAndStreamResponse": return Send((uint)r[1], (IntPtr)r[2]);
+            case "SendHTTPRequest": case "SendHTTPRequestAndStreamResponse": return Send((uint)r[1], (IntPtr)r[2], gs);
             case "GetHTTPResponseBodySize":
             {
                 if (!Reqs.TryGetValue((uint)r[1], out var q) || r[2] == 0) return 0;
@@ -103,11 +103,11 @@ internal static class Http
         return null;
     }
 
-    private static long Send(uint h, IntPtr pCall)
+    private static long Send(uint h, IntPtr pCall, bool gs)
     {
         if (!Reqs.TryGetValue(h, out var q)) return 0;
         q.Body = System.Text.Encoding.UTF8.GetBytes(BodyFor(q.Url));
-        var call = Hub.NewCall();
+        var call = Hub.NewCall(gs);
         if (pCall != IntPtr.Zero) Marshal.WriteInt64(pCall, (long)call);
         var d = new byte[32];                                   // HTTPRequestCompleted_t (pack 8): hRequest@0, ctx@8, success@16, status@20, bodySize@24
         BitConverter.GetBytes(h).CopyTo(d, 0); BitConverter.GetBytes(q.Ctx).CopyTo(d, 8); d[16] = 1;

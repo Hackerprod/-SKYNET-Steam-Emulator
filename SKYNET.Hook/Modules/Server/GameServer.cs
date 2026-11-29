@@ -162,7 +162,7 @@ internal static class Gs
     {
         Log.W("GS LogOn anonymous=" + anonymous);
         lock (L) { _token = token; _anonymous = anonymous; _logged = true; }
-        Hooks.StartSessionPublic();
+        Session.Start();
         Enqueue("logon", () =>
         {
             if (!Srv.EnsureSession(6000)) { Log.W("GS logon: no session"); return; }
@@ -236,7 +236,7 @@ internal static class Gs
     public static void Init(uint ip, ushort gamePort, ushort queryPort, string version)
     {
         lock (L) { _ip = ip; _port = gamePort; _query = queryPort; _version = version; }
-        Hooks.StartSessionPublic();
+        Session.Start();
         Enqueue("register", () =>
         {
             if (!Srv.EnsureSession(6000)) return;
@@ -330,9 +330,9 @@ internal static class NetSerialized
     // SteamNetworkingSocketsCert_t: eResult@0, cbCert@4, cert[512]@8, caKeyID@0x208, cbSig@0x210, sig[128]@0x214, cbPriv@0x294, priv[128]@0x298; 0x318 bytes. id = 1200+96
     private const int CertId = 1296, AuthStatusId = 1222, RelayStatusId = 1281, Current = 100;
 
-    public static long GetCertAsync()
+    public static long GetCertAsync(bool gs)
     {
-        var call = Hub.NewCall();
+        var call = Hub.NewCall(gs);   // a game-server object's call completes on the game-server queue
         // patch the native SDR CA on this (game) thread, like EnsureSecureCertMemoryPatched
         var patched = false;
         try { patched = SdrCertPatcher.TryPatchNow(); } catch (Exception ex) { Log.W("SdrCertPatcher: " + ex.Message); }

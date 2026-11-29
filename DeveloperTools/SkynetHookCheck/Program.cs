@@ -135,6 +135,10 @@ internal static class Program
         }
         bad += CheckDll("dota2", @"D:\SteamLibrary\steamapps\common\dota 2 beta\game\bin\win64\steam_api64.dll", new[] { "GetFileAttributesExW" });
         bad += CheckDll("farm", @"D:\SteamLibrary\steamapps\common\FarmTogether\steam_api64.dll", new[] { "GetModuleFileNameA" });
+        var pr = ShimImports.SelfTestAttach(out var what);
+        foreach (var x in pr) Console.WriteLine("selftest attach: " + x);
+        Console.WriteLine("selftest attach: " + what + (pr.Count == 0 ? " ok" : " FAIL"));
+        bad += pr.Count;
         Console.WriteLine("selftest: " + n + " interface objects, " + slots + " slots built, " + bad + " problems");
         return bad == 0 ? 0 : 1;
     }

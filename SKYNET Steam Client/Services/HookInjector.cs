@@ -4,10 +4,10 @@ using SKYNET.Client.Models;
 namespace SKYNET.Client.Services;
 
 /// <summary>
-/// Starts the game exe with SKYNET.Hook.dll injected (the game's own steam_api64.dll loads and is patched in memory).
+/// Starts the game exe with SKYNET.Hook.dll injected (the hook arms the game's own steam_api64.dll copies: only their import slots change, in memory).
 /// Injection arguments: the log folder, the process role and the log-file suffix (see HookEntryPoint).
 /// A hidden start creates the game suspended with SW_HIDE, injects, waits for the hook's ready event (named
-/// Local\SKYNET_HOOK_READY_&lt;pid&gt;, signalled once steam_api64.dll is patched) and only then resumes the game;
+/// Local\SKYNET_HOOK_READY_&lt;pid&gt;, signalled once the steam_api64.dll copies are armed) and only then resumes the game;
 /// the hook also keeps the game's console window hidden (see HiddenStart).
 /// </summary>
 internal static class HookInjector
@@ -26,9 +26,10 @@ internal static class HookInjector
         var exePath = LongPath.Normalize(game.ExecutablePath);
         win64 = LongPath.Normalize(win64);
         var outDir = LongPath.NormalizeFolder(IniWriter.SkynetDir(game));
-        var reportedAppId = game.CompatibilityAppId != 0 ? game.CompatibilityAppId : game.AppId;
-        Environment.SetEnvironmentVariable("SteamAppId", reportedAppId.ToString());
-        Environment.SetEnvironmentVariable("SteamGameId", reportedAppId.ToString());
+        // The original steam_api64.dll's SteamAPI_RestartAppIfNecessary(id) compares this variable with the id the GAME passes (its own id): anything else makes it
+        // run steam://run/<id> and return true, and the game quits. What the game is TOLD its id is (ReportedAppId, ISteamUtils::GetAppID) is the hook's business.
+        Environment.SetEnvironmentVariable("SteamAppId", game.AppId.ToString());
+        Environment.SetEnvironmentVariable("SteamGameId", game.AppId.ToString());
 
         int pid;
         if (!options.Hidden)

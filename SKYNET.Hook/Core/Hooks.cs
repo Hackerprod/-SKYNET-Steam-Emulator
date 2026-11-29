@@ -36,7 +36,6 @@ internal static class Hooks
     public static readonly List<string> Report = new List<string>();
     private static long _ctr = 1;
     private static readonly object CtxLock = new object();
-    private static bool _sessionStarted;
 
     public static int Install(IntPtr mod)
     {
@@ -107,30 +106,8 @@ internal static class Hooks
         Log.W(via + " called -> forcing success (original body not run)");
         try { if (outErr != IntPtr.Zero) Marshal.WriteByte(outErr, 0, 0); } catch { }
         Bump();
-        StartSession();
+        Session.Start();
         return 0;
-    }
-
-    public static void StartSessionPublic() => StartSession();
-
-    private static void StartSession()
-    {
-        lock (CtxLock) { if (_sessionStarted) return; _sessionStarted = true; }
-        // One bounded attempt on the init call, then keep trying in the background.
-        var ok = false;
-        try { ok = Srv.EnsureSession(5000); } catch (Exception ex) { Log.W("session: " + ex.Message); }
-        if (!ok) ThreadPool.QueueUserWorkItem(_ =>
-        {
-            while (!Srv.HasSession) { Thread.Sleep(3000); try { Srv.EnsureSession(5000); } catch { } }
-            Social.Refresh(true);
-            EventLoop.Start();
-        });
-        if (ok)
-        {
-            // friends loaded right away so the first GetFriendCount of the game already sees them
-            try { Social.Refresh(true); } catch (Exception ex) { Log.W("friends: " + ex.Message); }
-            EventLoop.Start();
-        }
     }
 
     private static IntPtr Find(string via, IntPtr verPtr, bool gs)
@@ -165,68 +142,5 @@ internal static class Hooks
             return slot;
         }
         catch (Exception ex) { Log.W("ContextInit failed: " + ex.Message); return IntPtr.Zero; }
-    }
-}
-
-/// <summary>Server event pump (api/events long poll): friend events refresh the model and post PersonaStateChange_t; gc_message events feed the GC queue.</summary>
-internal static class EventLoop
-{
-    private static int _started;
-
-    public static void Start()
-    {
-        if (Interlocked.Exchange(ref _started, 1) == 1) return;
-        new Thread(Loop) { IsBackground = true, Name = "skynet-events" }.Start();
-    }
-
-    private static void Loop()
-    {
-        var cursor = "";
-        var epoch = -1;
-        while (true)
-        {
-            try
-            {
-                if (!Srv.HasSession && !Srv.EnsureSession(3000)) { Thread.Sleep(1000); continue; }
-                // any relogin (here or in a worker that got a 401) changes the epoch: new session, new cursor (its first batch is a replay)
-                var e0 = Srv.SessionEpoch;
-                if (e0 != epoch) { epoch = e0; cursor = ""; }
-                var initial = cursor.Length == 0;
-                var env = Srv.Events(cursor, 1000);
-                if (env == null) { Thread.Sleep(500); continue; }
-                var c = J.S(env, "Cursor");
-                if (c.Length > 0) cursor = c;
-                var evs = J.L(env, "Events");
-                if (initial && c.Length > 0) Social.Refresh(true);   // replay batch: social events are skipped, one snapshot is the truth
-                var social = false;
-                foreach (var e in evs)
-                {
-                    var t = J.S(e, "Type");
-                    switch (t)
-                    {
-                        case "persona_state_changed": case "friend_added": case "friend_request_received": case "friend_request_sent":
-                        case "friend_presence_changed": case "friend_removed":
-                            if (!initial) social = true;
-                            break;
-                        case "lobby_created": case "lobby_updated": case "lobby_member_updated": case "lobby_joined": case "lobby_left": case "lobby_removed":
-                            if (!initial) Lobbies.OnEvent(t, e);
-                            break;
-                        case "lobby_invite": case "game_invite":
-                            if (!initial) OverlayHost.OnInvite(t, e);
-                            break;
-                        case "p2p_packet":
-                            if (!initial) SteamNetworking.OnEvent(e);
-                            break;
-                        case "gc_message":
-                            if (initial || J.S(e, "PayloadBase64").Length == 0) break;
-                            var tj = J.Get(e, "TargetJobId");
-                            GcBridge.PushServerMessage((uint)J.U64(e, "MessageType"), Convert.FromBase64String(J.S(e, "PayloadBase64")), tj == null ? ulong.MaxValue : J.U64(e, "TargetJobId"), J.B(e, "Protobuf"));
-                            break;
-                    }
-                }
-                if (social) Social.Refresh(true);
-            }
-            catch (Exception ex) { Log.W("event loop: " + ex.Message); Thread.Sleep(500); }
-        }
     }
 }
