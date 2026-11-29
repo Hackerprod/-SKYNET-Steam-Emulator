@@ -27,6 +27,7 @@ internal static class Program
             case "netsockets": return NetSockets.Run();
             case "mms": return MatchmakingServers.Run();
             case "smallifaces": Log.Open(Path.Combine(Path.GetTempPath(), "skynet-hook-selftest")); return SmallIfaces.Run() == 0 ? 0 : 1;
+            case "netfamilies": return NetFamilies.Run();
             case "bindmatrix": return rest.Length == 2 && rest[0] == "--write" ? Plumbing.Write(rest[1]) : 2;
         }
         Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest|netsockets|mms|smallifaces|bindmatrix --write FILE|iat ...");
@@ -231,6 +232,7 @@ internal static class Program
         bad += MatchmakingServers.Run();
         bad += SmallIfaces.Run();
         bad += ContentChecks.Run();
+        bad += NetFamilies.Run();
         bad += BaselineBound();
         bad += Plumbing.BindMatrix();
         bad += Plumbing.FloatShapes();

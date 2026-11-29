@@ -19,13 +19,17 @@ internal static class Overrides
         if (Regex.IsMatch(spec, @"^STEAMREMOTESTORAGE_INTERFACE_VERSION\d+$")) return RemoteStorage.Find(row, gs);
         if (Regex.IsMatch(spec, @"^STEAMINVENTORY_INTERFACE_V\d+$")) return SteamInventory.Find(row, gs);
         if (Regex.IsMatch(spec, @"^SteamNetworkingSocketsSerialized\d+$")) return NetSerialized.Find(row, gs);
-        if (spec == "SteamNetworkingSockets013") return SteamNetworkingSockets.Find(row, gs);   // exact versions
-        if (spec == "SteamNetworkingUtils004") return SteamNetworkingUtils.Find(row, gs);
-        if (spec == "SteamMatchMakingServers003") return SteamMatchmakingServers.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^SteamNetworkingSockets\d+$")) return SteamNetworkingSockets.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^SteamNetworkingUtils\d+$")) return SteamNetworkingUtils.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^SteamNetworkingMessages\d+$")) return SteamNetworkingMessages.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^SteamMatchMakingServers\d+$")) return SteamMatchmakingServers.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^SteamMatchGameSearch\d+$")) return SteamGameSearch.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^SteamParties\d+$")) return SteamParties.Find(row, gs);
+        // SteamMasterServerUpdater: every call of the legacy implementation returns false/0, which is what the default slots do: no override
         if (Regex.IsMatch(spec, @"^SteamUtils\d+$")) return SteamUtils.Find(row, gs);
         if (Regex.IsMatch(spec, @"^STEAMUSERSTATS_INTERFACE_VERSION(00[3-9]|01\d)$")) return SteamUserStats.Find(row, gs);   // 001/002 have another layout
-        if (spec == "SteamNetworking005") return SteamNetworking.Find(row, gs);   // ISteamNetworking P2P
-        if (spec == "SteamMatchMaking009") return Lobbies.Find(row, gs);   // exact version: 001-008 have different CreateLobby/JoinLobby signatures
+        if (Regex.IsMatch(spec, @"^SteamNetworking\d+$")) return SteamNetworking.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^SteamMatchMaking\d+$")) return Lobbies.Find(row, gs);
         if (Regex.IsMatch(spec, @"^STEAMAPPS_INTERFACE_VERSION\d+$")) return SteamApps.Find(row, gs);
         if (Regex.IsMatch(spec, @"^SteamInput\d+$")) return SteamInput.Find(row, gs);
         if (Regex.IsMatch(spec, @"^(SteamController\d+|STEAMCONTROLLER_INTERFACE_VERSION)$")) return SteamController.Find(row, gs);

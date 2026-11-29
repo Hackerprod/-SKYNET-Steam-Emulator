@@ -150,7 +150,7 @@ internal static unsafe class SteamClientShim
     {
         Interlocked.Increment(ref ShimStats.BGetPoll);
         var gs = pipe == GsHandle;
-        if (SteamMatchmakingServers.HasWork) SteamMatchmakingServers.Pump();   // server-browser responses run on the game thread
+        if (GamePump.HasWork) GamePump.Run();   // server-browser responses and the registered global function pointers run on the game thread
         while (true)
         {
             if (!Hub.TryDequeue(gs, out var p)) { if (ProbeDue) ProbeRegistered(); return 0; }

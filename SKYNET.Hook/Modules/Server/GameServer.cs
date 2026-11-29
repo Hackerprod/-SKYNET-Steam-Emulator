@@ -378,14 +378,23 @@ internal static class Auth
 
 
 /// <summary>
-/// ISteamNetworkingSocketsSerialized (default INSECURE LAN mode):
-/// GetCertAsync succeeds with an empty certificate, and the network status callbacks report "Current".
+/// ISteamNetworkingSocketsSerialized (002..005), the interface the networking library uses to get its SDR certificate and report its status:
+/// GetCertAsync completes with the certificate the server signs (call result 1296; the SDR CA of the library is patched in memory first), and the network
+/// status callbacks (1222 authentication, 1281 relay) report "Current". PostConnectionStateMsg re-posts them for the caller's side, BAllowDirectConnectToPeer
+/// answers true, BeginAsyncRequestFakeIP 1. Rendezvous and relay ticket calls, the STUN server query and GetNetworkConfigJSON stay default slots (the library
+/// takes its network configuration from the SDR config the HTTP interface serves).
 /// </summary>
 internal static class NetSerialized
 {
     public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
     {
-        if (row.Name == "GetCertAsync") return (o, r) => GetCertAsync(o.Gs);
+        switch (row.Name)
+        {
+            case "GetCertAsync": return (o, r) => GetCertAsync(o.Gs);
+            case "PostConnectionStateMsg": return (o, r) => { PostStatus(o.Gs); return 0; };
+            case "BAllowDirectConnectToPeer": return (o, r) => 1;
+            case "BeginAsyncRequestFakeIP": return (o, r) => 1;   // a 32-bit int return
+        }
         return null;
     }
 
@@ -437,17 +446,34 @@ internal static class NetSerialized
         Hub.CompleteCall(call, CertId, cert);
         Hub.Post(CertId, cert, false);
         Hub.Post(CertId, cert, true);
-        PostStatus();
+        PostStatus(false); PostStatus(true, false);   // the function pointers hear it once
         Log.W("GetCertAsync call " + call + " completed result=" + BitConverter.ToInt32(cert, 0));
     }
 
-    public static void PostStatus()
+    /// <summary>SteamNetAuthenticationStatus_t (260 bytes): availability @0, debug text @4.</summary>
+    internal static byte[] AuthStatus()
     {
         var a = new byte[260]; BitConverter.GetBytes(Current).CopyTo(a, 0);
         var m = System.Text.Encoding.UTF8.GetBytes("Secure SDR"); Array.Copy(m, 0, a, 4, m.Length);
+        return a;
+    }
+
+    /// <summary>SteamRelayNetworkStatus_t (272 bytes): availability @0, ping measurement @4, network config @8, any relay @12, debug text @16.</summary>
+    internal static byte[] RelayStatus()
+    {
         var r = new byte[272]; BitConverter.GetBytes(Current).CopyTo(r, 0); BitConverter.GetBytes(Current).CopyTo(r, 8); BitConverter.GetBytes(Current).CopyTo(r, 12);
-        Array.Copy(m, 0, r, 16, m.Length);
-        foreach (var gs in new[] { false, true }) { Hub.Post(AuthStatusId, a, gs); Hub.Post(RelayStatusId, r, gs); }
+        var m = System.Text.Encoding.UTF8.GetBytes("Secure SDR"); Array.Copy(m, 0, r, 16, m.Length);
+        return r;
+    }
+
+    /// <summary>Posts both status callbacks on the queue of one side (the caller's), and calls the global status function pointers the game registered, on the game thread.</summary>
+    public static void PostStatus(bool gs, bool pointers = true)
+    {
+        var a = AuthStatus(); var r = RelayStatus();
+        Hub.Post(AuthStatusId, a, gs); Hub.Post(RelayStatusId, r, gs);
+        if (!pointers) return;
+        SteamNetworkingUtils.Deliver(SteamNetworkingUtils.AuthStatusFn, a);
+        SteamNetworkingUtils.Deliver(SteamNetworkingUtils.RelayStatusFn, r);
     }
 }
 
