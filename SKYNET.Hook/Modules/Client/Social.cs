@@ -162,6 +162,10 @@ internal static class Social
         return (long)N.Str(name);
     }
 
+    public static long GetSmallFriendAvatar(long[] r) => Avatars.Handle((ulong)r[1], 0);
+    public static long GetMediumFriendAvatar(long[] r) => Avatars.Handle((ulong)r[1], 1);
+    public static long GetLargeFriendAvatar(long[] r) => Avatars.Handle((ulong)r[1], 2);
+
     public static long HasFriend(long[] r)
     {
         var id = (ulong)r[1]; var flags = (int)r[2];
