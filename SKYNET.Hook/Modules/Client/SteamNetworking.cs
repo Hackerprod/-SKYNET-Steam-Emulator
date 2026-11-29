@@ -5,7 +5,9 @@ using System.Runtime.InteropServices;
 namespace SKYNET.Hook;
 
 /// <summary>
-/// ISteamNetworking 005, the six P2P calls Farm Together's UNET transport makes. Follows the logic of the legacy steam_api
+/// ISteamNetworking (001..006): the P2P packet calls (003..006) and the old socket calls (001..006, see <see cref="LegacySockets"/>), bound by method name for every
+/// version; the spec row says where the shape differs (003 has no channel argument, 004 calls it a virtual port: both read as the channel; CreateListenSocket takes an
+/// IPv4 address or a SteamIPAddress_t; GetSocketInfo / GetListenSocketInfo write the same). Follows the logic of the legacy steam_api
 /// SteamNetworking + APIClient P2P relay (tag legacy-steam-api) against the same server endpoints:
 ///  - SendP2PPacket copies the bytes into an outgoing queue; one dispatcher thread posts up to 64 packets at a time to
 ///    api/network/p2p/send-batch (single api/network/p2p/send per packet when the batch is refused). The game thread never does HTTP.
@@ -13,11 +15,12 @@ namespace SKYNET.Hook;
 ///    OnEvent keeps them in one FIFO queue per channel and, on the first packet of a user without a session, posts
 ///    P2PSessionRequest_t (1202) which the game answers with AcceptP2PSessionWithUser.
 ///  - IsP2PPacketAvailable / ReadP2PPacket read the head of the channel queue (lock-free: the game polls ~10k times a run);
-///    ReadP2PPacket leaves the packet queued and returns false when the caller's buffer is too small (legacy behaviour).
-///  - Accept/Close keep the set of known sessions; GetP2PSessionState always reports an active, relay-free session (legacy).
+///    ReadP2PPacket leaves the packet queued and returns false when the caller buffer is too small (legacy behaviour).
+///  - Accept/Close keep the set of known sessions; GetP2PSessionState always reports an active, relay-free session (legacy); CloseP2PChannelWithUser and
+///    AllowP2PPacketRelay answer true.
 /// Differences from legacy: sending also opens the session (real Steam: no P2PSessionRequest_t for a peer we wrote first);
-/// an empty packet (null data, size 0) is sent (the game opens its sessions with one; legacy refused a null pointer);
-/// only the "legacy" transport is accepted (no sockets/messages API in this game).
+/// an empty packet (null data, size 0) is sent (a game may open its sessions with one; legacy refused a null pointer);
+/// only the "legacy" transport is accepted here (the sockets, messages and old-socket frames have their own engines).
 /// r[0] = this; CSteamID by value = one register; bool results are the low byte.
 /// </summary>
 internal static class SteamNetworking
@@ -34,17 +37,44 @@ internal static class SteamNetworking
 
     public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
     {
-        var method = row.Name;
-        switch (method)
+        var n = row.ParamTypes.Length;
+        string P(int i) => i < n ? row.ParamTypes[i] : "";
+        var v6 = P(1).Contains("SteamIPAddress_t") || P(3).Contains("SteamIPAddress_t");   // 006: the address travels as a SteamIPAddress_t (24 bytes, by pointer)
+        switch (row.Name)
         {
-            case "SendP2PPacket": return (o, r) => Send((ulong)r[1], (IntPtr)r[2], (uint)r[3], (int)r[4], (int)r[5]) ? 1 : 0;
-            case "IsP2PPacketAvailable": return (o, r) => IsAvailable((IntPtr)r[1], (int)r[2]) ? 1 : 0;
-            case "ReadP2PPacket": return (o, r) => Read((IntPtr)r[1], (uint)r[2], (IntPtr)r[3], (IntPtr)r[4], (int)r[5]) ? 1 : 0;
+            case "SendP2PPacket": return (o, r) => Send((ulong)r[1], (IntPtr)r[2], (uint)r[3], (int)r[4], n > 4 ? (int)r[5] : 0) ? 1 : 0;
+            case "IsP2PPacketAvailable": return (o, r) => IsAvailable((IntPtr)r[1], n > 1 ? (int)r[2] : 0) ? 1 : 0;
+            case "ReadP2PPacket": return (o, r) => Read((IntPtr)r[1], (uint)r[2], (IntPtr)r[3], (IntPtr)r[4], n > 4 ? (int)r[5] : 0) ? 1 : 0;
             case "AcceptP2PSessionWithUser": return (o, r) => { Note("accept", "AcceptP2PSessionWithUser " + (ulong)r[1]); Sessions[(ulong)r[1]] = 1; return 1; };
             case "CloseP2PSessionWithUser": return (o, r) => { Note("close", "CloseP2PSessionWithUser " + (ulong)r[1]); Sessions.TryRemove((ulong)r[1], out _); return 1; };
+            case "CloseP2PChannelWithUser": return (o, r) => 1;
+            case "AllowP2PPacketRelay": return (o, r) => 1;
             case "GetP2PSessionState": return (o, r) => SessionState((IntPtr)r[2]) ? 1 : 0;
+
+            case "CreateListenSocket":
+                return v6 ? (Func<IfaceObj, long[], long>)((o, r) => LegacySockets.Listen(o.Gs, (int)r[1], r[2] == 0 ? 0 : IPv4((IntPtr)r[2]), (ushort)r[3]))
+                          : (o, r) => LegacySockets.Listen(o.Gs, (int)r[1], (uint)r[2], (ushort)r[3]);
+            case "CreateP2PConnectionSocket": return (o, r) => LegacySockets.Connect(o.Gs, (ulong)r[1], (int)r[2]);
+            case "DestroySocket": return (o, r) => LegacySockets.Destroy((uint)r[1], (byte)r[2] != 0) ? 1 : 0;
+            case "DestroyListenSocket": return (o, r) => LegacySockets.DestroyListener((uint)r[1], (byte)r[2] != 0) ? 1 : 0;
+            case "SendDataOnSocket": return (o, r) => LegacySockets.Send((uint)r[1], (IntPtr)r[2], (uint)r[3], (byte)r[4] != 0) ? 1 : 0;
+            case "IsDataAvailableOnSocket": return (o, r) => LegacySockets.Available((uint)r[1], r[2]) ? 1 : 0;
+            case "RetrieveDataFromSocket": return (o, r) => LegacySockets.Retrieve((uint)r[1], (IntPtr)r[2], (uint)r[3], r[4]) ? 1 : 0;
+            case "IsDataAvailable": return (o, r) => LegacySockets.AvailableOnListener((uint)r[1], r[2], r[3]) ? 1 : 0;
+            case "RetrieveData": return (o, r) => LegacySockets.RetrieveFromListener((uint)r[1], (IntPtr)r[2], (uint)r[3], r[4], r[5]) ? 1 : 0;
+            case "GetSocketInfo": return (o, r) => LegacySockets.Info((uint)r[1], r[2], r[3], r[4], v6 ? 24 : 4, r[5]) ? 1 : 0;
+            case "GetListenSocketInfo": return (o, r) => LegacySockets.ListenerInfo((uint)r[1], r[2], v6 ? 24 : 4, r[3]) ? 1 : 0;
+            case "GetSocketConnectionType": return (o, r) => LegacySockets.ConnectionType((uint)r[1]);
+            case "GetMaxPacketSize": return (o, r) => 1200;
         }
-        return null;
+        return null;   // CreateConnectionSocket (an IP peer has no SteamID to route through the relay) stays a default slot
+    }
+
+    /// <summary>The IPv4 address (host order) of a SteamIPAddress_t: 16 address bytes, type @16 (0 = IPv4; the address is then the first four bytes, network order).</summary>
+    private static uint IPv4(IntPtr p)
+    {
+        if (Marshal.ReadInt32(p, 16) != 0) return 0;
+        return (uint)(Marshal.ReadByte(p, 0) << 24 | Marshal.ReadByte(p, 1) << 16 | Marshal.ReadByte(p, 2) << 8 | Marshal.ReadByte(p, 3));
     }
 
     /// <summary>Log line, rate-limited like Factory.Dispatch (n &lt;= 2 or a power of two per key).</summary>

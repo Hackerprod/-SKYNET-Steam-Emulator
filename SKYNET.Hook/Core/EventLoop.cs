@@ -40,14 +40,18 @@ internal static class EventLoop
                         case "friend_presence_changed": case "friend_removed":
                             if (!initial) social = true;
                             break;
-                        case "lobby_created": case "lobby_updated": case "lobby_member_updated": case "lobby_joined": case "lobby_left": case "lobby_removed": case "lobby_game_created":
+                        case "lobby_created": case "lobby_updated": case "lobby_member_updated": case "lobby_joined": case "lobby_left": case "lobby_removed": case "lobby_game_created": case "lobby_chat":
                             if (!initial) Lobbies.OnEvent(t, e);
                             break;
                         case "lobby_invite": case "game_invite":
-                            if (!initial) OverlayHost.OnInvite(t, e);
+                            if (!initial) { if (t == "lobby_invite") Lobbies.OnEvent(t, e); OverlayHost.OnInvite(t, e); }
                             break;
-                        case "p2p_packet":
-                            if (!initial) { if (Net.IsFrame(e)) Net.OnFrame(e); else SteamNetworking.OnEvent(e); }
+                        case "p2p_packet":   // by the wire transport: sockets_* connections, messages, the old socket API (legacy_sockets_*), else the P2P packets
+                            if (initial) break;
+                            if (Net.IsFrame(e)) Net.OnFrame(e);
+                            else if (SteamNetworkingMessages.IsFrame(e)) SteamNetworkingMessages.OnFrame(e);
+                            else if (LegacySockets.IsFrame(e)) LegacySockets.OnFrame(e);
+                            else SteamNetworking.OnEvent(e);
                             break;
                         case "gc_message":
                             if (initial || J.S(e, "PayloadBase64").Length == 0) break;
