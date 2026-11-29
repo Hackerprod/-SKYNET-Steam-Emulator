@@ -230,6 +230,7 @@ internal static class Program
         bad += NetSockets.Run();
         bad += MatchmakingServers.Run();
         bad += SmallIfaces.Run();
+        bad += ContentChecks.Run();
         bad += BaselineBound();
         bad += Plumbing.BindMatrix();
         bad += Plumbing.FloatShapes();

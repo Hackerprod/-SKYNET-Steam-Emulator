@@ -52,8 +52,8 @@ internal static class Plumbing
     // (GetDelegateForFunctionPointer hands back the original managed delegate for a pointer that came from one, so it would test nothing.)
     private delegate long CF1(IntPtr fn, long a, float f, int c, int d);               // (this, float, int, int)
     private delegate long CF2(IntPtr fn, long a, long b, float f);                      // (this, name, float)
-    private delegate long CF3(IntPtr fn, long a, long b, long c, float f);              // (this, steamid, name, float)
-    private delegate long CF3D(IntPtr fn, long a, long b, long c, float f, double d);   // (this, steamid, name, float, double on the stack)
+    internal delegate long CF3(IntPtr fn, long a, long b, long c, float f);              // (this, steamid, name, float)
+    internal delegate long CF3D(IntPtr fn, long a, long b, long c, float f, double d);   // (this, steamid, name, float, double on the stack)
     private delegate long CF2x(IntPtr fn, long a, long b, float f, long x, long y);     // (this, handle, float, x, y)
     private delegate float CRet(IntPtr fn, long a, long b);                             // float return
 

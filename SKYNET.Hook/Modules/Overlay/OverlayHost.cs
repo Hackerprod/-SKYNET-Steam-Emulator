@@ -109,6 +109,22 @@ internal static class OverlayHost
     public static void ShowTimeline(string title, string message, List<OverlaySummaryItem> summary, List<OverlayActivityItem> activities) =>
         Run(() => new OverlayRequest { Kind = OverlayKind.Timeline, Title = title, Message = message, Summary = summary, Activities = activities });
 
+    // ---- ISteamUtils::ShowGamepadTextInput ----
+
+    /// <summary>Shows the overlay text box; completed(submitted, text) runs when it closes. False in a dedicated server process (no window).</summary>
+    public static bool TextInput(string description, uint maxLength, string existing, bool multiline, bool password, Action<bool, string> completed)
+    {
+        if (Srv.Dedicated) return false;
+        Run(() => new OverlayRequest
+        {
+            Kind = OverlayKind.TextInput, Title = "Text Input", Message = description, InitialText = existing, TextInputMaxLength = maxLength,
+            TextInputMultiline = multiline, TextInputPassword = password, TextInputCompleted = completed, User = Self(),
+        });
+        return true;
+    }
+
+    public static bool DismissTextInput() => _svc?.DismissTextInput() ?? false;
+
     // ---- server events lobby_invite / game_invite ----
 
     /// <summary>The event loop (not the replay batch): LobbyInvite_t (503) plus the "Lobby Invitation" / "Game Invitation" toast; Join posts 333 / 337 so the game decides how to join.</summary>

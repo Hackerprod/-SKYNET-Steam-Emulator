@@ -28,7 +28,11 @@ namespace SKYNET.Hook;
 ///    LeaderboardFindResult_t (1104), LeaderboardScoresDownloaded_t (1105), LeaderboardScoreUploaded_t (1106). The leaderboard handle is the server id; the
 ///    entries of a download are kept under their own handle (last 256 downloads) for GetDownloadedLeaderboardEntry. The names of the users in a download are
 ///    fetched (Social.Prefetch) before the call completes, as the game reads them once. A failed or invalid request completes with a zero struct.
-/// Not implemented (the legacy did not either): GetUserStat*, ResetAllStats, FindLeaderboard, leaderboard counts/sort/display, entries for users, UGC, global stats and percentages.
+///  - Other users' stats (GetUserStat*) read what RequestUserStats loaded; ResetAllStats resets every own stat (and achievement) to its default and marks it for the next store;
+///    FindLeaderboard is a find-or-create of a descending numeric board; the entry count, sort and display type of a board come from the last server answer for it;
+///    GetNumberOfCurrentPlayers completes NumberOfCurrentPlayers_t (1107) with the server's CurrentPlayers (at least 1), RequestGlobalStats completes GlobalStatsReceived_t (1112, 16 bytes);
+///    the most-achieved iterators end at once (-1), as the legacy.
+/// Not implemented (default slots, as the legacy): global achievement percentages and global stat values/histories, leaderboard UGC attachments.
 /// r[0] = this; CSteamID by value = one register; bool results are the low byte; a float argument arrives as its bits in the register
 /// (UpdateAvgRateStat: the float bits in r[2], the double bits in r[3]).
 /// </summary>
@@ -53,6 +57,7 @@ internal static class SteamUserStats
     private static int _started, _prefetched;
     private static ManualResetEventSlim? _selfLoaded;                                         // set while the first prefetch of own stats is in flight
     private static readonly Dictionary<string, int> Icons = new Dictionary<string, int>();   // "name|achieved" -> image handle
+    private static readonly ConcurrentDictionary<ulong, int[]> LbInfos = new ConcurrentDictionary<ulong, int[]>();   // leaderboard handle -> entry count, sort method, display type
     private static readonly ConcurrentDictionary<ulong, string> LbNames = new ConcurrentDictionary<ulong, string>();   // leaderboard handle -> name
     private static readonly ConcurrentDictionary<ulong, Ent[]> Downloads = new ConcurrentDictionary<ulong, Ent[]>();   // entries handle -> entries
     private static readonly ConcurrentQueue<ulong> DownloadOrder = new ConcurrentQueue<ulong>();
@@ -64,6 +69,7 @@ internal static class SteamUserStats
     {
         if (gs) return null;
         var f = row.ParamTypes.Length > 1 && row.ParamTypes[1].Contains("float");   // GetStat/SetStat overloads of the old versions
+        var fu = row.ParamTypes.Length > 2 && row.ParamTypes[2].Contains("float");   // GetUserStat overloads: the value pointer is parameter 2
         switch (row.Name)
         {
             case "RequestCurrentStats": return (o, r) => { Request(Self, false); return 1; };
@@ -84,6 +90,18 @@ internal static class SteamUserStats
             case "DownloadLeaderboardEntries": return (o, r) => (long)DownloadEntries((ulong)r[1], (int)r[2], (int)r[3], (int)r[4]);
             case "GetDownloadedLeaderboardEntry": return (o, r) => GetEntry((ulong)r[1], (int)r[2], (IntPtr)r[3], (IntPtr)r[4], (int)r[5]) ? 1 : 0;
             case "UploadLeaderboardScore": return (o, r) => (long)UploadScore((ulong)r[1], (int)r[2], (int)r[3], (IntPtr)r[4], (int)r[5]);
+            case "GetUserStat": case "GetUserStatFloat": case "GetUserStatInt32": return (o, r) => GetUserStat((ulong)r[1], N.ReadStr(r[2]), fu, (IntPtr)r[3]) ? 1 : 0;
+            case "GetUserAchievementAndUnlockTime": return (o, r) => GetAch((ulong)r[1], N.ReadStr(r[2]), (IntPtr)r[3], (IntPtr)r[4]) ? 1 : 0;
+            case "ResetAllStats": return (o, r) => ResetAll((r[1] & 0xFF) != 0);
+            case "FindLeaderboard": return (o, r) => (long)FindLeaderboard(N.ReadStr(r[1]), 2, 1);   // descending, numeric
+            case "GetLeaderboardEntryCount": return (o, r) => LbInfo((ulong)r[1], 0);
+            case "GetLeaderboardSortMethod": return (o, r) => LbInfo((ulong)r[1], 1);
+            case "GetLeaderboardDisplayType": return (o, r) => LbInfo((ulong)r[1], 2);
+            case "DownloadLeaderboardEntriesForUsers": return (o, r) => (long)DownloadForUsers((ulong)r[1], (IntPtr)r[2], (int)r[3]);
+            case "GetNumberOfCurrentPlayers": return (o, r) => (long)CurrentPlayers();
+            case "RequestGlobalStats": return (o, r) => (long)Completed(1112, N.Struct(16, b => { N.W64(b, 0, Srv.C.ReportedAppId); N.W32(b, 8, 1); }));   // GlobalStatsReceived_t
+            case "GetMostAchievedAchievementInfo": return (o, r) => { Iterator(r[1], (uint)r[2], r[3], r[4]); return -1; };
+            case "GetNextMostAchievedAchievementInfo": return (o, r) => { Iterator(r[2], (uint)r[3], r[4], r[5]); return -1; };
             case "GetNumAchievements": return (o, r) => { WaitSelfLoaded(); lock (L) return _achDef.Count > 0 ? _achDef.Count : Users.TryGetValue(Self, out var u) ? u.Achs.Count : 0; };
             case "GetAchievementName": return (o, r) => (long)N.Str(AchName((int)(uint)r[1]));
             case "GetAchievementDisplayAttribute": return (o, r) => (long)N.Str(Display(N.ReadStr(r[1]), N.ReadStr(r[2])));
@@ -325,7 +343,7 @@ internal static class SteamUserStats
             var o = Api("POST", "api/leaderboards", new Dictionary<string, object> { ["Name"] = name, ["SortMethod"] = sort, ["DisplayType"] = display });
             var id = J.U64(o, "Id");
             var d = new byte[16];
-            if (id != 0) { LbNames[id] = J.S(o, "Name"); N.W64(d, 0, id); d[8] = 1; }
+            if (id != 0) { LbNames[id] = J.S(o, "Name"); LbInfos[id] = new[] { J.I(o, "EntryCount"), J.I(o, "SortMethod"), J.I(o, "DisplayType") }; N.W64(d, 0, id); d[8] = 1; }
             Log.W("[Stats] FindOrCreateLeaderboard " + name + " -> " + (id != 0 ? "id " + id : "not found"));
             Hub.CompleteCall(c, 1104, d);
         });
@@ -333,16 +351,18 @@ internal static class SteamUserStats
     }
 
     /// <summary>SteamAPICall_t DownloadLeaderboardEntries(handle, request 0 global / 1 around user / 2 friends, start, end) -> LeaderboardScoresDownloaded_t { handle, entries, count }.</summary>
-    private static ulong DownloadEntries(ulong handle, int request, int start, int end)
+    private static ulong DownloadEntries(ulong handle, int request, int start, int end, List<ulong>? users = null)
     {
         if (handle == 0 || request < 0 || request > 3) return Completed(1105, new byte[24]);
         var c = Hub.NewCall();
         Enqueue(() =>
         {
-            var o = Api("POST", "api/leaderboards/" + handle + "/entries", new Dictionary<string, object> { ["DataRequest"] = request, ["RangeStart"] = start, ["RangeEnd"] = end, ["Users"] = new List<ulong>() });
+            var o = Api("POST", "api/leaderboards/" + handle + "/entries", new Dictionary<string, object> { ["DataRequest"] = request, ["RangeStart"] = start, ["RangeEnd"] = end, ["Users"] = users ?? new List<ulong>() });
             var d = new byte[24];
             if (o != null)
             {
+                var lb = J.Get(o, "Leaderboard");
+                if (lb != null) LbInfos[handle] = new[] { J.I(lb, "EntryCount"), J.I(lb, "SortMethod"), J.I(lb, "DisplayType") };
                 var list = J.L(o, "Entries").Select(e => new Ent
                 {
                     Id = J.U64(e, "SteamId"), Rank = J.I(e, "GlobalRank"), Score = J.I(e, "Score"), Ugc = J.U64(e, "UgcHandle"),
@@ -358,6 +378,66 @@ internal static class SteamUserStats
             Hub.CompleteCall(c, 1105, d);
         });
         return c;
+    }
+
+    /// <summary>SteamAPICall_t DownloadLeaderboardEntriesForUsers(handle, CSteamID* users, int count): the "users" request over the listed ids (up to 1000); an invalid list completes with an empty result.</summary>
+    private static ulong DownloadForUsers(ulong handle, IntPtr users, int count)
+    {
+        if (count < 0 || count > 1000 || (count > 0 && users == IntPtr.Zero)) return Completed(1105, new byte[24]);
+        var ids = new List<ulong>();
+        for (var i = 0; i < count; i++) ids.Add((ulong)Marshal.ReadInt64(users, i * 8));
+        return DownloadEntries(handle, 2, 0, Math.Max(0, count - 1), ids);
+    }
+
+    private static long LbInfo(ulong handle, int field) => LbInfos.TryGetValue(handle, out var i) ? i[field] : 0;
+
+    /// <summary>SteamAPICall_t GetNumberOfCurrentPlayers(): NumberOfCurrentPlayers_t (1107) { bool success; int32 players } from the server's count (at least 1).</summary>
+    private static ulong CurrentPlayers()
+    {
+        var c = Hub.NewCall();
+        Enqueue(() =>
+        {
+            var o = Api("GET", "api/stats/me", null);
+            Hub.CompleteCall(c, 1107, N.Struct(8, b => { if (o != null) { b[0] = 1; N.W32(b, 4, Math.Max(1, J.I(o, "CurrentPlayers"))); } }));
+        });
+        return c;
+    }
+
+    /// <summary>The "most achieved" iterators: an empty name, 0 percent, not achieved, and -1 = the end of the iteration.</summary>
+    private static void Iterator(long name, long nameLen, long percent, long achieved)
+    {
+        if (name != 0 && nameLen > 0) Marshal.WriteByte((IntPtr)name, 0, 0);
+        if (percent != 0) Marshal.WriteInt32((IntPtr)percent, 0);
+        if (achieved != 0) Marshal.WriteByte((IntPtr)achieved, 0);
+    }
+
+    /// <summary>bool GetUserStat*(CSteamID user, name, float*|int32* out): the own stats as GetStat; another user's stats only after RequestUserStats loaded them (0 for a stat that is not there).</summary>
+    private static bool GetUserStat(ulong id, string name, bool isFloat, IntPtr dest)
+    {
+        if (id == Self || id == 65535) { WaitSelfLoaded(); return GetStat(Self, name, isFloat, dest); }
+        uint v = 0; bool known;
+        lock (L)
+        {
+            known = Users.TryGetValue(id, out var u) && u.Loaded;
+            if (known) u!.Stats.TryGetValue(name, out v);
+        }
+        if (!known) return false;
+        if (dest != IntPtr.Zero) Marshal.WriteInt32(dest, isFloat ? (int)Bits(Unbits(v)) : (int)v);
+        return true;
+    }
+
+    /// <summary>bool ResetAllStats(bool achievementsToo): every own stat goes back to its default (0 without a definition), the achievements are cleared when asked; all of it is stored by the next StoreStats.</summary>
+    private static long ResetAll(bool achievements)
+    {
+        lock (L)
+        {
+            var u = U(Self);
+            foreach (var n in u.Stats.Keys.ToList()) { u.Stats[n] = _statDef.TryGetValue(n, out var d) ? d.Value : 0; u.DirtyStats.Add(n); }
+            if (achievements)
+                foreach (var kv in u.Achs) { kv.Value.Earned = false; kv.Value.Date = default; kv.Value.Prog = 0; u.DirtyAchs.Add(kv.Key); }
+            u.Ver++;
+        }
+        return 1;
     }
 
     /// <summary>bool GetDownloadedLeaderboardEntry(entries, index, LeaderboardEntry_t* out, int32* details, int detailsMax): { steamId, rank, score, cDetails, ugc @24 } = 32 bytes.</summary>

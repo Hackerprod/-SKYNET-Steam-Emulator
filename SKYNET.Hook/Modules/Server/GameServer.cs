@@ -26,10 +26,18 @@ internal static class Gs
                     return 1;
                 };
         }
+        if (m == "LogOn")
+        {   // 0 parameters (v002..010: anonymous), (account, password) (v011: no token), (token) (v012+): never read a register the version does not have
+            var n = row.ParamNames.Length;
+            return (o, r) => n == 0 ? LogOn("", true) : LogOn(n == 1 ? S(r, 1) : "", false);
+        }
+        if (m == "SendUserConnectAndAuthenticate" && row.ParamNames.Length == 4 && row.ParamNames[0] == "steamIDUser")
+            return (o, r) => ConnectAndAuthenticate(new[] { r[0], r[2], r[3], r[4], 0L }, (ulong)r[1]);   // v004: void (steamID, ipClient, blob, size)
         return Handled.Contains(m) ? (o, r) => Dispatch(m, r) : null;
     }
 
     private static readonly object L = new object();
+    private static readonly Dictionary<string, string> _kv = new Dictionary<string, string>(StringComparer.Ordinal);
     private static string _product = "", _desc = "", _modDir = "", _name = "", _map = "", _specName = "", _tags = "", _data = "", _region = "", _version = "";
     private static bool _dedicated, _password, _logged, _anonymous = true, _advertise = true;
     private static int _max, _bots, _port, _query;
@@ -106,6 +114,7 @@ internal static class Gs
                 ["Dedicated"] = _dedicated, ["MaxPlayers"] = _max, ["BotPlayers"] = _bots, ["ServerName"] = _name, ["MapName"] = _map,
                 ["PasswordProtected"] = _password, ["SpectatorPort"] = _specPort, ["SpectatorServerName"] = _specName,
                 ["GameTags"] = _tags, ["GameData"] = _data, ["Region"] = _region, ["LoggedOn"] = _logged, ["AdvertiseActive"] = _advertise,
+                ["KeyValues"] = new Dictionary<string, string>(_kv),
             };
         }
     }
@@ -136,7 +145,7 @@ internal static class Gs
         "WasRestartRequested", "GetSteamID", "CreateUnauthenticatedUserConnection", "SendUserConnectAndAuthenticate",
         "SendUserConnectAndAuthenticate_DEPRECATED", "SendUserDisconnect", "SendUserDisconnect_DEPRECATED", "BUpdateUserData",
         "GetAuthSessionTicket", "BeginAuthSession", "EndAuthSession", "CancelAuthTicket", "UserHasLicenseForApp", "RequestUserGroupStatus",
-        "HandleIncomingPacket", "GetNextOutgoingPacket", "EnableHeartbeats", "SetHeartbeatInterval", "ForceHeartbeat", "GetPublicIP",
+        "HandleIncomingPacket", "GetNextOutgoingPacket", "EnableHeartbeats", "SetHeartbeatInterval", "ForceHeartbeat", "GetPublicIP", "GetPublicIP_old",
     };
 
     public static long Dispatch(string m, long[] r)
@@ -157,8 +166,8 @@ internal static class Gs
             case "SetGameTags": return Set(() => _tags = S(r, 1));
             case "SetGameData": return Set(() => _data = S(r, 1));
             case "SetRegion": return Set(() => _region = S(r, 1));
-            case "ClearAllKeyValues": return 0;
-            case "SetKeyValue": return 0;
+            case "ClearAllKeyValues": return Set(() => _kv.Clear());
+            case "SetKeyValue": return Set(() => { var k = S(r, 1); if (!string.IsNullOrWhiteSpace(k)) _kv[k] = S(r, 2); });
             case "SetAdvertiseServerActive": return Set(() => _advertise = (r[1] & 0xFF) != 0);
             case "LogOn": return LogOn(S(r, 1), false);
             case "LogOnAnonymous": return LogOn("", true);
@@ -180,10 +189,11 @@ internal static class Gs
             case "EndAuthSession": Auth.End((ulong)r[1], true); return 0;
             case "CancelAuthTicket": Auth.Cancel((uint)r[1], true); return 0;
             case "UserHasLicenseForApp": return 0;   // k_EUserHasLicenseResultHasLicense
-            case "RequestUserGroupStatus": return 0;
-            case "HandleIncomingPacket": return 0;
+            case "RequestUserGroupStatus": return 1;
+            case "HandleIncomingPacket": return 1;
             case "GetNextOutgoingPacket": return 0;
             case "EnableHeartbeats": case "SetHeartbeatInterval": case "ForceHeartbeat": return 0;
+            case "GetPublicIP_old": lock (L) return _ip;   // uint32 return of the old versions (host order)
             case "GetPublicIP":
             {
                 // SteamIPAddress_t returned through the hidden pointer: ipv4 @0 (host order), zero padding, type @16 (0 = IPv4)
@@ -238,11 +248,11 @@ internal static class Gs
         return 0;
     }
 
-    private static long ConnectAndAuthenticate(long[] r)
+    private static long ConnectAndAuthenticate(long[] r, ulong known = 0)
     {
         var ipClient = (uint)r[1]; var blobPtr = (IntPtr)r[2]; var size = (uint)r[3]; var outId = (IntPtr)r[4];
         var blob = blobPtr == IntPtr.Zero || size == 0 ? new byte[0] : Auth.Bytes(blobPtr, (int)size);
-        var id = Auth.SteamIdFromTicket(blob);
+        var id = known != 0 ? known : Auth.SteamIdFromTicket(blob);
         if (id == 0) { id = Srv.SelfId; Log.W("GS connect: blob has no SteamID, using local user"); }
         if (outId != IntPtr.Zero) Marshal.WriteInt64(outId, (long)id);
         Players[id] = "";
@@ -303,7 +313,15 @@ internal static class Auth
         return 0;
     }
 
-    public static long GetTicket(IntPtr buf, int max, IntPtr pcb, bool gs)
+    /// <summary>The auth blob of ISteamUser::InitiateGameConnection: a session ticket written into the caller's buffer; returns its size (0 when the buffer is too small).</summary>
+    public static long TicketBlob(IntPtr buf, int max)
+    {
+        var pcb = Marshal.AllocHGlobal(4);
+        try { Marshal.WriteInt32(pcb, 0); GetTicket(buf, max, pcb, false, false); return Marshal.ReadInt32(pcb); }
+        finally { Marshal.FreeHGlobal(pcb); }
+    }
+
+    public static long GetTicket(IntPtr buf, int max, IntPtr pcb, bool gs, bool announce = true)
     {
         uint h;
         lock (L) { _current++; if (_current == 0) _current++; h = _current; }
@@ -318,7 +336,7 @@ internal static class Auth
         if (pcb != IntPtr.Zero) Marshal.WriteInt32(pcb, 24);
         var cb = new byte[8]; BitConverter.GetBytes(h).CopyTo(cb, 0);           // GetAuthSessionTicketResponse_t { handle, k_EResultOK }
         BitConverter.GetBytes(1).CopyTo(cb, 4);
-        Hub.Post(163, cb, gs);
+        if (announce) Hub.Post(163, cb, gs);
         var req = new Dictionary<string, object> { ["AppId"] = Srv.C.AppId, ["SteamId"] = me, ["GameServer"] = gs, ["TicketBufferSize"] = max };
         ThreadPool.QueueUserWorkItem(q0 => Srv.Send("POST", "api/auth/tickets/session", req, 5000, out _));
         Log.W("GetAuthSessionTicket gs=" + gs + " handle=" + h + " id=" + me);

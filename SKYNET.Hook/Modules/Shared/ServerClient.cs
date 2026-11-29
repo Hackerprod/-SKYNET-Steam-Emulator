@@ -22,6 +22,8 @@ internal static class Srv
     public static string Token = "";
     public static ulong SelfId;
     public static string SelfName = "";
+    /// <summary>The Steam level of this user as the server reports it (ISteamUser::GetPlayerSteamLevel).</summary>
+    public static volatile int PlayerLevel;
     public static volatile bool HasSession;
     /// <summary>Bumped every time a new session is established (first login and every relogin): loops that keep server-side cursors compare it to know they must re-sync.</summary>
     private static int _epoch;
@@ -109,10 +111,12 @@ internal static class Srv
             var id = J.U64(user, "SteamId");
             if (id == 0) { var acc = J.U64(user, "AccountId"); id = acc != 0 ? 76561197960265728UL + acc : steam; }
             SelfId = id;
+            PlayerLevel = J.I(user, "PlayerLevel");
             SelfName = J.S(user, "PersonaName"); if (SelfName.Length == 0) SelfName = C.Persona;
             Interlocked.Increment(ref _epoch);
             HasSession = true;
             try { SteamUserStats.Definitions(o); } catch (Exception ex) { Log.W("stats definitions: " + ex.Message); }
+            try { SteamUGC.Snapshot(o); } catch (Exception ex) { Log.W("workshop subscriptions: " + ex.Message); }
             Log.W("session ok steamId=" + SelfId + " persona=" + SelfName);
             return true;
         }

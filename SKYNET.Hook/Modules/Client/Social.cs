@@ -7,7 +7,7 @@ namespace SKYNET.Hook;
 internal sealed class SUser : ICloneable
 {
     public ulong Id; public string Name = ""; public int State, Rel; public bool HasFriend; public uint App, GsIp; public ulong Lobby, GsId; public ushort GsPort;
-    public Dictionary<string, string> Rich = new Dictionary<string, string>();
+    public int Level; public Dictionary<string, string> Rich = new Dictionary<string, string>();
 
     public static SUser From(object? o)
     {
@@ -15,7 +15,7 @@ internal sealed class SUser : ICloneable
         {
             Id = J.U64(o, "SteamId"), Name = J.S(o, "PersonaName"), State = J.I(o, "PersonaState"), Rel = J.I(o, "FriendRelationship"),
             HasFriend = J.B(o, "HasFriend"), App = (uint)J.U64(o, "AppId"), Lobby = J.U64(o, "LobbyId"), GsId = J.U64(o, "GameServerSteamId"),
-            GsIp = (uint)J.U64(o, "GameServerIp"), GsPort = (ushort)J.U64(o, "GameServerPort"),
+            GsIp = (uint)J.U64(o, "GameServerIp"), GsPort = (ushort)J.U64(o, "GameServerPort"), Level = J.I(o, "PlayerLevel"),
         };
         if (u.Id == 0) { var a = J.U64(o, "AccountId"); if (a != 0) u.Id = 76561197960265728UL + a; }
         if (J.Get(o, "RichPresence") is IDictionary<string, object> rp) foreach (var kv in rp) u.Rich[kv.Key] = kv.Value?.ToString() ?? "";
@@ -37,14 +37,15 @@ internal static class Social
         {
             case "GetPersonaName": return (o, r) => GetPersonaName(r);
             case "GetPersonaState": return (o, r) => GetPersonaState(r);
-            case "GetFriendCount": return (o, r) => GetFriendCount(r);
-            case "GetFriendByIndex": return (o, r) => GetFriendByIndex(r);
+            // v001 has no flags parameter on these three: it means the friends
+            case "GetFriendCount": return row.ParamNames.Length == 0 ? (o, r) => GetFriendCount(new long[] { r[0], Friends }) : (o, r) => GetFriendCount(r);
+            case "GetFriendByIndex": return row.ParamNames.Length == 1 ? (o, r) => GetFriendByIndex(new long[] { r[0], r[1], r[2], Friends }) : (o, r) => GetFriendByIndex(r);
             case "GetFriendRelationship": return (o, r) => GetFriendRelationship(r);
             case "GetFriendPersonaState": return (o, r) => GetFriendPersonaState(r);
             case "GetFriendPersonaName": return (o, r) => GetFriendPersonaName(r);
-            case "HasFriend": return (o, r) => HasFriend(r);
+            case "HasFriend": return row.ParamNames.Length == 1 ? (o, r) => HasFriend(new long[] { r[0], r[1], Friends }) : (o, r) => HasFriend(r);
             case "GetFriendRichPresence": return (o, r) => GetFriendRichPresence(r);
-            case "GetFriendGamePlayed": return (o, r) => GetFriendGamePlayed(r);
+            case "GetFriendGamePlayed": return row.ParamNames.Length == 2 ? (o, r) => GetFriendGamePlayed(r) : null;   // v001..004 have separate out pointers instead of FriendGameInfo_t: left default
             case "SetRichPresence": return (o, r) => SetRichPresence(r);
             case "RequestUserInformation": return (o, r) => RequestUserInformation(r);
             case "IsUserInSource": return (o, r) => IsUserInSource(r);
@@ -57,8 +58,58 @@ internal static class Social
             case "ActivateGameOverlayToStore": return (o, r) => ActivateGameOverlayToStore(r);
             case "ActivateGameOverlayInviteDialog": case "ActivateGameOverlayRemotePlayTogetherInviteDialog": return (o, r) => ActivateGameOverlayInviteDialog(r);
             case "ActivateGameOverlayInviteDialogConnectString": return (o, r) => ActivateGameOverlayInviteDialogConnectString(r);
+            case "GetFriendRichPresenceKeyCount": return (o, r) => RichOf((ulong)r[1]).Count;
+            case "GetFriendRichPresenceKeyByIndex": return (o, r) => { var rp = RichOf((ulong)r[1]); var i = (int)r[2]; return (long)N.Str(i >= 0 && i < rp.Count ? rp.Keys.ElementAt(i) : ""); };
+            case "GetFriendCountFromSource": return (o, r) => Lobbies.VisibleMembers((ulong)r[1]).Count;
+            case "GetFriendFromSourceByIndex": return (o, r) => { var m = Lobbies.VisibleMembers((ulong)r[2]); var i = (int)r[3]; Marshal.WriteInt64((IntPtr)r[1], (long)(i >= 0 && i < m.Count ? m[i] : 0)); return r[1]; };
+            case "GetFriendSteamLevel": return (o, r) => FriendLevel((ulong)r[1]);
+            case "GetPlayerNickname": return (o, r) => 0;   // NULL: no nickname set (an empty string would read as a nickname)
+            case "SetListenForFriendsMessages": return (o, r) => 1;
+            case "GetFriendsGroupIDByIndex": return (o, r) => -1;   // k_FriendsGroupID_Invalid: there are no groups
+            case "InviteUserToGame": return (o, r) => InviteUserToGame((ulong)r[1], N.ReadStr(r[2]));
+            case "SetPersonaName": return (o, r) => SetPersonaName(o, N.ReadStr(r[1]), true);
+            case "SetPersonaName_old": return (o, r) => SetPersonaName(o, N.ReadStr(r[1]), false);
+            // clan chat: there are no clans; joining completes with "does not exist", leaving and closing succeed, the history is empty
+            case "JoinClanChatRoom": return (o, r) => { var c = Hub.NewCall(o.Gs); Hub.CompleteCall(c, 342, N.Struct(12, b => { N.W64(b, 0, (ulong)r[1]); N.W32(b, 8, 2); })); return (long)c; };   // JoinClanChatRoomCompletionResult_t: DoesntExist
+            case "LeaveClanChatRoom": case "CloseClanChatWindowInSteam": return (o, r) => 1;
+            case "GetClanChatMessage": return (o, r) => { if (r[5] != 0) Marshal.WriteInt32((IntPtr)r[5], 1); if (r[6] != 0) Marshal.WriteInt64((IntPtr)r[6], 0); return 0; };   // EChatEntryType ChatMsg, no chatter
+            case "GetClanActivityCounts": return (o, r) => { for (var i = 2; i <= 4; i++) if (r[i] != 0) Marshal.WriteInt32((IntPtr)r[i], 0); return 0; };
         }
         return null;
+    }
+
+    private const long Friends = 0x04;   // EFriendFlags immediate
+
+    private static Dictionary<string, string> RichOf(ulong id) => id == Srv.SelfId ? new Dictionary<string, string>(OwnRich) : Find(id)?.Rich ?? new Dictionary<string, string>();
+
+    private static long FriendLevel(ulong id)
+    {
+        QueueRefresh();
+        return Math.Max(0, id == Srv.SelfId ? Srv.PlayerLevel : Find(id)?.Level ?? 0);
+    }
+
+    /// <summary>bool InviteUserToGame(CSteamID friend, const char* connectString): POST api/game-invites on a worker, answered true at once (the game thread never waits for the server).</summary>
+    private static long InviteUserToGame(ulong friend, string connect)
+    {
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            Srv.Call("POST", "api/game-invites", new Dictionary<string, object> { ["InviteeSteamId"] = friend, ["ConnectString"] = connect ?? "" }, 5000, out var st);
+            Log.W("InviteUserToGame friend=" + friend + " status=" + st);
+        });
+        return 1;
+    }
+
+    /// <summary>SetPersonaName(name): the local name changes at once, SetPersonaNameResponse_t (347) completes the call (versions that return one) and the server is told on a worker.</summary>
+    private static long SetPersonaName(IfaceObj o, string name, bool call)
+    {
+        var ok = !string.IsNullOrWhiteSpace(name);
+        ulong c = 0;
+        if (call) { c = Hub.NewCall(o.Gs); Hub.CompleteCall(c, 347, N.Struct(8, b => { b[0] = (byte)(ok ? 1 : 0); b[1] = (byte)(ok ? 1 : 0); N.W32(b, 4, ok ? 1 : 2); })); }
+        if (!ok) return (long)c;
+        Srv.SelfName = name;
+        Hub.Post(304, Hub.Persona(Srv.SelfId, 0x01));
+        ThreadPool.QueueUserWorkItem(_ => { Srv.Call("PATCH", "api/users/me/persona", new Dictionary<string, object> { ["PersonaName"] = name }, 5000, out var st); Log.W("SetPersonaName status=" + st); });
+        return (long)c;
     }
 
     private static volatile Dictionary<ulong, SUser> _by = new Dictionary<ulong, SUser>();
@@ -216,8 +267,8 @@ internal static class Social
     public static long GetFriendRelationship(long[] r)
     {
         var id = (ulong)r[1]; var u = Find(id); var rel = u == null ? 0 : u.Relationship;
-        // An outgoing request (4) is reported as friend (3) so that a profile UI offers the cancel/remove button (it does so only for 3) and
-        // "add" for everything else (legacy default FriendOutgoingAsFriend=true); enumerations and flags keep the real 4.
+        // UI accommodation (kept from the legacy default FriendOutgoingAsFriend=true): an outgoing request (4) is reported as friend (3), so a profile page
+        // offers cancel/remove for it and "add" only for strangers; enumerations and flags keep the real 4.
         return rel == 4 ? 3 : rel;
     }
 
