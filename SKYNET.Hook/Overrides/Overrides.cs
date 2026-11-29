@@ -26,6 +26,7 @@ internal static class Overrides
                 case "GetFriendGamePlayed": return (o, r) => Social.GetFriendGamePlayed(r);
                 case "SetRichPresence": return (o, r) => Social.SetRichPresence(r);
                 case "RequestUserInformation": return (o, r) => Social.RequestUserInformation(r);
+                case "IsUserInSource": return (o, r) => Social.IsUserInSource(r);
                 case "GetSmallFriendAvatar": return (o, r) => Social.GetSmallFriendAvatar(r);
                 case "GetMediumFriendAvatar": return (o, r) => Social.GetMediumFriendAvatar(r);
                 case "GetLargeFriendAvatar": return (o, r) => Social.GetLargeFriendAvatar(r);

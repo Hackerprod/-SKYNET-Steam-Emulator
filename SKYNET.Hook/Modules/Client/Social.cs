@@ -120,11 +120,32 @@ internal static class Social
         if (Srv.HasSession && Fetching.TryAdd(id, 0))
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                try { var o = Srv.UserRaw(id); if (o != null) Strangers[id] = SUser.From(o); }
+                try { if (FetchStranger(id)) Hub.Post(304, Hub.Persona(id, 0x01)); }   // games that built a list with the placeholder name rebuild it on this
                 finally { Fetching.TryRemove(id, out var _x); }
             });
         return new SUser { Id = id, Name = "Player " + (uint)(id & 0xFFFFFFFF), Rel = 0 };
     }
+
+    private static bool FetchStranger(ulong id)
+    {
+        var o = Srv.UserRaw(id);
+        if (o == null) return false;
+        Strangers[id] = SUser.From(o);
+        return true;
+    }
+
+    /// <summary>Synchronous: make the names of these users resolvable (fetched in parallel, 2 s in total) for a caller that reads them once, e.g. a leaderboard list built when its call result arrives.</summary>
+    public static void Prefetch(IEnumerable<ulong> ids)
+    {
+        if (!Srv.HasSession) return;
+        var todo = ids.Where(i => i != 0 && i != Srv.SelfId && !_by.ContainsKey(i) && !Strangers.ContainsKey(i)).Distinct().ToList();
+        if (todo.Count == 0) return;
+        var tasks = todo.Select(i => Task.Run(() => { try { FetchStranger(i); } catch (Exception ex) { Log.W("prefetch " + i + ": " + ex.Message); } })).ToArray();
+        Task.WaitAll(tasks, 2000);
+    }
+
+    /// <summary>bool IsUserInSource(CSteamID steamIDUser, CSteamID steamIDSource): the sources a game asks about are lobbies.</summary>
+    public static long IsUserInSource(long[] r) => Lobbies.IsMember((ulong)r[2], (ulong)r[1]) ? 1 : 0;
 
     public static bool Matches(SUser f, int flags)
     {

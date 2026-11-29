@@ -119,6 +119,9 @@ internal static class Lobbies
         return true;
     }
 
+    /// <summary>Whether the cached lobby lists the user as a member (no refresh on a miss).</summary>
+    public static bool IsMember(ulong lobby, ulong user) => Cache.TryGetValue(lobby, out var l) && l.Members.Contains(user);
+
     /// <summary>Cache read; a miss queues a refresh from the server.</summary>
     private static Lobby? Get(ulong id)
     {
