@@ -92,7 +92,7 @@ internal sealed class HookConfig
     public string Role = "client";
     public string LogSuffix = "";
 
-    public const string DefaultServer = "http://10.0.0.1:27080/";
+    public const string DefaultServer = "http://127.0.0.1:27080/";
     public bool Dedicated => Role == "dedicated";
 
     /// <summary>Default ini: <game exe dir>\SKYNET\steam_api.ini.</summary>

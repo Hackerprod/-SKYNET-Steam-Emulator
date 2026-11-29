@@ -770,8 +770,8 @@ api.MapGet("/networking/sdr/ca", (SdrCertificateService sdr) => Results.Ok(new A
 
 // SDR POP list (sdr-relays.ini). Game processes build their GetSDRConfig answer from this,
 // so a dedicated server started by the supervisor does not need a hand-copied ini.
-api.MapGet("/networking/sdr/relays", (SKYNET_server.Services.Networking.SdrRelayConfigService config) =>
-    config.ReadIni() is { } ini
+api.MapGet("/networking/sdr/relays", (HttpRequest request, SKYNET_server.Services.Networking.SdrRelayConfigService config) =>
+    config.ReadIni(request.HttpContext.Connection.LocalIpAddress) is { } ini
         ? Results.Ok(new ApiSdrRelayConfig { Ini = ini })
         : Results.NotFound());
 

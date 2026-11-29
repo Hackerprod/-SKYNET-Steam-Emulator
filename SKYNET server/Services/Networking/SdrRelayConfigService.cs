@@ -26,12 +26,27 @@ public sealed class SdrRelayConfigService
         _iniPath = Path.Combine(dataRoot, "sdr-relays.ini");
     }
 
-    /// <summary>Returns the generated sdr-relays.ini content, or null when it has not been generated yet.</summary>
-    public string? ReadIni()
+    /// <summary>
+    /// Returns the generated sdr-relays.ini content, or null when it has not been generated yet. A relay without a configured
+    /// address (Server:AdvertisedIp empty) gets the local address the request arrived on, i.e. one the requesting client can reach.
+    /// </summary>
+    public string? ReadIni(System.Net.IPAddress? localAddress = null)
     {
         try
         {
-            return File.Exists(_iniPath) ? File.ReadAllText(_iniPath) : null;
+            if (!File.Exists(_iniPath))
+            {
+                return null;
+            }
+
+            var ini = File.ReadAllText(_iniPath);
+            if (localAddress == null)
+            {
+                return ini;
+            }
+
+            var local = (localAddress.IsIPv4MappedToIPv6 ? localAddress.MapToIPv4() : localAddress).ToString();
+            return System.Text.RegularExpressions.Regex.Replace(ini, @"^Address=\s*$", "Address=" + local, System.Text.RegularExpressions.RegexOptions.Multiline);
         }
         catch (IOException)
         {
@@ -94,12 +109,7 @@ public sealed class SdrRelayConfigService
         // No explicit relay list: advertise the single local relay this process
         // already runs (see SdrRelayService), so the common single-node
         // deployment works with zero extra configuration.
-        var address = _configuration["Server:AdvertisedIp"];
-        if (string.IsNullOrWhiteSpace(address))
-        {
-            _logger.LogWarning("Sdr:Relays not configured and Server:AdvertisedIp is empty; sdr-relays.ini will advertise no relays");
-            return new List<SdrRelayNode>();
-        }
+        var address = _configuration["Server:AdvertisedIp"]?.Trim() ?? string.Empty;
 
         var port = _configuration.GetValue("Sdr:RelayPort", 28009);
         return new List<SdrRelayNode>

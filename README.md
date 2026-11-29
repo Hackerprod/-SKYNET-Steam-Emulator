@@ -127,7 +127,7 @@ Useful logs: `<dota>\game\bin\win64\SKYNET\steam_api[.<suffix>].log` (hook), `SK
 | Key | Purpose |
 | --- | --- |
 | `Urls` | HTTP bind address, default `http://0.0.0.0:27080`. |
-| `Server:AdvertisedIp`, `Server:HttpPort` | Address and port advertised to clients when the server publishes an endpoint (relay list, game servers). |
+| `Server:AdvertisedIp`, `Server:HttpPort` | Address and port advertised to clients when the server publishes an endpoint (relay list, game servers). Empty (default): the server picks the local address the client reached it on (a host interface on the client's subnet for game servers). |
 | `Discovery:Enabled`, `Discovery:Port` | UDP discovery (`SKYNET_DISCOVER` / `SKYNET_SERVER <url>`), default port `27081`. |
 | `Data:Root` | Folder of `steam.db`, `dota.db` and `sdr-relays.ini`; empty = `SKYNET server/Data`. |
 | `Session:TimeoutMinutes` | Session lifetime. |
@@ -149,7 +149,7 @@ Useful logs: `<dota>\game\bin\win64\SKYNET\steam_api[.<suffix>].log` (hook), `SK
 | `Game Settings` | `AppId` | The game's AppID (`570`); keys the server-side state. |
 | `Game Settings` | `CompatibilityAppId` | Optional AppID reported to the game (`ISteamUtils::GetAppID`, presence); `0`/absent = `AppId`. |
 | `Game Settings` | `Languaje` | Game language (spelling kept). |
-| `Network Settings` | `ServerUrl` | Server base URL. The launcher writes it from its own setting (default `http://127.0.0.1:27080/`); the hook falls back to `http://10.0.0.1:27080/` (`HookConfig.DefaultServer`) only when the ini has no value. |
+| `Network Settings` | `ServerUrl` | Server base URL. The launcher writes it from its own setting (default `http://127.0.0.1:27080/`); the hook falls back to `http://127.0.0.1:27080/` (`HookConfig.DefaultServer`) only when the ini has no value. |
 | `Network Settings` | `UseActiveWebUser` | `true` (default): the user is the web user logged in from the caller's IP. |
 
 Access and refresh tokens are runtime session state and are never written to the ini. The per-game values come from the launcher's library (`%AppData%\SKYNET\client\config.json`, game settings window).
