@@ -270,6 +270,31 @@ internal static class NetSockets
         Check(Drain(true).Count == 0, "relay: ... and posts nothing");
         Call(gsO, CloseListen, ls); Drain(true);
 
+        // a peer that closes right after sending: its pending messages are still delivered on the poll group, once
+        ls = (uint)Call(gsO, Listen, 0, 0, 0);
+        Net.OnFrame(Ev("sockets_open", remoteUser, gsId, 600, 0));
+        sc = Drain(true); var s3 = sc.Count == 1 ? sc[0].Conn : 0;
+        Call(gsO, Accept, s3); Take(); Drain(true);
+        var poll3 = (uint)Call(gsO, CreateGroup); Call(gsO, SetGroup, s3, poll3);
+        Net.OnFrame(Ev("sockets_data", remoteUser, gsId, 600, s3, new byte[] { 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 77 }));
+        Net.OnFrame(Ev("sockets_close", remoteUser, gsId, 600, s3, Reason(1000, "bye")));
+        sc = Drain(true);
+        Check(sc.Count == 1 && sc[0].State == Net.ClosedByPeer, "relay: peer close -> ClosedByPeer");
+        rx = Recv(gsO, RecvGroup, poll3, 8);
+        Check(rx.Count == 1 && rx[0].Data.SequenceEqual(new byte[] { 77 }), "relay: the poll group still delivers the message of a connection the peer closed");
+        Check(Recv(gsO, RecvGroup, poll3, 8).Count == 0, "relay: ... exactly once");
+        Call(gsO, CloseConn, s3, 0, 0, 0); Drain(true); Take();
+
+        // a game that never polls: the inbox is bounded (unreliable messages past the cap are dropped)
+        Net.OnFrame(Ev("sockets_open", remoteUser, gsId, 601, 0));
+        sc = Drain(true); var s4 = sc.Count == 1 ? sc[0].Conn : 0;
+        Call(gsO, Accept, s4); Take(); Drain(true);
+        for (var i = 0; i < 5000; i++) Net.OnFrame(Ev("sockets_data", remoteUser, gsId, 601, s4, new byte[] { 0, 0, 0, 0, (byte)i, (byte)(i >> 8), 0, 0, 0, 0, 0, 0, 1 }));
+        var total = 0; for (var guard = 0; guard < 100; guard++) { var got = Recv(gsO, RecvConn, s4, 256).Count; total += got; if (got == 0) break; }
+        Check(total == 4096, "relay: an unpolled inbox keeps at most 4096 unreliable messages (" + total + ")");
+        Call(gsO, CloseConn, s4, 0, 0, 0); Drain(true); Take();
+        Call(gsO, CloseListen, ls); Drain(true);
+
         // the server does not take the frames: the connection fails once
         accept = false;
         var c4 = (uint)Call(usO, ConnectP2P, (long)Ident(remoteGs), 0, 0, 0);

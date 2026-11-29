@@ -18,6 +18,7 @@ internal sealed class NetConn
     public NetConn? Loop;                // loopback peer
     public long NextSendNo;
     public readonly Queue<NetMsg> Inbox = new Queue<NetMsg>();
+    public long InboxBytes;
 }
 
 internal sealed class NetMsg { public byte[] Data = null!; public long Number; public int Flags; }
@@ -39,6 +40,8 @@ internal static class Net
     private const int OK = 1, NoConnection = 3, InvalidParam = 8, InvalidState = 11;
     private const int EndGeneric = 1000, EndNoConnection = 5010, EndSendFailed = 5005;       // k_ESteamNetConnectionEnd_App_Generic / Misc_PeerSentNoConnection / Misc_SteamConnectivity
     private const int MaxMessage = 512 * 1024, MaxBatch = 64, Reliable = 8;
+    private const int MaxInboxMessages = 4096, MaxInboxBytes = 16 * 1024 * 1024, MaxPendingFrames = 4096;
+    private const int LimitExceeded = 25;
 
     private static readonly object Gate = new object();
     private static readonly Dictionary<uint, NetConn> Conns = new Dictionary<uint, NetConn>();
@@ -177,11 +180,12 @@ internal static class Net
             if (!Conns.TryGetValue(h, out var c)) return InvalidParam;
             if (size > MaxMessage || (size > 0 && data == IntPtr.Zero)) return InvalidParam;
             if (c.State != Connecting && c.State != Connected) return NoConnection;
-            var no = ++c.NextSendNo;
+            if (c.Relay && Volatile.Read(ref _pending) >= MaxPendingFrames) return LimitExceeded;   // the relay is not taking frames: the game sees a full send buffer
+            var no =++c.NextSendNo;
             if (outNumber != IntPtr.Zero) Marshal.WriteInt64(outNumber, no);
             var bytes = new byte[size];
             if (size > 0) Marshal.Copy(data, bytes, 0, (int)size);
-            if (c.Loop != null) c.Loop.Inbox.Enqueue(new NetMsg { Data = bytes, Number = no, Flags = flags & Reliable });
+            if (c.Loop != null) PushInbox(c.Loop, new NetMsg { Data = bytes, Number = no, Flags = flags & Reliable });
             else if (c.Relay)
             {
                 var body = new byte[12 + bytes.Length];            // u8 kind (0 = data), u8 flags (bit 3 = reliable), u16 0, i64 message number, payload
@@ -193,6 +197,20 @@ internal static class Net
         }
     }
 
+    private static NetMsg PopInbox(NetConn c) { var m = c.Inbox.Dequeue(); c.InboxBytes -= m.Data.Length; return m; }
+
+    /// <summary>Bounded inbox (a game that stops polling must not grow memory): an unreliable message past the cap is dropped, a reliable one cannot be, so the connection is closed.</summary>
+    private static void PushInbox(NetConn c, NetMsg m)
+    {
+        if (c.Inbox.Count >= MaxInboxMessages || c.InboxBytes + m.Data.Length > MaxInboxBytes)
+        {
+            if ((m.Flags & Reliable) == 0) return;
+            CloseLocked(c, EndGeneric, "Receive queue overflow");
+            return;
+        }
+        c.Inbox.Enqueue(m); c.InboxBytes += m.Data.Length;
+    }
+
     public static int ReceiveOnConnection(uint h, IntPtr outp, int max)
     {
         lock (Gate)
@@ -200,7 +218,7 @@ internal static class Net
             if (!Conns.TryGetValue(h, out var c)) return -1;
             if (max <= 0 || outp == IntPtr.Zero || (c.State != Connected && c.State != ClosedByPeer)) return 0;
             var n = 0;
-            while (n < max && c.Inbox.Count > 0) { var m = c.Inbox.Dequeue(); Marshal.WriteIntPtr(outp, n * 8, NetStructs.NewMessage(c, m.Data, m.Number, m.Flags)); n++; }
+            while (n < max && c.Inbox.Count > 0) { var m = PopInbox(c); Marshal.WriteIntPtr(outp, n * 8, NetStructs.NewMessage(c, m.Data, m.Number, m.Flags)); n++; }
             return n;
         }
     }
@@ -238,14 +256,14 @@ internal static class Net
         }
     }
 
-    /// <summary>One message per connection per round (a chatty client cannot starve the others), connected connections only.</summary>
+    /// <summary>One message per connection per round (a chatty client cannot starve the others), connected connections, and closed-by-peer ones until their pending messages are delivered.</summary>
     public static int ReceiveOnPollGroup(uint h, IntPtr outp, int max)
     {
         lock (Gate)
         {
             if (!Groups.TryGetValue(h, out var g)) return -1;
             if (max <= 0 || outp == IntPtr.Zero) return 0;
-            var members = Conns.Values.Where(c => c.PollGroup == h && c.State == Connected).OrderBy(c => c.Handle).ToList();
+            var members = Conns.Values.Where(c => c.PollGroup == h && (c.State == Connected || (c.State == ClosedByPeer && c.Inbox.Count > 0))).OrderBy(c => c.Handle).ToList();
             var n = 0;
             for (var progress = members.Count > 0; progress && n < max;)
             {
@@ -254,7 +272,7 @@ internal static class Net
                 {
                     var c = members[(g.Next + i) % members.Count];
                     if (c.Inbox.Count == 0) continue;
-                    var m = c.Inbox.Dequeue();
+                    var m = PopInbox(c);
                     Marshal.WriteIntPtr(outp, n * 8, NetStructs.NewMessage(c, m.Data, m.Number, m.Flags)); n++; progress = true;
                 }
                 if (members.Count > 0) g.Next = (g.Next + 1) % members.Count;
@@ -302,10 +320,13 @@ internal static class Net
                 while (batch.Count < MaxBatch && Outgoing.TryDequeue(out var o)) batch.Add(o);
                 if (batch.Count == 0) continue;
                 var dtos = batch.Select(b => b.Dto).ToList();
-                var ok = false;
-                for (var attempt = 0; attempt < 3 && !ok; attempt++) { ok = Transmit(dtos); if (!ok) Thread.Sleep(200); }
-                if (!ok) FailBatch(batch);
-                Interlocked.Add(ref _pending, -batch.Count);
+                try
+                {
+                    var ok = false;
+                    for (var attempt = 0; attempt < 3 && !ok; attempt++) { ok = Transmit(dtos); if (!ok) Thread.Sleep(200); }
+                    if (!ok) FailBatch(batch);
+                }
+                finally { Interlocked.Add(ref _pending, -batch.Count); }
             }
             catch (Exception ex) { Log.W("[NET] sender: " + ex.Message); Thread.Sleep(100); }
         }
@@ -379,7 +400,7 @@ internal static class Net
                     return;
                 case "sockets_data":
                     if (c == null || c.State == None || data.Length < 12 || data[0] != 0) return;
-                    c.Inbox.Enqueue(new NetMsg { Data = data.Skip(12).ToArray(), Number = BitConverter.ToInt64(data, 4), Flags = data[1] & Reliable });
+                    PushInbox(c, new NetMsg { Data = data.Skip(12).ToArray(), Number = BitConverter.ToInt64(data, 4), Flags = data[1] & Reliable });
                     return;
             }
         }

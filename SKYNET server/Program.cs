@@ -812,9 +812,9 @@ api.MapPost("/gameservers/logon", (HttpRequest request, ApiGameServerState paylo
 api.MapDelete("/gameservers/{steamId}", (ulong steamId, SteamApiStateService state) =>
     state.LogOffGameServer(steamId) ? Results.Ok() : Results.NotFound());
 api.MapPut("/gameservers/state", (HttpRequest request, ApiGameServer payload, SteamApiStateService state) =>
-    state.UpdateGameServerState(payload, request.HttpContext.Connection.RemoteIpAddress?.ToString()) ? Results.Ok() : Results.BadRequest());
+    state.UpdateGameServerState(payload, request.HttpContext.Connection.RemoteIpAddress?.ToString(), SteamApiStateService.GetBearerToken(request)) ? Results.Ok() : Results.BadRequest());
 api.MapPost("/gameservers/heartbeat", (HttpRequest request, ApiGameServer payload, SteamApiStateService state) =>
-    state.HeartbeatGameServer(payload, request.HttpContext.Connection.RemoteIpAddress?.ToString()) ? Results.Ok() : Results.BadRequest());
+    state.HeartbeatGameServer(payload, request.HttpContext.Connection.RemoteIpAddress?.ToString(), SteamApiStateService.GetBearerToken(request)) ? Results.Ok() : Results.BadRequest());
 api.MapGet("/gameservers", (uint? appId, SteamApiStateService state) => Results.Ok(state.ListGameServers(appId ?? 0)));
 api.MapGet("/gameservers/public-ip", (HttpRequest request, SteamApiStateService state) =>
     Results.Ok(state.GetPublicIp(request.HttpContext.Connection.RemoteIpAddress?.ToString())));

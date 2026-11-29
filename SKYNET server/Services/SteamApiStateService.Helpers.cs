@@ -252,17 +252,18 @@ public sealed partial class SteamApiStateService
         string recipientProcessRole,
         string recipientClientInstanceId)
     {
-        _events.Add(new ApiQueuedEvent
+        var queuedEvent = new ApiQueuedEvent
         {
             Sequence = _nextEventSequence++,
             RecipientSteamId = recipientSteamId,
             RecipientProcessRole = recipientProcessRole ?? string.Empty,
             RecipientClientInstanceId = recipientClientInstanceId ?? string.Empty,
             Event = evt
-        });
+        };
+        _events.Add(queuedEvent);
 
         Monitor.PulseAll(_sync);
-        TrimQueuedEventsLocked();
+        TrimQueuedEventsLocked(queuedEvent);
     }
 
     private void EnqueueGcMessageEvent(ulong recipientSteamId, ApiGCMessage message)
@@ -299,15 +300,41 @@ public sealed partial class SteamApiStateService
         }
     }
 
-    private void TrimQueuedEventsLocked()
+    // Each recipient has its own budget, so a client flooding another one can only evict that recipient's own backlog of the same
+    // kind: p2p packets are bounded by count and bytes, every other event type by count.
+    private const int MaxP2PEventsPerRecipient = 512;
+    private const int MaxP2PBytesPerRecipient = 8 * 1024 * 1024;
+    private const int MaxOtherEventsPerRecipient = 1024;
+
+    private void TrimQueuedEventsLocked(ApiQueuedEvent added)
     {
-        const int maxEvents = 4096;
-        if (_events.Count <= maxEvents)
+        var p2p = added.Event.Type == "p2p_packet";
+        bool Same(ApiQueuedEvent q) => q.RecipientSteamId == added.RecipientSteamId && (q.Event.Type == "p2p_packet") == p2p;
+        bool Over(int count, long bytes) => p2p ? count > MaxP2PEventsPerRecipient || bytes > MaxP2PBytesPerRecipient : count > MaxOtherEventsPerRecipient;
+
+        var total = 0;
+        long totalBytes = 0;
+        foreach (var queued in _events)
         {
-            return;
+            if (Same(queued))
+            {
+                total++;
+                totalBytes += queued.Event.PayloadBase64?.Length ?? 0;
+            }
         }
 
-        _events.RemoveRange(0, _events.Count - maxEvents);
+        for (var i = 0; i < _events.Count && Over(total, totalBytes);)
+        {
+            if (!Same(_events[i]))
+            {
+                i++;
+                continue;
+            }
+
+            total--;
+            totalBytes -= _events[i].Event.PayloadBase64?.Length ?? 0;
+            _events.RemoveAt(i);
+        }
     }
 
     private void ExpireStaleSessionsLocked()
@@ -331,6 +358,12 @@ public sealed partial class SteamApiStateService
         foreach (var token in stalePersistent)
         {
             RemoveSessionLocked(token);
+        }
+
+        // a game server whose owner session is gone has no owner any more (its lease still runs, frames are not routed to nobody)
+        foreach (var serverId in _gameServerOwners.Where(pair => !IsGameServerOwnerAliveLocked(pair.Value)).Select(pair => pair.Key).ToList())
+        {
+            _gameServerOwners.Remove(serverId);
         }
 
         var activeWebSessionCleared = false;

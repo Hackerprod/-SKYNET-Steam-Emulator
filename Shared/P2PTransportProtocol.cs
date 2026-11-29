@@ -31,6 +31,9 @@ namespace SKYNET.Protocol
         public const int MaxBatchSize = 64;
         /// <summary>Close and reject frames carry the end reason: an int32 and a short debug text.</summary>
         public const int MaxEndReasonPayload = 256;
+        /// <summary>Largest decoded payload: a sockets message (the hook refuses more than this) and a legacy/messages packet (SendP2PPacket allows 1 MB).</summary>
+        public const int MaxSocketsPayload = 512 * 1024;
+        public const int MaxLegacyPayload = 1024 * 1024;
 
         public static string ToWireValue(P2PTransportKind transport)
         {
@@ -164,6 +167,12 @@ namespace SKYNET.Protocol
             if (payloadLength < 0)
             {
                 error = "P2P payload length is invalid.";
+                return false;
+            }
+
+            if (payloadLength > (IsSockets(transport) || IsLegacySockets(transport) ? MaxSocketsPayload : MaxLegacyPayload))
+            {
+                error = "P2P payload is too large.";
                 return false;
             }
 

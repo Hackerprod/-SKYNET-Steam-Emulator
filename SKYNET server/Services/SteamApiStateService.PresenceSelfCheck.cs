@@ -32,6 +32,7 @@ public sealed partial class SteamApiStateService
         Set("_flushSignal", new ManualResetEventSlim(false));
         Set("_presenceTimeout", TimeSpan.FromSeconds(90));
         Set("_sessionTimeout", TimeSpan.FromMinutes(30));
+        Set("_gameServerOwners", new Dictionary<ulong, (ulong SteamId, string ProcessRole, string ClientInstanceId)>());
         Set("_state", new ApiState());
 
         const ulong steamId = 76561197960287930UL;

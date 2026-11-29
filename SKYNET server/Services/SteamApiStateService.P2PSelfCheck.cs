@@ -110,6 +110,58 @@ public sealed partial class SteamApiStateService
         service.SendP2P("guest", Frame(anon, P2PTransportKind.SocketsOpen, 8, 0));
         Check(Last().RecipientSteamId == anon && Last().Event.TargetSteamId == 0, "register without a session: no owner, frames are not redirected");
 
+        // game server ownership: the same id from the same endpoint by another account is not a takeover
+        var gsB = SteamIdAllocator.GameServerSteamId(6000, true);
+        ApiGameServerState Reg(ulong id) => new() { Server = new ApiGameServer { SteamId = id, AppId = 480, IP = 1, Port = 27020, LoggedOn = true } };
+        Check(service.RegisterGameServer(Reg(gsB), "10.0.0.1", "host").SteamId == gsB, "ownership: the host registers a game server");
+        var stolen = service.RegisterGameServer(Reg(gsB), "10.0.0.1", "guest");
+        Check(stolen.SteamId != gsB && service._gameServerOwners[gsB].SteamId == host, "ownership: another account on the same IP:port gets a new id and does not take the entry over");
+        var noToken = service.RegisterGameServer(Reg(gsB), "10.0.0.1");
+        Check(noToken.SteamId != gsB && service._gameServerOwners[gsB].SteamId == host, "ownership: a registration without a session cannot take an owned entry over either");
+        Login("host3", host, "pc-restarted");
+        Check(service.RegisterGameServer(Reg(gsB), "10.0.0.1", "host3").SteamId == gsB && service._gameServerOwners[gsB].ClientInstanceId == "pc-restarted", "ownership: the same account (new instance) keeps its id and becomes the owner");
+        service.HeartbeatGameServer(new ApiGameServer { SteamId = gsB, AppId = 480, IP = 1, Port = 27020, LoggedOn = true }, "10.0.0.1", "guest");
+        Check(service._gameServerOwners[gsB].SteamId == host, "ownership: a heartbeat of another account does not change the owner");
+        service._gameServerOwners.Remove(gsB);
+        service.HeartbeatGameServer(new ApiGameServer { SteamId = gsB, AppId = 480, IP = 1, Port = 27020, LoggedOn = true }, "10.0.0.1", "host");
+        Check(service._gameServerOwners.TryGetValue(gsB, out var refreshed) && refreshed.SteamId == host && refreshed.ClientInstanceId == "pc", "ownership: the heartbeat of the owner session restores/refreshes the owner entry");
+        service._sessions.Remove("host"); service._sessions.Remove("host3");
+        Check(service.RegisterGameServer(Reg(gsB), "10.0.0.1", "guest").SteamId == gsB, "ownership: when the previous owner session is gone the id can be taken over");
+        service._sessions["host"] = new ApiSession { AccessToken = "host", SteamId = host, ProcessRole = "client", ClientInstanceId = "pc", LastSeenUtc = DateTime.UtcNow };
+        service._gameServerOwners[gsB] = (host, "client", "gone-instance");
+        lock (service._sync) service.ExpireStaleSessionsLocked();
+        Check(!service._gameServerOwners.ContainsKey(gsB), "ownership: the owner entry is dropped when its session no longer exists");
+
+        // per-recipient queue budgets and the payload size cap
+        service._events.Clear();
+        lock (service._sync)
+        {
+            service.EnqueueEvent(guest, new ApiEvent { Type = "lobby_update" });
+            service.EnqueueEvent(host, new ApiEvent { Type = "lobby_update" });
+        }
+
+        for (var i = 0; i < 2000; i++)
+        {
+            service.SendP2P("guest", Frame(host, P2PTransportKind.SocketsData, 7, 9, new byte[16]));
+        }
+
+        Check(service._events.Count(x => x.RecipientSteamId == host && x.Event.Type == "p2p_packet") == 512, "limits: a flooded user keeps its newest 512 p2p events");
+        Check(service._events.Any(x => x.RecipientSteamId == guest && x.Event.Type == "lobby_update") && service._events.Any(x => x.RecipientSteamId == host && x.Event.Type == "lobby_update"), "limits: other events and other users are not evicted by the flood");
+        Check(service._events.Where(x => x.RecipientSteamId == host && x.Event.Type == "p2p_packet").Min(x => x.Sequence) > service._events.First(x => x.Event.Type == "lobby_update").Sequence, "limits: the oldest p2p events were the ones dropped");
+        service._events.Clear();
+        for (var i = 0; i < 40; i++)
+        {
+            service.SendP2P("guest", Frame(host, P2PTransportKind.SocketsData, 7, 9, new byte[P2PTransportProtocol.MaxSocketsPayload]));
+        }
+
+        Check(service._events.Where(x => x.RecipientSteamId == host).Sum(x => (long)x.Event.PayloadBase64.Length) <= 8 * 1024 * 1024 + 800_000, "limits: queued p2p bytes per user are bounded (8 MB)");
+        Check(service.SendP2P("guest", Frame(host, P2PTransportKind.SocketsData, 7, 9, new byte[P2PTransportProtocol.MaxSocketsPayload + 1])) == ApiP2PSendResult.InvalidRequest, "limits: a sockets payload over 512 KB is refused");
+        Check(service.SendP2P("guest", Frame(host, P2PTransportKind.SocketsData, 7, 9, new byte[P2PTransportProtocol.MaxSocketsPayload])) == ApiP2PSendResult.Success, "limits: ... 512 KB is accepted");
+        var big = new ApiP2PPacketSend { RemoteSteamId = host, TransportVersion = 0, BufferBase64 = Convert.ToBase64String(new byte[P2PTransportProtocol.MaxLegacyPayload]) };
+        Check(service.SendP2P("guest", big) == ApiP2PSendResult.Success, "limits: a legacy packet of 1 MB (the SendP2PPacket maximum) is still accepted");
+        big.BufferBase64 = Convert.ToBase64String(new byte[P2PTransportProtocol.MaxLegacyPayload + 1]);
+        Check(service.SendP2P("guest", big) == ApiP2PSendResult.InvalidRequest, "limits: ... over 1 MB is refused");
+
         write(failures == 0 ? "p2p self-check: all checks passed" : $"p2p self-check: {failures} failed");
         return failures == 0;
     }

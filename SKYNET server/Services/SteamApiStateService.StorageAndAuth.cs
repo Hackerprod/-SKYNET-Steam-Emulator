@@ -304,16 +304,26 @@ public sealed partial class SteamApiStateService
             var server = request.Server ?? new ApiGameServer();
             var publicIp = ResolveGameServerPublicIp(server.IP, remoteIp);
             server.IP = publicIp;
-            var serverId = ResolveGameServerSteamIdLocked(server, request.Anonymous);
+            ApiSession? owner = null;
+            if (!string.IsNullOrEmpty(token))
+            {
+                TryGetSession(token, out owner);
+            }
+
+            var serverId = ResolveGameServerSteamIdLocked(server, request.Anonymous, owner);
             server.SteamId = serverId;
             server.LoggedOn = request.Server?.LoggedOn == true;
             var secure = NormalizeGameServerSecurity(server);
 
             _state.GameServers[serverId] = server;
             _gameServerLeases[serverId] = DateTime.UtcNow;
-            if (!string.IsNullOrEmpty(token) && TryGetSession(token, out var owner))
+            if (owner != null)
             {
                 _gameServerOwners[serverId] = (owner.SteamId, owner.ProcessRole, owner.ClientInstanceId);
+            }
+            else
+            {
+                _gameServerOwners.Remove(serverId);
             }
 
             _dotaDedicatedServers?.ObserveRegistration(serverId, server);
@@ -347,7 +357,7 @@ public sealed partial class SteamApiStateService
         }
     }
 
-    public bool UpdateGameServerState(ApiGameServer server, string? remoteIp = null)
+    public bool UpdateGameServerState(ApiGameServer server, string? remoteIp = null, string? token = null)
     {
         if (server == null)
         {
@@ -374,14 +384,40 @@ public sealed partial class SteamApiStateService
             NormalizeGameServerSecurity(server);
             _state.GameServers[serverId] = server;
             _gameServerLeases[serverId] = DateTime.UtcNow;
+            RefreshGameServerOwnerLocked(serverId, token);
             _dotaDedicatedServers?.ObserveRegistration(serverId, server);
             SaveState();
             return true;
         }
     }
 
-    public bool HeartbeatGameServer(ApiGameServer server, string? remoteIp = null) =>
-        RefreshGameServerLease(server, remoteIp);
+    public bool HeartbeatGameServer(ApiGameServer server, string? remoteIp = null, string? token = null) =>
+        RefreshGameServerLease(server, remoteIp, token);
+
+    // The heartbeat of the session that owns a game server keeps the owner entry current (a hook that reconnected has a new
+    // instance id; after a server restart the map is empty). A session of another account never takes a live owned entry over.
+    private void RefreshGameServerOwnerLocked(ulong serverId, string? token)
+    {
+        if (string.IsNullOrEmpty(token) || !TryGetSession(token, out var session))
+        {
+            return;
+        }
+
+        if (_gameServerOwners.TryGetValue(serverId, out var current) && current.SteamId != session.SteamId && IsGameServerOwnerAliveLocked(current))
+        {
+            return;
+        }
+
+        _gameServerOwners[serverId] = (session.SteamId, session.ProcessRole, session.ClientInstanceId);
+    }
+
+    private bool IsGameServerOwnerAliveLocked((ulong SteamId, string ProcessRole, string ClientInstanceId) owner)
+    {
+        var now = DateTime.UtcNow;
+        return _sessions.Values.Any(s => s.SteamId == owner.SteamId &&
+            string.Equals(s.ClientInstanceId, owner.ClientInstanceId, StringComparison.Ordinal) &&
+            !IsSessionExpired(s, now));
+    }
 
     public IReadOnlyList<ApiGameServer> ListGameServers(uint appId)
     {
@@ -495,7 +531,7 @@ public sealed partial class SteamApiStateService
         };
     }
 
-    private bool RefreshGameServerLease(ApiGameServer server, string? remoteIp)
+    private bool RefreshGameServerLease(ApiGameServer server, string? remoteIp, string? token)
     {
         if (server == null || server.SteamId == 0)
         {
@@ -515,6 +551,7 @@ public sealed partial class SteamApiStateService
             NormalizeGameServerSecurity(server);
             _state.GameServers[server.SteamId] = server;
             _gameServerLeases[server.SteamId] = DateTime.UtcNow;
+            RefreshGameServerOwnerLocked(server.SteamId, token);
             _dotaDedicatedServers?.ObserveRegistration(server.SteamId, server);
             return true;
         }
@@ -523,10 +560,10 @@ public sealed partial class SteamApiStateService
     // A game server arrives with its own SteamID (the hook makes one before it registers and the
     // game already uses it), so it is kept as long as it is a real GameServer/AnonGameServer ID and no
     // other live server holds it from a different endpoint. Only otherwise does the server assign one.
-    private ulong ResolveGameServerSteamIdLocked(ApiGameServer server, bool anonymous)
+    private ulong ResolveGameServerSteamIdLocked(ApiGameServer server, bool anonymous, ApiSession? session)
     {
         var proposed = SteamIdAllocator.CanonicalGameServerSteamId(server.SteamId);
-        if (SteamIdAllocator.IsGameServerSteamId(proposed) && !IsGameServerSteamIdTakenLocked(proposed, server))
+        if (SteamIdAllocator.IsGameServerSteamId(proposed) && !IsGameServerSteamIdTakenLocked(proposed, server, session))
         {
             return proposed;
         }
@@ -537,14 +574,22 @@ public sealed partial class SteamApiStateService
     // "Same server" = same SteamID from the same endpoint (dedicated servers share an IP, so the
     // port is part of the identity). The same ID from another endpoint while the first is still live
     // is a real collision.
-    private bool IsGameServerSteamIdTakenLocked(ulong steamId, ApiGameServer server)
+    // Same endpoint is not enough when the entry has a live owner session: only that account (any of its instances) may register it again.
+    private bool IsGameServerSteamIdTakenLocked(ulong steamId, ApiGameServer server, ApiSession? session)
     {
         if (!_state.GameServers.TryGetValue(steamId, out var registered) || !IsGameServerLeaseLiveLocked(steamId))
         {
             return false;
         }
 
-        return !IsSameGameServerEndpoint(registered, server);
+        if (!IsSameGameServerEndpoint(registered, server))
+        {
+            return true;
+        }
+
+        return _gameServerOwners.TryGetValue(steamId, out var owner) &&
+            IsGameServerOwnerAliveLocked(owner) &&
+            (session == null || session.SteamId != owner.SteamId);
     }
 
     // A registration counts as live while its lease has not expired. Entries restored after a restart have
