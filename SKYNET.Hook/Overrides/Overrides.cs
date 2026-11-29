@@ -101,6 +101,7 @@ internal static class Overrides
             }
             return null;
         }
+        if (Regex.IsMatch(spec, @"^STEAMINVENTORY_INTERFACE_V\d+$")) return SteamInventory.Find(m, row);
         if (Regex.IsMatch(spec, @"^SteamNetworkingSocketsSerialized\d+$"))
         {
             if (m == "GetCertAsync") return (o, r) => NetSerialized.GetCertAsync();
