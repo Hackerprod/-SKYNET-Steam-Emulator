@@ -29,6 +29,7 @@ public sealed class HookEntryPoint : IEntryPoint
             Log.Open(outDir, cfg.LogFileName);
             Srv.C = new Cfg { Server = cfg.ServerUrl, AccountId = cfg.AccountId, Persona = cfg.PersonaName, Instance = cfg.ClientInstanceId,
                 AppId = cfg.AppId, ReportedAppId = cfg.ReportedAppId, Language = cfg.Language, Role = cfg.Role, UseActiveWebUser = cfg.UseActiveWebUser };
+            RemoteStorage.Init(outDir, cfg.AccountId);
             Log.W("hook up in pid " + Process.GetCurrentProcess().Id + " config: " + cfg);
             Log.W("specs: " + SpecStore.Names().Count + " embedded");
             // The game calls SteamAPI_Init microseconds after it loads steam_api64.dll, so polling for the module is a lost race

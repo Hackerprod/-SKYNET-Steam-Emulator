@@ -74,12 +74,28 @@ internal static class Overrides
                 case "GetSteamID": return (o, r) => { Marshal.WriteInt64((IntPtr)r[1], (long)(Srv.SelfId != 0 ? Srv.SelfId : 76561197960265728UL + Srv.C.AccountId)); return r[1]; };
                 case "BLoggedOn": return (o, r) => 1;
                 case "GetHSteamUser": return (o, r) => 1;
+                case "GetUserDataFolder": return (o, r) => RemoteStorage.GetUserDataFolder(r);
             }
             return null;
         }
         if (Regex.IsMatch(spec, @"^STEAMHTTP_INTERFACE_VERSION\d+$"))
         {
             return Http.Handled.Contains(m) ? (o, r) => Http.Call(m, r) : null;
+        }
+        if (Regex.IsMatch(spec, @"^STEAMREMOTESTORAGE_INTERFACE_VERSION\d+$"))
+        {
+            switch (m)
+            {
+                case "FileExists": return (o, r) => RemoteStorage.FileExists(r);
+                case "GetFileSize": return (o, r) => RemoteStorage.GetFileSize(r);
+                case "GetFileTimestamp": return (o, r) => RemoteStorage.GetFileTimestamp(r);
+                case "FileRead": return (o, r) => RemoteStorage.FileRead(r);
+                case "FileWrite": return (o, r) => RemoteStorage.FileWrite(r);
+                case "FileWriteAsync": return (o, r) => RemoteStorage.FileWriteAsync(r);
+                case "FileDelete": return (o, r) => RemoteStorage.FileDelete(r);
+                case "GetFileCount": return (o, r) => RemoteStorage.GetFileCount(r);
+            }
+            return null;
         }
         if (Regex.IsMatch(spec, @"^SteamNetworkingSocketsSerialized\d+$"))
         {

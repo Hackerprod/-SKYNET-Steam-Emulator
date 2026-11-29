@@ -21,6 +21,7 @@ SKYNET lets Dota 2 clients and Dota 2 dedicated servers run against a private ba
 6. Overrides call the server: `POST /api/auth/steam/session`, `GET /api/friends`, `GET /api/events` (long poll, delivers friend events and GC messages), `POST /api/gamecoordinator/exchange`, `/api/gameservers/*`, `/api/networking/sdr/*`. Callbacks and call results are queued by the hook and delivered from the game's own `RunCallbacks` calls.
 7. The hook patches the SDR certificate authority key inside `steamnetworkingsockets.dll` in memory, on the first certificate request, so certificates signed by the SKYNET CA validate. The file on disk is never changed.
 8. The hook writes `SKYNET\steam_api.log` and, every 2 s, `SKYNET\steam_api.hits.tsv` (every interface slot the game called, whether it is overridden, and the first caller).
+9. Game settings and `ISteamRemoteStorage` files are kept on local disk, per account (`FallbackAccountId`), with no server round trip: `SKYNET\userdata\<accountId>\remote` holds the files the game saves through `ISteamRemoteStorage`, `SKYNET\userdata\<accountId>\local` is the folder `ISteamUser::GetUserDataFolder` returns (the engine's `cfg\video.txt`, `user_convars_*.vcfg`, ...).
 
 ## How dedicated servers are started
 
