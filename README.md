@@ -13,7 +13,7 @@ SKYNET lets Dota 2 clients and Dota 2 dedicated servers run against a private ba
 
 ## How a client launch works
 
-1. The launcher (or `SKYNET Steam Client.exe --launch <dota2.exe|game id> [--role client|dedicated] [--log-suffix S] [--hidden] [--pid-file F] [-- game args]`) resolves the session with the server: the web user logged in from this machine, or the configured fallback account.
+1. The launcher (or `SKYNET Steam Client.exe --launch <game exe|game id> [--role client|dedicated] [--log-suffix S] [--hidden] [--pid-file F] [-- game args]`) resolves the session with the server: the web user logged in from this machine, or the configured fallback account.
 2. It writes `<dota>\game\bin\win64\SKYNET\steam_api.ini` with the AppID, language, server URL, account, persona and client instance id (see Configuration).
 3. It sets the environment Steam would give the game (`SteamPath`, `SteamAppId`, `SteamGameId`), copies `SKYNET.Hook.dll` and `EasyHook.dll` to a per-build shadow folder under `%TEMP%\SKYNETSteamClient\hook-shadow`, and starts `dota2.exe` suspended with the hook injected (EasyHook). Nothing is written into the game folder except `SKYNET\`.
 4. In the still-suspended process the hook loads the game's own `steam_api64.dll` and replaces its exports in memory: `SteamAPI` init/shutdown and callback registration, `SteamInternal_FindOrCreate*Interface`, `SteamInternal_ContextInit`, `RunCallbacks`, the game-server init. The game's later load of the DLL reuses the patched module. Then the game is resumed.
@@ -97,7 +97,7 @@ Server (default `http://0.0.0.0:27080`, UI and API; UDP discovery on `27081`):
 dotnet run --project "SKYNET server\SKYNET server.csproj"
 ```
 
-Launcher: start `SKYNET Steam Client.exe`, add a game executable (the library stores any exe, but a launch is refused unless the file is named `dota2.exe`), set the server URL in Options (or let it discover the server on the LAN) and press play. Headless:
+Launcher: start `SKYNET Steam Client.exe`, add a game executable (any x64 exe; the AppID comes from `steam_appid.txt` next to the exe, else from the library entry, and a launch without one is refused; 32-bit exes are refused because the hook is x64 only), set the server URL in Options (or let it discover the server on the LAN) and press play. Headless:
 
 ```powershell
 & "SKYNET Steam Client\bin\Release\net472\SKYNET Steam Client.exe" --launch "<dota>\game\bin\win64\dota2.exe" -- -condebug
@@ -156,7 +156,7 @@ Access and refresh tokens are runtime session state and are never written to the
 
 ### Launcher options
 
-`--launch <target>` takes a game id or a `dota2.exe` path; `--role client|dedicated` (default `client`), `--log-suffix <S>` (`steam_api.<S>.log`), `--hidden`, `--pid-file <F>`, and `-- <game arguments>`. The environment variable `SKYNET_IGNORE_INSTALLED_STEAM` makes the launcher ignore an installed Steam when it sets the game's environment.
+`--launch <target>` takes a game id or a game exe path; `--role client|dedicated` (default `client`), `--log-suffix <S>` (`steam_api.<S>.log`), `--hidden`, `--pid-file <F>`, and `-- <game arguments>`. The environment variable `SKYNET_IGNORE_INSTALLED_STEAM` makes the launcher ignore an installed Steam when it sets the game's environment.
 
 ## Network ports
 

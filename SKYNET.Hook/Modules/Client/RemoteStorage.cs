@@ -112,17 +112,47 @@ internal static class RemoteStorage
         }
     }
 
+    /// <summary>The files GetFileCount and GetFileNameAndSize enumerate: everything under the remote folder except *.tmp, ordered by relative path.</summary>
+    private static List<string> Files()
+    {
+        var list = new List<string>();
+        if (_remote.Length == 0 || !Directory.Exists(_remote)) return list;
+        var prefix = _remote.TrimEnd('\\') + "\\";
+        foreach (var f in Directory.EnumerateFiles(_remote, "*", SearchOption.AllDirectories))
+            if (!f.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) && f.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                list.Add(f.Substring(prefix.Length).Replace('\\', '/'));
+        list.Sort(StringComparer.Ordinal);
+        return list;
+    }
+
     public static long GetFileCount(long[] r)
     {
+        try { return Files().Count; }
+        catch { return 0; }
+    }
+
+    /// <summary>ISteamRemoteStorage::GetFileNameAndSize(int iFile, int32* pnFileSizeInBytes): const char* name (cached native string), size written through r[2].</summary>
+    public static long GetFileNameAndSize(long[] r)
+    {
+        var size = 0;
+        long ret = 0;
         try
         {
-            if (!Directory.Exists(_remote)) return 0;
-            var n = 0;
-            foreach (var f in Directory.EnumerateFiles(_remote, "*", SearchOption.AllDirectories))
-                if (!f.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) n++;
-            return n;
+            var i = (int)r[1];
+            var files = Files();
+            if (i >= 0 && i < files.Count)
+            {
+                var p = Resolve(_remote, files[i]);
+                if (p != null)
+                {
+                    try { size = File.Exists(p) ? (int)Math.Min(new FileInfo(p).Length, int.MaxValue) : 0; } catch { size = 0; }
+                    ret = (long)N.Str(files[i]);
+                }
+            }
         }
-        catch { return 0; }
+        catch { size = 0; ret = 0; }
+        if (r[2] != 0) Marshal.WriteInt32((IntPtr)r[2], size);
+        return ret;
     }
 
     /// <summary>ISteamUser::GetUserDataFolder: UTF-8, NUL terminated, no trailing separator.</summary>

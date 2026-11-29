@@ -27,9 +27,10 @@ public sealed class LaunchOptions
 }
 
 /// <summary>
-/// Starts Dota 2 with SKYNET.Hook.dll injected. Nothing is written into the game folder except the SKYNET\steam_api.ini
+/// Starts a game with SKYNET.Hook.dll injected. Nothing is written into the game folder except the SKYNET\steam_api.ini
 /// settings and the logs. EasyHook creates the game suspended and loads the hook before the game's own code runs; the hook
 /// patches the exports of the game's own steam_api64.dll in memory (see <see cref="HookInjector"/>).
+/// Any x64 game exe can be launched; its AppID comes from steam_appid.txt beside the exe, else from the library entry.
 /// </summary>
 public sealed class GameLauncher
 {
@@ -41,8 +42,16 @@ public sealed class GameLauncher
         if (!game.ExeExists)
             return LaunchResult.Fail($"Executable not found:\n{game.ExecutablePath}");
 
-        if (!string.Equals(Path.GetFileName(game.ExecutablePath), "dota2.exe", StringComparison.OrdinalIgnoreCase))
-            return LaunchResult.Fail("SKYNET launches Dota 2 (dota2.exe) only.");
+        // The only gate: SKYNET.Hook is x64 only.
+        var archError = CheckX64(game.ExecutablePath);
+        if (archError != null)
+            return LaunchResult.Fail(archError);
+
+        var appId = ResolveAppId(game);
+        if (appId == 0)
+            return LaunchResult.Fail(
+                $"No AppID for {game.Name}: there is no steam_appid.txt next to\n{game.ExecutablePath}\nand the library entry has no AppID. Set the AppID in the game settings.");
+        game.AppId = appId;
 
         try
         {
@@ -82,4 +91,57 @@ public sealed class GameLauncher
         game.LastPlayedUtc = DateTimeOffset.UtcNow;
         return LaunchResult.Ok(proc);
     }
+
+    /// <summary>steam_appid.txt beside the exe (digits only), else the library entry's AppId; 0 when neither gives one.</summary>
+    public static uint ResolveAppId(GameEntry game)
+    {
+        var fromFile = ReadSteamAppId(game.ExeFolder);
+        return fromFile != 0 ? fromFile : game.AppId;
+    }
+
+    /// <summary>The AppID in steam_appid.txt next to an exe, 0 when the file is missing or not a number.</summary>
+    public static uint ReadSteamAppId(string? directory)
+    {
+        if (string.IsNullOrWhiteSpace(directory)) return 0;
+        try
+        {
+            var path = Path.Combine(directory, "steam_appid.txt");
+            return File.Exists(path) &&
+                   uint.TryParse(File.ReadAllText(path).Trim('\0', ' ', '\t', '\r', '\n'), out var appId)
+                ? appId
+                : 0;
+        }
+        catch { return 0; }
+    }
+
+    /// <summary>Null when the exe is a 64-bit (AMD64) PE image, else a message for the user.</summary>
+    public static string? CheckX64(string exePath)
+    {
+        ushort machine;
+        try
+        {
+            using var fs = new FileStream(exePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var br = new BinaryReader(fs);
+            if (fs.Length < 0x40 || br.ReadUInt16() != 0x5A4D) return NotPe(exePath);
+            fs.Position = 0x3C;
+            var peOffset = br.ReadInt32();
+            if (peOffset < 0 || peOffset + 6 > fs.Length) return NotPe(exePath);
+            fs.Position = peOffset;
+            if (br.ReadUInt32() != 0x00004550) return NotPe(exePath);
+            machine = br.ReadUInt16();
+        }
+        catch (Exception ex)
+        {
+            return $"Cannot read the executable to check its architecture:\n{exePath}\n{ex.Message}";
+        }
+
+        return machine switch
+        {
+            0x8664 => null,
+            0x014C => $"{Path.GetFileName(exePath)} is a 32-bit (x86) executable. SKYNET.Hook is x64 only, so only 64-bit games can be launched.",
+            _ => $"{Path.GetFileName(exePath)} is not an x64 executable (PE machine type 0x{machine:X4}). SKYNET.Hook is x64 only, so only 64-bit games can be launched."
+        };
+    }
+
+    private static string NotPe(string exePath) => $"{Path.GetFileName(exePath)} is not a valid Windows executable (no PE header).";
 }

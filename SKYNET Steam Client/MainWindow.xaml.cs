@@ -508,7 +508,7 @@ public partial class MainWindow : Window
         {
             Name = Path.GetFileNameWithoutExtension(path),
             ExecutablePath = path,
-            AppId = TryReadAppId(path),
+            AppId = GameLauncher.ReadSteamAppId(Path.GetDirectoryName(path)),
             IconPng = IconExtractor.ExtractPng(path)
         };
 
@@ -516,17 +516,6 @@ public partial class MainWindow : Window
         App.Store.Save();
         LoadGames();
         OpenSettings(game);
-    }
-
-    private static uint TryReadAppId(string exePath)
-    {
-        try
-        {
-            var txt = Path.Combine(Path.GetDirectoryName(exePath) ?? "", "steam_appid.txt");
-            if (File.Exists(txt) && uint.TryParse(File.ReadAllText(txt).Trim('\0', ' ', '\t', '\r', '\n'), out var id)) return id;
-        }
-        catch { }
-        return 0;
     }
 
     private async void PlayStop_Click(object sender, RoutedEventArgs e)

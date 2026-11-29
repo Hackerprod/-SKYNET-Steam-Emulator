@@ -7,7 +7,7 @@ namespace SKYNET.Hook;
 internal sealed class Cfg
 {
     public string Server = HookConfig.DefaultServer;
-    public uint AppId = 570, ReportedAppId = 570, AccountId;
+    public uint AppId, ReportedAppId, AccountId;
     public string Persona = "", Instance = "", Language = "english", Role = "client";
     public bool UseActiveWebUser = true;
 }

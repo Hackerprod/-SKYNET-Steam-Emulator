@@ -6,7 +6,7 @@ using SKYNET.Iface;
 namespace SKYNET.Hook;
 
 /// <summary>
-/// Injected into dota2.exe by the launcher. Loads the game's own steam_api64.dll while the process is still suspended,
+/// Injected into the game exe by the launcher. Loads the game's own steam_api64.dll while the process is still suspended,
 /// memory-patches its exports (Hooks) and answers the Steamworks calls from the SKYNET server. Writes steam_api[.suffix].log and
 /// steam_api[.suffix].hits.tsv (the slots the game called) into the SKYNET folder beside the game executable.
 /// </summary>

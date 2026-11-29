@@ -292,29 +292,9 @@ public partial class App : Application
             {
                 Name = Path.GetFileNameWithoutExtension(target),
                 ExecutablePath = target,
-                AppId = ReadSteamAppId(Path.GetDirectoryName(target)) is var id and not 0 ? id
-                    : string.Equals(Path.GetFileName(target), "dota2.exe", StringComparison.OrdinalIgnoreCase) ? 570u : 0u
+                AppId = GameLauncher.ReadSteamAppId(Path.GetDirectoryName(target))
             };
 
         return null;
-    }
-
-    private static uint ReadSteamAppId(string? directory)
-    {
-        if (string.IsNullOrWhiteSpace(directory))
-            return 0;
-
-        try
-        {
-            var path = Path.Combine(directory, "steam_appid.txt");
-            return File.Exists(path) &&
-                   uint.TryParse(File.ReadAllText(path).Trim('\0', ' ', '\t', '\r', '\n'), out var appId)
-                ? appId
-                : 0;
-        }
-        catch
-        {
-            return 0;
-        }
     }
 }

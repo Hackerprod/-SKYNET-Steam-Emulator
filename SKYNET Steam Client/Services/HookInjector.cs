@@ -4,7 +4,7 @@ using SKYNET.Client.Models;
 namespace SKYNET.Client.Services;
 
 /// <summary>
-/// Starts dota2.exe with SKYNET.Hook.dll injected (the game's own steam_api64.dll loads and is patched in memory).
+/// Starts the game exe with SKYNET.Hook.dll injected (the game's own steam_api64.dll loads and is patched in memory).
 /// Injection arguments: the log folder, the process role and the log-file suffix (see HookEntryPoint).
 /// A hidden start creates the game suspended with SW_HIDE, injects, waits for the hook's ready event (named
 /// Local\SKYNET_HOOK_READY_&lt;pid&gt;, signalled once steam_api64.dll is patched) and only then resumes the game;

@@ -79,10 +79,10 @@ internal sealed class HookConfig
 {
     public string IniPath = "";
     /// <summary>[Game Settings] AppId = the game's real id (session, GC and server calls).</summary>
-    public uint AppId = 570;
+    public uint AppId;
     public uint CompatibilityAppId;
     /// <summary>CompatibilityAppId != 0 ? CompatibilityAppId : AppId (what the game is told: ISteamUtils::GetAppID, presence).</summary>
-    public uint ReportedAppId = 570;
+    public uint ReportedAppId;
     public string Language = "english";
     public string PersonaName = "";
     public uint AccountId;

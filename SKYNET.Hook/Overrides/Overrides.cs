@@ -94,6 +94,7 @@ internal static class Overrides
                 case "FileWriteAsync": return (o, r) => RemoteStorage.FileWriteAsync(r);
                 case "FileDelete": return (o, r) => RemoteStorage.FileDelete(r);
                 case "GetFileCount": return (o, r) => RemoteStorage.GetFileCount(r);
+                case "GetFileNameAndSize": return (o, r) => RemoteStorage.GetFileNameAndSize(r);
             }
             return null;
         }

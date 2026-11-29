@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     SKYNET.Hook: patches, in memory, the exports of the game's own steam_api64.dll so that the game talks to the SKYNET server.
-    Library = the EasyHook entry assembly (HookEntryPoint) injected into dota2.exe by SKYNET Steam Client.exe.
+    Library = the EasyHook entry assembly (HookEntryPoint) injected into the game exe by SKYNET Steam Client.exe.
   -->
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
