@@ -18,10 +18,20 @@ internal static class SteamInput
         {
             case "Init": return (o, r) => 1;
             case "Shutdown": return (o, r) => 1;
-            case "GetDigitalActionData": return (o, r) => Zeroed(r[1], 2);
+            case "GetDigitalActionData": return (o, r) => OnCallerStack(r[1]) ? Zeroed(r[1], 2) : 0;
             case "GetAnalogActionData": return (o, r) => Zeroed(r[1], 13);
         }
         return null;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern void GetCurrentThreadStackLimits(out UIntPtr low, out UIntPtr high);
+
+    /// <summary>The 2-byte InputDigitalActionData_t is returned in RAX by callers that follow the plain x64 rule (r[1] is then the controller handle) and
+    /// through a hidden pointer by the ones that do not (Spacewar: r[1] is a caller local): only a pointer inside this thread's stack is written to.</summary>
+    private static bool OnCallerStack(long p)
+    {
+        GetCurrentThreadStackLimits(out var low, out var high);
+        return (ulong)p >= (ulong)low && (ulong)p < (ulong)high;
     }
 
     /// <summary>Zero size bytes at the hidden return pointer and hand it back (an RAX-returned struct would have no pointer here: answer 0 = zeroed).</summary>
