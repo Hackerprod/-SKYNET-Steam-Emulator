@@ -24,6 +24,7 @@ internal static class SteamMusic
     private static bool _open;                                   // worker thread only
     private static volatile int _status = 3;
     private static float _volume = 1f;
+    private static bool _volumeSet;   // the game set the volume itself: the persisted one must not replace it
     private static Thread? _worker;
 
     public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
@@ -48,7 +49,7 @@ internal static class SteamMusic
     {
         v = float.IsNaN(v) || float.IsInfinity(v) ? 1f : Math.Max(0f, Math.Min(1f, v));
         bool changed;
-        lock (L) { changed = Math.Abs(_volume - v) > 0.0001f; _volume = v; }
+        lock (L) { changed = Math.Abs(_volume - v) > 0.0001f; _volume = v; _volumeSet = true; }
         if (!changed) return;
         Hub.Post(4002, BitConverter.GetBytes(v));
         Run(() => { ApplyVolume(); SaveState(); });
@@ -134,7 +135,7 @@ internal static class SteamMusic
             var p = N.DataPath("Music", "player-state.json");
             if (!File.Exists(p)) return;
             var s = J.Parse(File.ReadAllText(p));
-            lock (L) _volume = Math.Max(0f, Math.Min(1f, J.Get(s, "Volume") is IConvertible v ? Convert.ToSingle(v) : 1f));
+            lock (L) if (!_volumeSet) _volume = Math.Max(0f, Math.Min(1f, J.Get(s, "Volume") is IConvertible v ? Convert.ToSingle(v) : 1f));
             _index = _tracks.Count == 0 ? 0 : Mod(J.I(s, "TrackIndex"), _tracks.Count);
         }
         catch (Exception ex) { Log.W("music state load failed: " + ex.Message); }

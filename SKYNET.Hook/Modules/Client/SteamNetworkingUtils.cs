@@ -19,7 +19,7 @@ namespace SKYNET.Hook;
 /// </summary>
 internal static class SteamNetworkingUtils
 {
-    private const int NoMatch = 42, Current = 100, ConfigPtr = 5;
+    private const int NoMatch = 42, Current = 100, ConfigPtr = 5, GlobalScope = 1;
     private const int CbStatus = 201, CbAuth = 202, CbRelay = 203, CbMsgRequest = 204, CbMsgFailed = 205, CbFakeIp = 207, AllowWithoutAuth = 23, Unencrypted = 34;
 
     internal static IntPtr ConnectionStatusFn, AuthStatusFn, RelayStatusFn, MessagesSessionRequestFn, MessagesSessionFailedFn, FakeIPResultFn;
@@ -43,7 +43,7 @@ internal static class SteamNetworkingUtils
         switch (row.Name)
         {
             case "AllocateMessage": return (o, r) => (long)NetStructs.NewOutbound((int)r[1]);
-            case "CheckPingDataUpToDate": return (o, r) => { NetSerialized.PostStatus(o.Gs); return 1; };
+            case "CheckPingDataUpToDate": return (o, r) => { NetSerialized.AnnounceStatus(o.Gs); return 1; };
             case "GetRelayNetworkStatus": return (o, r) => RelayStatus(o.Gs, (IntPtr)r[1]);
             case "GetLocalTimestamp": return (o, r) => NetStructs.Micros();
             case "GetLocalPingLocation": return row.Ret == "float" ? (Func<IfaceObj, long[], long>)((o, r) => LocalPingLocation((IntPtr)r[1])) : null;
@@ -52,7 +52,7 @@ internal static class SteamNetworkingUtils
             case "ConvertPingLocationToString": return (o, r) => { NetStructs.PutString((IntPtr)r[2], (int)r[3], "us=8+5"); return 0; };
             case "ParsePingLocationString": return (o, r) => 1;
             case "GetPingToDataCenter": return (o, r) => { if (r[2] != 0) Marshal.WriteInt32((IntPtr)r[2], 0); return 0; };
-            case "SetConfigValue": return (o, r) => SetConfigValue(o.Gs, (int)r[1], (int)r[4], (IntPtr)r[5]);
+            case "SetConfigValue": return (o, r) => SetConfigValue(o.Gs, (int)r[1], (int)r[2], (int)r[4], (IntPtr)r[5]);
             case "GetConfigValue": return (o, r) => { if (r[4] != 0) Marshal.WriteInt32((IntPtr)r[4], 0); return 0; };
             case "GetConfigValueInfo":
                 if (row.Ret == "bool")   // 001-003: (value, const char** name, type*, scope*, next*) -> nothing known
@@ -71,13 +71,12 @@ internal static class SteamNetworkingUtils
 
     // ---------------------------------------------------------------- status
 
-    /// <summary>GetRelayNetworkStatus: fills SteamRelayNetworkStatus_t (272 bytes), queues it as callback 1281 and answers Current.</summary>
+    /// <summary>GetRelayNetworkStatus: fills SteamRelayNetworkStatus_t (272 bytes) and answers Current; the callbacks are announced once per side, not on every poll.</summary>
     private static long RelayStatus(bool gs, IntPtr details)
     {
         var b = NetSerialized.RelayStatus();
         if (details != IntPtr.Zero) Marshal.Copy(b, 0, details, b.Length);
-        Hub.Post(1281, b, gs);
-        Deliver(RelayStatusFn, b);
+        NetSerialized.AnnounceStatus(gs);
         return Current;
     }
 
@@ -93,10 +92,11 @@ internal static class SteamNetworkingUtils
     private static long Bits(float f) => BitConverter.ToInt32(BitConverter.GetBytes(f), 0);
 
     /// <summary>SetConfigValue: a Ptr value of the global callback range is read through its pointer (the SDK passes the address of the function pointer; NULL clears it); the
-    /// authentication and relay ones are answered at once with the current status. Every other value is accepted without effect.</summary>
-    private static long SetConfigValue(bool gs, int value, int dataType, IntPtr arg)
+    /// authentication and relay ones are answered at once with the current status. Only the global scope (k_ESteamNetworkingConfig_Global) is acted on: pointers of a connection
+    /// or listen socket scope are accepted without effect, like every other value.</summary>
+    private static long SetConfigValue(bool gs, int value, int scope, int dataType, IntPtr arg)
     {
-        if (dataType == ConfigPtr && value >= CbStatus && value <= CbFakeIp)
+        if (dataType == ConfigPtr && scope == GlobalScope && value >= CbStatus && value <= CbFakeIp)
         {
             var fn = arg == IntPtr.Zero ? IntPtr.Zero : Marshal.ReadIntPtr(arg);
             switch (value)

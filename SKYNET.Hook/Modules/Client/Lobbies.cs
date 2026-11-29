@@ -502,12 +502,6 @@ internal static class Lobbies
             return;
         }
         if (type == "lobby_chat") { OnChat(e, steam); return; }
-        if (type == "lobby_invite")
-        {
-            var inv = J.U64(e, "LobbyId");
-            if (inv != 0 && steam != 0) Hub.Post(503, N.Struct(24, b => { N.W64(b, 0, steam); N.W64(b, 8, inv); N.W64(b, 16, (J.U64(e, "AppId") & 0xFFFFFF) | (1UL << 24)); }));   // LobbyInvite_t: inviter, lobby, game id (app | game-app type)
-            return;
-        }
         var l = ParseLobby(J.Get(e, "Lobby"));
         if (l == null) return;
         Cache[l.Id] = l;

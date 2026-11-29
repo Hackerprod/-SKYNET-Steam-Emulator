@@ -297,6 +297,8 @@ internal static class NetFamilies
 
     
 
+    private static void ResetAnnounced() { lock (NetSerialized.Announced) { NetSerialized.Announced[0] = false; NetSerialized.Announced[1] = false; } }
+
     private static void StatusPointer()
     {
         var calls = new List<(uint Conn, int State, Thread T)>();
@@ -305,6 +307,9 @@ internal static class NetFamilies
         var fnPtr = Marshal.AllocHGlobal(8); Marshal.WriteIntPtr(fnPtr, Marshal.GetFunctionPointerForDelegate(cb));   // the SDK passes the address of the function pointer
         var u = "SteamNetworkingUtils004";
         Check(CU(u, "SetConfigValue", 201, 1, 0, 5, (long)fnPtr) == 1, "SetConfigValue(connection status callback) accepted");
+        var other = Marshal.AllocHGlobal(8); Marshal.WriteIntPtr(other, Marshal.GetFunctionPointerForDelegate(new SteamNetworkingUtils.StatusFn(p => calls.Add((0xFFFFu, 0, Thread.CurrentThread)))));
+        Keep.Add(other);
+        Check(CU(u, "SetConfigValue", 201, 3, 0, 5, (long)other) == 1 && SteamNetworkingUtils.ConnectionStatusFn == Marshal.ReadIntPtr(fnPtr), "SetConfigValue of a connection-scope pointer is accepted without effect");
         var v = "SteamNetworkingSockets013";
         var ls = (uint)C(v, true, "CreateListenSocketP2P", 0, 0, 0);
         var c = (uint)CU(v, "ConnectP2P", (long)Ident(Gs.SteamId), 0, 0, 0);
@@ -337,17 +342,19 @@ internal static class NetFamilies
     {
         foreach (var v in Versions("SteamNetworkingUtils"))
         {
-            Drain(false); Drain(true);
+            Drain(false); Drain(true); ResetAnnounced();
             Check(CU(v, "CheckPingDataUpToDate") == 1, v + ": CheckPingDataUpToDate = true");
             var q = Drain(false);
             Check(q.Count(x => x.Id == 1222 && x.Data.Length == 260) == 1 && q.Count(x => x.Id == 1281 && x.Data.Length == 272) == 1 && q.Count == 2, v + ": posts one 1222 (260) and one 1281 (272) on the caller's queue");
             Check(Drain(true).Count == 0, v + ": ... and nothing on the other side");
+            Check(CU(v, "CheckPingDataUpToDate") == 1 && Drain(false).Count == 0, v + ": a repeated CheckPingDataUpToDate posts nothing more");
             C(v, true, "CheckPingDataUpToDate"); Check(Drain(true).Count == 2 && Drain(false).Count == 0, v + ": a game-server object posts on the game-server queue");
             if (Has(v, "GetRelayNetworkStatus"))
             {
-                var b = Buf(272);
+                var b = Buf(272); ResetAnnounced();
                 Check(CU(v, "GetRelayNetworkStatus", (long)b) == 100 && Marshal.ReadInt32(b, 0) == 100 && Marshal.ReadInt32(b, 8) == 100 && Marshal.ReadInt32(b, 12) == 100 && Text(b + 16) == "Secure SDR", v + ": GetRelayNetworkStatus fills availability and text");
-                Check(Drain(false).Count(x => x.Id == 1281) == 1, v + ": ... and posts 1281");
+                Check(Drain(false).Count(x => x.Id == 1281) == 1, v + ": ... and posts 1281 once");
+                Check(CU(v, "GetRelayNetworkStatus", (long)b) == 100 && Drain(false).Count == 0, v + ": a repeated GetRelayNetworkStatus posts nothing more");
             }
             if (Has(v, "AllocateMessage"))
             {
@@ -412,10 +419,11 @@ internal static class NetFamilies
     {
         foreach (var v in Versions("SteamNetworkingSocketsSerialized"))
         {
-            Drain(false); Drain(true);
+            Drain(false); Drain(true); ResetAnnounced();
             CU(v, "PostConnectionStateMsg", 0, 0);
             var q = Drain(false);
             Check(q.Count(x => x.Id == 1222) == 1 && q.Count(x => x.Id == 1281) == 1 && Drain(true).Count == 0, v + ": PostConnectionStateMsg posts the status on the caller's queue only");
+            CU(v, "PostConnectionStateMsg", 0, 0); Check(Drain(false).Count == 0, v + ": a repeated PostConnectionStateMsg posts nothing more");
             if (Has(v, "BAllowDirectConnectToPeer")) Check(CU(v, "BAllowDirectConnectToPeer", (long)Ident(1)) == 1, v + ": BAllowDirectConnectToPeer = true");
             if (Has(v, "BeginAsyncRequestFakeIP")) Check(CU(v, "BeginAsyncRequestFakeIP", 1) == 1, v + ": BeginAsyncRequestFakeIP = 1");
         }
@@ -725,7 +733,7 @@ internal static class NetFamilies
                 Check(CU(spec, "GetLobbyChatEntry", (long)lobbyId, 0, (long)cu, (long)cbuf, 16, (long)ct) == 5 && Read(cbuf, 5).SequenceEqual(new byte[] { 11, 12, 13, 14, 15 }) && (ulong)Marshal.ReadInt64(cu) == 76561198000000903UL && Marshal.ReadInt32(ct) == 1, spec + ".GetLobbyChatEntry returns the bytes, the sender and the entry type");
                 Check(CU(spec, "GetLobbyChatEntry", (long)lobbyId, 7, (long)cu, (long)cbuf, 16, (long)ct) == 0 && Marshal.ReadInt64(cu) == 0, spec + ".GetLobbyChatEntry of an unknown id = 0");
             }
-            Lobbies.OnEvent("lobby_invite", new Dictionary<string, object> { ["Type"] = "lobby_invite", ["LobbyId"] = lobbyId, ["SteamId"] = 76561198000000904UL, ["AppId"] = 480 });
+            OverlayHost.OnInvite("lobby_invite", new Dictionary<string, object> { ["Type"] = "lobby_invite", ["LobbyId"] = lobbyId, ["SteamId"] = 76561198000000904UL, ["AppId"] = 480 });
             var iq = Drain(false);
             Check(iq.Count(x => x.Id == 503 && x.Data.Length == 24 && BitConverter.ToUInt64(x.Data, 0) == 76561198000000904UL && BitConverter.ToUInt64(x.Data, 8) == lobbyId && BitConverter.ToUInt64(x.Data, 16) == (480UL | (1UL << 24))) == 1, "lobby_invite -> LobbyInvite_t (503: inviter, lobby, game id)");
             Check(CU("SteamMatchMaking001", "SetLobbyMemberData_OLD", (long)lobbyId, (long)Str("a"), (long)Str("b")) == 1, "001 SetLobbyMemberData_OLD answers true");

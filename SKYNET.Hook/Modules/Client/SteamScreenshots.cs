@@ -161,11 +161,13 @@ internal static class SteamScreenshots
 
     private static string Render()
     {
+        List<object> snapshot;
         lock (Gate)
-            return J.Dump(Shots.Values.OrderBy(s => s.Handle).Select(s => (object)new Dictionary<string, object>
+            snapshot = Shots.Values.OrderBy(s => s.Handle).Select(s => (object)new Dictionary<string, object>
             {
                 ["Handle"] = s.Handle, ["AppId"] = s.AppId, ["Path"] = s.Path, ["ThumbnailPath"] = s.Thumb, ["VrPath"] = s.VrPath, ["VrType"] = s.VrType, ["Width"] = s.Width,
                 ["Height"] = s.Height, ["CreatedAtUnix"] = s.Created, ["Location"] = s.Location, ["TaggedUsers"] = s.Users.ToList(), ["PublishedFiles"] = s.Files.ToList(),
-            }).ToList());
+            }).ToList();
+        return J.Dump(snapshot);   // serialised outside the lock
     }
 }

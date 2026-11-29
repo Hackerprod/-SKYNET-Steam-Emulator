@@ -44,7 +44,7 @@ internal static class EventLoop
                             if (!initial) Lobbies.OnEvent(t, e);
                             break;
                         case "lobby_invite": case "game_invite":
-                            if (!initial) { if (t == "lobby_invite") Lobbies.OnEvent(t, e); OverlayHost.OnInvite(t, e); }
+                            if (!initial) OverlayHost.OnInvite(t, e);   // LobbyInvite_t (503) is posted there, together with the toast
                             break;
                         case "p2p_packet":   // by the wire transport: sockets_* connections, messages, the old socket API (legacy_sockets_*), else the P2P packets
                             if (initial) break;

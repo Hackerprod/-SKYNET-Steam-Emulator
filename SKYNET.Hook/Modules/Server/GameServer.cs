@@ -189,9 +189,7 @@ internal static class Gs
             case "EndAuthSession": Auth.End((ulong)r[1], true); return 0;
             case "CancelAuthTicket": Auth.Cancel((uint)r[1], true); return 0;
             case "UserHasLicenseForApp": return 0;   // k_EUserHasLicenseResultHasLicense
-            case "RequestUserGroupStatus": return 1;
-            case "HandleIncomingPacket": return 1;
-            case "GetNextOutgoingPacket": return 0;
+            case "RequestUserGroupStatus": case "HandleIncomingPacket": case "GetNextOutgoingPacket": return 0;   // no GSClientGroupStatus_t is ever posted; no packets are handled
             case "EnableHeartbeats": case "SetHeartbeatInterval": case "ForceHeartbeat": return 0;
             case "GetPublicIP_old": lock (L) return _ip;   // uint32 return of the old versions (host order)
             case "GetPublicIP":
@@ -391,7 +389,7 @@ internal static class NetSerialized
         switch (row.Name)
         {
             case "GetCertAsync": return (o, r) => GetCertAsync(o.Gs);
-            case "PostConnectionStateMsg": return (o, r) => { PostStatus(o.Gs); return 0; };
+            case "PostConnectionStateMsg": return (o, r) => { AnnounceStatus(o.Gs); return 0; };
             case "BAllowDirectConnectToPeer": return (o, r) => 1;
             case "BeginAsyncRequestFakeIP": return (o, r) => 1;   // a 32-bit int return
         }
@@ -466,9 +464,20 @@ internal static class NetSerialized
         return r;
     }
 
+    /// <summary>Per side (client, game server): the status was announced. Polling calls announce it once; a changed registration or setting posts it again (PostStatus).</summary>
+    internal static readonly bool[] Announced = new bool[2];
+
+    /// <summary>Posts the status once per side, whatever number of times the game asks.</summary>
+    internal static void AnnounceStatus(bool gs)
+    {
+        lock (Announced) { if (Announced[gs ? 1 : 0]) return; Announced[gs ? 1 : 0] = true; }
+        PostStatus(gs);
+    }
+
     /// <summary>Posts both status callbacks on the queue of one side (the caller's), and calls the global status function pointers the game registered, on the game thread.</summary>
     public static void PostStatus(bool gs, bool pointers = true)
     {
+        lock (Announced) Announced[gs ? 1 : 0] = true;
         var a = AuthStatus(); var r = RelayStatus();
         Hub.Post(AuthStatusId, a, gs); Hub.Post(RelayStatusId, r, gs);
         if (!pointers) return;

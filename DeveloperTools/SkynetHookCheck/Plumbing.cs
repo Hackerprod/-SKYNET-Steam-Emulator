@@ -96,7 +96,7 @@ internal static class Plumbing
         Check(f2(Pointer("bool", new[] { "const char *", "float" }, r => { got = r; return 1; }), 5, 6, -1.25f) == 1 && got[1] == 6 && F(got[2]) == -1.25f, "float at parameter 1");
 
         var f2x = Calli<CF2x>(typeof(long), typeof(long), typeof(long), typeof(float), typeof(long), typeof(long));
-        Check(f2x(Pointer("void", new[] { "int", "float", "int", "int" }, r => { got = r; return 1; }), 5, 6, 0.75f, 8, 9) == 1 && got[1] == 6 && F(got[2]) == 0.75f, "float at parameter 1 of 4");
+        Check(f2x(Pointer("void", new[] { "int", "float", "int", "int" }, r => { got = r; return 1; }), 5, 6, 0.75f, 8, 9) == 1 && got[1] == 6 && F(got[2]) == 0.75f && got[3] == 8 && got[4] == 9, "float at parameter 1 of 4 (the extra arguments arrive)");
 
         var f3 = Calli<CF3>(typeof(long), typeof(long), typeof(long), typeof(long), typeof(float));
         Check(f3(Pointer("bool", new[] { "CSteamID", "const char *", "float" }, r => { got = r; return 1; }), 5, 0x1234, 0x5678, 9.5f) == 1 && got[1] == 0x1234 && got[2] == 0x5678 && F(got[3]) == 9.5f, "float at parameter 2 (server-side stat)");

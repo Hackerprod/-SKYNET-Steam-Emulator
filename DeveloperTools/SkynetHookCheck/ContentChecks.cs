@@ -422,7 +422,7 @@ internal static class ContentChecks
 
         // ---- SteamGameServer (bound only: running them would register with a server) ----
         var gso = Obj("SteamGameServer015", true);
-        Check(Call(gso, "RequestUserGroupStatus", 1, 2) == 1 && Call(gso, "HandleIncomingPacket", 0, 0, 0, 0) == 1, "RequestUserGroupStatus / HandleIncomingPacket answer true");
+        Check(Call(gso, "RequestUserGroupStatus", 1, 2) == 0 && Call(gso, "HandleIncomingPacket", 0, 0, 0, 0) == 0, "RequestUserGroupStatus / HandleIncomingPacket answer 0");
         Check(Call(Obj("SteamGameServer012", true), "GetPublicIP_old") == 0, "GetPublicIP_old returns the (not yet known) public address as a plain uint32");
     }
 }

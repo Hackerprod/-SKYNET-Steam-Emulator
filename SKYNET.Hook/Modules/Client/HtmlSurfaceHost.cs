@@ -296,7 +296,8 @@ internal sealed class HtmlSurfaceHost : IDisposable
         try { f.BeginInvoke(action); } catch (InvalidOperationException) { }
     }
 
-    private void With(uint handle, Action<BrowserSession> action) => Run(() => { if (browsers.TryGetValue(handle, out var s)) action(s); });
+    /// <summary>Every call from the game (input, scripts, scrolling, size) may change what the page shows, so it marks the browser dirty; the timer paints a dirty browser only.</summary>
+    private void With(uint handle, Action<BrowserSession> action) => Run(() => { if (browsers.TryGetValue(handle, out var s)) { s.Dirty = true; action(s); } });
 
     private void HookBrowserEvents(BrowserSession s)
     {
@@ -352,7 +353,7 @@ internal sealed class HtmlSurfaceHost : IDisposable
     private void PaintBrowsers()
     {
         foreach (var s in browsers.Values.ToArray())
-            if (!s.Background && s.Browser.Document != null) PaintBrowser(s);
+            if (!s.Background && s.Dirty && s.Browser.Document != null) { s.Dirty = false; PaintBrowser(s); }
     }
 
     private static void PaintBrowser(BrowserSession s)

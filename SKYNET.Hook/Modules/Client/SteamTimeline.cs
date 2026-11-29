@@ -80,7 +80,7 @@ internal static class SteamTimeline
                 Hub.CompleteCall(call, 6001, N.Struct(88, b => id.CopyTo(b, 0)));   // { char id[64]; u64 recording ms; u64 longest clip ms; u32 clips; u32 screenshots } all 0
                 return (long)call;
             };
-            case "AddGamePhaseTag": return (o, r) => { lock (Gate) { Active().Tags.Add(new[] { N.ReadStr(r[1]), N.ReadStr(r[2]), N.ReadStr(r[3]), ((uint)r[4]).ToString() }); Persist(); } return 0; };
+            case "AddGamePhaseTag": return (o, r) => { lock (Gate) { var tags = Active().Tags; tags.Add(new[] { N.ReadStr(r[1]), N.ReadStr(r[2]), N.ReadStr(r[3]), ((uint)r[4]).ToString() }); if (tags.Count > MaxTags) tags.RemoveAt(0); Persist(); } return 0; };
             case "SetGamePhaseAttribute": return (o, r) => { lock (Gate) { Active().Attributes[N.ReadStr(r[1])] = new KeyValuePair<string, uint>(N.ReadStr(r[2]), (uint)r[3]); Persist(); } return 0; };
             case "OpenOverlayToGamePhase": return (o, r) => { ShowPhase(N.ReadStr(r[1])); return 0; };
             case "OpenOverlayToTimelineEvent": return (o, r) => { ShowEvent((ulong)r[1]); return 0; };
@@ -97,6 +97,7 @@ internal static class SteamTimeline
         {
             var h = _nextHandle++; var now = Now();
             Events[h] = new Ev { Handle = h, Title = title, Description = desc, Icon = icon, Priority = prio, StartOffset = start, Duration = duration, Clip = clip, Created = now, Updated = now, Ended = open ? (long?)null : now + (long)((duration ?? 0) * 1000) };
+            if (Events.Count > MaxEvents) foreach (var old in Events.Keys.OrderBy(k => k).Take(Events.Count - MaxEvents).ToList()) Events.Remove(old);
             Persist();
             return h;
         }
@@ -125,7 +126,16 @@ internal static class SteamTimeline
         }
     }
 
-    private static Phase NewPhase() { var p = new Phase { Sequence = Phases.Count + 1, Started = Now() }; Phases.Add(p); _active = p; return p; }
+    // A long session keeps the newest entries only: 10000 events, 1000 phases, 1000 tags per phase (the oldest are dropped).
+    private const int MaxEvents = 10000, MaxPhases = 1000, MaxTags = 1000;
+    private static int _phaseSequence;
+
+    private static Phase NewPhase()
+    {
+        var p = new Phase { Sequence = ++_phaseSequence, Started = Now() }; Phases.Add(p); _active = p;
+        if (Phases.Count > MaxPhases) Phases.RemoveRange(0, Phases.Count - MaxPhases);
+        return p;
+    }
     private static Phase Active() => _active ?? NewPhase();
     private static void EndActive() { if (_active == null) return; _active.Ended = Now(); _active = null; }
 
@@ -143,8 +153,9 @@ internal static class SteamTimeline
 
     private static string Render()
     {
+        Dictionary<string, object> snapshot;
         lock (Gate)
-            return J.Dump(new Dictionary<string, object>
+            snapshot = new Dictionary<string, object>
             {
                 ["AppId"] = Srv.C.AppId, ["SessionId"] = SessionId, ["GameMode"] = _gameMode, ["Tooltip"] = _tooltip, ["TooltipOffsetSeconds"] = _tooltipOffset,
                 ["Events"] = Events.Values.OrderBy(e => e.Handle).Select(e => (object)new Dictionary<string, object?>
@@ -158,7 +169,8 @@ internal static class SteamTimeline
                     ["Tags"] = p.Tags.Select(t => (object)new Dictionary<string, object> { ["Name"] = t[0], ["Icon"] = t[1], ["Group"] = t[2], ["Priority"] = uint.Parse(t[3]) }).ToList(),
                     ["Attributes"] = p.Attributes.ToDictionary(a => a.Key, a => (object)new Dictionary<string, object> { ["Value"] = a.Value.Key, ["Priority"] = a.Value.Value }),
                 }).ToList(),
-            });
+            };
+        return J.Dump(snapshot);   // serialised outside the lock
     }
 
     // ---- overlay ----

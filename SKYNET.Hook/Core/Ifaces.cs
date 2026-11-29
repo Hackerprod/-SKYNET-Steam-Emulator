@@ -20,6 +20,7 @@ internal sealed class ObjSlot
 // stack, where a float arrives correctly in the low 32 bits of a long slot. The shapes below put the float where the machine expects it; the rest of the slots
 // stay long. Dispatch gets the float as its IEEE bits in the low 32 bits of the long (BitConverter.ToSingle(BitConverter.GetBytes((int)r[i]), 0) reads it back).
 [UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long DF(long a, long b, float c);                    // float at parameter 1 (position 2, xmm2): UpdateStat-style (this, name, float), SetPageScaleFactor(handle, float, ...)
+[UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long DFx(long a, long b, float c, long d, long e);   // the same with two more parameters (this, handle, float, x, y): x in r9, y on the stack
 [UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long DFD(long a, long b, float c, double d);          // (this, name, float, double): ISteamUserStats::UpdateAvgRateStat, the float in xmm2 and the double in xmm3
 [UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long DF1(long a, float b, long c, long d);            // float at parameter 0 (position 1, xmm1), up to 3 parameters: SetVolume(float)
 [UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long DF3(long a, long b, long c, float d, long e);    // float at parameter 2 (position 3, xmm3): SetUserStatFloat(id, name, float); with a 4th parameter that is a double, it is the stack slot e: UpdateUserAvgRateStat(id, name, float, double)
@@ -124,7 +125,9 @@ internal static class Factory
         string T(int i) => i < t.Length ? t[i] : "";
         if (s.Row.Ret.Trim() == "float" && s.Plan.Arity <= 4)
             return new DRF((a, b, c, d) => BitConverter.ToSingle(BitConverter.GetBytes((int)Dispatch(s, new[] { a, b, c, d })), 0));
-        if ((t.Length == 2 || t.Length == 4) && T(1) == "float")
+        if (t.Length == 4 && T(1) == "float")
+            return new DFx((a, b, f, d, e) => Dispatch(s, new[] { a, b, (long)Bits(f), d, e }));
+        if (t.Length == 2 && T(1) == "float")
             return new DF((a, b, f) => Dispatch(s, new[] { a, b, (long)Bits(f), 0L }));
         if (t.Length == 3 && T(1) == "float" && T(2) == "double")
             return new DFD((a, b, f, d) => Dispatch(s, new[] { a, b, (long)Bits(f), BitConverter.DoubleToInt64Bits(d) }));
