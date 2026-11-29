@@ -107,6 +107,7 @@ internal static class Overrides
         }
         if (spec == "SteamNetworkingSockets013") return SteamNetworkingSockets.Find(m);   // exact versions: Spacewar's; Dota only uses ...Serialized005 (above)
         if (spec == "SteamNetworkingUtils004") return SteamNetworkingUtils.Find(m);
+        if (spec == "SteamMatchMakingServers003") return SteamMatchmakingServers.Find(m);
         if (Regex.IsMatch(spec, @"^SteamUtils\d+$"))
         {
             switch (m)

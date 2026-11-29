@@ -134,6 +134,15 @@ internal static class Srv
         return string.IsNullOrWhiteSpace(ini) ? null : ini;
     }
 
+    /// <summary>The game servers the server lists for an app (logged on, advertised, lease alive), or null when the call failed.</summary>
+    public static List<object>? ListGameServers(uint appId)
+    {
+        var t = Call("GET", "api/gameservers?appId=" + appId, null, 4000, out var st);
+        if (t == null || st / 100 != 2) { Log.W("GET api/gameservers status=" + st); return null; }
+        var o = J.Parse(t) as System.Collections.IEnumerable;
+        return o?.Cast<object>().ToList();
+    }
+
     public static object? UserRaw(ulong id)
     {
         var t = Send("GET", "api/users/" + id, null, 5000, out var st);

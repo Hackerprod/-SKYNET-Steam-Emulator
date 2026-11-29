@@ -24,8 +24,9 @@ internal static class Program
             case "selftest": return SelfTest(rest);
             case "iat": return Iat(rest);
             case "netsockets": return NetSockets.Run();
+            case "mms": return MatchmakingServers.Run();
         }
-        Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest|netsockets|iat ...");
+        Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest|netsockets|mms|iat ...");
         return 2;
     }
 
@@ -173,6 +174,7 @@ internal static class Program
         bad += CheckDll("dota2", DllArg(a, "--dota2", "SKYNET_CHECK_DOTA2_API", @"steamapps\common\dota 2 beta\game\bin\win64\steam_api64.dll"), new[] { "GetFileAttributesExW" });
         bad += CheckDll("farm", DllArg(a, "--farm", "SKYNET_CHECK_FARM_API", @"steamapps\common\FarmTogether\steam_api64.dll"), new[] { "GetModuleFileNameA" });
         bad += NetSockets.Run();
+        bad += MatchmakingServers.Run();
         bad += BaselineBound();
         var pr = ShimImports.SelfTestAttach(out var what);
         foreach (var x in pr) Console.WriteLine("selftest attach: " + x);

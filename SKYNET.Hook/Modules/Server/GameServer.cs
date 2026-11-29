@@ -50,7 +50,13 @@ internal static class Gs
     public static (uint Ip, ushort Port) Endpoint { get { lock (L) return (_ip, (ushort)_port); } }
 
     /// <summary>The state the server stores for this game server (what the browser lists), or null while it is not logged on or not advertised.</summary>
-    public static Dictionary<string, object>? Listed() { lock (L) { if (!_logged || !_advertise) return null; } return Dto(); }
+    public static Dictionary<string, object>? Listed()
+    {
+        lock (L) { if (!_logged || !_advertise) return null; }
+        var d = Dto();
+        d["Players"] = Players.Select(p => (object)new Dictionary<string, object> { ["SteamId"] = p.Key, ["Name"] = p.Value }).ToList();
+        return d;
+    }
 
     private static void Enqueue(string what, Action a)
     {
