@@ -5,6 +5,9 @@ namespace SKYNET.Hook;
 /// (tag legacy-steam-api): Init and Shutdown answer true (the legacy kept an "initialized" flag and polled XInput pads on a timer; a game
 /// only needs the call to succeed: Spacewar shows "SteamInput()->Init failed" and exits otherwise). The rest of the interface stays
 /// default slots (no controller connected, action handles 0), which is what the legacy answered for a machine without pads.
+/// GetDigitalActionData / GetAnalogActionData return their struct (InputDigitalActionData_t 2 bytes, InputAnalogActionData_t 13 bytes, both
+/// pack 1) through a hidden pointer the game passes in r[1]: the default slot leaves that caller local uninitialised, and the game then
+/// reads garbage as "button pressed" (Spacewar's stats screen bounced to the menu on its own). They write a zeroed struct and return the pointer.
 /// r[0] = this.
 /// </summary>
 internal static class SteamInput
@@ -15,7 +18,17 @@ internal static class SteamInput
         {
             case "Init": return (o, r) => 1;
             case "Shutdown": return (o, r) => 1;
+            case "GetDigitalActionData": return (o, r) => Zeroed(r[1], 2);
+            case "GetAnalogActionData": return (o, r) => Zeroed(r[1], 13);
         }
         return null;
+    }
+
+    /// <summary>Zero size bytes at the hidden return pointer and hand it back (an RAX-returned struct would have no pointer here: answer 0 = zeroed).</summary>
+    internal static long Zeroed(long p, int size)
+    {
+        if (p < 0x10000) return 0;
+        for (var i = 0; i < size; i++) System.Runtime.InteropServices.Marshal.WriteByte((IntPtr)p, i, 0);
+        return p;
     }
 }
