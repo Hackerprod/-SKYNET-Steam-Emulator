@@ -7,15 +7,15 @@ using System.Text;
 namespace SKYNET.Hook;
 
 /// <summary>
-/// ISteamMatchmakingServers003, the five calls Spacewar's server browser makes: RequestInternetServerList, RequestLANServerList, GetServerDetails, ReleaseRequest,
+/// ISteamMatchmakingServers003, the five calls a game's server browser makes: RequestInternetServerList, RequestLANServerList, GetServerDetails, ReleaseRequest,
 /// PingServer. Follows the legacy steam_api SteamMatchMakingServers (tag legacy-steam-api): the list is `GET api/gameservers?appId=` (logged-on, advertised, lease
 /// alive) plus the game server of this process, filtered by the game's filter terms (and/or/nand/nor groups, map, gamedir, gametype, gamedata*, gametags*, addr,
 /// gameaddr, dedicated, notfull, hasplayers, noplayers, linux, other keys = key/values), one gameserveritem_t per server (380 bytes) kept until ReleaseRequest;
 /// PingServer finds the server by address (query or game port) in the same list.
 /// Responses are C++ objects (vtable): they are called on the game thread, from the callback pump (<see cref="Pump"/>, one volatile read per Steam_BGetCallback),
 /// never from the worker that fetched the list.
-/// Differences from legacy: the `secure` filter term is treated as satisfied (Spacewar asks for secure=1; the emulator never reports a VAC-secure server, the
-/// legacy evaluated it literally and the Internet list stayed empty); the LAN list is the same list (nothing is broadcast); the request kinds Spacewar does not
+/// Differences from legacy: the `secure` filter term is treated as satisfied (a game's browser asks for secure=1; the emulator never reports a VAC-secure server, the
+/// legacy evaluated it literally and the Internet list stayed empty); the LAN list is the same list (nothing is broadcast); the request kinds not ported
 /// use (friends, favorites, history, spectator), refresh/cancel/count queries and player/rules queries stay default slots.
 /// r[0] = this.
 /// </summary>

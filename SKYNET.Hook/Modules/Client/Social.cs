@@ -105,7 +105,7 @@ internal static class Social
             old.TryGetValue(kv.Key, out var o);
             var f = Diff(o, kv.Value);
             if (f != 0) { Hub.Post(304, Hub_Persona(kv.Key, f)); Log.W("persona diff id=" + kv.Key + " flags=0x" + f.ToString("X")); }
-            // Dota re-reads keys such as "lobby" only on FriendRichPresenceUpdate_t (336), never on PersonaStateChange_t
+            // a game re-reads rich presence keys such as "lobby" only on FriendRichPresenceUpdate_t (336), never on PersonaStateChange_t; Steam sends 336 whenever a friend's rich presence changes
             if (!SameRich(o?.Rich, kv.Value.Rich)) { var b = new byte[16]; BitConverter.GetBytes(kv.Key).CopyTo(b, 0); BitConverter.GetBytes(Srv.C.ReportedAppId).CopyTo(b, 8); Hub.Post(336, b); }
         }
         foreach (var kv in old)
@@ -216,7 +216,7 @@ internal static class Social
     public static long GetFriendRelationship(long[] r)
     {
         var id = (ulong)r[1]; var u = Find(id); var rel = u == null ? 0 : u.Relationship;
-        // An outgoing request (4) is reported as friend (3): Dota's profile only offers the cancel/remove button for 3 and
+        // An outgoing request (4) is reported as friend (3) so that a profile UI offers the cancel/remove button (it does so only for 3) and
         // "add" for everything else (legacy default FriendOutgoingAsFriend=true); enumerations and flags keep the real 4.
         return rel == 4 ? 3 : rel;
     }

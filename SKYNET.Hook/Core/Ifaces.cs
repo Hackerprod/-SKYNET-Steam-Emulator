@@ -167,7 +167,7 @@ internal static class Factory
         return 0;
     }
 
-    /// <summary>Per-slot hit table for the report ("which slots does Dota actually call").</summary>
+    /// <summary>Per-slot hit table for the report ("which slots does the game actually call").</summary>
     public static string HitsTsv()
     {
         var sb = new System.Text.StringBuilder("interface\tmethod\thits\toverride\tfirst_caller\n");

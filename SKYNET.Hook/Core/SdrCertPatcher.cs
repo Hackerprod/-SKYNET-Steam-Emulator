@@ -18,10 +18,10 @@ namespace SKYNET.Hook
     /// body crashes the game at the menu (certstore.cpp Fatal Assertion).
     ///
     /// The marker is constant for every ed25519 key, so this survives Valve rotating
-    /// their CA key across Dota updates (unlike matching a hard-coded Valve key).
+    /// their CA key across game updates (unlike matching a hard-coded Valve key).
     ///
     /// Timing/threading: the patch must run on a game thread with the loader lock
-    /// free, never the init thread (touching modules or creating a thread while Dota
+    /// free, never the init thread (touching modules or creating a thread while the game
     /// loads DLLs deadlocks at ~30MB). It is driven by TryPatchNow() on the game's
     /// first SDR cert request (GetCertAsync), which is also why games that never use
     /// SDR pay nothing: they never load the DLL and never call in here.
@@ -59,8 +59,8 @@ namespace SKYNET.Hook
         /// <summary>
         /// Announces the patcher. Does NO work on the calling (init) thread: it must
         /// not create a thread or touch module memory here. Creating a thread during
-        /// Dota's startup triggers DLL_THREAD_ATTACH, which needs the loader lock
-        /// Dota holds while loading DLLs on other threads -> deadlock (init hangs at
+        /// The game's startup triggers DLL_THREAD_ATTACH, which needs the loader lock
+        /// the game holds while loading DLLs on other threads -> deadlock (init hangs at
         /// ~30MB). The real patch happens later, from TryPatchNow(), when the game
         /// makes its first SDR cert request (GetCertAsync) on a game thread with the
         /// loader lock free.
@@ -150,7 +150,7 @@ namespace SKYNET.Hook
 
             // Resolve each target by name with GetModuleHandle instead of walking
             // Process.Modules: enumerating the module list takes the loader lock,
-            // which deadlocks while Dota is still busy loading DLLs at startup.
+            // which deadlocks while the game is still busy loading DLLs at startup.
             foreach (var name in TargetModules)
             {
                 IntPtr handle = GetModuleHandle(name);

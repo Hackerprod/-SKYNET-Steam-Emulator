@@ -20,7 +20,7 @@ namespace SKYNET.Hook;
 ///  - Stat defaults and achievement names/texts come from the session (StatDefinitions, AchievementDefinitions); with no definitions
 ///    any achievement name is accepted (legacy IsKnownOrUnconfigured).
 ///  - A client prefetches its own document right after the first login (one GET, on the worker; none for a dedicated server), and the
-///    first read of own stats waits for it at most 2.5 s: a game that never calls RequestCurrentStats (Spacewar) must not start from zeros
+///    first read of own stats waits for it at most 2.5 s: a game that never calls RequestCurrentStats must not start from zeros
 ///    and overwrite the server copy at its first StoreStats.
 ///  - UpdateAvgRateStat accumulates the hidden float stats "__skynet_avg_count::NAME" and "__skynet_avg_duration::NAME" and sets NAME = count / duration (legacy).
 ///  - GetAchievementIcon registers the definition icon (or a generated 64x64 check / padlock) in the Images registry, one handle per (name, achieved).
@@ -28,7 +28,7 @@ namespace SKYNET.Hook;
 ///    LeaderboardFindResult_t (1104), LeaderboardScoresDownloaded_t (1105), LeaderboardScoreUploaded_t (1106). The leaderboard handle is the server id; the
 ///    entries of a download are kept under their own handle (last 256 downloads) for GetDownloadedLeaderboardEntry. The names of the users in a download are
 ///    fetched (Social.Prefetch) before the call completes, as the game reads them once. A failed or invalid request completes with a zero struct.
-/// Not implemented (no game call seen): GetUserStat*, ResetAllStats, FindLeaderboard, leaderboard counts/sort/display, entries for users, UGC, global stats and percentages.
+/// Not implemented (the legacy did not either): GetUserStat*, ResetAllStats, FindLeaderboard, leaderboard counts/sort/display, entries for users, UGC, global stats and percentages.
 /// r[0] = this; CSteamID by value = one register; bool results are the low byte; a float argument arrives as its bits in the register
 /// (UpdateAvgRateStat: the float bits in r[2], the double bits in r[3]).
 /// </summary>

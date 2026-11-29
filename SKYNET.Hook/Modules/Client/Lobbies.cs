@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 namespace SKYNET.Hook;
 
 /// <summary>
-/// ISteamMatchmaking 009, the method set Farm Together and Spacewar use to host, find, join and start a game. Follows the logic of the legacy
+/// ISteamMatchmaking 009, host, find, join and start a game through lobbies. Follows the logic of the legacy
 /// steam_api SteamMatchmaking (tag legacy-steam-api) against the same server endpoints and payloads:
 ///  - SetLobbyData with lobby id 0 is buffered (the game sets its session properties before CreateLobby) and sent as the initial
 ///    LobbyData of POST api/lobbies; with a real id the cached lobby changes, LobbyDataUpdate_t (505) is posted, PUT api/lobbies/{id}/data
@@ -261,7 +261,7 @@ internal static class Lobbies
     private static void LeaveLobby(ulong id)
     {
         Note("LeaveLobby", "LeaveLobby lobby=" + id + (id == 0 ? " (invalid id, nothing to leave)" : ""));
-        if (id == 0) return;   // Spacewar calls it with an invalid id when the lobby was never entered
+        if (id == 0) return;   // a game can call it with an invalid id when the lobby was never entered
         Cache.TryRemove(id, out _);
         PostChatUpdate(id, Srv.SelfId, 2);
         Hub.Post(505, N.Struct(24, b => { N.W64(b, 0, id); N.W64(b, 8, id); }));   // success = false

@@ -2,10 +2,10 @@ using SKYNET.Iface;
 namespace SKYNET.Hook;
 
 /// <summary>
-/// ISteamNetworkingSockets013, the twelve calls Spacewar makes (listen, connect, accept, close, send, receive, connection info, poll groups), bound by exact
-/// version so Dota's SteamNetworkingSocketsSerialized005 and the other versions stay untouched. Follows the legacy steam_api SteamNetworkingSockets
+/// ISteamNetworkingSockets013, the twelve calls of the legacy implementation (listen, connect, accept, close, send, receive, connection info, poll groups), bound by exact
+/// version so SteamNetworkingSocketsSerialized005 and the other versions stay untouched. Follows the legacy steam_api SteamNetworkingSockets
 /// (tag legacy-steam-api) with the state machine in <see cref="Net"/>; every other slot (messages API, user data, real-time status, fake IPs, hosted servers...)
-/// stays a default slot: the games we serve do not call them.
+/// stays a default slot: the legacy did not implement them.
 /// Differences from legacy: handles are global (a client and a game-server object of the same process mix them), a local CloseConnection posts the
 /// (state -> None) callback of the real library instead of ProblemDetectedLocally, ConnectP2P to a listener of this process never leaves the process.
 /// r[0] = this; HSteamNetConnection / HSteamListenSocket are 32 bits; bool results are the low byte.

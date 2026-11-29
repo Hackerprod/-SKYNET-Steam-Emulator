@@ -26,13 +26,13 @@ internal sealed class NetListener { public uint Handle; public bool Gs; public i
 internal sealed class NetGroup { public uint Handle; public int Next; }
 
 /// <summary>
-/// The connection state machine behind ISteamNetworkingSockets 013 (what Spacewar uses: listen / connect / accept / send / receive / close / poll group / info).
-/// One process-wide handle table (a client object and a game-server object of the same process share handles, Spacewar mixes them). Every state change posts one
+/// The connection state machine behind ISteamNetworkingSockets 013 (listen / connect / accept / send / receive / close / poll group / info).
+/// One process-wide handle table (a client object and a game-server object of the same process share handles; a game may mix them). Every state change posts one
 /// SteamNetConnectionStatusChangedCallback_t (1221) on the queue of the side that owns the connection, under the lock, so the order per connection is kept.
 /// Delivery: when both ends are in this process the bytes go straight to the peer's inbox (loopback: Start New Server); otherwise through the SKYNET server
 /// (`api/network/p2p/send-batch` frames `sockets_open|accept|reject|close|data`, answered by `p2p_packet` events: Net.OnFrame). The relay is reliable and FIFO
 /// (HTTP, one sender thread), so there are no timers, keep-alives or retransmissions: the game's own timeouts apply. The game's callback is the only status path
-/// (no function-pointer callbacks, nobody in the games we serve sets one).
+/// (function-pointer status callbacks are not supported).
 /// </summary>
 internal static class Net
 {

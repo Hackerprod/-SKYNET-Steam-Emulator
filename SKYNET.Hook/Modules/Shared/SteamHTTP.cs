@@ -5,7 +5,7 @@ namespace SKYNET.Hook;
 
 /// <summary>
 /// ISteamHTTP (STEAMHTTP_INTERFACE_VERSION001..003): no real network access, like the legacy SteamHTTP.cs. The SDR config fetch is answered from
-/// our own config, two Dota store/pro-circuit pages get the same local stub bodies the legacy returned, every other URL gets 200 "{}".
+/// our own config, two web API paths that games poll for event and league data get the legacy empty-result bodies, every other URL gets 200 "{}".
 /// Responses carry the Content-Type and Content-Length headers the legacy generated.
 /// </summary>
 internal static class Http
@@ -42,6 +42,7 @@ internal static class Http
         {
             try { return SdrConfig.Json; } catch (Exception ex) { Log.W("SDR config build failed: " + ex.Message); return "{}"; }
         }
+        // two web API paths that games poll: the legacy answered them with these empty results
         if (url.IndexOf("events/ajaxgetpartnereventspageable", StringComparison.OrdinalIgnoreCase) >= 0)
             return "{\"success\":1,\"events\":[],\"results_html\":\"\",\"last_time\":0,\"more_events\":false,\"total_count\":0}";
         if (url.IndexOf("proregistration/getdpcdata", StringComparison.OrdinalIgnoreCase) >= 0)

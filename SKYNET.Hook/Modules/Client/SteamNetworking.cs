@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 namespace SKYNET.Hook;
 
 /// <summary>
-/// ISteamNetworking 005, the six P2P calls Farm Together's UNET transport makes. Follows the logic of the legacy steam_api
+/// ISteamNetworking 005, the six P2P calls of the legacy implementation. Follows the logic of the legacy steam_api
 /// SteamNetworking + APIClient P2P relay (tag legacy-steam-api) against the same server endpoints:
 ///  - SendP2PPacket copies the bytes into an outgoing queue; one dispatcher thread posts up to 64 packets at a time to
 ///    api/network/p2p/send-batch (single api/network/p2p/send per packet when the batch is refused). The game thread never does HTTP.
