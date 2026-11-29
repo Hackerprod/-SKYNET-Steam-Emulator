@@ -30,7 +30,9 @@ internal static class Hub
 
     private static void Enqueue(int id, byte[] data, bool gs, bool force)
     {
-        var pipe = gs ? GsPipe : ClientPipe;
+        // The small cap applies only to a queue that provably has no reader: the OTHER pipe exists and this one does not (the client queue of a dedicated
+        // process; the GS queue of a client without a local game). Before any pipe exists (Session.Start runs from CreateInterface, before CreateSteamPipe) the normal cap holds.
+        var pipe = gs ? (GsPipe || !ClientPipe) : (ClientPipe || !GsPipe);
         var depth = gs ? Interlocked.Increment(ref _gn) : Interlocked.Increment(ref _cn);
         if (!force && depth > (pipe ? Cap : CapNoPipe))
         {

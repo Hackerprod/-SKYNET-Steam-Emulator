@@ -84,7 +84,7 @@ internal static unsafe class SteamClientShim
         Exp("Steam_GetAPICallResult", new GetResD(GetAPICallResult));
         Exp("Steam_ReleaseThreadLocalMemory", new RelTlsD(b => { }));
         Exp("Steam_IsKnownInterface", new KnownD(p => 1));
-        Exp("Steam_NotifyMissingInterface", new MissingD((pipe, p) => Log.W("export Steam_NotifyMissingInterface(pipe=" + pipe + ", \"" + N.ReadStr((long)p) + "\")")));
+        Exp("Steam_NotifyMissingInterface", new MissingD((pipe, p) => { try { Log.W("export Steam_NotifyMissingInterface(pipe=" + pipe + ", \"" + N.ReadStr((long)p) + "\")"); } catch { } }));
         Exp("Steam_GetHSteamUserCurrent", new IntD(() => Hub.ClientUser));
         Log.W("fake steamclient64 module = 0x" + ((long)Sentinel).ToString("X") + ", " + Table.Count + " exports");
     }
@@ -111,7 +111,19 @@ internal static unsafe class SteamClientShim
 
     // ---------------------------------------------------------------- exports
 
+    private static int _faults;
+    private static void Fault(string where, Exception ex)
+    {
+        Interlocked.Increment(ref ShimStats.Warn);
+        if (Interlocked.Increment(ref _faults) <= 20) { try { Log.W("SHIM-WARN export fault in " + where + ": " + ex); } catch { } }
+    }
+
     private static IntPtr CreateInterface(IntPtr name, IntPtr rc)
+    {
+        try { return CreateInterface_I(name, rc); }
+        catch (Exception ex) { Fault("CreateInterface", ex); try { if (rc != IntPtr.Zero) Marshal.WriteInt32(rc, 1); } catch { } return IntPtr.Zero; }
+    }
+    private static IntPtr CreateInterface_I(IntPtr name, IntPtr rc)
     {
         var v = N.ReadStr((long)name);
         var p = Factory.Get(v, false);
@@ -158,6 +170,11 @@ internal static unsafe class SteamClientShim
 
     private static int BGetCallback(int pipe, IntPtr msg)
     {
+        try { return BGetCallback_I(pipe, msg); }
+        catch (Exception ex) { Fault("Steam_BGetCallback", ex); return 0; }
+    }
+    private static int BGetCallback_I(int pipe, IntPtr msg)
+    {
         Interlocked.Increment(ref ShimStats.BGetPoll);
         var gs = pipe == GsHandle;
         while (true)
@@ -190,6 +207,11 @@ internal static unsafe class SteamClientShim
     }
 
     private static int GetAPICallResult(int pipe, ulong call, IntPtr buf, int cub, int expected, IntPtr failed)
+    {
+        try { return GetAPICallResult_I(pipe, call, buf, cub, expected, failed); }
+        catch (Exception ex) { Fault("Steam_GetAPICallResult", ex); return 0; }
+    }
+    private static int GetAPICallResult_I(int pipe, ulong call, IntPtr buf, int cub, int expected, IntPtr failed)
     {
         var ok = Hub.GetCallResult(call, buf, cub, expected, out var f);
         if (failed != IntPtr.Zero) Marshal.WriteByte(failed, (byte)(f ? 1 : 0));

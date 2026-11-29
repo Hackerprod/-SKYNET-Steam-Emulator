@@ -142,8 +142,21 @@ internal static unsafe partial class ShimImports
 
     private static void Last(uint e) => K.SetLastError(e);
 
+    private static int _faults;
+    /// <summary>An exception inside a thunk would terminate the game through the CLR: log it (first 20) and return the default.</summary>
+    private static void Fault(string where, Exception ex)
+    {
+        Interlocked.Increment(ref ShimStats.Warn);
+        if (Interlocked.Increment(ref _faults) <= 20) { try { Log.W("SHIM-WARN thunk fault in " + where + ": " + ex); } catch { } }
+    }
+
     // ------------------------------------------------------------------ the thunks
     private static IntPtr LoadLibraryExW(IntPtr name, IntPtr hf, uint flags)
+    {
+        try { return LoadLibraryExW_I(name, hf, flags); }
+        catch (Exception ex) { Fault("LoadLibraryExW", ex); return default; }
+    }
+    private static IntPtr LoadLibraryExW_I(IntPtr name, IntPtr hf, uint flags)
     {
         if (FakeNameW((char*)name))
         {
@@ -156,6 +169,11 @@ internal static unsafe partial class ShimImports
     }
     private static IntPtr LoadLibraryExA(IntPtr name, IntPtr hf, uint flags)
     {
+        try { return LoadLibraryExA_I(name, hf, flags); }
+        catch (Exception ex) { Fault("LoadLibraryExA", ex); return default; }
+    }
+    private static IntPtr LoadLibraryExA_I(IntPtr name, IntPtr hf, uint flags)
+    {
         if (FakeNameA((byte*)name))
         {
             _loaded = true; Interlocked.Increment(ref ShimStats.LoadFake);
@@ -167,11 +185,21 @@ internal static unsafe partial class ShimImports
     }
     private static IntPtr LoadLibraryW(IntPtr name)
     {
+        try { return LoadLibraryW_I(name); }
+        catch (Exception ex) { Fault("LoadLibraryW", ex); return default; }
+    }
+    private static IntPtr LoadLibraryW_I(IntPtr name)
+    {
         if (FakeNameW((char*)name)) { _loaded = true; Interlocked.Increment(ref ShimStats.LoadFake); Last(0); return Sentinel; }
         Interlocked.Increment(ref ShimStats.LoadPass);
         var r = rLoadLibW(name); Last(K.GetLastError()); return r;
     }
     private static IntPtr LoadLibraryA(IntPtr name)
+    {
+        try { return LoadLibraryA_I(name); }
+        catch (Exception ex) { Fault("LoadLibraryA", ex); return default; }
+    }
+    private static IntPtr LoadLibraryA_I(IntPtr name)
     {
         if (FakeNameA((byte*)name)) { _loaded = true; Interlocked.Increment(ref ShimStats.LoadFake); Last(0); return Sentinel; }
         Interlocked.Increment(ref ShimStats.LoadPass);
@@ -180,11 +208,21 @@ internal static unsafe partial class ShimImports
 
     private static IntPtr GetModuleHandleW(IntPtr name)
     {
+        try { return GetModuleHandleW_I(name); }
+        catch (Exception ex) { Fault("GetModuleHandleW", ex); return default; }
+    }
+    private static IntPtr GetModuleHandleW_I(IntPtr name)
+    {
         if (name != IntPtr.Zero && _loaded && FakeNameW((char*)name)) { Interlocked.Increment(ref ShimStats.ModFake); Last(0); return Sentinel; }
         Interlocked.Increment(ref ShimStats.ModPass);
         var r = rGetModW(name); Last(K.GetLastError()); return r;
     }
     private static IntPtr GetModuleHandleA(IntPtr name)
+    {
+        try { return GetModuleHandleA_I(name); }
+        catch (Exception ex) { Fault("GetModuleHandleA", ex); return default; }
+    }
+    private static IntPtr GetModuleHandleA_I(IntPtr name)
     {
         if (name != IntPtr.Zero && _loaded && FakeNameA((byte*)name)) { Interlocked.Increment(ref ShimStats.ModFake); Last(0); return Sentinel; }
         Interlocked.Increment(ref ShimStats.ModPass);
@@ -192,11 +230,21 @@ internal static unsafe partial class ShimImports
     }
     private static int GetModuleHandleExW(uint flags, IntPtr name, IntPtr outH)
     {
+        try { return GetModuleHandleExW_I(flags, name, outH); }
+        catch (Exception ex) { Fault("GetModuleHandleExW", ex); return default; }
+    }
+    private static int GetModuleHandleExW_I(uint flags, IntPtr name, IntPtr outH)
+    {
         if ((flags & 4) == 0 && name != IntPtr.Zero && _loaded && FakeNameW((char*)name) && outH != IntPtr.Zero) { Interlocked.Increment(ref ShimStats.ModFake); *(IntPtr*)outH = Sentinel; Last(0); return 1; }
         Interlocked.Increment(ref ShimStats.ModPass);
         var r = rGetModExW(flags, name, outH); Last(K.GetLastError()); return r;
     }
     private static int GetModuleHandleExA(uint flags, IntPtr name, IntPtr outH)
+    {
+        try { return GetModuleHandleExA_I(flags, name, outH); }
+        catch (Exception ex) { Fault("GetModuleHandleExA", ex); return default; }
+    }
+    private static int GetModuleHandleExA_I(uint flags, IntPtr name, IntPtr outH)
     {
         if ((flags & 4) == 0 && name != IntPtr.Zero && _loaded && FakeNameA((byte*)name) && outH != IntPtr.Zero) { Interlocked.Increment(ref ShimStats.ModFake); *(IntPtr*)outH = Sentinel; Last(0); return 1; }
         Interlocked.Increment(ref ShimStats.ModPass);
@@ -204,6 +252,11 @@ internal static unsafe partial class ShimImports
     }
 
     private static IntPtr GetProcAddress(IntPtr h, IntPtr name)
+    {
+        try { return GetProcAddress_I(h, name); }
+        catch (Exception ex) { Fault("GetProcAddress", ex); return default; }
+    }
+    private static IntPtr GetProcAddress_I(IntPtr h, IntPtr name)
     {
         if (h == Sentinel && h != IntPtr.Zero)
         {
@@ -229,12 +282,22 @@ internal static unsafe partial class ShimImports
 
     private static int FreeLibrary(IntPtr h)
     {
+        try { return FreeLibrary_I(h); }
+        catch (Exception ex) { Fault("FreeLibrary", ex); return default; }
+    }
+    private static int FreeLibrary_I(IntPtr h)
+    {
         if (h == Sentinel && h != IntPtr.Zero) { Interlocked.Increment(ref ShimStats.FreeFake); if (!_warming) Log.W("FreeLibrary(FAKE steamclient64) -> true"); Last(0); return 1; }
         Interlocked.Increment(ref ShimStats.FreePass);
         var r = rFree(h); Last(K.GetLastError()); return r;
     }
 
     private static uint GetModuleFileNameW(IntPtr h, IntPtr buf, uint size)
+    {
+        try { return GetModuleFileNameW_I(h, buf, size); }
+        catch (Exception ex) { Fault("GetModuleFileNameW", ex); return default; }
+    }
+    private static uint GetModuleFileNameW_I(IntPtr h, IntPtr buf, uint size)
     {
         if (h == Sentinel && h != IntPtr.Zero)
         {
@@ -251,6 +314,11 @@ internal static unsafe partial class ShimImports
         var r = rFileW(h, buf, size); Last(K.GetLastError()); return r;
     }
     private static uint GetModuleFileNameA(IntPtr h, IntPtr buf, uint size)
+    {
+        try { return GetModuleFileNameA_I(h, buf, size); }
+        catch (Exception ex) { Fault("GetModuleFileNameA", ex); return default; }
+    }
+    private static uint GetModuleFileNameA_I(IntPtr h, IntPtr buf, uint size)
     {
         if (h == Sentinel && h != IntPtr.Zero)
         {
@@ -269,6 +337,11 @@ internal static unsafe partial class ShimImports
 
     private static uint GetFileAttributesW(IntPtr path)
     {
+        try { return GetFileAttributesW_I(path); }
+        catch (Exception ex) { Fault("GetFileAttributesW", ex); return default; }
+    }
+    private static uint GetFileAttributesW_I(IntPtr path)
+    {
         if (path != IntPtr.Zero)
         {
             var t = TailW((char*)path);
@@ -278,6 +351,11 @@ internal static unsafe partial class ShimImports
         var r = rAttr(path); Last(K.GetLastError()); return r;
     }
     private static int GetFileAttributesExW(IntPtr path, int level, IntPtr info)
+    {
+        try { return GetFileAttributesExW_I(path, level, info); }
+        catch (Exception ex) { Fault("GetFileAttributesExW", ex); return default; }
+    }
+    private static int GetFileAttributesExW_I(IntPtr path, int level, IntPtr info)
     {
         if (path != IntPtr.Zero && level == 0 && info != IntPtr.Zero)
         {
@@ -296,6 +374,11 @@ internal static unsafe partial class ShimImports
 
     // ------------------------------------------------------------------ the fake registry (Software\Valve\Steam[\ActiveProcess])
     private static int RegOpenKeyExW(IntPtr hKey, IntPtr sub, uint opts, uint sam, IntPtr outKey)
+    {
+        try { return RegOpenKeyExW_I(hKey, sub, opts, sam, outKey); }
+        catch (Exception ex) { Fault("RegOpenKeyExW", ex); return default; }
+    }
+    private static int RegOpenKeyExW_I(IntPtr hKey, IntPtr sub, uint opts, uint sam, IntPtr outKey)
     {
         if (outKey != IntPtr.Zero && sub != IntPtr.Zero)
         {
@@ -317,6 +400,11 @@ internal static unsafe partial class ShimImports
     }
 
     private static int RegQueryValueExW(IntPtr hKey, IntPtr name, IntPtr reserved, IntPtr type, IntPtr data, IntPtr cb)
+    {
+        try { return RegQueryValueExW_I(hKey, name, reserved, type, data, cb); }
+        catch (Exception ex) { Fault("RegQueryValueExW", ex); return default; }
+    }
+    private static int RegQueryValueExW_I(IntPtr hKey, IntPtr name, IntPtr reserved, IntPtr type, IntPtr data, IntPtr cb)
     {
         if (hKey == FakeApKey || hKey == FakeBaseKey)
         {
@@ -349,6 +437,11 @@ internal static unsafe partial class ShimImports
 
     private static int RegCloseKey(IntPtr hKey)
     {
+        try { return RegCloseKey_I(hKey); }
+        catch (Exception ex) { Fault("RegCloseKey", ex); return default; }
+    }
+    private static int RegCloseKey_I(IntPtr hKey)
+    {
         if (hKey == FakeApKey || hKey == FakeBaseKey) { Interlocked.Increment(ref ShimStats.RegCloseFake); return 0; }
         Interlocked.Increment(ref ShimStats.RegClosePass);
         var r = rRegClose(hKey); Last(K.GetLastError()); return r;
@@ -356,6 +449,11 @@ internal static unsafe partial class ShimImports
 
     /// <summary>SteamAPI_RestartAppIfNecessary: when the env SteamAppId is not the game's own id the original runs `steam://run/&lt;id&gt;` here and the game quits. Never launch Steam.</summary>
     private static IntPtr ShellExecuteW(IntPtr hwnd, IntPtr op, IntPtr file, IntPtr parms, IntPtr dir, int show)
+    {
+        try { return ShellExecuteW_I(hwnd, op, file, parms, dir, show); }
+        catch (Exception ex) { Fault("ShellExecuteW", ex); return default; }
+    }
+    private static IntPtr ShellExecuteW_I(IntPtr hwnd, IntPtr op, IntPtr file, IntPtr parms, IntPtr dir, int show)
     {
         Interlocked.Increment(ref ShimStats.ShellBlocked); Interlocked.Increment(ref ShimStats.Warn);
         if (!_warming) Log.W("SHIM-WARN RESTART-APP-BLOCKED ShellExecuteW(" + (file == IntPtr.Zero ? "" : Marshal.PtrToStringUni(file)) + ") -> 0 (the game's SteamAppId environment must be its own app id)");

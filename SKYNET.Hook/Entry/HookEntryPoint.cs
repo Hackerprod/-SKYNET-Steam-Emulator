@@ -27,6 +27,7 @@ public sealed class HookEntryPoint : IEntryPoint
             var cfg = HookConfig.Resolve(HookConfig.DefaultIniPath(exeDir), role, logSuffix);
             _hitsFile = cfg.HitsFileName;
             Log.Open(outDir, cfg.LogFileName);
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { Log.W("UNHANDLED EXCEPTION (terminating=" + e.IsTerminating + "): " + e.ExceptionObject); } catch { } };
             Srv.C = new Cfg { Server = cfg.ServerUrl, AccountId = cfg.AccountId, Persona = cfg.PersonaName, Instance = cfg.ClientInstanceId,
                 AppId = cfg.AppId, ReportedAppId = cfg.ReportedAppId, Language = cfg.Language, Role = cfg.Role, UseActiveWebUser = cfg.UseActiveWebUser };
             RemoteStorage.Init(outDir, cfg.AccountId);
