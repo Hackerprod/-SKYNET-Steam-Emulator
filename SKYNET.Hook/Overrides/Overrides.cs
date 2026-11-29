@@ -118,7 +118,8 @@ internal static class Overrides
             }
             return null;
         }
-        if (spec.StartsWith("STEAMAPPS_INTERFACE_VERSION") && m == "GetCurrentGameLanguage") return (o, r) => (long)N.Str(Srv.C.Language);
+        if (spec == "SteamMatchMaking009") return Lobbies.Find(m);   // exact version: 001-008 have different CreateLobby/JoinLobby signatures
+        if (spec.StartsWith("STEAMAPPS_INTERFACE_VERSION") && m =="GetCurrentGameLanguage") return (o, r) => (long)N.Str(Srv.C.Language);
         if (spec == "SteamGameCoordinator001")
         {
             switch (m)

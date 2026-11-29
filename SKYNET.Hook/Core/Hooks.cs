@@ -39,6 +39,7 @@ internal static class Hooks
         var ok = 0;
         ok += P(mod, "SteamInternal_SteamAPI_Init", new InitD((v, e) => Init("SteamInternal_SteamAPI_Init", e)));
         ok += P(mod, "SteamAPI_InitFlat", new InitFlatD(e => Init("SteamAPI_InitFlat", e)));
+        ok += P(mod, "SteamAPI_Init", new BoolD(() => (byte)(Init("SteamAPI_Init", IntPtr.Zero) == 0 ? 1 : 0)));
         ok += P(mod, "SteamAPI_InitSafe", new BoolD(() => (byte)(Init("SteamAPI_InitSafe", IntPtr.Zero) == 0 ? 1 : 0)));
         ok += P(mod, "SteamAPI_InitAnonymousUser", new BoolD(() => (byte)(Init("SteamAPI_InitAnonymousUser", IntPtr.Zero) == 0 ? 1 : 0)));
         ok += P(mod, "SteamAPI_IsSteamRunning", new BoolD(() => { Log.W("SteamAPI_IsSteamRunning -> true"); return 1; }));
