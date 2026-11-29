@@ -597,6 +597,7 @@ public sealed partial class SteamApiStateService
         SourceConnectionId = evt.SourceConnectionId,
         TargetConnectionId = evt.TargetConnectionId,
         RemoteSteamId = evt.RemoteSteamId,
+        TargetSteamId = evt.TargetSteamId,
         FriendRelationship = evt.FriendRelationship,
         RequestId = evt.RequestId,
         Server = evt.Server,

@@ -29,6 +29,8 @@ namespace SKYNET.Protocol
         public const int LegacyVersion = 0;
         public const int CurrentVersion = 1;
         public const int MaxBatchSize = 64;
+        /// <summary>Close and reject frames carry the end reason: an int32 and a short debug text.</summary>
+        public const int MaxEndReasonPayload = 256;
 
         public static string ToWireValue(P2PTransportKind transport)
         {
@@ -165,7 +167,7 @@ namespace SKYNET.Protocol
                 return false;
             }
 
-            if (IsSocketControl(transport) && payloadLength != 0)
+            if (IsSocketControl(transport) && payloadLength != 0 && !(CarriesEndReason(transport) && payloadLength <= MaxEndReasonPayload))
             {
                 error = "Socket control frames cannot contain a payload.";
                 return false;
@@ -350,6 +352,14 @@ namespace SKYNET.Protocol
         {
             return transport >= P2PTransportKind.LegacySocketsOpen &&
                    transport <= P2PTransportKind.LegacySocketsData;
+        }
+
+        private static bool CarriesEndReason(P2PTransportKind transport)
+        {
+            return transport == P2PTransportKind.SocketsClose ||
+                   transport == P2PTransportKind.SocketsReject ||
+                   transport == P2PTransportKind.LegacySocketsClose ||
+                   transport == P2PTransportKind.LegacySocketsReject;
         }
 
         public static bool IsSocketControl(P2PTransportKind transport)

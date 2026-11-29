@@ -53,6 +53,8 @@ public sealed partial class SteamApiStateService
     private readonly TimeSpan _presenceTimeout;
     private readonly TimeSpan _gameServerLeaseTimeout;
     private readonly Dictionary<ulong, DateTime> _gameServerLeases = new();
+    // Game server id -> the session that registered it (not persisted): sockets frames addressed to the game server go to that session, which may also speak as the game server.
+    private readonly Dictionary<ulong, (ulong SteamId, string ProcessRole, string ClientInstanceId)> _gameServerOwners = new();
     private static readonly DateTime _serverStartTime = DateTime.UtcNow;
 
     private ApiState _state = new();

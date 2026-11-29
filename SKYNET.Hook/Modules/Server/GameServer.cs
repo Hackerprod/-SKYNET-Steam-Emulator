@@ -10,11 +10,12 @@ internal static class Gs
 {
     private static readonly object L = new object();
     private static string _product = "", _desc = "", _modDir = "", _name = "", _map = "", _specName = "", _tags = "", _data = "", _region = "", _version = "";
-    private static bool _dedicated, _password, _logged, _anonymous = true;
+    private static bool _dedicated, _password, _logged, _anonymous = true, _advertise = true;
     private static int _max, _bots, _port, _query;
     private static uint _specPort, _ip, _flags;
     private static uint _appId => Srv.C.AppId;
     private static ulong _steamId;
+    private static readonly HashSet<ulong> Issued = new HashSet<ulong>();   // every id this process has handed out as its game-server id (the server may reassign it after the register round trip)
     private static string _token = "";
     private static readonly ConcurrentQueue<Action> Work = new ConcurrentQueue<Action>();
     private static readonly AutoResetEvent Signal = new AutoResetEvent(false);
@@ -36,9 +37,25 @@ internal static class Gs
                     var acct = (ulong)(Environment.TickCount & 0x7FFFFFFF) | 1UL;
                     _steamId = (1UL << 56) | (3UL << 52) | (1UL << 32) | acct;
                 }
+                Issued.Add(_steamId);
                 return _steamId;
             }
         }
+    }
+
+    /// <summary>True when the id is (or was) the game-server id of this process: a connection to it never leaves the process.</summary>
+    public static bool OwnsId(ulong id) { lock (L) return id != 0 && Issued.Contains(id); }
+
+    /// <summary>Public IPv4 (host order) and game port this server registered with (what a connection to it reports as its remote address).</summary>
+    public static (uint Ip, ushort Port) Endpoint { get { lock (L) return (_ip, (ushort)_port); } }
+
+    /// <summary>The state the server stores for this game server (what the browser lists), or null while it is not logged on or not advertised.</summary>
+    public static Dictionary<string, object>? Listed()
+    {
+        lock (L) { if (!_logged || !_advertise) return null; }
+        var d = Dto();
+        d["Players"] = Players.Select(p => (object)new Dictionary<string, object> { ["SteamId"] = p.Key, ["Name"] = p.Value }).ToList();
+        return d;
     }
 
     private static void Enqueue(string what, Action a)
@@ -67,7 +84,7 @@ internal static class Gs
                 ["Secure"] = 0, ["VersionString"] = _version, ["Product"] = _product, ["Description"] = _desc, ["ModDir"] = _modDir,
                 ["Dedicated"] = _dedicated, ["MaxPlayers"] = _max, ["BotPlayers"] = _bots, ["ServerName"] = _name, ["MapName"] = _map,
                 ["PasswordProtected"] = _password, ["SpectatorPort"] = _specPort, ["SpectatorServerName"] = _specName,
-                ["GameTags"] = _tags, ["GameData"] = _data, ["Region"] = _region,
+                ["GameTags"] = _tags, ["GameData"] = _data, ["Region"] = _region, ["LoggedOn"] = _logged, ["AdvertiseActive"] = _advertise,
             };
         }
     }
@@ -76,7 +93,7 @@ internal static class Gs
     {
         if (o == null) return;
         var id = J.U64(o, "SteamId"); var ip = (uint)J.U64(o, "PublicIP");
-        lock (L) { if (id != 0) _steamId = id; if (ip != 0) _ip = ip; }
+        lock (L) { if (id != 0) { _steamId = id; Issued.Add(id); } if (ip != 0) _ip = ip; }
         Log.W("GS server result steamId=" + id + " publicIp=" + ip);
     }
 
@@ -121,7 +138,7 @@ internal static class Gs
             case "SetRegion": return Set(() => _region = S(r, 1));
             case "ClearAllKeyValues": return 0;
             case "SetKeyValue": return 0;
-            case "SetAdvertiseServerActive": return 0;
+            case "SetAdvertiseServerActive": return Set(() => _advertise = (r[1] & 0xFF) != 0);
             case "LogOn": return LogOn(S(r, 1), false);
             case "LogOnAnonymous": return LogOn("", true);
             case "LogOff": return LogOff();
