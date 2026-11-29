@@ -22,6 +22,8 @@ internal static class Hub
     /// <summary>The user handle ConnectToGlobalUser handed out (ISteamUser::GetHSteamUser and CallbackMsg_t.m_hSteamUser return it).</summary>
     public static volatile int ClientUser = 1;
     public static long QMax, QDrop, QNoReader;
+    public static string Depth => Volatile.Read(ref _cn) + "/" + Volatile.Read(ref _gn);   // client/GS queue depth now
+    private const int HardCap = 16384;                        // 703 (call completed) is never dropped by the normal cap, only by this ceiling
 
     private const int CallCompleted = 703;
 
@@ -34,7 +36,7 @@ internal static class Hub
         // process; the GS queue of a client without a local game). Before any pipe exists (Session.Start runs from CreateInterface, before CreateSteamPipe) the normal cap holds.
         var pipe = gs ? (GsPipe || !ClientPipe) : (ClientPipe || !GsPipe);
         var depth = gs ? Interlocked.Increment(ref _gn) : Interlocked.Increment(ref _cn);
-        if (!force && depth > (pipe ? Cap : CapNoPipe))
+        if (force ? depth > HardCap : depth > (pipe ? Cap : CapNoPipe))
         {
             if (gs) Interlocked.Decrement(ref _gn); else Interlocked.Decrement(ref _cn);
             if (pipe) { if (Interlocked.Increment(ref QDrop) == 1) Log.W("SHIM-WARN callback queue full (" + (gs ? "GS" : "client") + "), dropping the newest (id " + id + ")"); }

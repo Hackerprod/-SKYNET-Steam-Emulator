@@ -28,7 +28,7 @@ internal sealed class IfaceObj
 }
 
 /// <summary>
-/// Builds the interface objects the game gets from the patched SteamInternal_FindOrCreate*Interface: { vptr } -> native
+/// Builds the interface objects the game gets from CreateInterface of the fake steamclient (the original steam_api64.dll asks for them): { vptr } -> native
 /// vtable sized from SKYNET.Hook\specs\&lt;version&gt;.txt, every slot a logging default (returns 0; "" for
 /// const char*; zeroed buffer for CSteamID returns) unless an override binds it by method name.
 /// </summary>

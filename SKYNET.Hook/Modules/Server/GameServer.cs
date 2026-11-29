@@ -232,7 +232,7 @@ internal static class Gs
         return 1;
     }
 
-    /// <summary>SteamGameServer_Init / SteamInternal_GameServer_Init_V2: remember the address and register the server.</summary>
+    /// <summary>ISteamGameServer::InitGameServer (reached from the original SteamInternal_GameServer_Init_V2 / SteamGameServer_Init): remember the address and register the server.</summary>
     public static void Init(uint ip, ushort gamePort, ushort queryPort, string version)
     {
         lock (L) { _ip = ip; _port = gamePort; _query = queryPort; _version = version; }

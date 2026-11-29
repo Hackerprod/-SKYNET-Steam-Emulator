@@ -5,35 +5,6 @@ using SKYNET.Iface;
 
 namespace SKYNET.Hook;
 
-/// <summary>Counters of the shim, written as one `shim stats:` line per minute (see ShimImports.LogStats). Plain static longs, Interlocked.Increment from the thunks.</summary>
-internal static class ShimStats
-{
-    public static long Iat;                                   // IAT slots patched
-    public static long LoadFake, LoadPass, ModFake, ModPass, GpaFake, GpaPass, GpaNull, GpaUnknown, GpaRuntimeResolved, BpNull;
-    public static long RegOpenFake, RegOpenPass, RegQueryFake, RegQueryPass, RegQueryMiss, RegCloseFake, RegClosePass;
-    public static long FileFake, FilePass, FreeFake, FreePass, ShellBlocked;
-    public static long BGetPoll, BGetDeliver, GetRes, Warn;
-
-    public static void Reset()
-    {
-        LoadFake = LoadPass = ModFake = ModPass = GpaFake = GpaPass = GpaNull = GpaUnknown = GpaRuntimeResolved = BpNull = 0;
-        RegOpenFake = RegOpenPass = RegQueryFake = RegQueryPass = RegQueryMiss = RegCloseFake = RegClosePass = 0;
-        FileFake = FilePass = FreeFake = FreePass = ShellBlocked = 0;
-        BGetPoll = BGetDeliver = GetRes = Warn = 0;
-    }
-
-    public static long RegPass => RegOpenPass + RegQueryPass + RegClosePass;
-
-    public static string Line() =>
-        "iat=" + Iat + " reg_pass=" + RegPass + " (open=" + RegOpenPass + " query=" + RegQueryPass + " close=" + RegClosePass + ")"
-        + " reg_fake=" + RegOpenFake + "/" + RegQueryFake + "/" + RegCloseFake + " reg_query_miss=" + RegQueryMiss
-        + " loadlib=" + LoadFake + "f/" + LoadPass + "p getmod=" + ModFake + "f/" + ModPass + "p free=" + FreeFake + "f/" + FreePass + "p file=" + FileFake + "f/" + FilePass + "p"
-        + " gpa=" + GpaFake + "f/" + GpaPass + "p null=" + GpaNull + " unknown=" + GpaUnknown + " runtime_resolved=" + GpaRuntimeResolved + " bp_null=" + BpNull
-        + " shellexec_blocked=" + ShellBlocked
-        + " bgetcb_poll=" + BGetPoll + " deliver=" + BGetDeliver + " getres=" + GetRes
-        + " q_max=" + Hub.QMax + " q_drop=" + Hub.QDrop + " q_noreader=" + Hub.QNoReader + " SHIM-WARN=" + Warn;
-}
-
 /// <summary>
 /// The in-memory fake steamclient64.dll: a sentinel HMODULE (a committed page that starts with "MZ", no file) whose GetProcAddress answers the
 /// handful of exports steam_api64.dll resolves. The ORIGINAL steam_api64.dll then does init, callback registration, RunCallbacks, call results
@@ -62,7 +33,6 @@ internal static unsafe class SteamClientShim
     private static readonly byte[] BreakpadPrefix = { (byte)'B', (byte)'r', (byte)'e', (byte)'a', (byte)'k', (byte)'p', (byte)'a', (byte)'d', (byte)'_' };
 
     [DllImport("kernel32.dll")] private static extern IntPtr VirtualAlloc(IntPtr a, UIntPtr s, uint t, uint p);
-    [DllImport("kernel32.dll")] private static extern void SetLastError(uint e);
 
     private static void Exp(string name, Delegate d)
     {
@@ -78,14 +48,15 @@ internal static unsafe class SteamClientShim
     {
         Sentinel = VirtualAlloc(IntPtr.Zero, (UIntPtr)0x1000, 0x3000, 0x04);
         Marshal.WriteInt16(Sentinel, 0, 0x5A4D);
+        if (Sentinel == IntPtr.Zero || ((long)Sentinel & 0xFFFF) != 0) { Interlocked.Increment(ref ShimStats.Warn); Log.W("SHIM-WARN sentinel module handle 0x" + ((long)Sentinel).ToString("X") + " is not a 64 KiB aligned allocation"); }
         Exp("CreateInterface", new CreateIfaceD(CreateInterface));
         Exp("Steam_BGetCallback", new BGetCbD(BGetCallback));
-        Exp("Steam_FreeLastCallback", new FreeCbD(pipe => 1));
+        Exp("Steam_FreeLastCallback", new FreeCbD(pipe => { Interlocked.Increment(ref ShimStats.ExpFreeCb); return 1; }));
         Exp("Steam_GetAPICallResult", new GetResD(GetAPICallResult));
-        Exp("Steam_ReleaseThreadLocalMemory", new RelTlsD(b => { }));
-        Exp("Steam_IsKnownInterface", new KnownD(p => 1));
-        Exp("Steam_NotifyMissingInterface", new MissingD((pipe, p) => { try { Log.W("export Steam_NotifyMissingInterface(pipe=" + pipe + ", \"" + N.ReadStr((long)p) + "\")"); } catch { } }));
-        Exp("Steam_GetHSteamUserCurrent", new IntD(() => Hub.ClientUser));
+        Exp("Steam_ReleaseThreadLocalMemory", new RelTlsD(b => { Interlocked.Increment(ref ShimStats.ExpRelTls); }));
+        Exp("Steam_IsKnownInterface", new KnownD(p => { Interlocked.Increment(ref ShimStats.ExpKnown); return 1; }));
+        Exp("Steam_NotifyMissingInterface", new MissingD((pipe, p) => { Interlocked.Increment(ref ShimStats.ExpMissing); try { Log.W("export Steam_NotifyMissingInterface(pipe=" + pipe + ", \"" + N.ReadStr((long)p) + "\")"); } catch { } }));
+        Exp("Steam_GetHSteamUserCurrent", new IntD(() => { Interlocked.Increment(ref ShimStats.ExpHsUser); return Hub.ClientUser; }));
         Log.W("fake steamclient64 module = 0x" + ((long)Sentinel).ToString("X") + ", " + Table.Count + " exports");
     }
 
@@ -114,7 +85,7 @@ internal static unsafe class SteamClientShim
     private static int _faults;
     private static void Fault(string where, Exception ex)
     {
-        Interlocked.Increment(ref ShimStats.Warn);
+        Interlocked.Increment(ref ShimStats.Warn); Interlocked.Increment(ref ShimStats.Faults);
         if (Interlocked.Increment(ref _faults) <= 20) { try { Log.W("SHIM-WARN export fault in " + where + ": " + ex); } catch { } }
     }
 
@@ -125,6 +96,7 @@ internal static unsafe class SteamClientShim
     }
     private static IntPtr CreateInterface_I(IntPtr name, IntPtr rc)
     {
+        Interlocked.Increment(ref ShimStats.ExpCreate);
         var v = N.ReadStr((long)name);
         var p = Factory.Get(v, false);
         if (rc != IntPtr.Zero) Marshal.WriteInt32(rc, p == IntPtr.Zero ? 1 : 0);

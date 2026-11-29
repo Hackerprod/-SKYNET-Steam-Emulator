@@ -142,11 +142,29 @@ internal static unsafe partial class ShimImports
 
     private static void Last(uint e) => K.SetLastError(e);
 
+    /// <summary>A REAL module handle the pass-through returned must never equal the sentinel; a REAL registry handle must never equal a fake key (assertion: logs SHIM-WARN once per kind).</summary>
+    private static void RealMod(IntPtr r)
+    {
+        if (r == IntPtr.Zero) return;
+        ShimStats.RealMod = (long)r;
+        if (r == Sentinel) Collide("real module handle equals the sentinel 0x" + ((long)r).ToString("X"));
+    }
+    private static void RealReg(IntPtr h)
+    {
+        ShimStats.RealReg = (long)h;
+        if (h == FakeBaseKey || h == FakeApKey) Collide("real registry handle equals a fake key 0x" + ((long)h).ToString("X"));
+    }
+    private static void Collide(string what)
+    {
+        Interlocked.Increment(ref ShimStats.Warn);
+        if (Interlocked.Increment(ref ShimStats.Collisions) <= 5) Log.W("SHIM-WARN HANDLE COLLISION: " + what);
+    }
+
     private static int _faults;
     /// <summary>An exception inside a thunk would terminate the game through the CLR: log it (first 20) and return the default.</summary>
     private static void Fault(string where, Exception ex)
     {
-        Interlocked.Increment(ref ShimStats.Warn);
+        Interlocked.Increment(ref ShimStats.Warn); Interlocked.Increment(ref ShimStats.Faults);
         if (Interlocked.Increment(ref _faults) <= 20) { try { Log.W("SHIM-WARN thunk fault in " + where + ": " + ex); } catch { } }
     }
 
@@ -165,7 +183,7 @@ internal static unsafe partial class ShimImports
             Last(0); return Sentinel;
         }
         Interlocked.Increment(ref ShimStats.LoadPass);
-        var r = rLoadLibExW(name, hf, flags); Last(K.GetLastError()); return r;
+        var r = rLoadLibExW(name, hf, flags); var e = K.GetLastError(); RealMod(r); Last(e); return r;
     }
     private static IntPtr LoadLibraryExA(IntPtr name, IntPtr hf, uint flags)
     {
@@ -181,7 +199,7 @@ internal static unsafe partial class ShimImports
             Last(0); return Sentinel;
         }
         Interlocked.Increment(ref ShimStats.LoadPass);
-        var r = rLoadLibExA(name, hf, flags); Last(K.GetLastError()); return r;
+        var r = rLoadLibExA(name, hf, flags); var e = K.GetLastError(); RealMod(r); Last(e); return r;
     }
     private static IntPtr LoadLibraryW(IntPtr name)
     {
@@ -192,7 +210,7 @@ internal static unsafe partial class ShimImports
     {
         if (FakeNameW((char*)name)) { _loaded = true; Interlocked.Increment(ref ShimStats.LoadFake); Last(0); return Sentinel; }
         Interlocked.Increment(ref ShimStats.LoadPass);
-        var r = rLoadLibW(name); Last(K.GetLastError()); return r;
+        var r = rLoadLibW(name); var e = K.GetLastError(); RealMod(r); Last(e); return r;
     }
     private static IntPtr LoadLibraryA(IntPtr name)
     {
@@ -203,7 +221,7 @@ internal static unsafe partial class ShimImports
     {
         if (FakeNameA((byte*)name)) { _loaded = true; Interlocked.Increment(ref ShimStats.LoadFake); Last(0); return Sentinel; }
         Interlocked.Increment(ref ShimStats.LoadPass);
-        var r = rLoadLibA(name); Last(K.GetLastError()); return r;
+        var r = rLoadLibA(name); var e = K.GetLastError(); RealMod(r); Last(e); return r;
     }
 
     private static IntPtr GetModuleHandleW(IntPtr name)
@@ -215,7 +233,7 @@ internal static unsafe partial class ShimImports
     {
         if (name != IntPtr.Zero && _loaded && FakeNameW((char*)name)) { Interlocked.Increment(ref ShimStats.ModFake); Last(0); return Sentinel; }
         Interlocked.Increment(ref ShimStats.ModPass);
-        var r = rGetModW(name); Last(K.GetLastError()); return r;
+        var r = rGetModW(name); var e = K.GetLastError(); RealMod(r); Last(e); return r;
     }
     private static IntPtr GetModuleHandleA(IntPtr name)
     {
@@ -226,7 +244,7 @@ internal static unsafe partial class ShimImports
     {
         if (name != IntPtr.Zero && _loaded && FakeNameA((byte*)name)) { Interlocked.Increment(ref ShimStats.ModFake); Last(0); return Sentinel; }
         Interlocked.Increment(ref ShimStats.ModPass);
-        var r = rGetModA(name); Last(K.GetLastError()); return r;
+        var r = rGetModA(name); var e = K.GetLastError(); RealMod(r); Last(e); return r;
     }
     private static int GetModuleHandleExW(uint flags, IntPtr name, IntPtr outH)
     {
@@ -237,7 +255,7 @@ internal static unsafe partial class ShimImports
     {
         if ((flags & 4) == 0 && name != IntPtr.Zero && _loaded && FakeNameW((char*)name) && outH != IntPtr.Zero) { Interlocked.Increment(ref ShimStats.ModFake); *(IntPtr*)outH = Sentinel; Last(0); return 1; }
         Interlocked.Increment(ref ShimStats.ModPass);
-        var r = rGetModExW(flags, name, outH); Last(K.GetLastError()); return r;
+        var r = rGetModExW(flags, name, outH); var e = K.GetLastError(); if (r != 0 && outH != IntPtr.Zero) RealMod(*(IntPtr*)outH); Last(e); return r;
     }
     private static int GetModuleHandleExA(uint flags, IntPtr name, IntPtr outH)
     {
@@ -248,7 +266,7 @@ internal static unsafe partial class ShimImports
     {
         if ((flags & 4) == 0 && name != IntPtr.Zero && _loaded && FakeNameA((byte*)name) && outH != IntPtr.Zero) { Interlocked.Increment(ref ShimStats.ModFake); *(IntPtr*)outH = Sentinel; Last(0); return 1; }
         Interlocked.Increment(ref ShimStats.ModPass);
-        var r = rGetModExA(flags, name, outH); Last(K.GetLastError()); return r;
+        var r = rGetModExA(flags, name, outH); var e = K.GetLastError(); if (r != 0 && outH != IntPtr.Zero) RealMod(*(IntPtr*)outH); Last(e); return r;
     }
 
     private static IntPtr GetProcAddress(IntPtr h, IntPtr name)
@@ -307,7 +325,7 @@ internal static unsafe partial class ShimImports
             var c = (char*)buf; var m = Math.Min(n, size - 1);
             for (var i = 0; i < m; i++) c[i] = Fake64[i];
             c[m] = '\0';
-            if (m < n) { Last(122); return m; }
+            if (m < n) { Last(122); return size; }   // truncated: the real API returns nSize
             Last(0); return m;
         }
         Interlocked.Increment(ref ShimStats.FilePass);
@@ -328,7 +346,7 @@ internal static unsafe partial class ShimImports
             var c = (byte*)buf; var m = Math.Min(n, size - 1);
             for (var i = 0; i < m; i++) c[i] = (byte)Fake64[i];
             c[m] = 0;
-            if (m < n) { Last(122); return m; }
+            if (m < n) { Last(122); return size; }
             Last(0); return m;
         }
         Interlocked.Increment(ref ShimStats.FilePass);
@@ -395,6 +413,7 @@ internal static unsafe partial class ShimImports
         }
         var n = Interlocked.Increment(ref ShimStats.RegOpenPass);
         var r = rRegOpen(hKey, sub, opts, sam, outKey); var e = K.GetLastError();
+        if (r == 0 && outKey != IntPtr.Zero) RealReg(*(IntPtr*)outKey);
         if (n <= 20 && !_warming) Log.W("SHIM-WARN real-registry RegOpenKeyExW(\"" + (sub == IntPtr.Zero ? "" : Marshal.PtrToStringUni(sub)) + "\") -> " + r);
         Last(e); return r;
     }
@@ -581,7 +600,7 @@ internal static unsafe partial class ShimImports
             var warn = new List<string>();
             var list = Parse(module, out var err, warn);
             var path = ModulePath(module);
-            if (list == null) { Log.W("SHIM-SKIP " + path + ": " + err); return 0; }
+            if (list == null) { Log.W("SHIM-SKIP " + path + ": " + err); Attached[module] = "skipped"; return 0; }
             if (requireValve && !IsValveSteamApi(module, list, out var why)) { Log.W("SHIM-SKIP " + path + ": " + why); Attached[module] = "skipped"; return 0; }
             var todo = list.Where(e => e.Fn != ShimFn.None).ToList();
             foreach (var w in warn) { Interlocked.Increment(ref ShimStats.Warn); Log.W(w); }
@@ -592,7 +611,7 @@ internal static unsafe partial class ShimImports
             var regions = new List<MemInfo>();
             for (var a = lo; a < hi;)
             {
-                K.VirtualQuery((IntPtr)a, out var mi, (UIntPtr)Marshal.SizeOf(typeof(MemInfo)));
+                if (K.VirtualQuery((IntPtr)a, out var mi, (UIntPtr)Marshal.SizeOf(typeof(MemInfo))) == UIntPtr.Zero) { Log.W("SHIM-SKIP " + path + ": VirtualQuery failed " + Marshal.GetLastWin32Error()); return 0; }
                 regions.Add(mi);
                 var next = (long)mi.Base + (long)mi.Size;
                 if (next <= a) break;
@@ -753,7 +772,7 @@ internal static unsafe partial class ShimImports
     /// </summary>
     public static List<string> SelfTestAttach(out string what)
     {
-        var bad = new List<string>(); what = "no candidate DLL";
+        var bad = new List<string>(); what = "SKIPPED: no system DLL with patchable imports on this machine";
         Install();
         foreach (var name in new[] { "version.dll", "winmm.dll", "shlwapi.dll", "dbghelp.dll", "wintrust.dll", "setupapi.dll", "wldap32.dll", "msimg32.dll", "oleacc.dll", "netapi32.dll", "winspool.drv", "mpr.dll" })
         {
@@ -800,6 +819,6 @@ internal static unsafe partial class ShimImports
             what = name + " copy: " + todo.Count + " slots patched and restored";
             return bad;
         }
-        bad.Add("no system DLL with patchable imports found"); return bad;
+        return bad;   // no candidate DLL: the caller prints `what` (a skip, not a failure)
     }
 }

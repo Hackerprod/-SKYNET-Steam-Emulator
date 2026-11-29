@@ -31,13 +31,6 @@ internal static class Log
 
 internal static class N
 {
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetModuleHandle(string name);
-    [DllImport("kernel32.dll", CharSet = CharSet.Ansi)] public static extern IntPtr GetProcAddress(IntPtr module, string name);
-    [DllImport("kernel32.dll")] public static extern bool VirtualProtect(IntPtr addr, UIntPtr size, uint prot, out uint old);
-    [DllImport("kernel32.dll")] public static extern bool FlushInstructionCache(IntPtr proc, IntPtr addr, UIntPtr size);
-    [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern IntPtr LoadLibrary(string path);
-
     private static readonly Dictionary<string, IntPtr> Strs = new Dictionary<string, IntPtr>();
 
     /// <summary>Process-lifetime NUL-terminated UTF-8 copy of a string (const char* returns must stay valid).</summary>

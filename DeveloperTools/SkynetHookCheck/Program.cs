@@ -21,7 +21,7 @@ internal static class Program
         switch (args.Length > 0 ? args[0] : "")
         {
             case "slots": return Slots(rest);
-            case "selftest": return SelfTest();
+            case "selftest": return SelfTest(rest);
             case "iat": return Iat(rest);
         }
         Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest|iat ...");
@@ -105,7 +105,7 @@ internal static class Program
     /// <summary>Walks one real steam_api64.dll: exactly the expected 14 patched imports, the three unpatched ones present, no warnings. Missing file = skipped.</summary>
     private static int CheckDll(string label, string path, string[] extra)
     {
-        if (!File.Exists(path)) { Console.WriteLine("selftest iat " + label + ": skipped (" + path + " not on this PC)"); return 0; }
+        if (path.Length == 0 || !File.Exists(path)) { Console.WriteLine("selftest iat " + label + ": skipped (no steam_api64.dll found on this PC)"); return 0; }
         var bad = 0;
         var warn = new List<string>();
         var list = ShimImports.Parse(Expand(path), out var err, warn);
@@ -120,7 +120,21 @@ internal static class Program
         return bad;
     }
 
-    private static int SelfTest()
+    /// <summary>The file given by --name or the env var; else the relative path under every fixed drive's SteamLibrary / Steam / Program Files (x86)\Steam folder; "" (skipped) when none exists.</summary>
+    private static string DllArg(string[] a, string opt, string env, string rel)
+    {
+        var v = Opt(a, opt) ?? Environment.GetEnvironmentVariable(env);
+        if (!string.IsNullOrEmpty(v)) return v;
+        foreach (var d in DriveInfo.GetDrives().Where(x => x.DriveType == DriveType.Fixed && x.IsReady))
+            foreach (var root in new[] { "SteamLibrary", "Steam", @"Program Files (x86)\Steam" })
+            {
+                var p = Path.Combine(d.RootDirectory.FullName, root, rel);
+                if (File.Exists(p)) return p;
+            }
+        return "";
+    }
+
+    private static int SelfTest(string[] a)
     {
         Log.Open(Path.Combine(Path.GetTempPath(), "skynet-hook-selftest"));
         var bad = 0; var n = 0; var slots = 0;
@@ -133,8 +147,9 @@ internal static class Program
             for (var i = 0; i < o.Slots.Length; i++)
                 if (System.Runtime.InteropServices.Marshal.ReadIntPtr(o.Vtable, i * 8) == IntPtr.Zero) { bad++; Console.WriteLine(name + " slot " + i + " null"); }
         }
-        bad += CheckDll("dota2", @"D:\SteamLibrary\steamapps\common\dota 2 beta\game\bin\win64\steam_api64.dll", new[] { "GetFileAttributesExW" });
-        bad += CheckDll("farm", @"D:\SteamLibrary\steamapps\common\FarmTogether\steam_api64.dll", new[] { "GetModuleFileNameA" });
+        // the real DLLs are optional: --dota2 FILE / --farm FILE (or env SKYNET_CHECK_DOTA2_API / SKYNET_CHECK_FARM_API), else the Steam library folders of the PC; absent = skipped
+        bad += CheckDll("dota2", DllArg(a, "--dota2", "SKYNET_CHECK_DOTA2_API", @"steamapps\common\dota 2 beta\game\bin\win64\steam_api64.dll"), new[] { "GetFileAttributesExW" });
+        bad += CheckDll("farm", DllArg(a, "--farm", "SKYNET_CHECK_FARM_API", @"steamapps\common\FarmTogether\steam_api64.dll"), new[] { "GetModuleFileNameA" });
         var pr = ShimImports.SelfTestAttach(out var what);
         foreach (var x in pr) Console.WriteLine("selftest attach: " + x);
         Console.WriteLine("selftest attach: " + what + (pr.Count == 0 ? " ok" : " FAIL"));
