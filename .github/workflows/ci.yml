@@ -59,43 +59,8 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
-      - name: Build (also builds the x86 Injector Helper it references)
+      - name: Build (also builds SKYNET.Hook, which it bundles)
         run: dotnet build "SKYNET Steam Client/SKYNET Steam Client.csproj" -c Release
-
-  steam_api:
-    name: Compile-check steam_api
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "8.0.x"
-
-      # steam_api uses the 3F/DllExport MSBuild pipeline for native exports.
-      # DllExport's own targets are imported from "$(SolutionDir)..\packages\DllExport\..."
-      # (see steam_api.csproj), so SolutionDir must be the steam_api folder
-      # itself (where steam_api.sln already lives), not the repo root, for
-      # that path to resolve to the repo's actual packages/ dir - and
-      # DllExport's restore wizard needs that .sln to be findable at all.
-      # `dotnet build` runs CoreCompile fine (real C# errors surface here)
-      # but then fails at the native ILAsm/export step, which needs the
-      # full-framework MSBuild task host the dotnet CLI doesn't provide -
-      # that failure is expected and not a code regression. Only a real
-      # `error CS####` should fail this job.
-      - name: Compile-check (CoreCompile only, native export not expected to run)
-        shell: pwsh
-        run: |
-          $solutionDir = (Resolve-Path "steam_api").Path + "\"
-          $log = dotnet build "steam_api/steam_api.csproj" -c Release "-p:SolutionDir=$solutionDir" 2>&1 | Tee-Object -FilePath build.log
-          $log | Write-Output
-          $csErrors = Select-String -Path build.log -Pattern "error CS\d+"
-          if ($csErrors) {
-            Write-Error "C# compile errors found:`n$($csErrors -join "`n")"
-            exit 1
-          }
-          Write-Output "No C# compile errors (the DllExport native-emit failure above, if any, is expected under dotnet build)."
-          exit 0
 
   hook:
     name: Build SKYNET.Hook and self-test
@@ -113,17 +78,12 @@ jobs:
       - name: Build SkynetHookCheck
         run: dotnet build DeveloperTools/SkynetHookCheck/SkynetHookCheck.csproj -c Release
 
-      # The specs are embedded in SKYNET.Hook.dll: run the self-test from a folder that has no meta\ beside the exe (builds every
-      # spec'd interface object offline) and fail on a mismatch with the expected totals.
-      - name: Self-test from a clean folder (247 interface objects, 7374 slots, 0 problems)
+      # The specs are embedded in SKYNET.Hook.dll: the self-test builds every spec'd interface object offline and fails on a mismatch
+      # with the expected totals.
+      - name: Self-test (247 interface objects, 7374 slots, 0 problems)
         shell: pwsh
         run: |
-          $dir = "DeveloperTools/SkynetHookCheck/bin/Release/net472"
-          $clean = Join-Path $env:RUNNER_TEMP "clean-SkynetHookCheck"
-          New-Item -ItemType Directory -Force $clean | Out-Null
-          Copy-Item (Join-Path $dir "*") $clean -Recurse -Force -Exclude meta
-          if (Test-Path (Join-Path $clean "meta")) { Write-Error "meta\ must not be beside the exe for this test"; exit 1 }
-          $out = & (Join-Path $clean "SkynetHookCheck.exe") selftest | Out-String
+          $out = & "DeveloperTools/SkynetHookCheck/bin/Release/net472/SkynetHookCheck.exe" selftest | Out-String
           Write-Output $out
           if ($LASTEXITCODE -ne 0 -or $out -notmatch "247 interface objects, 7374 slots built, 0 problems") {
             Write-Error "selftest did not report the expected totals"

@@ -326,12 +326,6 @@ __pycache__/
 /*.zip
 /*.rar
 
-# Legacy Dota GC implementation kept locally only while the TypeScript GC replaces it.
-/SKYNET server/GC/570/*.lua
-/SKYNET server/GC/570/DotaGcBackend*.cs
-/SKYNET server/GC/570/captures/
-/SKYNET server/GC/570/fixtures/
-
 # Local notes and scratch files
 /SKYNET server/UI.txt
 *.bak
@@ -369,8 +363,6 @@ graphify-out/
 !/.github/workflows/
 /.codex/
 AGENTS.md
-/steam_api/AGENTS.md
-/steam_api/sdk/
 # Bundled third-party tools / SDK (kept out of the repo, matches upstream trim)
 /Tools/
 # !tools/packages.config
@@ -421,5 +413,3 @@ FodyWeavers.xsd
 .temp
 .atl
 runtime
-# Built emulator DLLs used as the injection payload (generated, not tracked)
-SKYNET Steam Client/payload/

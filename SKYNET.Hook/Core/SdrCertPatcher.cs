@@ -2,17 +2,17 @@ using System;
 using System.Security.Cryptography;
 using System.Threading;
 
-namespace SKYNET.Managers
+namespace SKYNET.Hook
 {
     /// <summary>
     /// Patches, in memory, the Steam Datagram (SDR) certificate-authority public key
-    /// inside steamnetworkingsockets.dll so certs signed by the emulator's CA
+    /// inside steamnetworkingsockets.dll so certs signed by the SKYNET CA
     /// validate. The DLL on disk is never modified.
     ///
     /// Anchor on the version-independent OpenSSH ed25519 text marker
     /// ("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI") and rewrite, in place (same length):
-    ///   (1) the 43-char base64 key body with the emulator CA's body, and
-    ///   (2) the trailing " ID&lt;digits&gt;" comment with the emulator key-id decimal.
+    ///   (1) the 43-char base64 key body with the SKYNET CA's body, and
+    ///   (2) the trailing " ID&lt;digits&gt;" comment with the SKYNET key-id decimal.
     /// Both are required: the game asserts the CA key-id is a substring of the whole
     /// hardcoded root-CA blob (which includes the comment), so patching only the key
     /// body crashes the game at the menu (certstore.cpp Fatal Assertion).
@@ -43,11 +43,11 @@ namespace SKYNET.Managers
         private const int PrefixLen = 37;      // SshEd25519Prefix.Length
         private const int KeyBodyLen = 43;     // base64 tail encoding the 32-byte key
 
-        // Emulator CA public key (32 raw bytes). MUST equal the server's SDR CA
+        // SKYNET CA public key (32 raw bytes). MUST equal the server's SDR CA
         // public key; the server signs certs with the key-id derived from it (see
         // Sdr:CaKeyId in the server appsettings). Swapping this into the DLL makes
         // the game trust SKYNET-signed SDR certs.
-        private const string EmulatorCaPublicKeyHex =
+        private const string SkynetCaPublicKeyHex =
             "FEAA97C32C7E5BF684DF86F120F3C40C785DCECDEDCB91FC223E54E76AA30F59";
 
         private static int _started;
@@ -142,7 +142,7 @@ namespace SKYNET.Managers
 
             if (!TryGetPatchInputs(out byte[] anchor, out byte[] emuBody))
             {
-                Write("SDR emulator CA key invalid in code; memory patch aborted");
+                Write("SDR SKYNET CA key invalid in code; memory patch aborted");
                 return false;
             }
 
@@ -305,13 +305,13 @@ namespace SKYNET.Managers
 
         // ================= emu key body =================
 
-        // Builds the 43-char base64 key tail for the emulator key, i.e. the portion
+        // Builds the 43-char base64 key tail for the SKYNET key, i.e. the portion
         // of the OpenSSH ed25519 token that follows the constant prefix. This is what
         // replaces Valve's key body in place.
         private static bool TryBuildEmuBody(out byte[] emuBody)
         {
             emuBody = null;
-            byte[] emuRaw = ParseHex(EmulatorCaPublicKeyHex);
+            byte[] emuRaw = ParseHex(SkynetCaPublicKeyHex);
             if (emuRaw == null || emuRaw.Length != 32)
             {
                 return false;
@@ -338,7 +338,7 @@ namespace SKYNET.Managers
 
         /// <summary>
         /// Inspects the " ID&lt;digits&gt;" comment that follows the key body. Emits the
-        /// emulator key-id decimal, right-aligned and zero-padded to the original
+        /// SKYNET key-id decimal, right-aligned and zero-padded to the original
         /// digit count (leading zeros are fine: the game does a substring search).
         /// Returns None if the comment is absent/malformed or the emu id is longer
         /// than the original field (cannot fit without resizing).
@@ -389,7 +389,7 @@ namespace SKYNET.Managers
 
         private static string DescribeEmuKeyId()
         {
-            byte[] emuRaw = ParseHex(EmulatorCaPublicKeyHex);
+            byte[] emuRaw = ParseHex(SkynetCaPublicKeyHex);
             if (emuRaw == null || emuRaw.Length != 32)
             {
                 return "unknown";
@@ -543,7 +543,7 @@ namespace SKYNET.Managers
 
         private static void Write(object message)
         {
-            SteamEmulator.Write("SdrCertPatcher", message);
+            Log.W("SdrCertPatcher: " + message);
         }
     }
 }
