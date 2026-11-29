@@ -74,6 +74,8 @@ internal static class Social
             old.TryGetValue(kv.Key, out var o);
             var f = Diff(o, kv.Value);
             if (f != 0) { Hub.Post(304, Hub_Persona(kv.Key, f)); Log.W("persona diff id=" + kv.Key + " flags=0x" + f.ToString("X")); }
+            // Dota re-reads keys such as "lobby" only on FriendRichPresenceUpdate_t (336), never on PersonaStateChange_t
+            if (!SameRich(o?.Rich, kv.Value.Rich)) { var b = new byte[16]; BitConverter.GetBytes(kv.Key).CopyTo(b, 0); BitConverter.GetBytes(Srv.C.ReportedAppId).CopyTo(b, 8); Hub.Post(336, b); }
         }
         foreach (var kv in old)
             if (!by.ContainsKey(kv.Key)) Hub.Post(304, Hub_Persona(kv.Key, 0x200));
