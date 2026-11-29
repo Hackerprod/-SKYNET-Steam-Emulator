@@ -87,6 +87,7 @@ internal static class Srv
             SelfId = id;
             SelfName = J.S(user, "PersonaName"); if (SelfName.Length == 0) SelfName = C.Persona;
             HasSession = true;
+            SteamUserStats.Definitions(o);
             Log.W("session ok steamId=" + SelfId + " persona=" + SelfName);
             return true;
         }

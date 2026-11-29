@@ -123,6 +123,7 @@ internal static class Overrides
             }
             return null;
         }
+        if (Regex.IsMatch(spec, @"^STEAMUSERSTATS_INTERFACE_VERSION(00[3-9]|01\d)$")) return SteamUserStats.Find(row, gs);   // 001/002 have another layout
         if (spec == "SteamNetworking005") return SteamNetworking.Find(m);   // ISteamNetworking P2P (the UNET transport of Farm Together)
         if (spec == "SteamMatchMaking009") return Lobbies.Find(m);   // exact version: 001-008 have different CreateLobby/JoinLobby signatures
         if (spec.StartsWith("STEAMAPPS_INTERFACE_VERSION") && m =="GetCurrentGameLanguage") return (o, r) => (long)N.Str(Srv.C.Language);

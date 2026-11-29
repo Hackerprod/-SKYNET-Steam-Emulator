@@ -16,6 +16,8 @@ internal sealed class ObjSlot
     public Delegate Del = null!;
 }
 
+[UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long DF(long a, long b, float c);
+
 internal sealed class IfaceObj
 {
     public string Spec = "";
@@ -69,7 +71,9 @@ internal static class Factory
         {
             var s = new ObjSlot { Owner = obj, Row = row, Plan = Spec.Build(specName, row), Name = specName + "." + row.Name };
             s.Impl = Overrides.Find(specName, row, gs);
-            if (s.Plan.Arity <= 4) s.Del = new D4((a, b, c, d) => Dispatch(s, new[] { a, b, c, d }));
+            if (s.Impl != null && row.ParamTypes.Length == 2 && row.ParamTypes[1].Trim() == "float")   // (this, name, float): the float travels in xmm2, not in a register of D4
+                s.Del = new DF((a, b, f) => Dispatch(s, new[] { a, b, (long)BitConverter.ToInt32(BitConverter.GetBytes(f), 0), 0L }));
+            else if (s.Plan.Arity <= 4) s.Del = new D4((a, b, c, d) => Dispatch(s, new[] { a, b, c, d }));
             else s.Del = new D8((a, b, c, d, e, f, g, h) => Dispatch(s, new[] { a, b, c, d, e, f, g, h }));
             Keep.Add(s);
             obj.Slots[row.Index] = s;
