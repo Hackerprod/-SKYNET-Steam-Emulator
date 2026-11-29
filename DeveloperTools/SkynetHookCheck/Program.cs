@@ -134,6 +134,39 @@ internal static class Program
         return "";
     }
 
+    /// <summary>Struct-return and float-argument layouts of the Spacewar slice: the zeroed input structs (2 and 13 bytes, nothing around them touched) and UpdateAvgRateStat's float+double arguments through the real vtable slot.</summary>
+    private static int StructChecks()
+    {
+        var bad = 0;
+        var p = System.Runtime.InteropServices.Marshal.AllocHGlobal(32);
+        foreach (var size in new[] { 2, 13 })
+        {
+            for (var i = 0; i < 32; i++) System.Runtime.InteropServices.Marshal.WriteByte(p, i, 0xFF);
+            var ret = SteamInput.Zeroed((long)p, size);
+            var ok = ret == (long)p;
+            for (var i = 0; i < 32; i++) ok &= System.Runtime.InteropServices.Marshal.ReadByte(p, i) == (i < size ? 0 : 0xFF);
+            if (!ok) { bad++; Console.WriteLine("selftest struct: zeroed " + size + " bytes wrong"); }
+        }
+        if (SteamInput.Zeroed(0, 2) != 0) { bad++; Console.WriteLine("selftest struct: zeroed(null) must answer 0"); }
+        System.Runtime.InteropServices.Marshal.FreeHGlobal(p);
+
+        var us = Factory.ByPtr(Factory.Get("STEAMUSERSTATS_INTERFACE_VERSION013", false));
+        if (us == null) { bad++; Console.WriteLine("selftest struct: no STEAMUSERSTATS_INTERFACE_VERSION013"); }
+        else
+        {
+            var avg = System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer<DFD>(System.Runtime.InteropServices.Marshal.ReadIntPtr(us.Vtable, 4 * 8));
+            var get = System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer<SKYNET.Iface.D4>(System.Runtime.InteropServices.Marshal.ReadIntPtr(us.Vtable, 0 * 8));
+            var name = System.Runtime.InteropServices.Marshal.StringToHGlobalAnsi("SelftestAvg");
+            var outp = System.Runtime.InteropServices.Marshal.AllocHGlobal(4);
+            bool r1 = avg((long)us.Ptr, (long)name, 10f, 4.0) != 0, r2 = avg((long)us.Ptr, (long)name, 5f, 1.0) != 0, r3 = avg((long)us.Ptr, (long)name, 1f, 0.0) != 0;
+            var got = get((long)us.Ptr, (long)name, (long)outp, 0) != 0;
+            var v = BitConverter.ToSingle(BitConverter.GetBytes(System.Runtime.InteropServices.Marshal.ReadInt32(outp)), 0);
+            if (!(r1 && r2 && !r3 && got && Math.Abs(v - 3.0f) < 1e-5)) { bad++; Console.WriteLine("selftest struct: UpdateAvgRateStat gave " + v + " (want 3, 15 over 5 s; zero length refused)"); }
+        }
+        Console.WriteLine("selftest struct layouts: " + (bad == 0 ? "ok" : "FAIL"));
+        return bad;
+    }
+
     private static int SelfTest(string[] a)
     {
         Log.Open(Path.Combine(Path.GetTempPath(), "skynet-hook-selftest"));
@@ -150,6 +183,7 @@ internal static class Program
         // the real DLLs are optional: --dota2 FILE / --farm FILE (or env SKYNET_CHECK_DOTA2_API / SKYNET_CHECK_FARM_API), else the Steam library folders of the PC; absent = skipped
         bad += CheckDll("dota2", DllArg(a, "--dota2", "SKYNET_CHECK_DOTA2_API", @"steamapps\common\dota 2 beta\game\bin\win64\steam_api64.dll"), new[] { "GetFileAttributesExW" });
         bad += CheckDll("farm", DllArg(a, "--farm", "SKYNET_CHECK_FARM_API", @"steamapps\common\FarmTogether\steam_api64.dll"), new[] { "GetModuleFileNameA" });
+        bad += StructChecks();
         var pr = ShimImports.SelfTestAttach(out var what);
         foreach (var x in pr) Console.WriteLine("selftest attach: " + x);
         Console.WriteLine("selftest attach: " + what + (pr.Count == 0 ? " ok" : " FAIL"));
