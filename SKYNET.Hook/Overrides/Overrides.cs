@@ -26,9 +26,9 @@ internal static class Overrides
                 case "GetFriendGamePlayed": return (o, r) => Social.GetFriendGamePlayed(r);
                 case "SetRichPresence": return (o, r) => Social.SetRichPresence(r);
                 case "RequestUserInformation": return (o, r) => Social.RequestUserInformation(r);
-                case "GetSmallFriendAvatar": return (o, r) => Avatars.Get(r, 0);
-                case "GetMediumFriendAvatar": return (o, r) => Avatars.Get(r, 1);
-                case "GetLargeFriendAvatar": return (o, r) => Avatars.Get(r, 2);
+                case "GetSmallFriendAvatar": return (o, r) => Social.GetSmallFriendAvatar(r);
+                case "GetMediumFriendAvatar": return (o, r) => Social.GetMediumFriendAvatar(r);
+                case "GetLargeFriendAvatar": return (o, r) => Social.GetLargeFriendAvatar(r);
             }
             return null;
         }
@@ -118,8 +118,8 @@ internal static class Overrides
                 case "GetConnectedUniverse": return (o, r) => 1;
                 case "GetSteamUILanguage": return (o, r) => (long)N.Str(Srv.C.Language);
                 case "GetIPCountry": return (o, r) => (long)N.Str("US");
-                case "GetImageSize": return (o, r) => Avatars.GetImageSize(r);
-                case "GetImageRGBA": return (o, r) => Avatars.GetImageRGBA(r);
+                case "GetImageSize": return (o, r) => SteamUtils.GetImageSize(r);
+                case "GetImageRGBA": return (o, r) => SteamUtils.GetImageRGBA(r);
             }
             return null;
         }

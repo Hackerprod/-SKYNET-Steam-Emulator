@@ -22,33 +22,19 @@ internal static class Avatars
     private static readonly ConcurrentDictionary<ulong, long> Fetching = new ConcurrentDictionary<ulong, long>();   // id -> tick of last failure (0 = in flight)
     private static int _next;
 
-    /// <summary>size: 0 small (32), 1 medium (64), 2 large (184). r[1] = CSteamID.</summary>
-    public static long Get(long[] r, int size)
+    /// <summary>Image handle of size 0 small (32), 1 medium (64), 2 large (184); -1 while unknown (the download is started).</summary>
+    public static int Handle(ulong id, int size)
     {
-        var id = (ulong)r[1];
         if (id == 65535) id = Srv.SelfId;
         if (ById.TryGetValue(id, out var av)) return av.H[size];
         Request(id);
         return -1;
     }
 
-    public static long GetImageSize(long[] r)
-    {
-        var ok = ByHandle.TryGetValue((int)r[1], out var e);
-        var d = ok ? Dim[e.Value] : 0;
-        if (r[2] != 0) Marshal.WriteInt32((IntPtr)r[2], d);
-        if (r[3] != 0) Marshal.WriteInt32((IntPtr)r[3], d);
-        return ok ? 1 : 0;
-    }
+    /// <summary>Square side of an image handle, 0 when unknown.</summary>
+    public static int Side(int handle) => ByHandle.TryGetValue(handle, out var e) ? Dim[e.Value] : 0;
 
-    public static long GetImageRGBA(long[] r)
-    {
-        if (!ByHandle.TryGetValue((int)r[1], out var e) || r[2] == 0) return 0;
-        var b = e.Key.Rgba[e.Value];
-        if ((int)r[3] < b.Length) return 0;
-        Marshal.Copy(b, 0, (IntPtr)r[2], b.Length);
-        return 1;
-    }
+    public static byte[]? Rgba(int handle) => ByHandle.TryGetValue(handle, out var e) ? e.Key.Rgba[e.Value] : null;
 
     private static void Request(ulong id)
     {
