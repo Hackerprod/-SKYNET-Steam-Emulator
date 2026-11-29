@@ -1,4 +1,5 @@
-﻿using System.Collections.Concurrent;
+﻿using SKYNET.Iface;
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 
 namespace SKYNET.Hook;
@@ -9,6 +10,17 @@ namespace SKYNET.Hook;
 /// </summary>
 internal static class GcBridge
 {
+    public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
+    {
+        switch (row.Name)
+        {
+            case "SendMessage": return (o, r) => SendMessage(o, (uint)r[1], (IntPtr)r[2], (uint)r[3]);
+            case "IsMessageAvailable": return (o, r) => IsMessageAvailable(o, (IntPtr)r[1]);
+            case "RetrieveMessage": return (o, r) => RetrieveMessage(o, (IntPtr)r[1], (IntPtr)r[2], (uint)r[3], (IntPtr)r[4]);
+        }
+        return null;
+    }
+
     private const uint ProtoMask = 0x80000000u;
     private const ulong InvalidJob = ulong.MaxValue;
     private static readonly Queue<KeyValuePair<uint, byte[]>> ClientQ = new Queue<KeyValuePair<uint, byte[]>>(), GsQ = new Queue<KeyValuePair<uint, byte[]>>();

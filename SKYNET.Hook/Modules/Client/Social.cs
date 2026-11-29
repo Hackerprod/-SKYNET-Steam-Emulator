@@ -1,3 +1,4 @@
+using SKYNET.Iface;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 
@@ -30,6 +31,36 @@ internal sealed class SUser : ICloneable
 /// <summary>Friends model fed by GET api/friends, answering the ISteamFriends calls.</summary>
 internal static class Social
 {
+    public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
+    {
+        switch (row.Name)
+        {
+            case "GetPersonaName": return (o, r) => GetPersonaName(r);
+            case "GetPersonaState": return (o, r) => GetPersonaState(r);
+            case "GetFriendCount": return (o, r) => GetFriendCount(r);
+            case "GetFriendByIndex": return (o, r) => GetFriendByIndex(r);
+            case "GetFriendRelationship": return (o, r) => GetFriendRelationship(r);
+            case "GetFriendPersonaState": return (o, r) => GetFriendPersonaState(r);
+            case "GetFriendPersonaName": return (o, r) => GetFriendPersonaName(r);
+            case "HasFriend": return (o, r) => HasFriend(r);
+            case "GetFriendRichPresence": return (o, r) => GetFriendRichPresence(r);
+            case "GetFriendGamePlayed": return (o, r) => GetFriendGamePlayed(r);
+            case "SetRichPresence": return (o, r) => SetRichPresence(r);
+            case "RequestUserInformation": return (o, r) => RequestUserInformation(r);
+            case "IsUserInSource": return (o, r) => IsUserInSource(r);
+            case "GetSmallFriendAvatar": return (o, r) => GetSmallFriendAvatar(r);
+            case "GetMediumFriendAvatar": return (o, r) => GetMediumFriendAvatar(r);
+            case "GetLargeFriendAvatar": return (o, r) => GetLargeFriendAvatar(r);
+            case "ActivateGameOverlay": return (o, r) => ActivateGameOverlay(r);
+            case "ActivateGameOverlayToUser": return (o, r) => ActivateGameOverlayToUser(r);
+            case "ActivateGameOverlayToWebPage": return (o, r) => ActivateGameOverlayToWebPage(r);
+            case "ActivateGameOverlayToStore": return (o, r) => ActivateGameOverlayToStore(r);
+            case "ActivateGameOverlayInviteDialog": case "ActivateGameOverlayRemotePlayTogetherInviteDialog": return (o, r) => ActivateGameOverlayInviteDialog(r);
+            case "ActivateGameOverlayInviteDialogConnectString": return (o, r) => ActivateGameOverlayInviteDialogConnectString(r);
+        }
+        return null;
+    }
+
     private static volatile Dictionary<ulong, SUser> _by = new Dictionary<ulong, SUser>();
     private static volatile List<SUser> _sorted = new List<SUser>();
     private static readonly ConcurrentDictionary<ulong, SUser> Strangers = new ConcurrentDictionary<ulong, SUser>();

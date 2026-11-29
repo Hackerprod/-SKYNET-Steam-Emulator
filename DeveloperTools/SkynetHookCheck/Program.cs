@@ -8,6 +8,7 @@ namespace SKYNET.Hook.Check;
 ///                                           a client run and a dedicated run), and still overridden when the baseline says OVERRIDE
 ///   selftest                                builds every spec'd interface object offline from the embedded specs; walks the import table of the
 ///                                           two real steam_api64.dll files when they are on this PC (expected: 14 patched imports each)
+///   bindmatrix --write FILE                 regenerates baselineindmatrix.tsv (spec.method -> delegate shape of every bound slot); selftest diffs against it
 ///   iat FILE                                prints the imports of a PE file (expanded by its section table, no LoadLibrary) the shim would patch
 /// </summary>
 internal static class Program
@@ -25,8 +26,9 @@ internal static class Program
             case "iat": return Iat(rest);
             case "netsockets": return NetSockets.Run();
             case "mms": return MatchmakingServers.Run();
+            case "bindmatrix": return rest.Length == 2 && rest[0] == "--write" ? Plumbing.Write(rest[1]) : 2;
         }
-        Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest|netsockets|mms|iat ...");
+        Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest|netsockets|mms|bindmatrix --write FILE|iat ...");
         return 2;
     }
 
@@ -227,6 +229,8 @@ internal static class Program
         bad += NetSockets.Run();
         bad += MatchmakingServers.Run();
         bad += BaselineBound();
+        bad += Plumbing.BindMatrix();
+        bad += Plumbing.FloatShapes();
         var pr = ShimImports.SelfTestAttach(out var what);
         foreach (var x in pr) Console.WriteLine("selftest attach: " + x);
         Console.WriteLine("selftest attach: " + what + (pr.Count == 0 ? " ok" : " FAIL"));

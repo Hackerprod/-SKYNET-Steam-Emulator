@@ -1,15 +1,38 @@
+using SKYNET.Iface;
 using System.Runtime.InteropServices;
 
 namespace SKYNET.Hook;
 
 /// <summary>
-/// ISteamUser voice overrides (the other ISteamUser overrides still live inline in Overrides.cs), following the legacy AudioManager:
+/// ISteamUser voice overrides (plus the session, identity and ticket overrides), following the legacy AudioManager:
 /// the microphone is captured with winmm waveIn (default device, 48 kHz, 16 bit, mono) into a ring of 20 ms buffers; "compressed" voice
 /// is the raw PCM (no codec: DecompressVoice is a copy) and it never travels through SKYNET, the game sends it over its own network.
 /// Capture is driven by the driver; the game thread only polls the completed buffers (never blocks).
 /// </summary>
 internal static class SteamUser
 {
+    public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
+    {
+        switch (row.Name)
+        {
+            case "GetAuthSessionTicket": return (o, r) => Auth.GetTicket((IntPtr)r[1], (int)r[2], (IntPtr)r[3], false);
+            case "BeginAuthSession": return (o, r) => Auth.Begin((IntPtr)r[1], (int)r[2], (ulong)r[3], false);
+            case "EndAuthSession": return (o, r) => { Auth.End((ulong)r[1], false); return 0; };
+            case "CancelAuthTicket": return (o, r) => { Auth.Cancel((uint)r[1], false); return 0; };
+            case "GetSteamID": return (o, r) => { Marshal.WriteInt64((IntPtr)r[1], (long)(Srv.SelfId != 0 ? Srv.SelfId : 76561197960265728UL + Srv.C.AccountId)); return r[1]; };
+            case "BLoggedOn": return (o, r) => 1;
+            case "GetHSteamUser": return (o, r) => o.Gs ? SteamClientShim.GsHandle : Hub.ClientUser;
+            case "GetUserDataFolder": return (o, r) => RemoteStorage.GetUserDataFolder(r);
+            case "StartVoiceRecording": return (o, r) => StartVoiceRecording();
+            case "StopVoiceRecording": return (o, r) => StopVoiceRecording();
+            case "GetAvailableVoice": return (o, r) => GetAvailableVoice(r);
+            case "GetVoice": return (o, r) => GetVoice(r);
+            case "DecompressVoice": return (o, r) => DecompressVoice(r);
+            case "GetVoiceOptimalSampleRate": return (o, r) => GetVoiceOptimalSampleRate();
+        }
+        return null;
+    }
+
     private const int Rate = 48000, Chunk = Rate / 50 * 2, Buffers = 16, Cap = Rate * 2 * 2, HdrSize = 48;   // 20 ms of s16 mono, 16 buffers, 2 s of backlog, sizeof(WAVEHDR) x64
     private const int Ok = 0, NotRecording = 2, NoData = 3;                                                   // EVoiceResult
 

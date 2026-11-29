@@ -1,3 +1,4 @@
+using SKYNET.Iface;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -57,8 +58,9 @@ internal static class SteamMatchmakingServers
 
     private static void ToGame(Action a) { GameQueue.Enqueue(a); HasWork = true; }
 
-    public static Func<IfaceObj, long[], long>? Find(string method)
+    public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
     {
+        var method = row.Name;
         switch (method)
         {
             case "RequestInternetServerList": return (o, r) => Request(true, (uint)r[1], (IntPtr)r[2], (uint)r[3], (IntPtr)r[4]);

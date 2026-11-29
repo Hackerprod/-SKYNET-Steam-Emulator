@@ -1,3 +1,4 @@
+using SKYNET.Iface;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 
@@ -49,8 +50,9 @@ internal static class Lobbies
     private static readonly ConcurrentDictionary<string, int> Counts = new ConcurrentDictionary<string, int>();
     private static int _started;
 
-    public static Func<IfaceObj, long[], long>? Find(string method)
+    public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
     {
+        var method = row.Name;
         switch (method)
         {
             case "CreateLobby": return (o, r) => (long)CreateLobby((int)r[1], (int)r[2]);
@@ -103,7 +105,7 @@ internal static class Lobbies
             }));
             if (l == null) { Complete(call, 0, 0); return; }
             Cache[l.Id] = l;
-            Hub.Post(504, Struct(24, b => { W64(b, 0, l.Id); b[16] = 1; }));   // LobbyEnter_t: chat permissions 0, not locked, response Success
+            Hub.Post(504, N.Struct(24, b => { N.W64(b, 0, l.Id); b[16] = 1; }));   // LobbyEnter_t: chat permissions 0, not locked, response Success
             PostDataUpdate(l.Id, l.Id);
             Complete(call, 1, l.Id);
         });
@@ -235,7 +237,7 @@ internal static class Lobbies
     private static bool RequestLobbyData(ulong id)
     {
         Note("RequestLobbyData", "RequestLobbyData lobby=" + id);
-        Enqueue(() => { var ok = Refresh(id, false); Hub.Post(505, Struct(24, b => { W64(b, 0, id); W64(b, 8, id); b[16] = (byte)(ok ? 1 : 0); })); });
+        Enqueue(() => { var ok = Refresh(id, false); Hub.Post(505, N.Struct(24, b => { N.W64(b, 0, id); N.W64(b, 8, id); b[16] = (byte)(ok ? 1 : 0); })); });
         return true;
     }
 
@@ -248,7 +250,7 @@ internal static class Lobbies
             var l = ParseLobby(Api("POST", "api/lobbies/" + id + "/join", null));
             if (l != null) Cache[id] = l;
             Note("JoinLobby result", "LobbyEnter_t lobby=" + id + " " + (l != null ? "Success" : "Error"));
-            Hub.CompleteCall(call, 504, Struct(24, b => { W64(b, 0, id); b[16] = (byte)(l != null ? 1 : 5); }));   // k_EChatRoomEnterResponseSuccess / Error
+            Hub.CompleteCall(call, 504, N.Struct(24, b => { N.W64(b, 0, id); b[16] = (byte)(l != null ? 1 : 5); }));   // k_EChatRoomEnterResponseSuccess / Error
             if (l == null) return;
             PostDataUpdate(id, id);
             PostChatUpdate(id, Srv.SelfId, 1);
@@ -262,13 +264,13 @@ internal static class Lobbies
         if (id == 0) return;   // Spacewar calls it with an invalid id when the lobby was never entered
         Cache.TryRemove(id, out _);
         PostChatUpdate(id, Srv.SelfId, 2);
-        Hub.Post(505, Struct(24, b => { W64(b, 0, id); W64(b, 8, id); }));   // success = false
+        Hub.Post(505, N.Struct(24, b => { N.W64(b, 0, id); N.W64(b, 8, id); }));   // success = false
         Enqueue(() => Api("POST", "api/lobbies/" + id + "/leave", null));
     }
 
     /// <summary>LobbyChatUpdate_t: change 1 = Entered, 2 = Left.</summary>
     private static void PostChatUpdate(ulong lobby, ulong user, uint change) =>
-        Hub.Post(506, Struct(32, b => { W64(b, 0, lobby); W64(b, 8, user); W64(b, 16, user); BitConverter.GetBytes(change).CopyTo(b, 24); }));
+        Hub.Post(506, N.Struct(32, b => { N.W64(b, 0, lobby); N.W64(b, 8, user); N.W64(b, 16, user); BitConverter.GetBytes(change).CopyTo(b, 24); }));
 
     /// <summary>Server lobby_* event (never from the replay batch), same handling as the legacy EventPump ApplyLobby/RemoveLobby.</summary>
     public static void OnEvent(string type, object e)
@@ -278,7 +280,7 @@ internal static class Lobbies
         {
             var rid = J.U64(J.Get(e, "Lobby"), "SteamId"); if (rid == 0) rid = J.U64(e, "LobbyId");
             if (rid == 0) return;
-            if (Cache.TryRemove(rid, out _)) Hub.Post(505, Struct(24, b => { W64(b, 0, rid); W64(b, 8, steam); }));   // only a lobby the game knew
+            if (Cache.TryRemove(rid, out _)) Hub.Post(505, N.Struct(24, b => { N.W64(b, 0, rid); N.W64(b, 8, steam); }));   // only a lobby the game knew
             return;
         }
         var l = ParseLobby(J.Get(e, "Lobby"));
@@ -287,21 +289,19 @@ internal static class Lobbies
         Note("event " + type, "event " + type + " lobby=" + l.Id + " user=" + steam + " members=" + l.Members.Count);
         if (steam != 0 && (type == "lobby_joined" || type == "lobby_left")) PostChatUpdate(l.Id, steam, type == "lobby_joined" ? 1u : 2u);
         if (type == "lobby_game_created" && (l.GsId != 0 || l.GsIp != 0 || l.GsPort != 0))
-            Hub.Post(509, Struct(24, b => { W64(b, 0, l.Id); W64(b, 8, l.GsId); BitConverter.GetBytes(l.GsIp).CopyTo(b, 16); BitConverter.GetBytes((ushort)l.GsPort).CopyTo(b, 20); }));   // LobbyGameCreated_t
+            Hub.Post(509, N.Struct(24, b => { N.W64(b, 0, l.Id); N.W64(b, 8, l.GsId); BitConverter.GetBytes(l.GsIp).CopyTo(b, 16); BitConverter.GetBytes((ushort)l.GsPort).CopyTo(b, 20); }));   // LobbyGameCreated_t
         PostDataUpdate(l.Id, type == "lobby_member_updated" && steam != 0 ? steam : l.Id);
     }
 
     // The lobby id doubles as the member id for lobby metadata changes (Steam semantics).
-    private static void PostDataUpdate(ulong lobby, ulong member) => Hub.Post(505, Struct(24, b => { W64(b, 0, lobby); W64(b, 8, member); b[16] = 1; }));
+    private static void PostDataUpdate(ulong lobby, ulong member) => Hub.Post(505, N.Struct(24, b => { N.W64(b, 0, lobby); N.W64(b, 8, member); b[16] = 1; }));
 
     private static void Complete(ulong call, int result, ulong lobby)
     {
         Note("Complete", "LobbyCreated_t call=" + call + " result=" + result + " lobby=" + lobby);
-        Hub.CompleteCall(call, 513, Struct(16, b => { BitConverter.GetBytes(result).CopyTo(b, 0); W64(b, 8, lobby); }));   // 1 = k_EResultOK, 0 = failure
+        Hub.CompleteCall(call, 513, N.Struct(16, b => { BitConverter.GetBytes(result).CopyTo(b, 0); N.W64(b, 8, lobby); }));   // 1 = k_EResultOK, 0 = failure
     }
 
-    private static byte[] Struct(int size, Action<byte[]> fill) { var b = new byte[size]; fill(b); return b; }
-    private static void W64(byte[] b, int at, ulong v) => BitConverter.GetBytes(v).CopyTo(b, at);
 
     private static void Enqueue(Action work)
     {

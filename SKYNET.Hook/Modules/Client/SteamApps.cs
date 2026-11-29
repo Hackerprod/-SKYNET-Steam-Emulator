@@ -1,3 +1,4 @@
+using SKYNET.Iface;
 namespace SKYNET.Hook;
 
 /// <summary>
@@ -16,8 +17,9 @@ namespace SKYNET.Hook;
 /// </summary>
 internal static class SteamApps
 {
-    public static Func<IfaceObj, long[], long>? Find(string method)
+    public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
     {
+        var method = row.Name;
         switch (method)
         {
             case "BIsSubscribed": return (o, r) => 1;

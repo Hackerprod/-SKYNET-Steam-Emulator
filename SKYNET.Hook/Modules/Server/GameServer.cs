@@ -1,3 +1,4 @@
+using SKYNET.Iface;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 
@@ -8,6 +9,26 @@ namespace SKYNET.Hook;
 /// </summary>
 internal static class Gs
 {
+    public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
+    {
+        var m = row.Name;
+        if (m == "InitGameServer")
+        {   // the original SteamInternal_GameServer_Init_V2 / SteamGameServer_Init ends here (011-015 only); the parameters are bound by name
+            var iIp = Array.IndexOf(row.ParamNames, "unIP"); var iGp = Array.IndexOf(row.ParamNames, "usGamePort");
+            var iQp = Array.IndexOf(row.ParamNames, "usQueryPort"); var iVer = Array.IndexOf(row.ParamNames, "pchVersionString");
+            if (iIp < 0 || iGp < 0 || iQp < 0 || iVer < 0) Log.W("SHIM-WARN ISteamGameServer.InitGameServer: parameters unIP/usGamePort/usQueryPort/pchVersionString not found by name in the spec (" + string.Join(",", row.ParamNames) + "): the server will NOT register");
+            else
+                return (o, r) =>
+                {
+                    var ver = N.ReadStr(r[1 + iVer]);
+                    Log.W("ISteamGameServer.InitGameServer ip=" + (uint)r[1 + iIp] + " port=" + (ushort)r[1 + iGp] + " query=" + (ushort)r[1 + iQp] + " version=" + ver);
+                    Init((uint)r[1 + iIp], (ushort)r[1 + iGp], (ushort)r[1 + iQp], ver);
+                    return 1;
+                };
+        }
+        return Handled.Contains(m) ? (o, r) => Dispatch(m, r) : null;
+    }
+
     private static readonly object L = new object();
     private static string _product = "", _desc = "", _modDir = "", _name = "", _map = "", _specName = "", _tags = "", _data = "", _region = "", _version = "";
     private static bool _dedicated, _password, _logged, _anonymous = true, _advertise = true;
@@ -344,6 +365,12 @@ internal static class Auth
 /// </summary>
 internal static class NetSerialized
 {
+    public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
+    {
+        if (row.Name == "GetCertAsync") return (o, r) => GetCertAsync(o.Gs);
+        return null;
+    }
+
     // SteamNetworkingSocketsCert_t: eResult@0, cbCert@4, cert[512]@8, caKeyID@0x208, cbSig@0x210, sig[128]@0x214, cbPriv@0x294, priv[128]@0x298; 0x318 bytes. id = 1200+96
     private const int CertId = 1296, AuthStatusId = 1222, RelayStatusId = 1281, Current = 100;
 

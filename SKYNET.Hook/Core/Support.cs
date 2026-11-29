@@ -49,6 +49,18 @@ internal static class N
     }
 
     public static string ReadStr(long p) => p == 0 ? "" : SKYNET.Iface.Mem.ReadString((IntPtr)p);
+
+    /// <summary>Folder the hook keeps its files in (log, hit table, per-account storage, persisted state); set once at startup.</summary>
+    public static string DataDir { get; set; } = "";
+
+    /// <summary>Path of a file or folder under <see cref="DataDir"/>.</summary>
+    public static string DataPath(params string[] parts) => Path.Combine(new[] { DataDir }.Concat(parts).ToArray());
+
+    /// <summary>A zero-filled callback/result structure of <paramref name="size"/> bytes, filled by <paramref name="fill"/>.</summary>
+    public static byte[] Struct(int size, Action<byte[]> fill) { var b = new byte[size]; fill(b); return b; }
+
+    public static void W32(byte[] b, int at, int v) => BitConverter.GetBytes(v).CopyTo(b, at);
+    public static void W64(byte[] b, int at, ulong v) => BitConverter.GetBytes(v).CopyTo(b, at);
 }
 
 /// <summary>Tiny JSON helpers over JavaScriptSerializer (case-insensitive lookups; ids may arrive as numbers or strings).</summary>

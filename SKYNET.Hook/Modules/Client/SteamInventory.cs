@@ -36,8 +36,10 @@ internal static class SteamInventory
     private static readonly BlockingCollection<Action> Work = new BlockingCollection<Action>();
     private static int _handle = 1, _started, _loading;
 
-    public static Func<IfaceObj, long[], long>? Find(string m, SpecRow row)
+    public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
     {
+        if (gs) return null;   // no game-server inventory object: its call results would complete on the client queue
+        var m = row.Name;
         switch (m)
         {
             case "GetResultStatus": return (o, r) => Results.TryGetValue((int)r[1], out var x) ? x.Status : EInvalidParam;

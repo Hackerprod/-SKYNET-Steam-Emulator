@@ -1,3 +1,4 @@
+using SKYNET.Iface;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -6,14 +7,32 @@ namespace SKYNET.Hook;
 /// <summary>ISteamRemoteStorage and ISteamUser::GetUserDataFolder on local disk: SKYNET\userdata\(accountId)\remote and \local.</summary>
 internal static class RemoteStorage
 {
+    public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
+    {
+        switch (row.Name)
+        {
+            case "FileExists": return (o, r) => FileExists(r);
+            case "FileForget": return (o, r) => FileForget(r);
+            case "GetFileSize": return (o, r) => GetFileSize(r);
+            case "GetFileTimestamp": return (o, r) => GetFileTimestamp(r);
+            case "FileRead": return (o, r) => FileRead(r);
+            case "FileWrite": return (o, r) => FileWrite(r);
+            case "FileWriteAsync": return (o, r) => FileWriteAsync(r);
+            case "FileDelete": return (o, r) => FileDelete(r);
+            case "GetFileCount": return (o, r) => GetFileCount(r);
+            case "GetFileNameAndSize": return (o, r) => GetFileNameAndSize(r);
+        }
+        return null;
+    }
+
     private static string _remote = "", _local = "";
     private static readonly object L = new object();
     private const int MaxName = 260;
 
     /// <summary>Called once at startup; the account id is fixed for the whole process.</summary>
-    public static void Init(string skynetDir, uint accountId)
+    public static void Init(uint accountId)
     {
-        var user = Path.Combine(skynetDir, "userdata", accountId.ToString());
+        var user = N.DataPath("userdata", accountId.ToString());
         _remote = Path.GetFullPath(Path.Combine(user, "remote"));
         _local = Path.GetFullPath(Path.Combine(user, "local"));
     }

@@ -16,8 +16,14 @@ internal sealed class ObjSlot
     public Delegate Del = null!;
 }
 
-[UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long DF(long a, long b, float c);
-[UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long DFD(long a, long b, float c, double d);   // (this, name, float, double): ISteamUserStats::UpdateAvgRateStat, the float in xmm2 and the double in xmm3
+// On x64 an argument travels in RCX,RDX,R8,R9 when integer and in XMM0..3 when float, chosen by its POSITION (this = 0); from position 4 on everything is on the
+// stack, where a float arrives correctly in the low 32 bits of a long slot. The shapes below put the float where the machine expects it; the rest of the slots
+// stay long. Dispatch gets the float as its IEEE bits in the low 32 bits of the long (BitConverter.ToSingle(BitConverter.GetBytes((int)r[i]), 0) reads it back).
+[UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long DF(long a, long b, float c);                    // float at parameter 1 (position 2, xmm2): UpdateStat-style (this, name, float), SetPageScaleFactor(handle, float, ...)
+[UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long DFD(long a, long b, float c, double d);          // (this, name, float, double): ISteamUserStats::UpdateAvgRateStat, the float in xmm2 and the double in xmm3
+[UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long DF1(long a, float b, long c, long d);            // float at parameter 0 (position 1, xmm1), up to 3 parameters: SetVolume(float)
+[UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long DF3(long a, long b, long c, float d, long e);    // float at parameter 2 (position 3, xmm3): SetUserStatFloat(id, name, float); with a 4th parameter that is a double, it is the stack slot e: UpdateUserAvgRateStat(id, name, float, double)
+[UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate float DRF(long a, long b, long c, long d);            // float return (xmm0) up to arity 4: the override returns the float's bits in a long and Dispatch converts it; a default slot answers in RAX so a float return must be an override
 [UnmanagedFunctionPointer(CallingConvention.Winapi)] internal delegate long D12(long a1, long a2, long a3, long a4, long a5, long a6, long a7, long a8, long a9, long a10, long a11, long a12);   // arity 9..12 (ISteamUser::GetVoice): the extra arguments are read from the stack
 
 internal sealed class IfaceObj
@@ -83,13 +89,7 @@ internal static class Factory
         {
             var s = new ObjSlot { Owner = obj, Row = row, Plan = generic ? new Plan { Iface = specName, Row = row } : Spec.Build(specName, row), Name = specName + "." + row.Name };
             s.Impl = generic ? null : Overrides.Find(specName, row, gs);
-            if (s.Impl != null && row.ParamTypes.Length == 2 && row.ParamTypes[1].Trim() == "float")   // (this, name, float): the float travels in xmm2, not in a register of D4
-                s.Del = new DF((a, b, f) => Dispatch(s, new[] { a, b, (long)BitConverter.ToInt32(BitConverter.GetBytes(f), 0), 0L }));
-            else if (s.Impl != null && row.ParamTypes.Length == 3 && row.ParamTypes[1].Trim() == "float" && row.ParamTypes[2].Trim() == "double")
-                s.Del = new DFD((a, b, f, d) => Dispatch(s, new[] { a, b, (long)BitConverter.ToInt32(BitConverter.GetBytes(f), 0), BitConverter.DoubleToInt64Bits(d) }));
-            else if (s.Plan.Arity <= 4) s.Del = new D4((a, b, c, d) => Dispatch(s, new[] { a, b, c, d }));
-            else if (s.Plan.Arity > 8) s.Del = new D12((a, b, c, d, e, f, g, h, i, j, k, l) => Dispatch(s, new[] { a, b, c, d, e, f, g, h, i, j, k, l }));
-            else s.Del = new D8((a, b, c, d, e, f, g, h) => Dispatch(s, new[] { a, b, c, d, e, f, g, h }));
+            s.Del = Shape(s) ?? Plain(s);
             Keep.Add(s);
             obj.Slots[row.Index] = s;
             Marshal.WriteIntPtr(obj.Vtable, row.Index * 8, Marshal.GetFunctionPointerForDelegate(s.Del));
@@ -103,6 +103,36 @@ internal static class Factory
                 Marshal.WriteIntPtr(obj.Vtable, i * 8, Marshal.GetFunctionPointerForDelegate(d));
             }
         return obj;
+    }
+
+
+    /// <summary>All-long delegate by arity: D4 up to 4 (this included), D8 up to 8, D12 beyond; the extra arguments of D8/D12 come from the stack.</summary>
+    private static Delegate Plain(ObjSlot s)
+    {
+        if (s.Plan.Arity <= 4) return new D4((a, b, c, d) => Dispatch(s, new[] { a, b, c, d }));
+        if (s.Plan.Arity > 8) return new D12((a, b, c, d, e, f, g, h, i, j, k, l) => Dispatch(s, new[] { a, b, c, d, e, f, g, h, i, j, k, l }));
+        return new D8((a, b, c, d, e, f, g, h) => Dispatch(s, new[] { a, b, c, d, e, f, g, h }));
+    }
+
+    private static int Bits(float f) => BitConverter.ToInt32(BitConverter.GetBytes(f), 0);
+
+    /// <summary>The delegate for a slot with a float argument or return, chosen from the spec row; null when plain long registers/stack slots are right (D4/D8/D12). Only slots with an override need it.</summary>
+    internal static Delegate? Shape(ObjSlot s)
+    {
+        if (s.Impl == null) return null;
+        var t = s.Row.ParamTypes.Select(x => x.Trim()).ToArray();
+        string T(int i) => i < t.Length ? t[i] : "";
+        if (s.Row.Ret.Trim() == "float" && s.Plan.Arity <= 4)
+            return new DRF((a, b, c, d) => BitConverter.ToSingle(BitConverter.GetBytes((int)Dispatch(s, new[] { a, b, c, d })), 0));
+        if ((t.Length == 2 || t.Length == 4) && T(1) == "float")
+            return new DF((a, b, f) => Dispatch(s, new[] { a, b, (long)Bits(f), 0L }));
+        if (t.Length == 3 && T(1) == "float" && T(2) == "double")
+            return new DFD((a, b, f, d) => Dispatch(s, new[] { a, b, (long)Bits(f), BitConverter.DoubleToInt64Bits(d) }));
+        if (t.Length <= 3 && T(0) == "float")
+            return new DF1((a, f, c, d) => Dispatch(s, new[] { a, (long)Bits(f), c, d }));
+        if ((t.Length == 3 || t.Length == 4) && T(2) == "float")
+            return new DF3((a, b, c, f, e) => Dispatch(s, new[] { a, b, c, (long)Bits(f), e }));
+        return null;
     }
 
     private static int _faults;

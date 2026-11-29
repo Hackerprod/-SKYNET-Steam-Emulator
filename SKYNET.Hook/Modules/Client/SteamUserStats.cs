@@ -311,8 +311,6 @@ internal static class SteamUserStats
 
     // ---- leaderboards (call results completed on the worker) ----
 
-    private static void W64(byte[] b, int at, ulong v) => BitConverter.GetBytes(v).CopyTo(b, at);
-    private static void W32(byte[] b, int at, int v) => BitConverter.GetBytes(v).CopyTo(b, at);
 
     private static ulong Completed(int id, byte[] data) { var c = Hub.NewCall(); Hub.CompleteCall(c, id, data); return c; }
 
@@ -327,7 +325,7 @@ internal static class SteamUserStats
             var o = Api("POST", "api/leaderboards", new Dictionary<string, object> { ["Name"] = name, ["SortMethod"] = sort, ["DisplayType"] = display });
             var id = J.U64(o, "Id");
             var d = new byte[16];
-            if (id != 0) { LbNames[id] = J.S(o, "Name"); W64(d, 0, id); d[8] = 1; }
+            if (id != 0) { LbNames[id] = J.S(o, "Name"); N.W64(d, 0, id); d[8] = 1; }
             Log.W("[Stats] FindOrCreateLeaderboard " + name + " -> " + (id != 0 ? "id " + id : "not found"));
             Hub.CompleteCall(c, 1104, d);
         });
@@ -354,7 +352,7 @@ internal static class SteamUserStats
                 var eh = (ulong)Interlocked.Increment(ref _downloadNext);
                 Downloads[eh] = list; DownloadOrder.Enqueue(eh);
                 while (DownloadOrder.Count > 256 && DownloadOrder.TryDequeue(out var old)) Downloads.TryRemove(old, out _);
-                W64(d, 0, handle); W64(d, 8, eh); W32(d, 16, list.Length);
+                N.W64(d, 0, handle); N.W64(d, 8, eh); N.W32(d, 16, list.Length);
                 Log.W("[Stats] DownloadLeaderboardEntries " + handle + " request=" + request + " [" + start + "," + end + "] -> " + list.Length + " entries");
             }
             Hub.CompleteCall(c, 1105, d);
@@ -368,7 +366,7 @@ internal static class SteamUserStats
         if (!Downloads.TryGetValue(entries, out var list) || index < 0 || index >= list.Length || dest == IntPtr.Zero) return false;
         var e = list[index];
         var b = new byte[32];
-        W64(b, 0, e.Id); W32(b, 8, e.Rank); W32(b, 12, e.Score); W32(b, 16, e.Details.Length); W64(b, 24, e.Ugc);
+        N.W64(b, 0, e.Id); N.W32(b, 8, e.Rank); N.W32(b, 12, e.Score); N.W32(b, 16, e.Details.Length); N.W64(b, 24, e.Ugc);
         Marshal.Copy(b, 0, dest, 32);
         if (details != IntPtr.Zero && detailsMax > 0 && e.Details.Length > 0) Marshal.Copy(e.Details, 0, details, Math.Min(detailsMax, e.Details.Length));
         return true;
@@ -387,7 +385,7 @@ internal static class SteamUserStats
             var d = new byte[32];
             if (o != null && J.B(o, "Success"))
             {
-                d[0] = 1; W64(d, 8, handle); W32(d, 16, J.I(o, "Score")); d[20] = (byte)(J.B(o, "ScoreChanged") ? 1 : 0); W32(d, 24, J.I(o, "GlobalRankNew")); W32(d, 28, J.I(o, "GlobalRankPrevious"));
+                d[0] = 1; N.W64(d, 8, handle); N.W32(d, 16, J.I(o, "Score")); d[20] = (byte)(J.B(o, "ScoreChanged") ? 1 : 0); N.W32(d, 24, J.I(o, "GlobalRankNew")); N.W32(d, 28, J.I(o, "GlobalRankPrevious"));
             }
             Log.W("[Stats] UploadLeaderboardScore " + handle + " score=" + score + " -> " + (d[0] == 1 ? "ok rank " + J.I(o, "GlobalRankNew") + (d[20] == 1 ? " (changed)" : " (kept)") : "failed"));
             Hub.CompleteCall(c, 1106, d);
@@ -412,9 +410,8 @@ internal static class SteamUserStats
         return J.Parse(t) ?? new Dictionary<string, object>();
     }
 
-    private static byte[] Struct(int size, Action<byte[]> fill) { var b = new byte[size]; fill(b); return b; }
 
-    private static byte[] AchStored(string name, uint cur, uint max) => Struct(152, b =>   // UserAchievementStored_t
+    private static byte[] AchStored(string name, uint cur, uint max) => N.Struct(152, b =>   // UserAchievementStored_t
     {
         BitConverter.GetBytes((ulong)Srv.C.ReportedAppId).CopyTo(b, 0);
         var n = System.Text.Encoding.UTF8.GetBytes(name); Array.Copy(n, 0, b, 9, Math.Min(n.Length, 127));
@@ -429,7 +426,7 @@ internal static class SteamUserStats
         Enqueue(() =>
         {
             var ok = Fetch(id);
-            var d = Struct(24, b =>   // UserStatsReceived_t { gameId, result, steamId }
+            var d = N.Struct(24, b =>   // UserStatsReceived_t { gameId, result, steamId }
             {
                 BitConverter.GetBytes((ulong)Srv.C.ReportedAppId).CopyTo(b, 0);
                 BitConverter.GetBytes(ok ? 1 : 2).CopyTo(b, 8);
@@ -493,7 +490,7 @@ internal static class SteamUserStats
             if (ok) lock (L) { var u = U(self); if (u.Ver == ver) { u.DirtyStats.Clear(); u.DirtyAchs.Clear(); } }
             Log.W("[Stats] StoreStats -> " + (ok ? "ok" : "failed") + " (" + nStats + " stats, " + nAchs + " achievements, " + unlocked.Count + " unlocked)");
         }
-        Hub.Post(1102, Struct(16, b => { BitConverter.GetBytes((ulong)Srv.C.ReportedAppId).CopyTo(b, 0); BitConverter.GetBytes(ok ? 1 : 2).CopyTo(b, 8); }));   // UserStatsStored_t
+        Hub.Post(1102, N.Struct(16, b => { BitConverter.GetBytes((ulong)Srv.C.ReportedAppId).CopyTo(b, 0); BitConverter.GetBytes(ok ? 1 : 2).CopyTo(b, 8); }));   // UserStatsStored_t
         if (ok) foreach (var n in unlocked) Hub.Post(1103, AchStored(n, 0, 0));
     }
 }

@@ -1,3 +1,4 @@
+using SKYNET.Iface;
 namespace SKYNET.Hook;
 
 /// <summary>
@@ -7,8 +8,9 @@ namespace SKYNET.Hook;
 /// </summary>
 internal static class SteamNetworkingUtils
 {
-    public static Func<IfaceObj, long[], long>? Find(string method)
+    public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
     {
+        var method = row.Name;
         if (method == "CheckPingDataUpToDate") return (o, r) => 1;
         return null;
     }

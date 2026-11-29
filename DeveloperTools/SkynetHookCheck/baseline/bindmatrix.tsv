@@ -1,0 +1,3666 @@
+GS STEAMAPPS_INTERFACE_VERSION002.BIsDlcInstalled	D4
+GS STEAMAPPS_INTERFACE_VERSION002.BIsSubscribed	D4
+GS STEAMAPPS_INTERFACE_VERSION002.BIsSubscribedApp	D4
+GS STEAMAPPS_INTERFACE_VERSION002.GetCurrentGameLanguage	D4
+GS STEAMAPPS_INTERFACE_VERSION003.BIsDlcInstalled	D4
+GS STEAMAPPS_INTERFACE_VERSION003.BIsSubscribed	D4
+GS STEAMAPPS_INTERFACE_VERSION003.BIsSubscribedApp	D4
+GS STEAMAPPS_INTERFACE_VERSION003.GetCurrentGameLanguage	D4
+GS STEAMAPPS_INTERFACE_VERSION004.BIsDlcInstalled	D4
+GS STEAMAPPS_INTERFACE_VERSION004.BIsSubscribed	D4
+GS STEAMAPPS_INTERFACE_VERSION004.BIsSubscribedApp	D4
+GS STEAMAPPS_INTERFACE_VERSION004.GetCurrentGameLanguage	D4
+GS STEAMAPPS_INTERFACE_VERSION005.BIsAppInstalled	D4
+GS STEAMAPPS_INTERFACE_VERSION005.BIsDlcInstalled	D4
+GS STEAMAPPS_INTERFACE_VERSION005.BIsSubscribed	D4
+GS STEAMAPPS_INTERFACE_VERSION005.BIsSubscribedApp	D4
+GS STEAMAPPS_INTERFACE_VERSION005.GetCurrentGameLanguage	D4
+GS STEAMAPPS_INTERFACE_VERSION006.BIsAppInstalled	D4
+GS STEAMAPPS_INTERFACE_VERSION006.BIsDlcInstalled	D4
+GS STEAMAPPS_INTERFACE_VERSION006.BIsSubscribed	D4
+GS STEAMAPPS_INTERFACE_VERSION006.BIsSubscribedApp	D4
+GS STEAMAPPS_INTERFACE_VERSION006.GetCurrentGameLanguage	D4
+GS STEAMAPPS_INTERFACE_VERSION007.BIsAppInstalled	D4
+GS STEAMAPPS_INTERFACE_VERSION007.BIsDlcInstalled	D4
+GS STEAMAPPS_INTERFACE_VERSION007.BIsSubscribed	D4
+GS STEAMAPPS_INTERFACE_VERSION007.BIsSubscribedApp	D4
+GS STEAMAPPS_INTERFACE_VERSION007.GetCurrentGameLanguage	D4
+GS STEAMAPPS_INTERFACE_VERSION008.BIsAppInstalled	D4
+GS STEAMAPPS_INTERFACE_VERSION008.BIsDlcInstalled	D4
+GS STEAMAPPS_INTERFACE_VERSION008.BIsSubscribed	D4
+GS STEAMAPPS_INTERFACE_VERSION008.BIsSubscribedApp	D4
+GS STEAMAPPS_INTERFACE_VERSION008.GetCurrentGameLanguage	D4
+GS STEAMAPPS_INTERFACE_VERSION009.BIsAppInstalled	D4
+GS STEAMAPPS_INTERFACE_VERSION009.BIsDlcInstalled	D4
+GS STEAMAPPS_INTERFACE_VERSION009.BIsSubscribed	D4
+GS STEAMAPPS_INTERFACE_VERSION009.BIsSubscribedApp	D4
+GS STEAMAPPS_INTERFACE_VERSION009.GetCurrentGameLanguage	D4
+GS STEAMHTTP_INTERFACE_VERSION001.CreateHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION001.DeferHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION001.GetHTTPDownloadProgressPct	D4
+GS STEAMHTTP_INTERFACE_VERSION001.GetHTTPResponseBodyData	D4
+GS STEAMHTTP_INTERFACE_VERSION001.GetHTTPResponseBodySize	D4
+GS STEAMHTTP_INTERFACE_VERSION001.GetHTTPResponseHeaderSize	D4
+GS STEAMHTTP_INTERFACE_VERSION001.GetHTTPResponseHeaderValue	D8
+GS STEAMHTTP_INTERFACE_VERSION001.PrioritizeHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION001.ReleaseHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION001.SendHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION001.SetHTTPRequestContextValue	D4
+GS STEAMHTTP_INTERFACE_VERSION001.SetHTTPRequestGetOrPostParameter	D4
+GS STEAMHTTP_INTERFACE_VERSION001.SetHTTPRequestHeaderValue	D4
+GS STEAMHTTP_INTERFACE_VERSION001.SetHTTPRequestNetworkActivityTimeout	D4
+GS STEAMHTTP_INTERFACE_VERSION001.SetHTTPRequestRawPostBody	D8
+GS STEAMHTTP_INTERFACE_VERSION002.CreateHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION002.DeferHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION002.GetHTTPDownloadProgressPct	D4
+GS STEAMHTTP_INTERFACE_VERSION002.GetHTTPRequestWasTimedOut	D4
+GS STEAMHTTP_INTERFACE_VERSION002.GetHTTPResponseBodyData	D4
+GS STEAMHTTP_INTERFACE_VERSION002.GetHTTPResponseBodySize	D4
+GS STEAMHTTP_INTERFACE_VERSION002.GetHTTPResponseHeaderSize	D4
+GS STEAMHTTP_INTERFACE_VERSION002.GetHTTPResponseHeaderValue	D8
+GS STEAMHTTP_INTERFACE_VERSION002.PrioritizeHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION002.ReleaseHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION002.SendHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION002.SendHTTPRequestAndStreamResponse	D4
+GS STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestAbsoluteTimeoutMS	D4
+GS STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestContextValue	D4
+GS STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestCookieContainer	D4
+GS STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestGetOrPostParameter	D4
+GS STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestHeaderValue	D4
+GS STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestNetworkActivityTimeout	D4
+GS STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestRawPostBody	D8
+GS STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestRequiresVerifiedCertificate	D4
+GS STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestUserAgentInfo	D4
+GS STEAMHTTP_INTERFACE_VERSION003.CreateHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION003.DeferHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION003.GetHTTPDownloadProgressPct	D4
+GS STEAMHTTP_INTERFACE_VERSION003.GetHTTPRequestWasTimedOut	D4
+GS STEAMHTTP_INTERFACE_VERSION003.GetHTTPResponseBodyData	D4
+GS STEAMHTTP_INTERFACE_VERSION003.GetHTTPResponseBodySize	D4
+GS STEAMHTTP_INTERFACE_VERSION003.GetHTTPResponseHeaderSize	D4
+GS STEAMHTTP_INTERFACE_VERSION003.GetHTTPResponseHeaderValue	D8
+GS STEAMHTTP_INTERFACE_VERSION003.PrioritizeHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION003.ReleaseHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION003.SendHTTPRequest	D4
+GS STEAMHTTP_INTERFACE_VERSION003.SendHTTPRequestAndStreamResponse	D4
+GS STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestAbsoluteTimeoutMS	D4
+GS STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestContextValue	D4
+GS STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestCookieContainer	D4
+GS STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestGetOrPostParameter	D4
+GS STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestHeaderValue	D4
+GS STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestNetworkActivityTimeout	D4
+GS STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestRawPostBody	D8
+GS STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestRequiresVerifiedCertificate	D4
+GS STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestUserAgentInfo	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION001.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION001.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION001.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION001.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION001.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION001.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION001.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION002.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION002.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION002.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION002.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION002.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION002.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION003.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION003.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION003.FileForget	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION003.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION003.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION003.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION003.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION003.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION003.GetFileTimestamp	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION004.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION004.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION004.FileForget	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION004.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION004.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION004.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION004.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION004.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION004.GetFileTimestamp	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION005.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION005.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION005.FileForget	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION005.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION005.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION005.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION005.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION005.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION005.GetFileTimestamp	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION006.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION006.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION006.FileForget	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION006.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION006.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION006.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION006.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION006.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION006.GetFileTimestamp	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION007.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION007.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION007.FileForget	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION007.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION007.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION007.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION007.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION007.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION007.GetFileTimestamp	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION008.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION008.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION008.FileForget	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION008.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION008.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION008.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION008.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION008.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION008.GetFileTimestamp	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION009.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION009.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION009.FileForget	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION009.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION009.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION009.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION009.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION009.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION009.GetFileTimestamp	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION010.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION010.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION010.FileForget	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION010.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION010.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION010.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION010.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION010.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION010.GetFileTimestamp	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION011.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION011.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION011.FileForget	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION011.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION011.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION011.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION011.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION011.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION011.GetFileTimestamp	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION012.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION012.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION012.FileForget	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION012.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION012.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION012.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION012.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION012.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION012.GetFileTimestamp	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION013.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION013.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION013.FileForget	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION013.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION013.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION013.FileWriteAsync	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION013.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION013.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION013.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION013.GetFileTimestamp	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION014.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION014.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION014.FileForget	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION014.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION014.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION014.FileWriteAsync	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION014.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION014.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION014.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION014.GetFileTimestamp	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION015.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION015.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION015.FileForget	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION015.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION015.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION015.FileWriteAsync	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION015.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION015.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION015.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION015.GetFileTimestamp	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION016.FileDelete	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION016.FileExists	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION016.FileForget	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION016.FileRead	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION016.FileWrite	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION016.FileWriteAsync	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION016.GetFileCount	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION016.GetFileNameAndSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION016.GetFileSize	D4
+GS STEAMREMOTESTORAGE_INTERFACE_VERSION016.GetFileTimestamp	D4
+GS SteamClient001.GetISteamUser	D4
+GS SteamClient002.GetISteamUser	D4
+GS SteamClient003.GetISteamUser	D4
+GS SteamClient004.GetISteamGameServer	D4
+GS SteamClient004.GetISteamUser	D4
+GS SteamClient005.BReleaseSteamPipe	D4
+GS SteamClient005.ConnectToGlobalUser	D4
+GS SteamClient005.CreateLocalUser	D4
+GS SteamClient005.CreateSteamPipe	D4
+GS SteamClient005.GetISteamFriends	D4
+GS SteamClient005.GetISteamGameServer	D4
+GS SteamClient005.GetISteamUser	D4
+GS SteamClient005.ReleaseUser	D4
+GS SteamClient006.BReleaseSteamPipe	D4
+GS SteamClient006.ConnectToGlobalUser	D4
+GS SteamClient006.CreateLocalUser	D4
+GS SteamClient006.CreateSteamPipe	D4
+GS SteamClient006.GetISteamApps	D4
+GS SteamClient006.GetISteamBilling_old	D4
+GS SteamClient006.GetISteamContentServer	D4
+GS SteamClient006.GetISteamFriends	D4
+GS SteamClient006.GetISteamGameServer	D4
+GS SteamClient006.GetISteamMasterServerUpdater	D4
+GS SteamClient006.GetISteamMatchmaking	D4
+GS SteamClient006.GetISteamMatchmakingServers	D4
+GS SteamClient006.GetISteamUser	D4
+GS SteamClient006.GetISteamUtils	D4
+GS SteamClient006.ReleaseUser	D4
+GS SteamClient007.BReleaseSteamPipe	D4
+GS SteamClient007.ConnectToGlobalUser	D4
+GS SteamClient007.CreateLocalUser	D4
+GS SteamClient007.CreateSteamPipe	D4
+GS SteamClient007.GetISteamApps	D4
+GS SteamClient007.GetISteamContentServer	D4
+GS SteamClient007.GetISteamFriends	D4
+GS SteamClient007.GetISteamGameServer	D4
+GS SteamClient007.GetISteamGenericInterface	D4
+GS SteamClient007.GetISteamMasterServerUpdater	D4
+GS SteamClient007.GetISteamMatchmaking	D4
+GS SteamClient007.GetISteamMatchmakingServers	D4
+GS SteamClient007.GetISteamNetworking	D4
+GS SteamClient007.GetISteamRemoteStorage	D4
+GS SteamClient007.GetISteamUser	D4
+GS SteamClient007.GetISteamUserStats	D4
+GS SteamClient007.GetISteamUtils	D4
+GS SteamClient007.ReleaseUser	D4
+GS SteamClient008.BReleaseSteamPipe	D4
+GS SteamClient008.ConnectToGlobalUser	D4
+GS SteamClient008.CreateLocalUser	D4
+GS SteamClient008.CreateSteamPipe	D4
+GS SteamClient008.GetISteamApps	D4
+GS SteamClient008.GetISteamFriends	D4
+GS SteamClient008.GetISteamGameServer	D4
+GS SteamClient008.GetISteamGenericInterface	D4
+GS SteamClient008.GetISteamMasterServerUpdater	D4
+GS SteamClient008.GetISteamMatchmaking	D4
+GS SteamClient008.GetISteamMatchmakingServers	D4
+GS SteamClient008.GetISteamNetworking	D4
+GS SteamClient008.GetISteamRemoteStorage	D4
+GS SteamClient008.GetISteamUser	D4
+GS SteamClient008.GetISteamUserStats	D4
+GS SteamClient008.GetISteamUtils	D4
+GS SteamClient008.ReleaseUser	D4
+GS SteamClient009.BReleaseSteamPipe	D4
+GS SteamClient009.ConnectToGlobalUser	D4
+GS SteamClient009.CreateLocalUser	D4
+GS SteamClient009.CreateSteamPipe	D4
+GS SteamClient009.GetISteamApps	D4
+GS SteamClient009.GetISteamFriends	D4
+GS SteamClient009.GetISteamGameServer	D4
+GS SteamClient009.GetISteamGameServerStats	D4
+GS SteamClient009.GetISteamGenericInterface	D4
+GS SteamClient009.GetISteamMasterServerUpdater	D4
+GS SteamClient009.GetISteamMatchmaking	D4
+GS SteamClient009.GetISteamMatchmakingServers	D4
+GS SteamClient009.GetISteamNetworking	D4
+GS SteamClient009.GetISteamRemoteStorage	D4
+GS SteamClient009.GetISteamUser	D4
+GS SteamClient009.GetISteamUserStats	D4
+GS SteamClient009.GetISteamUtils	D4
+GS SteamClient009.ReleaseUser	D4
+GS SteamClient010.BReleaseSteamPipe	D4
+GS SteamClient010.BShutdownIfAllPipesClosed	D4
+GS SteamClient010.ConnectToGlobalUser	D4
+GS SteamClient010.CreateLocalUser	D4
+GS SteamClient010.CreateSteamPipe	D4
+GS SteamClient010.GetISteamApps	D4
+GS SteamClient010.GetISteamFriends	D4
+GS SteamClient010.GetISteamGameServer	D4
+GS SteamClient010.GetISteamGameServerStats	D4
+GS SteamClient010.GetISteamGenericInterface	D4
+GS SteamClient010.GetISteamHTTP	D4
+GS SteamClient010.GetISteamMasterServerUpdater	D4
+GS SteamClient010.GetISteamMatchmaking	D4
+GS SteamClient010.GetISteamMatchmakingServers	D4
+GS SteamClient010.GetISteamNetworking	D4
+GS SteamClient010.GetISteamRemoteStorage	D4
+GS SteamClient010.GetISteamUser	D4
+GS SteamClient010.GetISteamUserStats	D4
+GS SteamClient010.GetISteamUtils	D4
+GS SteamClient010.ReleaseUser	D4
+GS SteamClient011.BReleaseSteamPipe	D4
+GS SteamClient011.BShutdownIfAllPipesClosed	D4
+GS SteamClient011.ConnectToGlobalUser	D4
+GS SteamClient011.CreateLocalUser	D4
+GS SteamClient011.CreateSteamPipe	D4
+GS SteamClient011.GetISteamApps	D4
+GS SteamClient011.GetISteamFriends	D4
+GS SteamClient011.GetISteamGameServer	D4
+GS SteamClient011.GetISteamGameServerStats	D4
+GS SteamClient011.GetISteamGenericInterface	D4
+GS SteamClient011.GetISteamHTTP	D4
+GS SteamClient011.GetISteamMasterServerUpdater	D4
+GS SteamClient011.GetISteamMatchmaking	D4
+GS SteamClient011.GetISteamMatchmakingServers	D4
+GS SteamClient011.GetISteamNetworking	D4
+GS SteamClient011.GetISteamRemoteStorage	D4
+GS SteamClient011.GetISteamScreenshots	D4
+GS SteamClient011.GetISteamUser	D4
+GS SteamClient011.GetISteamUserStats	D4
+GS SteamClient011.GetISteamUtils	D4
+GS SteamClient011.ReleaseUser	D4
+GS SteamClient012.BReleaseSteamPipe	D4
+GS SteamClient012.BShutdownIfAllPipesClosed	D4
+GS SteamClient012.ConnectToGlobalUser	D4
+GS SteamClient012.CreateLocalUser	D4
+GS SteamClient012.CreateSteamPipe	D4
+GS SteamClient012.GetISteamApps	D4
+GS SteamClient012.GetISteamController	D4
+GS SteamClient012.GetISteamFriends	D4
+GS SteamClient012.GetISteamGameServer	D4
+GS SteamClient012.GetISteamGameServerStats	D4
+GS SteamClient012.GetISteamGenericInterface	D4
+GS SteamClient012.GetISteamHTTP	D4
+GS SteamClient012.GetISteamMatchmaking	D4
+GS SteamClient012.GetISteamMatchmakingServers	D4
+GS SteamClient012.GetISteamNetworking	D4
+GS SteamClient012.GetISteamRemoteStorage	D4
+GS SteamClient012.GetISteamScreenshots	D4
+GS SteamClient012.GetISteamUGC	D4
+GS SteamClient012.GetISteamUnifiedMessages	D4
+GS SteamClient012.GetISteamUser	D4
+GS SteamClient012.GetISteamUserStats	D4
+GS SteamClient012.GetISteamUtils	D4
+GS SteamClient012.ReleaseUser	D4
+GS SteamClient013.BReleaseSteamPipe	D4
+GS SteamClient013.BShutdownIfAllPipesClosed	D4
+GS SteamClient013.ConnectToGlobalUser	D4
+GS SteamClient013.CreateLocalUser	D4
+GS SteamClient013.CreateSteamPipe	D4
+GS SteamClient013.GetISteamAppList	D4
+GS SteamClient013.GetISteamApps	D4
+GS SteamClient013.GetISteamController	D4
+GS SteamClient013.GetISteamFriends	D4
+GS SteamClient013.GetISteamGameServer	D4
+GS SteamClient013.GetISteamGameServerStats	D4
+GS SteamClient013.GetISteamGenericInterface	D4
+GS SteamClient013.GetISteamHTTP	D4
+GS SteamClient013.GetISteamInventory	D4
+GS SteamClient013.GetISteamMatchmaking	D4
+GS SteamClient013.GetISteamMatchmakingServers	D4
+GS SteamClient013.GetISteamNetworking	D4
+GS SteamClient013.GetISteamRemoteStorage	D4
+GS SteamClient013.GetISteamScreenshots	D4
+GS SteamClient013.GetISteamUGC	D4
+GS SteamClient013.GetISteamUnifiedMessages	D4
+GS SteamClient013.GetISteamUser	D4
+GS SteamClient013.GetISteamUserStats	D4
+GS SteamClient013.GetISteamUtils	D4
+GS SteamClient013.GetISteamVideo	D4
+GS SteamClient013.ReleaseUser	D4
+GS SteamClient014.BReleaseSteamPipe	D4
+GS SteamClient014.BShutdownIfAllPipesClosed	D4
+GS SteamClient014.ConnectToGlobalUser	D4
+GS SteamClient014.CreateLocalUser	D4
+GS SteamClient014.CreateSteamPipe	D4
+GS SteamClient014.GetISteamAppList	D4
+GS SteamClient014.GetISteamApps	D4
+GS SteamClient014.GetISteamController	D4
+GS SteamClient014.GetISteamFriends	D4
+GS SteamClient014.GetISteamGameServer	D4
+GS SteamClient014.GetISteamGameServerStats	D4
+GS SteamClient014.GetISteamGenericInterface	D4
+GS SteamClient014.GetISteamHTTP	D4
+GS SteamClient014.GetISteamMatchmaking	D4
+GS SteamClient014.GetISteamMatchmakingServers	D4
+GS SteamClient014.GetISteamMusic	D4
+GS SteamClient014.GetISteamNetworking	D4
+GS SteamClient014.GetISteamRemoteStorage	D4
+GS SteamClient014.GetISteamScreenshots	D4
+GS SteamClient014.GetISteamUGC	D4
+GS SteamClient014.GetISteamUnifiedMessages	D4
+GS SteamClient014.GetISteamUser	D4
+GS SteamClient014.GetISteamUserStats	D4
+GS SteamClient014.GetISteamUtils	D4
+GS SteamClient014.ReleaseUser	D4
+GS SteamClient015.BReleaseSteamPipe	D4
+GS SteamClient015.BShutdownIfAllPipesClosed	D4
+GS SteamClient015.ConnectToGlobalUser	D4
+GS SteamClient015.CreateLocalUser	D4
+GS SteamClient015.CreateSteamPipe	D4
+GS SteamClient015.GetISteamAppList	D4
+GS SteamClient015.GetISteamApps	D4
+GS SteamClient015.GetISteamController	D4
+GS SteamClient015.GetISteamFriends	D4
+GS SteamClient015.GetISteamGameServer	D4
+GS SteamClient015.GetISteamGameServerStats	D4
+GS SteamClient015.GetISteamGenericInterface	D4
+GS SteamClient015.GetISteamHTTP	D4
+GS SteamClient015.GetISteamMatchmaking	D4
+GS SteamClient015.GetISteamMatchmakingServers	D4
+GS SteamClient015.GetISteamMusic	D4
+GS SteamClient015.GetISteamMusicRemote	D4
+GS SteamClient015.GetISteamNetworking	D4
+GS SteamClient015.GetISteamRemoteStorage	D4
+GS SteamClient015.GetISteamScreenshots	D4
+GS SteamClient015.GetISteamUGC	D4
+GS SteamClient015.GetISteamUnifiedMessages	D4
+GS SteamClient015.GetISteamUser	D4
+GS SteamClient015.GetISteamUserStats	D4
+GS SteamClient015.GetISteamUtils	D4
+GS SteamClient015.ReleaseUser	D4
+GS SteamClient016.BReleaseSteamPipe	D4
+GS SteamClient016.BShutdownIfAllPipesClosed	D4
+GS SteamClient016.ConnectToGlobalUser	D4
+GS SteamClient016.CreateLocalUser	D4
+GS SteamClient016.CreateSteamPipe	D4
+GS SteamClient016.GetISteamAppList	D4
+GS SteamClient016.GetISteamApps	D4
+GS SteamClient016.GetISteamController	D4
+GS SteamClient016.GetISteamFriends	D4
+GS SteamClient016.GetISteamGameServer	D4
+GS SteamClient016.GetISteamGameServerStats	D4
+GS SteamClient016.GetISteamGenericInterface	D4
+GS SteamClient016.GetISteamHTMLSurface	D4
+GS SteamClient016.GetISteamHTTP	D4
+GS SteamClient016.GetISteamMatchmaking	D4
+GS SteamClient016.GetISteamMatchmakingServers	D4
+GS SteamClient016.GetISteamMusic	D4
+GS SteamClient016.GetISteamMusicRemote	D4
+GS SteamClient016.GetISteamNetworking	D4
+GS SteamClient016.GetISteamRemoteStorage	D4
+GS SteamClient016.GetISteamScreenshots	D4
+GS SteamClient016.GetISteamUGC	D4
+GS SteamClient016.GetISteamUnifiedMessages	D4
+GS SteamClient016.GetISteamUser	D4
+GS SteamClient016.GetISteamUserStats	D4
+GS SteamClient016.GetISteamUtils	D4
+GS SteamClient016.ReleaseUser	D4
+GS SteamClient016.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+GS SteamClient017.BReleaseSteamPipe	D4
+GS SteamClient017.BShutdownIfAllPipesClosed	D4
+GS SteamClient017.ConnectToGlobalUser	D4
+GS SteamClient017.CreateLocalUser	D4
+GS SteamClient017.CreateSteamPipe	D4
+GS SteamClient017.GetISteamAppList	D4
+GS SteamClient017.GetISteamApps	D4
+GS SteamClient017.GetISteamController	D4
+GS SteamClient017.GetISteamFriends	D4
+GS SteamClient017.GetISteamGameServer	D4
+GS SteamClient017.GetISteamGameServerStats	D4
+GS SteamClient017.GetISteamGenericInterface	D4
+GS SteamClient017.GetISteamHTMLSurface	D4
+GS SteamClient017.GetISteamHTTP	D4
+GS SteamClient017.GetISteamInventory	D4
+GS SteamClient017.GetISteamMatchmaking	D4
+GS SteamClient017.GetISteamMatchmakingServers	D4
+GS SteamClient017.GetISteamMusic	D4
+GS SteamClient017.GetISteamMusicRemote	D4
+GS SteamClient017.GetISteamNetworking	D4
+GS SteamClient017.GetISteamParentalSettings	D4
+GS SteamClient017.GetISteamRemoteStorage	D4
+GS SteamClient017.GetISteamScreenshots	D4
+GS SteamClient017.GetISteamUGC	D4
+GS SteamClient017.GetISteamUser	D4
+GS SteamClient017.GetISteamUserStats	D4
+GS SteamClient017.GetISteamUtils	D4
+GS SteamClient017.GetISteamVideo	D4
+GS SteamClient017.ReleaseUser	D4
+GS SteamClient017.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+GS SteamClient018.BReleaseSteamPipe	D4
+GS SteamClient018.BShutdownIfAllPipesClosed	D4
+GS SteamClient018.ConnectToGlobalUser	D4
+GS SteamClient018.CreateLocalUser	D4
+GS SteamClient018.CreateSteamPipe	D4
+GS SteamClient018.GetISteamAppList	D4
+GS SteamClient018.GetISteamApps	D4
+GS SteamClient018.GetISteamController	D4
+GS SteamClient018.GetISteamFriends	D4
+GS SteamClient018.GetISteamGameSearch	D4
+GS SteamClient018.GetISteamGameServer	D4
+GS SteamClient018.GetISteamGameServerStats	D4
+GS SteamClient018.GetISteamGenericInterface	D4
+GS SteamClient018.GetISteamHTMLSurface	D4
+GS SteamClient018.GetISteamHTTP	D4
+GS SteamClient018.GetISteamInput	D4
+GS SteamClient018.GetISteamInventory	D4
+GS SteamClient018.GetISteamMatchmaking	D4
+GS SteamClient018.GetISteamMatchmakingServers	D4
+GS SteamClient018.GetISteamMusic	D4
+GS SteamClient018.GetISteamMusicRemote	D4
+GS SteamClient018.GetISteamNetworking	D4
+GS SteamClient018.GetISteamParentalSettings	D4
+GS SteamClient018.GetISteamParties	D4
+GS SteamClient018.GetISteamRemoteStorage	D4
+GS SteamClient018.GetISteamScreenshots	D4
+GS SteamClient018.GetISteamUGC	D4
+GS SteamClient018.GetISteamUser	D4
+GS SteamClient018.GetISteamUserStats	D4
+GS SteamClient018.GetISteamUtils	D4
+GS SteamClient018.GetISteamVideo	D4
+GS SteamClient018.ReleaseUser	D4
+GS SteamClient018.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+GS SteamClient019.BReleaseSteamPipe	D4
+GS SteamClient019.BShutdownIfAllPipesClosed	D4
+GS SteamClient019.ConnectToGlobalUser	D4
+GS SteamClient019.CreateLocalUser	D4
+GS SteamClient019.CreateSteamPipe	D4
+GS SteamClient019.GetISteamAppList	D4
+GS SteamClient019.GetISteamApps	D4
+GS SteamClient019.GetISteamController	D4
+GS SteamClient019.GetISteamFriends	D4
+GS SteamClient019.GetISteamGameSearch	D4
+GS SteamClient019.GetISteamGameServer	D4
+GS SteamClient019.GetISteamGameServerStats	D4
+GS SteamClient019.GetISteamGenericInterface	D4
+GS SteamClient019.GetISteamHTMLSurface	D4
+GS SteamClient019.GetISteamHTTP	D4
+GS SteamClient019.GetISteamInput	D4
+GS SteamClient019.GetISteamInventory	D4
+GS SteamClient019.GetISteamMatchmaking	D4
+GS SteamClient019.GetISteamMatchmakingServers	D4
+GS SteamClient019.GetISteamMusic	D4
+GS SteamClient019.GetISteamMusicRemote	D4
+GS SteamClient019.GetISteamNetworking	D4
+GS SteamClient019.GetISteamParentalSettings	D4
+GS SteamClient019.GetISteamParties	D4
+GS SteamClient019.GetISteamRemotePlay	D4
+GS SteamClient019.GetISteamRemoteStorage	D4
+GS SteamClient019.GetISteamScreenshots	D4
+GS SteamClient019.GetISteamUGC	D4
+GS SteamClient019.GetISteamUser	D4
+GS SteamClient019.GetISteamUserStats	D4
+GS SteamClient019.GetISteamUtils	D4
+GS SteamClient019.GetISteamVideo	D4
+GS SteamClient019.ReleaseUser	D4
+GS SteamClient019.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+GS SteamClient020.BReleaseSteamPipe	D4
+GS SteamClient020.BShutdownIfAllPipesClosed	D4
+GS SteamClient020.ConnectToGlobalUser	D4
+GS SteamClient020.CreateLocalUser	D4
+GS SteamClient020.CreateSteamPipe	D4
+GS SteamClient020.GetISteamAppList	D4
+GS SteamClient020.GetISteamApps	D4
+GS SteamClient020.GetISteamController	D4
+GS SteamClient020.GetISteamFriends	D4
+GS SteamClient020.GetISteamGameSearch	D4
+GS SteamClient020.GetISteamGameServer	D4
+GS SteamClient020.GetISteamGameServerStats	D4
+GS SteamClient020.GetISteamGenericInterface	D4
+GS SteamClient020.GetISteamHTMLSurface	D4
+GS SteamClient020.GetISteamHTTP	D4
+GS SteamClient020.GetISteamInput	D4
+GS SteamClient020.GetISteamInventory	D4
+GS SteamClient020.GetISteamMatchmaking	D4
+GS SteamClient020.GetISteamMatchmakingServers	D4
+GS SteamClient020.GetISteamMusic	D4
+GS SteamClient020.GetISteamMusicRemote	D4
+GS SteamClient020.GetISteamNetworking	D4
+GS SteamClient020.GetISteamParentalSettings	D4
+GS SteamClient020.GetISteamParties	D4
+GS SteamClient020.GetISteamRemotePlay	D4
+GS SteamClient020.GetISteamRemoteStorage	D4
+GS SteamClient020.GetISteamScreenshots	D4
+GS SteamClient020.GetISteamUGC	D4
+GS SteamClient020.GetISteamUser	D4
+GS SteamClient020.GetISteamUserStats	D4
+GS SteamClient020.GetISteamUtils	D4
+GS SteamClient020.GetISteamVideo	D4
+GS SteamClient020.ReleaseUser	D4
+GS SteamClient020.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+GS SteamClient021.BReleaseSteamPipe	D4
+GS SteamClient021.BShutdownIfAllPipesClosed	D4
+GS SteamClient021.ConnectToGlobalUser	D4
+GS SteamClient021.CreateLocalUser	D4
+GS SteamClient021.CreateSteamPipe	D4
+GS SteamClient021.GetISteamApps	D4
+GS SteamClient021.GetISteamController	D4
+GS SteamClient021.GetISteamFriends	D4
+GS SteamClient021.GetISteamGameSearch	D4
+GS SteamClient021.GetISteamGameServer	D4
+GS SteamClient021.GetISteamGameServerStats	D4
+GS SteamClient021.GetISteamGenericInterface	D4
+GS SteamClient021.GetISteamHTMLSurface	D4
+GS SteamClient021.GetISteamHTTP	D4
+GS SteamClient021.GetISteamInput	D4
+GS SteamClient021.GetISteamInventory	D4
+GS SteamClient021.GetISteamMatchmaking	D4
+GS SteamClient021.GetISteamMatchmakingServers	D4
+GS SteamClient021.GetISteamMusic	D4
+GS SteamClient021.GetISteamMusicRemote	D4
+GS SteamClient021.GetISteamNetworking	D4
+GS SteamClient021.GetISteamParentalSettings	D4
+GS SteamClient021.GetISteamParties	D4
+GS SteamClient021.GetISteamRemotePlay	D4
+GS SteamClient021.GetISteamRemoteStorage	D4
+GS SteamClient021.GetISteamScreenshots	D4
+GS SteamClient021.GetISteamUGC	D4
+GS SteamClient021.GetISteamUser	D4
+GS SteamClient021.GetISteamUserStats	D4
+GS SteamClient021.GetISteamUtils	D4
+GS SteamClient021.GetISteamVideo	D4
+GS SteamClient021.ReleaseUser	D4
+GS SteamClient021.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+GS SteamClient022.BReleaseSteamPipe	D4
+GS SteamClient022.BShutdownIfAllPipesClosed	D4
+GS SteamClient022.ConnectToGlobalUser	D4
+GS SteamClient022.CreateLocalUser	D4
+GS SteamClient022.CreateSteamPipe	D4
+GS SteamClient022.GetISteamApps	D4
+GS SteamClient022.GetISteamController	D4
+GS SteamClient022.GetISteamFriends	D4
+GS SteamClient022.GetISteamGameServer	D4
+GS SteamClient022.GetISteamGameServerStats	D4
+GS SteamClient022.GetISteamGenericInterface	D4
+GS SteamClient022.GetISteamHTMLSurface	D4
+GS SteamClient022.GetISteamHTTP	D4
+GS SteamClient022.GetISteamInput	D4
+GS SteamClient022.GetISteamInventory	D4
+GS SteamClient022.GetISteamMatchmaking	D4
+GS SteamClient022.GetISteamMatchmakingServers	D4
+GS SteamClient022.GetISteamMusic	D4
+GS SteamClient022.GetISteamMusicRemote	D4
+GS SteamClient022.GetISteamNetworking	D4
+GS SteamClient022.GetISteamParentalSettings	D4
+GS SteamClient022.GetISteamParties	D4
+GS SteamClient022.GetISteamRemotePlay	D4
+GS SteamClient022.GetISteamRemoteStorage	D4
+GS SteamClient022.GetISteamScreenshots	D4
+GS SteamClient022.GetISteamUGC	D4
+GS SteamClient022.GetISteamUser	D4
+GS SteamClient022.GetISteamUserStats	D4
+GS SteamClient022.GetISteamUtils	D4
+GS SteamClient022.GetISteamVideo	D4
+GS SteamClient022.ReleaseUser	D4
+GS SteamClient022.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+GS SteamClient023.BReleaseSteamPipe	D4
+GS SteamClient023.BShutdownIfAllPipesClosed	D4
+GS SteamClient023.ConnectToGlobalUser	D4
+GS SteamClient023.CreateLocalUser	D4
+GS SteamClient023.CreateSteamPipe	D4
+GS SteamClient023.GetISteamApps	D4
+GS SteamClient023.GetISteamController	D4
+GS SteamClient023.GetISteamFriends	D4
+GS SteamClient023.GetISteamGameServer	D4
+GS SteamClient023.GetISteamGameServerStats	D4
+GS SteamClient023.GetISteamGenericInterface	D4
+GS SteamClient023.GetISteamHTMLSurface	D4
+GS SteamClient023.GetISteamHTTP	D4
+GS SteamClient023.GetISteamInput	D4
+GS SteamClient023.GetISteamInventory	D4
+GS SteamClient023.GetISteamMatchmaking	D4
+GS SteamClient023.GetISteamMatchmakingServers	D4
+GS SteamClient023.GetISteamMusic	D4
+GS SteamClient023.GetISteamNetworking	D4
+GS SteamClient023.GetISteamParentalSettings	D4
+GS SteamClient023.GetISteamParties	D4
+GS SteamClient023.GetISteamRemotePlay	D4
+GS SteamClient023.GetISteamRemoteStorage	D4
+GS SteamClient023.GetISteamScreenshots	D4
+GS SteamClient023.GetISteamUGC	D4
+GS SteamClient023.GetISteamUser	D4
+GS SteamClient023.GetISteamUserStats	D4
+GS SteamClient023.GetISteamUtils	D4
+GS SteamClient023.GetISteamVideo	D4
+GS SteamClient023.ReleaseUser	D4
+GS SteamClient023.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+GS SteamFriends001.GetFriendByIndex	D4
+GS SteamFriends001.GetFriendCount	D4
+GS SteamFriends001.GetFriendGamePlayed	D8
+GS SteamFriends001.GetFriendPersonaName	D4
+GS SteamFriends001.GetFriendPersonaState	D4
+GS SteamFriends001.GetFriendRelationship	D4
+GS SteamFriends001.GetPersonaName	D4
+GS SteamFriends001.GetPersonaState	D4
+GS SteamFriends001.HasFriend	D4
+GS SteamFriends002.GetFriendByIndex	D4
+GS SteamFriends002.GetFriendCount	D4
+GS SteamFriends002.GetFriendGamePlayed	D8
+GS SteamFriends002.GetFriendPersonaName	D4
+GS SteamFriends002.GetFriendPersonaState	D4
+GS SteamFriends002.GetFriendRelationship	D4
+GS SteamFriends002.GetPersonaName	D4
+GS SteamFriends002.GetPersonaState	D4
+GS SteamFriends002.HasFriend	D4
+GS SteamFriends003.ActivateGameOverlay	D4
+GS SteamFriends003.GetFriendByIndex	D4
+GS SteamFriends003.GetFriendCount	D4
+GS SteamFriends003.GetFriendGamePlayed	D8
+GS SteamFriends003.GetFriendPersonaName	D4
+GS SteamFriends003.GetFriendPersonaState	D4
+GS SteamFriends003.GetFriendRelationship	D4
+GS SteamFriends003.GetPersonaName	D4
+GS SteamFriends003.GetPersonaState	D4
+GS SteamFriends003.HasFriend	D4
+GS SteamFriends003.IsUserInSource	D4
+GS SteamFriends004.ActivateGameOverlay	D4
+GS SteamFriends004.GetFriendByIndex	D4
+GS SteamFriends004.GetFriendCount	D4
+GS SteamFriends004.GetFriendGamePlayed	D8
+GS SteamFriends004.GetFriendPersonaName	D4
+GS SteamFriends004.GetFriendPersonaState	D4
+GS SteamFriends004.GetFriendRelationship	D4
+GS SteamFriends004.GetPersonaName	D4
+GS SteamFriends004.GetPersonaState	D4
+GS SteamFriends004.HasFriend	D4
+GS SteamFriends004.IsUserInSource	D4
+GS SteamFriends005.ActivateGameOverlay	D4
+GS SteamFriends005.ActivateGameOverlayToStore	D4
+GS SteamFriends005.ActivateGameOverlayToUser	D4
+GS SteamFriends005.ActivateGameOverlayToWebPage	D4
+GS SteamFriends005.GetFriendByIndex	D4
+GS SteamFriends005.GetFriendCount	D4
+GS SteamFriends005.GetFriendGamePlayed	D4
+GS SteamFriends005.GetFriendPersonaName	D4
+GS SteamFriends005.GetFriendPersonaState	D4
+GS SteamFriends005.GetFriendRelationship	D4
+GS SteamFriends005.GetPersonaName	D4
+GS SteamFriends005.GetPersonaState	D4
+GS SteamFriends005.HasFriend	D4
+GS SteamFriends005.IsUserInSource	D4
+GS SteamFriends006.ActivateGameOverlay	D4
+GS SteamFriends006.ActivateGameOverlayInviteDialog	D4
+GS SteamFriends006.ActivateGameOverlayToStore	D4
+GS SteamFriends006.ActivateGameOverlayToUser	D4
+GS SteamFriends006.ActivateGameOverlayToWebPage	D4
+GS SteamFriends006.GetFriendByIndex	D4
+GS SteamFriends006.GetFriendCount	D4
+GS SteamFriends006.GetFriendGamePlayed	D4
+GS SteamFriends006.GetFriendPersonaName	D4
+GS SteamFriends006.GetFriendPersonaState	D4
+GS SteamFriends006.GetFriendRelationship	D4
+GS SteamFriends006.GetPersonaName	D4
+GS SteamFriends006.GetPersonaState	D4
+GS SteamFriends006.HasFriend	D4
+GS SteamFriends006.IsUserInSource	D4
+GS SteamFriends007.ActivateGameOverlay	D4
+GS SteamFriends007.ActivateGameOverlayInviteDialog	D4
+GS SteamFriends007.ActivateGameOverlayToStore	D4
+GS SteamFriends007.ActivateGameOverlayToUser	D4
+GS SteamFriends007.ActivateGameOverlayToWebPage	D4
+GS SteamFriends007.GetFriendByIndex	D4
+GS SteamFriends007.GetFriendCount	D4
+GS SteamFriends007.GetFriendGamePlayed	D4
+GS SteamFriends007.GetFriendPersonaName	D4
+GS SteamFriends007.GetFriendPersonaState	D4
+GS SteamFriends007.GetFriendRelationship	D4
+GS SteamFriends007.GetLargeFriendAvatar	D4
+GS SteamFriends007.GetMediumFriendAvatar	D4
+GS SteamFriends007.GetPersonaName	D4
+GS SteamFriends007.GetPersonaState	D4
+GS SteamFriends007.GetSmallFriendAvatar	D4
+GS SteamFriends007.HasFriend	D4
+GS SteamFriends007.IsUserInSource	D4
+GS SteamFriends007.RequestUserInformation	D4
+GS SteamFriends008.ActivateGameOverlay	D4
+GS SteamFriends008.ActivateGameOverlayInviteDialog	D4
+GS SteamFriends008.ActivateGameOverlayToStore	D4
+GS SteamFriends008.ActivateGameOverlayToUser	D4
+GS SteamFriends008.ActivateGameOverlayToWebPage	D4
+GS SteamFriends008.GetFriendByIndex	D4
+GS SteamFriends008.GetFriendCount	D4
+GS SteamFriends008.GetFriendGamePlayed	D4
+GS SteamFriends008.GetFriendPersonaName	D4
+GS SteamFriends008.GetFriendPersonaState	D4
+GS SteamFriends008.GetFriendRelationship	D4
+GS SteamFriends008.GetLargeFriendAvatar	D4
+GS SteamFriends008.GetMediumFriendAvatar	D4
+GS SteamFriends008.GetPersonaName	D4
+GS SteamFriends008.GetPersonaState	D4
+GS SteamFriends008.GetSmallFriendAvatar	D4
+GS SteamFriends008.HasFriend	D4
+GS SteamFriends008.IsUserInSource	D4
+GS SteamFriends008.RequestUserInformation	D4
+GS SteamFriends009.ActivateGameOverlay	D4
+GS SteamFriends009.ActivateGameOverlayInviteDialog	D4
+GS SteamFriends009.ActivateGameOverlayToStore	D4
+GS SteamFriends009.ActivateGameOverlayToUser	D4
+GS SteamFriends009.ActivateGameOverlayToWebPage	D4
+GS SteamFriends009.GetFriendByIndex	D4
+GS SteamFriends009.GetFriendCount	D4
+GS SteamFriends009.GetFriendGamePlayed	D4
+GS SteamFriends009.GetFriendPersonaName	D4
+GS SteamFriends009.GetFriendPersonaState	D4
+GS SteamFriends009.GetFriendRelationship	D4
+GS SteamFriends009.GetFriendRichPresence	D4
+GS SteamFriends009.GetLargeFriendAvatar	D4
+GS SteamFriends009.GetMediumFriendAvatar	D4
+GS SteamFriends009.GetPersonaName	D4
+GS SteamFriends009.GetPersonaState	D4
+GS SteamFriends009.GetSmallFriendAvatar	D4
+GS SteamFriends009.HasFriend	D4
+GS SteamFriends009.IsUserInSource	D4
+GS SteamFriends009.RequestUserInformation	D4
+GS SteamFriends009.SetRichPresence	D4
+GS SteamFriends010.ActivateGameOverlay	D4
+GS SteamFriends010.ActivateGameOverlayInviteDialog	D4
+GS SteamFriends010.ActivateGameOverlayToStore	D4
+GS SteamFriends010.ActivateGameOverlayToUser	D4
+GS SteamFriends010.ActivateGameOverlayToWebPage	D4
+GS SteamFriends010.GetFriendByIndex	D4
+GS SteamFriends010.GetFriendCount	D4
+GS SteamFriends010.GetFriendGamePlayed	D4
+GS SteamFriends010.GetFriendPersonaName	D4
+GS SteamFriends010.GetFriendPersonaState	D4
+GS SteamFriends010.GetFriendRelationship	D4
+GS SteamFriends010.GetFriendRichPresence	D4
+GS SteamFriends010.GetLargeFriendAvatar	D4
+GS SteamFriends010.GetMediumFriendAvatar	D4
+GS SteamFriends010.GetPersonaName	D4
+GS SteamFriends010.GetPersonaState	D4
+GS SteamFriends010.GetSmallFriendAvatar	D4
+GS SteamFriends010.HasFriend	D4
+GS SteamFriends010.IsUserInSource	D4
+GS SteamFriends010.RequestUserInformation	D4
+GS SteamFriends010.SetRichPresence	D4
+GS SteamFriends011.ActivateGameOverlay	D4
+GS SteamFriends011.ActivateGameOverlayInviteDialog	D4
+GS SteamFriends011.ActivateGameOverlayToStore	D4
+GS SteamFriends011.ActivateGameOverlayToUser	D4
+GS SteamFriends011.ActivateGameOverlayToWebPage	D4
+GS SteamFriends011.GetFriendByIndex	D4
+GS SteamFriends011.GetFriendCount	D4
+GS SteamFriends011.GetFriendGamePlayed	D4
+GS SteamFriends011.GetFriendPersonaName	D4
+GS SteamFriends011.GetFriendPersonaState	D4
+GS SteamFriends011.GetFriendRelationship	D4
+GS SteamFriends011.GetFriendRichPresence	D4
+GS SteamFriends011.GetLargeFriendAvatar	D4
+GS SteamFriends011.GetMediumFriendAvatar	D4
+GS SteamFriends011.GetPersonaName	D4
+GS SteamFriends011.GetPersonaState	D4
+GS SteamFriends011.GetSmallFriendAvatar	D4
+GS SteamFriends011.HasFriend	D4
+GS SteamFriends011.IsUserInSource	D4
+GS SteamFriends011.RequestUserInformation	D4
+GS SteamFriends011.SetRichPresence	D4
+GS SteamFriends012.ActivateGameOverlay	D4
+GS SteamFriends012.ActivateGameOverlayInviteDialog	D4
+GS SteamFriends012.ActivateGameOverlayToStore	D4
+GS SteamFriends012.ActivateGameOverlayToUser	D4
+GS SteamFriends012.ActivateGameOverlayToWebPage	D4
+GS SteamFriends012.GetFriendByIndex	D4
+GS SteamFriends012.GetFriendCount	D4
+GS SteamFriends012.GetFriendGamePlayed	D4
+GS SteamFriends012.GetFriendPersonaName	D4
+GS SteamFriends012.GetFriendPersonaState	D4
+GS SteamFriends012.GetFriendRelationship	D4
+GS SteamFriends012.GetFriendRichPresence	D4
+GS SteamFriends012.GetLargeFriendAvatar	D4
+GS SteamFriends012.GetMediumFriendAvatar	D4
+GS SteamFriends012.GetPersonaName	D4
+GS SteamFriends012.GetPersonaState	D4
+GS SteamFriends012.GetSmallFriendAvatar	D4
+GS SteamFriends012.HasFriend	D4
+GS SteamFriends012.IsUserInSource	D4
+GS SteamFriends012.RequestUserInformation	D4
+GS SteamFriends012.SetRichPresence	D4
+GS SteamFriends013.ActivateGameOverlay	D4
+GS SteamFriends013.ActivateGameOverlayInviteDialog	D4
+GS SteamFriends013.ActivateGameOverlayToStore	D4
+GS SteamFriends013.ActivateGameOverlayToUser	D4
+GS SteamFriends013.ActivateGameOverlayToWebPage	D4
+GS SteamFriends013.GetFriendByIndex	D4
+GS SteamFriends013.GetFriendCount	D4
+GS SteamFriends013.GetFriendGamePlayed	D4
+GS SteamFriends013.GetFriendPersonaName	D4
+GS SteamFriends013.GetFriendPersonaState	D4
+GS SteamFriends013.GetFriendRelationship	D4
+GS SteamFriends013.GetFriendRichPresence	D4
+GS SteamFriends013.GetLargeFriendAvatar	D4
+GS SteamFriends013.GetMediumFriendAvatar	D4
+GS SteamFriends013.GetPersonaName	D4
+GS SteamFriends013.GetPersonaState	D4
+GS SteamFriends013.GetSmallFriendAvatar	D4
+GS SteamFriends013.HasFriend	D4
+GS SteamFriends013.IsUserInSource	D4
+GS SteamFriends013.RequestUserInformation	D4
+GS SteamFriends013.SetRichPresence	D4
+GS SteamFriends014.ActivateGameOverlay	D4
+GS SteamFriends014.ActivateGameOverlayInviteDialog	D4
+GS SteamFriends014.ActivateGameOverlayToStore	D4
+GS SteamFriends014.ActivateGameOverlayToUser	D4
+GS SteamFriends014.ActivateGameOverlayToWebPage	D4
+GS SteamFriends014.GetFriendByIndex	D4
+GS SteamFriends014.GetFriendCount	D4
+GS SteamFriends014.GetFriendGamePlayed	D4
+GS SteamFriends014.GetFriendPersonaName	D4
+GS SteamFriends014.GetFriendPersonaState	D4
+GS SteamFriends014.GetFriendRelationship	D4
+GS SteamFriends014.GetFriendRichPresence	D4
+GS SteamFriends014.GetLargeFriendAvatar	D4
+GS SteamFriends014.GetMediumFriendAvatar	D4
+GS SteamFriends014.GetPersonaName	D4
+GS SteamFriends014.GetPersonaState	D4
+GS SteamFriends014.GetSmallFriendAvatar	D4
+GS SteamFriends014.HasFriend	D4
+GS SteamFriends014.IsUserInSource	D4
+GS SteamFriends014.RequestUserInformation	D4
+GS SteamFriends014.SetRichPresence	D4
+GS SteamFriends015.ActivateGameOverlay	D4
+GS SteamFriends015.ActivateGameOverlayInviteDialog	D4
+GS SteamFriends015.ActivateGameOverlayToStore	D4
+GS SteamFriends015.ActivateGameOverlayToUser	D4
+GS SteamFriends015.ActivateGameOverlayToWebPage	D4
+GS SteamFriends015.GetFriendByIndex	D4
+GS SteamFriends015.GetFriendCount	D4
+GS SteamFriends015.GetFriendGamePlayed	D4
+GS SteamFriends015.GetFriendPersonaName	D4
+GS SteamFriends015.GetFriendPersonaState	D4
+GS SteamFriends015.GetFriendRelationship	D4
+GS SteamFriends015.GetFriendRichPresence	D4
+GS SteamFriends015.GetLargeFriendAvatar	D4
+GS SteamFriends015.GetMediumFriendAvatar	D4
+GS SteamFriends015.GetPersonaName	D4
+GS SteamFriends015.GetPersonaState	D4
+GS SteamFriends015.GetSmallFriendAvatar	D4
+GS SteamFriends015.HasFriend	D4
+GS SteamFriends015.IsUserInSource	D4
+GS SteamFriends015.RequestUserInformation	D4
+GS SteamFriends015.SetRichPresence	D4
+GS SteamFriends016.ActivateGameOverlay	D4
+GS SteamFriends016.ActivateGameOverlayInviteDialog	D4
+GS SteamFriends016.ActivateGameOverlayToStore	D4
+GS SteamFriends016.ActivateGameOverlayToUser	D4
+GS SteamFriends016.ActivateGameOverlayToWebPage	D4
+GS SteamFriends016.GetFriendByIndex	D4
+GS SteamFriends016.GetFriendCount	D4
+GS SteamFriends016.GetFriendGamePlayed	D4
+GS SteamFriends016.GetFriendPersonaName	D4
+GS SteamFriends016.GetFriendPersonaState	D4
+GS SteamFriends016.GetFriendRelationship	D4
+GS SteamFriends016.GetFriendRichPresence	D4
+GS SteamFriends016.GetLargeFriendAvatar	D4
+GS SteamFriends016.GetMediumFriendAvatar	D4
+GS SteamFriends016.GetPersonaName	D4
+GS SteamFriends016.GetPersonaState	D4
+GS SteamFriends016.GetSmallFriendAvatar	D4
+GS SteamFriends016.HasFriend	D4
+GS SteamFriends016.IsUserInSource	D4
+GS SteamFriends016.RequestUserInformation	D4
+GS SteamFriends016.SetRichPresence	D4
+GS SteamFriends017.ActivateGameOverlay	D4
+GS SteamFriends017.ActivateGameOverlayInviteDialog	D4
+GS SteamFriends017.ActivateGameOverlayInviteDialogConnectString	D4
+GS SteamFriends017.ActivateGameOverlayRemotePlayTogetherInviteDialog	D4
+GS SteamFriends017.ActivateGameOverlayToStore	D4
+GS SteamFriends017.ActivateGameOverlayToUser	D4
+GS SteamFriends017.ActivateGameOverlayToWebPage	D4
+GS SteamFriends017.GetFriendByIndex	D4
+GS SteamFriends017.GetFriendCount	D4
+GS SteamFriends017.GetFriendGamePlayed	D4
+GS SteamFriends017.GetFriendPersonaName	D4
+GS SteamFriends017.GetFriendPersonaState	D4
+GS SteamFriends017.GetFriendRelationship	D4
+GS SteamFriends017.GetFriendRichPresence	D4
+GS SteamFriends017.GetLargeFriendAvatar	D4
+GS SteamFriends017.GetMediumFriendAvatar	D4
+GS SteamFriends017.GetPersonaName	D4
+GS SteamFriends017.GetPersonaState	D4
+GS SteamFriends017.GetSmallFriendAvatar	D4
+GS SteamFriends017.HasFriend	D4
+GS SteamFriends017.IsUserInSource	D4
+GS SteamFriends017.RequestUserInformation	D4
+GS SteamFriends017.SetRichPresence	D4
+GS SteamFriends018.ActivateGameOverlay	D4
+GS SteamFriends018.ActivateGameOverlayInviteDialog	D4
+GS SteamFriends018.ActivateGameOverlayInviteDialogConnectString	D4
+GS SteamFriends018.ActivateGameOverlayRemotePlayTogetherInviteDialog	D4
+GS SteamFriends018.ActivateGameOverlayToStore	D4
+GS SteamFriends018.ActivateGameOverlayToUser	D4
+GS SteamFriends018.ActivateGameOverlayToWebPage	D4
+GS SteamFriends018.GetFriendByIndex	D4
+GS SteamFriends018.GetFriendCount	D4
+GS SteamFriends018.GetFriendGamePlayed	D4
+GS SteamFriends018.GetFriendPersonaName	D4
+GS SteamFriends018.GetFriendPersonaState	D4
+GS SteamFriends018.GetFriendRelationship	D4
+GS SteamFriends018.GetFriendRichPresence	D4
+GS SteamFriends018.GetLargeFriendAvatar	D4
+GS SteamFriends018.GetMediumFriendAvatar	D4
+GS SteamFriends018.GetPersonaName	D4
+GS SteamFriends018.GetPersonaState	D4
+GS SteamFriends018.GetSmallFriendAvatar	D4
+GS SteamFriends018.HasFriend	D4
+GS SteamFriends018.IsUserInSource	D4
+GS SteamFriends018.RequestUserInformation	D4
+GS SteamFriends018.SetRichPresence	D4
+GS SteamGameCoordinator001.IsMessageAvailable	D4
+GS SteamGameCoordinator001.RetrieveMessage	D8
+GS SteamGameCoordinator001.SendMessage	D4
+GS SteamGameServer002.BLoggedOn	D4
+GS SteamGameServer002.BSecure	D4
+GS SteamGameServer002.GetSteamID	D4
+GS SteamGameServer002.LogOff	D4
+GS SteamGameServer002.LogOn	D4
+GS SteamGameServer003.BLoggedOn	D4
+GS SteamGameServer003.BSecure	D4
+GS SteamGameServer003.GetSteamID	D4
+GS SteamGameServer003.LogOff	D4
+GS SteamGameServer003.LogOn	D4
+GS SteamGameServer004.BLoggedOn	D4
+GS SteamGameServer004.BSecure	D4
+GS SteamGameServer004.BUpdateUserData	D4
+GS SteamGameServer004.CreateUnauthenticatedUserConnection	D4
+GS SteamGameServer004.GetSteamID	D4
+GS SteamGameServer004.LogOff	D4
+GS SteamGameServer004.LogOn	D4
+GS SteamGameServer004.SendUserConnectAndAuthenticate	D8
+GS SteamGameServer004.SendUserDisconnect	D4
+GS SteamGameServer005.BLoggedOn	D4
+GS SteamGameServer005.BSecure	D4
+GS SteamGameServer005.BUpdateUserData	D4
+GS SteamGameServer005.CreateUnauthenticatedUserConnection	D4
+GS SteamGameServer005.GetSteamID	D4
+GS SteamGameServer005.LogOff	D4
+GS SteamGameServer005.LogOn	D4
+GS SteamGameServer005.SendUserConnectAndAuthenticate	D8
+GS SteamGameServer005.SendUserDisconnect	D4
+GS SteamGameServer008.BLoggedOn	D4
+GS SteamGameServer008.BSecure	D4
+GS SteamGameServer008.BUpdateUserData	D4
+GS SteamGameServer008.CreateUnauthenticatedUserConnection	D4
+GS SteamGameServer008.GetSteamID	D4
+GS SteamGameServer008.LogOff	D4
+GS SteamGameServer008.LogOn	D4
+GS SteamGameServer008.RequestUserGroupStatus	D4
+GS SteamGameServer008.SendUserConnectAndAuthenticate	D8
+GS SteamGameServer008.SendUserDisconnect	D4
+GS SteamGameServer009.BLoggedOn	D4
+GS SteamGameServer009.BSecure	D4
+GS SteamGameServer009.BUpdateUserData	D4
+GS SteamGameServer009.CreateUnauthenticatedUserConnection	D4
+GS SteamGameServer009.GetSteamID	D4
+GS SteamGameServer009.LogOff	D4
+GS SteamGameServer009.LogOn	D4
+GS SteamGameServer009.RequestUserGroupStatus	D4
+GS SteamGameServer009.SendUserConnectAndAuthenticate	D8
+GS SteamGameServer009.SendUserDisconnect	D4
+GS SteamGameServer009.SetGameData	D4
+GS SteamGameServer009.UserHasLicenseForApp	D4
+GS SteamGameServer010.BLoggedOn	D4
+GS SteamGameServer010.BSecure	D4
+GS SteamGameServer010.BUpdateUserData	D4
+GS SteamGameServer010.BeginAuthSession	D4
+GS SteamGameServer010.CancelAuthTicket	D4
+GS SteamGameServer010.CreateUnauthenticatedUserConnection	D4
+GS SteamGameServer010.EndAuthSession	D4
+GS SteamGameServer010.GetAuthSessionTicket	D4
+GS SteamGameServer010.GetSteamID	D4
+GS SteamGameServer010.LogOff	D4
+GS SteamGameServer010.LogOn	D4
+GS SteamGameServer010.RequestUserGroupStatus	D4
+GS SteamGameServer010.SendUserConnectAndAuthenticate	D8
+GS SteamGameServer010.SendUserDisconnect	D4
+GS SteamGameServer010.SetGameData	D4
+GS SteamGameServer010.SetGameTags	D4
+GS SteamGameServer010.UserHasLicenseForApp	D4
+GS SteamGameServer011.BLoggedOn	D4
+GS SteamGameServer011.BSecure	D4
+GS SteamGameServer011.BUpdateUserData	D4
+GS SteamGameServer011.BeginAuthSession	D4
+GS SteamGameServer011.CancelAuthTicket	D4
+GS SteamGameServer011.ClearAllKeyValues	D4
+GS SteamGameServer011.CreateUnauthenticatedUserConnection	D4
+GS SteamGameServer011.EnableHeartbeats	D4
+GS SteamGameServer011.EndAuthSession	D4
+GS SteamGameServer011.ForceHeartbeat	D4
+GS SteamGameServer011.GetAuthSessionTicket	D4
+GS SteamGameServer011.GetNextOutgoingPacket	D8
+GS SteamGameServer011.GetSteamID	D4
+GS SteamGameServer011.HandleIncomingPacket	D8
+GS SteamGameServer011.InitGameServer	D8
+GS SteamGameServer011.LogOff	D4
+GS SteamGameServer011.LogOn	D4
+GS SteamGameServer011.LogOnAnonymous	D4
+GS SteamGameServer011.RequestUserGroupStatus	D4
+GS SteamGameServer011.SendUserConnectAndAuthenticate	D8
+GS SteamGameServer011.SendUserDisconnect	D4
+GS SteamGameServer011.SetBotPlayerCount	D4
+GS SteamGameServer011.SetDedicatedServer	D4
+GS SteamGameServer011.SetGameData	D4
+GS SteamGameServer011.SetGameDescription	D4
+GS SteamGameServer011.SetGameTags	D4
+GS SteamGameServer011.SetHeartbeatInterval	D4
+GS SteamGameServer011.SetKeyValue	D4
+GS SteamGameServer011.SetMapName	D4
+GS SteamGameServer011.SetMaxPlayerCount	D4
+GS SteamGameServer011.SetModDir	D4
+GS SteamGameServer011.SetPasswordProtected	D4
+GS SteamGameServer011.SetProduct	D4
+GS SteamGameServer011.SetRegion	D4
+GS SteamGameServer011.SetServerName	D4
+GS SteamGameServer011.SetSpectatorPort	D4
+GS SteamGameServer011.SetSpectatorServerName	D4
+GS SteamGameServer011.UserHasLicenseForApp	D4
+GS SteamGameServer011.WasRestartRequested	D4
+GS SteamGameServer012.BLoggedOn	D4
+GS SteamGameServer012.BSecure	D4
+GS SteamGameServer012.BUpdateUserData	D4
+GS SteamGameServer012.BeginAuthSession	D4
+GS SteamGameServer012.CancelAuthTicket	D4
+GS SteamGameServer012.ClearAllKeyValues	D4
+GS SteamGameServer012.CreateUnauthenticatedUserConnection	D4
+GS SteamGameServer012.EnableHeartbeats	D4
+GS SteamGameServer012.EndAuthSession	D4
+GS SteamGameServer012.ForceHeartbeat	D4
+GS SteamGameServer012.GetAuthSessionTicket	D4
+GS SteamGameServer012.GetNextOutgoingPacket	D8
+GS SteamGameServer012.GetSteamID	D4
+GS SteamGameServer012.HandleIncomingPacket	D8
+GS SteamGameServer012.InitGameServer	D8
+GS SteamGameServer012.LogOff	D4
+GS SteamGameServer012.LogOn	D4
+GS SteamGameServer012.LogOnAnonymous	D4
+GS SteamGameServer012.RequestUserGroupStatus	D4
+GS SteamGameServer012.SendUserConnectAndAuthenticate	D8
+GS SteamGameServer012.SendUserDisconnect	D4
+GS SteamGameServer012.SetBotPlayerCount	D4
+GS SteamGameServer012.SetDedicatedServer	D4
+GS SteamGameServer012.SetGameData	D4
+GS SteamGameServer012.SetGameDescription	D4
+GS SteamGameServer012.SetGameTags	D4
+GS SteamGameServer012.SetHeartbeatInterval	D4
+GS SteamGameServer012.SetKeyValue	D4
+GS SteamGameServer012.SetMapName	D4
+GS SteamGameServer012.SetMaxPlayerCount	D4
+GS SteamGameServer012.SetModDir	D4
+GS SteamGameServer012.SetPasswordProtected	D4
+GS SteamGameServer012.SetProduct	D4
+GS SteamGameServer012.SetRegion	D4
+GS SteamGameServer012.SetServerName	D4
+GS SteamGameServer012.SetSpectatorPort	D4
+GS SteamGameServer012.SetSpectatorServerName	D4
+GS SteamGameServer012.UserHasLicenseForApp	D4
+GS SteamGameServer012.WasRestartRequested	D4
+GS SteamGameServer013.BLoggedOn	D4
+GS SteamGameServer013.BSecure	D4
+GS SteamGameServer013.BUpdateUserData	D4
+GS SteamGameServer013.BeginAuthSession	D4
+GS SteamGameServer013.CancelAuthTicket	D4
+GS SteamGameServer013.ClearAllKeyValues	D4
+GS SteamGameServer013.CreateUnauthenticatedUserConnection	D4
+GS SteamGameServer013.EnableHeartbeats	D4
+GS SteamGameServer013.EndAuthSession	D4
+GS SteamGameServer013.ForceHeartbeat	D4
+GS SteamGameServer013.GetAuthSessionTicket	D4
+GS SteamGameServer013.GetNextOutgoingPacket	D8
+GS SteamGameServer013.GetPublicIP	D4
+GS SteamGameServer013.GetSteamID	D4
+GS SteamGameServer013.HandleIncomingPacket	D8
+GS SteamGameServer013.InitGameServer	D8
+GS SteamGameServer013.LogOff	D4
+GS SteamGameServer013.LogOn	D4
+GS SteamGameServer013.LogOnAnonymous	D4
+GS SteamGameServer013.RequestUserGroupStatus	D4
+GS SteamGameServer013.SendUserConnectAndAuthenticate	D8
+GS SteamGameServer013.SendUserDisconnect	D4
+GS SteamGameServer013.SetBotPlayerCount	D4
+GS SteamGameServer013.SetDedicatedServer	D4
+GS SteamGameServer013.SetGameData	D4
+GS SteamGameServer013.SetGameDescription	D4
+GS SteamGameServer013.SetGameTags	D4
+GS SteamGameServer013.SetHeartbeatInterval	D4
+GS SteamGameServer013.SetKeyValue	D4
+GS SteamGameServer013.SetMapName	D4
+GS SteamGameServer013.SetMaxPlayerCount	D4
+GS SteamGameServer013.SetModDir	D4
+GS SteamGameServer013.SetPasswordProtected	D4
+GS SteamGameServer013.SetProduct	D4
+GS SteamGameServer013.SetRegion	D4
+GS SteamGameServer013.SetServerName	D4
+GS SteamGameServer013.SetSpectatorPort	D4
+GS SteamGameServer013.SetSpectatorServerName	D4
+GS SteamGameServer013.UserHasLicenseForApp	D4
+GS SteamGameServer013.WasRestartRequested	D4
+GS SteamGameServer014.BLoggedOn	D4
+GS SteamGameServer014.BSecure	D4
+GS SteamGameServer014.BUpdateUserData	D4
+GS SteamGameServer014.BeginAuthSession	D4
+GS SteamGameServer014.CancelAuthTicket	D4
+GS SteamGameServer014.ClearAllKeyValues	D4
+GS SteamGameServer014.CreateUnauthenticatedUserConnection	D4
+GS SteamGameServer014.EndAuthSession	D4
+GS SteamGameServer014.GetAuthSessionTicket	D4
+GS SteamGameServer014.GetNextOutgoingPacket	D8
+GS SteamGameServer014.GetPublicIP	D4
+GS SteamGameServer014.GetSteamID	D4
+GS SteamGameServer014.HandleIncomingPacket	D8
+GS SteamGameServer014.InitGameServer	D8
+GS SteamGameServer014.LogOff	D4
+GS SteamGameServer014.LogOn	D4
+GS SteamGameServer014.LogOnAnonymous	D4
+GS SteamGameServer014.RequestUserGroupStatus	D4
+GS SteamGameServer014.SendUserConnectAndAuthenticate	D8
+GS SteamGameServer014.SendUserDisconnect	D4
+GS SteamGameServer014.SetAdvertiseServerActive	D4
+GS SteamGameServer014.SetBotPlayerCount	D4
+GS SteamGameServer014.SetDedicatedServer	D4
+GS SteamGameServer014.SetGameData	D4
+GS SteamGameServer014.SetGameDescription	D4
+GS SteamGameServer014.SetGameTags	D4
+GS SteamGameServer014.SetKeyValue	D4
+GS SteamGameServer014.SetMapName	D4
+GS SteamGameServer014.SetMaxPlayerCount	D4
+GS SteamGameServer014.SetModDir	D4
+GS SteamGameServer014.SetPasswordProtected	D4
+GS SteamGameServer014.SetProduct	D4
+GS SteamGameServer014.SetRegion	D4
+GS SteamGameServer014.SetServerName	D4
+GS SteamGameServer014.SetSpectatorPort	D4
+GS SteamGameServer014.SetSpectatorServerName	D4
+GS SteamGameServer014.UserHasLicenseForApp	D4
+GS SteamGameServer014.WasRestartRequested	D4
+GS SteamGameServer015.BLoggedOn	D4
+GS SteamGameServer015.BSecure	D4
+GS SteamGameServer015.BUpdateUserData	D4
+GS SteamGameServer015.BeginAuthSession	D4
+GS SteamGameServer015.CancelAuthTicket	D4
+GS SteamGameServer015.ClearAllKeyValues	D4
+GS SteamGameServer015.CreateUnauthenticatedUserConnection	D4
+GS SteamGameServer015.EndAuthSession	D4
+GS SteamGameServer015.GetAuthSessionTicket	D8
+GS SteamGameServer015.GetNextOutgoingPacket	D8
+GS SteamGameServer015.GetPublicIP	D4
+GS SteamGameServer015.GetSteamID	D4
+GS SteamGameServer015.HandleIncomingPacket	D8
+GS SteamGameServer015.InitGameServer	D8
+GS SteamGameServer015.LogOff	D4
+GS SteamGameServer015.LogOn	D4
+GS SteamGameServer015.LogOnAnonymous	D4
+GS SteamGameServer015.RequestUserGroupStatus	D4
+GS SteamGameServer015.SendUserConnectAndAuthenticate_DEPRECATED	D8
+GS SteamGameServer015.SendUserDisconnect_DEPRECATED	D4
+GS SteamGameServer015.SetAdvertiseServerActive	D4
+GS SteamGameServer015.SetBotPlayerCount	D4
+GS SteamGameServer015.SetDedicatedServer	D4
+GS SteamGameServer015.SetGameData	D4
+GS SteamGameServer015.SetGameDescription	D4
+GS SteamGameServer015.SetGameTags	D4
+GS SteamGameServer015.SetKeyValue	D4
+GS SteamGameServer015.SetMapName	D4
+GS SteamGameServer015.SetMaxPlayerCount	D4
+GS SteamGameServer015.SetModDir	D4
+GS SteamGameServer015.SetPasswordProtected	D4
+GS SteamGameServer015.SetProduct	D4
+GS SteamGameServer015.SetRegion	D4
+GS SteamGameServer015.SetServerName	D4
+GS SteamGameServer015.SetSpectatorPort	D4
+GS SteamGameServer015.SetSpectatorServerName	D4
+GS SteamGameServer015.UserHasLicenseForApp	D4
+GS SteamGameServer015.WasRestartRequested	D4
+GS SteamInput001.GetAnalogActionData	D4
+GS SteamInput001.GetDigitalActionData	D4
+GS SteamInput001.Init	D4
+GS SteamInput001.Shutdown	D4
+GS SteamInput002.GetAnalogActionData	D4
+GS SteamInput002.GetDigitalActionData	D4
+GS SteamInput002.Init	D4
+GS SteamInput002.Shutdown	D4
+GS SteamInput005.GetAnalogActionData	D4
+GS SteamInput005.GetDigitalActionData	D4
+GS SteamInput005.Init	D4
+GS SteamInput005.Shutdown	D4
+GS SteamInput006.GetAnalogActionData	D4
+GS SteamInput006.GetDigitalActionData	D4
+GS SteamInput006.Init	D4
+GS SteamInput006.Shutdown	D4
+GS SteamInput007.GetAnalogActionData	D4
+GS SteamInput007.GetDigitalActionData	D4
+GS SteamInput007.Init	D4
+GS SteamInput007.Shutdown	D4
+GS SteamMatchMaking009.AddRequestLobbyListDistanceFilter	D4
+GS SteamMatchMaking009.AddRequestLobbyListFilterSlotsAvailable	D4
+GS SteamMatchMaking009.AddRequestLobbyListNumericalFilter	D4
+GS SteamMatchMaking009.AddRequestLobbyListResultCountFilter	D4
+GS SteamMatchMaking009.CreateLobby	D4
+GS SteamMatchMaking009.GetLobbyByIndex	D4
+GS SteamMatchMaking009.GetLobbyData	D4
+GS SteamMatchMaking009.GetLobbyDataByIndex	D8
+GS SteamMatchMaking009.GetLobbyDataCount	D4
+GS SteamMatchMaking009.GetLobbyMemberByIndex	D4
+GS SteamMatchMaking009.GetLobbyMemberData	D4
+GS SteamMatchMaking009.GetLobbyMemberLimit	D4
+GS SteamMatchMaking009.GetLobbyOwner	D4
+GS SteamMatchMaking009.GetNumLobbyMembers	D4
+GS SteamMatchMaking009.JoinLobby	D4
+GS SteamMatchMaking009.LeaveLobby	D4
+GS SteamMatchMaking009.RequestLobbyData	D4
+GS SteamMatchMaking009.RequestLobbyList	D4
+GS SteamMatchMaking009.SetLobbyData	D4
+GS SteamMatchMaking009.SetLobbyGameServer	D8
+GS SteamMatchMaking009.SetLobbyJoinable	D4
+GS SteamMatchMaking009.SetLobbyMemberData	D4
+GS SteamMatchMaking009.SetLobbyType	D4
+GS SteamMatchMakingServers003.GetServerDetails	D4
+GS SteamMatchMakingServers003.PingServer	D4
+GS SteamMatchMakingServers003.ReleaseRequest	D4
+GS SteamMatchMakingServers003.RequestInternetServerList	D8
+GS SteamMatchMakingServers003.RequestLANServerList	D4
+GS SteamNetworking005.AcceptP2PSessionWithUser	D4
+GS SteamNetworking005.CloseP2PSessionWithUser	D4
+GS SteamNetworking005.GetP2PSessionState	D4
+GS SteamNetworking005.IsP2PPacketAvailable	D4
+GS SteamNetworking005.ReadP2PPacket	D8
+GS SteamNetworking005.SendP2PPacket	D8
+GS SteamNetworkingSockets013.AcceptConnection	D4
+GS SteamNetworkingSockets013.CloseConnection	D8
+GS SteamNetworkingSockets013.CloseListenSocket	D4
+GS SteamNetworkingSockets013.ConnectP2P	D8
+GS SteamNetworkingSockets013.CreateListenSocketP2P	D4
+GS SteamNetworkingSockets013.CreatePollGroup	D4
+GS SteamNetworkingSockets013.DestroyPollGroup	D4
+GS SteamNetworkingSockets013.GetConnectionInfo	D4
+GS SteamNetworkingSockets013.ReceiveMessagesOnConnection	D4
+GS SteamNetworkingSockets013.ReceiveMessagesOnPollGroup	D4
+GS SteamNetworkingSockets013.SendMessageToConnection	D8
+GS SteamNetworkingSockets013.SetConnectionPollGroup	D4
+GS SteamNetworkingSocketsSerialized002.GetCertAsync	D4
+GS SteamNetworkingSocketsSerialized003.GetCertAsync	D4
+GS SteamNetworkingSocketsSerialized004.GetCertAsync	D4
+GS SteamNetworkingSocketsSerialized005.GetCertAsync	D4
+GS SteamNetworkingUtils004.CheckPingDataUpToDate	DF1
+GS SteamUser001.BLoggedOn	D4
+GS SteamUser002.BLoggedOn	D4
+GS SteamUser004.BLoggedOn	D4
+GS SteamUser004.GetHSteamUser	D4
+GS SteamUser004.GetSteamID	D4
+GS SteamUser005.BLoggedOn	D4
+GS SteamUser005.GetHSteamUser	D4
+GS SteamUser005.GetSteamID	D4
+GS SteamUser006.BLoggedOn	D4
+GS SteamUser006.GetHSteamUser	D4
+GS SteamUser006.GetSteamID	D4
+GS SteamUser007.BLoggedOn	D4
+GS SteamUser007.GetHSteamUser	D4
+GS SteamUser007.GetSteamID	D4
+GS SteamUser008.BLoggedOn	D4
+GS SteamUser008.GetHSteamUser	D4
+GS SteamUser008.GetSteamID	D4
+GS SteamUser009.BLoggedOn	D4
+GS SteamUser009.GetHSteamUser	D4
+GS SteamUser009.GetSteamID	D4
+GS SteamUser010.BLoggedOn	D4
+GS SteamUser010.GetHSteamUser	D4
+GS SteamUser010.GetSteamID	D4
+GS SteamUser011.BLoggedOn	D4
+GS SteamUser011.DecompressVoice	D8
+GS SteamUser011.GetHSteamUser	D4
+GS SteamUser011.GetSteamID	D4
+GS SteamUser011.GetUserDataFolder	D4
+GS SteamUser011.StartVoiceRecording	D4
+GS SteamUser011.StopVoiceRecording	D4
+GS SteamUser012.BLoggedOn	D4
+GS SteamUser012.BeginAuthSession	D4
+GS SteamUser012.CancelAuthTicket	D4
+GS SteamUser012.DecompressVoice	D8
+GS SteamUser012.EndAuthSession	D4
+GS SteamUser012.GetAuthSessionTicket	D4
+GS SteamUser012.GetHSteamUser	D4
+GS SteamUser012.GetSteamID	D4
+GS SteamUser012.GetUserDataFolder	D4
+GS SteamUser012.StartVoiceRecording	D4
+GS SteamUser012.StopVoiceRecording	D4
+GS SteamUser013.BLoggedOn	D4
+GS SteamUser013.BeginAuthSession	D4
+GS SteamUser013.CancelAuthTicket	D4
+GS SteamUser013.DecompressVoice	D8
+GS SteamUser013.EndAuthSession	D4
+GS SteamUser013.GetAuthSessionTicket	D4
+GS SteamUser013.GetAvailableVoice	D4
+GS SteamUser013.GetHSteamUser	D4
+GS SteamUser013.GetSteamID	D4
+GS SteamUser013.GetUserDataFolder	D4
+GS SteamUser013.GetVoice	D12
+GS SteamUser013.StartVoiceRecording	D4
+GS SteamUser013.StopVoiceRecording	D4
+GS SteamUser014.BLoggedOn	D4
+GS SteamUser014.BeginAuthSession	D4
+GS SteamUser014.CancelAuthTicket	D4
+GS SteamUser014.DecompressVoice	D8
+GS SteamUser014.EndAuthSession	D4
+GS SteamUser014.GetAuthSessionTicket	D4
+GS SteamUser014.GetAvailableVoice	D4
+GS SteamUser014.GetHSteamUser	D4
+GS SteamUser014.GetSteamID	D4
+GS SteamUser014.GetUserDataFolder	D4
+GS SteamUser014.GetVoice	D12
+GS SteamUser014.StartVoiceRecording	D4
+GS SteamUser014.StopVoiceRecording	D4
+GS SteamUser015.BLoggedOn	D4
+GS SteamUser015.BeginAuthSession	D4
+GS SteamUser015.CancelAuthTicket	D4
+GS SteamUser015.DecompressVoice	D8
+GS SteamUser015.EndAuthSession	D4
+GS SteamUser015.GetAuthSessionTicket	D4
+GS SteamUser015.GetAvailableVoice	D4
+GS SteamUser015.GetHSteamUser	D4
+GS SteamUser015.GetSteamID	D4
+GS SteamUser015.GetUserDataFolder	D4
+GS SteamUser015.GetVoice	D12
+GS SteamUser015.GetVoiceOptimalSampleRate	D4
+GS SteamUser015.StartVoiceRecording	D4
+GS SteamUser015.StopVoiceRecording	D4
+GS SteamUser016.BLoggedOn	D4
+GS SteamUser016.BeginAuthSession	D4
+GS SteamUser016.CancelAuthTicket	D4
+GS SteamUser016.DecompressVoice	D8
+GS SteamUser016.EndAuthSession	D4
+GS SteamUser016.GetAuthSessionTicket	D4
+GS SteamUser016.GetAvailableVoice	D4
+GS SteamUser016.GetHSteamUser	D4
+GS SteamUser016.GetSteamID	D4
+GS SteamUser016.GetUserDataFolder	D4
+GS SteamUser016.GetVoice	D12
+GS SteamUser016.GetVoiceOptimalSampleRate	D4
+GS SteamUser016.StartVoiceRecording	D4
+GS SteamUser016.StopVoiceRecording	D4
+GS SteamUser017.BLoggedOn	D4
+GS SteamUser017.BeginAuthSession	D4
+GS SteamUser017.CancelAuthTicket	D4
+GS SteamUser017.DecompressVoice	D8
+GS SteamUser017.EndAuthSession	D4
+GS SteamUser017.GetAuthSessionTicket	D4
+GS SteamUser017.GetAvailableVoice	D4
+GS SteamUser017.GetHSteamUser	D4
+GS SteamUser017.GetSteamID	D4
+GS SteamUser017.GetUserDataFolder	D4
+GS SteamUser017.GetVoice	D12
+GS SteamUser017.GetVoiceOptimalSampleRate	D4
+GS SteamUser017.StartVoiceRecording	D4
+GS SteamUser017.StopVoiceRecording	D4
+GS SteamUser018.BLoggedOn	D4
+GS SteamUser018.BeginAuthSession	D4
+GS SteamUser018.CancelAuthTicket	D4
+GS SteamUser018.DecompressVoice	D8
+GS SteamUser018.EndAuthSession	D4
+GS SteamUser018.GetAuthSessionTicket	D4
+GS SteamUser018.GetAvailableVoice	D4
+GS SteamUser018.GetHSteamUser	D4
+GS SteamUser018.GetSteamID	D4
+GS SteamUser018.GetUserDataFolder	D4
+GS SteamUser018.GetVoice	D12
+GS SteamUser018.GetVoiceOptimalSampleRate	D4
+GS SteamUser018.StartVoiceRecording	D4
+GS SteamUser018.StopVoiceRecording	D4
+GS SteamUser019.BLoggedOn	D4
+GS SteamUser019.BeginAuthSession	D4
+GS SteamUser019.CancelAuthTicket	D4
+GS SteamUser019.DecompressVoice	D8
+GS SteamUser019.EndAuthSession	D4
+GS SteamUser019.GetAuthSessionTicket	D4
+GS SteamUser019.GetAvailableVoice	D4
+GS SteamUser019.GetHSteamUser	D4
+GS SteamUser019.GetSteamID	D4
+GS SteamUser019.GetUserDataFolder	D4
+GS SteamUser019.GetVoice	D12
+GS SteamUser019.GetVoiceOptimalSampleRate	D4
+GS SteamUser019.StartVoiceRecording	D4
+GS SteamUser019.StopVoiceRecording	D4
+GS SteamUser020.BLoggedOn	D4
+GS SteamUser020.BeginAuthSession	D4
+GS SteamUser020.CancelAuthTicket	D4
+GS SteamUser020.DecompressVoice	D8
+GS SteamUser020.EndAuthSession	D4
+GS SteamUser020.GetAuthSessionTicket	D4
+GS SteamUser020.GetAvailableVoice	D4
+GS SteamUser020.GetHSteamUser	D4
+GS SteamUser020.GetSteamID	D4
+GS SteamUser020.GetUserDataFolder	D4
+GS SteamUser020.GetVoice	D12
+GS SteamUser020.GetVoiceOptimalSampleRate	D4
+GS SteamUser020.StartVoiceRecording	D4
+GS SteamUser020.StopVoiceRecording	D4
+GS SteamUser021.BLoggedOn	D4
+GS SteamUser021.BeginAuthSession	D4
+GS SteamUser021.CancelAuthTicket	D4
+GS SteamUser021.DecompressVoice	D8
+GS SteamUser021.EndAuthSession	D4
+GS SteamUser021.GetAuthSessionTicket	D4
+GS SteamUser021.GetAvailableVoice	D4
+GS SteamUser021.GetHSteamUser	D4
+GS SteamUser021.GetSteamID	D4
+GS SteamUser021.GetUserDataFolder	D4
+GS SteamUser021.GetVoice	D12
+GS SteamUser021.GetVoiceOptimalSampleRate	D4
+GS SteamUser021.StartVoiceRecording	D4
+GS SteamUser021.StopVoiceRecording	D4
+GS SteamUser022.BLoggedOn	D4
+GS SteamUser022.BeginAuthSession	D4
+GS SteamUser022.CancelAuthTicket	D4
+GS SteamUser022.DecompressVoice	D8
+GS SteamUser022.EndAuthSession	D4
+GS SteamUser022.GetAuthSessionTicket	D8
+GS SteamUser022.GetAvailableVoice	D4
+GS SteamUser022.GetHSteamUser	D4
+GS SteamUser022.GetSteamID	D4
+GS SteamUser022.GetUserDataFolder	D4
+GS SteamUser022.GetVoice	D12
+GS SteamUser022.GetVoiceOptimalSampleRate	D4
+GS SteamUser022.StartVoiceRecording	D4
+GS SteamUser022.StopVoiceRecording	D4
+GS SteamUser023.BLoggedOn	D4
+GS SteamUser023.BeginAuthSession	D4
+GS SteamUser023.CancelAuthTicket	D4
+GS SteamUser023.DecompressVoice	D8
+GS SteamUser023.EndAuthSession	D4
+GS SteamUser023.GetAuthSessionTicket	D8
+GS SteamUser023.GetAvailableVoice	D4
+GS SteamUser023.GetHSteamUser	D4
+GS SteamUser023.GetSteamID	D4
+GS SteamUser023.GetUserDataFolder	D4
+GS SteamUser023.GetVoice	D12
+GS SteamUser023.GetVoiceOptimalSampleRate	D4
+GS SteamUser023.StartVoiceRecording	D4
+GS SteamUser023.StopVoiceRecording	D4
+GS SteamUtils001.GetConnectedUniverse	D4
+GS SteamUtils001.GetIPCountry	D4
+GS SteamUtils001.GetImageRGBA	D4
+GS SteamUtils001.GetImageSize	D4
+GS SteamUtils001.GetServerRealTime	D4
+GS SteamUtils002.GetAppID	D4
+GS SteamUtils002.GetConnectedUniverse	D4
+GS SteamUtils002.GetIPCountry	D4
+GS SteamUtils002.GetImageRGBA	D4
+GS SteamUtils002.GetImageSize	D4
+GS SteamUtils002.GetServerRealTime	D4
+GS SteamUtils002.SetOverlayNotificationPosition	D4
+GS SteamUtils003.GetAPICallFailureReason	D4
+GS SteamUtils003.GetAPICallResult	D8
+GS SteamUtils003.GetAppID	D4
+GS SteamUtils003.GetConnectedUniverse	D4
+GS SteamUtils003.GetIPCountry	D4
+GS SteamUtils003.GetImageRGBA	D4
+GS SteamUtils003.GetImageSize	D4
+GS SteamUtils003.GetServerRealTime	D4
+GS SteamUtils003.IsAPICallCompleted	D4
+GS SteamUtils003.SetOverlayNotificationPosition	D4
+GS SteamUtils004.GetAPICallFailureReason	D4
+GS SteamUtils004.GetAPICallResult	D8
+GS SteamUtils004.GetAppID	D4
+GS SteamUtils004.GetConnectedUniverse	D4
+GS SteamUtils004.GetIPCountry	D4
+GS SteamUtils004.GetImageRGBA	D4
+GS SteamUtils004.GetImageSize	D4
+GS SteamUtils004.GetServerRealTime	D4
+GS SteamUtils004.IsAPICallCompleted	D4
+GS SteamUtils004.IsOverlayEnabled	D4
+GS SteamUtils004.SetOverlayNotificationPosition	D4
+GS SteamUtils005.GetAPICallFailureReason	D4
+GS SteamUtils005.GetAPICallResult	D8
+GS SteamUtils005.GetAppID	D4
+GS SteamUtils005.GetConnectedUniverse	D4
+GS SteamUtils005.GetIPCountry	D4
+GS SteamUtils005.GetImageRGBA	D4
+GS SteamUtils005.GetImageSize	D4
+GS SteamUtils005.GetServerRealTime	D4
+GS SteamUtils005.IsAPICallCompleted	D4
+GS SteamUtils005.IsOverlayEnabled	D4
+GS SteamUtils005.SetOverlayNotificationPosition	D4
+GS SteamUtils006.GetAPICallFailureReason	D4
+GS SteamUtils006.GetAPICallResult	D8
+GS SteamUtils006.GetAppID	D4
+GS SteamUtils006.GetConnectedUniverse	D4
+GS SteamUtils006.GetIPCountry	D4
+GS SteamUtils006.GetImageRGBA	D4
+GS SteamUtils006.GetImageSize	D4
+GS SteamUtils006.GetServerRealTime	D4
+GS SteamUtils006.GetSteamUILanguage	D4
+GS SteamUtils006.IsAPICallCompleted	D4
+GS SteamUtils006.IsOverlayEnabled	D4
+GS SteamUtils006.SetOverlayNotificationPosition	D4
+GS SteamUtils007.GetAPICallFailureReason	D4
+GS SteamUtils007.GetAPICallResult	D8
+GS SteamUtils007.GetAppID	D4
+GS SteamUtils007.GetConnectedUniverse	D4
+GS SteamUtils007.GetIPCountry	D4
+GS SteamUtils007.GetImageRGBA	D4
+GS SteamUtils007.GetImageSize	D4
+GS SteamUtils007.GetServerRealTime	D4
+GS SteamUtils007.GetSteamUILanguage	D4
+GS SteamUtils007.IsAPICallCompleted	D4
+GS SteamUtils007.IsOverlayEnabled	D4
+GS SteamUtils007.SetOverlayNotificationInset	D4
+GS SteamUtils007.SetOverlayNotificationPosition	D4
+GS SteamUtils008.GetAPICallFailureReason	D4
+GS SteamUtils008.GetAPICallResult	D8
+GS SteamUtils008.GetAppID	D4
+GS SteamUtils008.GetConnectedUniverse	D4
+GS SteamUtils008.GetIPCountry	D4
+GS SteamUtils008.GetImageRGBA	D4
+GS SteamUtils008.GetImageSize	D4
+GS SteamUtils008.GetServerRealTime	D4
+GS SteamUtils008.GetSteamUILanguage	D4
+GS SteamUtils008.IsAPICallCompleted	D4
+GS SteamUtils008.IsOverlayEnabled	D4
+GS SteamUtils008.SetOverlayNotificationInset	D4
+GS SteamUtils008.SetOverlayNotificationPosition	D4
+GS SteamUtils009.GetAPICallFailureReason	D4
+GS SteamUtils009.GetAPICallResult	D8
+GS SteamUtils009.GetAppID	D4
+GS SteamUtils009.GetConnectedUniverse	D4
+GS SteamUtils009.GetIPCountry	D4
+GS SteamUtils009.GetImageRGBA	D4
+GS SteamUtils009.GetImageSize	D4
+GS SteamUtils009.GetServerRealTime	D4
+GS SteamUtils009.GetSteamUILanguage	D4
+GS SteamUtils009.IsAPICallCompleted	D4
+GS SteamUtils009.IsOverlayEnabled	D4
+GS SteamUtils009.SetOverlayNotificationInset	D4
+GS SteamUtils009.SetOverlayNotificationPosition	D4
+GS SteamUtils010.GetAPICallFailureReason	D4
+GS SteamUtils010.GetAPICallResult	D8
+GS SteamUtils010.GetAppID	D4
+GS SteamUtils010.GetConnectedUniverse	D4
+GS SteamUtils010.GetIPCountry	D4
+GS SteamUtils010.GetImageRGBA	D4
+GS SteamUtils010.GetImageSize	D4
+GS SteamUtils010.GetServerRealTime	D4
+GS SteamUtils010.GetSteamUILanguage	D4
+GS SteamUtils010.IsAPICallCompleted	D4
+GS SteamUtils010.IsOverlayEnabled	D4
+GS SteamUtils010.SetOverlayNotificationInset	D4
+GS SteamUtils010.SetOverlayNotificationPosition	D4
+GS SteamUtils011.GetAPICallFailureReason	D4
+GS SteamUtils011.GetAPICallResult	D8
+GS SteamUtils011.GetAppID	D4
+GS SteamUtils011.GetConnectedUniverse	D4
+GS SteamUtils011.GetIPCountry	D4
+GS SteamUtils011.GetImageRGBA	D4
+GS SteamUtils011.GetImageSize	D4
+GS SteamUtils011.GetServerRealTime	D4
+GS SteamUtils011.GetSteamUILanguage	D4
+GS SteamUtils011.IsAPICallCompleted	D4
+GS SteamUtils011.IsOverlayEnabled	D4
+GS SteamUtils011.SetOverlayNotificationInset	D4
+GS SteamUtils011.SetOverlayNotificationPosition	D4
+STEAMAPPS_INTERFACE_VERSION002.BIsDlcInstalled	D4
+STEAMAPPS_INTERFACE_VERSION002.BIsSubscribed	D4
+STEAMAPPS_INTERFACE_VERSION002.BIsSubscribedApp	D4
+STEAMAPPS_INTERFACE_VERSION002.GetCurrentGameLanguage	D4
+STEAMAPPS_INTERFACE_VERSION003.BIsDlcInstalled	D4
+STEAMAPPS_INTERFACE_VERSION003.BIsSubscribed	D4
+STEAMAPPS_INTERFACE_VERSION003.BIsSubscribedApp	D4
+STEAMAPPS_INTERFACE_VERSION003.GetCurrentGameLanguage	D4
+STEAMAPPS_INTERFACE_VERSION004.BIsDlcInstalled	D4
+STEAMAPPS_INTERFACE_VERSION004.BIsSubscribed	D4
+STEAMAPPS_INTERFACE_VERSION004.BIsSubscribedApp	D4
+STEAMAPPS_INTERFACE_VERSION004.GetCurrentGameLanguage	D4
+STEAMAPPS_INTERFACE_VERSION005.BIsAppInstalled	D4
+STEAMAPPS_INTERFACE_VERSION005.BIsDlcInstalled	D4
+STEAMAPPS_INTERFACE_VERSION005.BIsSubscribed	D4
+STEAMAPPS_INTERFACE_VERSION005.BIsSubscribedApp	D4
+STEAMAPPS_INTERFACE_VERSION005.GetCurrentGameLanguage	D4
+STEAMAPPS_INTERFACE_VERSION006.BIsAppInstalled	D4
+STEAMAPPS_INTERFACE_VERSION006.BIsDlcInstalled	D4
+STEAMAPPS_INTERFACE_VERSION006.BIsSubscribed	D4
+STEAMAPPS_INTERFACE_VERSION006.BIsSubscribedApp	D4
+STEAMAPPS_INTERFACE_VERSION006.GetCurrentGameLanguage	D4
+STEAMAPPS_INTERFACE_VERSION007.BIsAppInstalled	D4
+STEAMAPPS_INTERFACE_VERSION007.BIsDlcInstalled	D4
+STEAMAPPS_INTERFACE_VERSION007.BIsSubscribed	D4
+STEAMAPPS_INTERFACE_VERSION007.BIsSubscribedApp	D4
+STEAMAPPS_INTERFACE_VERSION007.GetCurrentGameLanguage	D4
+STEAMAPPS_INTERFACE_VERSION008.BIsAppInstalled	D4
+STEAMAPPS_INTERFACE_VERSION008.BIsDlcInstalled	D4
+STEAMAPPS_INTERFACE_VERSION008.BIsSubscribed	D4
+STEAMAPPS_INTERFACE_VERSION008.BIsSubscribedApp	D4
+STEAMAPPS_INTERFACE_VERSION008.GetCurrentGameLanguage	D4
+STEAMAPPS_INTERFACE_VERSION009.BIsAppInstalled	D4
+STEAMAPPS_INTERFACE_VERSION009.BIsDlcInstalled	D4
+STEAMAPPS_INTERFACE_VERSION009.BIsSubscribed	D4
+STEAMAPPS_INTERFACE_VERSION009.BIsSubscribedApp	D4
+STEAMAPPS_INTERFACE_VERSION009.GetCurrentGameLanguage	D4
+STEAMHTTP_INTERFACE_VERSION001.CreateHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION001.DeferHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION001.GetHTTPDownloadProgressPct	D4
+STEAMHTTP_INTERFACE_VERSION001.GetHTTPResponseBodyData	D4
+STEAMHTTP_INTERFACE_VERSION001.GetHTTPResponseBodySize	D4
+STEAMHTTP_INTERFACE_VERSION001.GetHTTPResponseHeaderSize	D4
+STEAMHTTP_INTERFACE_VERSION001.GetHTTPResponseHeaderValue	D8
+STEAMHTTP_INTERFACE_VERSION001.PrioritizeHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION001.ReleaseHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION001.SendHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION001.SetHTTPRequestContextValue	D4
+STEAMHTTP_INTERFACE_VERSION001.SetHTTPRequestGetOrPostParameter	D4
+STEAMHTTP_INTERFACE_VERSION001.SetHTTPRequestHeaderValue	D4
+STEAMHTTP_INTERFACE_VERSION001.SetHTTPRequestNetworkActivityTimeout	D4
+STEAMHTTP_INTERFACE_VERSION001.SetHTTPRequestRawPostBody	D8
+STEAMHTTP_INTERFACE_VERSION002.CreateHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION002.DeferHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION002.GetHTTPDownloadProgressPct	D4
+STEAMHTTP_INTERFACE_VERSION002.GetHTTPRequestWasTimedOut	D4
+STEAMHTTP_INTERFACE_VERSION002.GetHTTPResponseBodyData	D4
+STEAMHTTP_INTERFACE_VERSION002.GetHTTPResponseBodySize	D4
+STEAMHTTP_INTERFACE_VERSION002.GetHTTPResponseHeaderSize	D4
+STEAMHTTP_INTERFACE_VERSION002.GetHTTPResponseHeaderValue	D8
+STEAMHTTP_INTERFACE_VERSION002.PrioritizeHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION002.ReleaseHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION002.SendHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION002.SendHTTPRequestAndStreamResponse	D4
+STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestAbsoluteTimeoutMS	D4
+STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestContextValue	D4
+STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestCookieContainer	D4
+STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestGetOrPostParameter	D4
+STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestHeaderValue	D4
+STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestNetworkActivityTimeout	D4
+STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestRawPostBody	D8
+STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestRequiresVerifiedCertificate	D4
+STEAMHTTP_INTERFACE_VERSION002.SetHTTPRequestUserAgentInfo	D4
+STEAMHTTP_INTERFACE_VERSION003.CreateHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION003.DeferHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION003.GetHTTPDownloadProgressPct	D4
+STEAMHTTP_INTERFACE_VERSION003.GetHTTPRequestWasTimedOut	D4
+STEAMHTTP_INTERFACE_VERSION003.GetHTTPResponseBodyData	D4
+STEAMHTTP_INTERFACE_VERSION003.GetHTTPResponseBodySize	D4
+STEAMHTTP_INTERFACE_VERSION003.GetHTTPResponseHeaderSize	D4
+STEAMHTTP_INTERFACE_VERSION003.GetHTTPResponseHeaderValue	D8
+STEAMHTTP_INTERFACE_VERSION003.PrioritizeHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION003.ReleaseHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION003.SendHTTPRequest	D4
+STEAMHTTP_INTERFACE_VERSION003.SendHTTPRequestAndStreamResponse	D4
+STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestAbsoluteTimeoutMS	D4
+STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestContextValue	D4
+STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestCookieContainer	D4
+STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestGetOrPostParameter	D4
+STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestHeaderValue	D4
+STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestNetworkActivityTimeout	D4
+STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestRawPostBody	D8
+STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestRequiresVerifiedCertificate	D4
+STEAMHTTP_INTERFACE_VERSION003.SetHTTPRequestUserAgentInfo	D4
+STEAMINVENTORY_INTERFACE_V001.AddPromoItem	D4
+STEAMINVENTORY_INTERFACE_V001.AddPromoItems	D4
+STEAMINVENTORY_INTERFACE_V001.CheckResultSteamID	D4
+STEAMINVENTORY_INTERFACE_V001.ConsumeItem	D4
+STEAMINVENTORY_INTERFACE_V001.DeserializeResult	D8
+STEAMINVENTORY_INTERFACE_V001.DestroyResult	D4
+STEAMINVENTORY_INTERFACE_V001.ExchangeItems	D8
+STEAMINVENTORY_INTERFACE_V001.GenerateItems	D8
+STEAMINVENTORY_INTERFACE_V001.GetAllItems	D4
+STEAMINVENTORY_INTERFACE_V001.GetEligiblePromoItemDefinitionIDs	D4
+STEAMINVENTORY_INTERFACE_V001.GetItemDefinitionIDs	D4
+STEAMINVENTORY_INTERFACE_V001.GetItemDefinitionProperty	D8
+STEAMINVENTORY_INTERFACE_V001.GetItemsByID	D4
+STEAMINVENTORY_INTERFACE_V001.GetResultItems	D4
+STEAMINVENTORY_INTERFACE_V001.GetResultStatus	D4
+STEAMINVENTORY_INTERFACE_V001.GetResultTimestamp	D4
+STEAMINVENTORY_INTERFACE_V001.GrantPromoItems	D4
+STEAMINVENTORY_INTERFACE_V001.LoadItemDefinitions	D4
+STEAMINVENTORY_INTERFACE_V001.RequestEligiblePromoItemDefinitionsIDs	D4
+STEAMINVENTORY_INTERFACE_V001.SerializeResult	D4
+STEAMINVENTORY_INTERFACE_V001.TransferItemQuantity	D8
+STEAMINVENTORY_INTERFACE_V001.TriggerItemDrop	D4
+STEAMINVENTORY_INTERFACE_V002.AddPromoItem	D4
+STEAMINVENTORY_INTERFACE_V002.AddPromoItems	D4
+STEAMINVENTORY_INTERFACE_V002.CheckResultSteamID	D4
+STEAMINVENTORY_INTERFACE_V002.ConsumeItem	D4
+STEAMINVENTORY_INTERFACE_V002.DeserializeResult	D8
+STEAMINVENTORY_INTERFACE_V002.DestroyResult	D4
+STEAMINVENTORY_INTERFACE_V002.ExchangeItems	D8
+STEAMINVENTORY_INTERFACE_V002.GenerateItems	D8
+STEAMINVENTORY_INTERFACE_V002.GetAllItems	D4
+STEAMINVENTORY_INTERFACE_V002.GetEligiblePromoItemDefinitionIDs	D4
+STEAMINVENTORY_INTERFACE_V002.GetItemDefinitionIDs	D4
+STEAMINVENTORY_INTERFACE_V002.GetItemDefinitionProperty	D8
+STEAMINVENTORY_INTERFACE_V002.GetItemPrice	D4
+STEAMINVENTORY_INTERFACE_V002.GetItemsByID	D4
+STEAMINVENTORY_INTERFACE_V002.GetItemsWithPrices	D4
+STEAMINVENTORY_INTERFACE_V002.GetNumItemsWithPrices	D4
+STEAMINVENTORY_INTERFACE_V002.GetResultItemProperty	D8
+STEAMINVENTORY_INTERFACE_V002.GetResultItems	D4
+STEAMINVENTORY_INTERFACE_V002.GetResultStatus	D4
+STEAMINVENTORY_INTERFACE_V002.GetResultTimestamp	D4
+STEAMINVENTORY_INTERFACE_V002.GrantPromoItems	D4
+STEAMINVENTORY_INTERFACE_V002.LoadItemDefinitions	D4
+STEAMINVENTORY_INTERFACE_V002.RequestEligiblePromoItemDefinitionsIDs	D4
+STEAMINVENTORY_INTERFACE_V002.RequestPrices	D4
+STEAMINVENTORY_INTERFACE_V002.SerializeResult	D4
+STEAMINVENTORY_INTERFACE_V002.StartPurchase	D4
+STEAMINVENTORY_INTERFACE_V002.TransferItemQuantity	D8
+STEAMINVENTORY_INTERFACE_V002.TriggerItemDrop	D4
+STEAMINVENTORY_INTERFACE_V003.AddPromoItem	D4
+STEAMINVENTORY_INTERFACE_V003.AddPromoItems	D4
+STEAMINVENTORY_INTERFACE_V003.CheckResultSteamID	D4
+STEAMINVENTORY_INTERFACE_V003.ConsumeItem	D4
+STEAMINVENTORY_INTERFACE_V003.DeserializeResult	D8
+STEAMINVENTORY_INTERFACE_V003.DestroyResult	D4
+STEAMINVENTORY_INTERFACE_V003.ExchangeItems	D8
+STEAMINVENTORY_INTERFACE_V003.GenerateItems	D8
+STEAMINVENTORY_INTERFACE_V003.GetAllItems	D4
+STEAMINVENTORY_INTERFACE_V003.GetEligiblePromoItemDefinitionIDs	D4
+STEAMINVENTORY_INTERFACE_V003.GetItemDefinitionIDs	D4
+STEAMINVENTORY_INTERFACE_V003.GetItemDefinitionProperty	D8
+STEAMINVENTORY_INTERFACE_V003.GetItemPrice	D4
+STEAMINVENTORY_INTERFACE_V003.GetItemsByID	D4
+STEAMINVENTORY_INTERFACE_V003.GetItemsWithPrices	D8
+STEAMINVENTORY_INTERFACE_V003.GetNumItemsWithPrices	D4
+STEAMINVENTORY_INTERFACE_V003.GetResultItemProperty	D8
+STEAMINVENTORY_INTERFACE_V003.GetResultItems	D4
+STEAMINVENTORY_INTERFACE_V003.GetResultStatus	D4
+STEAMINVENTORY_INTERFACE_V003.GetResultTimestamp	D4
+STEAMINVENTORY_INTERFACE_V003.GrantPromoItems	D4
+STEAMINVENTORY_INTERFACE_V003.LoadItemDefinitions	D4
+STEAMINVENTORY_INTERFACE_V003.RequestEligiblePromoItemDefinitionsIDs	D4
+STEAMINVENTORY_INTERFACE_V003.RequestPrices	D4
+STEAMINVENTORY_INTERFACE_V003.SerializeResult	D4
+STEAMINVENTORY_INTERFACE_V003.StartPurchase	D4
+STEAMINVENTORY_INTERFACE_V003.TransferItemQuantity	D8
+STEAMINVENTORY_INTERFACE_V003.TriggerItemDrop	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION001.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION001.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION001.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION001.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION001.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION001.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION001.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION002.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION002.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION002.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION002.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION002.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION002.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION003.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION003.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION003.FileForget	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION003.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION003.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION003.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION003.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION003.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION003.GetFileTimestamp	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION004.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION004.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION004.FileForget	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION004.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION004.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION004.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION004.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION004.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION004.GetFileTimestamp	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION005.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION005.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION005.FileForget	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION005.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION005.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION005.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION005.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION005.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION005.GetFileTimestamp	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION006.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION006.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION006.FileForget	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION006.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION006.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION006.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION006.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION006.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION006.GetFileTimestamp	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION007.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION007.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION007.FileForget	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION007.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION007.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION007.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION007.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION007.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION007.GetFileTimestamp	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION008.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION008.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION008.FileForget	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION008.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION008.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION008.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION008.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION008.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION008.GetFileTimestamp	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION009.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION009.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION009.FileForget	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION009.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION009.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION009.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION009.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION009.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION009.GetFileTimestamp	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION010.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION010.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION010.FileForget	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION010.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION010.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION010.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION010.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION010.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION010.GetFileTimestamp	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION011.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION011.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION011.FileForget	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION011.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION011.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION011.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION011.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION011.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION011.GetFileTimestamp	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION012.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION012.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION012.FileForget	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION012.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION012.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION012.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION012.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION012.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION012.GetFileTimestamp	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION013.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION013.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION013.FileForget	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION013.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION013.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION013.FileWriteAsync	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION013.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION013.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION013.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION013.GetFileTimestamp	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION014.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION014.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION014.FileForget	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION014.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION014.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION014.FileWriteAsync	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION014.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION014.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION014.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION014.GetFileTimestamp	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION015.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION015.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION015.FileForget	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION015.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION015.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION015.FileWriteAsync	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION015.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION015.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION015.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION015.GetFileTimestamp	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION016.FileDelete	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION016.FileExists	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION016.FileForget	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION016.FileRead	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION016.FileWrite	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION016.FileWriteAsync	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION016.GetFileCount	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION016.GetFileNameAndSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION016.GetFileSize	D4
+STEAMREMOTESTORAGE_INTERFACE_VERSION016.GetFileTimestamp	D4
+STEAMUSERSTATS_INTERFACE_VERSION003.ClearAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION003.GetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION003.GetAchievementDisplayAttribute	D4
+STEAMUSERSTATS_INTERFACE_VERSION003.GetAchievementIcon	D4
+STEAMUSERSTATS_INTERFACE_VERSION003.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION003.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION003.IndicateAchievementProgress	D4
+STEAMUSERSTATS_INTERFACE_VERSION003.RequestCurrentStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION003.SetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION003.SetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION003.SetStat	DF
+STEAMUSERSTATS_INTERFACE_VERSION003.StoreStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION003.UpdateAvgRateStat	DFD
+STEAMUSERSTATS_INTERFACE_VERSION004.ClearAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION004.GetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION004.GetAchievementDisplayAttribute	D4
+STEAMUSERSTATS_INTERFACE_VERSION004.GetAchievementIcon	D4
+STEAMUSERSTATS_INTERFACE_VERSION004.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION004.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION004.GetUserAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION004.IndicateAchievementProgress	D4
+STEAMUSERSTATS_INTERFACE_VERSION004.RequestCurrentStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION004.RequestUserStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION004.SetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION004.SetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION004.SetStat	DF
+STEAMUSERSTATS_INTERFACE_VERSION004.StoreStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION004.UpdateAvgRateStat	DFD
+STEAMUSERSTATS_INTERFACE_VERSION005.ClearAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.DownloadLeaderboardEntries	D8
+STEAMUSERSTATS_INTERFACE_VERSION005.FindOrCreateLeaderboard	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.GetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.GetAchievementDisplayAttribute	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.GetAchievementIcon	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.GetDownloadedLeaderboardEntry	D8
+STEAMUSERSTATS_INTERFACE_VERSION005.GetLeaderboardName	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.GetUserAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.IndicateAchievementProgress	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.RequestCurrentStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.RequestUserStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.SetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.SetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.SetStat	DF
+STEAMUSERSTATS_INTERFACE_VERSION005.StoreStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION005.UpdateAvgRateStat	DFD
+STEAMUSERSTATS_INTERFACE_VERSION005.UploadLeaderboardScore	D8
+STEAMUSERSTATS_INTERFACE_VERSION006.ClearAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.DownloadLeaderboardEntries	D8
+STEAMUSERSTATS_INTERFACE_VERSION006.FindOrCreateLeaderboard	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.GetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.GetAchievementDisplayAttribute	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.GetAchievementIcon	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.GetDownloadedLeaderboardEntry	D8
+STEAMUSERSTATS_INTERFACE_VERSION006.GetLeaderboardName	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.GetUserAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.IndicateAchievementProgress	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.RequestCurrentStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.RequestUserStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.SetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.SetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.SetStat	DF
+STEAMUSERSTATS_INTERFACE_VERSION006.StoreStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION006.UpdateAvgRateStat	DFD
+STEAMUSERSTATS_INTERFACE_VERSION006.UploadLeaderboardScore	D8
+STEAMUSERSTATS_INTERFACE_VERSION007.ClearAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.DownloadLeaderboardEntries	D8
+STEAMUSERSTATS_INTERFACE_VERSION007.FindOrCreateLeaderboard	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.GetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.GetAchievementAndUnlockTime	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.GetAchievementDisplayAttribute	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.GetAchievementIcon	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.GetDownloadedLeaderboardEntry	D8
+STEAMUSERSTATS_INTERFACE_VERSION007.GetLeaderboardName	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.GetUserAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.IndicateAchievementProgress	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.RequestCurrentStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.RequestUserStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.SetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.SetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.SetStat	DF
+STEAMUSERSTATS_INTERFACE_VERSION007.StoreStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION007.UpdateAvgRateStat	DFD
+STEAMUSERSTATS_INTERFACE_VERSION007.UploadLeaderboardScore	D8
+STEAMUSERSTATS_INTERFACE_VERSION008.ClearAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.DownloadLeaderboardEntries	D8
+STEAMUSERSTATS_INTERFACE_VERSION008.FindOrCreateLeaderboard	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.GetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.GetAchievementAndUnlockTime	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.GetAchievementDisplayAttribute	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.GetAchievementIcon	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.GetDownloadedLeaderboardEntry	D8
+STEAMUSERSTATS_INTERFACE_VERSION008.GetLeaderboardName	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.GetUserAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.IndicateAchievementProgress	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.RequestCurrentStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.RequestUserStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.SetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.SetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.SetStat	DF
+STEAMUSERSTATS_INTERFACE_VERSION008.StoreStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION008.UpdateAvgRateStat	DFD
+STEAMUSERSTATS_INTERFACE_VERSION008.UploadLeaderboardScore	D8
+STEAMUSERSTATS_INTERFACE_VERSION009.ClearAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.DownloadLeaderboardEntries	D8
+STEAMUSERSTATS_INTERFACE_VERSION009.FindOrCreateLeaderboard	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.GetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.GetAchievementAndUnlockTime	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.GetAchievementDisplayAttribute	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.GetAchievementIcon	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.GetDownloadedLeaderboardEntry	D8
+STEAMUSERSTATS_INTERFACE_VERSION009.GetLeaderboardName	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.GetUserAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.IndicateAchievementProgress	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.RequestCurrentStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.RequestUserStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.SetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.SetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.SetStat	DF
+STEAMUSERSTATS_INTERFACE_VERSION009.StoreStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION009.UpdateAvgRateStat	DFD
+STEAMUSERSTATS_INTERFACE_VERSION009.UploadLeaderboardScore	D8
+STEAMUSERSTATS_INTERFACE_VERSION010.ClearAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.DownloadLeaderboardEntries	D8
+STEAMUSERSTATS_INTERFACE_VERSION010.FindOrCreateLeaderboard	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.GetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.GetAchievementAndUnlockTime	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.GetAchievementDisplayAttribute	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.GetAchievementIcon	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.GetDownloadedLeaderboardEntry	D8
+STEAMUSERSTATS_INTERFACE_VERSION010.GetLeaderboardName	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.GetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.GetUserAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.IndicateAchievementProgress	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.RequestCurrentStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.RequestUserStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.SetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.SetStat	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.SetStat	DF
+STEAMUSERSTATS_INTERFACE_VERSION010.StoreStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION010.UpdateAvgRateStat	DFD
+STEAMUSERSTATS_INTERFACE_VERSION010.UploadLeaderboardScore	D8
+STEAMUSERSTATS_INTERFACE_VERSION011.ClearAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.DownloadLeaderboardEntries	D8
+STEAMUSERSTATS_INTERFACE_VERSION011.FindOrCreateLeaderboard	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.GetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.GetAchievementAndUnlockTime	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.GetAchievementDisplayAttribute	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.GetAchievementIcon	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.GetAchievementName	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.GetDownloadedLeaderboardEntry	D8
+STEAMUSERSTATS_INTERFACE_VERSION011.GetLeaderboardName	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.GetNumAchievements	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.GetStatFloat	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.GetStatInt32	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.GetUserAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.IndicateAchievementProgress	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.RequestCurrentStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.RequestUserStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.SetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.SetStatFloat	DF
+STEAMUSERSTATS_INTERFACE_VERSION011.SetStatInt32	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.StoreStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION011.UpdateAvgRateStat	DFD
+STEAMUSERSTATS_INTERFACE_VERSION011.UploadLeaderboardScore	D8
+STEAMUSERSTATS_INTERFACE_VERSION012.ClearAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.DownloadLeaderboardEntries	D8
+STEAMUSERSTATS_INTERFACE_VERSION012.FindOrCreateLeaderboard	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.GetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.GetAchievementAndUnlockTime	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.GetAchievementDisplayAttribute	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.GetAchievementIcon	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.GetAchievementName	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.GetDownloadedLeaderboardEntry	D8
+STEAMUSERSTATS_INTERFACE_VERSION012.GetLeaderboardName	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.GetNumAchievements	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.GetStatFloat	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.GetStatInt32	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.GetUserAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.IndicateAchievementProgress	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.RequestCurrentStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.RequestUserStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.SetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.SetStatFloat	DF
+STEAMUSERSTATS_INTERFACE_VERSION012.SetStatInt32	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.StoreStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION012.UpdateAvgRateStat	DFD
+STEAMUSERSTATS_INTERFACE_VERSION012.UploadLeaderboardScore	D8
+STEAMUSERSTATS_INTERFACE_VERSION013.ClearAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.DownloadLeaderboardEntries	D8
+STEAMUSERSTATS_INTERFACE_VERSION013.FindOrCreateLeaderboard	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.GetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.GetAchievementAndUnlockTime	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.GetAchievementDisplayAttribute	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.GetAchievementIcon	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.GetAchievementName	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.GetDownloadedLeaderboardEntry	D8
+STEAMUSERSTATS_INTERFACE_VERSION013.GetLeaderboardName	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.GetNumAchievements	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.GetStatFloat	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.GetStatInt32	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.GetUserAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.IndicateAchievementProgress	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.RequestUserStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.SetAchievement	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.SetStatFloat	DF
+STEAMUSERSTATS_INTERFACE_VERSION013.SetStatInt32	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.StoreStats	D4
+STEAMUSERSTATS_INTERFACE_VERSION013.UpdateAvgRateStat	DFD
+STEAMUSERSTATS_INTERFACE_VERSION013.UploadLeaderboardScore	D8
+SteamClient001.GetISteamUser	D4
+SteamClient002.GetISteamUser	D4
+SteamClient003.GetISteamUser	D4
+SteamClient004.GetISteamGameServer	D4
+SteamClient004.GetISteamUser	D4
+SteamClient005.BReleaseSteamPipe	D4
+SteamClient005.ConnectToGlobalUser	D4
+SteamClient005.CreateLocalUser	D4
+SteamClient005.CreateSteamPipe	D4
+SteamClient005.GetISteamFriends	D4
+SteamClient005.GetISteamGameServer	D4
+SteamClient005.GetISteamUser	D4
+SteamClient005.ReleaseUser	D4
+SteamClient006.BReleaseSteamPipe	D4
+SteamClient006.ConnectToGlobalUser	D4
+SteamClient006.CreateLocalUser	D4
+SteamClient006.CreateSteamPipe	D4
+SteamClient006.GetISteamApps	D4
+SteamClient006.GetISteamBilling_old	D4
+SteamClient006.GetISteamContentServer	D4
+SteamClient006.GetISteamFriends	D4
+SteamClient006.GetISteamGameServer	D4
+SteamClient006.GetISteamMasterServerUpdater	D4
+SteamClient006.GetISteamMatchmaking	D4
+SteamClient006.GetISteamMatchmakingServers	D4
+SteamClient006.GetISteamUser	D4
+SteamClient006.GetISteamUtils	D4
+SteamClient006.ReleaseUser	D4
+SteamClient007.BReleaseSteamPipe	D4
+SteamClient007.ConnectToGlobalUser	D4
+SteamClient007.CreateLocalUser	D4
+SteamClient007.CreateSteamPipe	D4
+SteamClient007.GetISteamApps	D4
+SteamClient007.GetISteamContentServer	D4
+SteamClient007.GetISteamFriends	D4
+SteamClient007.GetISteamGameServer	D4
+SteamClient007.GetISteamGenericInterface	D4
+SteamClient007.GetISteamMasterServerUpdater	D4
+SteamClient007.GetISteamMatchmaking	D4
+SteamClient007.GetISteamMatchmakingServers	D4
+SteamClient007.GetISteamNetworking	D4
+SteamClient007.GetISteamRemoteStorage	D4
+SteamClient007.GetISteamUser	D4
+SteamClient007.GetISteamUserStats	D4
+SteamClient007.GetISteamUtils	D4
+SteamClient007.ReleaseUser	D4
+SteamClient008.BReleaseSteamPipe	D4
+SteamClient008.ConnectToGlobalUser	D4
+SteamClient008.CreateLocalUser	D4
+SteamClient008.CreateSteamPipe	D4
+SteamClient008.GetISteamApps	D4
+SteamClient008.GetISteamFriends	D4
+SteamClient008.GetISteamGameServer	D4
+SteamClient008.GetISteamGenericInterface	D4
+SteamClient008.GetISteamMasterServerUpdater	D4
+SteamClient008.GetISteamMatchmaking	D4
+SteamClient008.GetISteamMatchmakingServers	D4
+SteamClient008.GetISteamNetworking	D4
+SteamClient008.GetISteamRemoteStorage	D4
+SteamClient008.GetISteamUser	D4
+SteamClient008.GetISteamUserStats	D4
+SteamClient008.GetISteamUtils	D4
+SteamClient008.ReleaseUser	D4
+SteamClient009.BReleaseSteamPipe	D4
+SteamClient009.ConnectToGlobalUser	D4
+SteamClient009.CreateLocalUser	D4
+SteamClient009.CreateSteamPipe	D4
+SteamClient009.GetISteamApps	D4
+SteamClient009.GetISteamFriends	D4
+SteamClient009.GetISteamGameServer	D4
+SteamClient009.GetISteamGameServerStats	D4
+SteamClient009.GetISteamGenericInterface	D4
+SteamClient009.GetISteamMasterServerUpdater	D4
+SteamClient009.GetISteamMatchmaking	D4
+SteamClient009.GetISteamMatchmakingServers	D4
+SteamClient009.GetISteamNetworking	D4
+SteamClient009.GetISteamRemoteStorage	D4
+SteamClient009.GetISteamUser	D4
+SteamClient009.GetISteamUserStats	D4
+SteamClient009.GetISteamUtils	D4
+SteamClient009.ReleaseUser	D4
+SteamClient010.BReleaseSteamPipe	D4
+SteamClient010.BShutdownIfAllPipesClosed	D4
+SteamClient010.ConnectToGlobalUser	D4
+SteamClient010.CreateLocalUser	D4
+SteamClient010.CreateSteamPipe	D4
+SteamClient010.GetISteamApps	D4
+SteamClient010.GetISteamFriends	D4
+SteamClient010.GetISteamGameServer	D4
+SteamClient010.GetISteamGameServerStats	D4
+SteamClient010.GetISteamGenericInterface	D4
+SteamClient010.GetISteamHTTP	D4
+SteamClient010.GetISteamMasterServerUpdater	D4
+SteamClient010.GetISteamMatchmaking	D4
+SteamClient010.GetISteamMatchmakingServers	D4
+SteamClient010.GetISteamNetworking	D4
+SteamClient010.GetISteamRemoteStorage	D4
+SteamClient010.GetISteamUser	D4
+SteamClient010.GetISteamUserStats	D4
+SteamClient010.GetISteamUtils	D4
+SteamClient010.ReleaseUser	D4
+SteamClient011.BReleaseSteamPipe	D4
+SteamClient011.BShutdownIfAllPipesClosed	D4
+SteamClient011.ConnectToGlobalUser	D4
+SteamClient011.CreateLocalUser	D4
+SteamClient011.CreateSteamPipe	D4
+SteamClient011.GetISteamApps	D4
+SteamClient011.GetISteamFriends	D4
+SteamClient011.GetISteamGameServer	D4
+SteamClient011.GetISteamGameServerStats	D4
+SteamClient011.GetISteamGenericInterface	D4
+SteamClient011.GetISteamHTTP	D4
+SteamClient011.GetISteamMasterServerUpdater	D4
+SteamClient011.GetISteamMatchmaking	D4
+SteamClient011.GetISteamMatchmakingServers	D4
+SteamClient011.GetISteamNetworking	D4
+SteamClient011.GetISteamRemoteStorage	D4
+SteamClient011.GetISteamScreenshots	D4
+SteamClient011.GetISteamUser	D4
+SteamClient011.GetISteamUserStats	D4
+SteamClient011.GetISteamUtils	D4
+SteamClient011.ReleaseUser	D4
+SteamClient012.BReleaseSteamPipe	D4
+SteamClient012.BShutdownIfAllPipesClosed	D4
+SteamClient012.ConnectToGlobalUser	D4
+SteamClient012.CreateLocalUser	D4
+SteamClient012.CreateSteamPipe	D4
+SteamClient012.GetISteamApps	D4
+SteamClient012.GetISteamController	D4
+SteamClient012.GetISteamFriends	D4
+SteamClient012.GetISteamGameServer	D4
+SteamClient012.GetISteamGameServerStats	D4
+SteamClient012.GetISteamGenericInterface	D4
+SteamClient012.GetISteamHTTP	D4
+SteamClient012.GetISteamMatchmaking	D4
+SteamClient012.GetISteamMatchmakingServers	D4
+SteamClient012.GetISteamNetworking	D4
+SteamClient012.GetISteamRemoteStorage	D4
+SteamClient012.GetISteamScreenshots	D4
+SteamClient012.GetISteamUGC	D4
+SteamClient012.GetISteamUnifiedMessages	D4
+SteamClient012.GetISteamUser	D4
+SteamClient012.GetISteamUserStats	D4
+SteamClient012.GetISteamUtils	D4
+SteamClient012.ReleaseUser	D4
+SteamClient013.BReleaseSteamPipe	D4
+SteamClient013.BShutdownIfAllPipesClosed	D4
+SteamClient013.ConnectToGlobalUser	D4
+SteamClient013.CreateLocalUser	D4
+SteamClient013.CreateSteamPipe	D4
+SteamClient013.GetISteamAppList	D4
+SteamClient013.GetISteamApps	D4
+SteamClient013.GetISteamController	D4
+SteamClient013.GetISteamFriends	D4
+SteamClient013.GetISteamGameServer	D4
+SteamClient013.GetISteamGameServerStats	D4
+SteamClient013.GetISteamGenericInterface	D4
+SteamClient013.GetISteamHTTP	D4
+SteamClient013.GetISteamInventory	D4
+SteamClient013.GetISteamMatchmaking	D4
+SteamClient013.GetISteamMatchmakingServers	D4
+SteamClient013.GetISteamNetworking	D4
+SteamClient013.GetISteamRemoteStorage	D4
+SteamClient013.GetISteamScreenshots	D4
+SteamClient013.GetISteamUGC	D4
+SteamClient013.GetISteamUnifiedMessages	D4
+SteamClient013.GetISteamUser	D4
+SteamClient013.GetISteamUserStats	D4
+SteamClient013.GetISteamUtils	D4
+SteamClient013.GetISteamVideo	D4
+SteamClient013.ReleaseUser	D4
+SteamClient014.BReleaseSteamPipe	D4
+SteamClient014.BShutdownIfAllPipesClosed	D4
+SteamClient014.ConnectToGlobalUser	D4
+SteamClient014.CreateLocalUser	D4
+SteamClient014.CreateSteamPipe	D4
+SteamClient014.GetISteamAppList	D4
+SteamClient014.GetISteamApps	D4
+SteamClient014.GetISteamController	D4
+SteamClient014.GetISteamFriends	D4
+SteamClient014.GetISteamGameServer	D4
+SteamClient014.GetISteamGameServerStats	D4
+SteamClient014.GetISteamGenericInterface	D4
+SteamClient014.GetISteamHTTP	D4
+SteamClient014.GetISteamMatchmaking	D4
+SteamClient014.GetISteamMatchmakingServers	D4
+SteamClient014.GetISteamMusic	D4
+SteamClient014.GetISteamNetworking	D4
+SteamClient014.GetISteamRemoteStorage	D4
+SteamClient014.GetISteamScreenshots	D4
+SteamClient014.GetISteamUGC	D4
+SteamClient014.GetISteamUnifiedMessages	D4
+SteamClient014.GetISteamUser	D4
+SteamClient014.GetISteamUserStats	D4
+SteamClient014.GetISteamUtils	D4
+SteamClient014.ReleaseUser	D4
+SteamClient015.BReleaseSteamPipe	D4
+SteamClient015.BShutdownIfAllPipesClosed	D4
+SteamClient015.ConnectToGlobalUser	D4
+SteamClient015.CreateLocalUser	D4
+SteamClient015.CreateSteamPipe	D4
+SteamClient015.GetISteamAppList	D4
+SteamClient015.GetISteamApps	D4
+SteamClient015.GetISteamController	D4
+SteamClient015.GetISteamFriends	D4
+SteamClient015.GetISteamGameServer	D4
+SteamClient015.GetISteamGameServerStats	D4
+SteamClient015.GetISteamGenericInterface	D4
+SteamClient015.GetISteamHTTP	D4
+SteamClient015.GetISteamMatchmaking	D4
+SteamClient015.GetISteamMatchmakingServers	D4
+SteamClient015.GetISteamMusic	D4
+SteamClient015.GetISteamMusicRemote	D4
+SteamClient015.GetISteamNetworking	D4
+SteamClient015.GetISteamRemoteStorage	D4
+SteamClient015.GetISteamScreenshots	D4
+SteamClient015.GetISteamUGC	D4
+SteamClient015.GetISteamUnifiedMessages	D4
+SteamClient015.GetISteamUser	D4
+SteamClient015.GetISteamUserStats	D4
+SteamClient015.GetISteamUtils	D4
+SteamClient015.ReleaseUser	D4
+SteamClient016.BReleaseSteamPipe	D4
+SteamClient016.BShutdownIfAllPipesClosed	D4
+SteamClient016.ConnectToGlobalUser	D4
+SteamClient016.CreateLocalUser	D4
+SteamClient016.CreateSteamPipe	D4
+SteamClient016.GetISteamAppList	D4
+SteamClient016.GetISteamApps	D4
+SteamClient016.GetISteamController	D4
+SteamClient016.GetISteamFriends	D4
+SteamClient016.GetISteamGameServer	D4
+SteamClient016.GetISteamGameServerStats	D4
+SteamClient016.GetISteamGenericInterface	D4
+SteamClient016.GetISteamHTMLSurface	D4
+SteamClient016.GetISteamHTTP	D4
+SteamClient016.GetISteamMatchmaking	D4
+SteamClient016.GetISteamMatchmakingServers	D4
+SteamClient016.GetISteamMusic	D4
+SteamClient016.GetISteamMusicRemote	D4
+SteamClient016.GetISteamNetworking	D4
+SteamClient016.GetISteamRemoteStorage	D4
+SteamClient016.GetISteamScreenshots	D4
+SteamClient016.GetISteamUGC	D4
+SteamClient016.GetISteamUnifiedMessages	D4
+SteamClient016.GetISteamUser	D4
+SteamClient016.GetISteamUserStats	D4
+SteamClient016.GetISteamUtils	D4
+SteamClient016.ReleaseUser	D4
+SteamClient016.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+SteamClient017.BReleaseSteamPipe	D4
+SteamClient017.BShutdownIfAllPipesClosed	D4
+SteamClient017.ConnectToGlobalUser	D4
+SteamClient017.CreateLocalUser	D4
+SteamClient017.CreateSteamPipe	D4
+SteamClient017.GetISteamAppList	D4
+SteamClient017.GetISteamApps	D4
+SteamClient017.GetISteamController	D4
+SteamClient017.GetISteamFriends	D4
+SteamClient017.GetISteamGameServer	D4
+SteamClient017.GetISteamGameServerStats	D4
+SteamClient017.GetISteamGenericInterface	D4
+SteamClient017.GetISteamHTMLSurface	D4
+SteamClient017.GetISteamHTTP	D4
+SteamClient017.GetISteamInventory	D4
+SteamClient017.GetISteamMatchmaking	D4
+SteamClient017.GetISteamMatchmakingServers	D4
+SteamClient017.GetISteamMusic	D4
+SteamClient017.GetISteamMusicRemote	D4
+SteamClient017.GetISteamNetworking	D4
+SteamClient017.GetISteamParentalSettings	D4
+SteamClient017.GetISteamRemoteStorage	D4
+SteamClient017.GetISteamScreenshots	D4
+SteamClient017.GetISteamUGC	D4
+SteamClient017.GetISteamUser	D4
+SteamClient017.GetISteamUserStats	D4
+SteamClient017.GetISteamUtils	D4
+SteamClient017.GetISteamVideo	D4
+SteamClient017.ReleaseUser	D4
+SteamClient017.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+SteamClient018.BReleaseSteamPipe	D4
+SteamClient018.BShutdownIfAllPipesClosed	D4
+SteamClient018.ConnectToGlobalUser	D4
+SteamClient018.CreateLocalUser	D4
+SteamClient018.CreateSteamPipe	D4
+SteamClient018.GetISteamAppList	D4
+SteamClient018.GetISteamApps	D4
+SteamClient018.GetISteamController	D4
+SteamClient018.GetISteamFriends	D4
+SteamClient018.GetISteamGameSearch	D4
+SteamClient018.GetISteamGameServer	D4
+SteamClient018.GetISteamGameServerStats	D4
+SteamClient018.GetISteamGenericInterface	D4
+SteamClient018.GetISteamHTMLSurface	D4
+SteamClient018.GetISteamHTTP	D4
+SteamClient018.GetISteamInput	D4
+SteamClient018.GetISteamInventory	D4
+SteamClient018.GetISteamMatchmaking	D4
+SteamClient018.GetISteamMatchmakingServers	D4
+SteamClient018.GetISteamMusic	D4
+SteamClient018.GetISteamMusicRemote	D4
+SteamClient018.GetISteamNetworking	D4
+SteamClient018.GetISteamParentalSettings	D4
+SteamClient018.GetISteamParties	D4
+SteamClient018.GetISteamRemoteStorage	D4
+SteamClient018.GetISteamScreenshots	D4
+SteamClient018.GetISteamUGC	D4
+SteamClient018.GetISteamUser	D4
+SteamClient018.GetISteamUserStats	D4
+SteamClient018.GetISteamUtils	D4
+SteamClient018.GetISteamVideo	D4
+SteamClient018.ReleaseUser	D4
+SteamClient018.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+SteamClient019.BReleaseSteamPipe	D4
+SteamClient019.BShutdownIfAllPipesClosed	D4
+SteamClient019.ConnectToGlobalUser	D4
+SteamClient019.CreateLocalUser	D4
+SteamClient019.CreateSteamPipe	D4
+SteamClient019.GetISteamAppList	D4
+SteamClient019.GetISteamApps	D4
+SteamClient019.GetISteamController	D4
+SteamClient019.GetISteamFriends	D4
+SteamClient019.GetISteamGameSearch	D4
+SteamClient019.GetISteamGameServer	D4
+SteamClient019.GetISteamGameServerStats	D4
+SteamClient019.GetISteamGenericInterface	D4
+SteamClient019.GetISteamHTMLSurface	D4
+SteamClient019.GetISteamHTTP	D4
+SteamClient019.GetISteamInput	D4
+SteamClient019.GetISteamInventory	D4
+SteamClient019.GetISteamMatchmaking	D4
+SteamClient019.GetISteamMatchmakingServers	D4
+SteamClient019.GetISteamMusic	D4
+SteamClient019.GetISteamMusicRemote	D4
+SteamClient019.GetISteamNetworking	D4
+SteamClient019.GetISteamParentalSettings	D4
+SteamClient019.GetISteamParties	D4
+SteamClient019.GetISteamRemotePlay	D4
+SteamClient019.GetISteamRemoteStorage	D4
+SteamClient019.GetISteamScreenshots	D4
+SteamClient019.GetISteamUGC	D4
+SteamClient019.GetISteamUser	D4
+SteamClient019.GetISteamUserStats	D4
+SteamClient019.GetISteamUtils	D4
+SteamClient019.GetISteamVideo	D4
+SteamClient019.ReleaseUser	D4
+SteamClient019.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+SteamClient020.BReleaseSteamPipe	D4
+SteamClient020.BShutdownIfAllPipesClosed	D4
+SteamClient020.ConnectToGlobalUser	D4
+SteamClient020.CreateLocalUser	D4
+SteamClient020.CreateSteamPipe	D4
+SteamClient020.GetISteamAppList	D4
+SteamClient020.GetISteamApps	D4
+SteamClient020.GetISteamController	D4
+SteamClient020.GetISteamFriends	D4
+SteamClient020.GetISteamGameSearch	D4
+SteamClient020.GetISteamGameServer	D4
+SteamClient020.GetISteamGameServerStats	D4
+SteamClient020.GetISteamGenericInterface	D4
+SteamClient020.GetISteamHTMLSurface	D4
+SteamClient020.GetISteamHTTP	D4
+SteamClient020.GetISteamInput	D4
+SteamClient020.GetISteamInventory	D4
+SteamClient020.GetISteamMatchmaking	D4
+SteamClient020.GetISteamMatchmakingServers	D4
+SteamClient020.GetISteamMusic	D4
+SteamClient020.GetISteamMusicRemote	D4
+SteamClient020.GetISteamNetworking	D4
+SteamClient020.GetISteamParentalSettings	D4
+SteamClient020.GetISteamParties	D4
+SteamClient020.GetISteamRemotePlay	D4
+SteamClient020.GetISteamRemoteStorage	D4
+SteamClient020.GetISteamScreenshots	D4
+SteamClient020.GetISteamUGC	D4
+SteamClient020.GetISteamUser	D4
+SteamClient020.GetISteamUserStats	D4
+SteamClient020.GetISteamUtils	D4
+SteamClient020.GetISteamVideo	D4
+SteamClient020.ReleaseUser	D4
+SteamClient020.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+SteamClient021.BReleaseSteamPipe	D4
+SteamClient021.BShutdownIfAllPipesClosed	D4
+SteamClient021.ConnectToGlobalUser	D4
+SteamClient021.CreateLocalUser	D4
+SteamClient021.CreateSteamPipe	D4
+SteamClient021.GetISteamApps	D4
+SteamClient021.GetISteamController	D4
+SteamClient021.GetISteamFriends	D4
+SteamClient021.GetISteamGameSearch	D4
+SteamClient021.GetISteamGameServer	D4
+SteamClient021.GetISteamGameServerStats	D4
+SteamClient021.GetISteamGenericInterface	D4
+SteamClient021.GetISteamHTMLSurface	D4
+SteamClient021.GetISteamHTTP	D4
+SteamClient021.GetISteamInput	D4
+SteamClient021.GetISteamInventory	D4
+SteamClient021.GetISteamMatchmaking	D4
+SteamClient021.GetISteamMatchmakingServers	D4
+SteamClient021.GetISteamMusic	D4
+SteamClient021.GetISteamMusicRemote	D4
+SteamClient021.GetISteamNetworking	D4
+SteamClient021.GetISteamParentalSettings	D4
+SteamClient021.GetISteamParties	D4
+SteamClient021.GetISteamRemotePlay	D4
+SteamClient021.GetISteamRemoteStorage	D4
+SteamClient021.GetISteamScreenshots	D4
+SteamClient021.GetISteamUGC	D4
+SteamClient021.GetISteamUser	D4
+SteamClient021.GetISteamUserStats	D4
+SteamClient021.GetISteamUtils	D4
+SteamClient021.GetISteamVideo	D4
+SteamClient021.ReleaseUser	D4
+SteamClient021.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+SteamClient022.BReleaseSteamPipe	D4
+SteamClient022.BShutdownIfAllPipesClosed	D4
+SteamClient022.ConnectToGlobalUser	D4
+SteamClient022.CreateLocalUser	D4
+SteamClient022.CreateSteamPipe	D4
+SteamClient022.GetISteamApps	D4
+SteamClient022.GetISteamController	D4
+SteamClient022.GetISteamFriends	D4
+SteamClient022.GetISteamGameServer	D4
+SteamClient022.GetISteamGameServerStats	D4
+SteamClient022.GetISteamGenericInterface	D4
+SteamClient022.GetISteamHTMLSurface	D4
+SteamClient022.GetISteamHTTP	D4
+SteamClient022.GetISteamInput	D4
+SteamClient022.GetISteamInventory	D4
+SteamClient022.GetISteamMatchmaking	D4
+SteamClient022.GetISteamMatchmakingServers	D4
+SteamClient022.GetISteamMusic	D4
+SteamClient022.GetISteamMusicRemote	D4
+SteamClient022.GetISteamNetworking	D4
+SteamClient022.GetISteamParentalSettings	D4
+SteamClient022.GetISteamParties	D4
+SteamClient022.GetISteamRemotePlay	D4
+SteamClient022.GetISteamRemoteStorage	D4
+SteamClient022.GetISteamScreenshots	D4
+SteamClient022.GetISteamUGC	D4
+SteamClient022.GetISteamUser	D4
+SteamClient022.GetISteamUserStats	D4
+SteamClient022.GetISteamUtils	D4
+SteamClient022.GetISteamVideo	D4
+SteamClient022.ReleaseUser	D4
+SteamClient022.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+SteamClient023.BReleaseSteamPipe	D4
+SteamClient023.BShutdownIfAllPipesClosed	D4
+SteamClient023.ConnectToGlobalUser	D4
+SteamClient023.CreateLocalUser	D4
+SteamClient023.CreateSteamPipe	D4
+SteamClient023.GetISteamApps	D4
+SteamClient023.GetISteamController	D4
+SteamClient023.GetISteamFriends	D4
+SteamClient023.GetISteamGameServer	D4
+SteamClient023.GetISteamGameServerStats	D4
+SteamClient023.GetISteamGenericInterface	D4
+SteamClient023.GetISteamHTMLSurface	D4
+SteamClient023.GetISteamHTTP	D4
+SteamClient023.GetISteamInput	D4
+SteamClient023.GetISteamInventory	D4
+SteamClient023.GetISteamMatchmaking	D4
+SteamClient023.GetISteamMatchmakingServers	D4
+SteamClient023.GetISteamMusic	D4
+SteamClient023.GetISteamNetworking	D4
+SteamClient023.GetISteamParentalSettings	D4
+SteamClient023.GetISteamParties	D4
+SteamClient023.GetISteamRemotePlay	D4
+SteamClient023.GetISteamRemoteStorage	D4
+SteamClient023.GetISteamScreenshots	D4
+SteamClient023.GetISteamUGC	D4
+SteamClient023.GetISteamUser	D4
+SteamClient023.GetISteamUserStats	D4
+SteamClient023.GetISteamUtils	D4
+SteamClient023.GetISteamVideo	D4
+SteamClient023.ReleaseUser	D4
+SteamClient023.Set_SteamAPI_CCheckCallbackRegisteredInProcess	D4
+SteamFriends001.GetFriendByIndex	D4
+SteamFriends001.GetFriendCount	D4
+SteamFriends001.GetFriendGamePlayed	D8
+SteamFriends001.GetFriendPersonaName	D4
+SteamFriends001.GetFriendPersonaState	D4
+SteamFriends001.GetFriendRelationship	D4
+SteamFriends001.GetPersonaName	D4
+SteamFriends001.GetPersonaState	D4
+SteamFriends001.HasFriend	D4
+SteamFriends002.GetFriendByIndex	D4
+SteamFriends002.GetFriendCount	D4
+SteamFriends002.GetFriendGamePlayed	D8
+SteamFriends002.GetFriendPersonaName	D4
+SteamFriends002.GetFriendPersonaState	D4
+SteamFriends002.GetFriendRelationship	D4
+SteamFriends002.GetPersonaName	D4
+SteamFriends002.GetPersonaState	D4
+SteamFriends002.HasFriend	D4
+SteamFriends003.ActivateGameOverlay	D4
+SteamFriends003.GetFriendByIndex	D4
+SteamFriends003.GetFriendCount	D4
+SteamFriends003.GetFriendGamePlayed	D8
+SteamFriends003.GetFriendPersonaName	D4
+SteamFriends003.GetFriendPersonaState	D4
+SteamFriends003.GetFriendRelationship	D4
+SteamFriends003.GetPersonaName	D4
+SteamFriends003.GetPersonaState	D4
+SteamFriends003.HasFriend	D4
+SteamFriends003.IsUserInSource	D4
+SteamFriends004.ActivateGameOverlay	D4
+SteamFriends004.GetFriendByIndex	D4
+SteamFriends004.GetFriendCount	D4
+SteamFriends004.GetFriendGamePlayed	D8
+SteamFriends004.GetFriendPersonaName	D4
+SteamFriends004.GetFriendPersonaState	D4
+SteamFriends004.GetFriendRelationship	D4
+SteamFriends004.GetPersonaName	D4
+SteamFriends004.GetPersonaState	D4
+SteamFriends004.HasFriend	D4
+SteamFriends004.IsUserInSource	D4
+SteamFriends005.ActivateGameOverlay	D4
+SteamFriends005.ActivateGameOverlayToStore	D4
+SteamFriends005.ActivateGameOverlayToUser	D4
+SteamFriends005.ActivateGameOverlayToWebPage	D4
+SteamFriends005.GetFriendByIndex	D4
+SteamFriends005.GetFriendCount	D4
+SteamFriends005.GetFriendGamePlayed	D4
+SteamFriends005.GetFriendPersonaName	D4
+SteamFriends005.GetFriendPersonaState	D4
+SteamFriends005.GetFriendRelationship	D4
+SteamFriends005.GetPersonaName	D4
+SteamFriends005.GetPersonaState	D4
+SteamFriends005.HasFriend	D4
+SteamFriends005.IsUserInSource	D4
+SteamFriends006.ActivateGameOverlay	D4
+SteamFriends006.ActivateGameOverlayInviteDialog	D4
+SteamFriends006.ActivateGameOverlayToStore	D4
+SteamFriends006.ActivateGameOverlayToUser	D4
+SteamFriends006.ActivateGameOverlayToWebPage	D4
+SteamFriends006.GetFriendByIndex	D4
+SteamFriends006.GetFriendCount	D4
+SteamFriends006.GetFriendGamePlayed	D4
+SteamFriends006.GetFriendPersonaName	D4
+SteamFriends006.GetFriendPersonaState	D4
+SteamFriends006.GetFriendRelationship	D4
+SteamFriends006.GetPersonaName	D4
+SteamFriends006.GetPersonaState	D4
+SteamFriends006.HasFriend	D4
+SteamFriends006.IsUserInSource	D4
+SteamFriends007.ActivateGameOverlay	D4
+SteamFriends007.ActivateGameOverlayInviteDialog	D4
+SteamFriends007.ActivateGameOverlayToStore	D4
+SteamFriends007.ActivateGameOverlayToUser	D4
+SteamFriends007.ActivateGameOverlayToWebPage	D4
+SteamFriends007.GetFriendByIndex	D4
+SteamFriends007.GetFriendCount	D4
+SteamFriends007.GetFriendGamePlayed	D4
+SteamFriends007.GetFriendPersonaName	D4
+SteamFriends007.GetFriendPersonaState	D4
+SteamFriends007.GetFriendRelationship	D4
+SteamFriends007.GetLargeFriendAvatar	D4
+SteamFriends007.GetMediumFriendAvatar	D4
+SteamFriends007.GetPersonaName	D4
+SteamFriends007.GetPersonaState	D4
+SteamFriends007.GetSmallFriendAvatar	D4
+SteamFriends007.HasFriend	D4
+SteamFriends007.IsUserInSource	D4
+SteamFriends007.RequestUserInformation	D4
+SteamFriends008.ActivateGameOverlay	D4
+SteamFriends008.ActivateGameOverlayInviteDialog	D4
+SteamFriends008.ActivateGameOverlayToStore	D4
+SteamFriends008.ActivateGameOverlayToUser	D4
+SteamFriends008.ActivateGameOverlayToWebPage	D4
+SteamFriends008.GetFriendByIndex	D4
+SteamFriends008.GetFriendCount	D4
+SteamFriends008.GetFriendGamePlayed	D4
+SteamFriends008.GetFriendPersonaName	D4
+SteamFriends008.GetFriendPersonaState	D4
+SteamFriends008.GetFriendRelationship	D4
+SteamFriends008.GetLargeFriendAvatar	D4
+SteamFriends008.GetMediumFriendAvatar	D4
+SteamFriends008.GetPersonaName	D4
+SteamFriends008.GetPersonaState	D4
+SteamFriends008.GetSmallFriendAvatar	D4
+SteamFriends008.HasFriend	D4
+SteamFriends008.IsUserInSource	D4
+SteamFriends008.RequestUserInformation	D4
+SteamFriends009.ActivateGameOverlay	D4
+SteamFriends009.ActivateGameOverlayInviteDialog	D4
+SteamFriends009.ActivateGameOverlayToStore	D4
+SteamFriends009.ActivateGameOverlayToUser	D4
+SteamFriends009.ActivateGameOverlayToWebPage	D4
+SteamFriends009.GetFriendByIndex	D4
+SteamFriends009.GetFriendCount	D4
+SteamFriends009.GetFriendGamePlayed	D4
+SteamFriends009.GetFriendPersonaName	D4
+SteamFriends009.GetFriendPersonaState	D4
+SteamFriends009.GetFriendRelationship	D4
+SteamFriends009.GetFriendRichPresence	D4
+SteamFriends009.GetLargeFriendAvatar	D4
+SteamFriends009.GetMediumFriendAvatar	D4
+SteamFriends009.GetPersonaName	D4
+SteamFriends009.GetPersonaState	D4
+SteamFriends009.GetSmallFriendAvatar	D4
+SteamFriends009.HasFriend	D4
+SteamFriends009.IsUserInSource	D4
+SteamFriends009.RequestUserInformation	D4
+SteamFriends009.SetRichPresence	D4
+SteamFriends010.ActivateGameOverlay	D4
+SteamFriends010.ActivateGameOverlayInviteDialog	D4
+SteamFriends010.ActivateGameOverlayToStore	D4
+SteamFriends010.ActivateGameOverlayToUser	D4
+SteamFriends010.ActivateGameOverlayToWebPage	D4
+SteamFriends010.GetFriendByIndex	D4
+SteamFriends010.GetFriendCount	D4
+SteamFriends010.GetFriendGamePlayed	D4
+SteamFriends010.GetFriendPersonaName	D4
+SteamFriends010.GetFriendPersonaState	D4
+SteamFriends010.GetFriendRelationship	D4
+SteamFriends010.GetFriendRichPresence	D4
+SteamFriends010.GetLargeFriendAvatar	D4
+SteamFriends010.GetMediumFriendAvatar	D4
+SteamFriends010.GetPersonaName	D4
+SteamFriends010.GetPersonaState	D4
+SteamFriends010.GetSmallFriendAvatar	D4
+SteamFriends010.HasFriend	D4
+SteamFriends010.IsUserInSource	D4
+SteamFriends010.RequestUserInformation	D4
+SteamFriends010.SetRichPresence	D4
+SteamFriends011.ActivateGameOverlay	D4
+SteamFriends011.ActivateGameOverlayInviteDialog	D4
+SteamFriends011.ActivateGameOverlayToStore	D4
+SteamFriends011.ActivateGameOverlayToUser	D4
+SteamFriends011.ActivateGameOverlayToWebPage	D4
+SteamFriends011.GetFriendByIndex	D4
+SteamFriends011.GetFriendCount	D4
+SteamFriends011.GetFriendGamePlayed	D4
+SteamFriends011.GetFriendPersonaName	D4
+SteamFriends011.GetFriendPersonaState	D4
+SteamFriends011.GetFriendRelationship	D4
+SteamFriends011.GetFriendRichPresence	D4
+SteamFriends011.GetLargeFriendAvatar	D4
+SteamFriends011.GetMediumFriendAvatar	D4
+SteamFriends011.GetPersonaName	D4
+SteamFriends011.GetPersonaState	D4
+SteamFriends011.GetSmallFriendAvatar	D4
+SteamFriends011.HasFriend	D4
+SteamFriends011.IsUserInSource	D4
+SteamFriends011.RequestUserInformation	D4
+SteamFriends011.SetRichPresence	D4
+SteamFriends012.ActivateGameOverlay	D4
+SteamFriends012.ActivateGameOverlayInviteDialog	D4
+SteamFriends012.ActivateGameOverlayToStore	D4
+SteamFriends012.ActivateGameOverlayToUser	D4
+SteamFriends012.ActivateGameOverlayToWebPage	D4
+SteamFriends012.GetFriendByIndex	D4
+SteamFriends012.GetFriendCount	D4
+SteamFriends012.GetFriendGamePlayed	D4
+SteamFriends012.GetFriendPersonaName	D4
+SteamFriends012.GetFriendPersonaState	D4
+SteamFriends012.GetFriendRelationship	D4
+SteamFriends012.GetFriendRichPresence	D4
+SteamFriends012.GetLargeFriendAvatar	D4
+SteamFriends012.GetMediumFriendAvatar	D4
+SteamFriends012.GetPersonaName	D4
+SteamFriends012.GetPersonaState	D4
+SteamFriends012.GetSmallFriendAvatar	D4
+SteamFriends012.HasFriend	D4
+SteamFriends012.IsUserInSource	D4
+SteamFriends012.RequestUserInformation	D4
+SteamFriends012.SetRichPresence	D4
+SteamFriends013.ActivateGameOverlay	D4
+SteamFriends013.ActivateGameOverlayInviteDialog	D4
+SteamFriends013.ActivateGameOverlayToStore	D4
+SteamFriends013.ActivateGameOverlayToUser	D4
+SteamFriends013.ActivateGameOverlayToWebPage	D4
+SteamFriends013.GetFriendByIndex	D4
+SteamFriends013.GetFriendCount	D4
+SteamFriends013.GetFriendGamePlayed	D4
+SteamFriends013.GetFriendPersonaName	D4
+SteamFriends013.GetFriendPersonaState	D4
+SteamFriends013.GetFriendRelationship	D4
+SteamFriends013.GetFriendRichPresence	D4
+SteamFriends013.GetLargeFriendAvatar	D4
+SteamFriends013.GetMediumFriendAvatar	D4
+SteamFriends013.GetPersonaName	D4
+SteamFriends013.GetPersonaState	D4
+SteamFriends013.GetSmallFriendAvatar	D4
+SteamFriends013.HasFriend	D4
+SteamFriends013.IsUserInSource	D4
+SteamFriends013.RequestUserInformation	D4
+SteamFriends013.SetRichPresence	D4
+SteamFriends014.ActivateGameOverlay	D4
+SteamFriends014.ActivateGameOverlayInviteDialog	D4
+SteamFriends014.ActivateGameOverlayToStore	D4
+SteamFriends014.ActivateGameOverlayToUser	D4
+SteamFriends014.ActivateGameOverlayToWebPage	D4
+SteamFriends014.GetFriendByIndex	D4
+SteamFriends014.GetFriendCount	D4
+SteamFriends014.GetFriendGamePlayed	D4
+SteamFriends014.GetFriendPersonaName	D4
+SteamFriends014.GetFriendPersonaState	D4
+SteamFriends014.GetFriendRelationship	D4
+SteamFriends014.GetFriendRichPresence	D4
+SteamFriends014.GetLargeFriendAvatar	D4
+SteamFriends014.GetMediumFriendAvatar	D4
+SteamFriends014.GetPersonaName	D4
+SteamFriends014.GetPersonaState	D4
+SteamFriends014.GetSmallFriendAvatar	D4
+SteamFriends014.HasFriend	D4
+SteamFriends014.IsUserInSource	D4
+SteamFriends014.RequestUserInformation	D4
+SteamFriends014.SetRichPresence	D4
+SteamFriends015.ActivateGameOverlay	D4
+SteamFriends015.ActivateGameOverlayInviteDialog	D4
+SteamFriends015.ActivateGameOverlayToStore	D4
+SteamFriends015.ActivateGameOverlayToUser	D4
+SteamFriends015.ActivateGameOverlayToWebPage	D4
+SteamFriends015.GetFriendByIndex	D4
+SteamFriends015.GetFriendCount	D4
+SteamFriends015.GetFriendGamePlayed	D4
+SteamFriends015.GetFriendPersonaName	D4
+SteamFriends015.GetFriendPersonaState	D4
+SteamFriends015.GetFriendRelationship	D4
+SteamFriends015.GetFriendRichPresence	D4
+SteamFriends015.GetLargeFriendAvatar	D4
+SteamFriends015.GetMediumFriendAvatar	D4
+SteamFriends015.GetPersonaName	D4
+SteamFriends015.GetPersonaState	D4
+SteamFriends015.GetSmallFriendAvatar	D4
+SteamFriends015.HasFriend	D4
+SteamFriends015.IsUserInSource	D4
+SteamFriends015.RequestUserInformation	D4
+SteamFriends015.SetRichPresence	D4
+SteamFriends016.ActivateGameOverlay	D4
+SteamFriends016.ActivateGameOverlayInviteDialog	D4
+SteamFriends016.ActivateGameOverlayToStore	D4
+SteamFriends016.ActivateGameOverlayToUser	D4
+SteamFriends016.ActivateGameOverlayToWebPage	D4
+SteamFriends016.GetFriendByIndex	D4
+SteamFriends016.GetFriendCount	D4
+SteamFriends016.GetFriendGamePlayed	D4
+SteamFriends016.GetFriendPersonaName	D4
+SteamFriends016.GetFriendPersonaState	D4
+SteamFriends016.GetFriendRelationship	D4
+SteamFriends016.GetFriendRichPresence	D4
+SteamFriends016.GetLargeFriendAvatar	D4
+SteamFriends016.GetMediumFriendAvatar	D4
+SteamFriends016.GetPersonaName	D4
+SteamFriends016.GetPersonaState	D4
+SteamFriends016.GetSmallFriendAvatar	D4
+SteamFriends016.HasFriend	D4
+SteamFriends016.IsUserInSource	D4
+SteamFriends016.RequestUserInformation	D4
+SteamFriends016.SetRichPresence	D4
+SteamFriends017.ActivateGameOverlay	D4
+SteamFriends017.ActivateGameOverlayInviteDialog	D4
+SteamFriends017.ActivateGameOverlayInviteDialogConnectString	D4
+SteamFriends017.ActivateGameOverlayRemotePlayTogetherInviteDialog	D4
+SteamFriends017.ActivateGameOverlayToStore	D4
+SteamFriends017.ActivateGameOverlayToUser	D4
+SteamFriends017.ActivateGameOverlayToWebPage	D4
+SteamFriends017.GetFriendByIndex	D4
+SteamFriends017.GetFriendCount	D4
+SteamFriends017.GetFriendGamePlayed	D4
+SteamFriends017.GetFriendPersonaName	D4
+SteamFriends017.GetFriendPersonaState	D4
+SteamFriends017.GetFriendRelationship	D4
+SteamFriends017.GetFriendRichPresence	D4
+SteamFriends017.GetLargeFriendAvatar	D4
+SteamFriends017.GetMediumFriendAvatar	D4
+SteamFriends017.GetPersonaName	D4
+SteamFriends017.GetPersonaState	D4
+SteamFriends017.GetSmallFriendAvatar	D4
+SteamFriends017.HasFriend	D4
+SteamFriends017.IsUserInSource	D4
+SteamFriends017.RequestUserInformation	D4
+SteamFriends017.SetRichPresence	D4
+SteamFriends018.ActivateGameOverlay	D4
+SteamFriends018.ActivateGameOverlayInviteDialog	D4
+SteamFriends018.ActivateGameOverlayInviteDialogConnectString	D4
+SteamFriends018.ActivateGameOverlayRemotePlayTogetherInviteDialog	D4
+SteamFriends018.ActivateGameOverlayToStore	D4
+SteamFriends018.ActivateGameOverlayToUser	D4
+SteamFriends018.ActivateGameOverlayToWebPage	D4
+SteamFriends018.GetFriendByIndex	D4
+SteamFriends018.GetFriendCount	D4
+SteamFriends018.GetFriendGamePlayed	D4
+SteamFriends018.GetFriendPersonaName	D4
+SteamFriends018.GetFriendPersonaState	D4
+SteamFriends018.GetFriendRelationship	D4
+SteamFriends018.GetFriendRichPresence	D4
+SteamFriends018.GetLargeFriendAvatar	D4
+SteamFriends018.GetMediumFriendAvatar	D4
+SteamFriends018.GetPersonaName	D4
+SteamFriends018.GetPersonaState	D4
+SteamFriends018.GetSmallFriendAvatar	D4
+SteamFriends018.HasFriend	D4
+SteamFriends018.IsUserInSource	D4
+SteamFriends018.RequestUserInformation	D4
+SteamFriends018.SetRichPresence	D4
+SteamGameCoordinator001.IsMessageAvailable	D4
+SteamGameCoordinator001.RetrieveMessage	D8
+SteamGameCoordinator001.SendMessage	D4
+SteamGameServer002.BLoggedOn	D4
+SteamGameServer002.BSecure	D4
+SteamGameServer002.GetSteamID	D4
+SteamGameServer002.LogOff	D4
+SteamGameServer002.LogOn	D4
+SteamGameServer003.BLoggedOn	D4
+SteamGameServer003.BSecure	D4
+SteamGameServer003.GetSteamID	D4
+SteamGameServer003.LogOff	D4
+SteamGameServer003.LogOn	D4
+SteamGameServer004.BLoggedOn	D4
+SteamGameServer004.BSecure	D4
+SteamGameServer004.BUpdateUserData	D4
+SteamGameServer004.CreateUnauthenticatedUserConnection	D4
+SteamGameServer004.GetSteamID	D4
+SteamGameServer004.LogOff	D4
+SteamGameServer004.LogOn	D4
+SteamGameServer004.SendUserConnectAndAuthenticate	D8
+SteamGameServer004.SendUserDisconnect	D4
+SteamGameServer005.BLoggedOn	D4
+SteamGameServer005.BSecure	D4
+SteamGameServer005.BUpdateUserData	D4
+SteamGameServer005.CreateUnauthenticatedUserConnection	D4
+SteamGameServer005.GetSteamID	D4
+SteamGameServer005.LogOff	D4
+SteamGameServer005.LogOn	D4
+SteamGameServer005.SendUserConnectAndAuthenticate	D8
+SteamGameServer005.SendUserDisconnect	D4
+SteamGameServer008.BLoggedOn	D4
+SteamGameServer008.BSecure	D4
+SteamGameServer008.BUpdateUserData	D4
+SteamGameServer008.CreateUnauthenticatedUserConnection	D4
+SteamGameServer008.GetSteamID	D4
+SteamGameServer008.LogOff	D4
+SteamGameServer008.LogOn	D4
+SteamGameServer008.RequestUserGroupStatus	D4
+SteamGameServer008.SendUserConnectAndAuthenticate	D8
+SteamGameServer008.SendUserDisconnect	D4
+SteamGameServer009.BLoggedOn	D4
+SteamGameServer009.BSecure	D4
+SteamGameServer009.BUpdateUserData	D4
+SteamGameServer009.CreateUnauthenticatedUserConnection	D4
+SteamGameServer009.GetSteamID	D4
+SteamGameServer009.LogOff	D4
+SteamGameServer009.LogOn	D4
+SteamGameServer009.RequestUserGroupStatus	D4
+SteamGameServer009.SendUserConnectAndAuthenticate	D8
+SteamGameServer009.SendUserDisconnect	D4
+SteamGameServer009.SetGameData	D4
+SteamGameServer009.UserHasLicenseForApp	D4
+SteamGameServer010.BLoggedOn	D4
+SteamGameServer010.BSecure	D4
+SteamGameServer010.BUpdateUserData	D4
+SteamGameServer010.BeginAuthSession	D4
+SteamGameServer010.CancelAuthTicket	D4
+SteamGameServer010.CreateUnauthenticatedUserConnection	D4
+SteamGameServer010.EndAuthSession	D4
+SteamGameServer010.GetAuthSessionTicket	D4
+SteamGameServer010.GetSteamID	D4
+SteamGameServer010.LogOff	D4
+SteamGameServer010.LogOn	D4
+SteamGameServer010.RequestUserGroupStatus	D4
+SteamGameServer010.SendUserConnectAndAuthenticate	D8
+SteamGameServer010.SendUserDisconnect	D4
+SteamGameServer010.SetGameData	D4
+SteamGameServer010.SetGameTags	D4
+SteamGameServer010.UserHasLicenseForApp	D4
+SteamGameServer011.BLoggedOn	D4
+SteamGameServer011.BSecure	D4
+SteamGameServer011.BUpdateUserData	D4
+SteamGameServer011.BeginAuthSession	D4
+SteamGameServer011.CancelAuthTicket	D4
+SteamGameServer011.ClearAllKeyValues	D4
+SteamGameServer011.CreateUnauthenticatedUserConnection	D4
+SteamGameServer011.EnableHeartbeats	D4
+SteamGameServer011.EndAuthSession	D4
+SteamGameServer011.ForceHeartbeat	D4
+SteamGameServer011.GetAuthSessionTicket	D4
+SteamGameServer011.GetNextOutgoingPacket	D8
+SteamGameServer011.GetSteamID	D4
+SteamGameServer011.HandleIncomingPacket	D8
+SteamGameServer011.InitGameServer	D8
+SteamGameServer011.LogOff	D4
+SteamGameServer011.LogOn	D4
+SteamGameServer011.LogOnAnonymous	D4
+SteamGameServer011.RequestUserGroupStatus	D4
+SteamGameServer011.SendUserConnectAndAuthenticate	D8
+SteamGameServer011.SendUserDisconnect	D4
+SteamGameServer011.SetBotPlayerCount	D4
+SteamGameServer011.SetDedicatedServer	D4
+SteamGameServer011.SetGameData	D4
+SteamGameServer011.SetGameDescription	D4
+SteamGameServer011.SetGameTags	D4
+SteamGameServer011.SetHeartbeatInterval	D4
+SteamGameServer011.SetKeyValue	D4
+SteamGameServer011.SetMapName	D4
+SteamGameServer011.SetMaxPlayerCount	D4
+SteamGameServer011.SetModDir	D4
+SteamGameServer011.SetPasswordProtected	D4
+SteamGameServer011.SetProduct	D4
+SteamGameServer011.SetRegion	D4
+SteamGameServer011.SetServerName	D4
+SteamGameServer011.SetSpectatorPort	D4
+SteamGameServer011.SetSpectatorServerName	D4
+SteamGameServer011.UserHasLicenseForApp	D4
+SteamGameServer011.WasRestartRequested	D4
+SteamGameServer012.BLoggedOn	D4
+SteamGameServer012.BSecure	D4
+SteamGameServer012.BUpdateUserData	D4
+SteamGameServer012.BeginAuthSession	D4
+SteamGameServer012.CancelAuthTicket	D4
+SteamGameServer012.ClearAllKeyValues	D4
+SteamGameServer012.CreateUnauthenticatedUserConnection	D4
+SteamGameServer012.EnableHeartbeats	D4
+SteamGameServer012.EndAuthSession	D4
+SteamGameServer012.ForceHeartbeat	D4
+SteamGameServer012.GetAuthSessionTicket	D4
+SteamGameServer012.GetNextOutgoingPacket	D8
+SteamGameServer012.GetSteamID	D4
+SteamGameServer012.HandleIncomingPacket	D8
+SteamGameServer012.InitGameServer	D8
+SteamGameServer012.LogOff	D4
+SteamGameServer012.LogOn	D4
+SteamGameServer012.LogOnAnonymous	D4
+SteamGameServer012.RequestUserGroupStatus	D4
+SteamGameServer012.SendUserConnectAndAuthenticate	D8
+SteamGameServer012.SendUserDisconnect	D4
+SteamGameServer012.SetBotPlayerCount	D4
+SteamGameServer012.SetDedicatedServer	D4
+SteamGameServer012.SetGameData	D4
+SteamGameServer012.SetGameDescription	D4
+SteamGameServer012.SetGameTags	D4
+SteamGameServer012.SetHeartbeatInterval	D4
+SteamGameServer012.SetKeyValue	D4
+SteamGameServer012.SetMapName	D4
+SteamGameServer012.SetMaxPlayerCount	D4
+SteamGameServer012.SetModDir	D4
+SteamGameServer012.SetPasswordProtected	D4
+SteamGameServer012.SetProduct	D4
+SteamGameServer012.SetRegion	D4
+SteamGameServer012.SetServerName	D4
+SteamGameServer012.SetSpectatorPort	D4
+SteamGameServer012.SetSpectatorServerName	D4
+SteamGameServer012.UserHasLicenseForApp	D4
+SteamGameServer012.WasRestartRequested	D4
+SteamGameServer013.BLoggedOn	D4
+SteamGameServer013.BSecure	D4
+SteamGameServer013.BUpdateUserData	D4
+SteamGameServer013.BeginAuthSession	D4
+SteamGameServer013.CancelAuthTicket	D4
+SteamGameServer013.ClearAllKeyValues	D4
+SteamGameServer013.CreateUnauthenticatedUserConnection	D4
+SteamGameServer013.EnableHeartbeats	D4
+SteamGameServer013.EndAuthSession	D4
+SteamGameServer013.ForceHeartbeat	D4
+SteamGameServer013.GetAuthSessionTicket	D4
+SteamGameServer013.GetNextOutgoingPacket	D8
+SteamGameServer013.GetPublicIP	D4
+SteamGameServer013.GetSteamID	D4
+SteamGameServer013.HandleIncomingPacket	D8
+SteamGameServer013.InitGameServer	D8
+SteamGameServer013.LogOff	D4
+SteamGameServer013.LogOn	D4
+SteamGameServer013.LogOnAnonymous	D4
+SteamGameServer013.RequestUserGroupStatus	D4
+SteamGameServer013.SendUserConnectAndAuthenticate	D8
+SteamGameServer013.SendUserDisconnect	D4
+SteamGameServer013.SetBotPlayerCount	D4
+SteamGameServer013.SetDedicatedServer	D4
+SteamGameServer013.SetGameData	D4
+SteamGameServer013.SetGameDescription	D4
+SteamGameServer013.SetGameTags	D4
+SteamGameServer013.SetHeartbeatInterval	D4
+SteamGameServer013.SetKeyValue	D4
+SteamGameServer013.SetMapName	D4
+SteamGameServer013.SetMaxPlayerCount	D4
+SteamGameServer013.SetModDir	D4
+SteamGameServer013.SetPasswordProtected	D4
+SteamGameServer013.SetProduct	D4
+SteamGameServer013.SetRegion	D4
+SteamGameServer013.SetServerName	D4
+SteamGameServer013.SetSpectatorPort	D4
+SteamGameServer013.SetSpectatorServerName	D4
+SteamGameServer013.UserHasLicenseForApp	D4
+SteamGameServer013.WasRestartRequested	D4
+SteamGameServer014.BLoggedOn	D4
+SteamGameServer014.BSecure	D4
+SteamGameServer014.BUpdateUserData	D4
+SteamGameServer014.BeginAuthSession	D4
+SteamGameServer014.CancelAuthTicket	D4
+SteamGameServer014.ClearAllKeyValues	D4
+SteamGameServer014.CreateUnauthenticatedUserConnection	D4
+SteamGameServer014.EndAuthSession	D4
+SteamGameServer014.GetAuthSessionTicket	D4
+SteamGameServer014.GetNextOutgoingPacket	D8
+SteamGameServer014.GetPublicIP	D4
+SteamGameServer014.GetSteamID	D4
+SteamGameServer014.HandleIncomingPacket	D8
+SteamGameServer014.InitGameServer	D8
+SteamGameServer014.LogOff	D4
+SteamGameServer014.LogOn	D4
+SteamGameServer014.LogOnAnonymous	D4
+SteamGameServer014.RequestUserGroupStatus	D4
+SteamGameServer014.SendUserConnectAndAuthenticate	D8
+SteamGameServer014.SendUserDisconnect	D4
+SteamGameServer014.SetAdvertiseServerActive	D4
+SteamGameServer014.SetBotPlayerCount	D4
+SteamGameServer014.SetDedicatedServer	D4
+SteamGameServer014.SetGameData	D4
+SteamGameServer014.SetGameDescription	D4
+SteamGameServer014.SetGameTags	D4
+SteamGameServer014.SetKeyValue	D4
+SteamGameServer014.SetMapName	D4
+SteamGameServer014.SetMaxPlayerCount	D4
+SteamGameServer014.SetModDir	D4
+SteamGameServer014.SetPasswordProtected	D4
+SteamGameServer014.SetProduct	D4
+SteamGameServer014.SetRegion	D4
+SteamGameServer014.SetServerName	D4
+SteamGameServer014.SetSpectatorPort	D4
+SteamGameServer014.SetSpectatorServerName	D4
+SteamGameServer014.UserHasLicenseForApp	D4
+SteamGameServer014.WasRestartRequested	D4
+SteamGameServer015.BLoggedOn	D4
+SteamGameServer015.BSecure	D4
+SteamGameServer015.BUpdateUserData	D4
+SteamGameServer015.BeginAuthSession	D4
+SteamGameServer015.CancelAuthTicket	D4
+SteamGameServer015.ClearAllKeyValues	D4
+SteamGameServer015.CreateUnauthenticatedUserConnection	D4
+SteamGameServer015.EndAuthSession	D4
+SteamGameServer015.GetAuthSessionTicket	D8
+SteamGameServer015.GetNextOutgoingPacket	D8
+SteamGameServer015.GetPublicIP	D4
+SteamGameServer015.GetSteamID	D4
+SteamGameServer015.HandleIncomingPacket	D8
+SteamGameServer015.InitGameServer	D8
+SteamGameServer015.LogOff	D4
+SteamGameServer015.LogOn	D4
+SteamGameServer015.LogOnAnonymous	D4
+SteamGameServer015.RequestUserGroupStatus	D4
+SteamGameServer015.SendUserConnectAndAuthenticate_DEPRECATED	D8
+SteamGameServer015.SendUserDisconnect_DEPRECATED	D4
+SteamGameServer015.SetAdvertiseServerActive	D4
+SteamGameServer015.SetBotPlayerCount	D4
+SteamGameServer015.SetDedicatedServer	D4
+SteamGameServer015.SetGameData	D4
+SteamGameServer015.SetGameDescription	D4
+SteamGameServer015.SetGameTags	D4
+SteamGameServer015.SetKeyValue	D4
+SteamGameServer015.SetMapName	D4
+SteamGameServer015.SetMaxPlayerCount	D4
+SteamGameServer015.SetModDir	D4
+SteamGameServer015.SetPasswordProtected	D4
+SteamGameServer015.SetProduct	D4
+SteamGameServer015.SetRegion	D4
+SteamGameServer015.SetServerName	D4
+SteamGameServer015.SetSpectatorPort	D4
+SteamGameServer015.SetSpectatorServerName	D4
+SteamGameServer015.UserHasLicenseForApp	D4
+SteamGameServer015.WasRestartRequested	D4
+SteamInput001.GetAnalogActionData	D4
+SteamInput001.GetDigitalActionData	D4
+SteamInput001.Init	D4
+SteamInput001.Shutdown	D4
+SteamInput002.GetAnalogActionData	D4
+SteamInput002.GetDigitalActionData	D4
+SteamInput002.Init	D4
+SteamInput002.Shutdown	D4
+SteamInput005.GetAnalogActionData	D4
+SteamInput005.GetDigitalActionData	D4
+SteamInput005.Init	D4
+SteamInput005.Shutdown	D4
+SteamInput006.GetAnalogActionData	D4
+SteamInput006.GetDigitalActionData	D4
+SteamInput006.Init	D4
+SteamInput006.Shutdown	D4
+SteamInput007.GetAnalogActionData	D4
+SteamInput007.GetDigitalActionData	D4
+SteamInput007.Init	D4
+SteamInput007.Shutdown	D4
+SteamMatchMaking009.AddRequestLobbyListDistanceFilter	D4
+SteamMatchMaking009.AddRequestLobbyListFilterSlotsAvailable	D4
+SteamMatchMaking009.AddRequestLobbyListNumericalFilter	D4
+SteamMatchMaking009.AddRequestLobbyListResultCountFilter	D4
+SteamMatchMaking009.CreateLobby	D4
+SteamMatchMaking009.GetLobbyByIndex	D4
+SteamMatchMaking009.GetLobbyData	D4
+SteamMatchMaking009.GetLobbyDataByIndex	D8
+SteamMatchMaking009.GetLobbyDataCount	D4
+SteamMatchMaking009.GetLobbyMemberByIndex	D4
+SteamMatchMaking009.GetLobbyMemberData	D4
+SteamMatchMaking009.GetLobbyMemberLimit	D4
+SteamMatchMaking009.GetLobbyOwner	D4
+SteamMatchMaking009.GetNumLobbyMembers	D4
+SteamMatchMaking009.JoinLobby	D4
+SteamMatchMaking009.LeaveLobby	D4
+SteamMatchMaking009.RequestLobbyData	D4
+SteamMatchMaking009.RequestLobbyList	D4
+SteamMatchMaking009.SetLobbyData	D4
+SteamMatchMaking009.SetLobbyGameServer	D8
+SteamMatchMaking009.SetLobbyJoinable	D4
+SteamMatchMaking009.SetLobbyMemberData	D4
+SteamMatchMaking009.SetLobbyType	D4
+SteamMatchMakingServers003.GetServerDetails	D4
+SteamMatchMakingServers003.PingServer	D4
+SteamMatchMakingServers003.ReleaseRequest	D4
+SteamMatchMakingServers003.RequestInternetServerList	D8
+SteamMatchMakingServers003.RequestLANServerList	D4
+SteamNetworking005.AcceptP2PSessionWithUser	D4
+SteamNetworking005.CloseP2PSessionWithUser	D4
+SteamNetworking005.GetP2PSessionState	D4
+SteamNetworking005.IsP2PPacketAvailable	D4
+SteamNetworking005.ReadP2PPacket	D8
+SteamNetworking005.SendP2PPacket	D8
+SteamNetworkingSockets013.AcceptConnection	D4
+SteamNetworkingSockets013.CloseConnection	D8
+SteamNetworkingSockets013.CloseListenSocket	D4
+SteamNetworkingSockets013.ConnectP2P	D8
+SteamNetworkingSockets013.CreateListenSocketP2P	D4
+SteamNetworkingSockets013.CreatePollGroup	D4
+SteamNetworkingSockets013.DestroyPollGroup	D4
+SteamNetworkingSockets013.GetConnectionInfo	D4
+SteamNetworkingSockets013.ReceiveMessagesOnConnection	D4
+SteamNetworkingSockets013.ReceiveMessagesOnPollGroup	D4
+SteamNetworkingSockets013.SendMessageToConnection	D8
+SteamNetworkingSockets013.SetConnectionPollGroup	D4
+SteamNetworkingSocketsSerialized002.GetCertAsync	D4
+SteamNetworkingSocketsSerialized003.GetCertAsync	D4
+SteamNetworkingSocketsSerialized004.GetCertAsync	D4
+SteamNetworkingSocketsSerialized005.GetCertAsync	D4
+SteamNetworkingUtils004.CheckPingDataUpToDate	DF1
+SteamUser001.BLoggedOn	D4
+SteamUser002.BLoggedOn	D4
+SteamUser004.BLoggedOn	D4
+SteamUser004.GetHSteamUser	D4
+SteamUser004.GetSteamID	D4
+SteamUser005.BLoggedOn	D4
+SteamUser005.GetHSteamUser	D4
+SteamUser005.GetSteamID	D4
+SteamUser006.BLoggedOn	D4
+SteamUser006.GetHSteamUser	D4
+SteamUser006.GetSteamID	D4
+SteamUser007.BLoggedOn	D4
+SteamUser007.GetHSteamUser	D4
+SteamUser007.GetSteamID	D4
+SteamUser008.BLoggedOn	D4
+SteamUser008.GetHSteamUser	D4
+SteamUser008.GetSteamID	D4
+SteamUser009.BLoggedOn	D4
+SteamUser009.GetHSteamUser	D4
+SteamUser009.GetSteamID	D4
+SteamUser010.BLoggedOn	D4
+SteamUser010.GetHSteamUser	D4
+SteamUser010.GetSteamID	D4
+SteamUser011.BLoggedOn	D4
+SteamUser011.DecompressVoice	D8
+SteamUser011.GetHSteamUser	D4
+SteamUser011.GetSteamID	D4
+SteamUser011.GetUserDataFolder	D4
+SteamUser011.StartVoiceRecording	D4
+SteamUser011.StopVoiceRecording	D4
+SteamUser012.BLoggedOn	D4
+SteamUser012.BeginAuthSession	D4
+SteamUser012.CancelAuthTicket	D4
+SteamUser012.DecompressVoice	D8
+SteamUser012.EndAuthSession	D4
+SteamUser012.GetAuthSessionTicket	D4
+SteamUser012.GetHSteamUser	D4
+SteamUser012.GetSteamID	D4
+SteamUser012.GetUserDataFolder	D4
+SteamUser012.StartVoiceRecording	D4
+SteamUser012.StopVoiceRecording	D4
+SteamUser013.BLoggedOn	D4
+SteamUser013.BeginAuthSession	D4
+SteamUser013.CancelAuthTicket	D4
+SteamUser013.DecompressVoice	D8
+SteamUser013.EndAuthSession	D4
+SteamUser013.GetAuthSessionTicket	D4
+SteamUser013.GetAvailableVoice	D4
+SteamUser013.GetHSteamUser	D4
+SteamUser013.GetSteamID	D4
+SteamUser013.GetUserDataFolder	D4
+SteamUser013.GetVoice	D12
+SteamUser013.StartVoiceRecording	D4
+SteamUser013.StopVoiceRecording	D4
+SteamUser014.BLoggedOn	D4
+SteamUser014.BeginAuthSession	D4
+SteamUser014.CancelAuthTicket	D4
+SteamUser014.DecompressVoice	D8
+SteamUser014.EndAuthSession	D4
+SteamUser014.GetAuthSessionTicket	D4
+SteamUser014.GetAvailableVoice	D4
+SteamUser014.GetHSteamUser	D4
+SteamUser014.GetSteamID	D4
+SteamUser014.GetUserDataFolder	D4
+SteamUser014.GetVoice	D12
+SteamUser014.StartVoiceRecording	D4
+SteamUser014.StopVoiceRecording	D4
+SteamUser015.BLoggedOn	D4
+SteamUser015.BeginAuthSession	D4
+SteamUser015.CancelAuthTicket	D4
+SteamUser015.DecompressVoice	D8
+SteamUser015.EndAuthSession	D4
+SteamUser015.GetAuthSessionTicket	D4
+SteamUser015.GetAvailableVoice	D4
+SteamUser015.GetHSteamUser	D4
+SteamUser015.GetSteamID	D4
+SteamUser015.GetUserDataFolder	D4
+SteamUser015.GetVoice	D12
+SteamUser015.GetVoiceOptimalSampleRate	D4
+SteamUser015.StartVoiceRecording	D4
+SteamUser015.StopVoiceRecording	D4
+SteamUser016.BLoggedOn	D4
+SteamUser016.BeginAuthSession	D4
+SteamUser016.CancelAuthTicket	D4
+SteamUser016.DecompressVoice	D8
+SteamUser016.EndAuthSession	D4
+SteamUser016.GetAuthSessionTicket	D4
+SteamUser016.GetAvailableVoice	D4
+SteamUser016.GetHSteamUser	D4
+SteamUser016.GetSteamID	D4
+SteamUser016.GetUserDataFolder	D4
+SteamUser016.GetVoice	D12
+SteamUser016.GetVoiceOptimalSampleRate	D4
+SteamUser016.StartVoiceRecording	D4
+SteamUser016.StopVoiceRecording	D4
+SteamUser017.BLoggedOn	D4
+SteamUser017.BeginAuthSession	D4
+SteamUser017.CancelAuthTicket	D4
+SteamUser017.DecompressVoice	D8
+SteamUser017.EndAuthSession	D4
+SteamUser017.GetAuthSessionTicket	D4
+SteamUser017.GetAvailableVoice	D4
+SteamUser017.GetHSteamUser	D4
+SteamUser017.GetSteamID	D4
+SteamUser017.GetUserDataFolder	D4
+SteamUser017.GetVoice	D12
+SteamUser017.GetVoiceOptimalSampleRate	D4
+SteamUser017.StartVoiceRecording	D4
+SteamUser017.StopVoiceRecording	D4
+SteamUser018.BLoggedOn	D4
+SteamUser018.BeginAuthSession	D4
+SteamUser018.CancelAuthTicket	D4
+SteamUser018.DecompressVoice	D8
+SteamUser018.EndAuthSession	D4
+SteamUser018.GetAuthSessionTicket	D4
+SteamUser018.GetAvailableVoice	D4
+SteamUser018.GetHSteamUser	D4
+SteamUser018.GetSteamID	D4
+SteamUser018.GetUserDataFolder	D4
+SteamUser018.GetVoice	D12
+SteamUser018.GetVoiceOptimalSampleRate	D4
+SteamUser018.StartVoiceRecording	D4
+SteamUser018.StopVoiceRecording	D4
+SteamUser019.BLoggedOn	D4
+SteamUser019.BeginAuthSession	D4
+SteamUser019.CancelAuthTicket	D4
+SteamUser019.DecompressVoice	D8
+SteamUser019.EndAuthSession	D4
+SteamUser019.GetAuthSessionTicket	D4
+SteamUser019.GetAvailableVoice	D4
+SteamUser019.GetHSteamUser	D4
+SteamUser019.GetSteamID	D4
+SteamUser019.GetUserDataFolder	D4
+SteamUser019.GetVoice	D12
+SteamUser019.GetVoiceOptimalSampleRate	D4
+SteamUser019.StartVoiceRecording	D4
+SteamUser019.StopVoiceRecording	D4
+SteamUser020.BLoggedOn	D4
+SteamUser020.BeginAuthSession	D4
+SteamUser020.CancelAuthTicket	D4
+SteamUser020.DecompressVoice	D8
+SteamUser020.EndAuthSession	D4
+SteamUser020.GetAuthSessionTicket	D4
+SteamUser020.GetAvailableVoice	D4
+SteamUser020.GetHSteamUser	D4
+SteamUser020.GetSteamID	D4
+SteamUser020.GetUserDataFolder	D4
+SteamUser020.GetVoice	D12
+SteamUser020.GetVoiceOptimalSampleRate	D4
+SteamUser020.StartVoiceRecording	D4
+SteamUser020.StopVoiceRecording	D4
+SteamUser021.BLoggedOn	D4
+SteamUser021.BeginAuthSession	D4
+SteamUser021.CancelAuthTicket	D4
+SteamUser021.DecompressVoice	D8
+SteamUser021.EndAuthSession	D4
+SteamUser021.GetAuthSessionTicket	D4
+SteamUser021.GetAvailableVoice	D4
+SteamUser021.GetHSteamUser	D4
+SteamUser021.GetSteamID	D4
+SteamUser021.GetUserDataFolder	D4
+SteamUser021.GetVoice	D12
+SteamUser021.GetVoiceOptimalSampleRate	D4
+SteamUser021.StartVoiceRecording	D4
+SteamUser021.StopVoiceRecording	D4
+SteamUser022.BLoggedOn	D4
+SteamUser022.BeginAuthSession	D4
+SteamUser022.CancelAuthTicket	D4
+SteamUser022.DecompressVoice	D8
+SteamUser022.EndAuthSession	D4
+SteamUser022.GetAuthSessionTicket	D8
+SteamUser022.GetAvailableVoice	D4
+SteamUser022.GetHSteamUser	D4
+SteamUser022.GetSteamID	D4
+SteamUser022.GetUserDataFolder	D4
+SteamUser022.GetVoice	D12
+SteamUser022.GetVoiceOptimalSampleRate	D4
+SteamUser022.StartVoiceRecording	D4
+SteamUser022.StopVoiceRecording	D4
+SteamUser023.BLoggedOn	D4
+SteamUser023.BeginAuthSession	D4
+SteamUser023.CancelAuthTicket	D4
+SteamUser023.DecompressVoice	D8
+SteamUser023.EndAuthSession	D4
+SteamUser023.GetAuthSessionTicket	D8
+SteamUser023.GetAvailableVoice	D4
+SteamUser023.GetHSteamUser	D4
+SteamUser023.GetSteamID	D4
+SteamUser023.GetUserDataFolder	D4
+SteamUser023.GetVoice	D12
+SteamUser023.GetVoiceOptimalSampleRate	D4
+SteamUser023.StartVoiceRecording	D4
+SteamUser023.StopVoiceRecording	D4
+SteamUtils001.GetConnectedUniverse	D4
+SteamUtils001.GetIPCountry	D4
+SteamUtils001.GetImageRGBA	D4
+SteamUtils001.GetImageSize	D4
+SteamUtils001.GetServerRealTime	D4
+SteamUtils002.GetAppID	D4
+SteamUtils002.GetConnectedUniverse	D4
+SteamUtils002.GetIPCountry	D4
+SteamUtils002.GetImageRGBA	D4
+SteamUtils002.GetImageSize	D4
+SteamUtils002.GetServerRealTime	D4
+SteamUtils002.SetOverlayNotificationPosition	D4
+SteamUtils003.GetAPICallFailureReason	D4
+SteamUtils003.GetAPICallResult	D8
+SteamUtils003.GetAppID	D4
+SteamUtils003.GetConnectedUniverse	D4
+SteamUtils003.GetIPCountry	D4
+SteamUtils003.GetImageRGBA	D4
+SteamUtils003.GetImageSize	D4
+SteamUtils003.GetServerRealTime	D4
+SteamUtils003.IsAPICallCompleted	D4
+SteamUtils003.SetOverlayNotificationPosition	D4
+SteamUtils004.GetAPICallFailureReason	D4
+SteamUtils004.GetAPICallResult	D8
+SteamUtils004.GetAppID	D4
+SteamUtils004.GetConnectedUniverse	D4
+SteamUtils004.GetIPCountry	D4
+SteamUtils004.GetImageRGBA	D4
+SteamUtils004.GetImageSize	D4
+SteamUtils004.GetServerRealTime	D4
+SteamUtils004.IsAPICallCompleted	D4
+SteamUtils004.IsOverlayEnabled	D4
+SteamUtils004.SetOverlayNotificationPosition	D4
+SteamUtils005.GetAPICallFailureReason	D4
+SteamUtils005.GetAPICallResult	D8
+SteamUtils005.GetAppID	D4
+SteamUtils005.GetConnectedUniverse	D4
+SteamUtils005.GetIPCountry	D4
+SteamUtils005.GetImageRGBA	D4
+SteamUtils005.GetImageSize	D4
+SteamUtils005.GetServerRealTime	D4
+SteamUtils005.IsAPICallCompleted	D4
+SteamUtils005.IsOverlayEnabled	D4
+SteamUtils005.SetOverlayNotificationPosition	D4
+SteamUtils006.GetAPICallFailureReason	D4
+SteamUtils006.GetAPICallResult	D8
+SteamUtils006.GetAppID	D4
+SteamUtils006.GetConnectedUniverse	D4
+SteamUtils006.GetIPCountry	D4
+SteamUtils006.GetImageRGBA	D4
+SteamUtils006.GetImageSize	D4
+SteamUtils006.GetServerRealTime	D4
+SteamUtils006.GetSteamUILanguage	D4
+SteamUtils006.IsAPICallCompleted	D4
+SteamUtils006.IsOverlayEnabled	D4
+SteamUtils006.SetOverlayNotificationPosition	D4
+SteamUtils007.GetAPICallFailureReason	D4
+SteamUtils007.GetAPICallResult	D8
+SteamUtils007.GetAppID	D4
+SteamUtils007.GetConnectedUniverse	D4
+SteamUtils007.GetIPCountry	D4
+SteamUtils007.GetImageRGBA	D4
+SteamUtils007.GetImageSize	D4
+SteamUtils007.GetServerRealTime	D4
+SteamUtils007.GetSteamUILanguage	D4
+SteamUtils007.IsAPICallCompleted	D4
+SteamUtils007.IsOverlayEnabled	D4
+SteamUtils007.SetOverlayNotificationInset	D4
+SteamUtils007.SetOverlayNotificationPosition	D4
+SteamUtils008.GetAPICallFailureReason	D4
+SteamUtils008.GetAPICallResult	D8
+SteamUtils008.GetAppID	D4
+SteamUtils008.GetConnectedUniverse	D4
+SteamUtils008.GetIPCountry	D4
+SteamUtils008.GetImageRGBA	D4
+SteamUtils008.GetImageSize	D4
+SteamUtils008.GetServerRealTime	D4
+SteamUtils008.GetSteamUILanguage	D4
+SteamUtils008.IsAPICallCompleted	D4
+SteamUtils008.IsOverlayEnabled	D4
+SteamUtils008.SetOverlayNotificationInset	D4
+SteamUtils008.SetOverlayNotificationPosition	D4
+SteamUtils009.GetAPICallFailureReason	D4
+SteamUtils009.GetAPICallResult	D8
+SteamUtils009.GetAppID	D4
+SteamUtils009.GetConnectedUniverse	D4
+SteamUtils009.GetIPCountry	D4
+SteamUtils009.GetImageRGBA	D4
+SteamUtils009.GetImageSize	D4
+SteamUtils009.GetServerRealTime	D4
+SteamUtils009.GetSteamUILanguage	D4
+SteamUtils009.IsAPICallCompleted	D4
+SteamUtils009.IsOverlayEnabled	D4
+SteamUtils009.SetOverlayNotificationInset	D4
+SteamUtils009.SetOverlayNotificationPosition	D4
+SteamUtils010.GetAPICallFailureReason	D4
+SteamUtils010.GetAPICallResult	D8
+SteamUtils010.GetAppID	D4
+SteamUtils010.GetConnectedUniverse	D4
+SteamUtils010.GetIPCountry	D4
+SteamUtils010.GetImageRGBA	D4
+SteamUtils010.GetImageSize	D4
+SteamUtils010.GetServerRealTime	D4
+SteamUtils010.GetSteamUILanguage	D4
+SteamUtils010.IsAPICallCompleted	D4
+SteamUtils010.IsOverlayEnabled	D4
+SteamUtils010.SetOverlayNotificationInset	D4
+SteamUtils010.SetOverlayNotificationPosition	D4
+SteamUtils011.GetAPICallFailureReason	D4
+SteamUtils011.GetAPICallResult	D8
+SteamUtils011.GetAppID	D4
+SteamUtils011.GetConnectedUniverse	D4
+SteamUtils011.GetIPCountry	D4
+SteamUtils011.GetImageRGBA	D4
+SteamUtils011.GetImageSize	D4
+SteamUtils011.GetServerRealTime	D4
+SteamUtils011.GetSteamUILanguage	D4
+SteamUtils011.IsAPICallCompleted	D4
+SteamUtils011.IsOverlayEnabled	D4
+SteamUtils011.SetOverlayNotificationInset	D4
+SteamUtils011.SetOverlayNotificationPosition	D4

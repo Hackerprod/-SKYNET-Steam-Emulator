@@ -1,3 +1,4 @@
+using SKYNET.Iface;
 using System.Runtime.InteropServices;
 
 namespace SKYNET.Hook;
@@ -9,6 +10,12 @@ namespace SKYNET.Hook;
 /// </summary>
 internal static class Http
 {
+    public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
+    {
+        var m = row.Name;
+        return Handled.Contains(m) ? (o, r) => Call(m, r, o.Gs) : null;
+    }
+
     private sealed class Req
     {
         public string Url = ""; public int Method; public ulong Ctx; public byte[] Body = new byte[0];

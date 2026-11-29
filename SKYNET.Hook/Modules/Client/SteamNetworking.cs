@@ -1,3 +1,4 @@
+using SKYNET.Iface;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 
@@ -31,8 +32,9 @@ internal static class SteamNetworking
     private static readonly ConcurrentDictionary<string, int> Counts = new ConcurrentDictionary<string, int>();
     private static int _queued, _started;
 
-    public static Func<IfaceObj, long[], long>? Find(string method)
+    public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
     {
+        var method = row.Name;
         switch (method)
         {
             case "SendP2PPacket": return (o, r) => Send((ulong)r[1], (IntPtr)r[2], (uint)r[3], (int)r[4], (int)r[5]) ? 1 : 0;

@@ -1,3 +1,4 @@
+using SKYNET.Iface;
 namespace SKYNET.Hook;
 
 /// <summary>
@@ -11,8 +12,9 @@ namespace SKYNET.Hook;
 /// </summary>
 internal static class SteamNetworkingSockets
 {
-    public static Func<IfaceObj, long[], long>? Find(string method)
+    public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
     {
+        var method = row.Name;
         switch (method)
         {
             case "CreateListenSocketP2P": return (o, r) => Net.Listen(o.Gs, (int)r[1]);
