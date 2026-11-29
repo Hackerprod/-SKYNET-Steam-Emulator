@@ -29,6 +29,8 @@ internal static class Overrides
         if (Regex.IsMatch(spec, @"^STEAMAPPS_INTERFACE_VERSION\d+$")) return SteamApps.Find(row, gs);
         if (Regex.IsMatch(spec, @"^SteamInput\d+$")) return SteamInput.Find(row, gs);
         if (spec == "SteamGameCoordinator001") return GcBridge.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^STEAMUGC_INTERFACE_VERSION\d+$")) return SteamUGC.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^SteamGameServerStats\d+$")) return SteamGameServerStats.Find(row, gs);
         return null;
     }
 }

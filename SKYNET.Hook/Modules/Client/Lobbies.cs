@@ -165,6 +165,13 @@ internal static class Lobbies
 
     private static bool IsListed(Lobby l, ulong user) { lock (l) return l.Members.Contains(user); }
 
+    /// <summary>The members of a cached lobby that the local user may see (empty unless the local user is a member itself): ISteamFriends::GetFriendCountFromSource / GetFriendFromSourceByIndex.</summary>
+    public static List<ulong> VisibleMembers(ulong lobby)
+    {
+        if (!Cache.TryGetValue(lobby, out var l)) return new List<ulong>();
+        lock (l) return l.Members.Contains(Srv.SelfId) ? l.Members.Where(m => m != 0).Distinct().ToList() : new List<ulong>();
+    }
+
     /// <summary>Cache read; a miss queues a refresh from the server.</summary>
     private static Lobby? Get(ulong id)
     {
