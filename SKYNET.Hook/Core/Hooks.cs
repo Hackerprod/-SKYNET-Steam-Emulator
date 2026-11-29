@@ -27,6 +27,10 @@ internal static class Hooks
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate IntPtr ClientD();
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate ulong U64D();
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void CtxInitFn(IntPtr slot);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void StrD(IntPtr s);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void UIntD(uint v);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void MiniDumpD(uint code, IntPtr info, uint buildId);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void BreakpadD(IntPtr version, IntPtr date, IntPtr time, byte fullDumps, IntPtr context, IntPtr preCallback);
 
     private static readonly List<Delegate> Keep = new List<Delegate>();
     public static readonly List<string> Report = new List<string>();
@@ -67,6 +71,11 @@ internal static class Hooks
         ok += P(mod, "SteamInternal_CreateInterface", new CreateD(v => Find("CreateInterface", v, false)));
         ok += P(mod, "SteamInternal_GameServer_Init_V2", new GsInitV2D((a, b, c, d, e, f, g) => { Log.W("SteamInternal_GameServer_Init_V2 ip=" + a + " port=" + b + " query=" + c + " -> 0"); Bump(); Gs.Init(a, b, c, N.ReadStr((long)e)); return 0; }));
         ok += P(mod, "SteamClient", new ClientD(() => Factory.Get("SteamClient023", false)));
+        // Valve crash handler / minidump exports: their original bodies talk to the Steam client, so they become no-ops.
+        ok += P(mod, "SteamAPI_SetBreakpadAppID", new UIntD(a => { }));
+        ok += P(mod, "SteamAPI_SetMiniDumpComment", new StrD(c => { }));
+        ok += P(mod, "SteamAPI_WriteMiniDump", new MiniDumpD((c, i, b) => { }));
+        ok += P(mod, "SteamAPI_UseBreakpadCrashHandler", new BreakpadD((v, d, t, f, c, cb) => { }));
         return ok;
     }
 
