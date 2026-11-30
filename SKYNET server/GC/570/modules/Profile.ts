@@ -1,3 +1,4 @@
+import { mapTeams } from "./Teams";
 import {
     DotaHeroStats,
     DotaHeroSticker,
@@ -8,7 +9,6 @@ import {
     DotaQuestProgress,
     DotaRecentMatch,
     DotaRuntimeInventory,
-    DotaTeam,
     HandlerContext,
     RawMessageContext,
     gc
@@ -64,7 +64,6 @@ import {
     CMsgDOTAProfileCard,
     CMsgDOTAProfileCard_Slot,
     CMsgDOTAProfileTickets,
-    CMsgDOTATeamInfo,
     CMsgDOTATeamsInfo,
     CMsgPlayerConductScorecard,
     CMsgPlayerConductScorecardRequest,
@@ -802,32 +801,6 @@ function buildSuccessfulHeroes(snapshot: DotaProfileSnapshot): CMsgSuccessfulHer
     }
 
     return heroes;
-}
-
-function mapTeams(source: DotaTeam[]): CMsgDOTATeamInfo[] {
-    const teams: CMsgDOTATeamInfo[] = [];
-    for (let i = 0; i < source.length; i++) {
-        const team = source[i];
-        teams.push({
-            teamId: team.teamId,
-            name: team.name,
-            tag: team.tag,
-            ugcLogo: team.logo,
-            ugcBaseLogo: team.baseLogo,
-            ugcBannerLogo: team.bannerLogo,
-            urlLogo: team.logoUrl,
-            abbreviation: team.abbreviation,
-            countryCode: team.countryCode,
-            url: team.url,
-            wins: team.wins,
-            losses: team.losses,
-            gamesPlayedTotal: team.gamesPlayedTotal,
-            gamesPlayedMatchmaking: team.gamesPlayedMatchmaking,
-            region: team.region
-        });
-    }
-
-    return teams;
 }
 
 function normalizeProfileSlots(

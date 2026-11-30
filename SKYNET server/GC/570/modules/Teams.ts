@@ -9,6 +9,12 @@ import {
     CMsgDOTAKickTeamMember,
     CMsgDOTAKickTeamMemberResponse,
     CMsgDOTAKickTeamMemberResponse_Result,
+    CMsgDOTALeaveTeam,
+    CMsgDOTALeaveTeamResponse,
+    CMsgDOTALeaveTeamResponse_Result,
+    CMsgDOTAPopup,
+    CMsgDOTAPopup_PopupID,
+    CMsgDOTATeamInfo,
     CMsgDOTATeamInviteGCImmediateResponseToInviter,
     CMsgDOTATeamInviteGCRequestToInvitee,
     CMsgDOTATeamInviteGCResponseToInvitee,
@@ -34,6 +40,7 @@ import {
 const TEAM_ROLE_MEMBER = 0;
 const TEAM_ROLE_ADMIN = 1;
 const TEAM_MEMBER_LIMIT = 5;
+const DOTA_POPUP_MESSAGE_ID = 7102;
 
 interface PendingTeamInvite {
     inviterAccountId: number;
@@ -57,6 +64,7 @@ export class Teams {
         gc.onMessage(Msg.GCTeamInviteInviterToGC, (ctx) => this.invite(ctx));
         gc.onMessage(Msg.GCTeamInviteInviteeResponseToGC, (ctx) => this.inviteResponse(ctx));
         gc.onMessage(Msg.GCKickTeamMember, (ctx) => this.kickMember(ctx));
+        gc.onMessage(Msg.GCLeaveTeam, (ctx) => this.leaveTeam(ctx));
         gc.onMessage(Msg.GCTransferTeamAdmin, (ctx) => this.transferAdmin(ctx));
         gc.onMessage(Msg.TeamFanfare, (ctx) => this.teamFanfare(ctx));
         gc.onMessage(Msg.GCRankedPlayerInfoSubmit, (ctx) => this.rankedPlayerInfo(ctx));
@@ -81,6 +89,9 @@ export class Teams {
             result,
             teamId
         });
+        if (result === CMsgDOTACreateTeamResponse_Result.Success) {
+            pushTeamInfo(ctx, ctx.services.teams.get(teamId));
+        }
         return true;
     }
 
@@ -93,6 +104,7 @@ export class Teams {
         if (team !== null && isAdmin(team, ctx.accountId) && hasText(request.name) && hasText(request.tag)) {
             ctx.services.teams.upsert(toTeamUpsert(teamId, request, team));
             result = CMsgDOTAEditTeamDetailsResponse_Result.Success;
+            pushTeamInfo(ctx, ctx.services.teams.get(teamId));
         } else if (team !== null && !isMember(team, ctx.accountId)) {
             result = CMsgDOTAEditTeamDetailsResponse_Result.FailureNotMember;
         }
@@ -172,6 +184,7 @@ export class Teams {
 
         if (result === ETeamInviteResult.TeamInviteSuccess) {
             ctx.services.teams.addMember(invite.teamId, ctx.accountId, TEAM_ROLE_MEMBER);
+            pushTeamInfo(ctx, ctx.services.teams.get(invite.teamId));
         }
 
         ctx.reply<CMsgDOTATeamInviteGCResponseToInvitee>(
@@ -199,14 +212,47 @@ export class Teams {
         } else if (team !== null && !isMember(team, request.accountId ?? 0)) {
             result = CMsgDOTAKickTeamMemberResponse_Result.FailureKickeeNotMember;
         } else if (team !== null) {
-            ctx.services.teams.removeMember(team.teamId, request.accountId ?? 0);
-            ctx.services.teams.deletePlayerInfo(request.accountId ?? 0);
+            const kicked = request.accountId ?? 0;
+            ctx.services.teams.removeMember(team.teamId, kicked);
+            ctx.services.teams.deletePlayerInfo(kicked);
             result = CMsgDOTAKickTeamMemberResponse_Result.Success;
+            pushTeamInfo(ctx, ctx.services.teams.get(team.teamId));
+            sendTeamPopup(ctx, kicked, CMsgDOTAPopup_PopupID.KickedFromTeam, team);
         }
 
         ctx.reply<CMsgDOTAKickTeamMemberResponse>(Msg.GCKickTeamMemberResponse, Proto.CMsgDOTAKickTeamMemberResponse, {
             result
         });
+        return true;
+    }
+
+    private leaveTeam(ctx: RawMessageContext): boolean {
+        const request = ctx.decode(Proto.CMsgDOTALeaveTeam) as CMsgDOTALeaveTeam;
+        const team = ctx.services.teams.get(request.teamId ?? 0);
+        let result: number = CMsgDOTALeaveTeamResponse_Result.FailureUnspecifiedError;
+
+        if (team !== null && !isMember(team, ctx.accountId)) {
+            result = CMsgDOTALeaveTeamResponse_Result.FailureNotMember;
+        } else if (team !== null) {
+            const wasAdmin = isAdmin(team, ctx.accountId);
+            const remaining = teamMembers(team).filter((member) => member.accountId !== ctx.accountId);
+            ctx.services.teams.removeMember(team.teamId, ctx.accountId);
+            ctx.services.teams.deletePlayerInfo(ctx.accountId);
+            if (remaining.length === 0) {
+                ctx.services.teams.remove(team.teamId);
+            } else if (wasAdmin) {
+                // The team keeps an administrator: the first remaining member takes over.
+                ctx.services.teams.addMember(team.teamId, remaining[0].accountId, TEAM_ROLE_ADMIN);
+            }
+            result = CMsgDOTALeaveTeamResponse_Result.Success;
+            // The leaver receives their remaining teams so the client drops this one; the rest get the new roster.
+            ctx.send(Msg.GCToClientTeamsInfo, Proto.CMsgDOTATeamsInfo, {
+                teams: mapTeams(ctx.services.teams.getForAccount(ctx.accountId))
+            });
+            pushTeamInfo(ctx, ctx.services.teams.get(team.teamId));
+        }
+
+        ctx.reply<CMsgDOTALeaveTeamResponse>(Msg.GCLeaveTeamResponse, Proto.CMsgDOTALeaveTeamResponse, { result });
         return true;
     }
 
@@ -233,6 +279,8 @@ export class Teams {
                 );
             }
             result = CMsgDOTATransferTeamAdminResponse_Result.Success;
+            pushTeamInfo(ctx, ctx.services.teams.get(team.teamId));
+            sendTeamPopup(ctx, newAdminAccountId, CMsgDOTAPopup_PopupID.MadeAdmin, team);
         }
 
         ctx.reply<CMsgDOTATransferTeamAdminResponse>(
@@ -392,6 +440,64 @@ function takePendingInvite(accountId: number): PendingTeamInvite | null {
         }
     }
     return null;
+}
+
+export function mapTeams(source: DotaTeam[]): CMsgDOTATeamInfo[] {
+    const teams: CMsgDOTATeamInfo[] = [];
+    for (let i = 0; i < source.length; i++) {
+        const team = source[i];
+        teams.push({
+            teamId: team.teamId,
+            name: team.name,
+            tag: team.tag,
+            pro: true,
+            ugcLogo: team.logo,
+            ugcBaseLogo: team.baseLogo,
+            ugcBannerLogo: team.bannerLogo,
+            urlLogo: team.logoUrl,
+            abbreviation: team.abbreviation,
+            countryCode: team.countryCode,
+            url: team.url,
+            wins: team.wins,
+            losses: team.losses,
+            gamesPlayedTotal: team.gamesPlayedTotal,
+            gamesPlayedMatchmaking: team.gamesPlayedMatchmaking,
+            region: team.region,
+            members: teamMembers(team).map((member) => ({
+                accountId: member.accountId,
+                admin: member.role === TEAM_ROLE_ADMIN
+            }))
+        });
+    }
+
+    return teams;
+}
+
+// Sends the current details and roster of a team (GCToClientTeamInfo) to every member so each client refreshes it.
+function pushTeamInfo(ctx: RawMessageContext, team: DotaTeam | null): void {
+    if (team === null) {
+        return;
+    }
+
+    const info = mapTeams([team])[0];
+    const members = teamMembers(team);
+    for (let i = 0; i < members.length; i++) {
+        queueToSteam<CMsgDOTATeamInfo>(
+            ctx,
+            steamIdFromAccountId(members[i].accountId),
+            Msg.GCToClientTeamInfo,
+            Proto.CMsgDOTATeamInfo,
+            info
+        );
+    }
+}
+
+function sendTeamPopup(ctx: RawMessageContext, accountId: number, id: number, team: DotaTeam): void {
+    queueToSteam<CMsgDOTAPopup>(ctx, steamIdFromAccountId(accountId), DOTA_POPUP_MESSAGE_ID, Proto.CMsgDOTAPopup, {
+        id,
+        customText: team.name,
+        intData: team.teamId
+    });
 }
 
 function steamIdFromAccountId(accountId: number): bigint {
