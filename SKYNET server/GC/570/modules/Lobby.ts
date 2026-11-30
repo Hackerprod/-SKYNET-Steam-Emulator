@@ -1055,8 +1055,11 @@ function applyTeamToLobby(
     }
 
     const requestedTeamId = ctx.request.teamId ?? 0;
+    // Only a team the account belongs to can be applied: a removed member keeps the team in the client's menus until it refreshes.
     const selectedTeam =
-        requestedTeamId === 0 ? firstAccountTeam(ctx, ctx.accountId) : ctx.services.teams.get(requestedTeamId);
+        requestedTeamId === 0
+            ? firstAccountTeam(ctx, ctx.accountId)
+            : (ctx.services.teams.getForAccount(ctx.accountId).find((team) => team.teamId === requestedTeamId) ?? null);
     if (selectedTeam === null) {
         return;
     }
