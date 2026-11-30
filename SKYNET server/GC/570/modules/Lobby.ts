@@ -312,6 +312,7 @@ export class Lobby {
         leaveCurrent(ctx, 0n);
         const lobby = createLobbyState(ctx);
         applyCreateRequest(lobby, ctx.request);
+        dropForeignTeams(ctx, lobby, []);
         const member = ensureMember(lobby, ctx.steamId, ctx.accountId, ctx.personaName, ctx.clock.now(), ctx);
         member.team = TEAM_GOOD;
         member.slot = 1;
@@ -448,7 +449,9 @@ export class Lobby {
             return true;
         }
 
+        const teamsBefore = normalizeLobbyTeamDetails(lobby.teamDetails);
         applyDetails(lobby, ctx.request);
+        dropForeignTeams(ctx, lobby, teamsBefore);
         refreshLobby(lobby, ctx.clock.now());
         broadcastLobby(ctx, lobby, 0n, false);
         publishLobby(ctx.services.lobby, lobby);
@@ -997,6 +1000,20 @@ function applyCreateRequest(lobby: LobbyState, request: CMsgPracticeLobbyCreate)
     }
 
     normalizeLobbyLocation(lobby);
+}
+
+// A lobby only keeps a team the account that set the details belongs to: a member removed from a team still has it in the client's menus, and the
+// client sends it with the lobby details. A team that was already in the lobby stays as it was.
+function dropForeignTeams(ctx: GcContextBase, lobby: LobbyState, before: CLobbyTeamDetails[]): void {
+    const own = ctx.services.teams.getForAccount(ctx.accountId).map((team) => team.teamId);
+    lobby.teamDetails = normalizeLobbyTeamDetails(lobby.teamDetails);
+    for (let i = 0; i < lobby.teamDetails.length; i++) {
+        const teamId = lobby.teamDetails[i].teamId ?? 0;
+        if (teamId !== 0 && own.indexOf(teamId) < 0) {
+            const previous = before[i];
+            lobby.teamDetails[i] = previous !== undefined && previous.teamId === teamId ? previous : emptyLobbyTeamDetail();
+        }
+    }
 }
 
 function applyDetails(lobby: LobbyState, details: CMsgPracticeLobbySetDetails): void {

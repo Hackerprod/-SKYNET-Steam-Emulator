@@ -76,6 +76,7 @@ export class Teams {
     private createTeam(ctx: RawMessageContext): boolean {
         const request = ctx.decode(Proto.CMsgDOTACreateTeam) as CMsgDOTACreateTeam;
         let result = validateCreateTeam(ctx, request);
+        ctx.logger.info("Teams: create account=" + ctx.accountId + " name=" + (request.name ?? "") + " tag=" + (request.tag ?? "") + " logo=" + (request.logo ?? 0n) + " base=" + (request.baseLogo ?? 0n) + " banner=" + (request.bannerLogo ?? 0n) + " sponsor=" + (request.sponsorLogo ?? 0n) + " result=" + result);
         let teamId = 0;
 
         if (result === CMsgDOTACreateTeamResponse_Result.Success) {
@@ -179,10 +180,11 @@ export class Teams {
         const result = request.result ?? ETeamInviteResult.TeamInviteFailureInviteRejected;
         ctx.logger.info("Teams: invite response account=" + ctx.accountId + " result=" + result + " pending=" + (invite !== null));
         if (invite === null) {
+            // The client can send its answer twice; the first one already did the work, so a repeat is answered with the same result and no error.
             ctx.reply<CMsgDOTATeamInviteGCResponseToInvitee>(
                 Msg.GCTeamInviteGCResponseToInvitee,
                 Proto.CMsgDOTATeamInviteGCResponseToInvitee,
-                { result: ETeamInviteResult.TeamInviteErrorUnspecified }
+                { result }
             );
             return true;
         }
