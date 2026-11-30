@@ -41,6 +41,8 @@ const TEAM_ROLE_MEMBER = 0;
 const TEAM_ROLE_ADMIN = 1;
 const TEAM_MEMBER_LIMIT = 5;
 const DOTA_POPUP_MESSAGE_ID = 7102;
+// Play time the game coordinator reports with an accepted invite request (seen unchanged in a real session).
+const INVITEE_REQUIRED_PLAY_TIME = 6000;
 
 interface PendingTeamInvite {
     inviterAccountId: number;
@@ -162,7 +164,7 @@ export class Teams {
         ctx.reply<CMsgDOTATeamInviteGCImmediateResponseToInviter>(
             Msg.GCTeamInviteGCImmediateResponseToInviter,
             Proto.CMsgDOTATeamInviteGCImmediateResponseToInviter,
-            { result, inviteeName }
+            { result, inviteeName, requiredPlayTime: INVITEE_REQUIRED_PLAY_TIME }
         );
         return true;
     }
@@ -245,10 +247,8 @@ export class Teams {
                 ctx.services.teams.addMember(team.teamId, remaining[0].accountId, TEAM_ROLE_ADMIN);
             }
             result = CMsgDOTALeaveTeamResponse_Result.Success;
-            // The leaver receives their remaining teams so the client drops this one; the rest get the new roster.
-            ctx.send(Msg.GCToClientTeamsInfo, Proto.CMsgDOTATeamsInfo, {
-                teams: mapTeams(ctx.services.teams.getForAccount(ctx.accountId))
-            });
+            // The leaver gets the team without members so the client drops it; the rest get the new roster. Both arrive before the response.
+            ctx.send(Msg.GCToClientTeamInfo, Proto.CMsgDOTATeamInfo, { ...mapTeams([team])[0], members: [] });
             pushTeamInfo(ctx, ctx.services.teams.get(team.teamId));
         }
 
@@ -450,7 +450,7 @@ export function mapTeams(source: DotaTeam[]): CMsgDOTATeamInfo[] {
             teamId: team.teamId,
             name: team.name,
             tag: team.tag,
-            pro: true,
+            pro: false,
             ugcLogo: team.logo,
             ugcBaseLogo: team.baseLogo,
             ugcBannerLogo: team.bannerLogo,
