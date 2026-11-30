@@ -474,9 +474,13 @@ export class Lobby {
             return true;
         }
 
+        const previousTeam = member.team;
         member.team = nextTeam;
         member.slot = nextTeam === TEAM_POOL ? 0 : nextSlot;
         member.coachTeam = TEAM_NONE;
+        if (previousTeam !== nextTeam) {
+            releaseTeamOfSide(ctx, lobby, member, previousTeam);
+        }
         member.lastSeen = ctx.clock.now();
         refreshLobby(lobby, ctx.clock.now());
         // The client sent this as a job and keeps it waiting for the reply. Answer it first: the lobby update that
@@ -497,6 +501,10 @@ export class Lobby {
         }
 
         const coachTeam = ctx.request.team ?? TEAM_NONE;
+        const previousTeam = member.team;
+        if (previousTeam !== TEAM_POOL && previousTeam !== TEAM_SPECTATOR) {
+            releaseTeamOfSide(ctx, lobby, member, previousTeam);
+        }
         if (coachTeam === TEAM_NONE) {
             member.coachTeam = TEAM_NONE;
             member.team = TEAM_POOL;
@@ -1015,6 +1023,35 @@ function dropForeignTeams(ctx: GcContextBase, lobby: LobbyState, before: CLobbyT
             lobby.teamDetails[i] = previous !== undefined && previous.teamId === teamId ? previous : emptyLobbyTeamDetail();
         }
     }
+}
+
+// When a member leaves a side, the team set on that side goes with the member: it is cleared unless another member still on that side belongs to it.
+function releaseTeamOfSide(ctx: GcContextBase, lobby: LobbyState, member: LobbyMemberState, side: number): void {
+    const index = side === TEAM_GOOD ? 0 : side === TEAM_BAD ? 1 : -1;
+    if (index < 0) {
+        return;
+    }
+
+    lobby.teamDetails = normalizeLobbyTeamDetails(lobby.teamDetails);
+    const teamId = lobby.teamDetails[index].teamId ?? 0;
+    if (teamId === 0) {
+        return;
+    }
+
+    const belongs = (accountId: number): boolean =>
+        ctx.services.teams.getForAccount(accountId).some((team) => team.teamId === teamId);
+    if (!belongs(member.accountId)) {
+        return;
+    }
+
+    for (let i = 0; i < lobby.members.length; i++) {
+        const other = lobby.members[i];
+        if (other.steamId !== member.steamId && other.team === side && belongs(other.accountId)) {
+            return;
+        }
+    }
+
+    lobby.teamDetails[index] = emptyLobbyTeamDetail();
 }
 
 function applyDetails(lobby: LobbyState, details: CMsgPracticeLobbySetDetails): void {
