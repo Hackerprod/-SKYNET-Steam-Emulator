@@ -514,7 +514,7 @@ internal sealed class HtmlSurfaceHost : IDisposable
             var buffer = PixelBuffer;
             PixelBuffer = IntPtr.Zero; PixelCapacity = 0;
             if (buffer == IntPtr.Zero) return;
-            ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(5000); Marshal.FreeHGlobal(buffer); });
+            System.Threading.Tasks.Task.Delay(5000).ContinueWith(_ => { try { Marshal.FreeHGlobal(buffer); } catch { } }, System.Threading.Tasks.TaskScheduler.Default);
         }
 
         public void Dispose()

@@ -36,6 +36,15 @@ public sealed class HookEntryPoint : IEntryPoint
             var up = "hook up in pid " + Process.GetCurrentProcess().Id + (_child ? " (child of pid " + parentPid + ")" : "") + " config: " + cfg;
             if (_child) Log.OpenLazy(outDir, cfg.LogFileName, up); else Log.Open(outDir, cfg.LogFileName);
             N.DataDir = outDir;
+            // Many calls wait on a web request from a pool thread; a larger minimum lets a burst start at once instead of one thread per half second.
+            try
+            {
+                ThreadPool.GetMinThreads(out var minW, out var minIo);
+                var okMin = minW >= 32 || ThreadPool.SetMinThreads(32, minIo);
+                ThreadPool.GetMinThreads(out var nowW, out var nowIo);
+                Log.W("threadpool min workers " + minW + "->" + nowW + " io " + minIo + "->" + nowIo + (okMin ? "" : " (not applied)"));
+            }
+            catch (Exception ex) { Log.W("threadpool min failed: " + ex.Message); }
             AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { Log.W("UNHANDLED EXCEPTION (terminating=" + e.IsTerminating + "): " + e.ExceptionObject); } catch { } };
             Srv.C = new Cfg { Server = cfg.ServerUrl, AccountId = cfg.AccountId, Persona = cfg.PersonaName, Instance = cfg.ClientInstanceId,
                 AppId = cfg.AppId, ReportedAppId = cfg.ReportedAppId, Language = cfg.Language, Role = cfg.Role, UseActiveWebUser = cfg.UseActiveWebUser };

@@ -21,6 +21,7 @@ internal static class Http
     {
         public string Url = ""; public int Method; public ulong Ctx; public byte[] Body = new byte[0];
         public byte[] PostBody = new byte[0]; public string PostType = "";
+        public volatile bool Done;   // the response (body and headers) exists only once the request completed
     }
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, Req> Reqs = new System.Collections.Concurrent.ConcurrentDictionary<uint, Req>();
     private static int _h = 100;
@@ -74,25 +75,26 @@ internal static class Http
             case "SendHTTPRequest": case "SendHTTPRequestAndStreamResponse": return Send((uint)r[1], (IntPtr)r[2], gs);
             case "GetHTTPResponseBodySize":
             {
-                if (!Reqs.TryGetValue((uint)r[1], out var q) || r[2] == 0) return 0;
-                Marshal.WriteInt32((IntPtr)r[2], q.Body.Length); return 1;
+                if (!Reqs.TryGetValue((uint)r[1], out var q) || !q.Done || r[2] == 0) return 0;
+                var body = q.Body; Marshal.WriteInt32((IntPtr)r[2], body.Length); return 1;
             }
             case "GetHTTPResponseBodyData":
             {
-                if (!Reqs.TryGetValue((uint)r[1], out var q) || r[2] == 0 || (uint)r[3] < q.Body.Length) return 0;
-                Marshal.Copy(q.Body, 0, (IntPtr)r[2], q.Body.Length); return 1;
+                if (!Reqs.TryGetValue((uint)r[1], out var q) || !q.Done || r[2] == 0) return 0;
+                var body = q.Body; if ((uint)r[3] < body.Length) return 0;
+                Marshal.Copy(body, 0, (IntPtr)r[2], body.Length); return 1;
             }
             case "GetHTTPResponseHeaderSize":   // (h, name, uint* size)
             {
                 string? v = null;
-                var ok = Reqs.TryGetValue((uint)r[1], out var q) && (v = ResponseHeader(q, N.ReadStr(r[2]))) != null;
+                var ok = Reqs.TryGetValue((uint)r[1], out var q) && q.Done && (v = ResponseHeader(q, N.ReadStr(r[2]))) != null;
                 if (r[3] != 0) Marshal.WriteInt32((IntPtr)r[3], ok ? System.Text.Encoding.UTF8.GetByteCount(v!) + 1 : 0);
                 return ok ? 1 : 0;
             }
             case "GetHTTPResponseHeaderValue":  // (h, name, buf, size)
             {
                 string? v = null;
-                if (!Reqs.TryGetValue((uint)r[1], out var q) || (v = ResponseHeader(q, N.ReadStr(r[2]))) == null) return 0;
+                if (!Reqs.TryGetValue((uint)r[1], out var q) || !q.Done || (v = ResponseHeader(q, N.ReadStr(r[2]))) == null) return 0;
                 var b = System.Text.Encoding.UTF8.GetBytes(v);
                 if (r[3] == 0 || (uint)r[4] < b.Length + 1) return 0;
                 Marshal.Copy(b, 0, (IntPtr)r[3], b.Length); Marshal.WriteByte((IntPtr)r[3], b.Length, 0); return 1;
@@ -115,14 +117,35 @@ internal static class Http
     private static long Send(uint h, IntPtr pCall, bool gs)
     {
         if (!Reqs.TryGetValue(h, out var q)) return 0;
-        q.Body = System.Text.Encoding.UTF8.GetBytes(BodyFor(q.Url));
+        q.Done = false;
         var call = Hub.NewCall(gs);
         if (pCall != IntPtr.Zero) Marshal.WriteInt64(pCall, (long)call);
-        var d = new byte[32];                                   // HTTPRequestCompleted_t (pack 8): hRequest@0, ctx@8, success@16, status@20, bodySize@24
-        BitConverter.GetBytes(h).CopyTo(d, 0); BitConverter.GetBytes(q.Ctx).CopyTo(d, 8); d[16] = 1;
-        BitConverter.GetBytes(200).CopyTo(d, 20); BitConverter.GetBytes((uint)q.Body.Length).CopyTo(d, 24);
-        Log.W("HTTP send " + h + " url=" + q.Url + " body=" + q.Body.Length + " call=" + call);
-        ThreadPool.QueueUserWorkItem(q0 => { Thread.Sleep(250); Hub.CompleteCall(call, CompletedId, d); });
+        var url = q.Url; var ctx = q.Ctx; var t0 = Environment.TickCount;
+        Log.W("HTTP send " + h + " url=" + url + " call=" + call);
+        // The response exists only when the request completes, as on Steam: the body (the SDR config may need a server round trip) is built here, off the caller's thread,
+        // and the call always completes, with an empty JSON object if anything fails.
+        ThreadPool.QueueUserWorkItem(q0 =>
+        {
+            byte[] body;
+            try { body = System.Text.Encoding.UTF8.GetBytes(BodyFor(url)); }
+            catch (Exception ex) { Log.W("HTTP body failed: " + ex.Message); body = System.Text.Encoding.UTF8.GetBytes("{}"); }
+            var rest = 250 - unchecked(Environment.TickCount - t0);
+            Task.Delay(rest > 0 ? rest : 0).ContinueWith(_ => Complete(h, q, call, ctx, body), TaskScheduler.Default);
+        });
         return 1;
+    }
+
+    private static void Complete(uint h, Req q, ulong call, ulong ctx, byte[] body)
+    {
+        try
+        {
+            var d = new byte[32];                               // HTTPRequestCompleted_t (pack 8): hRequest@0, ctx@8, success@16, status@20, bodySize@24
+            BitConverter.GetBytes(h).CopyTo(d, 0); BitConverter.GetBytes(ctx).CopyTo(d, 8); d[16] = 1;
+            BitConverter.GetBytes(200).CopyTo(d, 20); BitConverter.GetBytes((uint)body.Length).CopyTo(d, 24);
+            q.Body = body; q.Done = true;                       // before the completion: that is what makes the response readable
+            Log.W("HTTP done " + h + " body=" + body.Length + " call=" + call);
+            Hub.CompleteCall(call, CompletedId, d);
+        }
+        catch (Exception ex) { Log.W("HTTP completion failed: " + ex.Message); }
     }
 }

@@ -269,16 +269,97 @@ internal static unsafe class SmallIfaces
         Check((int)C(o, "GetAppInstallDir", 480, (long)buf, 260) == -1 && Marshal.ReadByte(buf) == 0 && C(o, "GetAppBuildId", 4242) == 0, "AppList: another app is unknown (-1), build id 0");
     }
 
+    // ---- 10. ISteamHTTP: the response is built when the request completes, never on the caller's thread ----
+    private static void HttpAsync()
+    {
+        var spec = SpecStore.Names().First(n => Regex.IsMatch(n, @"^STEAMHTTP_INTERFACE_VERSION\d+$"));
+        var o = Obj(spec);
+        var oldServer = Srv.C.Server; var oldToken = Srv.Token;
+        var port = 0; { var tl = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); tl.Start(); port = ((System.Net.IPEndPoint)tl.LocalEndpoint).Port; tl.Stop(); }
+        var lst = new System.Net.HttpListener(); lst.Prefixes.Add("http://127.0.0.1:" + port + "/"); lst.Start();
+        var stop = false;
+        var srv = new Thread(() =>
+        {
+            while (!stop)
+            {
+                System.Net.HttpListenerContext? cx = null;
+                try { cx = lst.GetContext(); } catch { return; }
+                var c = cx;
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try
+                    {
+                        if (c.Request.Url!.AbsolutePath.EndsWith("/networking/sdr/relays")) Thread.Sleep(2000);
+                        var b = System.Text.Encoding.UTF8.GetBytes("{\"Ini\":\"[SDR]\\nRevision=5\\n[Relay.tst]\\nAddress=10.1.2.3\\nPort=28009\\n\"}");
+                        c.Response.ContentType = "application/json"; c.Response.OutputStream.Write(b, 0, b.Length); c.Response.Close();
+                    }
+                    catch { }
+                });
+            }
+        }) { IsBackground = true };
+        srv.Start();
+        var sdrType = typeof(Http).Assembly.GetType("SKYNET.Hook.SdrConfig")!;
+        void ResetSdrCache()
+        {
+            const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            sdrType.GetField("CachedServerSdrIni", f)!.SetValue(null, null);
+            sdrType.GetField("CachedServerSdrIniUtc", f)!.SetValue(null, DateTime.MinValue);
+        }
+        (long sendMs, long doneMs, bool earlyOk, int size, uint structSize, string body) One(string url, int maxMs)
+        {
+            Drain();
+            var cp = Marshal.AllocHGlobal(64); var call = Marshal.AllocHGlobal(8); var sz = Marshal.AllocHGlobal(4);
+            try
+            {
+                var h = C(o, "CreateHTTPRequest", 1, S(url));
+                var t0 = Environment.TickCount;
+                C(o, "SendHTTPRequest", h, (long)call);
+                var sendMs = Environment.TickCount - t0;
+                var id = (ulong)Marshal.ReadInt64(call);
+                var early = C(o, "GetHTTPResponseBodySize", h, (long)sz) == 0 && C(o, "GetHTTPResponseBodyData", h, (long)cp, 64) == 0 && C(o, "GetHTTPResponseHeaderSize", h, S("Content-Length"), (long)sz) == 0;
+                byte[]? res = null;
+                while (Environment.TickCount - t0 < maxMs && (res = Result(id, 32, 2101)) == null) Thread.Sleep(5);
+                long done = Environment.TickCount - t0;
+                if (res == null) return (sendMs, -1, early, 0, 0, "");
+                Marshal.WriteInt32(sz, -1);
+                var ok = C(o, "GetHTTPResponseBodySize", h, (long)sz) == 1; var n = Marshal.ReadInt32(sz);
+                var buf = Marshal.AllocHGlobal(n + 1);
+                try { ok &= C(o, "GetHTTPResponseBodyData", h, (long)buf, n) == 1; return (sendMs, done, early, ok ? n : -2, BitConverter.ToUInt32(res, 24), ok ? Marshal.PtrToStringAnsi(buf, n) : ""); }
+                finally { Marshal.FreeHGlobal(buf); }
+            }
+            finally { Marshal.FreeHGlobal(cp); Marshal.FreeHGlobal(call); Marshal.FreeHGlobal(sz); }
+        }
+        try
+        {
+            Srv.C.Server = "http://127.0.0.1:" + port + "/"; Srv.Token = "";
+            ResetSdrCache();
+            var a = One("https://example.invalid/ping", 3000);
+            Check(a.sendMs < 100 && a.earlyOk && a.doneMs >= 200 && a.doneMs < 1000 && a.body == "{}" && a.size == 2 && a.structSize == 2, "HTTP non-SDR request: Send returns at once, nothing readable before completion, completes in about 250 ms with {} (send " + a.sendMs + " ms, done " + a.doneMs + " ms)");
+            var s1 = One("https://api.steampowered.com/ISteamApps/GetSDRConfig/v1?appid=1", 8000);
+            Check(s1.sendMs < 100, "HTTP SDR request: Send does not wait for the relay list (send " + s1.sendMs + " ms)");
+            Check(s1.earlyOk, "HTTP SDR request: body size, data and headers are false before completion");
+            Check(s1.doneMs >= 1800 && s1.doneMs < 6000, "HTTP SDR request completes after the server answered, not before (done " + s1.doneMs + " ms)");
+            Check(s1.size > 2 && (uint)s1.size == s1.structSize && s1.body.Contains("\"tst\"") && J.Parse(s1.body) != null, "HTTP SDR request: callback body size equals GetHTTPResponseBodySize and the data, which holds the relay (size " + s1.size + ", struct " + s1.structSize + ")");
+            var s2 = One("https://api.steampowered.com/ISteamApps/GetSDRConfig/v1?appid=1", 3000);
+            Check(s2.sendMs < 100 && s2.doneMs >= 200 && s2.doneMs < 1000 && s2.size > 2 && (uint)s2.size == s2.structSize, "HTTP second SDR request inside the cache window completes in about 250 ms (done " + s2.doneMs + " ms)");
+            // the relay list is unavailable: the body builder fails or falls back, and the call still completes with a consistent body
+            ResetSdrCache(); Srv.C.Server = "http://127.0.0.1:1/";
+            var s3 = One("https://api.steampowered.com/ISteamApps/GetSDRConfig/v1?appid=1", 9000);
+            Check(s3.sendMs < 100 && s3.doneMs >= 0 && s3.size >= 2 && (uint)s3.size == s3.structSize, "HTTP SDR request with the server down still completes with a consistent body (done " + s3.doneMs + " ms, size " + s3.size + ")");
+        }
+        finally { Srv.C.Server = oldServer; Srv.Token = oldToken; stop = true; try { lst.Abort(); } catch { } }
+    }
+
     public static int Run()
     {
         _bad = 0;
         var oldDir = N.DataDir; var oldApp = Srv.C.AppId; var oldRep = Srv.C.ReportedAppId;
         var tmp = Path.Combine(Path.GetTempPath(), "skynet-smallifaces-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         N.DataDir = tmp; Srv.C.AppId = 4242; Srv.C.ReportedAppId = 4242;
-        try { Binding(); Controller(); Screenshots(); Timeline(); Music(); VideoAndRemotePlay(); Html(); DefaultsAndAppList(); }
+        try { Binding(); Controller(); Screenshots(); Timeline(); Music(); VideoAndRemotePlay(); Html(); DefaultsAndAppList(); HttpAsync(); }
         catch (Exception ex) { _bad++; Console.WriteLine("smallifaces FAIL: exception " + ex); }
         finally { N.DataDir = oldDir; Srv.C.AppId = oldApp; Srv.C.ReportedAppId = oldRep; }
-        Console.WriteLine("selftest smallifaces: controller, timeline, screenshots, music, music remote, video, remote play, HTML surface, app list, default-slot interfaces" + (_bad == 0 ? " ok" : " FAIL"));
+        Console.WriteLine("selftest smallifaces: controller, timeline, screenshots, music, music remote, video, remote play, HTML surface, app list, default-slot interfaces, HTTP completion" + (_bad == 0 ? " ok" : " FAIL"));
         return _bad;
     }
 }
