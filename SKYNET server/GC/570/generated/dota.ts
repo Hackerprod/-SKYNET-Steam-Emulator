@@ -322,6 +322,8 @@ export interface CDOTAMatchMetadata_Team_Player {
     readonly craftworksQuestRewards?: CMsgCraftworksQuestReward[];
     readonly adFacetHeroId?: number;
     readonly monsterHunterRewards?: CMsgMonsterHunterMatchRewards_Player;
+    readonly wisdomShrinesTaken?: number;
+    readonly neutralItems?: CDOTAMatchMetadata_Team_Player_NeutralItem[];
 }
 
 export interface CDOTAMatchMetadata_Team_PlayerKill {
@@ -337,6 +339,12 @@ export interface CDOTAMatchMetadata_Team_Player_ContractProgress {
     readonly contractStars?: number;
     readonly contractSlot?: number;
     readonly completed?: boolean;
+}
+
+export interface CDOTAMatchMetadata_Team_Player_NeutralItem {
+    readonly trinketId?: number;
+    readonly enchantmentId?: number;
+    readonly tier?: number;
 }
 
 export interface CDOTAMatchMetadata_Team_Player_OverworldRewards {
@@ -380,6 +388,7 @@ export interface CDOTAMatchPrivateMetadata {
     readonly graphWinProbability?: number[];
     readonly stringNames?: CDOTAMatchPrivateMetadata_StringName[];
     readonly contributions?: CDOTAMatchPrivateMetadata_ContributionsCombatSegment[];
+    readonly contributionUnitNames?: string[];
 }
 
 export interface CDOTAMatchPrivateMetadata_ContributionsCombatSegment {
@@ -400,6 +409,7 @@ export interface CDOTAMatchPrivateMetadata_ContributionsCombatSegment_DamageCont
     readonly contributorHeroId?: number;
     readonly value?: number;
     readonly type?: number;
+    readonly attackerUnitIndex?: number;
 }
 
 export interface CDOTAMatchPrivateMetadata_ContributionsCombatSegment_DamageMitigationRecord {
@@ -410,6 +420,7 @@ export interface CDOTAMatchPrivateMetadata_ContributionsCombatSegment_DamageMiti
     readonly contributorHeroId?: number;
     readonly value?: number;
     readonly type?: number;
+    readonly attackerUnitIndex?: number;
 }
 
 export interface CDOTAMatchPrivateMetadata_ContributionsCombatSegment_Dispel {
@@ -428,6 +439,7 @@ export interface CDOTAMatchPrivateMetadata_ContributionsCombatSegment_HealingCon
     readonly contributorHeroId?: number;
     readonly value?: number;
     readonly type?: number;
+    readonly attackerUnitIndex?: number;
 }
 
 export interface CDOTAMatchPrivateMetadata_ContributionsCombatSegment_HealingReductionRecord {
@@ -438,6 +450,7 @@ export interface CDOTAMatchPrivateMetadata_ContributionsCombatSegment_HealingRed
     readonly contributorHeroId?: number;
     readonly value?: number;
     readonly type?: number;
+    readonly attackerUnitIndex?: number;
 }
 
 export interface CDOTAMatchPrivateMetadata_ContributionsCombatSegment_KillingBlow {
@@ -532,6 +545,7 @@ export interface CDOTAMatchPrivateMetadata_Team_Player_GoldReceived {
     readonly wards?: number;
     readonly other?: number;
     readonly summons?: number;
+    readonly midas?: number;
 }
 
 export interface CDOTAMatchPrivateMetadata_Team_Player_XPReceived {
@@ -986,15 +1000,6 @@ export interface CMatchTeamTimedStats {
 export interface CMsgAbandonCurrentGame {
 }
 
-export interface CMsgAbilitySelectionSteamMLEntry {
-    readonly mmr?: number;
-    readonly heroId?: number;
-    readonly enemyHeroIds?: number[];
-    readonly lane?: number;
-    readonly abilities?: number[];
-    readonly selectedAbility?: number;
-}
-
 export interface CMsgAccountGuildEventData {
     readonly guildPoints?: number;
     readonly contractsRefreshedTimestamp?: number;
@@ -1357,18 +1362,8 @@ export interface CMsgBingoTokens {
 }
 
 export interface CMsgBingoUserData {
-    readonly bingoCards?: CMsgBingoUserData_BingoCardsEntry[];
-    readonly bingoTokens?: CMsgBingoUserData_BingoTokensEntry[];
-}
-
-export interface CMsgBingoUserData_BingoCardsEntry {
-    readonly key?: number;
-    readonly value?: CMsgBingoCard;
-}
-
-export interface CMsgBingoUserData_BingoTokensEntry {
-    readonly key?: number;
-    readonly value?: CMsgBingoTokens;
+    readonly bingoCards?: { readonly key?: number; readonly value?: CMsgBingoCard }[];
+    readonly bingoTokens?: { readonly key?: number; readonly value?: CMsgBingoTokens }[];
 }
 
 export interface CMsgBotGameCreate {
@@ -1766,6 +1761,15 @@ export interface CMsgCheerTypeState {
     readonly overrideScale?: number;
 }
 
+export interface CMsgClaimEventActionDataItemChoice {
+    readonly grantItemChoiceItemDef?: number;
+}
+
+export interface CMsgClaimEventActionDataItemGift {
+    readonly giveToAccountId?: number;
+    readonly giftMessage?: string;
+}
+
 export interface CMsgClientHello {
     readonly version?: number;
     readonly socacheHaveVersions?: CMsgSOCacheHaveVersion[];
@@ -1796,7 +1800,7 @@ export interface CMsgClientPingData {
     readonly relayPings?: number[];
     readonly regionCodes?: number[];
     readonly regionPings?: number[];
-    readonly regionPingFailedBitmask?: number;
+    readonly regionPingFailedBitmask?: bigint;
 }
 
 export interface CMsgClientSuspended {
@@ -2196,6 +2200,21 @@ export interface CMsgClientToGCChinaSSAURLResponse {
     readonly agreementUrl?: string;
 }
 
+export interface CMsgClientToGCClaimEventAction {
+    readonly eventId?: number;
+    readonly actionId?: number;
+    readonly quantity?: number;
+    readonly scoreMode?: number;
+    readonly suppressRewards?: boolean;
+    readonly claimData?: Uint8Array;
+    readonly consumeItemId?: bigint;
+}
+
+export interface CMsgClientToGCClaimEventActionResponse {
+    readonly result?: number;
+    readonly grantResults?: CMsgEventActionGrantResult[];
+}
+
 export interface CMsgClientToGCClaimEventActionUsingItem {
     readonly eventId?: number;
     readonly actionId?: number;
@@ -2386,6 +2405,53 @@ export interface CMsgClientToGCDeleteStickerbookPageRequest {
 
 export interface CMsgClientToGCDeleteStickerbookPageResponse {
     readonly response?: number;
+}
+
+export interface CMsgClientToGCDevGrantEventAction {
+    readonly eventId?: number;
+    readonly actionId?: number;
+    readonly actionScore?: number;
+}
+
+export interface CMsgClientToGCDevGrantEventActionResponse {
+    readonly result?: number;
+}
+
+export interface CMsgClientToGCDevGrantEventPoints {
+    readonly eventId?: number;
+    readonly eventPoints?: number;
+    readonly premiumPoints?: number;
+}
+
+export interface CMsgClientToGCDevGrantEventPointsResponse {
+    readonly result?: number;
+}
+
+export interface CMsgClientToGCDevReloadEventSchema {
+}
+
+export interface CMsgClientToGCDevReloadEventSchemaResponse {
+    readonly result?: number;
+}
+
+export interface CMsgClientToGCDevResetEventActions {
+    readonly eventId?: number;
+    readonly startActionId?: number;
+    readonly endActionId?: number;
+    readonly removeAudit?: boolean;
+}
+
+export interface CMsgClientToGCDevResetEventActionsResponse {
+    readonly result?: number;
+}
+
+export interface CMsgClientToGCDevResetEventState {
+    readonly eventId?: number;
+    readonly removeAudit?: boolean;
+}
+
+export interface CMsgClientToGCDevResetEventStateResponse {
+    readonly result?: number;
 }
 
 export interface CMsgClientToGCDotaLabsFeedback {
@@ -2795,6 +2861,17 @@ export interface CMsgClientToGCGetOWMatchDetailsResponse {
 export interface CMsgClientToGCGetOWMatchDetailsResponse_Marker {
     readonly startGameTimeS?: number;
     readonly endGameTimeS?: number;
+}
+
+export interface CMsgClientToGCGetPeriodicResource {
+    readonly accountId?: number;
+    readonly periodicResourceId?: number;
+    readonly timestamp?: number;
+}
+
+export interface CMsgClientToGCGetPeriodicResourceResponse {
+    readonly result?: number;
+    readonly periodicResourceValue?: CMsgPeriodicResourceValue;
 }
 
 export interface CMsgClientToGCGetPlayerCardRosterRequest {
@@ -4562,12 +4639,7 @@ export interface CMsgCraftingResponse {
 }
 
 export interface CMsgCraftworksComponents {
-    readonly componentQuantities?: CMsgCraftworksComponents_ComponentQuantitiesEntry[];
-}
-
-export interface CMsgCraftworksComponents_ComponentQuantitiesEntry {
-    readonly key?: number;
-    readonly value?: number;
+    readonly componentQuantities?: { readonly key?: number; readonly value?: number }[];
 }
 
 export interface CMsgCraftworksQuestReward {
@@ -6243,12 +6315,6 @@ export interface CMsgDOTAPopup {
     readonly debugText?: string;
 }
 
-export interface CMsgDOTAPostGameItemAwardNotification {
-    readonly receiverAccountId?: number;
-    readonly itemDefIndex?: number[];
-    readonly actionId?: number;
-}
-
 export interface CMsgDOTAProfileCard {
     readonly accountId?: number;
     readonly slots?: CMsgDOTAProfileCard_Slot[];
@@ -7157,35 +7223,8 @@ export interface CMsgDPCEvent_PhaseInfo {
     readonly nodeGroupId?: number;
 }
 
-export interface CMsgDevDeleteEventActions {
-    readonly eventId?: number;
-    readonly startActionId?: number;
-    readonly endActionId?: number;
-    readonly removeAudit?: boolean;
-}
-
-export interface CMsgDevDeleteEventActionsResponse {
-    readonly result?: number;
-}
-
-export interface CMsgDevGrantEventAction {
-    readonly eventId?: number;
-    readonly actionId?: number;
-    readonly actionScore?: number;
-}
-
-export interface CMsgDevGrantEventActionResponse {
-    readonly result?: number;
-}
-
-export interface CMsgDevGrantEventPoints {
-    readonly eventId?: number;
-    readonly eventPoints?: number;
-    readonly premiumPoints?: number;
-}
-
-export interface CMsgDevGrantEventPointsResponse {
-    readonly result?: number;
+export interface CMsgDeleteItem {
+    readonly itemId?: bigint;
 }
 
 export interface CMsgDevModifyCodexAction {
@@ -7203,22 +7242,6 @@ export interface CMsgDevNewItemRequest {
 }
 
 export interface CMsgDevNewItemRequestResponse {
-    readonly result?: number;
-}
-
-export interface CMsgDevReloadAllEvents {
-}
-
-export interface CMsgDevReloadAllEventsResponse {
-    readonly result?: number;
-}
-
-export interface CMsgDevResetEventState {
-    readonly eventId?: number;
-    readonly removeAudit?: boolean;
-}
-
-export interface CMsgDevResetEventStateResponse {
     readonly result?: number;
 }
 
@@ -7241,12 +7264,7 @@ export interface CMsgDotaFantasyCraftingDataCache_CacheEntry {
 }
 
 export interface CMsgDotaFantasyCraftingTabletData {
-    readonly tabletPeriodData?: CMsgDotaFantasyCraftingTabletData_TabletPeriodDataEntry[];
-}
-
-export interface CMsgDotaFantasyCraftingTabletData_TabletPeriodDataEntry {
-    readonly key?: number;
-    readonly value?: CMsgDotaFantasyCraftingTabletPeriodData;
+    readonly tabletPeriodData?: { readonly key?: number; readonly value?: CMsgDotaFantasyCraftingTabletPeriodData }[];
 }
 
 export interface CMsgDotaFantasyCraftingTabletPeriodData {
@@ -7277,23 +7295,13 @@ export interface CMsgDotaFantasyCraftingTabletPeriodData_Tablet {
 
 export interface CMsgDotaFantasyCraftingUserData {
     readonly availableRolls?: number[];
-    readonly periodRollTokens?: CMsgDotaFantasyCraftingUserData_PeriodRollTokensEntry[];
-    readonly periodScores?: CMsgDotaFantasyCraftingUserData_PeriodScoresEntry[];
-}
-
-export interface CMsgDotaFantasyCraftingUserData_PeriodRollTokensEntry {
-    readonly key?: number;
-    readonly value?: number;
+    readonly periodRollTokens?: { readonly key?: number; readonly value?: number }[];
+    readonly periodScores?: { readonly key?: number; readonly value?: CMsgDotaFantasyCraftingUserData_PeriodScore }[];
 }
 
 export interface CMsgDotaFantasyCraftingUserData_PeriodScore {
     readonly totalScore?: number;
     readonly percentile?: number;
-}
-
-export interface CMsgDotaFantasyCraftingUserData_PeriodScoresEntry {
-    readonly key?: number;
-    readonly value?: CMsgDotaFantasyCraftingUserData_PeriodScore;
 }
 
 export interface CMsgDraftTrivia {
@@ -7352,6 +7360,18 @@ export interface CMsgEventAction {
 export interface CMsgEventActionData {
     readonly actionId?: number;
     readonly actionScore?: number;
+}
+
+export interface CMsgEventActionGrantLootListRewardData {
+    readonly itemDef?: number[];
+}
+
+export interface CMsgEventActionGrantResult {
+    readonly actionId?: number;
+    readonly grantIndex?: number;
+    readonly scoreIndex?: number;
+    readonly rewardIndex?: number;
+    readonly grantData?: Uint8Array;
 }
 
 export interface CMsgEventGoals {
@@ -7555,6 +7575,12 @@ export interface CMsgGCGetPlayerCardItemInfoResponse_PlayerCardInfo {
     readonly playerCardItemId?: bigint;
     readonly accountId?: number;
     readonly packedBonuses?: bigint;
+}
+
+export interface CMsgGCGiftedItems {
+    readonly gifterAccountId?: number;
+    readonly wasRandomPerson?: boolean;
+    readonly recipientAccountIds?: number[];
 }
 
 export interface CMsgGCItemEditorReleaseReservation {
@@ -8124,11 +8150,6 @@ export interface CMsgGCToClientCavernCrawlMapUpdated {
     readonly eventId?: number;
 }
 
-export interface CMsgGCToClientClaimEventActionUsingItemCompleted {
-    readonly itemId?: bigint;
-    readonly actionResults?: CMsgDOTAClaimEventActionResponse;
-}
-
 export interface CMsgGCToClientCoachTeammateRatingsChanged {
     readonly coachMatch?: CMsgPlayerCoachMatch;
 }
@@ -8176,6 +8197,12 @@ export interface CMsgGCToClientCustomGamesFriendsPlayedResponse_CustomGame {
 
 export interface CMsgGCToClientEmoticonData {
     readonly emoticonAccess?: CMsgDOTAEmoticonAccessSDO;
+}
+
+export interface CMsgGCToClientEventPointsUpdated {
+    readonly eventId?: number;
+    readonly eventPoints?: CMsgUserEventPoints;
+    readonly auditAction?: number;
 }
 
 export interface CMsgGCToClientFantasyCraftingDataUpdated {
@@ -8330,6 +8357,11 @@ export interface CMsgGCToClientPartySearchInvite {
 
 export interface CMsgGCToClientPartySearchInvites {
     readonly invites?: CMsgGCToClientPartySearchInvite[];
+}
+
+export interface CMsgGCToClientPeriodicResourceUpdated {
+    readonly periodicResourceKey?: CMsgPeriodicResourceKey;
+    readonly periodicResourceValue?: CMsgPeriodicResourceValue;
 }
 
 export interface CMsgGCToClientPlayerBeaconState {
@@ -8976,6 +9008,11 @@ export interface CMsgGCUpdateSubGCSessionInfo_CMsgUpdate {
     readonly trusted?: boolean;
 }
 
+export interface CMsgGCUseItemResponse {
+    readonly response?: number;
+    readonly defindex?: number;
+}
+
 export interface CMsgGCWatchDownloadedReplay {
     readonly matchId?: bigint;
     readonly watchType?: number;
@@ -9193,7 +9230,6 @@ export interface CMsgGameMatchSignOut {
     readonly preGameDuration?: number;
     readonly fantasyStats?: CMsgDOTAFantasyPlayerStats[];
     readonly eventGameLeaderboardEntries?: CMsgGameMatchSignOut_EventGameLeaderboardEntry[];
-    readonly wardPlacements?: CMsgGameMatchSignOut_WardPlacement[];
     readonly gameplayStats?: CMsgSignOutGameplayStats;
     readonly extraMessages?: CExtraMsgBlock[];
     readonly winningTeam?: number;
@@ -9274,7 +9310,6 @@ export interface CMsgGameMatchSignOut_CSocialFeedMatchEvent {
     readonly timestamp?: number;
     readonly eventType?: number;
     readonly gameTime?: number;
-    readonly replayTime?: number;
 }
 
 export interface CMsgGameMatchSignOut_CTeam {
@@ -9358,6 +9393,7 @@ export interface CMsgGameMatchSignOut_CTeam_CPlayer {
     readonly enhancementLevel?: number;
     readonly disableDuration?: number;
     readonly tormentorKills?: number;
+    readonly wisdomShrinesTaken?: number;
 }
 
 export interface CMsgGameMatchSignOut_CTeam_CPlayer_CCustomGameData {
@@ -9379,17 +9415,6 @@ export interface CMsgGameMatchSignOut_EventGameLeaderboardEntry {
     readonly extraData3?: number;
     readonly extraData4?: number;
     readonly extraData5?: number;
-}
-
-export interface CMsgGameMatchSignOut_WardPlacement {
-    readonly playerId?: number;
-    readonly teamId?: number;
-    readonly placedTime?: number;
-    readonly buildingState?: number;
-    readonly creepState?: number;
-    readonly roshanAlive?: boolean;
-    readonly positionX?: number;
-    readonly positionY?: number;
 }
 
 export interface CMsgGameMatchSignoutResponse {
@@ -9704,6 +9729,19 @@ export interface CMsgHeroRoleStats {
     readonly winCount?: number;
 }
 
+export interface CMsgICECandidate {
+    readonly candidate?: string;
+}
+
+export interface CMsgICERendezvous {
+    readonly addCandidate?: CMsgICECandidate;
+    readonly auth?: CMsgICERendezvous_Auth;
+}
+
+export interface CMsgICERendezvous_Auth {
+    readonly pwdFrag?: string;
+}
+
 export interface CMsgInGamePrediction {
     readonly id?: number;
     readonly name?: string;
@@ -9812,19 +9850,9 @@ export interface CMsgItemBattlerGameData {
 
 export interface CMsgItemBattlerGhostData {
     readonly playerData?: CMsgItemBattlerPlayerData;
-    readonly items?: CMsgItemBattlerGhostData_ItemsEntry[];
+    readonly items?: { readonly key?: number; readonly value?: CMsgItemBattlerItem }[];
     readonly day?: number;
-    readonly abilities?: CMsgItemBattlerGhostData_AbilitiesEntry[];
-}
-
-export interface CMsgItemBattlerGhostData_AbilitiesEntry {
-    readonly key?: number;
-    readonly value?: CMsgItemBattlerItem;
-}
-
-export interface CMsgItemBattlerGhostData_ItemsEntry {
-    readonly key?: number;
-    readonly value?: CMsgItemBattlerItem;
+    readonly abilities?: { readonly key?: number; readonly value?: CMsgItemBattlerItem }[];
 }
 
 export interface CMsgItemBattlerItem {
@@ -9888,47 +9916,12 @@ export interface CMsgItemBattlerWorldData {
     readonly stash?: CMsgItemBattlerItemContainer;
     readonly encounter?: CMsgItemBattlerEncounterData;
     readonly fightResult?: CMsgItemBattlerFightResult;
-    readonly items?: CMsgItemBattlerWorldData_ItemsEntry[];
+    readonly items?: { readonly key?: number; readonly value?: CMsgItemBattlerItem }[];
     readonly day?: number;
     readonly hour?: number;
     readonly encounterChoices?: number[];
     readonly monsterChoices?: number[];
     readonly conceded?: boolean;
-}
-
-export interface CMsgItemBattlerWorldData_ItemsEntry {
-    readonly key?: number;
-    readonly value?: CMsgItemBattlerItem;
-}
-
-export interface CMsgItemPurchasePregameSteamMLEntry {
-    readonly mmr?: number;
-    readonly lane?: number;
-    readonly balance?: number;
-    readonly heroId?: number;
-    readonly alliedHeroIds?: number[];
-    readonly enemyHeroIds?: number[];
-    readonly items?: number[];
-}
-
-export interface CMsgItemPurchaseSequenceSteamMLEntry {
-    readonly mmr?: number;
-    readonly lane?: number;
-    readonly heroId?: number;
-    readonly alliedHeroIds?: number[];
-    readonly enemyHeroIds?: number[];
-    readonly items?: number[];
-    readonly itemToBePurchased?: number;
-}
-
-export interface CMsgItemPurchaseSteamMLEntry {
-    readonly mmr?: number;
-    readonly lane?: number;
-    readonly heroId?: number;
-    readonly alliedHeroIds?: number[];
-    readonly enemyHeroIds?: number[];
-    readonly items?: number[];
-    readonly itemsToBePurchased?: number[];
 }
 
 export interface CMsgJoinableCustomGameModesRequest {
@@ -9979,11 +9972,7 @@ export interface CMsgKickFromParty {
 
 export interface CMsgLANServerAvailable {
     readonly lobbyId?: bigint;
-}
-
-export interface CMsgLaneSelectionSteamMLEntry {
-    readonly heroIds?: number[];
-    readonly lanes?: number[];
+    readonly nonce?: bigint;
 }
 
 export interface CMsgLeagueAdminList {
@@ -10224,12 +10213,6 @@ export interface CMsgMatchMatchmakingStats {
     readonly behaviorScoreVariance?: number;
 }
 
-export interface CMsgMatchStateSteamMLEntry {
-    readonly matchState?: CMsgServerToGCMatchStateHistory_MatchState;
-    readonly mmr?: number;
-    readonly radiantWon?: boolean;
-}
-
 export interface CMsgMatchTips {
     readonly tips?: CMsgMatchTips_SingleTip[];
 }
@@ -10322,23 +10305,13 @@ export interface CMsgMonsterHunterMaterialCount {
 }
 
 export interface CMsgMonsterHunterMaterialQuantity {
-    readonly materialCounts?: CMsgMonsterHunterMaterialQuantity_MaterialCountsEntry[];
-}
-
-export interface CMsgMonsterHunterMaterialQuantity_MaterialCountsEntry {
-    readonly key?: number;
-    readonly value?: number;
+    readonly materialCounts?: { readonly key?: number; readonly value?: number }[];
 }
 
 export interface CMsgMonsterHunterUserData {
     readonly materialInventory?: CMsgMonsterHunterMaterialQuantity;
-    readonly heroCodex?: CMsgMonsterHunterUserData_HeroCodexEntry[];
+    readonly heroCodex?: { readonly key?: number; readonly value?: CMsgMonsterHunterHeroCodexEntry }[];
     readonly unlockedCount?: number;
-}
-
-export interface CMsgMonsterHunterUserData_HeroCodexEntry {
-    readonly key?: number;
-    readonly value?: CMsgMonsterHunterHeroCodexEntry;
 }
 
 export interface CMsgNeutralItemStats {
@@ -10459,15 +10432,10 @@ export interface CMsgOverworldUserData {
     readonly overworldNodes?: CMsgOverworldNode[];
     readonly overworldPaths?: CMsgOverworldPath[];
     readonly currentNodeId?: number;
-    readonly minigameData?: CMsgOverworldUserData_MinigameDataEntry[];
+    readonly minigameData?: { readonly key?: number; readonly value?: CMsgOverworldMinigameUserData }[];
     readonly currentFortune?: CMsgOverworldFortune;
     readonly lastRelatedHeroId?: number;
     readonly overworldVersion?: number;
-}
-
-export interface CMsgOverworldUserData_MinigameDataEntry {
-    readonly key?: number;
-    readonly value?: CMsgOverworldMinigameUserData;
 }
 
 export interface CMsgPartyBuilderOptions {
@@ -10519,6 +10487,17 @@ export interface CMsgPeriodicResourceData {
     readonly periodicResourceId?: number;
     readonly remaining?: number;
     readonly max?: number;
+}
+
+export interface CMsgPeriodicResourceKey {
+    readonly accountId?: number;
+    readonly periodicResourceId?: number;
+    readonly timestamp?: number;
+}
+
+export interface CMsgPeriodicResourceValue {
+    readonly periodicResourceMax?: number;
+    readonly periodicResourceUsed?: number;
 }
 
 export interface CMsgPlayerCard {
@@ -10577,6 +10556,8 @@ export interface CMsgPlayerInfo {
     readonly steamid?: bigint;
     readonly fakeplayer?: boolean;
     readonly ishltv?: boolean;
+    readonly clanMember?: boolean;
+    readonly clanOfficer?: boolean;
 }
 
 export interface CMsgPlayerMatchRecord {
@@ -10674,6 +10655,7 @@ export interface CMsgPracticeLobbyKickFromTeam {
 
 export interface CMsgPracticeLobbyLaunch {
     readonly clientVersion?: number;
+    readonly nonce?: bigint;
 }
 
 export interface CMsgPracticeLobbyLeave {
@@ -10847,7 +10829,6 @@ export interface CMsgPrivateMetadataKeyResponse {
 export interface CMsgProcessTransactionOrder {
     readonly txnId?: bigint;
     readonly steamTxnId?: bigint;
-    readonly partnerTxnId?: bigint;
     readonly steamId?: bigint;
     readonly timeStamp?: number;
     readonly watermark?: bigint;
@@ -10865,7 +10846,6 @@ export interface CMsgProcessTransactionOrder_Item {
     readonly sourceReferenceId?: bigint;
     readonly parentStackIndex?: number;
     readonly defaultPrice?: boolean;
-    readonly isUserFacing?: boolean;
     readonly priceIndex?: number;
 }
 
@@ -11067,6 +11047,7 @@ export interface CMsgRequestCrateEscalationLevelResponse {
     readonly escalationLevel1?: number;
     readonly escalationLevel2?: number;
     readonly escalationLevel3?: number;
+    readonly escalationLevel4?: number;
 }
 
 export interface CMsgRequestCrateItems {
@@ -11418,53 +11399,6 @@ export interface CMsgServerToGCMatchConnectionStats_Player {
     readonly packetLoss?: number;
     readonly pingDeviation?: number;
     readonly fullResends?: number;
-}
-
-export interface CMsgServerToGCMatchPlayerItemPurchaseHistory {
-    readonly matchId?: bigint;
-    readonly mmr?: number;
-    readonly players?: CMsgServerToGCMatchPlayerItemPurchaseHistory_Player[];
-}
-
-export interface CMsgServerToGCMatchPlayerItemPurchaseHistory_ItemPurchase {
-    readonly item?: number;
-    readonly gold?: number;
-    readonly netWorth?: number;
-    readonly gameTime?: number;
-    readonly inventoryItems?: number[];
-    readonly talentsSkilled?: boolean[];
-}
-
-export interface CMsgServerToGCMatchPlayerItemPurchaseHistory_Player {
-    readonly playerSlot?: number;
-    readonly accountId?: number;
-    readonly heroId?: number;
-    readonly alliedHeroIds?: number[];
-    readonly enemyHeroIds?: number[];
-    readonly itemPurchases?: CMsgServerToGCMatchPlayerItemPurchaseHistory_ItemPurchase[];
-    readonly lane?: number;
-    readonly isWinner?: boolean;
-}
-
-export interface CMsgServerToGCMatchPlayerNeutralItemEquipHistory {
-    readonly matchId?: bigint;
-    readonly players?: CMsgServerToGCMatchPlayerNeutralItemEquipHistory_Player[];
-}
-
-export interface CMsgServerToGCMatchPlayerNeutralItemEquipHistory_ItemEquip {
-    readonly item?: number;
-    readonly gameTime?: number;
-    readonly inventoryItems?: number[];
-    readonly talentsSkilled?: boolean[];
-    readonly availableNeutralItems?: number[];
-}
-
-export interface CMsgServerToGCMatchPlayerNeutralItemEquipHistory_Player {
-    readonly accountId?: number;
-    readonly alliedHeroIds?: number[];
-    readonly enemyHeroIds?: number[];
-    readonly itemEquips?: CMsgServerToGCMatchPlayerNeutralItemEquipHistory_ItemEquip[];
-    readonly isWinner?: boolean;
 }
 
 export interface CMsgServerToGCMatchStateHistory {
@@ -12111,6 +12045,7 @@ export interface CMsgSignOutPlayerStats {
     readonly observerWardsPlaced?: number;
     readonly wardsDestroyed?: number;
     readonly lobbyType?: number;
+    readonly wisdomShrinesTaken?: number;
 }
 
 export interface CMsgSignOutTextMuteInfo {
@@ -12278,6 +12213,7 @@ export interface CMsgStartFindingMatch {
     readonly customGameDifficultyMask?: number;
     readonly botDifficultyMask?: number;
     readonly botScriptIndexMask?: number;
+    readonly customGameDifficultyLevel?: number;
 }
 
 export interface CMsgStartFindingMatchResult {
@@ -12287,6 +12223,531 @@ export interface CMsgStartFindingMatchResult {
     readonly debugMessage?: string;
     readonly responsiblePartyMembers?: bigint[];
     readonly resultMetadata?: number;
+}
+
+export interface CMsgSteamDatagramCertificate {
+    readonly keyType?: number;
+    readonly keyData?: Uint8Array;
+    readonly legacySteamId?: bigint;
+    readonly gameserverDatacenterIds?: number[];
+    readonly timeCreated?: number;
+    readonly timeExpiry?: number;
+    readonly appIds?: number[];
+    readonly legacyIdentityBinary?: CMsgSteamNetworkingIdentityLegacyBinary;
+    readonly identityString?: string;
+    readonly ipAddresses?: string[];
+}
+
+export interface CMsgSteamDatagramCertificateRequest {
+    readonly cert?: CMsgSteamDatagramCertificate;
+}
+
+export interface CMsgSteamDatagramCertificateSigned {
+    readonly privateKeyData?: Uint8Array;
+    readonly cert?: Uint8Array;
+    readonly caKeyId?: bigint;
+    readonly caSignature?: Uint8Array;
+}
+
+export interface CMsgSteamDatagramClientPingSampleReply {
+    readonly connectionId?: number;
+    readonly pops?: CMsgSteamDatagramClientPingSampleReply_Pop[];
+    readonly legacyDataCenters?: CMsgSteamDatagramClientPingSampleReply_LegacyDataCenter[];
+    readonly relayOverrideActive?: boolean;
+    readonly tos?: CMsgTOSTreatment;
+}
+
+export interface CMsgSteamDatagramClientPingSampleReply_LegacyDataCenter {
+    readonly dataCenterId?: number;
+    readonly bestDcViaRelayPopId?: number;
+    readonly bestDcPingMs?: number;
+}
+
+export interface CMsgSteamDatagramClientPingSampleReply_Pop {
+    readonly popId?: number;
+    readonly defaultFrontPingMs?: number;
+    readonly defaultE2ePingMs?: number;
+    readonly clusterPenalty?: number;
+    readonly defaultE2eScore?: number;
+    readonly p2pViaPeerRelayPopId?: number;
+    readonly altAddresses?: CMsgSteamDatagramClientPingSampleReply_Pop_AltAddress[];
+    readonly bestDcPingMs?: number;
+    readonly bestDcScore?: number;
+    readonly bestDcViaRelayPopId?: number;
+    readonly defaultDcPingMs?: number;
+    readonly defaultDcScore?: number;
+    readonly defaultDcViaRelayPopId?: number;
+    readonly testDcPingMs?: number;
+    readonly testDcScore?: number;
+    readonly testDcViaRelayPopId?: number;
+}
+
+export interface CMsgSteamDatagramClientPingSampleReply_Pop_AltAddress {
+    readonly id?: string;
+    readonly frontPingMs?: number;
+    readonly penalty?: number;
+}
+
+export interface CMsgSteamDatagramClientPingSampleRequest {
+    readonly connectionId?: number;
+}
+
+export interface CMsgSteamDatagramClientSwitchedPrimary {
+    readonly connectionId?: number;
+    readonly fromIp?: number;
+    readonly fromPort?: number;
+    readonly fromRouterCluster?: number;
+    readonly fromActiveTime?: number;
+    readonly fromActivePacketsRecv?: number;
+    readonly fromDroppedReason?: string;
+    readonly gapMs?: number;
+    readonly fromQualityNow?: CMsgSteamDatagramClientSwitchedPrimary_RouterQuality;
+    readonly toQualityNow?: CMsgSteamDatagramClientSwitchedPrimary_RouterQuality;
+    readonly fromQualityThen?: CMsgSteamDatagramClientSwitchedPrimary_RouterQuality;
+    readonly toQualityThen?: CMsgSteamDatagramClientSwitchedPrimary_RouterQuality;
+}
+
+export interface CMsgSteamDatagramClientSwitchedPrimary_RouterQuality {
+    readonly score?: number;
+    readonly frontPing?: number;
+    readonly backPing?: number;
+    readonly secondsUntilDown?: number;
+}
+
+export interface CMsgSteamDatagramConnectOK {
+    readonly clientConnectionId?: number;
+    readonly gameserverRelaySessionId?: number;
+    readonly yourTimestamp?: bigint;
+    readonly delayTimeUsec?: number;
+    readonly crypt?: CMsgSteamDatagramSessionCryptInfoSigned;
+    readonly cert?: CMsgSteamDatagramCertificateSigned;
+    readonly serverConnectionId?: number;
+}
+
+export interface CMsgSteamDatagramConnectRequest {
+    readonly connectionId?: number;
+    readonly gameserverRelaySessionId?: number;
+    readonly legacyClientSteamId?: bigint;
+    readonly myTimestamp?: bigint;
+    readonly pingEstMs?: number;
+    readonly crypt?: CMsgSteamDatagramSessionCryptInfoSigned;
+    readonly cert?: CMsgSteamDatagramCertificateSigned;
+    readonly virtualPort?: number;
+    readonly routingSecret?: bigint;
+}
+
+export interface CMsgSteamDatagramConnectionClosed {
+    readonly legacyGameserverRelaySessionId?: number;
+    readonly legacyFromSteamId?: bigint;
+    readonly relayMode?: number;
+    readonly debug?: string;
+    readonly reasonCode?: number;
+    readonly toConnectionId?: number;
+    readonly fromConnectionId?: number;
+    readonly toRelaySessionId?: number;
+    readonly fromRelaySessionId?: number;
+    readonly forwardTargetRelayRoutingToken?: Uint8Array;
+    readonly forwardTargetRevision?: number;
+    readonly legacyFromIdentityBinary?: CMsgSteamNetworkingIdentityLegacyBinary;
+    readonly routingSecret?: bigint;
+    readonly fromIdentityString?: string;
+    readonly notPrimarySession?: boolean;
+    readonly qualityRelay?: CMsgSteamDatagramConnectionQuality;
+    readonly qualityE2e?: CMsgSteamDatagramConnectionQuality;
+    readonly notPrimaryTransport?: boolean;
+    readonly p2pRoutingSummary?: CMsgSteamDatagramP2PRoutingSummary;
+    readonly relayOverrideActive?: boolean;
+}
+
+export interface CMsgSteamDatagramConnectionQuality {
+    readonly instantaneous?: CMsgSteamDatagramLinkInstantaneousStats;
+    readonly lifetime?: CMsgSteamDatagramLinkLifetimeStats;
+}
+
+export interface CMsgSteamDatagramConnectionStatsClientToRouter {
+    readonly qualityRelay?: CMsgSteamDatagramConnectionQuality;
+    readonly qualityE2e?: CMsgSteamDatagramConnectionQuality;
+    readonly ackRelay?: number[];
+    readonly legacyAckE2e?: number[];
+    readonly flags?: number;
+    readonly clientConnectionId?: number;
+    readonly seqNumC2r?: number;
+    readonly seqNumE2e?: number;
+}
+
+export interface CMsgSteamDatagramConnectionStatsP2PClientToRouter {
+    readonly qualityRelay?: CMsgSteamDatagramConnectionQuality;
+    readonly qualityE2e?: CMsgSteamDatagramConnectionQuality;
+    readonly ackRelay?: number[];
+    readonly legacyAckE2e?: number[];
+    readonly flags?: number;
+    readonly forwardTargetRelayRoutingToken?: Uint8Array;
+    readonly forwardTargetRevision?: number;
+    readonly routes?: Uint8Array;
+    readonly ackPeerRoutesRevision?: number;
+    readonly connectionId?: number;
+    readonly seqNumC2r?: number;
+    readonly seqNumE2e?: number;
+    readonly p2pRoutingSummary?: CMsgSteamDatagramP2PRoutingSummary;
+}
+
+export interface CMsgSteamDatagramConnectionStatsP2PRouterToClient {
+    readonly qualityRelay?: CMsgSteamDatagramConnectionQuality;
+    readonly qualityE2e?: CMsgSteamDatagramConnectionQuality;
+    readonly secondsUntilShutdown?: number;
+    readonly migrateRequestIp?: number;
+    readonly migrateRequestPort?: number;
+    readonly scoringPenaltyRelayCluster?: number;
+    readonly ackRelay?: number[];
+    readonly legacyAckE2e?: number[];
+    readonly flags?: number;
+    readonly ackForwardTargetRevision?: number;
+    readonly routes?: Uint8Array;
+    readonly ackPeerRoutesRevision?: number;
+    readonly connectionId?: number;
+    readonly seqNumR2c?: number;
+    readonly seqNumE2e?: number;
+}
+
+export interface CMsgSteamDatagramConnectionStatsRouterToClient {
+    readonly qualityRelay?: CMsgSteamDatagramConnectionQuality;
+    readonly qualityE2e?: CMsgSteamDatagramConnectionQuality;
+    readonly secondsUntilShutdown?: number;
+    readonly clientConnectionId?: number;
+    readonly seqNumR2c?: number;
+    readonly seqNumE2e?: number;
+    readonly migrateRequestIp?: number;
+    readonly migrateRequestPort?: number;
+    readonly scoringPenaltyRelayCluster?: number;
+    readonly ackRelay?: number[];
+    readonly legacyAckE2e?: number[];
+    readonly flags?: number;
+}
+
+export interface CMsgSteamDatagramConnectionStatsRouterToServer {
+    readonly qualityRelay?: CMsgSteamDatagramConnectionQuality;
+    readonly qualityE2e?: CMsgSteamDatagramConnectionQuality;
+    readonly seqNumR2s?: number;
+    readonly seqNumE2e?: number;
+    readonly legacyClientSteamId?: bigint;
+    readonly relaySessionId?: number;
+    readonly clientConnectionId?: number;
+    readonly ackRelay?: number[];
+    readonly legacyAckE2e?: number[];
+    readonly flags?: number;
+    readonly serverConnectionId?: number;
+    readonly routingSecret?: bigint;
+    readonly clientIdentityString?: string;
+}
+
+export interface CMsgSteamDatagramConnectionStatsServerToRouter {
+    readonly qualityRelay?: CMsgSteamDatagramConnectionQuality;
+    readonly qualityE2e?: CMsgSteamDatagramConnectionQuality;
+    readonly seqNumS2r?: number;
+    readonly seqNumE2e?: number;
+    readonly relaySessionId?: number;
+    readonly clientConnectionId?: number;
+    readonly ackRelay?: number[];
+    readonly legacyAckE2e?: number[];
+    readonly flags?: number;
+    readonly serverConnectionId?: number;
+}
+
+export interface CMsgSteamDatagramDiagnostic {
+    readonly severity?: number;
+    readonly text?: string;
+}
+
+export interface CMsgSteamDatagramGameserverPingReplyData {
+    readonly echoRelayUnixTime?: number;
+    readonly legacyChallenge?: bigint;
+    readonly legacyRouterTimestamp?: number;
+    readonly dataCenterId?: number;
+    readonly appid?: number;
+    readonly protocolVersion?: number;
+    readonly echo?: Uint8Array;
+    readonly build?: string;
+    readonly networkConfigVersion?: bigint;
+    readonly myUnixTime?: number;
+    readonly routingBlob?: Uint8Array;
+}
+
+export interface CMsgSteamDatagramGameserverPingRequestBody {
+    readonly relayPopid?: number;
+    readonly yourPublicIp?: CMsgSteamNetworkingIPAddress;
+    readonly yourPublicPort?: number;
+    readonly relayUnixTime?: bigint;
+    readonly routingSecret?: bigint;
+    readonly myIps?: CMsgSteamNetworkingIPAddress[];
+    readonly echo?: Uint8Array;
+}
+
+export interface CMsgSteamDatagramGameserverPingRequestEnvelope {
+    readonly legacyYourPublicIp?: number;
+    readonly legacyRelayUnixTime?: number;
+    readonly legacyChallenge?: bigint;
+    readonly legacyRouterTimestamp?: number;
+    readonly legacyYourPublicPort?: number;
+    readonly cert?: CMsgSteamDatagramCertificateSigned;
+    readonly signedData?: Uint8Array;
+    readonly signature?: Uint8Array;
+    readonly dummyPad?: Uint8Array;
+}
+
+export interface CMsgSteamDatagramGameserverSessionEstablished {
+    readonly connectionId?: number;
+    readonly gameserverIdentityString?: string;
+    readonly legacyGameserverSteamid?: bigint;
+    readonly secondsUntilShutdown?: number;
+    readonly seqNumR2c?: number;
+    readonly dummyLegacyIdentityBinary?: Uint8Array;
+}
+
+export interface CMsgSteamDatagramGameserverSessionRequest {
+    readonly ticket?: Uint8Array;
+    readonly challengeTime?: number;
+    readonly challenge?: bigint;
+    readonly clientConnectionId?: number;
+    readonly networkConfigVersion?: bigint;
+    readonly protocolVersion?: number;
+    readonly serverConnectionId?: number;
+    readonly platform?: string;
+    readonly build?: string;
+    readonly devGameserverIdentity?: string;
+    readonly devClientCert?: CMsgSteamDatagramCertificateSigned;
+}
+
+export interface CMsgSteamDatagramLinkInstantaneousStats {
+    readonly outPacketsPerSecX10?: number;
+    readonly outBytesPerSec?: number;
+    readonly inPacketsPerSecX10?: number;
+    readonly inBytesPerSec?: number;
+    readonly pingMs?: number;
+    readonly packetsDroppedPct?: number;
+    readonly packetsWeirdSequencePct?: number;
+    readonly peakJitterUsec?: number;
+}
+
+export interface CMsgSteamDatagramLinkLifetimeStats {
+    readonly connectedSeconds?: number;
+    readonly packetsSent?: bigint;
+    readonly kbSent?: bigint;
+    readonly packetsRecv?: bigint;
+    readonly kbRecv?: bigint;
+    readonly packetsRecvSequenced?: bigint;
+    readonly packetsRecvDropped?: bigint;
+    readonly packetsRecvOutOfOrder?: bigint;
+    readonly packetsRecvDuplicate?: bigint;
+    readonly packetsRecvLurch?: bigint;
+    readonly multipathPacketsRecvSequenced?: bigint[];
+    readonly multipathPacketsRecvLater?: bigint[];
+    readonly multipathSendEnabled?: number;
+    readonly packetsRecvOutOfOrderCorrected?: bigint;
+    readonly qualityHistogram100?: number;
+    readonly qualityHistogram99?: number;
+    readonly qualityHistogram97?: number;
+    readonly qualityHistogram95?: number;
+    readonly qualityHistogram90?: number;
+    readonly qualityHistogram75?: number;
+    readonly qualityHistogram50?: number;
+    readonly qualityHistogram1?: number;
+    readonly qualityHistogramDead?: number;
+    readonly qualityNtile2nd?: number;
+    readonly qualityNtile5th?: number;
+    readonly qualityNtile25th?: number;
+    readonly qualityNtile50th?: number;
+    readonly pingHistogram25?: number;
+    readonly pingHistogram50?: number;
+    readonly pingHistogram75?: number;
+    readonly pingHistogram100?: number;
+    readonly pingHistogram125?: number;
+    readonly pingHistogram150?: number;
+    readonly pingHistogram200?: number;
+    readonly pingHistogram300?: number;
+    readonly pingHistogramMax?: number;
+    readonly pingNtile5th?: number;
+    readonly pingNtile50th?: number;
+    readonly pingNtile75th?: number;
+    readonly pingNtile95th?: number;
+    readonly pingNtile98th?: number;
+    readonly jitterHistogramNegligible?: number;
+    readonly jitterHistogram1?: number;
+    readonly jitterHistogram2?: number;
+    readonly jitterHistogram5?: number;
+    readonly jitterHistogram10?: number;
+    readonly jitterHistogram20?: number;
+}
+
+export interface CMsgSteamDatagramNoConnection {
+    readonly legacyGameserverRelaySessionId?: number;
+    readonly legacyFromSteamId?: bigint;
+    readonly endToEnd?: boolean;
+    readonly toConnectionId?: number;
+    readonly fromConnectionId?: number;
+    readonly fromIdentityString?: string;
+    readonly toRelaySessionId?: number;
+    readonly fromRelaySessionId?: number;
+    readonly routingSecret?: bigint;
+    readonly notPrimarySession?: boolean;
+    readonly qualityRelay?: CMsgSteamDatagramConnectionQuality;
+    readonly qualityE2e?: CMsgSteamDatagramConnectionQuality;
+    readonly notPrimaryTransport?: boolean;
+    readonly p2pRoutingSummary?: CMsgSteamDatagramP2PRoutingSummary;
+    readonly relayOverrideActive?: boolean;
+    readonly dummyPad?: number;
+}
+
+export interface CMsgSteamDatagramNoSessionRelayToClient {
+    readonly yourPublicIp?: number;
+    readonly serverTime?: number;
+    readonly challenge?: bigint;
+    readonly secondsUntilShutdown?: number;
+    readonly yourPublicPort?: number;
+    readonly connectionId?: number;
+}
+
+export interface CMsgSteamDatagramNoSessionRelayToPeer {
+    readonly legacyRelaySessionId?: number;
+    readonly fromRelaySessionId?: number;
+    readonly fromConnectionId?: number;
+    readonly kludgePad?: bigint;
+}
+
+export interface CMsgSteamDatagramP2PBadRouteRouterToClient {
+    readonly connectionId?: number;
+    readonly failedRelayRoutingToken?: Uint8Array;
+    readonly ackForwardTargetRevision?: number;
+    readonly kludgePad?: bigint;
+}
+
+export interface CMsgSteamDatagramP2PRoutes {
+    readonly relayClusters?: CMsgSteamDatagramP2PRoutes_RelayCluster[];
+    readonly routes?: CMsgSteamDatagramP2PRoutes_Route[];
+    readonly revision?: number;
+}
+
+export interface CMsgSteamDatagramP2PRoutes_RelayCluster {
+    readonly popId?: number;
+    readonly pingMs?: number;
+    readonly scorePenalty?: number;
+    readonly sessionRelayRoutingToken?: Uint8Array;
+}
+
+export interface CMsgSteamDatagramP2PRoutes_Route {
+    readonly myPopId?: number;
+    readonly yourPopId?: number;
+    readonly legacyScore?: number;
+    readonly interiorScore?: number;
+}
+
+export interface CMsgSteamDatagramP2PRoutingSummary {
+    readonly ice?: CMsgSteamNetworkingICESessionSummary;
+    readonly sdr?: CMsgSteamNetworkingP2PSDRRoutingSummary;
+}
+
+export interface CMsgSteamDatagramP2PSessionEstablished {
+    readonly connectionId?: number;
+    readonly secondsUntilShutdown?: number;
+    readonly relayRoutingToken?: Uint8Array;
+    readonly seqNumR2c?: number;
+}
+
+export interface CMsgSteamDatagramP2PSessionRequest {
+    readonly cert?: CMsgSteamDatagramCertificateSigned;
+    readonly body?: Uint8Array;
+    readonly signature?: Uint8Array;
+}
+
+export interface CMsgSteamDatagramP2PSessionRequestBody {
+    readonly challengeTime?: number;
+    readonly challenge?: bigint;
+    readonly clientConnectionId?: number;
+    readonly legacyPeerSteamId?: bigint;
+    readonly peerConnectionId?: number;
+    readonly protocolVersion?: number;
+    readonly networkConfigVersion?: bigint;
+    readonly peerIdentityString?: string;
+    readonly platform?: string;
+    readonly build?: string;
+    readonly encryptedData?: Uint8Array;
+    readonly encryptionYourPublicKeyLeadByte?: number;
+    readonly encryptionMyEphemeralPublicKey?: Uint8Array;
+}
+
+export interface CMsgSteamDatagramP2PSessionRequestBody_EncryptedData {
+    readonly peerIdentityString?: string;
+}
+
+export interface CMsgSteamDatagramRouterPingReply {
+    readonly clientTimestamp?: number;
+    readonly latencyDatacenterIds?: number[];
+    readonly latencyPingMs?: number[];
+    readonly yourPublicIp?: number;
+    readonly serverTime?: number;
+    readonly challenge?: bigint;
+    readonly secondsUntilShutdown?: number;
+    readonly clientCookie?: number;
+    readonly scoringPenaltyRelayCluster?: number;
+    readonly routeExceptions?: CMsgSteamDatagramRouterPingReply_RouteException[];
+    readonly yourPublicPort?: number;
+    readonly flags?: number;
+    readonly altAddresses?: CMsgSteamDatagramRouterPingReply_AltAddress[];
+    readonly latencyDatacenterIdsP2p?: number[];
+    readonly latencyPingMsP2p?: number[];
+    readonly recvTos?: number;
+    readonly echoSentTos?: number;
+    readonly sentTos?: number;
+    readonly echoRequestReplyTos?: number;
+    readonly dummyPad?: Uint8Array;
+    readonly dummyVarint?: bigint;
+}
+
+export interface CMsgSteamDatagramRouterPingReply_AltAddress {
+    readonly ipv4?: number;
+    readonly port?: number;
+    readonly penalty?: number;
+    readonly protocol?: number;
+    readonly id?: string;
+}
+
+export interface CMsgSteamDatagramRouterPingReply_RouteException {
+    readonly dataCenterId?: number;
+    readonly flags?: number;
+    readonly penalty?: number;
+}
+
+export interface CMsgSteamDatagramSessionCryptInfo {
+    readonly keyType?: number;
+    readonly keyData?: Uint8Array;
+    readonly nonce?: bigint;
+    readonly protocolVersion?: number;
+    readonly ciphers?: number[];
+}
+
+export interface CMsgSteamDatagramSessionCryptInfoSigned {
+    readonly info?: Uint8Array;
+    readonly signature?: Uint8Array;
+}
+
+export interface CMsgSteamDatagramSetSecondaryAddressRequest {
+    readonly clientMainIp?: number;
+    readonly clientMainPort?: number;
+    readonly clientConnectionId?: number;
+    readonly clientIdentity?: string;
+    readonly requestSendDuplication?: boolean;
+    readonly kludgePad?: Uint8Array;
+}
+
+export interface CMsgSteamDatagramSetSecondaryAddressResult {
+    readonly success?: boolean;
+    readonly message?: string;
+}
+
+export interface CMsgSteamDatagramSignedMessageGeneric {
+    readonly cert?: CMsgSteamDatagramCertificateSigned;
+    readonly signedData?: Uint8Array;
+    readonly signature?: Uint8Array;
+    readonly dummyPad?: Uint8Array;
 }
 
 export interface CMsgSteamLearnAbilitySkill {
@@ -12452,7 +12913,7 @@ export interface CMsgSteamLearnInferenceMetadataResponse {
     readonly compactTables?: CMsgSteamLearnInferenceMetadataResponse_CompactTable[];
     readonly kmeans?: CMsgSteamLearnInferenceMetadataResponse_KMeans[];
     readonly snapshotHistogram?: CMsgSteamLearnInferenceMetadataResponse_SnapshotHistogram;
-    readonly appInfo?: CMsgSteamLearnInferenceMetadataResponse_AppInfoEntry[];
+    readonly appInfo?: { readonly key?: number; readonly value?: CMsgSteamLearnInferenceMetadataResponse_AppInfo }[];
     readonly sequenceTables?: CMsgSteamLearnInferenceMetadataResponse_SequenceTable[];
 }
 
@@ -12466,31 +12927,16 @@ export interface CMsgSteamLearnInferenceMetadataResponse_AppInfo {
     readonly adultSex?: boolean;
 }
 
-export interface CMsgSteamLearnInferenceMetadataResponse_AppInfoEntry {
-    readonly key?: number;
-    readonly value?: CMsgSteamLearnInferenceMetadataResponse_AppInfo;
-}
-
 export interface CMsgSteamLearnInferenceMetadataResponse_CompactTable {
     readonly name?: string;
-    readonly mapValues?: CMsgSteamLearnInferenceMetadataResponse_CompactTable_MapValuesEntry[];
-    readonly mapMappings?: CMsgSteamLearnInferenceMetadataResponse_CompactTable_MapMappingsEntry[];
+    readonly mapValues?: { readonly key?: number; readonly value?: CMsgSteamLearnInferenceMetadataResponse_CompactTable_Entry }[];
+    readonly mapMappings?: { readonly key?: number; readonly value?: CMsgSteamLearnInferenceMetadataResponse_CompactTable_Entry }[];
 }
 
 export interface CMsgSteamLearnInferenceMetadataResponse_CompactTable_Entry {
     readonly value?: number;
     readonly mapping?: number;
     readonly count?: bigint;
-}
-
-export interface CMsgSteamLearnInferenceMetadataResponse_CompactTable_MapMappingsEntry {
-    readonly key?: number;
-    readonly value?: CMsgSteamLearnInferenceMetadataResponse_CompactTable_Entry;
-}
-
-export interface CMsgSteamLearnInferenceMetadataResponse_CompactTable_MapValuesEntry {
-    readonly key?: number;
-    readonly value?: CMsgSteamLearnInferenceMetadataResponse_CompactTable_Entry;
 }
 
 export interface CMsgSteamLearnInferenceMetadataResponse_KMeans {
@@ -12520,8 +12966,8 @@ export interface CMsgSteamLearnInferenceMetadataResponse_RowRange {
 
 export interface CMsgSteamLearnInferenceMetadataResponse_SequenceTable {
     readonly name?: string;
-    readonly mapValues?: CMsgSteamLearnInferenceMetadataResponse_SequenceTable_MapValuesEntry[];
-    readonly mapMappings?: CMsgSteamLearnInferenceMetadataResponse_SequenceTable_MapMappingsEntry[];
+    readonly mapValues?: { readonly key?: number; readonly value?: CMsgSteamLearnInferenceMetadataResponse_SequenceTable_Entry }[];
+    readonly mapMappings?: { readonly key?: string; readonly value?: CMsgSteamLearnInferenceMetadataResponse_SequenceTable_Entry }[];
     readonly totalCount?: bigint;
 }
 
@@ -12529,16 +12975,6 @@ export interface CMsgSteamLearnInferenceMetadataResponse_SequenceTable_Entry {
     readonly values?: number[];
     readonly crc?: number;
     readonly count?: number;
-}
-
-export interface CMsgSteamLearnInferenceMetadataResponse_SequenceTable_MapMappingsEntry {
-    readonly key?: string;
-    readonly value?: CMsgSteamLearnInferenceMetadataResponse_SequenceTable_Entry;
-}
-
-export interface CMsgSteamLearnInferenceMetadataResponse_SequenceTable_MapValuesEntry {
-    readonly key?: number;
-    readonly value?: CMsgSteamLearnInferenceMetadataResponse_SequenceTable_Entry;
 }
 
 export interface CMsgSteamLearnInferenceMetadataResponse_SnapshotHistogram {
@@ -12787,6 +13223,101 @@ export interface CMsgSteamLearnWardPlacement_Location {
     readonly y?: number;
 }
 
+export interface CMsgSteamNetworkingICESessionSummary {
+    readonly localCandidateTypes?: number;
+    readonly remoteCandidateTypes?: number;
+    readonly initialRouteKind?: number;
+    readonly initialPing?: number;
+    readonly negotiationMs?: number;
+    readonly initialScore?: number;
+    readonly failureReasonCode?: number;
+    readonly selectedSeconds?: number;
+    readonly userSettings?: number;
+    readonly iceEnableVar?: number;
+    readonly localCandidateTypesAllowed?: number;
+    readonly bestRouteKind?: number;
+    readonly bestPing?: number;
+    readonly bestScore?: number;
+    readonly bestTime?: number;
+}
+
+export interface CMsgSteamNetworkingIPAddress {
+    readonly v4?: number;
+    readonly v6?: Uint8Array;
+}
+
+export interface CMsgSteamNetworkingIdentityLegacyBinary {
+    readonly genericBytes?: Uint8Array;
+    readonly genericString?: string;
+    readonly ipv6AndPort?: Uint8Array;
+    readonly steamId?: bigint;
+}
+
+export interface CMsgSteamNetworkingP2PRendezvous {
+    readonly toConnectionId?: number;
+    readonly sdrRoutes?: Uint8Array;
+    readonly ackPeerRoutesRevision?: number;
+    readonly connectRequest?: CMsgSteamNetworkingP2PRendezvous_ConnectRequest;
+    readonly connectOk?: CMsgSteamNetworkingP2PRendezvous_ConnectOK;
+    readonly connectionClosed?: CMsgSteamNetworkingP2PRendezvous_ConnectionClosed;
+    readonly iceEnabled?: boolean;
+    readonly fromIdentity?: string;
+    readonly fromConnectionId?: number;
+    readonly toIdentity?: string;
+    readonly ackReliableMsg?: number;
+    readonly firstReliableMsg?: number;
+    readonly reliableMessages?: CMsgSteamNetworkingP2PRendezvous_ReliableMessage[];
+    readonly hostedServerTicket?: Uint8Array;
+    readonly applicationMessages?: CMsgSteamNetworkingP2PRendezvous_ApplicationMessage[];
+}
+
+export interface CMsgSteamNetworkingP2PRendezvous_ApplicationMessage {
+    readonly data?: Uint8Array;
+    readonly msgNum?: bigint;
+    readonly flags?: number;
+    readonly laneIdx?: number;
+}
+
+export interface CMsgSteamNetworkingP2PRendezvous_ConnectOK {
+    readonly crypt?: CMsgSteamDatagramSessionCryptInfoSigned;
+    readonly cert?: CMsgSteamDatagramCertificateSigned;
+}
+
+export interface CMsgSteamNetworkingP2PRendezvous_ConnectRequest {
+    readonly crypt?: CMsgSteamDatagramSessionCryptInfoSigned;
+    readonly cert?: CMsgSteamDatagramCertificateSigned;
+    readonly toVirtualPort?: number;
+    readonly fromVirtualPort?: number;
+    readonly fromFakeip?: string;
+}
+
+export interface CMsgSteamNetworkingP2PRendezvous_ConnectionClosed {
+    readonly debug?: string;
+    readonly reasonCode?: number;
+}
+
+export interface CMsgSteamNetworkingP2PRendezvous_ReliableMessage {
+    readonly ice?: CMsgICERendezvous;
+}
+
+export interface CMsgSteamNetworkingP2PSDRRoutingSummary {
+    readonly initialPing?: number;
+    readonly initialPingFrontLocal?: number;
+    readonly initialPingFrontRemote?: number;
+    readonly initialScore?: number;
+    readonly initialPopLocal?: number;
+    readonly initialPopRemote?: number;
+    readonly negotiationMs?: number;
+    readonly selectedSeconds?: number;
+    readonly bestPing?: number;
+    readonly bestPingFrontLocal?: number;
+    readonly bestPingFrontRemote?: number;
+    readonly bestScore?: number;
+    readonly bestPopLocal?: number;
+    readonly bestPopRemote?: number;
+    readonly bestTime?: number;
+}
+
 export interface CMsgStickerHero {
     readonly heroId?: number;
     readonly itemDefId?: number;
@@ -12840,13 +13371,14 @@ export interface CMsgSuccessfulHero {
 }
 
 export interface CMsgSurvivorsUserData {
-    readonly attributeLevels?: CMsgSurvivorsUserData_AttributeLevelsEntry[];
+    readonly attributeLevels?: { readonly key?: number; readonly value?: number }[];
     readonly unlockedDifficulty?: number;
 }
 
-export interface CMsgSurvivorsUserData_AttributeLevelsEntry {
-    readonly key?: number;
-    readonly value?: number;
+export interface CMsgTOSTreatment {
+    readonly l4sDetect?: string;
+    readonly upEcn1?: string;
+    readonly downDscp45?: string;
 }
 
 export interface CMsgTalentContentAssetStatus {
@@ -12951,7 +13483,6 @@ export interface CMsgTournamentItemEvent {
     readonly eventType?: number;
     readonly tvDelay?: number;
     readonly dotaTime?: number;
-    readonly replayTime?: number;
     readonly lootList?: string;
     readonly eventTeam?: number;
     readonly multiKillCount?: number;
@@ -13562,6 +14093,7 @@ export interface CSODOTAParty {
     readonly rankSpreadLikertScale?: number;
     readonly behaviorScoreLikertScale?: number;
     readonly containsRequiredPlaytester?: boolean;
+    readonly customGameDifficultyLevel?: number;
 }
 
 export interface CSODOTAPartyInvite {
@@ -13585,7 +14117,7 @@ export interface CSODOTAPartyMember {
     readonly isCoach?: boolean;
     readonly regionPingCodes?: number[];
     readonly regionPingTimes?: number[];
-    readonly regionPingFailedBitmask?: number;
+    readonly regionPingFailedBitmask?: bigint;
     readonly tourneySkillLevel?: number;
     readonly tourneyBuyin?: number;
     readonly tourneyPreventUntil?: number;
@@ -13597,6 +14129,12 @@ export interface CSODOTAPartyMember {
     readonly hasHpResource?: boolean;
     readonly isSteamChina?: boolean;
     readonly bannedHeroIds?: number[];
+    readonly eventGameLevels?: CSODOTAPartyMember_EventGameLevel[];
+}
+
+export interface CSODOTAPartyMember_EventGameLevel {
+    readonly eventId?: number;
+    readonly level?: number;
 }
 
 export interface CSODOTAPlayerChallenge {
@@ -13767,6 +14305,8 @@ export interface CSVCMsgGameSessionConfiguration {
     readonly previouslevel?: string;
     readonly landmarkname?: string;
     readonly noSteamServer?: boolean;
+    readonly quantizedFloatEncoderAliases?: QuantizedFloatEncoderAliast[];
+    readonly maxCoord?: number;
 }
 
 export interface CSVCMsgListGameEvents {
@@ -13925,6 +14465,15 @@ export interface CWorkshopSetItemPaymentRulesRequest_WorkshopItemPaymentRule {
 
 export interface CWorkshopSetItemPaymentRulesResponse {
     readonly validationErrors?: string[];
+}
+
+export interface QuantizedFloatEncoderAliast {
+    readonly name?: string;
+    readonly bitCount?: number;
+    readonly encodeFlags?: number;
+    readonly minValue?: number;
+    readonly maxValue?: number;
+    readonly validate?: boolean;
 }
 
 export interface SteamDatagramCertificateMessage {
@@ -14469,6 +15018,25 @@ export const CMsgClientToGCCavernCrawlUseItemOnRoomResponse_Result = {
     ReceivedUltraRareReward: 2,
 } as const;
 
+export const CMsgClientToGCClaimEventActionResponse_EResponse = {
+    InternalError: 0,
+    Success: 1,
+    TooBusy: 2,
+    Disabled: 3,
+    Timeout: 4,
+    NotAllowed: 5,
+    InvalidAction: 6,
+    InvalidEvent: 7,
+    EventNotActive: 8,
+    EventNotOwned: 9,
+    InsufficientLevel: 10,
+    InsufficientPoints: 11,
+    AlreadyClaimed: 12,
+    InvalidScoreMode: 13,
+    RequiresSubscription: 14,
+    InvalidItem: 15,
+} as const;
+
 export const CMsgClientToGCClaimLeaderboardRewardsResponse_EResponse = {
     InternalError: 0,
     Success: 1,
@@ -14642,6 +15210,59 @@ export const CMsgClientToGCDeleteStickerbookPageResponse_EResponse = {
     TooBusy: 4,
     InvalidStickerMax: 5,
     InvalidPage: 6,
+} as const;
+
+export const CMsgClientToGCDevGrantEventActionResponse_EResponse = {
+    InternalError: 0,
+    Success: 1,
+    TooBusy: 2,
+    Disabled: 3,
+    Timeout: 4,
+    NotAllowed: 5,
+    InvalidEvent: 6,
+    InvalidAccount: 7,
+    GrantFailed: 8,
+    NotGranted: 9,
+} as const;
+
+export const CMsgClientToGCDevGrantEventPointsResponse_EResponse = {
+    InternalError: 0,
+    Success: 1,
+    TooBusy: 2,
+    Disabled: 3,
+    Timeout: 4,
+    NotAllowed: 5,
+    InvalidEvent: 6,
+    InvalidPoints: 7,
+} as const;
+
+export const CMsgClientToGCDevReloadEventSchemaResponse_EResponse = {
+    InternalError: 0,
+    Success: 1,
+    TooBusy: 2,
+    Disabled: 3,
+    Timeout: 4,
+    NotAllowed: 5,
+} as const;
+
+export const CMsgClientToGCDevResetEventActionsResponse_EResponse = {
+    InternalError: 0,
+    Success: 1,
+    TooBusy: 2,
+    Disabled: 3,
+    Timeout: 4,
+    NotAllowed: 5,
+    InvalidEvent: 6,
+    InvalidAccount: 7,
+} as const;
+
+export const CMsgClientToGCDevResetEventStateResponse_EResponse = {
+    InternalError: 0,
+    Success: 1,
+    TooBusy: 2,
+    Disabled: 3,
+    Timeout: 4,
+    NotAllowed: 5,
 } as const;
 
 export const CMsgClientToGCDotaLabsFeedbackResponse_EResponse = {
@@ -14892,6 +15513,15 @@ export const CMsgClientToGCGetOWMatchDetailsResponse_EResponse = {
     TooBusy: 3,
     NotPermitted: 4,
     NoCaseAvailable: 5,
+} as const;
+
+export const CMsgClientToGCGetPeriodicResourceResponse_EResponse = {
+    InternalError: 0,
+    Success: 1,
+    TooBusy: 2,
+    Disabled: 3,
+    Timeout: 4,
+    NotAllowed: 5,
 } as const;
 
 export const CMsgClientToGCGetPlayerCardRosterResponse_Result = {
@@ -15252,6 +15882,7 @@ export const CMsgClientToGCOverworldClaimFortuneRewardResponse_EResponse = {
     Timeout: 4,
     NotAllowed: 5,
     InvalidOverworld: 6,
+    NoFortuneRewardAvailable: 7,
 } as const;
 
 export const CMsgClientToGCOverworldClaimFortuneTellerStoryNodeResponse_EResponse = {
@@ -16205,7 +16836,6 @@ export const CMsgDOTAClaimEventActionResponse_ResultCode = {
     Timeout: 11,
     RequiresPlusSubscription: 12,
     InvalidItem: 13,
-    AsyncRewards: 14,
 } as const;
 
 export const CMsgDOTAClaimGatedEventResponse_ResultCode = {
@@ -16934,6 +17564,73 @@ export const CMsgSpectateFriendGameResponse_EWatchLiveResult = {
     ErrorFriendsOnBothSides: 12,
     ErrorSpectatorInThisLobby: 13,
     ErrorLobbyIsLeague: 14,
+} as const;
+
+export const CMsgSteamDatagramCertificate_EKeyType = {
+    Invalid: 0,
+    Ed25519: 1,
+} as const;
+
+export const CMsgSteamDatagramConnectionClosed_ERelayMode = {
+    None: 0,
+    EndToEnd: 1,
+    ClosedByPeer: 2,
+} as const;
+
+export const CMsgSteamDatagramConnectionStatsClientToRouter_Flags = {
+    AckRequestRelay: 1,
+    AckRequestE2e: 2,
+    AckRequestImmediate: 4,
+    NotPrimarySession: 8,
+    ClientRelayOverride: 32,
+} as const;
+
+export const CMsgSteamDatagramConnectionStatsP2PClientToRouter_Flags = {
+    AckRequestRelay: 1,
+    AckRequestE2e: 2,
+    AckRequestImmediate: 4,
+    NotPrimarySession: 8,
+    NotPrimaryTransportE2e: 16,
+    ClientRelayOverride: 32,
+} as const;
+
+export const CMsgSteamDatagramConnectionStatsP2PRouterToClient_Flags = {
+    AckRequestRelay: 1,
+    AckRequestE2e: 2,
+    AckRequestImmediate: 4,
+    NotPrimaryTransportE2e: 16,
+} as const;
+
+export const CMsgSteamDatagramConnectionStatsRouterToClient_Flags = {
+    AckRequestRelay: 1,
+    AckRequestE2e: 2,
+    AckRequestImmediate: 4,
+} as const;
+
+export const CMsgSteamDatagramConnectionStatsRouterToServer_Flags = {
+    AckRequestRelay: 1,
+    AckRequestE2e: 2,
+    AckRequestImmediate: 4,
+} as const;
+
+export const CMsgSteamDatagramConnectionStatsServerToRouter_Flags = {
+    AckRequestRelay: 1,
+    AckRequestE2e: 2,
+    AckRequestImmediate: 4,
+} as const;
+
+export const CMsgSteamDatagramRouterPingReply_AltAddress_Protocol = {
+    DefaultProtocol: 0,
+} as const;
+
+export const CMsgSteamDatagramRouterPingReply_Flags = {
+    FlagMaybeMoreDataCenters: 1,
+    FlagMaybeMoreAltAddresses: 2,
+} as const;
+
+export const CMsgSteamDatagramSessionCryptInfo_EKeyType = {
+    Invalid: 0,
+    Curve25519: 1,
 } as const;
 
 export const CMsgTalentContentStatus_EWorkshopItemStatus = {
@@ -18241,8 +18938,6 @@ export const EDOTAGCMsg = {
     MsgClientToGCHasPlayerVotedForMVPResponse: 8112,
     MsgClientToGCVoteForMVP: 8113,
     MsgClientToGCVoteForMVPResponse: 8114,
-    MsgGCToGCGetEventParticipation: 8115,
-    MsgGCToGCGetEventParticipationResponse: 8116,
     MsgGCToClientAutomatedTournamentStateChange: 8117,
     MsgClientToGCWeekendTourneyOpts: 8118,
     MsgClientToGCWeekendTourneyOptsResponse: 8119,
@@ -18406,16 +19101,9 @@ export const EDOTAGCMsg = {
     MsgGCToGCGrantAutographResponse: 8316,
     MsgSignOutConsumableUsage: 8317,
     MsgLobbyEventGameDetails: 8318,
-    MsgDevGrantEventPoints: 8319,
-    MsgDevGrantEventPointsResponse: 8320,
-    MsgDevGrantEventAction: 8321,
-    MsgDevGrantEventActionResponse: 8322,
-    MsgDevResetEventState: 8323,
-    MsgDevResetEventStateResponse: 8324,
     MsgGCToGCReconcileEventOwnership: 8325,
     MsgConsumeEventSupportGrantItem: 8326,
     MsgConsumeEventSupportGrantItemResponse: 8327,
-    MsgGCToClientClaimEventActionUsingItemCompleted: 8328,
     MsgGCToClientCavernCrawlMapUpdated: 8329,
     MsgServerToGCRequestPlayerRecentAccomplishments: 8330,
     MsgServerToGCRequestPlayerRecentAccomplishmentsResponse: 8331,
@@ -18440,10 +19128,6 @@ export const EDOTAGCMsg = {
     MsgClientToGCSubmitPlayerMatchSurveyResponse: 8362,
     MsgSQLGCToGCGrantAllHeroProgressAccount: 8363,
     MsgSQLGCToGCGrantAllHeroProgressVictory: 8364,
-    MsgDevDeleteEventActions: 8365,
-    MsgDevDeleteEventActionsResponse: 8366,
-    MsgDevReloadAllEvents: 8367,
-    MsgDevReloadAllEventsResponse: 8368,
     MsgGCToGCGetAllHeroCurrent: 8635,
     MsgGCToGCGetAllHeroCurrentResponse: 8636,
     MsgGCSubmitPlayerAvoidRequest: 8637,
@@ -18540,15 +19224,12 @@ export const EDOTAGCMsg = {
     MsgClientToGCApplyGauntletTicket: 8739,
     MsgClientToGCUnderDraftRollBackBench: 8740,
     MsgClientToGCUnderDraftRollBackBenchResponse: 8741,
-    MsgGCToGCGetEventActionScore: 8742,
-    MsgGCToGCGetEventActionScoreResponse: 8743,
     MsgServerToGCGetGuildContracts: 8744,
     MsgServerToGCGetGuildContractsResponse: 8745,
     MsgLobbyEventGameData: 8746,
     MsgGCToClientGuildMembersDataUpdated: 8747,
     MsgSignOutReportActivityMarkers: 8748,
     MsgSignOutDiretideCandy: 8749,
-    MsgGCToClientPostGameItemAwardNotification: 8750,
     MsgClientToGCGetOWMatchDetails: 8751,
     MsgClientToGCGetOWMatchDetailsResponse: 8752,
     MsgClientToGCSubmitOWConviction: 8753,
@@ -18978,16 +19659,6 @@ export const EDPCPushNotification = {
     DpcPushNotificationFantasyFinalResults: 42,
 } as const;
 
-export const EDevEventRequestResult = {
-    DevEventRequestResultSuccess: 0,
-    DevEventRequestResultNotAllowed: 1,
-    DevEventRequestResultInvalidEvent: 2,
-    DevEventRequestResultSqlFailure: 3,
-    DevEventRequestResultTimeout: 4,
-    DevEventRequestResultLockFailure: 5,
-    DevEventRequestResultSDOLoadFailure: 6,
-} as const;
-
 export const EEvent = {
     EventIdNone: 0,
     EventIdDiretide: 1,
@@ -19087,6 +19758,27 @@ export const EGCEconBaseMsg = {
     MsgGCGenericResult: 2579,
 } as const;
 
+export const EGCEventClientMessages = {
+    MsgClientToGCGetEventPoints: 15000,
+    MsgClientToGCGetEventPointsResponse: 15001,
+    MsgGCToClientEventPointsUpdated: 15002,
+    MsgClientToGCDevGrantEventPoints: 15003,
+    MsgClientToGCDevGrantEventPointsResponse: 15004,
+    MsgClientToGCDevReloadEventSchema: 15005,
+    MsgClientToGCDevReloadEventSchemaResponse: 15006,
+    MsgClientToGCDevResetEventState: 15007,
+    MsgClientToGCDevResetEventStateResponse: 15008,
+    MsgClientToGCDevGrantEventAction: 15009,
+    MsgClientToGCDevGrantEventActionResponse: 15010,
+    MsgClientToGCDevResetEventActions: 15011,
+    MsgClientToGCDevResetEventActionsResponse: 15012,
+    MsgClientToGCClaimEventAction: 15020,
+    MsgClientToGCClaimEventActionResponse: 15021,
+    MsgClientToGCGetPeriodicResource: 15100,
+    MsgClientToGCGetPeriodicResourceResponse: 15101,
+    MsgGCToClientPeriodicResourceUpdated: 15102,
+} as const;
+
 export const EGCItemMsg = {
     MsgGCBase: 1000,
     MsgGCSetItemPosition: 1001,
@@ -19104,6 +19796,7 @@ export const EGCItemMsg = {
     MsgGCGiftedItems: 1027,
     MsgGCUnwrapGiftRequest: 1037,
     MsgGCUnwrapGiftResponse: 1038,
+    MsgGCDeleteItem: 1040,
     MsgGCSortItems: 1041,
     MsgGCBackpackSortFinished: 1058,
     MsgGCAdjustItemEquippedState: 1059,
@@ -19702,6 +20395,7 @@ export const ENetworkDisconnectionReason = {
     NetworkDisconnectRemoteCertnottrusted: 83,
     NetworkDisconnectUnusual: 84,
     NetworkDisconnectInternalError: 85,
+    NetworkDisconnectSteamGroupmembership: 86,
     NetworkDisconnectRejectBadchallenge: 128,
     NetworkDisconnectRejectNolobby: 129,
     NetworkDisconnectRejectBackgroundMap: 130,
@@ -19884,14 +20578,6 @@ export const EProfileCardSlotType = {
     ProfileCardSlotTypeTeam: 6,
 } as const;
 
-export const EProtoDebugVisiblity = {
-    ProtoDebugVisibilityAlways: 0,
-    ProtoDebugVisibilityServer: 70,
-    ProtoDebugVisibilityValveServer: 80,
-    ProtoDebugVisibilityGc: 90,
-    ProtoDebugVisibilityNever: 100,
-} as const;
-
 export const EProtoExecutionSite = {
     ProtoExecutionSiteUnknown: 0,
     ProtoExecutionSiteSteamClient: 3,
@@ -20041,6 +20727,43 @@ export const EStartFindingMatchResult = {
     StartFindingMatchResultRegisteredNameRequired: 137,
 } as const;
 
+export const ESteamDatagramMsgID = {
+    SteamDatagramMsgInvalid: 0,
+    SteamDatagramMsgRouterPingRequest: 1,
+    SteamDatagramMsgRouterPingReply: 2,
+    SteamDatagramMsgGameserverPingRequest: 3,
+    SteamDatagramMsgGameserverSessionRequest: 5,
+    SteamDatagramMsgGameserverSessionEstablished: 6,
+    SteamDatagramMsgNoSession: 7,
+    SteamDatagramMsgDiagnostic: 8,
+    SteamDatagramMsgDataClientToRouter: 9,
+    SteamDatagramMsgDataRouterToServer: 10,
+    SteamDatagramMsgDataServerToRouter: 11,
+    SteamDatagramMsgDataRouterToClient: 12,
+    SteamDatagramMsgStats: 13,
+    SteamDatagramMsgClientPingSampleRequest: 14,
+    SteamDatagramMsgClientPingSampleReply: 15,
+    SteamDatagramMsgClientToRouterSwitchedPrimary: 16,
+    SteamDatagramMsgRelayHealth: 17,
+    SteamDatagramMsgConnectRequest: 18,
+    SteamDatagramMsgConnectOK: 19,
+    SteamDatagramMsgConnectionClosed: 20,
+    SteamDatagramMsgNoConnection: 21,
+    SteamDatagramMsgTicketDecryptRequest: 22,
+    SteamDatagramMsgTicketDecryptReply: 23,
+    SteamDatagramMsgP2PSessionRequest: 24,
+    SteamDatagramMsgP2PSessionEstablished: 25,
+    SteamDatagramMsgP2PStatsClient: 26,
+    SteamDatagramMsgP2PStatsRelay: 27,
+    SteamDatagramMsgP2PBadRoute: 28,
+    SteamDatagramMsgGameserverPingReply: 29,
+    SteamDatagramMsgLegacyGameserverRegistration: 30,
+    SteamDatagramMsgSetSecondaryAddressRequest: 31,
+    SteamDatagramMsgSetSecondaryAddressResult: 32,
+    SteamDatagramMsgRelayToRelayPingRequest: 33,
+    SteamDatagramMsgRelayToRelayPingReply: 34,
+} as const;
+
 export const ESteamLearnCacheDataResult = {
     SteamlearnCacheDataError: 0,
     SteamlearnCacheDataSuccess: 1,
@@ -20109,6 +20832,12 @@ export const ESteamLearnSnapshotProjectResult = {
     SteamlearnSnapshotProjectErrorInternalDataSourceError: 10,
     SteamlearnSnapshotProjectDisabled: 11,
     SteamlearnSnapshotProjectErrorInvalidPublishedVersion: 12,
+} as const;
+
+export const ESteamNetworkingSocketsCipher = {
+    SteamNetworkingSocketsCipherInvalid: 0,
+    SteamNetworkingSocketsCipherNull: 1,
+    SteamNetworkingSocketsCipherAes256Gcm: 2,
 } as const;
 
 export const ESteammLearnRegisterDataSourceResult = {
@@ -20433,9 +21162,10 @@ export const LobbyDotaPauseSetting = {
 
 export const LobbyDotaTVDelay = {
     LobbyDotaTV10: 0,
-    LobbyDotaTV120: 1,
-    LobbyDotaTV300: 2,
-    LobbyDotaTV900: 3,
+    LobbyDotaTV60: 1,
+    LobbyDotaTV120: 2,
+    LobbyDotaTV300: 3,
+    LobbyDotaTV900: 4,
 } as const;
 
 export const MatchLanguages = {
@@ -20501,6 +21231,7 @@ export const SpawnGroupFlagst = {
     SpawnGroupBlockUntilLoaded: 64,
     SpawnGroupLoadStreamingData: 128,
     SpawnGroupCreateNewSceneWorld: 256,
+    SpawnGroupDontSaveRestore: 512,
 } as const;
 
 export const Msg: {
@@ -20527,6 +21258,7 @@ export const Msg: {
     GCGiftedItems: MessageId;
     GCUnwrapGiftRequest: MessageId;
     GCUnwrapGiftResponse: MessageId;
+    GCDeleteItem: MessageId;
     GCSortItems: MessageId;
     GCBackpackSortFinished: MessageId;
     GCAdjustItemEquippedState: MessageId;
@@ -21073,8 +21805,6 @@ export const Msg: {
     ClientToGCHasPlayerVotedForMVPResponse: MessageId;
     ClientToGCVoteForMVP: MessageId;
     ClientToGCVoteForMVPResponse: MessageId;
-    GCToGCGetEventParticipation: MessageId;
-    GCToGCGetEventParticipationResponse: MessageId;
     GCToClientAutomatedTournamentStateChange: MessageId;
     ClientToGCWeekendTourneyOpts: MessageId;
     ClientToGCWeekendTourneyOptsResponse: MessageId;
@@ -21240,16 +21970,9 @@ export const Msg: {
     GCToGCGrantAutographResponse: MessageId;
     SignOutConsumableUsage: MessageId;
     LobbyEventGameDetails: MessageId;
-    DevGrantEventPoints: MessageId;
-    DevGrantEventPointsResponse: MessageId;
-    DevGrantEventAction: MessageId;
-    DevGrantEventActionResponse: MessageId;
-    DevResetEventState: MessageId;
-    DevResetEventStateResponse: MessageId;
     GCToGCReconcileEventOwnership: MessageId;
     ConsumeEventSupportGrantItem: MessageId;
     ConsumeEventSupportGrantItemResponse: MessageId;
-    GCToClientClaimEventActionUsingItemCompleted: MessageId;
     GCToClientCavernCrawlMapUpdated: MessageId;
     ServerToGCRequestPlayerRecentAccomplishments: MessageId;
     ServerToGCRequestPlayerRecentAccomplishmentsResponse: MessageId;
@@ -21274,10 +21997,6 @@ export const Msg: {
     ClientToGCSubmitPlayerMatchSurveyResponse: MessageId;
     SQLGCToGCGrantAllHeroProgressAccount: MessageId;
     SQLGCToGCGrantAllHeroProgressVictory: MessageId;
-    DevDeleteEventActions: MessageId;
-    DevDeleteEventActionsResponse: MessageId;
-    DevReloadAllEvents: MessageId;
-    DevReloadAllEventsResponse: MessageId;
     GCToGCGetAllHeroCurrent: MessageId;
     GCToGCGetAllHeroCurrentResponse: MessageId;
     GCSubmitPlayerAvoidRequest: MessageId;
@@ -21374,15 +22093,12 @@ export const Msg: {
     ClientToGCApplyGauntletTicket: MessageId;
     ClientToGCUnderDraftRollBackBench: MessageId;
     ClientToGCUnderDraftRollBackBenchResponse: MessageId;
-    GCToGCGetEventActionScore: MessageId;
-    GCToGCGetEventActionScoreResponse: MessageId;
     ServerToGCGetGuildContracts: MessageId;
     ServerToGCGetGuildContractsResponse: MessageId;
     LobbyEventGameData: MessageId;
     GCToClientGuildMembersDataUpdated: MessageId;
     SignOutReportActivityMarkers: MessageId;
     SignOutDiretideCandy: MessageId;
-    GCToClientPostGameItemAwardNotification: MessageId;
     ClientToGCGetOWMatchDetails: MessageId;
     ClientToGCGetOWMatchDetailsResponse: MessageId;
     ClientToGCSubmitOWConviction: MessageId;
@@ -21713,6 +22429,22 @@ export const Msg: {
     ClientToGCOverworldClaimFortuneTellerStoryNodeResponse: MessageId;
     ClientToGCGetEventPoints: MessageId;
     ClientToGCGetEventPointsResponse: MessageId;
+    GCToClientEventPointsUpdated: MessageId;
+    ClientToGCDevGrantEventPoints: MessageId;
+    ClientToGCDevGrantEventPointsResponse: MessageId;
+    ClientToGCDevReloadEventSchema: MessageId;
+    ClientToGCDevReloadEventSchemaResponse: MessageId;
+    ClientToGCDevResetEventState: MessageId;
+    ClientToGCDevResetEventStateResponse: MessageId;
+    ClientToGCDevGrantEventAction: MessageId;
+    ClientToGCDevGrantEventActionResponse: MessageId;
+    ClientToGCDevResetEventActions: MessageId;
+    ClientToGCDevResetEventActionsResponse: MessageId;
+    ClientToGCClaimEventAction: MessageId;
+    ClientToGCClaimEventActionResponse: MessageId;
+    ClientToGCGetPeriodicResource: MessageId;
+    ClientToGCGetPeriodicResourceResponse: MessageId;
+    GCToClientPeriodicResourceUpdated: MessageId;
 } = {
     SOSingleObject: 21,
     SOSingleObjectDestroyed: 23,
@@ -21737,6 +22469,7 @@ export const Msg: {
     GCGiftedItems: 1027,
     GCUnwrapGiftRequest: 1037,
     GCUnwrapGiftResponse: 1038,
+    GCDeleteItem: 1040,
     GCSortItems: 1041,
     GCBackpackSortFinished: 1058,
     GCAdjustItemEquippedState: 1059,
@@ -22283,8 +23016,6 @@ export const Msg: {
     ClientToGCHasPlayerVotedForMVPResponse: 8112,
     ClientToGCVoteForMVP: 8113,
     ClientToGCVoteForMVPResponse: 8114,
-    GCToGCGetEventParticipation: 8115,
-    GCToGCGetEventParticipationResponse: 8116,
     GCToClientAutomatedTournamentStateChange: 8117,
     ClientToGCWeekendTourneyOpts: 8118,
     ClientToGCWeekendTourneyOptsResponse: 8119,
@@ -22450,16 +23181,9 @@ export const Msg: {
     GCToGCGrantAutographResponse: 8316,
     SignOutConsumableUsage: 8317,
     LobbyEventGameDetails: 8318,
-    DevGrantEventPoints: 8319,
-    DevGrantEventPointsResponse: 8320,
-    DevGrantEventAction: 8321,
-    DevGrantEventActionResponse: 8322,
-    DevResetEventState: 8323,
-    DevResetEventStateResponse: 8324,
     GCToGCReconcileEventOwnership: 8325,
     ConsumeEventSupportGrantItem: 8326,
     ConsumeEventSupportGrantItemResponse: 8327,
-    GCToClientClaimEventActionUsingItemCompleted: 8328,
     GCToClientCavernCrawlMapUpdated: 8329,
     ServerToGCRequestPlayerRecentAccomplishments: 8330,
     ServerToGCRequestPlayerRecentAccomplishmentsResponse: 8331,
@@ -22484,10 +23208,6 @@ export const Msg: {
     ClientToGCSubmitPlayerMatchSurveyResponse: 8362,
     SQLGCToGCGrantAllHeroProgressAccount: 8363,
     SQLGCToGCGrantAllHeroProgressVictory: 8364,
-    DevDeleteEventActions: 8365,
-    DevDeleteEventActionsResponse: 8366,
-    DevReloadAllEvents: 8367,
-    DevReloadAllEventsResponse: 8368,
     GCToGCGetAllHeroCurrent: 8635,
     GCToGCGetAllHeroCurrentResponse: 8636,
     GCSubmitPlayerAvoidRequest: 8637,
@@ -22584,15 +23304,12 @@ export const Msg: {
     ClientToGCApplyGauntletTicket: 8739,
     ClientToGCUnderDraftRollBackBench: 8740,
     ClientToGCUnderDraftRollBackBenchResponse: 8741,
-    GCToGCGetEventActionScore: 8742,
-    GCToGCGetEventActionScoreResponse: 8743,
     ServerToGCGetGuildContracts: 8744,
     ServerToGCGetGuildContractsResponse: 8745,
     LobbyEventGameData: 8746,
     GCToClientGuildMembersDataUpdated: 8747,
     SignOutReportActivityMarkers: 8748,
     SignOutDiretideCandy: 8749,
-    GCToClientPostGameItemAwardNotification: 8750,
     ClientToGCGetOWMatchDetails: 8751,
     ClientToGCGetOWMatchDetailsResponse: 8752,
     ClientToGCSubmitOWConviction: 8753,
@@ -22923,6 +23640,22 @@ export const Msg: {
     ClientToGCOverworldClaimFortuneTellerStoryNodeResponse: 9130,
     ClientToGCGetEventPoints: 15000,
     ClientToGCGetEventPointsResponse: 15001,
+    GCToClientEventPointsUpdated: 15002,
+    ClientToGCDevGrantEventPoints: 15003,
+    ClientToGCDevGrantEventPointsResponse: 15004,
+    ClientToGCDevReloadEventSchema: 15005,
+    ClientToGCDevReloadEventSchemaResponse: 15006,
+    ClientToGCDevResetEventState: 15007,
+    ClientToGCDevResetEventStateResponse: 15008,
+    ClientToGCDevGrantEventAction: 15009,
+    ClientToGCDevGrantEventActionResponse: 15010,
+    ClientToGCDevResetEventActions: 15011,
+    ClientToGCDevResetEventActionsResponse: 15012,
+    ClientToGCClaimEventAction: 15020,
+    ClientToGCClaimEventActionResponse: 15021,
+    ClientToGCGetPeriodicResource: 15100,
+    ClientToGCGetPeriodicResourceResponse: 15101,
+    GCToClientPeriodicResourceUpdated: 15102,
 };
 
 export const Proto = {
@@ -22955,6 +23688,7 @@ export const Proto = {
     CDOTAMatchMetadata_Team_Player: { name: "CDOTAMatchMetadata+Team+Player" } as ProtoDescriptor<CDOTAMatchMetadata_Team_Player>,
     CDOTAMatchMetadata_Team_PlayerKill: { name: "CDOTAMatchMetadata+Team+PlayerKill" } as ProtoDescriptor<CDOTAMatchMetadata_Team_PlayerKill>,
     CDOTAMatchMetadata_Team_Player_ContractProgress: { name: "CDOTAMatchMetadata+Team+Player+ContractProgress" } as ProtoDescriptor<CDOTAMatchMetadata_Team_Player_ContractProgress>,
+    CDOTAMatchMetadata_Team_Player_NeutralItem: { name: "CDOTAMatchMetadata+Team+Player+NeutralItem" } as ProtoDescriptor<CDOTAMatchMetadata_Team_Player_NeutralItem>,
     CDOTAMatchMetadata_Team_Player_OverworldRewards: { name: "CDOTAMatchMetadata+Team+Player+OverworldRewards" } as ProtoDescriptor<CDOTAMatchMetadata_Team_Player_OverworldRewards>,
     CDOTAMatchMetadata_Team_StrangeGemProgress: { name: "CDOTAMatchMetadata+Team+StrangeGemProgress" } as ProtoDescriptor<CDOTAMatchMetadata_Team_StrangeGemProgress>,
     CDOTAMatchMetadata_Team_SubChallenge: { name: "CDOTAMatchMetadata+Team+SubChallenge" } as ProtoDescriptor<CDOTAMatchMetadata_Team_SubChallenge>,
@@ -23035,7 +23769,6 @@ export const Proto = {
     CMatchPlayerTimedStats: { name: "CMatchPlayerTimedStats" } as ProtoDescriptor<CMatchPlayerTimedStats>,
     CMatchTeamTimedStats: { name: "CMatchTeamTimedStats" } as ProtoDescriptor<CMatchTeamTimedStats>,
     CMsgAbandonCurrentGame: { name: "CMsgAbandonCurrentGame" } as ProtoDescriptor<CMsgAbandonCurrentGame>,
-    CMsgAbilitySelectionSteamMLEntry: { name: "CMsgAbilitySelectionSteamMLEntry" } as ProtoDescriptor<CMsgAbilitySelectionSteamMLEntry>,
     CMsgAccountGuildEventData: { name: "CMsgAccountGuildEventData" } as ProtoDescriptor<CMsgAccountGuildEventData>,
     CMsgAccountGuildInvite: { name: "CMsgAccountGuildInvite" } as ProtoDescriptor<CMsgAccountGuildInvite>,
     CMsgAccountGuildMemberships: { name: "CMsgAccountGuildMemberships" } as ProtoDescriptor<CMsgAccountGuildMemberships>,
@@ -23086,8 +23819,6 @@ export const Proto = {
     CMsgBingoStatsData: { name: "CMsgBingoStatsData" } as ProtoDescriptor<CMsgBingoStatsData>,
     CMsgBingoTokens: { name: "CMsgBingoTokens" } as ProtoDescriptor<CMsgBingoTokens>,
     CMsgBingoUserData: { name: "CMsgBingoUserData" } as ProtoDescriptor<CMsgBingoUserData>,
-    CMsgBingoUserData_BingoCardsEntry: { name: "CMsgBingoUserData+BingoCardsEntry" } as ProtoDescriptor<CMsgBingoUserData_BingoCardsEntry>,
-    CMsgBingoUserData_BingoTokensEntry: { name: "CMsgBingoUserData+BingoTokensEntry" } as ProtoDescriptor<CMsgBingoUserData_BingoTokensEntry>,
     CMsgBotGameCreate: { name: "CMsgBotGameCreate" } as ProtoDescriptor<CMsgBotGameCreate>,
     CMsgBotWorldState: { name: "CMsgBotWorldState" } as ProtoDescriptor<CMsgBotWorldState>,
     CMsgBotWorldState_Ability: { name: "CMsgBotWorldState+Ability" } as ProtoDescriptor<CMsgBotWorldState_Ability>,
@@ -23124,6 +23855,8 @@ export const Proto = {
     CMsgCheerConfig: { name: "CMsgCheerConfig" } as ProtoDescriptor<CMsgCheerConfig>,
     CMsgCheerState: { name: "CMsgCheerState" } as ProtoDescriptor<CMsgCheerState>,
     CMsgCheerTypeState: { name: "CMsgCheerTypeState" } as ProtoDescriptor<CMsgCheerTypeState>,
+    CMsgClaimEventActionDataItemChoice: { name: "CMsgClaimEventActionDataItemChoice" } as ProtoDescriptor<CMsgClaimEventActionDataItemChoice>,
+    CMsgClaimEventActionDataItemGift: { name: "CMsgClaimEventActionDataItemGift" } as ProtoDescriptor<CMsgClaimEventActionDataItemGift>,
     CMsgClientHello: { name: "CMsgClientHello" } as ProtoDescriptor<CMsgClientHello>,
     CMsgClientPingData: { name: "CMsgClientPingData" } as ProtoDescriptor<CMsgClientPingData>,
     CMsgClientSuspended: { name: "CMsgClientSuspended" } as ProtoDescriptor<CMsgClientSuspended>,
@@ -23208,6 +23941,8 @@ export const Proto = {
     CMsgClientToGCChinaSSAAcceptedResponse: { name: "CMsgClientToGCChinaSSAAcceptedResponse" } as ProtoDescriptor<CMsgClientToGCChinaSSAAcceptedResponse>,
     CMsgClientToGCChinaSSAURLRequest: { name: "CMsgClientToGCChinaSSAURLRequest" } as ProtoDescriptor<CMsgClientToGCChinaSSAURLRequest>,
     CMsgClientToGCChinaSSAURLResponse: { name: "CMsgClientToGCChinaSSAURLResponse" } as ProtoDescriptor<CMsgClientToGCChinaSSAURLResponse>,
+    CMsgClientToGCClaimEventAction: { name: "CMsgClientToGCClaimEventAction" } as ProtoDescriptor<CMsgClientToGCClaimEventAction>,
+    CMsgClientToGCClaimEventActionResponse: { name: "CMsgClientToGCClaimEventActionResponse" } as ProtoDescriptor<CMsgClientToGCClaimEventActionResponse>,
     CMsgClientToGCClaimEventActionUsingItem: { name: "CMsgClientToGCClaimEventActionUsingItem" } as ProtoDescriptor<CMsgClientToGCClaimEventActionUsingItem>,
     CMsgClientToGCClaimEventActionUsingItemResponse: { name: "CMsgClientToGCClaimEventActionUsingItemResponse" } as ProtoDescriptor<CMsgClientToGCClaimEventActionUsingItemResponse>,
     CMsgClientToGCClaimLeaderboardRewards: { name: "CMsgClientToGCClaimLeaderboardRewards" } as ProtoDescriptor<CMsgClientToGCClaimLeaderboardRewards>,
@@ -23245,6 +23980,16 @@ export const Proto = {
     CMsgClientToGCDeclineInviteToGuildResponse: { name: "CMsgClientToGCDeclineInviteToGuildResponse" } as ProtoDescriptor<CMsgClientToGCDeclineInviteToGuildResponse>,
     CMsgClientToGCDeleteStickerbookPageRequest: { name: "CMsgClientToGCDeleteStickerbookPageRequest" } as ProtoDescriptor<CMsgClientToGCDeleteStickerbookPageRequest>,
     CMsgClientToGCDeleteStickerbookPageResponse: { name: "CMsgClientToGCDeleteStickerbookPageResponse" } as ProtoDescriptor<CMsgClientToGCDeleteStickerbookPageResponse>,
+    CMsgClientToGCDevGrantEventAction: { name: "CMsgClientToGCDevGrantEventAction" } as ProtoDescriptor<CMsgClientToGCDevGrantEventAction>,
+    CMsgClientToGCDevGrantEventActionResponse: { name: "CMsgClientToGCDevGrantEventActionResponse" } as ProtoDescriptor<CMsgClientToGCDevGrantEventActionResponse>,
+    CMsgClientToGCDevGrantEventPoints: { name: "CMsgClientToGCDevGrantEventPoints" } as ProtoDescriptor<CMsgClientToGCDevGrantEventPoints>,
+    CMsgClientToGCDevGrantEventPointsResponse: { name: "CMsgClientToGCDevGrantEventPointsResponse" } as ProtoDescriptor<CMsgClientToGCDevGrantEventPointsResponse>,
+    CMsgClientToGCDevReloadEventSchema: { name: "CMsgClientToGCDevReloadEventSchema" } as ProtoDescriptor<CMsgClientToGCDevReloadEventSchema>,
+    CMsgClientToGCDevReloadEventSchemaResponse: { name: "CMsgClientToGCDevReloadEventSchemaResponse" } as ProtoDescriptor<CMsgClientToGCDevReloadEventSchemaResponse>,
+    CMsgClientToGCDevResetEventActions: { name: "CMsgClientToGCDevResetEventActions" } as ProtoDescriptor<CMsgClientToGCDevResetEventActions>,
+    CMsgClientToGCDevResetEventActionsResponse: { name: "CMsgClientToGCDevResetEventActionsResponse" } as ProtoDescriptor<CMsgClientToGCDevResetEventActionsResponse>,
+    CMsgClientToGCDevResetEventState: { name: "CMsgClientToGCDevResetEventState" } as ProtoDescriptor<CMsgClientToGCDevResetEventState>,
+    CMsgClientToGCDevResetEventStateResponse: { name: "CMsgClientToGCDevResetEventStateResponse" } as ProtoDescriptor<CMsgClientToGCDevResetEventStateResponse>,
     CMsgClientToGCDotaLabsFeedback: { name: "CMsgClientToGCDotaLabsFeedback" } as ProtoDescriptor<CMsgClientToGCDotaLabsFeedback>,
     CMsgClientToGCDotaLabsFeedbackResponse: { name: "CMsgClientToGCDotaLabsFeedbackResponse" } as ProtoDescriptor<CMsgClientToGCDotaLabsFeedbackResponse>,
     CMsgClientToGCEmoticonDataRequest: { name: "CMsgClientToGCEmoticonDataRequest" } as ProtoDescriptor<CMsgClientToGCEmoticonDataRequest>,
@@ -23321,6 +24066,8 @@ export const Proto = {
     CMsgClientToGCGetOWMatchDetails: { name: "CMsgClientToGCGetOWMatchDetails" } as ProtoDescriptor<CMsgClientToGCGetOWMatchDetails>,
     CMsgClientToGCGetOWMatchDetailsResponse: { name: "CMsgClientToGCGetOWMatchDetailsResponse" } as ProtoDescriptor<CMsgClientToGCGetOWMatchDetailsResponse>,
     CMsgClientToGCGetOWMatchDetailsResponse_Marker: { name: "CMsgClientToGCGetOWMatchDetailsResponse+Marker" } as ProtoDescriptor<CMsgClientToGCGetOWMatchDetailsResponse_Marker>,
+    CMsgClientToGCGetPeriodicResource: { name: "CMsgClientToGCGetPeriodicResource" } as ProtoDescriptor<CMsgClientToGCGetPeriodicResource>,
+    CMsgClientToGCGetPeriodicResourceResponse: { name: "CMsgClientToGCGetPeriodicResourceResponse" } as ProtoDescriptor<CMsgClientToGCGetPeriodicResourceResponse>,
     CMsgClientToGCGetPlayerCardRosterRequest: { name: "CMsgClientToGCGetPlayerCardRosterRequest" } as ProtoDescriptor<CMsgClientToGCGetPlayerCardRosterRequest>,
     CMsgClientToGCGetPlayerCardRosterResponse: { name: "CMsgClientToGCGetPlayerCardRosterResponse" } as ProtoDescriptor<CMsgClientToGCGetPlayerCardRosterResponse>,
     CMsgClientToGCGetProfileCard: { name: "CMsgClientToGCGetProfileCard" } as ProtoDescriptor<CMsgClientToGCGetProfileCard>,
@@ -23674,7 +24421,6 @@ export const Proto = {
     CMsgCraftStatue: { name: "CMsgCraftStatue" } as ProtoDescriptor<CMsgCraftStatue>,
     CMsgCraftingResponse: { name: "CMsgCraftingResponse" } as ProtoDescriptor<CMsgCraftingResponse>,
     CMsgCraftworksComponents: { name: "CMsgCraftworksComponents" } as ProtoDescriptor<CMsgCraftworksComponents>,
-    CMsgCraftworksComponents_ComponentQuantitiesEntry: { name: "CMsgCraftworksComponents+ComponentQuantitiesEntry" } as ProtoDescriptor<CMsgCraftworksComponents_ComponentQuantitiesEntry>,
     CMsgCraftworksQuestReward: { name: "CMsgCraftworksQuestReward" } as ProtoDescriptor<CMsgCraftworksQuestReward>,
     CMsgCraftworksUserData: { name: "CMsgCraftworksUserData" } as ProtoDescriptor<CMsgCraftworksUserData>,
     CMsgCreateSpectatorLobby: { name: "CMsgCreateSpectatorLobby" } as ProtoDescriptor<CMsgCreateSpectatorLobby>,
@@ -23876,7 +24622,6 @@ export const Proto = {
     CMsgDOTAPlayerInfo_ProRegistration: { name: "CMsgDOTAPlayerInfo+ProRegistration" } as ProtoDescriptor<CMsgDOTAPlayerInfo_ProRegistration>,
     CMsgDOTAPlayerInfo_Results: { name: "CMsgDOTAPlayerInfo+Results" } as ProtoDescriptor<CMsgDOTAPlayerInfo_Results>,
     CMsgDOTAPopup: { name: "CMsgDOTAPopup" } as ProtoDescriptor<CMsgDOTAPopup>,
-    CMsgDOTAPostGameItemAwardNotification: { name: "CMsgDOTAPostGameItemAwardNotification" } as ProtoDescriptor<CMsgDOTAPostGameItemAwardNotification>,
     CMsgDOTAProfileCard: { name: "CMsgDOTAProfileCard" } as ProtoDescriptor<CMsgDOTAProfileCard>,
     CMsgDOTAProfileCard_Slot: { name: "CMsgDOTAProfileCard+Slot" } as ProtoDescriptor<CMsgDOTAProfileCard_Slot>,
     CMsgDOTAProfileCard_Slot_Emoticon: { name: "CMsgDOTAProfileCard+Slot+Emoticon" } as ProtoDescriptor<CMsgDOTAProfileCard_Slot_Emoticon>,
@@ -23993,32 +24738,20 @@ export const Proto = {
     CMsgDPCEventList: { name: "CMsgDPCEventList" } as ProtoDescriptor<CMsgDPCEventList>,
     CMsgDPCEvent_League: { name: "CMsgDPCEvent+League" } as ProtoDescriptor<CMsgDPCEvent_League>,
     CMsgDPCEvent_PhaseInfo: { name: "CMsgDPCEvent+PhaseInfo" } as ProtoDescriptor<CMsgDPCEvent_PhaseInfo>,
-    CMsgDevDeleteEventActions: { name: "CMsgDevDeleteEventActions" } as ProtoDescriptor<CMsgDevDeleteEventActions>,
-    CMsgDevDeleteEventActionsResponse: { name: "CMsgDevDeleteEventActionsResponse" } as ProtoDescriptor<CMsgDevDeleteEventActionsResponse>,
-    CMsgDevGrantEventAction: { name: "CMsgDevGrantEventAction" } as ProtoDescriptor<CMsgDevGrantEventAction>,
-    CMsgDevGrantEventActionResponse: { name: "CMsgDevGrantEventActionResponse" } as ProtoDescriptor<CMsgDevGrantEventActionResponse>,
-    CMsgDevGrantEventPoints: { name: "CMsgDevGrantEventPoints" } as ProtoDescriptor<CMsgDevGrantEventPoints>,
-    CMsgDevGrantEventPointsResponse: { name: "CMsgDevGrantEventPointsResponse" } as ProtoDescriptor<CMsgDevGrantEventPointsResponse>,
+    CMsgDeleteItem: { name: "CMsgDeleteItem" } as ProtoDescriptor<CMsgDeleteItem>,
     CMsgDevModifyCodexAction: { name: "CMsgDevModifyCodexAction" } as ProtoDescriptor<CMsgDevModifyCodexAction>,
     CMsgDevNewItemRequest: { name: "CMsgDevNewItemRequest" } as ProtoDescriptor<CMsgDevNewItemRequest>,
     CMsgDevNewItemRequestResponse: { name: "CMsgDevNewItemRequestResponse" } as ProtoDescriptor<CMsgDevNewItemRequestResponse>,
-    CMsgDevReloadAllEvents: { name: "CMsgDevReloadAllEvents" } as ProtoDescriptor<CMsgDevReloadAllEvents>,
-    CMsgDevReloadAllEventsResponse: { name: "CMsgDevReloadAllEventsResponse" } as ProtoDescriptor<CMsgDevReloadAllEventsResponse>,
-    CMsgDevResetEventState: { name: "CMsgDevResetEventState" } as ProtoDescriptor<CMsgDevResetEventState>,
-    CMsgDevResetEventStateResponse: { name: "CMsgDevResetEventStateResponse" } as ProtoDescriptor<CMsgDevResetEventStateResponse>,
     CMsgDevUnlockAllItemStyles: { name: "CMsgDevUnlockAllItemStyles" } as ProtoDescriptor<CMsgDevUnlockAllItemStyles>,
     CMsgDevUnlockAllItemStylesResponse: { name: "CMsgDevUnlockAllItemStylesResponse" } as ProtoDescriptor<CMsgDevUnlockAllItemStylesResponse>,
     CMsgDotaFantasyCraftingDataCache: { name: "CMsgDotaFantasyCraftingDataCache" } as ProtoDescriptor<CMsgDotaFantasyCraftingDataCache>,
     CMsgDotaFantasyCraftingDataCache_CacheEntry: { name: "CMsgDotaFantasyCraftingDataCache+CacheEntry" } as ProtoDescriptor<CMsgDotaFantasyCraftingDataCache_CacheEntry>,
     CMsgDotaFantasyCraftingTabletData: { name: "CMsgDotaFantasyCraftingTabletData" } as ProtoDescriptor<CMsgDotaFantasyCraftingTabletData>,
-    CMsgDotaFantasyCraftingTabletData_TabletPeriodDataEntry: { name: "CMsgDotaFantasyCraftingTabletData+TabletPeriodDataEntry" } as ProtoDescriptor<CMsgDotaFantasyCraftingTabletData_TabletPeriodDataEntry>,
     CMsgDotaFantasyCraftingTabletPeriodData: { name: "CMsgDotaFantasyCraftingTabletPeriodData" } as ProtoDescriptor<CMsgDotaFantasyCraftingTabletPeriodData>,
     CMsgDotaFantasyCraftingTabletPeriodData_Gem: { name: "CMsgDotaFantasyCraftingTabletPeriodData+Gem" } as ProtoDescriptor<CMsgDotaFantasyCraftingTabletPeriodData_Gem>,
     CMsgDotaFantasyCraftingTabletPeriodData_Tablet: { name: "CMsgDotaFantasyCraftingTabletPeriodData+Tablet" } as ProtoDescriptor<CMsgDotaFantasyCraftingTabletPeriodData_Tablet>,
     CMsgDotaFantasyCraftingUserData: { name: "CMsgDotaFantasyCraftingUserData" } as ProtoDescriptor<CMsgDotaFantasyCraftingUserData>,
-    CMsgDotaFantasyCraftingUserData_PeriodRollTokensEntry: { name: "CMsgDotaFantasyCraftingUserData+PeriodRollTokensEntry" } as ProtoDescriptor<CMsgDotaFantasyCraftingUserData_PeriodRollTokensEntry>,
     CMsgDotaFantasyCraftingUserData_PeriodScore: { name: "CMsgDotaFantasyCraftingUserData+PeriodScore" } as ProtoDescriptor<CMsgDotaFantasyCraftingUserData_PeriodScore>,
-    CMsgDotaFantasyCraftingUserData_PeriodScoresEntry: { name: "CMsgDotaFantasyCraftingUserData+PeriodScoresEntry" } as ProtoDescriptor<CMsgDotaFantasyCraftingUserData_PeriodScoresEntry>,
     CMsgDraftTrivia: { name: "CMsgDraftTrivia" } as ProtoDescriptor<CMsgDraftTrivia>,
     CMsgDraftTriviaVoteCount: { name: "CMsgDraftTriviaVoteCount" } as ProtoDescriptor<CMsgDraftTriviaVoteCount>,
     CMsgDraftTrivia_DraftTriviaHeroInfo: { name: "CMsgDraftTrivia+DraftTriviaHeroInfo" } as ProtoDescriptor<CMsgDraftTrivia_DraftTriviaHeroInfo>,
@@ -24028,6 +24761,8 @@ export const Proto = {
     CMsgEconPlayerStrangeCountAdjustment_CStrangeCountAdjustment: { name: "CMsgEconPlayerStrangeCountAdjustment+CStrangeCountAdjustment" } as ProtoDescriptor<CMsgEconPlayerStrangeCountAdjustment_CStrangeCountAdjustment>,
     CMsgEventAction: { name: "CMsgEventAction" } as ProtoDescriptor<CMsgEventAction>,
     CMsgEventActionData: { name: "CMsgEventActionData" } as ProtoDescriptor<CMsgEventActionData>,
+    CMsgEventActionGrantLootListRewardData: { name: "CMsgEventActionGrantLootListRewardData" } as ProtoDescriptor<CMsgEventActionGrantLootListRewardData>,
+    CMsgEventActionGrantResult: { name: "CMsgEventActionGrantResult" } as ProtoDescriptor<CMsgEventActionGrantResult>,
     CMsgEventGoals: { name: "CMsgEventGoals" } as ProtoDescriptor<CMsgEventGoals>,
     CMsgEventGoals_EventGoal: { name: "CMsgEventGoals+EventGoal" } as ProtoDescriptor<CMsgEventGoals_EventGoal>,
     CMsgEventTipsSummaryRequest: { name: "CMsgEventTipsSummaryRequest" } as ProtoDescriptor<CMsgEventTipsSummaryRequest>,
@@ -24064,6 +24799,7 @@ export const Proto = {
     CMsgGCGetPlayerCardItemInfo: { name: "CMsgGCGetPlayerCardItemInfo" } as ProtoDescriptor<CMsgGCGetPlayerCardItemInfo>,
     CMsgGCGetPlayerCardItemInfoResponse: { name: "CMsgGCGetPlayerCardItemInfoResponse" } as ProtoDescriptor<CMsgGCGetPlayerCardItemInfoResponse>,
     CMsgGCGetPlayerCardItemInfoResponse_PlayerCardInfo: { name: "CMsgGCGetPlayerCardItemInfoResponse+PlayerCardInfo" } as ProtoDescriptor<CMsgGCGetPlayerCardItemInfoResponse_PlayerCardInfo>,
+    CMsgGCGiftedItems: { name: "CMsgGCGiftedItems" } as ProtoDescriptor<CMsgGCGiftedItems>,
     CMsgGCItemEditorReleaseReservation: { name: "CMsgGCItemEditorReleaseReservation" } as ProtoDescriptor<CMsgGCItemEditorReleaseReservation>,
     CMsgGCItemEditorReleaseReservationResponse: { name: "CMsgGCItemEditorReleaseReservationResponse" } as ProtoDescriptor<CMsgGCItemEditorReleaseReservationResponse>,
     CMsgGCItemEditorReservation: { name: "CMsgGCItemEditorReservation" } as ProtoDescriptor<CMsgGCItemEditorReservation>,
@@ -24161,7 +24897,6 @@ export const Proto = {
     CMsgGCToClientCavernCrawlMapPathCompleted: { name: "CMsgGCToClientCavernCrawlMapPathCompleted" } as ProtoDescriptor<CMsgGCToClientCavernCrawlMapPathCompleted>,
     CMsgGCToClientCavernCrawlMapPathCompleted_CompletedPathInfo: { name: "CMsgGCToClientCavernCrawlMapPathCompleted+CompletedPathInfo" } as ProtoDescriptor<CMsgGCToClientCavernCrawlMapPathCompleted_CompletedPathInfo>,
     CMsgGCToClientCavernCrawlMapUpdated: { name: "CMsgGCToClientCavernCrawlMapUpdated" } as ProtoDescriptor<CMsgGCToClientCavernCrawlMapUpdated>,
-    CMsgGCToClientClaimEventActionUsingItemCompleted: { name: "CMsgGCToClientClaimEventActionUsingItemCompleted" } as ProtoDescriptor<CMsgGCToClientClaimEventActionUsingItemCompleted>,
     CMsgGCToClientCoachTeammateRatingsChanged: { name: "CMsgGCToClientCoachTeammateRatingsChanged" } as ProtoDescriptor<CMsgGCToClientCoachTeammateRatingsChanged>,
     CMsgGCToClientCollectorsCacheAvailableDataResponse: { name: "CMsgGCToClientCollectorsCacheAvailableDataResponse" } as ProtoDescriptor<CMsgGCToClientCollectorsCacheAvailableDataResponse>,
     CMsgGCToClientCollectorsCacheAvailableDataResponse_Vote: { name: "CMsgGCToClientCollectorsCacheAvailableDataResponse+Vote" } as ProtoDescriptor<CMsgGCToClientCollectorsCacheAvailableDataResponse_Vote>,
@@ -24172,6 +24907,7 @@ export const Proto = {
     CMsgGCToClientCustomGamesFriendsPlayedResponse: { name: "CMsgGCToClientCustomGamesFriendsPlayedResponse" } as ProtoDescriptor<CMsgGCToClientCustomGamesFriendsPlayedResponse>,
     CMsgGCToClientCustomGamesFriendsPlayedResponse_CustomGame: { name: "CMsgGCToClientCustomGamesFriendsPlayedResponse+CustomGame" } as ProtoDescriptor<CMsgGCToClientCustomGamesFriendsPlayedResponse_CustomGame>,
     CMsgGCToClientEmoticonData: { name: "CMsgGCToClientEmoticonData" } as ProtoDescriptor<CMsgGCToClientEmoticonData>,
+    CMsgGCToClientEventPointsUpdated: { name: "CMsgGCToClientEventPointsUpdated" } as ProtoDescriptor<CMsgGCToClientEventPointsUpdated>,
     CMsgGCToClientFantasyCraftingDataUpdated: { name: "CMsgGCToClientFantasyCraftingDataUpdated" } as ProtoDescriptor<CMsgGCToClientFantasyCraftingDataUpdated>,
     CMsgGCToClientFightingGameChallenge: { name: "CMsgGCToClientFightingGameChallenge" } as ProtoDescriptor<CMsgGCToClientFightingGameChallenge>,
     CMsgGCToClientFightingGameChallengeCanceled: { name: "CMsgGCToClientFightingGameChallengeCanceled" } as ProtoDescriptor<CMsgGCToClientFightingGameChallengeCanceled>,
@@ -24202,6 +24938,7 @@ export const Proto = {
     CMsgGCToClientPartyBeaconUpdate: { name: "CMsgGCToClientPartyBeaconUpdate" } as ProtoDescriptor<CMsgGCToClientPartyBeaconUpdate>,
     CMsgGCToClientPartySearchInvite: { name: "CMsgGCToClientPartySearchInvite" } as ProtoDescriptor<CMsgGCToClientPartySearchInvite>,
     CMsgGCToClientPartySearchInvites: { name: "CMsgGCToClientPartySearchInvites" } as ProtoDescriptor<CMsgGCToClientPartySearchInvites>,
+    CMsgGCToClientPeriodicResourceUpdated: { name: "CMsgGCToClientPeriodicResourceUpdated" } as ProtoDescriptor<CMsgGCToClientPeriodicResourceUpdated>,
     CMsgGCToClientPlayerBeaconState: { name: "CMsgGCToClientPlayerBeaconState" } as ProtoDescriptor<CMsgGCToClientPlayerBeaconState>,
     CMsgGCToClientPlayerStatsResponse: { name: "CMsgGCToClientPlayerStatsResponse" } as ProtoDescriptor<CMsgGCToClientPlayerStatsResponse>,
     CMsgGCToClientPlaytestStatus: { name: "CMsgGCToClientPlaytestStatus" } as ProtoDescriptor<CMsgGCToClientPlaytestStatus>,
@@ -24321,6 +25058,7 @@ export const Proto = {
     CMsgGCTopCustomGamesList: { name: "CMsgGCTopCustomGamesList" } as ProtoDescriptor<CMsgGCTopCustomGamesList>,
     CMsgGCUpdateSubGCSessionInfo: { name: "CMsgGCUpdateSubGCSessionInfo" } as ProtoDescriptor<CMsgGCUpdateSubGCSessionInfo>,
     CMsgGCUpdateSubGCSessionInfo_CMsgUpdate: { name: "CMsgGCUpdateSubGCSessionInfo+CMsgUpdate" } as ProtoDescriptor<CMsgGCUpdateSubGCSessionInfo_CMsgUpdate>,
+    CMsgGCUseItemResponse: { name: "CMsgGCUseItemResponse" } as ProtoDescriptor<CMsgGCUseItemResponse>,
     CMsgGCWatchDownloadedReplay: { name: "CMsgGCWatchDownloadedReplay" } as ProtoDescriptor<CMsgGCWatchDownloadedReplay>,
     CMsgGCtoGCAssociatedExploiterAccountInfo: { name: "CMsgGCtoGCAssociatedExploiterAccountInfo" } as ProtoDescriptor<CMsgGCtoGCAssociatedExploiterAccountInfo>,
     CMsgGCtoGCAssociatedExploiterAccountInfoResponse: { name: "CMsgGCtoGCAssociatedExploiterAccountInfoResponse" } as ProtoDescriptor<CMsgGCtoGCAssociatedExploiterAccountInfoResponse>,
@@ -24354,7 +25092,6 @@ export const Proto = {
     CMsgGameMatchSignOut_CTeam_CPlayer_CCustomGameData: { name: "CMsgGameMatchSignOut+CTeam+CPlayer+CCustomGameData" } as ProtoDescriptor<CMsgGameMatchSignOut_CTeam_CPlayer_CCustomGameData>,
     CMsgGameMatchSignOut_CTeam_CPlayer_HeroDamageReceived: { name: "CMsgGameMatchSignOut+CTeam+CPlayer+HeroDamageReceived" } as ProtoDescriptor<CMsgGameMatchSignOut_CTeam_CPlayer_HeroDamageReceived>,
     CMsgGameMatchSignOut_EventGameLeaderboardEntry: { name: "CMsgGameMatchSignOut+EventGameLeaderboardEntry" } as ProtoDescriptor<CMsgGameMatchSignOut_EventGameLeaderboardEntry>,
-    CMsgGameMatchSignOut_WardPlacement: { name: "CMsgGameMatchSignOut+WardPlacement" } as ProtoDescriptor<CMsgGameMatchSignOut_WardPlacement>,
     CMsgGameMatchSignoutResponse: { name: "CMsgGameMatchSignoutResponse" } as ProtoDescriptor<CMsgGameMatchSignoutResponse>,
     CMsgGameMatchSignoutResponse_PlayerMetadata: { name: "CMsgGameMatchSignoutResponse+PlayerMetadata" } as ProtoDescriptor<CMsgGameMatchSignoutResponse_PlayerMetadata>,
     CMsgGameServerInfo: { name: "CMsgGameServerInfo" } as ProtoDescriptor<CMsgGameServerInfo>,
@@ -24393,6 +25130,9 @@ export const Proto = {
     CMsgHeroRoleHeroStats: { name: "CMsgHeroRoleHeroStats" } as ProtoDescriptor<CMsgHeroRoleHeroStats>,
     CMsgHeroRoleRankStats: { name: "CMsgHeroRoleRankStats" } as ProtoDescriptor<CMsgHeroRoleRankStats>,
     CMsgHeroRoleStats: { name: "CMsgHeroRoleStats" } as ProtoDescriptor<CMsgHeroRoleStats>,
+    CMsgICECandidate: { name: "CMsgICECandidate" } as ProtoDescriptor<CMsgICECandidate>,
+    CMsgICERendezvous: { name: "CMsgICERendezvous" } as ProtoDescriptor<CMsgICERendezvous>,
+    CMsgICERendezvous_Auth: { name: "CMsgICERendezvous+Auth" } as ProtoDescriptor<CMsgICERendezvous_Auth>,
     CMsgInGamePrediction: { name: "CMsgInGamePrediction" } as ProtoDescriptor<CMsgInGamePrediction>,
     CMsgInGamePrediction_QueryKeyValues: { name: "CMsgInGamePrediction+QueryKeyValues" } as ProtoDescriptor<CMsgInGamePrediction_QueryKeyValues>,
     CMsgInferenceIterateBeamSearch: { name: "CMsgInferenceIterateBeamSearch" } as ProtoDescriptor<CMsgInferenceIterateBeamSearch>,
@@ -24409,8 +25149,6 @@ export const Proto = {
     CMsgItemBattlerFightResult: { name: "CMsgItemBattlerFightResult" } as ProtoDescriptor<CMsgItemBattlerFightResult>,
     CMsgItemBattlerGameData: { name: "CMsgItemBattlerGameData" } as ProtoDescriptor<CMsgItemBattlerGameData>,
     CMsgItemBattlerGhostData: { name: "CMsgItemBattlerGhostData" } as ProtoDescriptor<CMsgItemBattlerGhostData>,
-    CMsgItemBattlerGhostData_AbilitiesEntry: { name: "CMsgItemBattlerGhostData+AbilitiesEntry" } as ProtoDescriptor<CMsgItemBattlerGhostData_AbilitiesEntry>,
-    CMsgItemBattlerGhostData_ItemsEntry: { name: "CMsgItemBattlerGhostData+ItemsEntry" } as ProtoDescriptor<CMsgItemBattlerGhostData_ItemsEntry>,
     CMsgItemBattlerItem: { name: "CMsgItemBattlerItem" } as ProtoDescriptor<CMsgItemBattlerItem>,
     CMsgItemBattlerItemAction: { name: "CMsgItemBattlerItemAction" } as ProtoDescriptor<CMsgItemBattlerItemAction>,
     CMsgItemBattlerItemContainer: { name: "CMsgItemBattlerItemContainer" } as ProtoDescriptor<CMsgItemBattlerItemContainer>,
@@ -24418,10 +25156,6 @@ export const Proto = {
     CMsgItemBattlerPlayerData: { name: "CMsgItemBattlerPlayerData" } as ProtoDescriptor<CMsgItemBattlerPlayerData>,
     CMsgItemBattlerPlayerInfo: { name: "CMsgItemBattlerPlayerInfo" } as ProtoDescriptor<CMsgItemBattlerPlayerInfo>,
     CMsgItemBattlerWorldData: { name: "CMsgItemBattlerWorldData" } as ProtoDescriptor<CMsgItemBattlerWorldData>,
-    CMsgItemBattlerWorldData_ItemsEntry: { name: "CMsgItemBattlerWorldData+ItemsEntry" } as ProtoDescriptor<CMsgItemBattlerWorldData_ItemsEntry>,
-    CMsgItemPurchasePregameSteamMLEntry: { name: "CMsgItemPurchasePregameSteamMLEntry" } as ProtoDescriptor<CMsgItemPurchasePregameSteamMLEntry>,
-    CMsgItemPurchaseSequenceSteamMLEntry: { name: "CMsgItemPurchaseSequenceSteamMLEntry" } as ProtoDescriptor<CMsgItemPurchaseSequenceSteamMLEntry>,
-    CMsgItemPurchaseSteamMLEntry: { name: "CMsgItemPurchaseSteamMLEntry" } as ProtoDescriptor<CMsgItemPurchaseSteamMLEntry>,
     CMsgJoinableCustomGameModesRequest: { name: "CMsgJoinableCustomGameModesRequest" } as ProtoDescriptor<CMsgJoinableCustomGameModesRequest>,
     CMsgJoinableCustomGameModesResponse: { name: "CMsgJoinableCustomGameModesResponse" } as ProtoDescriptor<CMsgJoinableCustomGameModesResponse>,
     CMsgJoinableCustomGameModesResponseEntry: { name: "CMsgJoinableCustomGameModesResponseEntry" } as ProtoDescriptor<CMsgJoinableCustomGameModesResponseEntry>,
@@ -24430,7 +25164,6 @@ export const Proto = {
     CMsgJoinableCustomLobbiesResponseEntry: { name: "CMsgJoinableCustomLobbiesResponseEntry" } as ProtoDescriptor<CMsgJoinableCustomLobbiesResponseEntry>,
     CMsgKickFromParty: { name: "CMsgKickFromParty" } as ProtoDescriptor<CMsgKickFromParty>,
     CMsgLANServerAvailable: { name: "CMsgLANServerAvailable" } as ProtoDescriptor<CMsgLANServerAvailable>,
-    CMsgLaneSelectionSteamMLEntry: { name: "CMsgLaneSelectionSteamMLEntry" } as ProtoDescriptor<CMsgLaneSelectionSteamMLEntry>,
     CMsgLeagueAdminList: { name: "CMsgLeagueAdminList" } as ProtoDescriptor<CMsgLeagueAdminList>,
     CMsgLeagueWatchedGames: { name: "CMsgLeagueWatchedGames" } as ProtoDescriptor<CMsgLeagueWatchedGames>,
     CMsgLeagueWatchedGames_League: { name: "CMsgLeagueWatchedGames+League" } as ProtoDescriptor<CMsgLeagueWatchedGames_League>,
@@ -24472,7 +25205,6 @@ export const Proto = {
     CMsgMatchEventActionGrants: { name: "CMsgMatchEventActionGrants" } as ProtoDescriptor<CMsgMatchEventActionGrants>,
     CMsgMatchEventActionGrants_PlayerGrants: { name: "CMsgMatchEventActionGrants+PlayerGrants" } as ProtoDescriptor<CMsgMatchEventActionGrants_PlayerGrants>,
     CMsgMatchMatchmakingStats: { name: "CMsgMatchMatchmakingStats" } as ProtoDescriptor<CMsgMatchMatchmakingStats>,
-    CMsgMatchStateSteamMLEntry: { name: "CMsgMatchStateSteamMLEntry" } as ProtoDescriptor<CMsgMatchStateSteamMLEntry>,
     CMsgMatchTips: { name: "CMsgMatchTips" } as ProtoDescriptor<CMsgMatchTips>,
     CMsgMatchTips_SingleTip: { name: "CMsgMatchTips+SingleTip" } as ProtoDescriptor<CMsgMatchTips_SingleTip>,
     CMsgMatchVoteResponse: { name: "CMsgMatchVoteResponse" } as ProtoDescriptor<CMsgMatchVoteResponse>,
@@ -24489,9 +25221,7 @@ export const Proto = {
     CMsgMonsterHunterMatchRewards_Player_HuntReward: { name: "CMsgMonsterHunterMatchRewards+Player+HuntReward" } as ProtoDescriptor<CMsgMonsterHunterMatchRewards_Player_HuntReward>,
     CMsgMonsterHunterMaterialCount: { name: "CMsgMonsterHunterMaterialCount" } as ProtoDescriptor<CMsgMonsterHunterMaterialCount>,
     CMsgMonsterHunterMaterialQuantity: { name: "CMsgMonsterHunterMaterialQuantity" } as ProtoDescriptor<CMsgMonsterHunterMaterialQuantity>,
-    CMsgMonsterHunterMaterialQuantity_MaterialCountsEntry: { name: "CMsgMonsterHunterMaterialQuantity+MaterialCountsEntry" } as ProtoDescriptor<CMsgMonsterHunterMaterialQuantity_MaterialCountsEntry>,
     CMsgMonsterHunterUserData: { name: "CMsgMonsterHunterUserData" } as ProtoDescriptor<CMsgMonsterHunterUserData>,
-    CMsgMonsterHunterUserData_HeroCodexEntry: { name: "CMsgMonsterHunterUserData+HeroCodexEntry" } as ProtoDescriptor<CMsgMonsterHunterUserData_HeroCodexEntry>,
     CMsgNeutralItemStats: { name: "CMsgNeutralItemStats" } as ProtoDescriptor<CMsgNeutralItemStats>,
     CMsgNeutralItemStats_NeutralItem: { name: "CMsgNeutralItemStats+NeutralItem" } as ProtoDescriptor<CMsgNeutralItemStats_NeutralItem>,
     CMsgOverworldEncounterChooseHeroData: { name: "CMsgOverworldEncounterChooseHeroData" } as ProtoDescriptor<CMsgOverworldEncounterChooseHeroData>,
@@ -24514,7 +25244,6 @@ export const Proto = {
     CMsgOverworldTokenCount: { name: "CMsgOverworldTokenCount" } as ProtoDescriptor<CMsgOverworldTokenCount>,
     CMsgOverworldTokenQuantity: { name: "CMsgOverworldTokenQuantity" } as ProtoDescriptor<CMsgOverworldTokenQuantity>,
     CMsgOverworldUserData: { name: "CMsgOverworldUserData" } as ProtoDescriptor<CMsgOverworldUserData>,
-    CMsgOverworldUserData_MinigameDataEntry: { name: "CMsgOverworldUserData+MinigameDataEntry" } as ProtoDescriptor<CMsgOverworldUserData_MinigameDataEntry>,
     CMsgPartyBuilderOptions: { name: "CMsgPartyBuilderOptions" } as ProtoDescriptor<CMsgPartyBuilderOptions>,
     CMsgPartyInviteResponse: { name: "CMsgPartyInviteResponse" } as ProtoDescriptor<CMsgPartyInviteResponse>,
     CMsgPartyLeaderWatchGamePrompt: { name: "CMsgPartyLeaderWatchGamePrompt" } as ProtoDescriptor<CMsgPartyLeaderWatchGamePrompt>,
@@ -24524,6 +25253,8 @@ export const Proto = {
     CMsgPartySearchPlayer: { name: "CMsgPartySearchPlayer" } as ProtoDescriptor<CMsgPartySearchPlayer>,
     CMsgPendingEventAward: { name: "CMsgPendingEventAward" } as ProtoDescriptor<CMsgPendingEventAward>,
     CMsgPeriodicResourceData: { name: "CMsgPeriodicResourceData" } as ProtoDescriptor<CMsgPeriodicResourceData>,
+    CMsgPeriodicResourceKey: { name: "CMsgPeriodicResourceKey" } as ProtoDescriptor<CMsgPeriodicResourceKey>,
+    CMsgPeriodicResourceValue: { name: "CMsgPeriodicResourceValue" } as ProtoDescriptor<CMsgPeriodicResourceValue>,
     CMsgPlayerCard: { name: "CMsgPlayerCard" } as ProtoDescriptor<CMsgPlayerCard>,
     CMsgPlayerCard_StatModifier: { name: "CMsgPlayerCard+StatModifier" } as ProtoDescriptor<CMsgPlayerCard_StatModifier>,
     CMsgPlayerCoachMatch: { name: "CMsgPlayerCoachMatch" } as ProtoDescriptor<CMsgPlayerCoachMatch>,
@@ -24662,12 +25393,6 @@ export const Proto = {
     CMsgServerToGCLockCharmTrading: { name: "CMsgServerToGCLockCharmTrading" } as ProtoDescriptor<CMsgServerToGCLockCharmTrading>,
     CMsgServerToGCMatchConnectionStats: { name: "CMsgServerToGCMatchConnectionStats" } as ProtoDescriptor<CMsgServerToGCMatchConnectionStats>,
     CMsgServerToGCMatchConnectionStats_Player: { name: "CMsgServerToGCMatchConnectionStats+Player" } as ProtoDescriptor<CMsgServerToGCMatchConnectionStats_Player>,
-    CMsgServerToGCMatchPlayerItemPurchaseHistory: { name: "CMsgServerToGCMatchPlayerItemPurchaseHistory" } as ProtoDescriptor<CMsgServerToGCMatchPlayerItemPurchaseHistory>,
-    CMsgServerToGCMatchPlayerItemPurchaseHistory_ItemPurchase: { name: "CMsgServerToGCMatchPlayerItemPurchaseHistory+ItemPurchase" } as ProtoDescriptor<CMsgServerToGCMatchPlayerItemPurchaseHistory_ItemPurchase>,
-    CMsgServerToGCMatchPlayerItemPurchaseHistory_Player: { name: "CMsgServerToGCMatchPlayerItemPurchaseHistory+Player" } as ProtoDescriptor<CMsgServerToGCMatchPlayerItemPurchaseHistory_Player>,
-    CMsgServerToGCMatchPlayerNeutralItemEquipHistory: { name: "CMsgServerToGCMatchPlayerNeutralItemEquipHistory" } as ProtoDescriptor<CMsgServerToGCMatchPlayerNeutralItemEquipHistory>,
-    CMsgServerToGCMatchPlayerNeutralItemEquipHistory_ItemEquip: { name: "CMsgServerToGCMatchPlayerNeutralItemEquipHistory+ItemEquip" } as ProtoDescriptor<CMsgServerToGCMatchPlayerNeutralItemEquipHistory_ItemEquip>,
-    CMsgServerToGCMatchPlayerNeutralItemEquipHistory_Player: { name: "CMsgServerToGCMatchPlayerNeutralItemEquipHistory+Player" } as ProtoDescriptor<CMsgServerToGCMatchPlayerNeutralItemEquipHistory_Player>,
     CMsgServerToGCMatchStateHistory: { name: "CMsgServerToGCMatchStateHistory" } as ProtoDescriptor<CMsgServerToGCMatchStateHistory>,
     CMsgServerToGCMatchStateHistory_MatchState: { name: "CMsgServerToGCMatchStateHistory+MatchState" } as ProtoDescriptor<CMsgServerToGCMatchStateHistory_MatchState>,
     CMsgServerToGCMatchStateHistory_PlayerState: { name: "CMsgServerToGCMatchStateHistory+PlayerState" } as ProtoDescriptor<CMsgServerToGCMatchStateHistory_PlayerState>,
@@ -24786,6 +25511,54 @@ export const Proto = {
     CMsgSpendWager_Player: { name: "CMsgSpendWager+Player" } as ProtoDescriptor<CMsgSpendWager_Player>,
     CMsgStartFindingMatch: { name: "CMsgStartFindingMatch" } as ProtoDescriptor<CMsgStartFindingMatch>,
     CMsgStartFindingMatchResult: { name: "CMsgStartFindingMatchResult" } as ProtoDescriptor<CMsgStartFindingMatchResult>,
+    CMsgSteamDatagramCertificate: { name: "CMsgSteamDatagramCertificate" } as ProtoDescriptor<CMsgSteamDatagramCertificate>,
+    CMsgSteamDatagramCertificateRequest: { name: "CMsgSteamDatagramCertificateRequest" } as ProtoDescriptor<CMsgSteamDatagramCertificateRequest>,
+    CMsgSteamDatagramCertificateSigned: { name: "CMsgSteamDatagramCertificateSigned" } as ProtoDescriptor<CMsgSteamDatagramCertificateSigned>,
+    CMsgSteamDatagramClientPingSampleReply: { name: "CMsgSteamDatagramClientPingSampleReply" } as ProtoDescriptor<CMsgSteamDatagramClientPingSampleReply>,
+    CMsgSteamDatagramClientPingSampleReply_LegacyDataCenter: { name: "CMsgSteamDatagramClientPingSampleReply+LegacyDataCenter" } as ProtoDescriptor<CMsgSteamDatagramClientPingSampleReply_LegacyDataCenter>,
+    CMsgSteamDatagramClientPingSampleReply_Pop: { name: "CMsgSteamDatagramClientPingSampleReply+Pop" } as ProtoDescriptor<CMsgSteamDatagramClientPingSampleReply_Pop>,
+    CMsgSteamDatagramClientPingSampleReply_Pop_AltAddress: { name: "CMsgSteamDatagramClientPingSampleReply+Pop+AltAddress" } as ProtoDescriptor<CMsgSteamDatagramClientPingSampleReply_Pop_AltAddress>,
+    CMsgSteamDatagramClientPingSampleRequest: { name: "CMsgSteamDatagramClientPingSampleRequest" } as ProtoDescriptor<CMsgSteamDatagramClientPingSampleRequest>,
+    CMsgSteamDatagramClientSwitchedPrimary: { name: "CMsgSteamDatagramClientSwitchedPrimary" } as ProtoDescriptor<CMsgSteamDatagramClientSwitchedPrimary>,
+    CMsgSteamDatagramClientSwitchedPrimary_RouterQuality: { name: "CMsgSteamDatagramClientSwitchedPrimary+RouterQuality" } as ProtoDescriptor<CMsgSteamDatagramClientSwitchedPrimary_RouterQuality>,
+    CMsgSteamDatagramConnectOK: { name: "CMsgSteamDatagramConnectOK" } as ProtoDescriptor<CMsgSteamDatagramConnectOK>,
+    CMsgSteamDatagramConnectRequest: { name: "CMsgSteamDatagramConnectRequest" } as ProtoDescriptor<CMsgSteamDatagramConnectRequest>,
+    CMsgSteamDatagramConnectionClosed: { name: "CMsgSteamDatagramConnectionClosed" } as ProtoDescriptor<CMsgSteamDatagramConnectionClosed>,
+    CMsgSteamDatagramConnectionQuality: { name: "CMsgSteamDatagramConnectionQuality" } as ProtoDescriptor<CMsgSteamDatagramConnectionQuality>,
+    CMsgSteamDatagramConnectionStatsClientToRouter: { name: "CMsgSteamDatagramConnectionStatsClientToRouter" } as ProtoDescriptor<CMsgSteamDatagramConnectionStatsClientToRouter>,
+    CMsgSteamDatagramConnectionStatsP2PClientToRouter: { name: "CMsgSteamDatagramConnectionStatsP2PClientToRouter" } as ProtoDescriptor<CMsgSteamDatagramConnectionStatsP2PClientToRouter>,
+    CMsgSteamDatagramConnectionStatsP2PRouterToClient: { name: "CMsgSteamDatagramConnectionStatsP2PRouterToClient" } as ProtoDescriptor<CMsgSteamDatagramConnectionStatsP2PRouterToClient>,
+    CMsgSteamDatagramConnectionStatsRouterToClient: { name: "CMsgSteamDatagramConnectionStatsRouterToClient" } as ProtoDescriptor<CMsgSteamDatagramConnectionStatsRouterToClient>,
+    CMsgSteamDatagramConnectionStatsRouterToServer: { name: "CMsgSteamDatagramConnectionStatsRouterToServer" } as ProtoDescriptor<CMsgSteamDatagramConnectionStatsRouterToServer>,
+    CMsgSteamDatagramConnectionStatsServerToRouter: { name: "CMsgSteamDatagramConnectionStatsServerToRouter" } as ProtoDescriptor<CMsgSteamDatagramConnectionStatsServerToRouter>,
+    CMsgSteamDatagramDiagnostic: { name: "CMsgSteamDatagramDiagnostic" } as ProtoDescriptor<CMsgSteamDatagramDiagnostic>,
+    CMsgSteamDatagramGameserverPingReplyData: { name: "CMsgSteamDatagramGameserverPingReplyData" } as ProtoDescriptor<CMsgSteamDatagramGameserverPingReplyData>,
+    CMsgSteamDatagramGameserverPingRequestBody: { name: "CMsgSteamDatagramGameserverPingRequestBody" } as ProtoDescriptor<CMsgSteamDatagramGameserverPingRequestBody>,
+    CMsgSteamDatagramGameserverPingRequestEnvelope: { name: "CMsgSteamDatagramGameserverPingRequestEnvelope" } as ProtoDescriptor<CMsgSteamDatagramGameserverPingRequestEnvelope>,
+    CMsgSteamDatagramGameserverSessionEstablished: { name: "CMsgSteamDatagramGameserverSessionEstablished" } as ProtoDescriptor<CMsgSteamDatagramGameserverSessionEstablished>,
+    CMsgSteamDatagramGameserverSessionRequest: { name: "CMsgSteamDatagramGameserverSessionRequest" } as ProtoDescriptor<CMsgSteamDatagramGameserverSessionRequest>,
+    CMsgSteamDatagramLinkInstantaneousStats: { name: "CMsgSteamDatagramLinkInstantaneousStats" } as ProtoDescriptor<CMsgSteamDatagramLinkInstantaneousStats>,
+    CMsgSteamDatagramLinkLifetimeStats: { name: "CMsgSteamDatagramLinkLifetimeStats" } as ProtoDescriptor<CMsgSteamDatagramLinkLifetimeStats>,
+    CMsgSteamDatagramNoConnection: { name: "CMsgSteamDatagramNoConnection" } as ProtoDescriptor<CMsgSteamDatagramNoConnection>,
+    CMsgSteamDatagramNoSessionRelayToClient: { name: "CMsgSteamDatagramNoSessionRelayToClient" } as ProtoDescriptor<CMsgSteamDatagramNoSessionRelayToClient>,
+    CMsgSteamDatagramNoSessionRelayToPeer: { name: "CMsgSteamDatagramNoSessionRelayToPeer" } as ProtoDescriptor<CMsgSteamDatagramNoSessionRelayToPeer>,
+    CMsgSteamDatagramP2PBadRouteRouterToClient: { name: "CMsgSteamDatagramP2PBadRouteRouterToClient" } as ProtoDescriptor<CMsgSteamDatagramP2PBadRouteRouterToClient>,
+    CMsgSteamDatagramP2PRoutes: { name: "CMsgSteamDatagramP2PRoutes" } as ProtoDescriptor<CMsgSteamDatagramP2PRoutes>,
+    CMsgSteamDatagramP2PRoutes_RelayCluster: { name: "CMsgSteamDatagramP2PRoutes+RelayCluster" } as ProtoDescriptor<CMsgSteamDatagramP2PRoutes_RelayCluster>,
+    CMsgSteamDatagramP2PRoutes_Route: { name: "CMsgSteamDatagramP2PRoutes+Route" } as ProtoDescriptor<CMsgSteamDatagramP2PRoutes_Route>,
+    CMsgSteamDatagramP2PRoutingSummary: { name: "CMsgSteamDatagramP2PRoutingSummary" } as ProtoDescriptor<CMsgSteamDatagramP2PRoutingSummary>,
+    CMsgSteamDatagramP2PSessionEstablished: { name: "CMsgSteamDatagramP2PSessionEstablished" } as ProtoDescriptor<CMsgSteamDatagramP2PSessionEstablished>,
+    CMsgSteamDatagramP2PSessionRequest: { name: "CMsgSteamDatagramP2PSessionRequest" } as ProtoDescriptor<CMsgSteamDatagramP2PSessionRequest>,
+    CMsgSteamDatagramP2PSessionRequestBody: { name: "CMsgSteamDatagramP2PSessionRequestBody" } as ProtoDescriptor<CMsgSteamDatagramP2PSessionRequestBody>,
+    CMsgSteamDatagramP2PSessionRequestBody_EncryptedData: { name: "CMsgSteamDatagramP2PSessionRequestBody+EncryptedData" } as ProtoDescriptor<CMsgSteamDatagramP2PSessionRequestBody_EncryptedData>,
+    CMsgSteamDatagramRouterPingReply: { name: "CMsgSteamDatagramRouterPingReply" } as ProtoDescriptor<CMsgSteamDatagramRouterPingReply>,
+    CMsgSteamDatagramRouterPingReply_AltAddress: { name: "CMsgSteamDatagramRouterPingReply+AltAddress" } as ProtoDescriptor<CMsgSteamDatagramRouterPingReply_AltAddress>,
+    CMsgSteamDatagramRouterPingReply_RouteException: { name: "CMsgSteamDatagramRouterPingReply+RouteException" } as ProtoDescriptor<CMsgSteamDatagramRouterPingReply_RouteException>,
+    CMsgSteamDatagramSessionCryptInfo: { name: "CMsgSteamDatagramSessionCryptInfo" } as ProtoDescriptor<CMsgSteamDatagramSessionCryptInfo>,
+    CMsgSteamDatagramSessionCryptInfoSigned: { name: "CMsgSteamDatagramSessionCryptInfoSigned" } as ProtoDescriptor<CMsgSteamDatagramSessionCryptInfoSigned>,
+    CMsgSteamDatagramSetSecondaryAddressRequest: { name: "CMsgSteamDatagramSetSecondaryAddressRequest" } as ProtoDescriptor<CMsgSteamDatagramSetSecondaryAddressRequest>,
+    CMsgSteamDatagramSetSecondaryAddressResult: { name: "CMsgSteamDatagramSetSecondaryAddressResult" } as ProtoDescriptor<CMsgSteamDatagramSetSecondaryAddressResult>,
+    CMsgSteamDatagramSignedMessageGeneric: { name: "CMsgSteamDatagramSignedMessageGeneric" } as ProtoDescriptor<CMsgSteamDatagramSignedMessageGeneric>,
     CMsgSteamLearnAbilitySkill: { name: "CMsgSteamLearnAbilitySkill" } as ProtoDescriptor<CMsgSteamLearnAbilitySkill>,
     CMsgSteamLearnAccessTokens: { name: "CMsgSteamLearnAccessTokens" } as ProtoDescriptor<CMsgSteamLearnAccessTokens>,
     CMsgSteamLearnAccessTokens_CacheDataAccessToken: { name: "CMsgSteamLearnAccessTokens+CacheDataAccessToken" } as ProtoDescriptor<CMsgSteamLearnAccessTokens_CacheDataAccessToken>,
@@ -24816,19 +25589,14 @@ export const Proto = {
     CMsgSteamLearnInferenceMetadataRequest: { name: "CMsgSteamLearnInferenceMetadataRequest" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataRequest>,
     CMsgSteamLearnInferenceMetadataResponse: { name: "CMsgSteamLearnInferenceMetadataResponse" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse>,
     CMsgSteamLearnInferenceMetadataResponse_AppInfo: { name: "CMsgSteamLearnInferenceMetadataResponse+AppInfo" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_AppInfo>,
-    CMsgSteamLearnInferenceMetadataResponse_AppInfoEntry: { name: "CMsgSteamLearnInferenceMetadataResponse+AppInfoEntry" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_AppInfoEntry>,
     CMsgSteamLearnInferenceMetadataResponse_CompactTable: { name: "CMsgSteamLearnInferenceMetadataResponse+CompactTable" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_CompactTable>,
     CMsgSteamLearnInferenceMetadataResponse_CompactTable_Entry: { name: "CMsgSteamLearnInferenceMetadataResponse+CompactTable+Entry" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_CompactTable_Entry>,
-    CMsgSteamLearnInferenceMetadataResponse_CompactTable_MapMappingsEntry: { name: "CMsgSteamLearnInferenceMetadataResponse+CompactTable+MapMappingsEntry" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_CompactTable_MapMappingsEntry>,
-    CMsgSteamLearnInferenceMetadataResponse_CompactTable_MapValuesEntry: { name: "CMsgSteamLearnInferenceMetadataResponse+CompactTable+MapValuesEntry" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_CompactTable_MapValuesEntry>,
     CMsgSteamLearnInferenceMetadataResponse_KMeans: { name: "CMsgSteamLearnInferenceMetadataResponse+KMeans" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_KMeans>,
     CMsgSteamLearnInferenceMetadataResponse_KMeans_Cluster: { name: "CMsgSteamLearnInferenceMetadataResponse+KMeans+Cluster" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_KMeans_Cluster>,
     CMsgSteamLearnInferenceMetadataResponse_Range: { name: "CMsgSteamLearnInferenceMetadataResponse+Range" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_Range>,
     CMsgSteamLearnInferenceMetadataResponse_RowRange: { name: "CMsgSteamLearnInferenceMetadataResponse+RowRange" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_RowRange>,
     CMsgSteamLearnInferenceMetadataResponse_SequenceTable: { name: "CMsgSteamLearnInferenceMetadataResponse+SequenceTable" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_SequenceTable>,
     CMsgSteamLearnInferenceMetadataResponse_SequenceTable_Entry: { name: "CMsgSteamLearnInferenceMetadataResponse+SequenceTable+Entry" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_SequenceTable_Entry>,
-    CMsgSteamLearnInferenceMetadataResponse_SequenceTable_MapMappingsEntry: { name: "CMsgSteamLearnInferenceMetadataResponse+SequenceTable+MapMappingsEntry" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_SequenceTable_MapMappingsEntry>,
-    CMsgSteamLearnInferenceMetadataResponse_SequenceTable_MapValuesEntry: { name: "CMsgSteamLearnInferenceMetadataResponse+SequenceTable+MapValuesEntry" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_SequenceTable_MapValuesEntry>,
     CMsgSteamLearnInferenceMetadataResponse_SnapshotHistogram: { name: "CMsgSteamLearnInferenceMetadataResponse+SnapshotHistogram" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_SnapshotHistogram>,
     CMsgSteamLearnInferenceMetadataResponse_StdDev: { name: "CMsgSteamLearnInferenceMetadataResponse+StdDev" } as ProtoDescriptor<CMsgSteamLearnInferenceMetadataResponse_StdDev>,
     CMsgSteamLearnInferenceRequest: { name: "CMsgSteamLearnInferenceRequest" } as ProtoDescriptor<CMsgSteamLearnInferenceRequest>,
@@ -24860,6 +25628,16 @@ export const Proto = {
     CMsgSteamLearnSnapshotProjectResponse: { name: "CMsgSteamLearnSnapshotProjectResponse" } as ProtoDescriptor<CMsgSteamLearnSnapshotProjectResponse>,
     CMsgSteamLearnWardPlacement: { name: "CMsgSteamLearnWardPlacement" } as ProtoDescriptor<CMsgSteamLearnWardPlacement>,
     CMsgSteamLearnWardPlacement_Location: { name: "CMsgSteamLearnWardPlacement+Location" } as ProtoDescriptor<CMsgSteamLearnWardPlacement_Location>,
+    CMsgSteamNetworkingICESessionSummary: { name: "CMsgSteamNetworkingICESessionSummary" } as ProtoDescriptor<CMsgSteamNetworkingICESessionSummary>,
+    CMsgSteamNetworkingIPAddress: { name: "CMsgSteamNetworkingIPAddress" } as ProtoDescriptor<CMsgSteamNetworkingIPAddress>,
+    CMsgSteamNetworkingIdentityLegacyBinary: { name: "CMsgSteamNetworkingIdentityLegacyBinary" } as ProtoDescriptor<CMsgSteamNetworkingIdentityLegacyBinary>,
+    CMsgSteamNetworkingP2PRendezvous: { name: "CMsgSteamNetworkingP2PRendezvous" } as ProtoDescriptor<CMsgSteamNetworkingP2PRendezvous>,
+    CMsgSteamNetworkingP2PRendezvous_ApplicationMessage: { name: "CMsgSteamNetworkingP2PRendezvous+ApplicationMessage" } as ProtoDescriptor<CMsgSteamNetworkingP2PRendezvous_ApplicationMessage>,
+    CMsgSteamNetworkingP2PRendezvous_ConnectOK: { name: "CMsgSteamNetworkingP2PRendezvous+ConnectOK" } as ProtoDescriptor<CMsgSteamNetworkingP2PRendezvous_ConnectOK>,
+    CMsgSteamNetworkingP2PRendezvous_ConnectRequest: { name: "CMsgSteamNetworkingP2PRendezvous+ConnectRequest" } as ProtoDescriptor<CMsgSteamNetworkingP2PRendezvous_ConnectRequest>,
+    CMsgSteamNetworkingP2PRendezvous_ConnectionClosed: { name: "CMsgSteamNetworkingP2PRendezvous+ConnectionClosed" } as ProtoDescriptor<CMsgSteamNetworkingP2PRendezvous_ConnectionClosed>,
+    CMsgSteamNetworkingP2PRendezvous_ReliableMessage: { name: "CMsgSteamNetworkingP2PRendezvous+ReliableMessage" } as ProtoDescriptor<CMsgSteamNetworkingP2PRendezvous_ReliableMessage>,
+    CMsgSteamNetworkingP2PSDRRoutingSummary: { name: "CMsgSteamNetworkingP2PSDRRoutingSummary" } as ProtoDescriptor<CMsgSteamNetworkingP2PSDRRoutingSummary>,
     CMsgStickerHero: { name: "CMsgStickerHero" } as ProtoDescriptor<CMsgStickerHero>,
     CMsgStickerHeroes: { name: "CMsgStickerHeroes" } as ProtoDescriptor<CMsgStickerHeroes>,
     CMsgStickerbook: { name: "CMsgStickerbook" } as ProtoDescriptor<CMsgStickerbook>,
@@ -24869,7 +25647,7 @@ export const Proto = {
     CMsgStopFindingMatch: { name: "CMsgStopFindingMatch" } as ProtoDescriptor<CMsgStopFindingMatch>,
     CMsgSuccessfulHero: { name: "CMsgSuccessfulHero" } as ProtoDescriptor<CMsgSuccessfulHero>,
     CMsgSurvivorsUserData: { name: "CMsgSurvivorsUserData" } as ProtoDescriptor<CMsgSurvivorsUserData>,
-    CMsgSurvivorsUserData_AttributeLevelsEntry: { name: "CMsgSurvivorsUserData+AttributeLevelsEntry" } as ProtoDescriptor<CMsgSurvivorsUserData_AttributeLevelsEntry>,
+    CMsgTOSTreatment: { name: "CMsgTOSTreatment" } as ProtoDescriptor<CMsgTOSTreatment>,
     CMsgTalentContentAssetStatus: { name: "CMsgTalentContentAssetStatus" } as ProtoDescriptor<CMsgTalentContentAssetStatus>,
     CMsgTalentContentStatus: { name: "CMsgTalentContentStatus" } as ProtoDescriptor<CMsgTalentContentStatus>,
     CMsgTalentContentStatus_SubmitRevision: { name: "CMsgTalentContentStatus+SubmitRevision" } as ProtoDescriptor<CMsgTalentContentStatus_SubmitRevision>,
@@ -24946,6 +25724,7 @@ export const Proto = {
     CSODOTAPartyInvite: { name: "CSODOTAPartyInvite" } as ProtoDescriptor<CSODOTAPartyInvite>,
     CSODOTAPartyInvite_PartyMember: { name: "CSODOTAPartyInvite+PartyMember" } as ProtoDescriptor<CSODOTAPartyInvite_PartyMember>,
     CSODOTAPartyMember: { name: "CSODOTAPartyMember" } as ProtoDescriptor<CSODOTAPartyMember>,
+    CSODOTAPartyMember_EventGameLevel: { name: "CSODOTAPartyMember+EventGameLevel" } as ProtoDescriptor<CSODOTAPartyMember_EventGameLevel>,
     CSODOTAPlayerChallenge: { name: "CSODOTAPlayerChallenge" } as ProtoDescriptor<CSODOTAPlayerChallenge>,
     CSODOTAServerLobby: { name: "CSODOTAServerLobby" } as ProtoDescriptor<CSODOTAServerLobby>,
     CSODOTAServerLobbyMember: { name: "CSODOTAServerLobbyMember" } as ProtoDescriptor<CSODOTAServerLobbyMember>,
@@ -24985,6 +25764,7 @@ export const Proto = {
     CWorkshopSetItemPaymentRulesRequest_WorkshopDirectPaymentRule: { name: "CWorkshopSetItemPaymentRulesRequest+WorkshopDirectPaymentRule" } as ProtoDescriptor<CWorkshopSetItemPaymentRulesRequest_WorkshopDirectPaymentRule>,
     CWorkshopSetItemPaymentRulesRequest_WorkshopItemPaymentRule: { name: "CWorkshopSetItemPaymentRulesRequest+WorkshopItemPaymentRule" } as ProtoDescriptor<CWorkshopSetItemPaymentRulesRequest_WorkshopItemPaymentRule>,
     CWorkshopSetItemPaymentRulesResponse: { name: "CWorkshopSetItemPaymentRulesResponse" } as ProtoDescriptor<CWorkshopSetItemPaymentRulesResponse>,
+    QuantizedFloatEncoderAliast: { name: "QuantizedFloatEncoderAliast" } as ProtoDescriptor<QuantizedFloatEncoderAliast>,
     SteamDatagramCertificateMessage: { name: "SKYNET_server.Certificate.SteamDatagramCertificateMessage" } as ProtoDescriptor<SteamDatagramCertificateMessage>,
     SteamNetworkingIdentityLegacyBinaryMessage: { name: "SKYNET_server.Certificate.SteamNetworkingIdentityLegacyBinaryMessage" } as ProtoDescriptor<SteamNetworkingIdentityLegacyBinaryMessage>,
 } as const;

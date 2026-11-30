@@ -177,6 +177,8 @@ public enum ENetworkDisconnectionReason
     NetworkDisconnectUnusual = 84,
     [global::ProtoBuf.ProtoEnum(Name = @"NETWORK_DISCONNECT_INTERNAL_ERROR")]
     NetworkDisconnectInternalError = 85,
+    [global::ProtoBuf.ProtoEnum(Name = @"NETWORK_DISCONNECT_STEAM_GROUPMEMBERSHIP")]
+    NetworkDisconnectSteamGroupmembership = 86,
     [global::ProtoBuf.ProtoEnum(Name = @"NETWORK_DISCONNECT_REJECT_BADCHALLENGE")]
     NetworkDisconnectRejectBadchallenge = 128,
     [global::ProtoBuf.ProtoEnum(Name = @"NETWORK_DISCONNECT_REJECT_NOLOBBY")]
@@ -253,26 +255,5 @@ public enum ENetworkDisconnectionReason
     NetworkDisconnectKickedInsecureclient = 164,
 }
 
-public static partial class Extensions
-{
-    public static string GetNetworkConnectionToken(this global::Google.Protobuf.Reflection.EnumValueOptions obj)
-        => obj == null ? default : global::ProtoBuf.Extensible.GetValue<string>(obj, 50500);
-
-    public static void SetNetworkConnectionToken(this global::Google.Protobuf.Reflection.EnumValueOptions obj, string value)
-        => global::ProtoBuf.Extensible.AppendValue<string>(obj, 50500, value);
-
-    public static string GetNetworkConnectionDetailToken(this global::Google.Protobuf.Reflection.EnumValueOptions obj)
-        => obj == null ? default : global::ProtoBuf.Extensible.GetValue<string>(obj, 50501);
-
-    public static void SetNetworkConnectionDetailToken(this global::Google.Protobuf.Reflection.EnumValueOptions obj, string value)
-        => global::ProtoBuf.Extensible.AppendValue<string>(obj, 50501, value);
-
-    public static bool GetAllowedFromClient(this global::Google.Protobuf.Reflection.EnumValueOptions obj)
-        => obj == null ? default : global::ProtoBuf.Extensible.GetValue<bool>(obj, 50502);
-
-    public static void SetAllowedFromClient(this global::Google.Protobuf.Reflection.EnumValueOptions obj, bool value)
-        => global::ProtoBuf.Extensible.AppendValue<bool>(obj, 50502, value);
-
-}
 #pragma warning restore CS0612, CS0618, CS1591, CS3021, CS8981, IDE0079, IDE1006, RCS1036, RCS1057, RCS1085, RCS1192
 #endregion

@@ -30,14 +30,14 @@ public partial class CSODOTAPartyMember : global::ProtoBuf.IExtensible
     public uint[] RegionPingTimes { get; set; }
 
     [global::ProtoBuf.ProtoMember(6, Name = @"region_ping_failed_bitmask")]
-    public uint RegionPingFailedBitmask
+    public ulong RegionPingFailedBitmask
     {
         get => __pbn__RegionPingFailedBitmask.GetValueOrDefault();
         set => __pbn__RegionPingFailedBitmask = value;
     }
     public bool ShouldSerializeRegionPingFailedBitmask() => __pbn__RegionPingFailedBitmask != null;
     public void ResetRegionPingFailedBitmask() => __pbn__RegionPingFailedBitmask = null;
-    private uint? __pbn__RegionPingFailedBitmask;
+    private ulong? __pbn__RegionPingFailedBitmask;
 
     [global::ProtoBuf.ProtoMember(10, Name = @"is_plus_subscriber")]
     public bool IsPlusSubscriber
@@ -141,6 +141,39 @@ public partial class CSODOTAPartyMember : global::ProtoBuf.IExtensible
 
     [global::ProtoBuf.ProtoMember(17, Name = @"banned_hero_ids")]
     public int[] BannedHeroIds { get; set; }
+
+    [global::ProtoBuf.ProtoMember(18, Name = @"event_game_levels")]
+    public global::System.Collections.Generic.List<EventGameLevel> EventGameLevels { get; } = new global::System.Collections.Generic.List<EventGameLevel>();
+
+    [global::ProtoBuf.ProtoContract()]
+    public partial class EventGameLevel : global::ProtoBuf.IExtensible
+    {
+        private global::ProtoBuf.IExtension __pbn__extensionData;
+        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+        [global::ProtoBuf.ProtoMember(1, Name = @"event_id")]
+        [global::System.ComponentModel.DefaultValue(EEvent.EventIdNone)]
+        public EEvent EventId
+        {
+            get => __pbn__EventId ?? EEvent.EventIdNone;
+            set => __pbn__EventId = value;
+        }
+        public bool ShouldSerializeEventId() => __pbn__EventId != null;
+        public void ResetEventId() => __pbn__EventId = null;
+        private EEvent? __pbn__EventId;
+
+        [global::ProtoBuf.ProtoMember(2, Name = @"level")]
+        public uint Level
+        {
+            get => __pbn__Level.GetValueOrDefault();
+            set => __pbn__Level = value;
+        }
+        public bool ShouldSerializeLevel() => __pbn__Level != null;
+        public void ResetLevel() => __pbn__Level = null;
+        private uint? __pbn__Level;
+
+    }
 
 }
 
@@ -680,6 +713,16 @@ public partial class CSODOTAParty : global::ProtoBuf.IExtensible
     public bool ShouldSerializeContainsRequiredPlaytester() => __pbn__ContainsRequiredPlaytester != null;
     public void ResetContainsRequiredPlaytester() => __pbn__ContainsRequiredPlaytester = null;
     private bool? __pbn__ContainsRequiredPlaytester;
+
+    [global::ProtoBuf.ProtoMember(79, Name = @"custom_game_difficulty_level")]
+    public uint CustomGameDifficultyLevel
+    {
+        get => __pbn__CustomGameDifficultyLevel.GetValueOrDefault();
+        set => __pbn__CustomGameDifficultyLevel = value;
+    }
+    public bool ShouldSerializeCustomGameDifficultyLevel() => __pbn__CustomGameDifficultyLevel != null;
+    public void ResetCustomGameDifficultyLevel() => __pbn__CustomGameDifficultyLevel = null;
+    private uint? __pbn__CustomGameDifficultyLevel;
 
     [global::ProtoBuf.ProtoContract()]
     public enum State

@@ -14,7 +14,8 @@ public partial class CMsgSurvivorsUserData : global::ProtoBuf.IExtensible
         => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
 
     [global::ProtoBuf.ProtoMember(1, Name = @"attribute_levels")]
-    public global::System.Collections.Generic.List<AttributeLevelsEntry> AttributeLevels { get; } = new global::System.Collections.Generic.List<AttributeLevelsEntry>();
+    [global::ProtoBuf.ProtoMap]
+    public global::System.Collections.Generic.Dictionary<int, uint> AttributeLevels { get; } = new global::System.Collections.Generic.Dictionary<int, uint>();
 
     [global::ProtoBuf.ProtoMember(2, Name = @"unlocked_difficulty")]
     public uint UnlockedDifficulty
@@ -25,35 +26,6 @@ public partial class CMsgSurvivorsUserData : global::ProtoBuf.IExtensible
     public bool ShouldSerializeUnlockedDifficulty() => __pbn__UnlockedDifficulty != null;
     public void ResetUnlockedDifficulty() => __pbn__UnlockedDifficulty = null;
     private uint? __pbn__UnlockedDifficulty;
-
-    [global::ProtoBuf.ProtoContract()]
-    public partial class AttributeLevelsEntry : global::ProtoBuf.IExtensible
-    {
-        private global::ProtoBuf.IExtension __pbn__extensionData;
-        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-        [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-        public int Key
-        {
-            get => __pbn__Key.GetValueOrDefault();
-            set => __pbn__Key = value;
-        }
-        public bool ShouldSerializeKey() => __pbn__Key != null;
-        public void ResetKey() => __pbn__Key = null;
-        private int? __pbn__Key;
-
-        [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-        public uint Value
-        {
-            get => __pbn__Value.GetValueOrDefault();
-            set => __pbn__Value = value;
-        }
-        public bool ShouldSerializeValue() => __pbn__Value != null;
-        public void ResetValue() => __pbn__Value = null;
-        private uint? __pbn__Value;
-
-    }
 
 }
 

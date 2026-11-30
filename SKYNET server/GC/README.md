@@ -178,6 +178,7 @@ runtime.
   protobuf contract sources.
 - `SKYNET server/GC/<appId>/tools/verify-gc-ts-boundaries.ps1`: app-specific
   boundary checks for TypeScript modules.
+- `DeveloperTools/DotaSchemaGen`: regenerates `Services/GameCoordinator/Generated` (the C# protobuf contracts) from the descriptors embedded in the installed game; run `generate-contracts.ps1` afterwards. See its README.
 - `DeveloperTools/SkynetGc`: records the real GC flow from Dota on real Steam (`capture`), turns it into timelines, job correlations and entity chains (`analyze`), decodes single bodies (`decode`) and drives the game window (`ui`). See its README.
 
 Keep raw captures and local binary tools outside the repository unless they are

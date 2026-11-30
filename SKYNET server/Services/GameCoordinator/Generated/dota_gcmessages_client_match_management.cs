@@ -213,6 +213,16 @@ public partial class CMsgStartFindingMatch : global::ProtoBuf.IExtensible
     public void ResetBotScriptIndexMask() => __pbn__BotScriptIndexMask = null;
     private uint? __pbn__BotScriptIndexMask;
 
+    [global::ProtoBuf.ProtoMember(24, Name = @"custom_game_difficulty_level")]
+    public uint CustomGameDifficultyLevel
+    {
+        get => __pbn__CustomGameDifficultyLevel.GetValueOrDefault();
+        set => __pbn__CustomGameDifficultyLevel = value;
+    }
+    public bool ShouldSerializeCustomGameDifficultyLevel() => __pbn__CustomGameDifficultyLevel != null;
+    public void ResetCustomGameDifficultyLevel() => __pbn__CustomGameDifficultyLevel = null;
+    private uint? __pbn__CustomGameDifficultyLevel;
+
 }
 
 [global::ProtoBuf.ProtoContract()]
@@ -1158,6 +1168,16 @@ public partial class CMsgPracticeLobbyLaunch : global::ProtoBuf.IExtensible
     public bool ShouldSerializeClientVersion() => __pbn__ClientVersion != null;
     public void ResetClientVersion() => __pbn__ClientVersion = null;
     private uint? __pbn__ClientVersion;
+
+    [global::ProtoBuf.ProtoMember(6, Name = @"nonce", DataFormat = global::ProtoBuf.DataFormat.FixedSize)]
+    public ulong Nonce
+    {
+        get => __pbn__Nonce.GetValueOrDefault();
+        set => __pbn__Nonce = value;
+    }
+    public bool ShouldSerializeNonce() => __pbn__Nonce != null;
+    public void ResetNonce() => __pbn__Nonce = null;
+    private ulong? __pbn__Nonce;
 
 }
 

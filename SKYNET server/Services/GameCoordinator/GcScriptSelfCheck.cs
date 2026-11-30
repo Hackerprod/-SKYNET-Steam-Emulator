@@ -96,6 +96,7 @@ public static class GcScriptSelfCheck
         SeedSocialMatchData(DotaGcRuntimeServices.StatsStore, context);
 
         var ok = true;
+        ok &= ExpectLobbyDotaTvDelayValues(write);
         ok &= ExpectSequence(plugin, context, 4006, new uint[] { 4009, 4004, 4009 }, write);
         ok &= ExpectWelcomeInventoryFlow(plugin, context, write);
         ok &= ExpectResponse(plugin, context, 2536, 2537, 1, write);
@@ -228,6 +229,18 @@ public static class GcScriptSelfCheck
         var matching = response.Messages.Count(message => message.MessageType == expectedResponseType && message.Protobuf);
         var ok = response.Handled && response.Messages.Count == expectedCount && matching == expectedCount;
         write($"{requestType} -> handled={response.Handled}, messages={response.Messages.Count}, expected={expectedResponseType}, ok={ok}");
+        return ok;
+    }
+
+    // The numeric values are the game's wire values; the lobby script's default (LobbyDotaTV120) relies on them.
+    private static bool ExpectLobbyDotaTvDelayValues(Action<string> write)
+    {
+        var ok = (int)LobbyDotaTVDelay.LobbyDotaTV10 == 0
+            && (int)LobbyDotaTVDelay.LobbyDotaTV60 == 1
+            && (int)LobbyDotaTVDelay.LobbyDotaTV120 == 2
+            && (int)LobbyDotaTVDelay.LobbyDotaTV300 == 3
+            && (int)LobbyDotaTVDelay.LobbyDotaTV900 == 4;
+        write($"LobbyDotaTVDelay 10/60/120/300/900 -> {(int)LobbyDotaTVDelay.LobbyDotaTV10}/{(int)LobbyDotaTVDelay.LobbyDotaTV60}/{(int)LobbyDotaTVDelay.LobbyDotaTV120}/{(int)LobbyDotaTVDelay.LobbyDotaTV300}/{(int)LobbyDotaTVDelay.LobbyDotaTV900}, ok={ok}");
         return ok;
     }
 

@@ -459,7 +459,8 @@ public partial class CMsgOverworldUserData : global::ProtoBuf.IExtensible
     private uint? __pbn__CurrentNodeId;
 
     [global::ProtoBuf.ProtoMember(5, Name = @"minigame_data")]
-    public global::System.Collections.Generic.List<MinigameDataEntry> MinigameDatas { get; } = new global::System.Collections.Generic.List<MinigameDataEntry>();
+    [global::ProtoBuf.ProtoMap]
+    public global::System.Collections.Generic.Dictionary<uint, CMsgOverworldMinigameUserData> MinigameDatas { get; } = new global::System.Collections.Generic.Dictionary<uint, CMsgOverworldMinigameUserData>();
 
     [global::ProtoBuf.ProtoMember(6, Name = @"current_fortune")]
     public CMsgOverworldFortune CurrentFortune { get; set; }
@@ -483,28 +484,6 @@ public partial class CMsgOverworldUserData : global::ProtoBuf.IExtensible
     public bool ShouldSerializeOverworldVersion() => __pbn__OverworldVersion != null;
     public void ResetOverworldVersion() => __pbn__OverworldVersion = null;
     private uint? __pbn__OverworldVersion;
-
-    [global::ProtoBuf.ProtoContract()]
-    public partial class MinigameDataEntry : global::ProtoBuf.IExtensible
-    {
-        private global::ProtoBuf.IExtension __pbn__extensionData;
-        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-        [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-        public uint Key
-        {
-            get => __pbn__Key.GetValueOrDefault();
-            set => __pbn__Key = value;
-        }
-        public bool ShouldSerializeKey() => __pbn__Key != null;
-        public void ResetKey() => __pbn__Key = null;
-        private uint? __pbn__Key;
-
-        [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-        public CMsgOverworldMinigameUserData Value { get; set; }
-
-    }
 
 }
 
@@ -1887,6 +1866,8 @@ public partial class CMsgClientToGCOverworldClaimFortuneRewardResponse : global:
         keNotAllowed = 5,
         [global::ProtoBuf.ProtoEnum(Name = @"k_eInvalidOverworld")]
         keInvalidOverworld = 6,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNoFortuneRewardAvailable")]
+        keNoFortuneRewardAvailable = 7,
     }
 
 }

@@ -1470,29 +1470,8 @@ public partial class CMsgDotaFantasyCraftingTabletData : global::ProtoBuf.IExten
         => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
 
     [global::ProtoBuf.ProtoMember(1, Name = @"tablet_period_data")]
-    public global::System.Collections.Generic.List<TabletPeriodDataEntry> TabletPeriodDatas { get; } = new global::System.Collections.Generic.List<TabletPeriodDataEntry>();
-
-    [global::ProtoBuf.ProtoContract()]
-    public partial class TabletPeriodDataEntry : global::ProtoBuf.IExtensible
-    {
-        private global::ProtoBuf.IExtension __pbn__extensionData;
-        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-        [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-        public uint Key
-        {
-            get => __pbn__Key.GetValueOrDefault();
-            set => __pbn__Key = value;
-        }
-        public bool ShouldSerializeKey() => __pbn__Key != null;
-        public void ResetKey() => __pbn__Key = null;
-        private uint? __pbn__Key;
-
-        [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-        public CMsgDotaFantasyCraftingTabletPeriodData Value { get; set; }
-
-    }
+    [global::ProtoBuf.ProtoMap]
+    public global::System.Collections.Generic.Dictionary<uint, CMsgDotaFantasyCraftingTabletPeriodData> TabletPeriodDatas { get; } = new global::System.Collections.Generic.Dictionary<uint, CMsgDotaFantasyCraftingTabletPeriodData>();
 
 }
 
@@ -1507,10 +1486,12 @@ public partial class CMsgDotaFantasyCraftingUserData : global::ProtoBuf.IExtensi
     public uint[] AvailableRolls { get; set; }
 
     [global::ProtoBuf.ProtoMember(2, Name = @"period_roll_tokens")]
-    public global::System.Collections.Generic.List<PeriodRollTokensEntry> PeriodRollTokens { get; } = new global::System.Collections.Generic.List<PeriodRollTokensEntry>();
+    [global::ProtoBuf.ProtoMap]
+    public global::System.Collections.Generic.Dictionary<uint, uint> PeriodRollTokens { get; } = new global::System.Collections.Generic.Dictionary<uint, uint>();
 
     [global::ProtoBuf.ProtoMember(3, Name = @"period_scores")]
-    public global::System.Collections.Generic.List<PeriodScoresEntry> PeriodScores { get; } = new global::System.Collections.Generic.List<PeriodScoresEntry>();
+    [global::ProtoBuf.ProtoMap]
+    public global::System.Collections.Generic.Dictionary<uint, CMsgDotaFantasyCraftingUserData.PeriodScore> PeriodScores { get; } = new global::System.Collections.Generic.Dictionary<uint, CMsgDotaFantasyCraftingUserData.PeriodScore>();
 
     [global::ProtoBuf.ProtoContract()]
     public partial class PeriodScore : global::ProtoBuf.IExtensible
@@ -1538,57 +1519,6 @@ public partial class CMsgDotaFantasyCraftingUserData : global::ProtoBuf.IExtensi
         public bool ShouldSerializePercentile() => __pbn__Percentile != null;
         public void ResetPercentile() => __pbn__Percentile = null;
         private float? __pbn__Percentile;
-
-    }
-
-    [global::ProtoBuf.ProtoContract()]
-    public partial class PeriodRollTokensEntry : global::ProtoBuf.IExtensible
-    {
-        private global::ProtoBuf.IExtension __pbn__extensionData;
-        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-        [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-        public uint Key
-        {
-            get => __pbn__Key.GetValueOrDefault();
-            set => __pbn__Key = value;
-        }
-        public bool ShouldSerializeKey() => __pbn__Key != null;
-        public void ResetKey() => __pbn__Key = null;
-        private uint? __pbn__Key;
-
-        [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-        public uint Value
-        {
-            get => __pbn__Value.GetValueOrDefault();
-            set => __pbn__Value = value;
-        }
-        public bool ShouldSerializeValue() => __pbn__Value != null;
-        public void ResetValue() => __pbn__Value = null;
-        private uint? __pbn__Value;
-
-    }
-
-    [global::ProtoBuf.ProtoContract()]
-    public partial class PeriodScoresEntry : global::ProtoBuf.IExtensible
-    {
-        private global::ProtoBuf.IExtension __pbn__extensionData;
-        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-        [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-        public uint Key
-        {
-            get => __pbn__Key.GetValueOrDefault();
-            set => __pbn__Key = value;
-        }
-        public bool ShouldSerializeKey() => __pbn__Key != null;
-        public void ResetKey() => __pbn__Key = null;
-        private uint? __pbn__Key;
-
-        [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-        public CMsgDotaFantasyCraftingUserData.PeriodScore Value { get; set; }
 
     }
 

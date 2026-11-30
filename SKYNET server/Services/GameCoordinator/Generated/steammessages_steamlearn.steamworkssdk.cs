@@ -892,7 +892,8 @@ public partial class CMsgSteamLearnInferenceMetadataResponse : global::ProtoBuf.
     public global::System.Collections.Generic.List<KMeans> Kmeans { get; } = new global::System.Collections.Generic.List<KMeans>();
 
     [global::ProtoBuf.ProtoMember(8, Name = @"app_info")]
-    public global::System.Collections.Generic.List<AppInfoEntry> AppInfoes { get; } = new global::System.Collections.Generic.List<AppInfoEntry>();
+    [global::ProtoBuf.ProtoMap]
+    public global::System.Collections.Generic.Dictionary<uint, CMsgSteamLearnInferenceMetadataResponse.AppInfo> AppInfoes { get; } = new global::System.Collections.Generic.Dictionary<uint, CMsgSteamLearnInferenceMetadataResponse.AppInfo>();
 
     [global::ProtoBuf.ProtoMember(7)]
     public SnapshotHistogram snapshot_histogram { get; set; }
@@ -1025,10 +1026,12 @@ public partial class CMsgSteamLearnInferenceMetadataResponse : global::ProtoBuf.
         private string __pbn__Name;
 
         [global::ProtoBuf.ProtoMember(2, Name = @"map_values")]
-        public global::System.Collections.Generic.List<MapValuesEntry> MapValues { get; } = new global::System.Collections.Generic.List<MapValuesEntry>();
+        [global::ProtoBuf.ProtoMap]
+        public global::System.Collections.Generic.Dictionary<uint, CMsgSteamLearnInferenceMetadataResponse.CompactTable.Entry> MapValues { get; } = new global::System.Collections.Generic.Dictionary<uint, CMsgSteamLearnInferenceMetadataResponse.CompactTable.Entry>();
 
         [global::ProtoBuf.ProtoMember(3, Name = @"map_mappings")]
-        public global::System.Collections.Generic.List<MapMappingsEntry> MapMappings { get; } = new global::System.Collections.Generic.List<MapMappingsEntry>();
+        [global::ProtoBuf.ProtoMap]
+        public global::System.Collections.Generic.Dictionary<uint, CMsgSteamLearnInferenceMetadataResponse.CompactTable.Entry> MapMappings { get; } = new global::System.Collections.Generic.Dictionary<uint, CMsgSteamLearnInferenceMetadataResponse.CompactTable.Entry>();
 
         [global::ProtoBuf.ProtoContract()]
         public partial class Entry : global::ProtoBuf.IExtensible
@@ -1069,50 +1072,6 @@ public partial class CMsgSteamLearnInferenceMetadataResponse : global::ProtoBuf.
 
         }
 
-        [global::ProtoBuf.ProtoContract()]
-        public partial class MapValuesEntry : global::ProtoBuf.IExtensible
-        {
-            private global::ProtoBuf.IExtension __pbn__extensionData;
-            global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-                => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-            [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-            public uint Key
-            {
-                get => __pbn__Key.GetValueOrDefault();
-                set => __pbn__Key = value;
-            }
-            public bool ShouldSerializeKey() => __pbn__Key != null;
-            public void ResetKey() => __pbn__Key = null;
-            private uint? __pbn__Key;
-
-            [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-            public CMsgSteamLearnInferenceMetadataResponse.CompactTable.Entry Value { get; set; }
-
-        }
-
-        [global::ProtoBuf.ProtoContract()]
-        public partial class MapMappingsEntry : global::ProtoBuf.IExtensible
-        {
-            private global::ProtoBuf.IExtension __pbn__extensionData;
-            global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-                => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-            [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-            public uint Key
-            {
-                get => __pbn__Key.GetValueOrDefault();
-                set => __pbn__Key = value;
-            }
-            public bool ShouldSerializeKey() => __pbn__Key != null;
-            public void ResetKey() => __pbn__Key = null;
-            private uint? __pbn__Key;
-
-            [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-            public CMsgSteamLearnInferenceMetadataResponse.CompactTable.Entry Value { get; set; }
-
-        }
-
     }
 
     [global::ProtoBuf.ProtoContract()]
@@ -1134,10 +1093,12 @@ public partial class CMsgSteamLearnInferenceMetadataResponse : global::ProtoBuf.
         private string __pbn__Name;
 
         [global::ProtoBuf.ProtoMember(2, Name = @"map_values")]
-        public global::System.Collections.Generic.List<MapValuesEntry> MapValues { get; } = new global::System.Collections.Generic.List<MapValuesEntry>();
+        [global::ProtoBuf.ProtoMap]
+        public global::System.Collections.Generic.Dictionary<uint, CMsgSteamLearnInferenceMetadataResponse.SequenceTable.Entry> MapValues { get; } = new global::System.Collections.Generic.Dictionary<uint, CMsgSteamLearnInferenceMetadataResponse.SequenceTable.Entry>();
 
         [global::ProtoBuf.ProtoMember(3, Name = @"map_mappings")]
-        public global::System.Collections.Generic.List<MapMappingsEntry> MapMappings { get; } = new global::System.Collections.Generic.List<MapMappingsEntry>();
+        [global::ProtoBuf.ProtoMap]
+        public global::System.Collections.Generic.Dictionary<string, CMsgSteamLearnInferenceMetadataResponse.SequenceTable.Entry> MapMappings { get; } = new global::System.Collections.Generic.Dictionary<string, CMsgSteamLearnInferenceMetadataResponse.SequenceTable.Entry>();
 
         [global::ProtoBuf.ProtoMember(4, Name = @"total_count")]
         public ulong TotalCount
@@ -1178,51 +1139,6 @@ public partial class CMsgSteamLearnInferenceMetadataResponse : global::ProtoBuf.
             public bool ShouldSerializeCount() => __pbn__Count != null;
             public void ResetCount() => __pbn__Count = null;
             private uint? __pbn__Count;
-
-        }
-
-        [global::ProtoBuf.ProtoContract()]
-        public partial class MapValuesEntry : global::ProtoBuf.IExtensible
-        {
-            private global::ProtoBuf.IExtension __pbn__extensionData;
-            global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-                => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-            [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-            public uint Key
-            {
-                get => __pbn__Key.GetValueOrDefault();
-                set => __pbn__Key = value;
-            }
-            public bool ShouldSerializeKey() => __pbn__Key != null;
-            public void ResetKey() => __pbn__Key = null;
-            private uint? __pbn__Key;
-
-            [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-            public CMsgSteamLearnInferenceMetadataResponse.SequenceTable.Entry Value { get; set; }
-
-        }
-
-        [global::ProtoBuf.ProtoContract()]
-        public partial class MapMappingsEntry : global::ProtoBuf.IExtensible
-        {
-            private global::ProtoBuf.IExtension __pbn__extensionData;
-            global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-                => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-            [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-            [global::System.ComponentModel.DefaultValue("")]
-            public string Key
-            {
-                get => __pbn__Key ?? "";
-                set => __pbn__Key = value;
-            }
-            public bool ShouldSerializeKey() => __pbn__Key != null;
-            public void ResetKey() => __pbn__Key = null;
-            private string __pbn__Key;
-
-            [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-            public CMsgSteamLearnInferenceMetadataResponse.SequenceTable.Entry Value { get; set; }
 
         }
 
@@ -1440,28 +1356,6 @@ public partial class CMsgSteamLearnInferenceMetadataResponse : global::ProtoBuf.
         public bool ShouldSerializeAdultSex() => __pbn__AdultSex != null;
         public void ResetAdultSex() => __pbn__AdultSex = null;
         private bool? __pbn__AdultSex;
-
-    }
-
-    [global::ProtoBuf.ProtoContract()]
-    public partial class AppInfoEntry : global::ProtoBuf.IExtensible
-    {
-        private global::ProtoBuf.IExtension __pbn__extensionData;
-        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-        [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-        public uint Key
-        {
-            get => __pbn__Key.GetValueOrDefault();
-            set => __pbn__Key = value;
-        }
-        public bool ShouldSerializeKey() => __pbn__Key != null;
-        public void ResetKey() => __pbn__Key = null;
-        private uint? __pbn__Key;
-
-        [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-        public CMsgSteamLearnInferenceMetadataResponse.AppInfo Value { get; set; }
 
     }
 

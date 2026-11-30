@@ -84,54 +84,12 @@ public partial class CMsgBingoUserData : global::ProtoBuf.IExtensible
         => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
 
     [global::ProtoBuf.ProtoMember(1, Name = @"bingo_cards")]
-    public global::System.Collections.Generic.List<BingoCardsEntry> BingoCards { get; } = new global::System.Collections.Generic.List<BingoCardsEntry>();
+    [global::ProtoBuf.ProtoMap]
+    public global::System.Collections.Generic.Dictionary<uint, CMsgBingoCard> BingoCards { get; } = new global::System.Collections.Generic.Dictionary<uint, CMsgBingoCard>();
 
     [global::ProtoBuf.ProtoMember(2, Name = @"bingo_tokens")]
-    public global::System.Collections.Generic.List<BingoTokensEntry> BingoTokens { get; } = new global::System.Collections.Generic.List<BingoTokensEntry>();
-
-    [global::ProtoBuf.ProtoContract()]
-    public partial class BingoCardsEntry : global::ProtoBuf.IExtensible
-    {
-        private global::ProtoBuf.IExtension __pbn__extensionData;
-        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-        [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-        public uint Key
-        {
-            get => __pbn__Key.GetValueOrDefault();
-            set => __pbn__Key = value;
-        }
-        public bool ShouldSerializeKey() => __pbn__Key != null;
-        public void ResetKey() => __pbn__Key = null;
-        private uint? __pbn__Key;
-
-        [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-        public CMsgBingoCard Value { get; set; }
-
-    }
-
-    [global::ProtoBuf.ProtoContract()]
-    public partial class BingoTokensEntry : global::ProtoBuf.IExtensible
-    {
-        private global::ProtoBuf.IExtension __pbn__extensionData;
-        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-        [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-        public uint Key
-        {
-            get => __pbn__Key.GetValueOrDefault();
-            set => __pbn__Key = value;
-        }
-        public bool ShouldSerializeKey() => __pbn__Key != null;
-        public void ResetKey() => __pbn__Key = null;
-        private uint? __pbn__Key;
-
-        [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-        public CMsgBingoTokens Value { get; set; }
-
-    }
+    [global::ProtoBuf.ProtoMap]
+    public global::System.Collections.Generic.Dictionary<uint, CMsgBingoTokens> BingoTokens { get; } = new global::System.Collections.Generic.Dictionary<uint, CMsgBingoTokens>();
 
 }
 

@@ -314,6 +314,26 @@ public partial class CMsgPlayerInfo : global::ProtoBuf.IExtensible
     public void ResetIshltv() => __pbn__Ishltv = null;
     private bool? __pbn__Ishltv;
 
+    [global::ProtoBuf.ProtoMember(9, Name = @"clan_member")]
+    public bool ClanMember
+    {
+        get => __pbn__ClanMember.GetValueOrDefault();
+        set => __pbn__ClanMember = value;
+    }
+    public bool ShouldSerializeClanMember() => __pbn__ClanMember != null;
+    public void ResetClanMember() => __pbn__ClanMember = null;
+    private bool? __pbn__ClanMember;
+
+    [global::ProtoBuf.ProtoMember(10, Name = @"clan_officer")]
+    public bool ClanOfficer
+    {
+        get => __pbn__ClanOfficer.GetValueOrDefault();
+        set => __pbn__ClanOfficer = value;
+    }
+    public bool ShouldSerializeClanOfficer() => __pbn__ClanOfficer != null;
+    public void ResetClanOfficer() => __pbn__ClanOfficer = null;
+    private bool? __pbn__ClanOfficer;
+
 }
 
 [global::ProtoBuf.ProtoContract()]
@@ -1119,6 +1139,76 @@ public partial class CNETMsgSpawnGroupLoadCompleted : global::ProtoBuf.IExtensib
 
 }
 
+[global::ProtoBuf.ProtoContract(Name = @"QuantizedFloatEncoderAlias_t")]
+public partial class QuantizedFloatEncoderAliast : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"name")]
+    [global::System.ComponentModel.DefaultValue("")]
+    public string Name
+    {
+        get => __pbn__Name ?? "";
+        set => __pbn__Name = value;
+    }
+    public bool ShouldSerializeName() => __pbn__Name != null;
+    public void ResetName() => __pbn__Name = null;
+    private string __pbn__Name;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"bit_count")]
+    public int BitCount
+    {
+        get => __pbn__BitCount.GetValueOrDefault();
+        set => __pbn__BitCount = value;
+    }
+    public bool ShouldSerializeBitCount() => __pbn__BitCount != null;
+    public void ResetBitCount() => __pbn__BitCount = null;
+    private int? __pbn__BitCount;
+
+    [global::ProtoBuf.ProtoMember(3, Name = @"encode_flags")]
+    public int EncodeFlags
+    {
+        get => __pbn__EncodeFlags.GetValueOrDefault();
+        set => __pbn__EncodeFlags = value;
+    }
+    public bool ShouldSerializeEncodeFlags() => __pbn__EncodeFlags != null;
+    public void ResetEncodeFlags() => __pbn__EncodeFlags = null;
+    private int? __pbn__EncodeFlags;
+
+    [global::ProtoBuf.ProtoMember(4, Name = @"min_value")]
+    public float MinValue
+    {
+        get => __pbn__MinValue.GetValueOrDefault();
+        set => __pbn__MinValue = value;
+    }
+    public bool ShouldSerializeMinValue() => __pbn__MinValue != null;
+    public void ResetMinValue() => __pbn__MinValue = null;
+    private float? __pbn__MinValue;
+
+    [global::ProtoBuf.ProtoMember(5, Name = @"max_value")]
+    public float MaxValue
+    {
+        get => __pbn__MaxValue.GetValueOrDefault();
+        set => __pbn__MaxValue = value;
+    }
+    public bool ShouldSerializeMaxValue() => __pbn__MaxValue != null;
+    public void ResetMaxValue() => __pbn__MaxValue = null;
+    private float? __pbn__MaxValue;
+
+    [global::ProtoBuf.ProtoMember(6, Name = @"validate")]
+    public bool Validate
+    {
+        get => __pbn__Validate.GetValueOrDefault();
+        set => __pbn__Validate = value;
+    }
+    public bool ShouldSerializeValidate() => __pbn__Validate != null;
+    public void ResetValidate() => __pbn__Validate = null;
+    private bool? __pbn__Validate;
+
+}
+
 [global::ProtoBuf.ProtoContract(Name = @"CSVCMsg_GameSessionConfiguration")]
 public partial class CSVCMsgGameSessionConfiguration : global::ProtoBuf.IExtensible
 {
@@ -1323,6 +1413,19 @@ public partial class CSVCMsgGameSessionConfiguration : global::ProtoBuf.IExtensi
     public void ResetLandmarkname() => __pbn__Landmarkname = null;
     private string __pbn__Landmarkname;
 
+    [global::ProtoBuf.ProtoMember(20, Name = @"quantized_float_encoder_aliases")]
+    public global::System.Collections.Generic.List<QuantizedFloatEncoderAliast> QuantizedFloatEncoderAliases { get; } = new global::System.Collections.Generic.List<QuantizedFloatEncoderAliast>();
+
+    [global::ProtoBuf.ProtoMember(21, Name = @"max_coord")]
+    public float MaxCoord
+    {
+        get => __pbn__MaxCoord.GetValueOrDefault();
+        set => __pbn__MaxCoord = value;
+    }
+    public bool ShouldSerializeMaxCoord() => __pbn__MaxCoord != null;
+    public void ResetMaxCoord() => __pbn__MaxCoord = null;
+    private float? __pbn__MaxCoord;
+
 }
 
 [global::ProtoBuf.ProtoContract(Name = @"CNETMsg_DebugOverlay")]
@@ -1436,16 +1539,9 @@ public enum SpawnGroupFlagst
     SpawnGroupLoadStreamingData = 128,
     [global::ProtoBuf.ProtoEnum(Name = @"SPAWN_GROUP_CREATE_NEW_SCENE_WORLD")]
     SpawnGroupCreateNewSceneWorld = 256,
+    [global::ProtoBuf.ProtoEnum(Name = @"SPAWN_GROUP_DONT_SAVE_RESTORE")]
+    SpawnGroupDontSaveRestore = 512,
 }
 
-public static partial class Extensions
-{
-    public static int GetMaximumSizeBytes(this global::Google.Protobuf.Reflection.MessageOptions obj)
-        => obj == null ? default : global::ProtoBuf.Extensible.GetValue<int>(obj, 50000);
-
-    public static void SetMaximumSizeBytes(this global::Google.Protobuf.Reflection.MessageOptions obj, int value)
-        => global::ProtoBuf.Extensible.AppendValue<int>(obj, 50000, value);
-
-}
 #pragma warning restore CS0612, CS0618, CS1591, CS3021, CS8981, IDE0079, IDE1006, RCS1036, RCS1057, RCS1085, RCS1192
 #endregion

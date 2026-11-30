@@ -68,7 +68,8 @@ public partial class CMsgMonsterHunterUserData : global::ProtoBuf.IExtensible
     public CMsgMonsterHunterMaterialQuantity MaterialInventory { get; set; }
 
     [global::ProtoBuf.ProtoMember(2, Name = @"hero_codex")]
-    public global::System.Collections.Generic.List<HeroCodexEntry> HeroCodexs { get; } = new global::System.Collections.Generic.List<HeroCodexEntry>();
+    [global::ProtoBuf.ProtoMap]
+    public global::System.Collections.Generic.Dictionary<int, CMsgMonsterHunterHeroCodexEntry> HeroCodexs { get; } = new global::System.Collections.Generic.Dictionary<int, CMsgMonsterHunterHeroCodexEntry>();
 
     [global::ProtoBuf.ProtoMember(3, Name = @"unlocked_count")]
     public int UnlockedCount
@@ -79,28 +80,6 @@ public partial class CMsgMonsterHunterUserData : global::ProtoBuf.IExtensible
     public bool ShouldSerializeUnlockedCount() => __pbn__UnlockedCount != null;
     public void ResetUnlockedCount() => __pbn__UnlockedCount = null;
     private int? __pbn__UnlockedCount;
-
-    [global::ProtoBuf.ProtoContract()]
-    public partial class HeroCodexEntry : global::ProtoBuf.IExtensible
-    {
-        private global::ProtoBuf.IExtension __pbn__extensionData;
-        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-        [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-        public int Key
-        {
-            get => __pbn__Key.GetValueOrDefault();
-            set => __pbn__Key = value;
-        }
-        public bool ShouldSerializeKey() => __pbn__Key != null;
-        public void ResetKey() => __pbn__Key = null;
-        private int? __pbn__Key;
-
-        [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-        public CMsgMonsterHunterHeroCodexEntry Value { get; set; }
-
-    }
 
 }
 

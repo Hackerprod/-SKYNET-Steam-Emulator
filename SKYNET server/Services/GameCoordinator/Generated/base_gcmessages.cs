@@ -167,14 +167,14 @@ public partial class CMsgClientPingData : global::ProtoBuf.IExtensible
     public uint[] RegionPings { get; set; }
 
     [global::ProtoBuf.ProtoMember(10, Name = @"region_ping_failed_bitmask")]
-    public uint RegionPingFailedBitmask
+    public ulong RegionPingFailedBitmask
     {
         get => __pbn__RegionPingFailedBitmask.GetValueOrDefault();
         set => __pbn__RegionPingFailedBitmask = value;
     }
     public bool ShouldSerializeRegionPingFailedBitmask() => __pbn__RegionPingFailedBitmask != null;
     public void ResetRegionPingFailedBitmask() => __pbn__RegionPingFailedBitmask = null;
-    private uint? __pbn__RegionPingFailedBitmask;
+    private ulong? __pbn__RegionPingFailedBitmask;
 
 }
 
@@ -496,6 +496,16 @@ public partial class CMsgLANServerAvailable : global::ProtoBuf.IExtensible
     public bool ShouldSerializeLobbyId() => __pbn__LobbyId != null;
     public void ResetLobbyId() => __pbn__LobbyId = null;
     private ulong? __pbn__LobbyId;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"nonce", DataFormat = global::ProtoBuf.DataFormat.FixedSize)]
+    public ulong Nonce
+    {
+        get => __pbn__Nonce.GetValueOrDefault();
+        set => __pbn__Nonce = value;
+    }
+    public bool ShouldSerializeNonce() => __pbn__Nonce != null;
+    public void ResetNonce() => __pbn__Nonce = null;
+    private ulong? __pbn__Nonce;
 
 }
 
@@ -898,6 +908,25 @@ public partial class CMsgSortItems : global::ProtoBuf.IExtensible
     public bool ShouldSerializeSortType() => __pbn__SortType != null;
     public void ResetSortType() => __pbn__SortType = null;
     private uint? __pbn__SortType;
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgDeleteItem : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"item_id")]
+    public ulong ItemId
+    {
+        get => __pbn__ItemId.GetValueOrDefault();
+        set => __pbn__ItemId = value;
+    }
+    public bool ShouldSerializeItemId() => __pbn__ItemId != null;
+    public void ResetItemId() => __pbn__ItemId = null;
+    private ulong? __pbn__ItemId;
 
 }
 
@@ -2067,7 +2096,3 @@ public enum ECustomGameInstallStatus
 
 #pragma warning restore CS0612, CS0618, CS1591, CS3021, CS8981, IDE0079, IDE1006, RCS1036, RCS1057, RCS1085, RCS1192
 #endregion
-
-
-
-// touch test 2026-07-23T19:19:42.8700395-07:00

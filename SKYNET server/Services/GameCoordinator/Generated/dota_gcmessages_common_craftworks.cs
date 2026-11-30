@@ -14,36 +14,8 @@ public partial class CMsgCraftworksComponents : global::ProtoBuf.IExtensible
         => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
 
     [global::ProtoBuf.ProtoMember(1, Name = @"component_quantities")]
-    public global::System.Collections.Generic.List<ComponentQuantitiesEntry> ComponentQuantities { get; } = new global::System.Collections.Generic.List<ComponentQuantitiesEntry>();
-
-    [global::ProtoBuf.ProtoContract()]
-    public partial class ComponentQuantitiesEntry : global::ProtoBuf.IExtensible
-    {
-        private global::ProtoBuf.IExtension __pbn__extensionData;
-        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-        [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-        public uint Key
-        {
-            get => __pbn__Key.GetValueOrDefault();
-            set => __pbn__Key = value;
-        }
-        public bool ShouldSerializeKey() => __pbn__Key != null;
-        public void ResetKey() => __pbn__Key = null;
-        private uint? __pbn__Key;
-
-        [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-        public uint Value
-        {
-            get => __pbn__Value.GetValueOrDefault();
-            set => __pbn__Value = value;
-        }
-        public bool ShouldSerializeValue() => __pbn__Value != null;
-        public void ResetValue() => __pbn__Value = null;
-        private uint? __pbn__Value;
-
-    }
+    [global::ProtoBuf.ProtoMap]
+    public global::System.Collections.Generic.Dictionary<uint, uint> ComponentQuantities { get; } = new global::System.Collections.Generic.Dictionary<uint, uint>();
 
 }
 

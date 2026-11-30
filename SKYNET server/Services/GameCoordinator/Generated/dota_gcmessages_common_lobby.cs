@@ -2616,12 +2616,14 @@ public enum LobbyDotaTVDelay
 {
     [global::ProtoBuf.ProtoEnum(Name = @"LobbyDotaTV_10")]
     LobbyDotaTV10 = 0,
+    [global::ProtoBuf.ProtoEnum(Name = @"LobbyDotaTV_60")]
+    LobbyDotaTV60 = 1,
     [global::ProtoBuf.ProtoEnum(Name = @"LobbyDotaTV_120")]
-    LobbyDotaTV120 = 1,
+    LobbyDotaTV120 = 2,
     [global::ProtoBuf.ProtoEnum(Name = @"LobbyDotaTV_300")]
-    LobbyDotaTV300 = 2,
+    LobbyDotaTV300 = 3,
     [global::ProtoBuf.ProtoEnum(Name = @"LobbyDotaTV_900")]
-    LobbyDotaTV900 = 3,
+    LobbyDotaTV900 = 4,
 }
 
 [global::ProtoBuf.ProtoContract()]

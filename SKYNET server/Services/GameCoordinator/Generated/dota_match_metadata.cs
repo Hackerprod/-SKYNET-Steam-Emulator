@@ -1558,6 +1558,19 @@ public partial class CDOTAMatchMetadata : global::ProtoBuf.IExtensible
             [global::ProtoBuf.ProtoMember(62, Name = @"monster_hunter_rewards")]
             public CMsgMonsterHunterMatchRewards.Player MonsterHunterRewards { get; set; }
 
+            [global::ProtoBuf.ProtoMember(63, Name = @"wisdom_shrines_taken")]
+            public uint WisdomShrinesTaken
+            {
+                get => __pbn__WisdomShrinesTaken.GetValueOrDefault();
+                set => __pbn__WisdomShrinesTaken = value;
+            }
+            public bool ShouldSerializeWisdomShrinesTaken() => __pbn__WisdomShrinesTaken != null;
+            public void ResetWisdomShrinesTaken() => __pbn__WisdomShrinesTaken = null;
+            private uint? __pbn__WisdomShrinesTaken;
+
+            [global::ProtoBuf.ProtoMember(64, Name = @"neutral_items")]
+            public global::System.Collections.Generic.List<NeutralItem> NeutralItems { get; } = new global::System.Collections.Generic.List<NeutralItem>();
+
             [global::ProtoBuf.ProtoContract()]
             public partial class ContractProgress : global::ProtoBuf.IExtensible
             {
@@ -1656,6 +1669,47 @@ public partial class CDOTAMatchMetadata : global::ProtoBuf.IExtensible
 
                 [global::ProtoBuf.ProtoMember(2, Name = @"tokens")]
                 public CMsgOverworldTokenQuantity Tokens { get; set; }
+
+            }
+
+            [global::ProtoBuf.ProtoContract()]
+            public partial class NeutralItem : global::ProtoBuf.IExtensible
+            {
+                private global::ProtoBuf.IExtension __pbn__extensionData;
+                global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+                    => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+                [global::ProtoBuf.ProtoMember(1, Name = @"trinket_id")]
+                [global::System.ComponentModel.DefaultValue(-1)]
+                public int TrinketId
+                {
+                    get => __pbn__TrinketId ?? -1;
+                    set => __pbn__TrinketId = value;
+                }
+                public bool ShouldSerializeTrinketId() => __pbn__TrinketId != null;
+                public void ResetTrinketId() => __pbn__TrinketId = null;
+                private int? __pbn__TrinketId;
+
+                [global::ProtoBuf.ProtoMember(2, Name = @"enchantment_id")]
+                [global::System.ComponentModel.DefaultValue(-1)]
+                public int EnchantmentId
+                {
+                    get => __pbn__EnchantmentId ?? -1;
+                    set => __pbn__EnchantmentId = value;
+                }
+                public bool ShouldSerializeEnchantmentId() => __pbn__EnchantmentId != null;
+                public void ResetEnchantmentId() => __pbn__EnchantmentId = null;
+                private int? __pbn__EnchantmentId;
+
+                [global::ProtoBuf.ProtoMember(3, Name = @"tier")]
+                public int Tier
+                {
+                    get => __pbn__Tier.GetValueOrDefault();
+                    set => __pbn__Tier = value;
+                }
+                public bool ShouldSerializeTier() => __pbn__Tier != null;
+                public void ResetTier() => __pbn__Tier = null;
+                private int? __pbn__Tier;
 
             }
 
@@ -1845,6 +1899,9 @@ public partial class CDOTAMatchPrivateMetadata : global::ProtoBuf.IExtensible
 
     [global::ProtoBuf.ProtoMember(4, Name = @"contributions")]
     public global::System.Collections.Generic.List<ContributionsCombatSegment> Contributions { get; } = new global::System.Collections.Generic.List<ContributionsCombatSegment>();
+
+    [global::ProtoBuf.ProtoMember(5, Name = @"contribution_unit_names")]
+    public global::System.Collections.Generic.List<string> ContributionUnitNames { get; } = new global::System.Collections.Generic.List<string>();
 
     [global::ProtoBuf.ProtoContract()]
     public partial class StringName : global::ProtoBuf.IExtensible
@@ -2306,6 +2363,16 @@ public partial class CDOTAMatchPrivateMetadata : global::ProtoBuf.IExtensible
                 public void ResetSummons() => __pbn__Summons = null;
                 private uint? __pbn__Summons;
 
+                [global::ProtoBuf.ProtoMember(10, Name = @"midas")]
+                public uint Midas
+                {
+                    get => __pbn__Midas.GetValueOrDefault();
+                    set => __pbn__Midas = value;
+                }
+                public bool ShouldSerializeMidas() => __pbn__Midas != null;
+                public void ResetMidas() => __pbn__Midas = null;
+                private uint? __pbn__Midas;
+
             }
 
             [global::ProtoBuf.ProtoContract()]
@@ -2565,6 +2632,16 @@ public partial class CDOTAMatchPrivateMetadata : global::ProtoBuf.IExtensible
             public void ResetType() => __pbn__Type = null;
             private uint? __pbn__Type;
 
+            [global::ProtoBuf.ProtoMember(8, Name = @"attacker_unit_index")]
+            public uint AttackerUnitIndex
+            {
+                get => __pbn__AttackerUnitIndex.GetValueOrDefault();
+                set => __pbn__AttackerUnitIndex = value;
+            }
+            public bool ShouldSerializeAttackerUnitIndex() => __pbn__AttackerUnitIndex != null;
+            public void ResetAttackerUnitIndex() => __pbn__AttackerUnitIndex = null;
+            private uint? __pbn__AttackerUnitIndex;
+
         }
 
         [global::ProtoBuf.ProtoContract()]
@@ -2645,6 +2722,16 @@ public partial class CDOTAMatchPrivateMetadata : global::ProtoBuf.IExtensible
             public bool ShouldSerializeType() => __pbn__Type != null;
             public void ResetType() => __pbn__Type = null;
             private uint? __pbn__Type;
+
+            [global::ProtoBuf.ProtoMember(8, Name = @"attacker_unit_index")]
+            public uint AttackerUnitIndex
+            {
+                get => __pbn__AttackerUnitIndex.GetValueOrDefault();
+                set => __pbn__AttackerUnitIndex = value;
+            }
+            public bool ShouldSerializeAttackerUnitIndex() => __pbn__AttackerUnitIndex != null;
+            public void ResetAttackerUnitIndex() => __pbn__AttackerUnitIndex = null;
+            private uint? __pbn__AttackerUnitIndex;
 
         }
 
@@ -2727,6 +2814,16 @@ public partial class CDOTAMatchPrivateMetadata : global::ProtoBuf.IExtensible
             public void ResetType() => __pbn__Type = null;
             private uint? __pbn__Type;
 
+            [global::ProtoBuf.ProtoMember(8, Name = @"attacker_unit_index")]
+            public uint AttackerUnitIndex
+            {
+                get => __pbn__AttackerUnitIndex.GetValueOrDefault();
+                set => __pbn__AttackerUnitIndex = value;
+            }
+            public bool ShouldSerializeAttackerUnitIndex() => __pbn__AttackerUnitIndex != null;
+            public void ResetAttackerUnitIndex() => __pbn__AttackerUnitIndex = null;
+            private uint? __pbn__AttackerUnitIndex;
+
         }
 
         [global::ProtoBuf.ProtoContract()]
@@ -2807,6 +2904,16 @@ public partial class CDOTAMatchPrivateMetadata : global::ProtoBuf.IExtensible
             public bool ShouldSerializeType() => __pbn__Type != null;
             public void ResetType() => __pbn__Type = null;
             private uint? __pbn__Type;
+
+            [global::ProtoBuf.ProtoMember(8, Name = @"attacker_unit_index")]
+            public uint AttackerUnitIndex
+            {
+                get => __pbn__AttackerUnitIndex.GetValueOrDefault();
+                set => __pbn__AttackerUnitIndex = value;
+            }
+            public bool ShouldSerializeAttackerUnitIndex() => __pbn__AttackerUnitIndex != null;
+            public void ResetAttackerUnitIndex() => __pbn__AttackerUnitIndex = null;
+            private uint? __pbn__AttackerUnitIndex;
 
         }
 

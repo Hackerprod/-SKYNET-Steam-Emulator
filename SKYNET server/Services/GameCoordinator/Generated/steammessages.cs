@@ -649,26 +649,5 @@ public enum GCProtoBufMsgSrc
     GCProtoBufMsgSrcSpoofedSteamID = 5,
 }
 
-public static partial class Extensions
-{
-    public static bool GetKeyField(this global::Google.Protobuf.Reflection.FieldOptions obj)
-        => obj == null ? default : global::ProtoBuf.Extensible.GetValue<bool>(obj, 60000);
-
-    public static void SetKeyField(this global::Google.Protobuf.Reflection.FieldOptions obj, bool value)
-        => global::ProtoBuf.Extensible.AppendValue<bool>(obj, 60000, value);
-
-    public static int GetMsgpoolSoftLimit(this global::Google.Protobuf.Reflection.MessageOptions obj)
-        => obj == null ? default : global::ProtoBuf.Extensible.GetValue<int>(obj, 60000);
-
-    public static void SetMsgpoolSoftLimit(this global::Google.Protobuf.Reflection.MessageOptions obj, int value)
-        => global::ProtoBuf.Extensible.AppendValue<int>(obj, 60000, value);
-
-    public static int GetMsgpoolHardLimit(this global::Google.Protobuf.Reflection.MessageOptions obj)
-        => obj == null ? default : global::ProtoBuf.Extensible.GetValue<int>(obj, 60001);
-
-    public static void SetMsgpoolHardLimit(this global::Google.Protobuf.Reflection.MessageOptions obj, int value)
-        => global::ProtoBuf.Extensible.AppendValue<int>(obj, 60001, value);
-
-}
 #pragma warning restore CS0612, CS0618, CS1591, CS3021, CS8981, IDE0079, IDE1006, RCS1036, RCS1057, RCS1085, RCS1192
 #endregion

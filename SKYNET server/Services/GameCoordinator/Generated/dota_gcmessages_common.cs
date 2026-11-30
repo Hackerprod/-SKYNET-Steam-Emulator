@@ -11036,7 +11036,6 @@ public partial class CMsgDOTAClaimEventActionResponse : global::ProtoBuf.IExtens
         Timeout = 11,
         RequiresPlusSubscription = 12,
         InvalidItem = 13,
-        AsyncRewards = 14,
     }
 
 }

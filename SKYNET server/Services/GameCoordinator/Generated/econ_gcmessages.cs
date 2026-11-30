@@ -580,6 +580,16 @@ public partial class CMsgRequestCrateEscalationLevelResponse : global::ProtoBuf.
     public void ResetEscalationLevel3() => __pbn__EscalationLevel3 = null;
     private uint? __pbn__EscalationLevel3;
 
+    [global::ProtoBuf.ProtoMember(6, Name = @"escalation_level4")]
+    public uint EscalationLevel4
+    {
+        get => __pbn__EscalationLevel4.GetValueOrDefault();
+        set => __pbn__EscalationLevel4 = value;
+    }
+    public bool ShouldSerializeEscalationLevel4() => __pbn__EscalationLevel4 != null;
+    public void ResetEscalationLevel4() => __pbn__EscalationLevel4 = null;
+    private uint? __pbn__EscalationLevel4;
+
     [global::ProtoBuf.ProtoContract()]
     public enum EResult
     {
@@ -1226,6 +1236,68 @@ public partial class CMsgUseMultipleItems : global::ProtoBuf.IExtensible
 
     [global::ProtoBuf.ProtoMember(1, Name = @"item_ids")]
     public ulong[] ItemIds { get; set; }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgGCUseItemResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"response")]
+    [global::System.ComponentModel.DefaultValue(EGCMsgUseItemResponse.kEGCMsgUseItemResponseItemUsed)]
+    public EGCMsgUseItemResponse Response
+    {
+        get => __pbn__Response ?? EGCMsgUseItemResponse.kEGCMsgUseItemResponseItemUsed;
+        set => __pbn__Response = value;
+    }
+    public bool ShouldSerializeResponse() => __pbn__Response != null;
+    public void ResetResponse() => __pbn__Response = null;
+    private EGCMsgUseItemResponse? __pbn__Response;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"defindex")]
+    public uint Defindex
+    {
+        get => __pbn__Defindex.GetValueOrDefault();
+        set => __pbn__Defindex = value;
+    }
+    public bool ShouldSerializeDefindex() => __pbn__Defindex != null;
+    public void ResetDefindex() => __pbn__Defindex = null;
+    private uint? __pbn__Defindex;
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgGCGiftedItems : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"gifter_account_id")]
+    public uint GifterAccountId
+    {
+        get => __pbn__GifterAccountId.GetValueOrDefault();
+        set => __pbn__GifterAccountId = value;
+    }
+    public bool ShouldSerializeGifterAccountId() => __pbn__GifterAccountId != null;
+    public void ResetGifterAccountId() => __pbn__GifterAccountId = null;
+    private uint? __pbn__GifterAccountId;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"was_random_person")]
+    public bool WasRandomPerson
+    {
+        get => __pbn__WasRandomPerson.GetValueOrDefault();
+        set => __pbn__WasRandomPerson = value;
+    }
+    public bool ShouldSerializeWasRandomPerson() => __pbn__WasRandomPerson != null;
+    public void ResetWasRandomPerson() => __pbn__WasRandomPerson = null;
+    private bool? __pbn__WasRandomPerson;
+
+    [global::ProtoBuf.ProtoMember(3, Name = @"recipient_account_ids")]
+    public uint[] RecipientAccountIds { get; set; }
 
 }
 
@@ -3663,16 +3735,6 @@ public partial class CMsgProcessTransactionOrder : global::ProtoBuf.IExtensible
     public void ResetSteamTxnId() => __pbn__SteamTxnId = null;
     private ulong? __pbn__SteamTxnId;
 
-    [global::ProtoBuf.ProtoMember(3, Name = @"partner_txn_id")]
-    public ulong PartnerTxnId
-    {
-        get => __pbn__PartnerTxnId.GetValueOrDefault();
-        set => __pbn__PartnerTxnId = value;
-    }
-    public bool ShouldSerializePartnerTxnId() => __pbn__PartnerTxnId != null;
-    public void ResetPartnerTxnId() => __pbn__PartnerTxnId = null;
-    private ulong? __pbn__PartnerTxnId;
-
     [global::ProtoBuf.ProtoMember(4, Name = @"steam_id", DataFormat = global::ProtoBuf.DataFormat.FixedSize)]
     public ulong SteamId
     {
@@ -3813,16 +3875,6 @@ public partial class CMsgProcessTransactionOrder : global::ProtoBuf.IExtensible
         public bool ShouldSerializeDefaultPrice() => __pbn__DefaultPrice != null;
         public void ResetDefaultPrice() => __pbn__DefaultPrice = null;
         private bool? __pbn__DefaultPrice;
-
-        [global::ProtoBuf.ProtoMember(9, Name = @"is_user_facing")]
-        public bool IsUserFacing
-        {
-            get => __pbn__IsUserFacing.GetValueOrDefault();
-            set => __pbn__IsUserFacing = value;
-        }
-        public bool ShouldSerializeIsUserFacing() => __pbn__IsUserFacing != null;
-        public void ResetIsUserFacing() => __pbn__IsUserFacing = null;
-        private bool? __pbn__IsUserFacing;
 
         [global::ProtoBuf.ProtoMember(11, Name = @"price_index")]
         public int PriceIndex
@@ -4931,6 +4983,8 @@ public enum EGCItemMsg
     kEMsgGCUnwrapGiftRequest = 1037,
     [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgGCUnwrapGiftResponse")]
     kEMsgGCUnwrapGiftResponse = 1038,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgGCDeleteItem")]
+    kEMsgGCDeleteItem = 1040,
     [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgGCSortItems")]
     kEMsgGCSortItems = 1041,
     [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgGCBackpackSortFinished")]

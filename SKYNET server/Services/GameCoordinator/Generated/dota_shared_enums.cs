@@ -1148,36 +1148,8 @@ public partial class CMsgMonsterHunterMaterialQuantity : global::ProtoBuf.IExten
         => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
 
     [global::ProtoBuf.ProtoMember(1, Name = @"material_counts")]
-    public global::System.Collections.Generic.List<MaterialCountsEntry> MaterialCounts { get; } = new global::System.Collections.Generic.List<MaterialCountsEntry>();
-
-    [global::ProtoBuf.ProtoContract()]
-    public partial class MaterialCountsEntry : global::ProtoBuf.IExtensible
-    {
-        private global::ProtoBuf.IExtension __pbn__extensionData;
-        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-        [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-        public uint Key
-        {
-            get => __pbn__Key.GetValueOrDefault();
-            set => __pbn__Key = value;
-        }
-        public bool ShouldSerializeKey() => __pbn__Key != null;
-        public void ResetKey() => __pbn__Key = null;
-        private uint? __pbn__Key;
-
-        [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-        public int Value
-        {
-            get => __pbn__Value.GetValueOrDefault();
-            set => __pbn__Value = value;
-        }
-        public bool ShouldSerializeValue() => __pbn__Value != null;
-        public void ResetValue() => __pbn__Value = null;
-        private int? __pbn__Value;
-
-    }
+    [global::ProtoBuf.ProtoMap]
+    public global::System.Collections.Generic.Dictionary<uint, int> MaterialCounts { get; } = new global::System.Collections.Generic.Dictionary<uint, int>();
 
 }
 
@@ -2577,15 +2549,6 @@ public enum EDPCPushNotification
     DpcPushNotificationFantasyDailySummary = 41,
     [global::ProtoBuf.ProtoEnum(Name = @"DPC_PUSH_NOTIFICATION_FANTASY_FINAL_RESULTS")]
     DpcPushNotificationFantasyFinalResults = 42,
-}
-
-[global::ProtoBuf.ProtoContract()]
-public enum EEventActionScoreMode
-{
-    [global::ProtoBuf.ProtoEnum(Name = @"k_eEventActionScoreMode_Add")]
-    keEventActionScoreModeAdd = 0,
-    [global::ProtoBuf.ProtoEnum(Name = @"k_eEventActionScoreMode_Min")]
-    keEventActionScoreModeMin = 1,
 }
 
 [global::ProtoBuf.ProtoContract()]

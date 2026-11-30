@@ -411,7 +411,7 @@ function buildPartyObject(party: DotaPartyState): CSODOTAParty {
             isCoach: member.isCoach,
             regionPingCodes: member.regionCodes,
             regionPingTimes: member.regionPings,
-            regionPingFailedBitmask: member.regionPingFailedBitmask,
+            regionPingFailedBitmask: BigInt(member.regionPingFailedBitmask),
             isPlusSubscriber: member.isPlusSubscriber
         });
     }
@@ -478,7 +478,8 @@ function normalizePing(ping: CMsgClientPingData | undefined): DotaPartyPingData 
     return {
         regionCodes: copyNumbers(ping?.regionCodes),
         regionPings: copyNumbers(ping?.regionPings),
-        regionPingFailedBitmask: ping?.regionPingFailedBitmask ?? 0
+        // The party store keeps the bitmask as 32 bits; one bit per ping region.
+        regionPingFailedBitmask: Number((ping?.regionPingFailedBitmask ?? 0n) & 0xffffffffn)
     };
 }
 

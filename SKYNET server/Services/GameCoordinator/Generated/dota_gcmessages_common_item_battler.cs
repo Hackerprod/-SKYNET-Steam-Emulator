@@ -503,7 +503,8 @@ public partial class CMsgItemBattlerGhostData : global::ProtoBuf.IExtensible
     public CMsgItemBattlerPlayerData PlayerData { get; set; }
 
     [global::ProtoBuf.ProtoMember(2, Name = @"items")]
-    public global::System.Collections.Generic.List<ItemsEntry> Items { get; } = new global::System.Collections.Generic.List<ItemsEntry>();
+    [global::ProtoBuf.ProtoMap]
+    public global::System.Collections.Generic.Dictionary<uint, CMsgItemBattlerItem> Items { get; } = new global::System.Collections.Generic.Dictionary<uint, CMsgItemBattlerItem>();
 
     [global::ProtoBuf.ProtoMember(3, Name = @"day")]
     public int Day
@@ -516,51 +517,8 @@ public partial class CMsgItemBattlerGhostData : global::ProtoBuf.IExtensible
     private int? __pbn__Day;
 
     [global::ProtoBuf.ProtoMember(4, Name = @"abilities")]
-    public global::System.Collections.Generic.List<AbilitiesEntry> Abilities { get; } = new global::System.Collections.Generic.List<AbilitiesEntry>();
-
-    [global::ProtoBuf.ProtoContract()]
-    public partial class ItemsEntry : global::ProtoBuf.IExtensible
-    {
-        private global::ProtoBuf.IExtension __pbn__extensionData;
-        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-        [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-        public uint Key
-        {
-            get => __pbn__Key.GetValueOrDefault();
-            set => __pbn__Key = value;
-        }
-        public bool ShouldSerializeKey() => __pbn__Key != null;
-        public void ResetKey() => __pbn__Key = null;
-        private uint? __pbn__Key;
-
-        [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-        public CMsgItemBattlerItem Value { get; set; }
-
-    }
-
-    [global::ProtoBuf.ProtoContract()]
-    public partial class AbilitiesEntry : global::ProtoBuf.IExtensible
-    {
-        private global::ProtoBuf.IExtension __pbn__extensionData;
-        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-        [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-        public uint Key
-        {
-            get => __pbn__Key.GetValueOrDefault();
-            set => __pbn__Key = value;
-        }
-        public bool ShouldSerializeKey() => __pbn__Key != null;
-        public void ResetKey() => __pbn__Key = null;
-        private uint? __pbn__Key;
-
-        [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-        public CMsgItemBattlerItem Value { get; set; }
-
-    }
+    [global::ProtoBuf.ProtoMap]
+    public global::System.Collections.Generic.Dictionary<uint, CMsgItemBattlerItem> Abilities { get; } = new global::System.Collections.Generic.Dictionary<uint, CMsgItemBattlerItem>();
 
 }
 
@@ -618,7 +576,8 @@ public partial class CMsgItemBattlerWorldData : global::ProtoBuf.IExtensible
     public CMsgItemBattlerFightResult FightResult { get; set; }
 
     [global::ProtoBuf.ProtoMember(9, Name = @"items")]
-    public global::System.Collections.Generic.List<ItemsEntry> Items { get; } = new global::System.Collections.Generic.List<ItemsEntry>();
+    [global::ProtoBuf.ProtoMap]
+    public global::System.Collections.Generic.Dictionary<uint, CMsgItemBattlerItem> Items { get; } = new global::System.Collections.Generic.Dictionary<uint, CMsgItemBattlerItem>();
 
     [global::ProtoBuf.ProtoMember(10, Name = @"day")]
     public int Day
@@ -655,28 +614,6 @@ public partial class CMsgItemBattlerWorldData : global::ProtoBuf.IExtensible
     public bool ShouldSerializeConceded() => __pbn__Conceded != null;
     public void ResetConceded() => __pbn__Conceded = null;
     private bool? __pbn__Conceded;
-
-    [global::ProtoBuf.ProtoContract()]
-    public partial class ItemsEntry : global::ProtoBuf.IExtensible
-    {
-        private global::ProtoBuf.IExtension __pbn__extensionData;
-        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-        [global::ProtoBuf.ProtoMember(1, Name = @"key")]
-        public uint Key
-        {
-            get => __pbn__Key.GetValueOrDefault();
-            set => __pbn__Key = value;
-        }
-        public bool ShouldSerializeKey() => __pbn__Key != null;
-        public void ResetKey() => __pbn__Key = null;
-        private uint? __pbn__Key;
-
-        [global::ProtoBuf.ProtoMember(2, Name = @"value")]
-        public CMsgItemBattlerItem Value { get; set; }
-
-    }
 
 }
 

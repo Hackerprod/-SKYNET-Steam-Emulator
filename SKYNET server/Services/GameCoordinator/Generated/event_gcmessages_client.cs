@@ -77,37 +77,40 @@ public partial class CMsgClientToGCGetEventPointsResponse : global::ProtoBuf.IEx
 }
 
 [global::ProtoBuf.ProtoContract()]
-public partial class CMsgEventAction : global::ProtoBuf.IExtensible
+public partial class CMsgGCToClientEventPointsUpdated : global::ProtoBuf.IExtensible
 {
     private global::ProtoBuf.IExtension __pbn__extensionData;
     global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
         => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
 
-    [global::ProtoBuf.ProtoMember(1, Name = @"action_id")]
-    public uint ActionId
+    [global::ProtoBuf.ProtoMember(1, Name = @"event_id")]
+    [global::System.ComponentModel.DefaultValue(EEvent.EventIdNone)]
+    public EEvent EventId
     {
-        get => __pbn__ActionId.GetValueOrDefault();
-        set => __pbn__ActionId = value;
+        get => __pbn__EventId ?? EEvent.EventIdNone;
+        set => __pbn__EventId = value;
     }
-    public bool ShouldSerializeActionId() => __pbn__ActionId != null;
-    public void ResetActionId() => __pbn__ActionId = null;
-    private uint? __pbn__ActionId;
+    public bool ShouldSerializeEventId() => __pbn__EventId != null;
+    public void ResetEventId() => __pbn__EventId = null;
+    private EEvent? __pbn__EventId;
 
-    [global::ProtoBuf.ProtoMember(2, Name = @"times_completed")]
-    [global::System.ComponentModel.DefaultValue(1)]
-    public uint TimesCompleted
+    [global::ProtoBuf.ProtoMember(2, Name = @"event_points")]
+    public CMsgUserEventPoints EventPoints { get; set; }
+
+    [global::ProtoBuf.ProtoMember(3, Name = @"audit_action")]
+    public uint AuditAction
     {
-        get => __pbn__TimesCompleted ?? 1;
-        set => __pbn__TimesCompleted = value;
+        get => __pbn__AuditAction.GetValueOrDefault();
+        set => __pbn__AuditAction = value;
     }
-    public bool ShouldSerializeTimesCompleted() => __pbn__TimesCompleted != null;
-    public void ResetTimesCompleted() => __pbn__TimesCompleted = null;
-    private uint? __pbn__TimesCompleted;
+    public bool ShouldSerializeAuditAction() => __pbn__AuditAction != null;
+    public void ResetAuditAction() => __pbn__AuditAction = null;
+    private uint? __pbn__AuditAction;
 
 }
 
 [global::ProtoBuf.ProtoContract()]
-public partial class CMsgUserEventPoints : global::ProtoBuf.IExtensible
+public partial class CMsgClientToGCGetPeriodicResource : global::ProtoBuf.IExtensible
 {
     private global::ProtoBuf.IExtension __pbn__extensionData;
     global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
@@ -123,47 +126,112 @@ public partial class CMsgUserEventPoints : global::ProtoBuf.IExtensible
     public void ResetAccountId() => __pbn__AccountId = null;
     private uint? __pbn__AccountId;
 
-    [global::ProtoBuf.ProtoMember(2, Name = @"event_id")]
-    public uint EventId
+    [global::ProtoBuf.ProtoMember(2, Name = @"periodic_resource_id")]
+    public uint PeriodicResourceId
     {
-        get => __pbn__EventId.GetValueOrDefault();
+        get => __pbn__PeriodicResourceId.GetValueOrDefault();
+        set => __pbn__PeriodicResourceId = value;
+    }
+    public bool ShouldSerializePeriodicResourceId() => __pbn__PeriodicResourceId != null;
+    public void ResetPeriodicResourceId() => __pbn__PeriodicResourceId = null;
+    private uint? __pbn__PeriodicResourceId;
+
+    [global::ProtoBuf.ProtoMember(3, Name = @"timestamp")]
+    public uint Timestamp
+    {
+        get => __pbn__Timestamp.GetValueOrDefault();
+        set => __pbn__Timestamp = value;
+    }
+    public bool ShouldSerializeTimestamp() => __pbn__Timestamp != null;
+    public void ResetTimestamp() => __pbn__Timestamp = null;
+    private uint? __pbn__Timestamp;
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCGetPeriodicResourceResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"result")]
+    [global::System.ComponentModel.DefaultValue(EResponse.keInternalError)]
+    public EResponse Result
+    {
+        get => __pbn__Result ?? EResponse.keInternalError;
+        set => __pbn__Result = value;
+    }
+    public bool ShouldSerializeResult() => __pbn__Result != null;
+    public void ResetResult() => __pbn__Result = null;
+    private EResponse? __pbn__Result;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"periodic_resource_value")]
+    public CMsgPeriodicResourceValue PeriodicResourceValue { get; set; }
+
+    [global::ProtoBuf.ProtoContract()]
+    public enum EResponse
+    {
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInternalError")]
+        keInternalError = 0,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eSuccess")]
+        keSuccess = 1,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTooBusy")]
+        keTooBusy = 2,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eDisabled")]
+        keDisabled = 3,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTimeout")]
+        keTimeout = 4,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotAllowed")]
+        keNotAllowed = 5,
+    }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgGCToClientPeriodicResourceUpdated : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"periodic_resource_key")]
+    public CMsgPeriodicResourceKey PeriodicResourceKey { get; set; }
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"periodic_resource_value")]
+    public CMsgPeriodicResourceValue PeriodicResourceValue { get; set; }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDevGrantEventPoints : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"event_id")]
+    [global::System.ComponentModel.DefaultValue(EEvent.EventIdNone)]
+    public EEvent EventId
+    {
+        get => __pbn__EventId ?? EEvent.EventIdNone;
         set => __pbn__EventId = value;
     }
     public bool ShouldSerializeEventId() => __pbn__EventId != null;
     public void ResetEventId() => __pbn__EventId = null;
-    private uint? __pbn__EventId;
+    private EEvent? __pbn__EventId;
 
-    [global::ProtoBuf.ProtoMember(3, Name = @"total_points")]
-    public uint TotalPoints
+    [global::ProtoBuf.ProtoMember(2, Name = @"event_points")]
+    public uint EventPoints
     {
-        get => __pbn__TotalPoints.GetValueOrDefault();
-        set => __pbn__TotalPoints = value;
+        get => __pbn__EventPoints.GetValueOrDefault();
+        set => __pbn__EventPoints = value;
     }
-    public bool ShouldSerializeTotalPoints() => __pbn__TotalPoints != null;
-    public void ResetTotalPoints() => __pbn__TotalPoints = null;
-    private uint? __pbn__TotalPoints;
+    public bool ShouldSerializeEventPoints() => __pbn__EventPoints != null;
+    public void ResetEventPoints() => __pbn__EventPoints = null;
+    private uint? __pbn__EventPoints;
 
-    [global::ProtoBuf.ProtoMember(4, Name = @"total_premium_points")]
-    public uint TotalPremiumPoints
-    {
-        get => __pbn__TotalPremiumPoints.GetValueOrDefault();
-        set => __pbn__TotalPremiumPoints = value;
-    }
-    public bool ShouldSerializeTotalPremiumPoints() => __pbn__TotalPremiumPoints != null;
-    public void ResetTotalPremiumPoints() => __pbn__TotalPremiumPoints = null;
-    private uint? __pbn__TotalPremiumPoints;
-
-    [global::ProtoBuf.ProtoMember(5, Name = @"points")]
-    public uint Points
-    {
-        get => __pbn__Points.GetValueOrDefault();
-        set => __pbn__Points = value;
-    }
-    public bool ShouldSerializePoints() => __pbn__Points != null;
-    public void ResetPoints() => __pbn__Points = null;
-    private uint? __pbn__Points;
-
-    [global::ProtoBuf.ProtoMember(6, Name = @"premium_points")]
+    [global::ProtoBuf.ProtoMember(3, Name = @"premium_points")]
     public uint PremiumPoints
     {
         get => __pbn__PremiumPoints.GetValueOrDefault();
@@ -173,29 +241,589 @@ public partial class CMsgUserEventPoints : global::ProtoBuf.IExtensible
     public void ResetPremiumPoints() => __pbn__PremiumPoints = null;
     private uint? __pbn__PremiumPoints;
 
-    [global::ProtoBuf.ProtoMember(7, Name = @"completed_actions")]
-    public global::System.Collections.Generic.List<CMsgEventAction> CompletedActions { get; } = new global::System.Collections.Generic.List<CMsgEventAction>();
+}
 
-    [global::ProtoBuf.ProtoMember(8, Name = @"owned")]
-    public bool Owned
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDevGrantEventPointsResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"result")]
+    [global::System.ComponentModel.DefaultValue(EResponse.keInternalError)]
+    public EResponse Result
     {
-        get => __pbn__Owned.GetValueOrDefault();
-        set => __pbn__Owned = value;
+        get => __pbn__Result ?? EResponse.keInternalError;
+        set => __pbn__Result = value;
     }
-    public bool ShouldSerializeOwned() => __pbn__Owned != null;
-    public void ResetOwned() => __pbn__Owned = null;
-    private bool? __pbn__Owned;
+    public bool ShouldSerializeResult() => __pbn__Result != null;
+    public void ResetResult() => __pbn__Result = null;
+    private EResponse? __pbn__Result;
 
-    [global::ProtoBuf.ProtoMember(9, Name = @"active_season_id")]
-    public uint ActiveSeasonId
+    [global::ProtoBuf.ProtoContract()]
+    public enum EResponse
     {
-        get => __pbn__ActiveSeasonId.GetValueOrDefault();
-        set => __pbn__ActiveSeasonId = value;
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInternalError")]
+        keInternalError = 0,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eSuccess")]
+        keSuccess = 1,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTooBusy")]
+        keTooBusy = 2,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eDisabled")]
+        keDisabled = 3,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTimeout")]
+        keTimeout = 4,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotAllowed")]
+        keNotAllowed = 5,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInvalidEvent")]
+        keInvalidEvent = 6,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInvalidPoints")]
+        keInvalidPoints = 7,
     }
-    public bool ShouldSerializeActiveSeasonId() => __pbn__ActiveSeasonId != null;
-    public void ResetActiveSeasonId() => __pbn__ActiveSeasonId = null;
-    private uint? __pbn__ActiveSeasonId;
 
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDevReloadEventSchema : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDevReloadEventSchemaResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"result")]
+    [global::System.ComponentModel.DefaultValue(EResponse.keInternalError)]
+    public EResponse Result
+    {
+        get => __pbn__Result ?? EResponse.keInternalError;
+        set => __pbn__Result = value;
+    }
+    public bool ShouldSerializeResult() => __pbn__Result != null;
+    public void ResetResult() => __pbn__Result = null;
+    private EResponse? __pbn__Result;
+
+    [global::ProtoBuf.ProtoContract()]
+    public enum EResponse
+    {
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInternalError")]
+        keInternalError = 0,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eSuccess")]
+        keSuccess = 1,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTooBusy")]
+        keTooBusy = 2,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eDisabled")]
+        keDisabled = 3,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTimeout")]
+        keTimeout = 4,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotAllowed")]
+        keNotAllowed = 5,
+    }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDevResetEventState : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"event_id")]
+    [global::System.ComponentModel.DefaultValue(EEvent.EventIdNone)]
+    public EEvent EventId
+    {
+        get => __pbn__EventId ?? EEvent.EventIdNone;
+        set => __pbn__EventId = value;
+    }
+    public bool ShouldSerializeEventId() => __pbn__EventId != null;
+    public void ResetEventId() => __pbn__EventId = null;
+    private EEvent? __pbn__EventId;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"remove_audit")]
+    public bool RemoveAudit
+    {
+        get => __pbn__RemoveAudit.GetValueOrDefault();
+        set => __pbn__RemoveAudit = value;
+    }
+    public bool ShouldSerializeRemoveAudit() => __pbn__RemoveAudit != null;
+    public void ResetRemoveAudit() => __pbn__RemoveAudit = null;
+    private bool? __pbn__RemoveAudit;
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDevResetEventStateResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"result")]
+    [global::System.ComponentModel.DefaultValue(EResponse.keInternalError)]
+    public EResponse Result
+    {
+        get => __pbn__Result ?? EResponse.keInternalError;
+        set => __pbn__Result = value;
+    }
+    public bool ShouldSerializeResult() => __pbn__Result != null;
+    public void ResetResult() => __pbn__Result = null;
+    private EResponse? __pbn__Result;
+
+    [global::ProtoBuf.ProtoContract()]
+    public enum EResponse
+    {
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInternalError")]
+        keInternalError = 0,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eSuccess")]
+        keSuccess = 1,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTooBusy")]
+        keTooBusy = 2,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eDisabled")]
+        keDisabled = 3,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTimeout")]
+        keTimeout = 4,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotAllowed")]
+        keNotAllowed = 5,
+    }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDevGrantEventAction : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"event_id")]
+    [global::System.ComponentModel.DefaultValue(EEvent.EventIdNone)]
+    public EEvent EventId
+    {
+        get => __pbn__EventId ?? EEvent.EventIdNone;
+        set => __pbn__EventId = value;
+    }
+    public bool ShouldSerializeEventId() => __pbn__EventId != null;
+    public void ResetEventId() => __pbn__EventId = null;
+    private EEvent? __pbn__EventId;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"action_id")]
+    public uint ActionId
+    {
+        get => __pbn__ActionId.GetValueOrDefault();
+        set => __pbn__ActionId = value;
+    }
+    public bool ShouldSerializeActionId() => __pbn__ActionId != null;
+    public void ResetActionId() => __pbn__ActionId = null;
+    private uint? __pbn__ActionId;
+
+    [global::ProtoBuf.ProtoMember(3, Name = @"action_score")]
+    public uint ActionScore
+    {
+        get => __pbn__ActionScore.GetValueOrDefault();
+        set => __pbn__ActionScore = value;
+    }
+    public bool ShouldSerializeActionScore() => __pbn__ActionScore != null;
+    public void ResetActionScore() => __pbn__ActionScore = null;
+    private uint? __pbn__ActionScore;
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDevGrantEventActionResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"result")]
+    [global::System.ComponentModel.DefaultValue(EResponse.keInternalError)]
+    public EResponse Result
+    {
+        get => __pbn__Result ?? EResponse.keInternalError;
+        set => __pbn__Result = value;
+    }
+    public bool ShouldSerializeResult() => __pbn__Result != null;
+    public void ResetResult() => __pbn__Result = null;
+    private EResponse? __pbn__Result;
+
+    [global::ProtoBuf.ProtoContract()]
+    public enum EResponse
+    {
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInternalError")]
+        keInternalError = 0,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eSuccess")]
+        keSuccess = 1,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTooBusy")]
+        keTooBusy = 2,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eDisabled")]
+        keDisabled = 3,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTimeout")]
+        keTimeout = 4,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotAllowed")]
+        keNotAllowed = 5,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInvalidEvent")]
+        keInvalidEvent = 6,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInvalidAccount")]
+        keInvalidAccount = 7,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eGrantFailed")]
+        keGrantFailed = 8,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotGranted")]
+        keNotGranted = 9,
+    }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDevResetEventActions : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"event_id")]
+    [global::System.ComponentModel.DefaultValue(EEvent.EventIdNone)]
+    public EEvent EventId
+    {
+        get => __pbn__EventId ?? EEvent.EventIdNone;
+        set => __pbn__EventId = value;
+    }
+    public bool ShouldSerializeEventId() => __pbn__EventId != null;
+    public void ResetEventId() => __pbn__EventId = null;
+    private EEvent? __pbn__EventId;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"start_action_id")]
+    public uint StartActionId
+    {
+        get => __pbn__StartActionId.GetValueOrDefault();
+        set => __pbn__StartActionId = value;
+    }
+    public bool ShouldSerializeStartActionId() => __pbn__StartActionId != null;
+    public void ResetStartActionId() => __pbn__StartActionId = null;
+    private uint? __pbn__StartActionId;
+
+    [global::ProtoBuf.ProtoMember(3, Name = @"end_action_id")]
+    public uint EndActionId
+    {
+        get => __pbn__EndActionId.GetValueOrDefault();
+        set => __pbn__EndActionId = value;
+    }
+    public bool ShouldSerializeEndActionId() => __pbn__EndActionId != null;
+    public void ResetEndActionId() => __pbn__EndActionId = null;
+    private uint? __pbn__EndActionId;
+
+    [global::ProtoBuf.ProtoMember(4, Name = @"remove_audit")]
+    public bool RemoveAudit
+    {
+        get => __pbn__RemoveAudit.GetValueOrDefault();
+        set => __pbn__RemoveAudit = value;
+    }
+    public bool ShouldSerializeRemoveAudit() => __pbn__RemoveAudit != null;
+    public void ResetRemoveAudit() => __pbn__RemoveAudit = null;
+    private bool? __pbn__RemoveAudit;
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDevResetEventActionsResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"result")]
+    [global::System.ComponentModel.DefaultValue(EResponse.keInternalError)]
+    public EResponse Result
+    {
+        get => __pbn__Result ?? EResponse.keInternalError;
+        set => __pbn__Result = value;
+    }
+    public bool ShouldSerializeResult() => __pbn__Result != null;
+    public void ResetResult() => __pbn__Result = null;
+    private EResponse? __pbn__Result;
+
+    [global::ProtoBuf.ProtoContract()]
+    public enum EResponse
+    {
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInternalError")]
+        keInternalError = 0,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eSuccess")]
+        keSuccess = 1,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTooBusy")]
+        keTooBusy = 2,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eDisabled")]
+        keDisabled = 3,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTimeout")]
+        keTimeout = 4,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotAllowed")]
+        keNotAllowed = 5,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInvalidEvent")]
+        keInvalidEvent = 6,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInvalidAccount")]
+        keInvalidAccount = 7,
+    }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCClaimEventAction : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"event_id")]
+    [global::System.ComponentModel.DefaultValue(EEvent.EventIdNone)]
+    public EEvent EventId
+    {
+        get => __pbn__EventId ?? EEvent.EventIdNone;
+        set => __pbn__EventId = value;
+    }
+    public bool ShouldSerializeEventId() => __pbn__EventId != null;
+    public void ResetEventId() => __pbn__EventId = null;
+    private EEvent? __pbn__EventId;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"action_id")]
+    public uint ActionId
+    {
+        get => __pbn__ActionId.GetValueOrDefault();
+        set => __pbn__ActionId = value;
+    }
+    public bool ShouldSerializeActionId() => __pbn__ActionId != null;
+    public void ResetActionId() => __pbn__ActionId = null;
+    private uint? __pbn__ActionId;
+
+    [global::ProtoBuf.ProtoMember(3, Name = @"quantity")]
+    public uint Quantity
+    {
+        get => __pbn__Quantity.GetValueOrDefault();
+        set => __pbn__Quantity = value;
+    }
+    public bool ShouldSerializeQuantity() => __pbn__Quantity != null;
+    public void ResetQuantity() => __pbn__Quantity = null;
+    private uint? __pbn__Quantity;
+
+    [global::ProtoBuf.ProtoMember(4, Name = @"score_mode")]
+    [global::System.ComponentModel.DefaultValue(EEventActionScoreMode.keEventActionScoreModeAdd)]
+    public EEventActionScoreMode ScoreMode
+    {
+        get => __pbn__ScoreMode ?? EEventActionScoreMode.keEventActionScoreModeAdd;
+        set => __pbn__ScoreMode = value;
+    }
+    public bool ShouldSerializeScoreMode() => __pbn__ScoreMode != null;
+    public void ResetScoreMode() => __pbn__ScoreMode = null;
+    private EEventActionScoreMode? __pbn__ScoreMode;
+
+    [global::ProtoBuf.ProtoMember(5, Name = @"suppress_rewards")]
+    public bool SuppressRewards
+    {
+        get => __pbn__SuppressRewards.GetValueOrDefault();
+        set => __pbn__SuppressRewards = value;
+    }
+    public bool ShouldSerializeSuppressRewards() => __pbn__SuppressRewards != null;
+    public void ResetSuppressRewards() => __pbn__SuppressRewards = null;
+    private bool? __pbn__SuppressRewards;
+
+    [global::ProtoBuf.ProtoMember(6, Name = @"claim_data")]
+    public byte[] ClaimData
+    {
+        get => __pbn__ClaimData;
+        set => __pbn__ClaimData = value;
+    }
+    public bool ShouldSerializeClaimData() => __pbn__ClaimData != null;
+    public void ResetClaimData() => __pbn__ClaimData = null;
+    private byte[] __pbn__ClaimData;
+
+    [global::ProtoBuf.ProtoMember(7, Name = @"consume_item_id")]
+    public ulong ConsumeItemId
+    {
+        get => __pbn__ConsumeItemId.GetValueOrDefault();
+        set => __pbn__ConsumeItemId = value;
+    }
+    public bool ShouldSerializeConsumeItemId() => __pbn__ConsumeItemId != null;
+    public void ResetConsumeItemId() => __pbn__ConsumeItemId = null;
+    private ulong? __pbn__ConsumeItemId;
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgEventActionGrantLootListRewardData : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"item_def")]
+    public uint[] ItemDefs { get; set; }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgEventActionGrantResult : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"action_id")]
+    public uint ActionId
+    {
+        get => __pbn__ActionId.GetValueOrDefault();
+        set => __pbn__ActionId = value;
+    }
+    public bool ShouldSerializeActionId() => __pbn__ActionId != null;
+    public void ResetActionId() => __pbn__ActionId = null;
+    private uint? __pbn__ActionId;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"grant_index")]
+    public uint GrantIndex
+    {
+        get => __pbn__GrantIndex.GetValueOrDefault();
+        set => __pbn__GrantIndex = value;
+    }
+    public bool ShouldSerializeGrantIndex() => __pbn__GrantIndex != null;
+    public void ResetGrantIndex() => __pbn__GrantIndex = null;
+    private uint? __pbn__GrantIndex;
+
+    [global::ProtoBuf.ProtoMember(3, Name = @"score_index")]
+    public uint ScoreIndex
+    {
+        get => __pbn__ScoreIndex.GetValueOrDefault();
+        set => __pbn__ScoreIndex = value;
+    }
+    public bool ShouldSerializeScoreIndex() => __pbn__ScoreIndex != null;
+    public void ResetScoreIndex() => __pbn__ScoreIndex = null;
+    private uint? __pbn__ScoreIndex;
+
+    [global::ProtoBuf.ProtoMember(4, Name = @"reward_index")]
+    public uint RewardIndex
+    {
+        get => __pbn__RewardIndex.GetValueOrDefault();
+        set => __pbn__RewardIndex = value;
+    }
+    public bool ShouldSerializeRewardIndex() => __pbn__RewardIndex != null;
+    public void ResetRewardIndex() => __pbn__RewardIndex = null;
+    private uint? __pbn__RewardIndex;
+
+    [global::ProtoBuf.ProtoMember(5, Name = @"grant_data")]
+    public byte[] GrantData
+    {
+        get => __pbn__GrantData;
+        set => __pbn__GrantData = value;
+    }
+    public bool ShouldSerializeGrantData() => __pbn__GrantData != null;
+    public void ResetGrantData() => __pbn__GrantData = null;
+    private byte[] __pbn__GrantData;
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCClaimEventActionResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"result")]
+    [global::System.ComponentModel.DefaultValue(EResponse.keInternalError)]
+    public EResponse Result
+    {
+        get => __pbn__Result ?? EResponse.keInternalError;
+        set => __pbn__Result = value;
+    }
+    public bool ShouldSerializeResult() => __pbn__Result != null;
+    public void ResetResult() => __pbn__Result = null;
+    private EResponse? __pbn__Result;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"grant_results")]
+    public global::System.Collections.Generic.List<CMsgEventActionGrantResult> GrantResults { get; } = new global::System.Collections.Generic.List<CMsgEventActionGrantResult>();
+
+    [global::ProtoBuf.ProtoContract()]
+    public enum EResponse
+    {
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInternalError")]
+        keInternalError = 0,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eSuccess")]
+        keSuccess = 1,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTooBusy")]
+        keTooBusy = 2,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eDisabled")]
+        keDisabled = 3,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTimeout")]
+        keTimeout = 4,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotAllowed")]
+        keNotAllowed = 5,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInvalidAction")]
+        keInvalidAction = 6,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInvalidEvent")]
+        keInvalidEvent = 7,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eEventNotActive")]
+        keEventNotActive = 8,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eEventNotOwned")]
+        keEventNotOwned = 9,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInsufficientLevel")]
+        keInsufficientLevel = 10,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInsufficientPoints")]
+        keInsufficientPoints = 11,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eAlreadyClaimed")]
+        keAlreadyClaimed = 12,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInvalidScoreMode")]
+        keInvalidScoreMode = 13,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eRequiresSubscription")]
+        keRequiresSubscription = 14,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInvalidItem")]
+        keInvalidItem = 15,
+    }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public enum EGCEventClientMessages
+{
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCGetEventPoints")]
+    kEMsgClientToGCGetEventPoints = 15000,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCGetEventPointsResponse")]
+    kEMsgClientToGCGetEventPointsResponse = 15001,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgGCToClientEventPointsUpdated")]
+    kEMsgGCToClientEventPointsUpdated = 15002,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDevGrantEventPoints")]
+    kEMsgClientToGCDevGrantEventPoints = 15003,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDevGrantEventPointsResponse")]
+    kEMsgClientToGCDevGrantEventPointsResponse = 15004,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDevReloadEventSchema")]
+    kEMsgClientToGCDevReloadEventSchema = 15005,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDevReloadEventSchemaResponse")]
+    kEMsgClientToGCDevReloadEventSchemaResponse = 15006,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDevResetEventState")]
+    kEMsgClientToGCDevResetEventState = 15007,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDevResetEventStateResponse")]
+    kEMsgClientToGCDevResetEventStateResponse = 15008,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDevGrantEventAction")]
+    kEMsgClientToGCDevGrantEventAction = 15009,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDevGrantEventActionResponse")]
+    kEMsgClientToGCDevGrantEventActionResponse = 15010,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDevResetEventActions")]
+    kEMsgClientToGCDevResetEventActions = 15011,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDevResetEventActionsResponse")]
+    kEMsgClientToGCDevResetEventActionsResponse = 15012,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCClaimEventAction")]
+    kEMsgClientToGCClaimEventAction = 15020,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCClaimEventActionResponse")]
+    kEMsgClientToGCClaimEventActionResponse = 15021,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCGetPeriodicResource")]
+    kEMsgClientToGCGetPeriodicResource = 15100,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCGetPeriodicResourceResponse")]
+    kEMsgClientToGCGetPeriodicResourceResponse = 15101,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgGCToClientPeriodicResourceUpdated")]
+    kEMsgGCToClientPeriodicResourceUpdated = 15102,
 }
 
 #pragma warning restore CS0612, CS0618, CS1591, CS3021, CS8981, IDE0079, IDE1006, RCS1036, RCS1057, RCS1085, RCS1192

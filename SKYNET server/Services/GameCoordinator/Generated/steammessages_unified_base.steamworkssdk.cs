@@ -15,44 +15,5 @@ public enum EProtoExecutionSite
     kEProtoExecutionSiteSteamClient = 3,
 }
 
-public static partial class Extensions
-{
-    public static string GetDescription(this global::Google.Protobuf.Reflection.FieldOptions obj)
-        => obj == null ? default : global::ProtoBuf.Extensible.GetValue<string>(obj, 50000);
-
-    public static void SetDescription(this global::Google.Protobuf.Reflection.FieldOptions obj, string value)
-        => global::ProtoBuf.Extensible.AppendValue<string>(obj, 50000, value);
-
-    public static string GetServiceDescription(this global::Google.Protobuf.Reflection.ServiceOptions obj)
-        => obj == null ? default : global::ProtoBuf.Extensible.GetValue<string>(obj, 50000);
-
-    public static void SetServiceDescription(this global::Google.Protobuf.Reflection.ServiceOptions obj, string value)
-        => global::ProtoBuf.Extensible.AppendValue<string>(obj, 50000, value);
-
-    public static EProtoExecutionSite GetServiceExecutionSite(this global::Google.Protobuf.Reflection.ServiceOptions obj)
-        => obj == null ? default : global::ProtoBuf.Extensible.GetValue<EProtoExecutionSite>(obj, 50008);
-
-    public static void SetServiceExecutionSite(this global::Google.Protobuf.Reflection.ServiceOptions obj, EProtoExecutionSite value)
-        => global::ProtoBuf.Extensible.AppendValue<EProtoExecutionSite>(obj, 50008, value);
-
-    public static string GetMethodDescription(this global::Google.Protobuf.Reflection.MethodOptions obj)
-        => obj == null ? default : global::ProtoBuf.Extensible.GetValue<string>(obj, 50000);
-
-    public static void SetMethodDescription(this global::Google.Protobuf.Reflection.MethodOptions obj, string value)
-        => global::ProtoBuf.Extensible.AppendValue<string>(obj, 50000, value);
-
-    public static string GetEnumDescription(this global::Google.Protobuf.Reflection.EnumOptions obj)
-        => obj == null ? default : global::ProtoBuf.Extensible.GetValue<string>(obj, 50000);
-
-    public static void SetEnumDescription(this global::Google.Protobuf.Reflection.EnumOptions obj, string value)
-        => global::ProtoBuf.Extensible.AppendValue<string>(obj, 50000, value);
-
-    public static string GetEnumValueDescription(this global::Google.Protobuf.Reflection.EnumValueOptions obj)
-        => obj == null ? default : global::ProtoBuf.Extensible.GetValue<string>(obj, 50000);
-
-    public static void SetEnumValueDescription(this global::Google.Protobuf.Reflection.EnumValueOptions obj, string value)
-        => global::ProtoBuf.Extensible.AppendValue<string>(obj, 50000, value);
-
-}
 #pragma warning restore CS0612, CS0618, CS1591, CS3021, CS8981, IDE0079, IDE1006, RCS1036, RCS1057, RCS1085, RCS1192
 #endregion
