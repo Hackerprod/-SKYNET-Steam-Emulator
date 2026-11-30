@@ -5,7 +5,7 @@ namespace SKYNET.Hook;
 
 /// <summary>
 /// ISteamHTTP (STEAMHTTP_INTERFACE_VERSION001..003): no real network access, like the legacy SteamHTTP.cs. The SDR config fetch is answered from
-/// our own config, two web API paths that games poll for event and league data get the legacy empty-result bodies, every other URL gets 200 "{}".
+/// our own config, two web API paths that games poll for event and league data get the legacy empty-result bodies, Valve web API paths (/webapi/...) are answered by the server when it serves them, every other URL gets 200 "{}".
 /// Responses carry the Content-Type and Content-Length headers the legacy generated.
 /// SetCookie, ReleaseCookieContainer and GetHTTPStreamingResponseBodyData answer true (the default branch of Call).
 /// </summary>
@@ -49,7 +49,21 @@ internal static class Http
             return "{\"success\":1,\"events\":[],\"results_html\":\"\",\"last_time\":0,\"more_events\":false,\"total_count\":0}";
         if (url.IndexOf("proregistration/getdpcdata", StringComparison.OrdinalIgnoreCase) >= 0)
             return "{\"success\":true,\"leagues\":[],\"teams\":[],\"players\":[]}";
+        // Valve web API calls (paths under /webapi/) are answered by the server when it serves them, otherwise with the same empty object
+        if (IsServerAnswered(url))
+        {
+            var b = Srv.WebApi(url);
+            if (b != null) return b;
+        }
         return "{}";
+    }
+
+    /// <summary>An absolute http(s) URL whose path, with repeated slashes collapsed, starts with /webapi/ (the host does not matter).</summary>
+    private static bool IsServerAnswered(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps)) return false;
+        var path = System.Text.RegularExpressions.Regex.Replace(u.AbsolutePath, "/{2,}", "/");
+        return path.StartsWith("/webapi/", StringComparison.OrdinalIgnoreCase);
     }
 
     public static long Call(string m, long[] r, bool gs = false)

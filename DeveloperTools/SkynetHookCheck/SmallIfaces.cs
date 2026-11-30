@@ -278,6 +278,7 @@ internal static unsafe class SmallIfaces
         var port = 0; { var tl = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); tl.Start(); port = ((System.Net.IPEndPoint)tl.LocalEndpoint).Port; tl.Stop(); }
         var lst = new System.Net.HttpListener(); lst.Prefixes.Add("http://127.0.0.1:" + port + "/"); lst.Start();
         var stop = false;
+        var webHits = 0; string? webAuth = null, webUrl = null;
         var srv = new Thread(() =>
         {
             while (!stop)
@@ -289,6 +290,14 @@ internal static unsafe class SmallIfaces
                 {
                     try
                     {
+                        if (c.Request.Url!.AbsolutePath == "/api/webapi")   // the server's web API endpoint, answered before the SDR catch-all
+                        {
+                            Interlocked.Increment(ref webHits); webAuth = c.Request.Headers["Authorization"]; webUrl = c.Request.QueryString["url"];
+                            var unknown = (webUrl ?? "").Contains("/webapi/Unknown");
+                            var wb = unknown ? new byte[0] : System.Text.Encoding.UTF8.GetBytes("{\"player_infos\":[[]],\"success\":true}");
+                            c.Response.StatusCode = unknown ? 404 : 200; c.Response.ContentType = "application/json"; c.Response.OutputStream.Write(wb, 0, wb.Length); c.Response.Close();
+                            return;
+                        }
                         if (c.Request.Url!.AbsolutePath.EndsWith("/networking/sdr/relays")) Thread.Sleep(2000);
                         var b = System.Text.Encoding.UTF8.GetBytes("{\"Ini\":\"[SDR]\\nRevision=5\\n[Relay.tst]\\nAddress=10.1.2.3\\nPort=28009\\n\"}");
                         c.Response.ContentType = "application/json"; c.Response.OutputStream.Write(b, 0, b.Length); c.Response.Close();
@@ -342,6 +351,34 @@ internal static unsafe class SmallIfaces
             Check(s1.size > 2 && (uint)s1.size == s1.structSize && s1.body.Contains("\"tst\"") && J.Parse(s1.body) != null, "HTTP SDR request: callback body size equals GetHTTPResponseBodySize and the data, which holds the relay (size " + s1.size + ", struct " + s1.structSize + ")");
             var s2 = One("https://api.steampowered.com/ISteamApps/GetSDRConfig/v1?appid=1", 3000);
             Check(s2.sendMs < 100 && s2.doneMs >= 200 && s2.doneMs < 1000 && s2.size > 2 && (uint)s2.size == s2.structSize, "HTTP second SDR request inside the cache window completes in about 250 ms (done " + s2.doneMs + " ms)");
+            // Valve web API URLs go to the server's /api/webapi, only with a session and never for other URLs; any failure completes with {}
+            var oldSession = Srv.HasSession;
+            var downField = typeof(Srv).GetField("_webApiDownUntil", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+            try
+            {
+                downField.SetValue(null, 0L); Srv.Token = "tok"; Srv.HasSession = true;
+                var wurl = "https://www.dota2.com//webapi/IDOTA2Fantasy/GetPlayerInfos/v001?account_ids=1&timestamp=2";
+                var w1 = One(wurl, 5000);
+                Check(w1.sendMs < 100 && w1.doneMs >= 200 && w1.doneMs < 1500 && w1.body == "{\"player_infos\":[[]],\"success\":true}" && (uint)w1.size == w1.structSize && webHits == 1
+                    && webAuth == "Bearer tok" && webUrl == wurl, "HTTP /webapi/ URL is answered by the server with its body (hits " + webHits + ", done " + w1.doneMs + " ms, body " + w1.body + ")");
+                var w2 = One("https://www.dota2.com/webapi/Unknown/x/v001", 5000);
+                Check(w2.body == "{}" && w2.size == 2 && w2.structSize == 2 && webHits == 2, "HTTP /webapi/ URL the server does not serve (404) completes with {}");
+                var w3 = One("https://example.invalid/ping", 3000); var w3b = One("https://example.invalid/x?u=/webapi/a", 3000);
+                Check(w3.body == "{}" && w3.doneMs >= 200 && w3.doneMs < 1000 && w3b.body == "{}" && webHits == 2, "HTTP non-/webapi/ URLs never reach the server endpoint");
+                Srv.HasSession = false;
+                var w4 = One(wurl, 3000);
+                Check(w4.body == "{}" && w4.doneMs < 1000 && webHits == 2, "HTTP /webapi/ URL without a session completes with {} and does not call the server");
+                Srv.HasSession = true; Srv.C.Server = "http://127.0.0.1:1/";
+                var w5 = One(wurl, 8000);
+                Check(w5.body == "{}" && w5.doneMs >= 0 && webHits == 2, "HTTP /webapi/ URL with the server down completes with {} (done " + w5.doneMs + " ms)");
+                Srv.C.Server = "http://127.0.0.1:" + port + "/";
+                var w6 = One(wurl, 3000);
+                Check(w6.body == "{}" && w6.doneMs < 1000 && webHits == 2, "HTTP after a failure the server is skipped for a while (negative cache)");
+                downField.SetValue(null, 0L);
+                var w7 = One(wurl, 5000);
+                Check(w7.body.StartsWith("{\"player_infos\"") && webHits == 3, "HTTP the server is used again once the negative cache expired");
+            }
+            finally { Srv.HasSession = oldSession; downField.SetValue(null, 0L); Srv.C.Server = "http://127.0.0.1:" + port + "/"; }
             // the relay list is unavailable: the body builder fails or falls back, and the call still completes with a consistent body
             ResetSdrCache(); Srv.C.Server = "http://127.0.0.1:1/";
             var s3 = One("https://api.steampowered.com/ISteamApps/GetSDRConfig/v1?appid=1", 9000);
