@@ -30,7 +30,7 @@ internal sealed class GcTap
     public void Run()
     {
         try { Write("meta", 0, 0, IntPtr.Zero, 0, "hook-loaded"); } catch { }
-        RemoteHooking.WakeUpProcess();
+        try { RemoteHooking.WakeUpProcess(); } catch { }
 
         // The Steam API module loads and initialises well after process start; poll until the interface can be resolved.
         while (true)

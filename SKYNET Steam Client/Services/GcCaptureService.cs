@@ -27,6 +27,8 @@ public sealed class GcCaptureService
     private readonly object _gate = new();
     private Process? _process;
     private bool _starting;
+    private CancellationTokenSource? _cancel;
+    private string _failure = "";
     private string? _folder;
     private bool _everStarted;
 
@@ -44,6 +46,9 @@ public sealed class GcCaptureService
     public bool IsRunning { get { lock (_gate) return _process != null; } }
 
     public bool IsBusy { get { lock (_gate) return _process != null || _starting; } }
+
+    /// <summary>Path of the game's executable, or null when it is not installed (used to show the game's own icon).</summary>
+    public string? GameExecutable => LocateGameExe();
 
     /// <summary>Folder of the current or last capture of this session, else the newest one on disk, else null.</summary>
     public string? Folder => _folder ?? NewestFolder();
@@ -82,7 +87,10 @@ public sealed class GcCaptureService
         catch { return false; }
     }
 
-    /// <summary>Starts the game with the recorder injected. Returns an error text, or null when it started.</summary>
+    /// <summary>
+    /// Asks Steam to start the game (the same request as a library launch, so the game gets exactly the environment Steam gives it) and returns at once;
+    /// a background watcher injects the recorder into the new game process the moment it appears. Returns an error text, or null when the request was made.
+    /// </summary>
     public string? Start()
     {
         lock (_gate)
@@ -93,8 +101,7 @@ public sealed class GcCaptureService
         try
         {
             var refusal = CheckEnvironment();
-            if (refusal != null) return refusal;
-            var exe = LocateGameExe()!;
+            if (refusal != null) { lock (_gate) _starting = false; return refusal; }
 
             var folder = Path.Combine(RootFolder, DateTime.Now.ToString("yyyyMMdd-HHmmss"));
             Directory.CreateDirectory(folder);
@@ -104,33 +111,47 @@ public sealed class GcCaptureService
             Config.DependencyPath = baseDir;
             Config.HelperLibraryLocation = baseDir;
             var hookDll = Path.Combine(baseDir, "SKYNET.Hook.dll");
-            if (!File.Exists(hookDll)) return "SKYNET.Hook.dll is missing beside the launcher.";
+            if (!File.Exists(hookDll)) { lock (_gate) _starting = false; return "SKYNET.Hook.dll is missing beside the launcher."; }
             var hook = LongPath.Normalize(HookShadow.Prepare(hookDll, Path.Combine(baseDir, "EasyHook.dll")));
-
-            // The environment Steam itself gives a game it starts; the previous values are put back afterwards (an emulated launch sets its own again).
-            var oldAppId = Environment.GetEnvironmentVariable("SteamAppId");
-            var oldGameId = Environment.GetEnvironmentVariable("SteamGameId");
-            int pid;
-            try
-            {
-                Environment.SetEnvironmentVariable("SteamAppId", AppId);
-                Environment.SetEnvironmentVariable("SteamGameId", AppId);
-                using (SteamEnvironment.Apply())
-                {
-                    RemoteHooking.CreateAndInject(LongPath.Normalize(exe), "-steam -console -novid", 0, InjectionOptions.Default, hook, hook, out pid,
-                        LongPath.NormalizeFolder(folder), CaptureRole, "", 0);
-                }
-            }
-            finally
-            {
-                Environment.SetEnvironmentVariable("SteamAppId", oldAppId);
-                Environment.SetEnvironmentVariable("SteamGameId", oldGameId);
-            }
 
             _folder = folder;
             _everStarted = true;
+            _failure = "";
             _readPos = 0; _lineHead.Clear(); _lineHeadFull = false; _messages = 0; _hooked = false; _last = "";
-            var proc = Process.GetProcessById(pid);
+            var cts = new CancellationTokenSource();
+            _cancel = cts;
+
+            Process.Start(new ProcessStartInfo("steam://run/" + AppId) { UseShellExecute = true });
+            _ = Task.Run(() => WatchAndInject(hook, folder, cts.Token));
+            return null;
+        }
+        catch (Exception ex)
+        {
+            lock (_gate) _starting = false;
+            return "The capture could not start: " + ex.Message;
+        }
+    }
+
+    // Waits for the game process Steam creates and injects as early as possible: the recorder only has to be in place before the game talks to its coordinator.
+    private void WatchAndInject(string hook, string folder, CancellationToken token)
+    {
+        try
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(120);
+            Process? proc = null;
+            while (!token.IsCancellationRequested && DateTime.UtcNow < deadline)
+            {
+                var found = Process.GetProcessesByName(GameProcessName);
+                if (found.Length > 0) { proc = found[0]; break; }
+                Thread.Sleep(10);
+            }
+            if (proc == null)
+            {
+                if (!token.IsCancellationRequested) _failure = "Steam did not start " + GameName + " within 2 minutes.";
+                return;
+            }
+
+            RemoteHooking.Inject(proc.Id, InjectionOptions.Default, hook, hook, LongPath.NormalizeFolder(folder), CaptureRole, "", 0);
             proc.EnableRaisingEvents = true;
             proc.Exited += (_, _) =>
             {
@@ -138,11 +159,14 @@ public sealed class GcCaptureService
                 try { Exited?.Invoke(); } catch { }
             };
             lock (_gate) _process = proc;
-            if (proc.HasExited) { lock (_gate) { if (ReferenceEquals(_process, proc)) _process = null; } }
-            return null;
+            if (proc.HasExited) lock (_gate) { if (ReferenceEquals(_process, proc)) _process = null; }
         }
-        catch (Exception ex) { return "The capture could not start: " + ex.Message; }
-        finally { lock (_gate) _starting = false; }
+        catch (Exception ex) { _failure = "The recorder could not be injected: " + ex.Message; }
+        finally
+        {
+            lock (_gate) _starting = false;
+            try { Exited?.Invoke(); } catch { }
+        }
     }
 
     /// <summary>Closes the game this service started (never another process): window close first, kill after 5 seconds.</summary>
@@ -150,6 +174,7 @@ public sealed class GcCaptureService
     {
         Process? proc;
         lock (_gate) proc = _process;
+        _cancel?.Cancel();
         if (proc == null) return;
         await Task.Run(() =>
         {
@@ -167,7 +192,8 @@ public sealed class GcCaptureService
     {
         Process? proc;
         lock (_gate) proc = _process;
-        if (proc == null && _starting) return "Starting...";
+        if (proc == null && _starting) return "Waiting for Steam to start " + GameName + "...";
+        if (proc == null && _failure.Length > 0) return _failure;
         if (proc == null)
         {
             if (_everStarted && _folder != null)

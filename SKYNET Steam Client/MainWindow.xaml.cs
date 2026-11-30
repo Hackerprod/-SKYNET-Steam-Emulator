@@ -219,13 +219,23 @@ public partial class MainWindow : Window
         var svc = App.GcCapture;
         CaptureStatus.Text = svc.Status();
         CaptureFolderText.Text = svc.Folder is { } folder ? "Folder: " + folder : "";
-        CaptureStartBtn.IsEnabled = !svc.IsBusy;
-        CaptureStopBtn.IsEnabled = svc.IsRunning;
+        CaptureToggleBtn.Content = svc.IsBusy ? "STOP CAPTURE" : "START CAPTURE";
+        CaptureToggleBtn.IsEnabled = true;
+        if (CaptureGameIcon.Source == null && svc.GameExecutable is { } exe) CaptureGameIcon.Source = Images.FromBytes(IconExtractor.ExtractPng(exe));
     }
 
-    private void CaptureStart_Click(object sender, RoutedEventArgs e)
+    // One button: starts a capture, or stops the running one (also cancels the wait for the game to start).
+    private async void CaptureToggle_Click(object sender, RoutedEventArgs e)
     {
         if (!CaptureAllowed) return;
+        if (App.GcCapture.IsBusy)
+        {
+            CaptureToggleBtn.IsEnabled = false;
+            await App.GcCapture.StopAsync();
+            RefreshCaptureUi();
+            return;
+        }
+
         var refusal = App.GcCapture.Preflight();
         if (refusal != null) { Views.Dialog.Info(this, "GC capture", refusal); RefreshCaptureUi(); return; }
 
@@ -236,17 +246,9 @@ public partial class MainWindow : Window
         if (GcCaptureService.SteamLooksSignedOut()) message += "\n\nSteam does not appear to be signed in.";
         if (!Views.Dialog.Confirm(this, "Start GC capture", message, "START CAPTURE", cancelIsDefault: true)) return;
 
-        CaptureStartBtn.IsEnabled = false;
+        CaptureToggleBtn.IsEnabled = false;
         var error = App.GcCapture.Start();
         if (error != null) Views.Dialog.Info(this, "GC capture", error);
-        RefreshCaptureUi();
-    }
-
-    private async void CaptureStop_Click(object sender, RoutedEventArgs e)
-    {
-        if (!CaptureAllowed) return;
-        CaptureStopBtn.IsEnabled = false;
-        await App.GcCapture.StopAsync();
         RefreshCaptureUi();
     }
 
