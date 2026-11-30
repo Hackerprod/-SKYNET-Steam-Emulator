@@ -10,6 +10,7 @@ declare global {
     }
 
     function messageType(): number;
+    function sourceJobId(): string;
     function body(): Uint8Array;
     function now(): number;
     function steamId(): bigint;
@@ -145,7 +146,7 @@ declare global {
     function dotaPartyPruneInvitesCreatedBefore(cutoff: number): unknown;
     function dotaPartyUserExists(steamId: bigint): boolean;
     function dotaPartyUserOnline(steamId: bigint): boolean;
-    function dotaQueueGcMessage(steamId: bigint, messageType: number, payload: Uint8Array, protobuf?: boolean): boolean;
+    function dotaQueueGcMessage(steamId: bigint, messageType: number, payload: Uint8Array, protobuf?: boolean, targetJobId?: bigint): boolean;
 }
 
 export {};

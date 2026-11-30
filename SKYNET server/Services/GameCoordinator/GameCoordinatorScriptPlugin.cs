@@ -200,6 +200,7 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
                     options.MaximumMemoryBytes = ScriptMemoryLimitBytes;
                 })
                 .RegisterHostFunction("gc", "messageType", _ => dispatcher.RequireCurrent().MessageType())
+                .RegisterHostFunction("gc", "sourceJobId", _ => dispatcher.RequireCurrent().SourceJobId())
                 .RegisterHostFunction("gc", "body", _ => dispatcher.RequireCurrent().Body())
                 .RegisterHostFunction("gc", "appId", _ => dispatcher.RequireCurrent().AppId())
                 .RegisterHostFunction("gc", "steamId", _ => dispatcher.RequireCurrent().SteamId())
@@ -1015,6 +1016,9 @@ internal sealed class ScriptExchangeHost
 
     public TsValue MessageType() => TsValue.FromInt32(unchecked((int)_request.MessageType));
 
+    // The job id the client put on the current request, as a decimal string ("0" when it sent none): a later message to that client can answer the same job.
+    public TsValue SourceJobId() => TsValue.FromString((_request.SourceJobId ?? 0UL).ToString(System.Globalization.CultureInfo.InvariantCulture));
+
     public TsValue Body()
     {
         return ToArray(Convert.FromBase64String(_request.BodyBase64 ?? string.Empty));
@@ -1336,19 +1340,22 @@ internal sealed class ScriptExchangeHost
     {
         if (args.Length < 3)
         {
-            throw new InvalidOperationException("dotaQueueGcMessage(steamId, messageType, payload, protobuf?) requires at least three arguments");
+            throw new InvalidOperationException("dotaQueueGcMessage(steamId, messageType, payload, protobuf?, targetJobId?) requires at least three arguments");
         }
 
         var steamId = Convert.ToUInt64(ToInteger(args[0], "dotaQueueGcMessage.steamId").ToString());
         var messageType = Convert.ToUInt32(ToNumber(args[1], "dotaQueueGcMessage.messageType"));
         var payload = ToBytes(args[2], "dotaQueueGcMessage.payload");
         var protobuf = args.Length < 4 || ToBool(args[3], "dotaQueueGcMessage.protobuf");
+        ulong? targetJobId = null;
+        if (args.Length >= 5 && args[4] is not (TsNull or TsVoid) && ulong.TryParse(ToInteger(args[4], "dotaQueueGcMessage.targetJobId").ToString(), out var job) && job != 0 && job != ulong.MaxValue) targetJobId = job;
         var message = new ApiGCMessage
         {
             AppId = _context.AppId,
             MessageType = messageType,
             PayloadBase64 = Convert.ToBase64String(payload),
-            Protobuf = protobuf
+            Protobuf = protobuf,
+            TargetJobId = targetJobId
         };
 
         if (steamId == 0 || steamId == _context.SteamId)
@@ -3775,6 +3782,7 @@ internal sealed class ScriptExchangeHost
         value.SetField("logo", TsValue.FromUInt64(details.Logo));
         value.SetField("baseLogo", TsValue.FromUInt64(details.BaseLogo));
         value.SetField("bannerLogo", TsValue.FromUInt64(details.BannerLogo));
+        value.SetField("sponsorLogo", TsValue.FromUInt64(details.SponsorLogo));
         value.SetField("logoUrl", TsValue.FromString(details.LogoUrl));
         value.SetField("abbreviation", TsValue.FromString(details.Abbreviation));
         value.SetField("countryCode", TsValue.FromString(details.CountryCode));
@@ -3855,6 +3863,7 @@ internal sealed class ScriptExchangeHost
             Logo = JsonUInt64(details, "teamLogo", JsonUInt64(details, "logo", JsonUInt64(details, "ugcLogo", 0))),
             BaseLogo = JsonUInt64(details, "teamBaseLogo", JsonUInt64(details, "baseLogo", JsonUInt64(details, "ugcBaseLogo", 0))),
             BannerLogo = JsonUInt64(details, "teamBannerLogo", JsonUInt64(details, "bannerLogo", JsonUInt64(details, "ugcBannerLogo", 0))),
+            SponsorLogo = JsonUInt64(details, "teamSponsorLogo", JsonUInt64(details, "sponsorLogo", JsonUInt64(details, "ugcSponsorLogo", 0))),
             LogoUrl = JsonString(details, "teamLogoUrl", JsonString(details, "urlLogo", string.Empty)),
             Abbreviation = JsonString(details, "teamAbbreviation", JsonString(details, "abbreviation", string.Empty)),
             CountryCode = JsonString(details, "countryCode", string.Empty),
@@ -3873,6 +3882,7 @@ internal sealed class ScriptExchangeHost
         ulong Logo,
         ulong BaseLogo,
         ulong BannerLogo,
+        ulong SponsorLogo,
         string LogoUrl,
         string Abbreviation,
         string CountryCode,

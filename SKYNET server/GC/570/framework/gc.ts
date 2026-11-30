@@ -34,6 +34,7 @@ export interface HandlerContext<TRequest, TResponse> {
 export interface RawMessageContext {
     readonly messageType: number;
     readonly payload: Uint8Array;
+    readonly sourceJobId: bigint;
     readonly steamId: bigint;
     readonly accountId: number;
     readonly personaName: string;
@@ -128,7 +129,7 @@ export interface DotaItemService {
 }
 
 export interface DotaLobbyService {
-    queueMessage(steamId: bigint, messageType: number, payload: Uint8Array, protobuf?: boolean): boolean;
+    queueMessage(steamId: bigint, messageType: number, payload: Uint8Array, protobuf?: boolean, targetJobId?: bigint): boolean;
     publishSnapshot(snapshot: DotaLobbyMatchSnapshot): boolean;
     listSnapshots(): DotaLobbyMatchSnapshot[];
     removeSnapshot(lobbyId: bigint): boolean;
@@ -195,6 +196,7 @@ export interface DotaTeam {
     readonly logo: bigint;
     readonly baseLogo: bigint;
     readonly bannerLogo: bigint;
+    readonly sponsorLogo: bigint;
     readonly logoUrl: string;
     readonly abbreviation: string;
     readonly countryCode: string;
@@ -294,7 +296,7 @@ export interface DotaPartyService {
     pruneInvitesCreatedBefore(cutoff: number): DotaPartyInvite[];
     userExists(steamId: bigint): boolean;
     userOnline(steamId: bigint): boolean;
-    queueMessage(steamId: bigint, messageType: number, payload: Uint8Array, protobuf?: boolean): boolean;
+    queueMessage(steamId: bigint, messageType: number, payload: Uint8Array, protobuf?: boolean, targetJobId?: bigint): boolean;
 }
 
 export interface DotaPartyState {
@@ -1093,8 +1095,8 @@ class GcDotaBuildService implements DotaBuildService {
 }
 
 class GcDotaLobbyService implements DotaLobbyService {
-    queueMessage(steamId: bigint, messageType: number, payload: Uint8Array, protobuf = true): boolean {
-        return dotaQueueGcMessage(steamId, messageType, payload, protobuf);
+    queueMessage(steamId: bigint, messageType: number, payload: Uint8Array, protobuf = true, targetJobId?: bigint): boolean {
+        return dotaQueueGcMessage(steamId, messageType, payload, protobuf, targetJobId);
     }
 
     publishSnapshot(snapshot: DotaLobbyMatchSnapshot): boolean {
@@ -1482,8 +1484,8 @@ class GcDotaPartyService implements DotaPartyService {
         return dotaPartyUserOnline(steamId);
     }
 
-    queueMessage(steamId: bigint, messageType: number, payload: Uint8Array, protobuf = true): boolean {
-        return dotaQueueGcMessage(steamId, messageType, payload, protobuf);
+    queueMessage(steamId: bigint, messageType: number, payload: Uint8Array, protobuf = true, targetJobId?: bigint): boolean {
+        return dotaQueueGcMessage(steamId, messageType, payload, protobuf, targetJobId);
     }
 }
 
@@ -1640,6 +1642,7 @@ class GcHandlerContext<TRequest, TResponse> implements HandlerContext<TRequest, 
 class GcRawMessageContext implements RawMessageContext {
     messageType: number;
     payload: Uint8Array;
+    sourceJobId: bigint;
     steamId: bigint;
     accountId: number;
     personaName: string;
@@ -1651,6 +1654,7 @@ class GcRawMessageContext implements RawMessageContext {
     constructor(currentMessageType: number) {
         this.messageType = currentMessageType;
         this.payload = body() as Uint8Array;
+        this.sourceJobId = BigInt(sourceJobId());
         this.steamId = currentSteamId();
         this.accountId = currentAccountId();
         this.personaName = currentPersonaName();

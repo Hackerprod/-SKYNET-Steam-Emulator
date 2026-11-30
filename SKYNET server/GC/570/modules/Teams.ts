@@ -45,6 +45,8 @@ const DOTA_POPUP_MESSAGE_ID = 7102;
 interface PendingTeamInvite {
     inviterAccountId: number;
     inviterSteamId: bigint;
+    // Job of the inviter's request: the final answer (accepted, rejected) is delivered on the same job.
+    inviterJobId: bigint;
     targetAccountId: number;
     teamId: number;
     teamName: string;
@@ -140,6 +142,7 @@ export class Teams {
             pendingInvites.push({
                 inviterAccountId: ctx.accountId,
                 inviterSteamId: ctx.steamId,
+                inviterJobId: ctx.sourceJobId,
                 targetAccountId: targetAccount,
                 teamId: team.teamId,
                 teamName: team.name
@@ -184,6 +187,10 @@ export class Teams {
 
         if (result === ETeamInviteResult.TeamInviteSuccess) {
             ctx.services.teams.addMember(invite.teamId, ctx.accountId, TEAM_ROLE_MEMBER);
+            // The new member's client lists its teams from a full team list; the others refresh from the single-team update.
+            ctx.send(Msg.GCToClientTeamsInfo, Proto.CMsgDOTATeamsInfo, {
+                teams: mapTeams(ctx.services.teams.getForAccount(ctx.accountId))
+            });
             pushTeamInfo(ctx, ctx.services.teams.get(invite.teamId));
         }
 
@@ -197,7 +204,8 @@ export class Teams {
             invite.inviterSteamId,
             Msg.GCTeamInviteGCResponseToInviter,
             Proto.CMsgDOTATeamInviteGCResponseToInviter,
-            { result, inviteeName: ctx.personaName }
+            { result, inviteeName: ctx.personaName },
+            invite.inviterJobId
         );
         return true;
     }
@@ -217,6 +225,14 @@ export class Teams {
             ctx.services.teams.deletePlayerInfo(kicked);
             result = CMsgDOTAKickTeamMemberResponse_Result.Success;
             pushTeamInfo(ctx, ctx.services.teams.get(team.teamId));
+            // The expelled member's client drops the team when it receives it without members (the same update a member who leaves gets).
+            queueToSteam<CMsgDOTATeamInfo>(
+                ctx,
+                steamIdFromAccountId(kicked),
+                Msg.GCToClientTeamInfo,
+                Proto.CMsgDOTATeamInfo,
+                { ...mapTeams([team])[0], members: [] }
+            );
             sendTeamPopup(ctx, kicked, CMsgDOTAPopup_PopupID.KickedFromTeam, team);
         }
 
@@ -390,7 +406,7 @@ function toTeamUpsert(teamId: number, request: CMsgDOTACreateTeam | CMsgDOTAEdit
         logo: request.logo ?? existing?.logo ?? 0n,
         baseLogo: request.baseLogo ?? existing?.baseLogo ?? 0n,
         bannerLogo: request.bannerLogo ?? existing?.bannerLogo ?? 0n,
-        sponsorLogo: request.sponsorLogo ?? 0n,
+        sponsorLogo: request.sponsorLogo ?? existing?.sponsorLogo ?? 0n,
         countryCode: request.countryCode ?? existing?.countryCode ?? "",
         url: request.url ?? existing?.url ?? "",
         pickupTeam: "pickupTeam" in request ? (request.pickupTeam ?? false) : false,
@@ -452,6 +468,7 @@ export function mapTeams(source: DotaTeam[]): CMsgDOTATeamInfo[] {
             ugcLogo: team.logo,
             ugcBaseLogo: team.baseLogo,
             ugcBannerLogo: team.bannerLogo,
+            ugcSponsorLogo: team.sponsorLogo,
             urlLogo: team.logoUrl,
             abbreviation: team.abbreviation,
             countryCode: team.countryCode,
@@ -521,12 +538,13 @@ function queueToSteam<TMessage>(
     steamId: bigint,
     messageType: number,
     proto: { name: string },
-    message: TMessage
+    message: TMessage,
+    targetJobId?: bigint
 ): boolean {
     if (steamId === ctx.steamId) {
         ctx.send(messageType, proto, message);
         return true;
     }
 
-    return ctx.services.lobby.queueMessage(steamId, messageType, ctx.encode(proto, message), true);
+    return ctx.services.lobby.queueMessage(steamId, messageType, ctx.encode(proto, message), true, targetJobId);
 }
