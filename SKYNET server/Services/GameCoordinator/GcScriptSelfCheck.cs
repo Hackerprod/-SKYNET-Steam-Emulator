@@ -128,6 +128,7 @@ public static class GcScriptSelfCheck
         ok &= ExpectResponse(plugin, context, 7274, 7275, 1, write);
         ok &= ExpectResponse(plugin, context, 7381, 7382, 1, write);
         ok &= ExpectResponse(plugin, context, 7387, 7388, 1, write);
+        ok &= ExpectTargetedResponse(plugin, context, 15000, 15001, 90000000000150UL, write);
         ok &= ExpectResponse(plugin, context, 7408, 7409, 1, write);
         ok &= ExpectResponse(plugin, context, 7427, 7428, 1, write);
         ok &= ExpectHandled(plugin, context, 7497, 0, write);

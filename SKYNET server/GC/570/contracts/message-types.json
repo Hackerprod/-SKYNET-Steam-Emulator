@@ -26,6 +26,8 @@
   "8017": { "name": "GCToClientSocialFeedPostCommentResponse", "protoType": "CMsgGCToClientSocialFeedPostCommentResponse" },
   "7387": { "name": "DOTAGetEventPoints", "protoType": "CMsgDOTAGetEventPoints" },
   "7388": { "name": "DOTAGetEventPointsResponse", "protoType": "CMsgDOTAGetEventPointsResponse" },
+  "15000": { "name": "ClientToGCGetEventPoints", "protoType": "CMsgClientToGCGetEventPoints" },
+  "15001": { "name": "ClientToGCGetEventPointsResponse", "protoType": "CMsgClientToGCGetEventPointsResponse" },
   "7274": { "name": "GCGetHeroStandings", "protoType": "CMsgGCGetHeroStandings" },
   "7275": { "name": "GCGetHeroStandingsResponse", "protoType": "CMsgGCGetHeroStandingsResponse" },
   "8082": { "name": "GCGetHeroStatsHistory", "protoType": "CMsgGCGetHeroStatsHistory" },

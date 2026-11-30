@@ -13,6 +13,9 @@ import {
     gc
 } from "../framework/gc";
 import {
+    CMsgClientToGCGetEventPoints,
+    CMsgClientToGCGetEventPointsResponse,
+    CMsgClientToGCGetEventPointsResponse_EResponse,
     CMsgClientToGCHasPlayerVotedForMVP,
     CMsgClientToGCHasPlayerVotedForMVPResponse,
     CMsgClientToGCLookupAccountName,
@@ -79,6 +82,7 @@ export class Stats {
     register(): void {
         gc.on(Routes.LookupAccountName, (ctx) => this.lookupAccountName(ctx));
         gc.on(Routes.GetEventPoints, (ctx) => this.getEventPoints(ctx));
+        gc.on(Routes.GetClientEventPoints, (ctx) => this.getClientEventPoints(ctx));
         gc.onMessage(Msg.GCMatchmakingStatsRequest, (ctx) => this.matchmakingStats(ctx));
         gc.on(Routes.GetHeroStandings, (ctx) => this.getHeroStandings(ctx));
         gc.on(Routes.GetHeroStatsHistory, (ctx) => this.getHeroStatsHistory(ctx));
@@ -122,6 +126,30 @@ export class Stats {
             owned: points.owned,
             auditAction: points.auditAction,
             activeSeasonId: points.activeSeasonId
+        });
+        return true;
+    }
+
+    getClientEventPoints(
+        ctx: HandlerContext<CMsgClientToGCGetEventPoints, CMsgClientToGCGetEventPointsResponse>
+    ): boolean {
+        const points = ctx.services.stats.getEventPoints(
+            ctx.request.accountId ?? ctx.accountId,
+            ctx.request.eventId ?? 0
+        );
+        ctx.reply({
+            result: CMsgClientToGCGetEventPointsResponse_EResponse.Success,
+            eventPoints: {
+                accountId: points.accountId,
+                eventId: points.eventId,
+                totalPoints: points.totalPoints,
+                totalPremiumPoints: points.totalPremiumPoints,
+                points: points.points,
+                premiumPoints: points.premiumPoints,
+                completedActions: [],
+                owned: points.owned,
+                activeSeasonId: points.activeSeasonId
+            }
         });
         return true;
     }

@@ -2700,6 +2700,16 @@ export interface CMsgClientToGCGetEventGoals {
     readonly eventIds?: number[];
 }
 
+export interface CMsgClientToGCGetEventPoints {
+    readonly eventId?: number;
+    readonly accountId?: number;
+}
+
+export interface CMsgClientToGCGetEventPointsResponse {
+    readonly result?: number;
+    readonly eventPoints?: CMsgUserEventPoints;
+}
+
 export interface CMsgClientToGCGetEventRanking {
     readonly eventId?: number;
     readonly accountId?: number;
@@ -7332,6 +7342,11 @@ export interface CMsgEconPlayerStrangeCountAdjustment_CStrangeCountAdjustment {
     readonly eventType?: number;
     readonly itemId?: bigint;
     readonly adjustment?: number;
+}
+
+export interface CMsgEventAction {
+    readonly actionId?: number;
+    readonly timesCompleted?: number;
 }
 
 export interface CMsgEventActionData {
@@ -13002,6 +13017,18 @@ export interface CMsgUseMultipleItems {
     readonly itemIds?: bigint[];
 }
 
+export interface CMsgUserEventPoints {
+    readonly accountId?: number;
+    readonly eventId?: number;
+    readonly totalPoints?: number;
+    readonly totalPremiumPoints?: number;
+    readonly points?: number;
+    readonly premiumPoints?: number;
+    readonly completedActions?: CMsgEventAction[];
+    readonly owned?: boolean;
+    readonly activeSeasonId?: number;
+}
+
 export interface CMsgVector {
     readonly x?: number;
     readonly y?: number;
@@ -14821,6 +14848,15 @@ export const CMsgClientToGCGetEventCouponResponse_ResultCode = {
     ServerError: 4,
     Timeout: 5,
     MultipleCoupons: 6,
+} as const;
+
+export const CMsgClientToGCGetEventPointsResponse_EResponse = {
+    InternalError: 0,
+    Success: 1,
+    TooBusy: 2,
+    Disabled: 3,
+    Timeout: 4,
+    NotAllowed: 5,
 } as const;
 
 export const CMsgClientToGCGetHeroStickersResponse_EResponse = {
@@ -21675,6 +21711,8 @@ export const Msg: {
     ClientToGCOverworldClaimFortunePermanentRewardResponse: MessageId;
     ClientToGCOverworldClaimFortuneTellerStoryNode: MessageId;
     ClientToGCOverworldClaimFortuneTellerStoryNodeResponse: MessageId;
+    ClientToGCGetEventPoints: MessageId;
+    ClientToGCGetEventPointsResponse: MessageId;
 } = {
     SOSingleObject: 21,
     SOSingleObjectDestroyed: 23,
@@ -22883,6 +22921,8 @@ export const Msg: {
     ClientToGCOverworldClaimFortunePermanentRewardResponse: 9128,
     ClientToGCOverworldClaimFortuneTellerStoryNode: 9129,
     ClientToGCOverworldClaimFortuneTellerStoryNodeResponse: 9130,
+    ClientToGCGetEventPoints: 15000,
+    ClientToGCGetEventPointsResponse: 15001,
 };
 
 export const Proto = {
@@ -23263,6 +23303,8 @@ export const Proto = {
     CMsgClientToGCGetEventCouponResponse: { name: "CMsgClientToGCGetEventCouponResponse" } as ProtoDescriptor<CMsgClientToGCGetEventCouponResponse>,
     CMsgClientToGCGetEventCouponResponse_Coupon: { name: "CMsgClientToGCGetEventCouponResponse+Coupon" } as ProtoDescriptor<CMsgClientToGCGetEventCouponResponse_Coupon>,
     CMsgClientToGCGetEventGoals: { name: "CMsgClientToGCGetEventGoals" } as ProtoDescriptor<CMsgClientToGCGetEventGoals>,
+    CMsgClientToGCGetEventPoints: { name: "CMsgClientToGCGetEventPoints" } as ProtoDescriptor<CMsgClientToGCGetEventPoints>,
+    CMsgClientToGCGetEventPointsResponse: { name: "CMsgClientToGCGetEventPointsResponse" } as ProtoDescriptor<CMsgClientToGCGetEventPointsResponse>,
     CMsgClientToGCGetEventRanking: { name: "CMsgClientToGCGetEventRanking" } as ProtoDescriptor<CMsgClientToGCGetEventRanking>,
     CMsgClientToGCGetEventRankingResponse: { name: "CMsgClientToGCGetEventRankingResponse" } as ProtoDescriptor<CMsgClientToGCGetEventRankingResponse>,
     CMsgClientToGCGetFavoritePlayers: { name: "CMsgClientToGCGetFavoritePlayers" } as ProtoDescriptor<CMsgClientToGCGetFavoritePlayers>,
@@ -23984,6 +24026,7 @@ export const Proto = {
     CMsgDraftTrivia_PreviousResult: { name: "CMsgDraftTrivia+PreviousResult" } as ProtoDescriptor<CMsgDraftTrivia_PreviousResult>,
     CMsgEconPlayerStrangeCountAdjustment: { name: "CMsgEconPlayerStrangeCountAdjustment" } as ProtoDescriptor<CMsgEconPlayerStrangeCountAdjustment>,
     CMsgEconPlayerStrangeCountAdjustment_CStrangeCountAdjustment: { name: "CMsgEconPlayerStrangeCountAdjustment+CStrangeCountAdjustment" } as ProtoDescriptor<CMsgEconPlayerStrangeCountAdjustment_CStrangeCountAdjustment>,
+    CMsgEventAction: { name: "CMsgEventAction" } as ProtoDescriptor<CMsgEventAction>,
     CMsgEventActionData: { name: "CMsgEventActionData" } as ProtoDescriptor<CMsgEventActionData>,
     CMsgEventGoals: { name: "CMsgEventGoals" } as ProtoDescriptor<CMsgEventGoals>,
     CMsgEventGoals_EventGoal: { name: "CMsgEventGoals+EventGoal" } as ProtoDescriptor<CMsgEventGoals_EventGoal>,
@@ -24851,6 +24894,7 @@ export const Proto = {
     CMsgUpgradeLeagueItemResponse: { name: "CMsgUpgradeLeagueItemResponse" } as ProtoDescriptor<CMsgUpgradeLeagueItemResponse>,
     CMsgUseItem: { name: "CMsgUseItem" } as ProtoDescriptor<CMsgUseItem>,
     CMsgUseMultipleItems: { name: "CMsgUseMultipleItems" } as ProtoDescriptor<CMsgUseMultipleItems>,
+    CMsgUserEventPoints: { name: "CMsgUserEventPoints" } as ProtoDescriptor<CMsgUserEventPoints>,
     CMsgVector: { name: "CMsgVector" } as ProtoDescriptor<CMsgVector>,
     CMsgVector2D: { name: "CMsgVector2D" } as ProtoDescriptor<CMsgVector2D>,
     CMsgWatchGame: { name: "CMsgWatchGame" } as ProtoDescriptor<CMsgWatchGame>,
@@ -25048,6 +25092,12 @@ export const Routes = {
         responseId: Msg.ClientToGCGetBattleReportMatchHistoryResponse,
         response: Proto.CMsgClientToGCGetBattleReportMatchHistoryResponse
     } as GcRoute<CMsgClientToGCGetBattleReportMatchHistory, CMsgClientToGCGetBattleReportMatchHistoryResponse>,
+    GetClientEventPoints: {
+        requestId: Msg.ClientToGCGetEventPoints,
+        request: Proto.CMsgClientToGCGetEventPoints,
+        responseId: Msg.ClientToGCGetEventPointsResponse,
+        response: Proto.CMsgClientToGCGetEventPointsResponse
+    } as GcRoute<CMsgClientToGCGetEventPoints, CMsgClientToGCGetEventPointsResponse>,
     GetCurrentPrivateCoachingSession: {
         requestId: Msg.ClientToGCGetCurrentPrivateCoachingSession,
         request: Proto.CMsgClientToGCGetCurrentPrivateCoachingSession,

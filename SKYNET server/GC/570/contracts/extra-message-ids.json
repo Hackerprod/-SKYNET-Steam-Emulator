@@ -18,5 +18,7 @@
     "SOCacheUnsubscribed": 25,
     "SOCacheUpdated": 26,
     "SOCacheSubscriptionRefresh": 28,
-    "SOCacheSubscribedUpToDate": 29
+    "SOCacheSubscribedUpToDate": 29,
+    "ClientToGCGetEventPoints": 15000,
+    "ClientToGCGetEventPointsResponse": 15001
 }

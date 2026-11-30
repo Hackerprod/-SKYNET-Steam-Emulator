@@ -84,6 +84,13 @@
         "responseProto": "CMsgDOTAGetEventPointsResponse"
     },
     {
+        "name": "GetClientEventPoints",
+        "requestMessage": "ClientToGCGetEventPoints",
+        "requestProto": "CMsgClientToGCGetEventPoints",
+        "responseMessage": "ClientToGCGetEventPointsResponse",
+        "responseProto": "CMsgClientToGCGetEventPointsResponse"
+    },
+    {
         "name": "GetHeroStandings",
         "requestMessage": "GCGetHeroStandings",
         "requestProto": "CMsgGCGetHeroStandings",
