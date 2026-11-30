@@ -458,6 +458,13 @@ static string GetTypeScriptType(Type type)
         return $"{GetTypeScriptType(type.GetElementType()!)}[]";
     }
 
+    if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Dictionary<,>))
+    {
+        // A protobuf map is exchanged with scripts as a list of key/value entries.
+        var arguments = type.GetGenericArguments();
+        return $"{{ readonly key?: {GetTypeScriptType(arguments[0])}; readonly value?: {GetTypeScriptType(arguments[1])} }}[]";
+    }
+
     if (type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type) && type.IsGenericType)
     {
         return $"{GetTypeScriptType(type.GetGenericArguments()[0])}[]";

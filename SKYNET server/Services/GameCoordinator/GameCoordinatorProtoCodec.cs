@@ -374,6 +374,29 @@ public sealed class GameCoordinatorProtoCodec
             return;
         }
 
+        if (propertyType.IsGenericType
+            && propertyType.GetGenericTypeDefinition() == typeof(Dictionary<,>)
+            && property.GetValue(instance) is IDictionary dictionary)
+        {
+            // A protobuf map is exchanged with scripts as a list of { key, value } entries.
+            dictionary.Clear();
+            var arguments = propertyType.GetGenericArguments();
+            foreach (var item in EnumerateArray(value))
+            {
+                if (item is not TsObjectValue entry
+                    || !entry.Value.Fields.ContainsKey("key")
+                    || !entry.Value.Fields.ContainsKey("value"))
+                {
+                    throw new InvalidOperationException("Expected a { key, value } object for a protobuf map entry");
+                }
+
+                dictionary[CreateFromTs(arguments[0], entry.Value.Fields["key"])] =
+                    CreateFromTs(arguments[1], entry.Value.Fields["value"]);
+            }
+
+            return;
+        }
+
         if (typeof(IList).IsAssignableFrom(propertyType) && property.GetValue(instance) is IList list)
         {
             list.Clear();
@@ -649,6 +672,20 @@ public sealed class GameCoordinatorProtoCodec
         if (value is Enum enumValue)
         {
             return TsValue.FromInt32(Convert.ToInt32(enumValue));
+        }
+
+        if (value is IDictionary dictionary)
+        {
+            var entries = new TsArray();
+            foreach (DictionaryEntry pair in dictionary)
+            {
+                var entry = new TsObject("MapEntry");
+                entry.SetField("key", ToTsValue(pair.Key));
+                entry.SetField("value", ToTsValue(pair.Value));
+                entries.Add(new TsObjectValue(entry));
+            }
+
+            return new TsArrayValue(entries);
         }
 
         if (value is IEnumerable enumerable && value is not string)
