@@ -601,5 +601,5 @@ function mapAcceptResult(result: number): number {
 }
 
 function steamIdFromAccountId(accountId: number): bigint {
-    return 76561197960265728n + BigInt(accountId >>> 0);
+    return 76561197960265728n + BigInt(String(accountId));
 }
