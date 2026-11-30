@@ -203,7 +203,11 @@ public static class StatePersistence
 
         foreach (var (key, file) in state.Files)
         {
-            var normalizedName = SteamApiStateService.TryNormalizeRemotePath(file.FileName, out var norm) ? norm : (file.FileName ?? "").Replace('\\', '/').ToLowerInvariant();
+            // The dictionary key is the identity ("{owner}:{app}:{normalized}"); it differs from the original name for shared snapshots.
+            var keyPrefix = $"{file.OwnerSteamId}:{file.AppId}:";
+            var normalizedName = key.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase)
+                ? key.Substring(keyPrefix.Length)
+                : SteamApiStateService.TryNormalizeRemotePath(file.FileName, out var norm) ? norm : (file.FileName ?? "").Replace('\\', '/').ToLowerInvariant();
             snapshot.RemoteFiles.Add(new RemoteFileRecord
             {
                 OwnerSteamId = file.OwnerSteamId,

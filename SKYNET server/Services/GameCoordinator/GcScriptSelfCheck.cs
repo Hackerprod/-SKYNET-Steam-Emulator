@@ -114,6 +114,7 @@ public static class GcScriptSelfCheck
         ok &= ExpectLobbyInviteFlow(plugin, context, queuedMessages, write);
         ok &= ExpectLobbyJoinFlow(plugin, context, friendContext, queuedMessages, write);
         ok &= ExpectApplyTeamFlow(plugin, context, friendContext, queuedMessages, write);
+        ok &= ExpectTeamLogoRoundTrip(plugin, context, contentRoot, write);
         ok &= ExpectLaunchFlow(plugin, context, friendContext, queuedMessages, write);
         ok &= ExpectDedicatedAttachFlow(plugin, context, friendContext, serverContext, queuedMessages, write);
         ok &= ExpectEquipVisibleCatalogItemFlow(plugin, context, serverContext.SteamId, queuedMessages, write);
@@ -875,6 +876,78 @@ public static class GcScriptSelfCheck
             $"apply team flow -> handled={response.Handled}, messages={response.Messages.Count}, queued={queuedMessages.Count}, " +
             $"updateTypes=[{string.Join(",", update?.ObjectsModifieds.Select(item => item.TypeId) ?? Array.Empty<int>())}], result={result?.Eresult}, ok={ok}");
         return ok;
+    }
+
+    /// <summary>
+    /// Team logos are uint64 handles (ISteamRemoteStorage UGC handles) that can exceed 2^63: they must survive create and edit unchanged through the script
+    /// runtime (bigint), the team store (JSON) and the CMsgDOTATeamInfo the client reads back.
+    /// </summary>
+    private static bool ExpectTeamLogoRoundTrip(
+        GameCoordinatorScriptPlugin plugin,
+        GameCoordinatorContext context,
+        string contentRoot,
+        Action<string> write)
+    {
+        const ulong createLogo = 12063802382830578945UL, createBase = 70000000000000001UL, createBanner = ulong.MaxValue - 1;
+        const ulong editLogo = 18446744073709551557UL, editBase = 9007199254740993UL, editBanner = 9223372036854775809UL;
+        var dataRoot = Path.Combine(Path.GetTempPath(), "skynet-gc-selfcheck-teams", Guid.NewGuid().ToString("N"));
+        var configuration = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Data:Root"] = dataRoot })
+            .Build();
+        var db = new SKYNET_server.Services.DotaDB(new SelfCheckEnvironment(contentRoot), configuration);
+
+        var previous = (
+            DotaGcRuntimeServices.TeamJsonProvider, DotaGcRuntimeServices.TeamsForAccountJsonProvider, DotaGcRuntimeServices.NextTeamIdProvider,
+            DotaGcRuntimeServices.TeamUpsertSink, DotaGcRuntimeServices.TeamMemberUpsertSink, DotaGcRuntimeServices.TeamNameAvailableProvider,
+            DotaGcRuntimeServices.TeamTagAvailableProvider);
+        try
+        {
+            DotaGcRuntimeServices.TeamJsonProvider = id => db.GetTeam(id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            DotaGcRuntimeServices.TeamsForAccountJsonProvider = id => db.GetTeamsForAccount(id);
+            DotaGcRuntimeServices.NextTeamIdProvider = () => db.NextTeamId();
+            DotaGcRuntimeServices.TeamUpsertSink = (id, name, tag, json) => db.UpsertTeam(id, name, tag, json);
+            DotaGcRuntimeServices.TeamMemberUpsertSink = (id, account, role) => db.AddTeamMember(id, account, role);
+            DotaGcRuntimeServices.TeamNameAvailableProvider = (name, except) => db.IsTeamNameAvailable(name, except);
+            DotaGcRuntimeServices.TeamTagAvailableProvider = (tag, except) => db.IsTeamTagAvailable(tag, except);
+
+            CMsgDOTATeamInfo? Mine()
+            {
+                var info = plugin.Exchange(context, Request(8137));
+                var message = info.Messages.FirstOrDefault(m => m.MessageType == 8136);
+                return message == null ? null : Deserialize<CMsgDOTATeamsInfo>(message.PayloadBase64).Teams.FirstOrDefault();
+            }
+
+            var created = plugin.Exchange(context, Request(7115, Serialize(new CMsgDOTACreateTeam
+            {
+                Name = "LogoTeam", Tag = "LGT", Logo = createLogo, BaseLogo = createBase, BannerLogo = createBanner
+            })));
+            var createMessage = created.Messages.FirstOrDefault(m => m.MessageType == 7116);
+            var createResponse = createMessage == null ? null : Deserialize<CMsgDOTACreateTeamResponse>(createMessage.PayloadBase64);
+            var afterCreate = Mine();
+            var createdOk = createResponse?.result == CMsgDOTACreateTeamResponse.Result.Success
+                && afterCreate?.UgcLogo == createLogo && afterCreate.UgcBaseLogo == createBase && afterCreate.UgcBannerLogo == createBanner;
+
+            var edited = plugin.Exchange(context, Request(7166, Serialize(new CMsgDOTAEditTeamDetails
+            {
+                TeamId = createResponse?.TeamId ?? 0, Name = "LogoTeam", Tag = "LGT", Logo = editLogo, BaseLogo = editBase, BannerLogo = editBanner
+            })));
+            var afterEdit = Mine();
+            var editedOk = edited.Handled
+                && afterEdit?.UgcLogo == editLogo && afterEdit.UgcBaseLogo == editBase && afterEdit.UgcBannerLogo == editBanner;
+
+            var ok = createdOk && editedOk;
+            write(
+                $"team logo round trip -> create={createResponse?.result} logos={afterCreate?.UgcLogo}/{afterCreate?.UgcBaseLogo}/{afterCreate?.UgcBannerLogo} " +
+                $"edit logos={afterEdit?.UgcLogo}/{afterEdit?.UgcBaseLogo}/{afterEdit?.UgcBannerLogo}, ok={ok}");
+            return ok;
+        }
+        finally
+        {
+            (DotaGcRuntimeServices.TeamJsonProvider, DotaGcRuntimeServices.TeamsForAccountJsonProvider, DotaGcRuntimeServices.NextTeamIdProvider,
+                DotaGcRuntimeServices.TeamUpsertSink, DotaGcRuntimeServices.TeamMemberUpsertSink, DotaGcRuntimeServices.TeamNameAvailableProvider,
+                DotaGcRuntimeServices.TeamTagAvailableProvider) = previous;
+            try { Directory.Delete(dataRoot, recursive: true); } catch { /* best effort */ }
+        }
     }
 
     private static bool ExpectLaunchFlow(

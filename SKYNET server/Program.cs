@@ -687,15 +687,32 @@ api.MapPost("/storage/files/delete", (HttpRequest request, ApiRemoteStorageDelet
         : Results.NotFound();
 });
 
-api.MapPost("/storage/files/share", (HttpRequest request, ApiRemoteStorageDeleteRequest payload, SteamApiStateService state) =>
+api.MapPost("/storage/files/share", (HttpRequest request, ApiRemoteStorageShareRequest payload, SteamApiStateService state) =>
 {
     var token = SteamApiStateService.GetBearerToken(request) ?? string.Empty;
     if (!state.IsValidToken(token))
     {
         return Results.Unauthorized();
     }
-    var result = state.ShareFile(token, payload.FileName);
-    return result == null ? Results.NotFound() : Results.Ok(result);
+    var result = state.ShareFile(token, payload);
+    if (result == null) return Results.Unauthorized();
+    return result.Result switch
+    {
+        1 => Results.Ok(result),
+        25 => Results.StatusCode(StatusCodes.Status413PayloadTooLarge),
+        _ => Results.BadRequest()
+    };
+});
+
+api.MapGet("/storage/ugc/{handle}", (HttpRequest request, ulong handle, SteamApiStateService state) =>
+{
+    var token = SteamApiStateService.GetBearerToken(request) ?? string.Empty;
+    if (!state.IsValidToken(token))
+    {
+        return Results.Unauthorized();
+    }
+    var ugc = state.GetShared(handle);
+    return ugc == null ? Results.NotFound() : Results.Ok(ugc);
 });
 
 api.MapGet("/storage/quota", (HttpRequest request, SteamApiStateService state) =>

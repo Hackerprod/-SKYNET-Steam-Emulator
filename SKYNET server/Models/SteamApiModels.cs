@@ -625,6 +625,26 @@ public sealed class ApiRemoteStorageDeleteRequest
     public string FileName { get; set; } = string.Empty;
 }
 
+/// <summary>ISteamRemoteStorage::FileShare: the file content travels with the request and becomes an immutable snapshot.</summary>
+public sealed class ApiRemoteStorageShareRequest
+{
+    public string FileName { get; set; } = string.Empty;
+    public string ContentBase64 { get; set; } = string.Empty;
+}
+
+/// <summary>A shared snapshot as ISteamRemoteStorage::UGCDownload/GetUGCDetails see it.</summary>
+public sealed class ApiRemoteStorageUgc
+{
+    public ulong Handle { get; set; }
+    public int Result { get; set; }
+    public ulong OwnerSteamId { get; set; }
+    public uint AppId { get; set; }
+    public string FileName { get; set; } = string.Empty;
+    public int Size { get; set; }
+    public string Sha256 { get; set; } = string.Empty;
+    public string ContentBase64 { get; set; } = string.Empty;
+}
+
 public sealed class ApiRemoteStorageShare
 {
     public ulong Handle { get; set; }

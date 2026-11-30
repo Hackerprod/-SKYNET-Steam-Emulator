@@ -1,5 +1,6 @@
 using SKYNET.Iface;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace SKYNET.Hook;
@@ -11,7 +12,11 @@ namespace SKYNET.Hook;
 ///    sync platforms are remembered per file (default all);
 ///  - FileReadAsync reads the range at once and completes RemoteStorageFileReadAsyncComplete_t (1332), FileReadAsyncComplete copies the bytes out once;
 ///  - a write stream buffers its chunks and writes the file when it is closed; BeginFileWriteBatch / EndFileWriteBatch only track the batch state;
-///  - the published-file enumerations complete with an empty OK result (there is no Workshop through this interface); everything else of the pre-UGC Workshop API stays default.
+///  - the published-file enumerations complete with an empty OK result (there is no Workshop through this interface); everything else of the pre-UGC Workshop API stays default;
+///  - a UGC handle is an opaque uint64 valid for every user of the server (0 and 0xFFFFFFFFFFFFFFFF are invalid). FileShare sends the file's current content to the server, which keeps
+///    an immutable snapshot, and completes RemoteStorageFileShareResult_t (1307) with the handle. UGCDownload completes RemoteStorageDownloadUGCResult_t (1317) from the local cache
+///    or, when it is missing, from the server; GetUGCDetails, GetUGCDownloadProgress and UGCRead answer for downloaded handles, GetCachedUGCCount / GetCachedUGCHandle list them. Files up to
+///    16 MiB; the cache lives under the data folder, separately per server, and survives restarts. Network work never runs on the calling thread (separate upload and download lanes).
 /// </summary>
 internal static class RemoteStorage
 {
@@ -44,6 +49,18 @@ internal static class RemoteStorage
             case "EndFileWriteBatch": return (o, r) => { lock (L) { if (!_batch) return 0; _batch = false; return 1; } };
             case "EnumerateUserPublishedFiles": return (o, r) => EmptyEnumeration(o, 1312);   // RemoteStorageEnumerateUserPublishedFilesResult_t
             case "EnumerateUserSharedWorkshopFiles": return (o, r) => EmptyEnumeration(o, 1326);   // RemoteStorageEnumerateUserSharedWorkshopFilesResult_t
+            case "FileShare": return (o, r) => ShareFile(o, N.ReadStr(r[1]));
+            case "UGCDownload": return (o, r) => UgcDownload(o, (ulong)r[1]);   // the priority of the later versions is ignored
+            case "GetUGCDownloadProgress": return (o, r) => UgcProgress((ulong)r[1], (IntPtr)r[2], (IntPtr)r[3]);   // uint32* in v006, int32* later: both 4 bytes
+            case "GetUGCDetails": return (o, r) => UgcDetails((ulong)r[1], (IntPtr)r[2], (IntPtr)r[3], (IntPtr)r[4], (IntPtr)r[5]);
+            case "UGCRead":
+            {
+                // (handle, buffer, cub) up to v008, + offset from v009, + action from v012
+                var withOffset = row.ParamNames.Length >= 4;
+                return (o, r) => UgcRead((ulong)r[1], (IntPtr)r[2], (int)r[3], withOffset, withOffset ? (uint)r[4] : 0, row.ParamNames.Length >= 5 ? (int)r[5] : 0);
+            }
+            case "GetCachedUGCCount": return (o, r) => CachedHandles().Count;
+            case "GetCachedUGCHandle": return (o, r) => { var l = CachedHandles(); var i = (int)r[1]; return i >= 0 && i < l.Count ? (long)l[i] : unchecked((long)InvalidHandle); };
         }
         return null;
     }
@@ -288,6 +305,275 @@ internal static class RemoteStorage
     {
         var c = Hub.NewCall(o.Gs); Hub.CompleteCall(c, id, N.Struct(416, b => N.W32(b, 0, 1)));
         return (long)c;
+    }
+
+    // ---- shared files (UGC handles): FileShare, UGCDownload, UGCRead and the cache accessors ----
+
+    private const ulong InvalidHandle = ulong.MaxValue;   // k_UGCHandleInvalid
+    private const int EOk = 1, EFail = 2, ENoConnection = 3, EFileNotFound = 9, ELimitExceeded = 25;
+    /// <summary>Largest file FileShare sends and UGCDownload accepts.</summary>
+    internal const int MaxShared = 16 * 1024 * 1024;
+    private const int MaxNameBytes = 259;   // m_rgchFilename[260] keeps a NUL
+
+    /// <summary>One lane of background work: a lazily started thread running its queue in order.</summary>
+    private sealed class Lane
+    {
+        private readonly System.Collections.Concurrent.BlockingCollection<Action> _work = new System.Collections.Concurrent.BlockingCollection<Action>();
+        private readonly string _name;
+        private int _started;
+        public Lane(string name) { _name = name; }
+
+        public void Enqueue(Action work)
+        {
+            if (Interlocked.Exchange(ref _started, 1) == 0)
+                new Thread(() => { foreach (var w in _work.GetConsumingEnumerable()) { try { w(); } catch (Exception ex) { Log.W("RemoteStorage " + _name + " work failed: " + ex.Message); } } }) { IsBackground = true, Name = _name }.Start();
+            _work.Add(work);
+        }
+
+        public void Drain() { var done = new ManualResetEventSlim(false); Enqueue(done.Set); done.Wait(10000); }
+    }
+
+    // Uploads and downloads run on separate lanes so a slow upload never delays the downloads of other handles.
+    private static readonly Lane UploadLane = new Lane("skynet-rs-up"), DownloadLane = new Lane("skynet-rs-down");
+
+    /// <summary>The server round trip (method, path, body -> HTTP status and parsed JSON; status 0 = no answer). A self-test replaces it.</summary>
+    internal static Func<string, string, object?, (int Status, object? Body)> Server = (method, path, body) =>
+    {
+        var t = Srv.Call(method, path, body, 30000, out var st);
+        if (t == null) return (0, null);
+        return (st, st / 100 == 2 ? J.Parse(t) ?? new Dictionary<string, object>() : null);
+    };
+
+    /// <summary>Blocks until everything queued so far ran (self-test).</summary>
+    internal static void Drain() { UploadLane.Drain(); DownloadLane.Drain(); }
+
+    private static readonly object UL = new object();
+    private static readonly Dictionary<ulong, List<ulong>> Waiting = new Dictionary<ulong, List<ulong>>();   // handle being downloaded -> the calls waiting for it
+    private static readonly Dictionary<ulong, long> Cursors = new Dictionary<ulong, long>();   // read position of the versions of UGCRead without an offset
+
+    private sealed class Entry { public ulong Handle, Owner; public uint App; public int Size; public string Name = "", Sha256 = ""; public string Bin = ""; }
+
+    private static bool Valid(ulong handle) => handle != 0 && handle != InvalidHandle;
+
+    /// <summary>The cache is per server: handles are only unique within one server (and one database), so another server must never be served from it.</summary>
+    private static string CacheDir()
+    {
+        var id = (Srv.C.Server ?? "").Trim().TrimEnd('/').ToLowerInvariant();
+        using (var sha = SHA256.Create())
+            return N.DataPath("ugc", BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(id))).Replace("-", "").ToLowerInvariant().Substring(0, 16));
+    }
+
+    /// <summary>The cached entry of a handle: a sidecar and a content file of the size it states; anything else is ignored.</summary>
+    private static Entry? LoadEntry(ulong handle)
+    {
+        if (!Valid(handle)) return null;
+        try
+        {
+            var dir = CacheDir();
+            var meta = Path.Combine(dir, handle.ToString() + ".json");
+            var bin = Path.Combine(dir, handle.ToString() + ".bin");
+            if (!File.Exists(meta) || !File.Exists(bin)) return null;
+            var o = J.Parse(File.ReadAllText(meta, Encoding.UTF8));
+            if (o == null || J.U64(o, "handle") != handle) return null;
+            var e = new Entry { Handle = handle, Owner = J.U64(o, "owner"), App = (uint)J.U64(o, "app"), Size = J.I(o, "size"), Name = J.S(o, "name"), Sha256 = J.S(o, "sha256"), Bin = bin };
+            return e.Size >= 0 && new FileInfo(bin).Length == e.Size ? e : null;
+        }
+        catch { return null; }
+    }
+
+    private static List<ulong> CachedHandles()
+    {
+        var list = new List<ulong>();
+        try
+        {
+            var dir = CacheDir();
+            if (Directory.Exists(dir))
+                foreach (var f in Directory.EnumerateFiles(dir, "*.json"))
+                    if (ulong.TryParse(Path.GetFileNameWithoutExtension(f), out var h) && LoadEntry(h) != null) list.Add(h);
+        }
+        catch { }
+        list.Sort();
+        return list;
+    }
+
+    private static string Sha256Hex(byte[] data)
+    {
+        using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(data)).Replace("-", "").ToLowerInvariant();
+    }
+
+    /// <summary>Writes the content, then the sidecar (the commit marker), each through a temporary file; the file names come from the handle only.</summary>
+    private static bool StoreEntry(ulong handle, byte[] content, string name, uint app, ulong owner, string sha256)
+    {
+        if (!Valid(handle)) return false;
+        try
+        {
+            var dir = CacheDir();
+            Directory.CreateDirectory(dir);
+            var bin = Path.Combine(dir, handle.ToString() + ".bin");
+            var meta = Path.Combine(dir, handle.ToString() + ".json");
+            File.WriteAllBytes(bin + ".tmp", content);
+            if (File.Exists(bin)) File.Delete(bin);
+            File.Move(bin + ".tmp", bin);
+            var json = J.Dump(new Dictionary<string, object> { ["handle"] = handle.ToString(), ["owner"] = owner.ToString(), ["app"] = app, ["size"] = content.Length, ["name"] = name, ["sha256"] = sha256 });
+            File.WriteAllText(meta + ".tmp", json, new UTF8Encoding(false));
+            if (File.Exists(meta)) File.Delete(meta);
+            File.Move(meta + ".tmp", meta);
+            return true;
+        }
+        catch (Exception ex) { Log.W("RemoteStorage ugc cache " + handle + " failed: " + ex.Message); return false; }
+    }
+
+    /// <summary>The UTF-8 bytes of a name cut to the 259 bytes a char[260] keeps, never inside a character.</summary>
+    private static byte[] NameBytes(string name)
+    {
+        var b = Encoding.UTF8.GetBytes(name ?? "");
+        var len = Math.Min(b.Length, MaxNameBytes);
+        if (len < b.Length) while (len > 0 && (b[len] & 0xC0) == 0x80) len--;
+        var r = new byte[len];
+        Array.Copy(b, r, len);
+        return r;
+    }
+
+    /// <summary>RemoteStorageFileShareResult_t (280 bytes): eResult @0, handle @8, name @16.</summary>
+    private static byte[] ShareResult(int result, ulong handle, string name) => N.Struct(280, b => { N.W32(b, 0, result); N.W64(b, 8, handle); var n = NameBytes(name); Array.Copy(n, 0, b, 16, n.Length); });
+
+    /// <summary>RemoteStorageDownloadUGCResult_t (296 bytes): eResult @0, handle @8, app @16, size @20, name @24, owner @288.</summary>
+    private static byte[] DownloadResult(int result, ulong handle, Entry? e) => N.Struct(296, b =>
+    {
+        N.W32(b, 0, result); N.W64(b, 8, handle);
+        if (e == null) return;
+        N.W32(b, 16, (int)e.App); N.W32(b, 20, e.Size);
+        var n = NameBytes(e.Name); Array.Copy(n, 0, b, 24, n.Length);
+        N.W64(b, 288, e.Owner);
+    });
+
+    /// <summary>SteamAPICall_t FileShare(name): shares the file as it is, completing RemoteStorageFileShareResult_t (1307) once the server holds a snapshot; 0 for a bad name.</summary>
+    private static long ShareFile(IfaceObj o, string name)
+    {
+        var p = Resolve(_remote, name);
+        if (p == null) return 0;
+        var call = Hub.NewCall(o.Gs);
+        long len;
+        try { len = File.Exists(p) ? new FileInfo(p).Length : -1; } catch { len = -1; }
+        if (len < 0) { Hub.CompleteCall(call, 1307, ShareResult(EFileNotFound, InvalidHandle, name)); return (long)call; }
+        if (len > MaxShared) { Hub.CompleteCall(call, 1307, ShareResult(ELimitExceeded, InvalidHandle, name)); return (long)call; }
+        UploadLane.Enqueue(() =>
+        {
+            byte[] bytes;
+            try { lock (L) bytes = File.ReadAllBytes(p); }
+            catch (Exception ex) { Log.W("RemoteStorage share " + name + ": " + ex.Message); Hub.CompleteCall(call, 1307, ShareResult(EFileNotFound, InvalidHandle, name)); return; }
+            if (bytes.Length > MaxShared) { Hub.CompleteCall(call, 1307, ShareResult(ELimitExceeded, InvalidHandle, name)); return; }
+            var res = Server("POST", "api/storage/files/share", new Dictionary<string, object> { ["FileName"] = name, ["ContentBase64"] = Convert.ToBase64String(bytes) });
+            var handle = res.Status / 100 == 2 ? J.U64(res.Body, "Handle") : 0;
+            var result = res.Status == 0 ? ENoConnection : res.Status == 413 ? ELimitExceeded : res.Status / 100 == 2 && Valid(handle) ? EOk : EFail;
+            if (result != EOk) handle = InvalidHandle;
+            else StoreEntry(handle, bytes, name, Srv.C.AppId, Srv.SelfId, Sha256Hex(bytes));   // the owner's own download of the handle is then a local hit
+            Log.W("RemoteStorage share " + name + " " + bytes.Length + " bytes -> " + (result == EOk ? handle.ToString() : "result " + result));
+            Hub.CompleteCall(call, 1307, ShareResult(result, handle, name));
+        });
+        return (long)call;
+    }
+
+    /// <summary>SteamAPICall_t UGCDownload(handle): completes RemoteStorageDownloadUGCResult_t (1317); a cached handle completes at once, calls for a handle already being fetched wait for that fetch.</summary>
+    private static long UgcDownload(IfaceObj o, ulong handle)
+    {
+        if (!Valid(handle)) return 0;
+        var call = Hub.NewCall(o.Gs);
+        var hit = LoadEntry(handle);
+        if (hit != null) { Hub.CompleteCall(call, 1317, DownloadResult(EOk, handle, hit)); return (long)call; }
+        lock (UL)
+        {
+            if (Waiting.TryGetValue(handle, out var waiters)) { waiters.Add(call); return (long)call; }
+            Waiting[handle] = new List<ulong> { call };
+        }
+        DownloadLane.Enqueue(() =>
+        {
+            var e = LoadEntry(handle);
+            var result = EOk;
+            if (e == null) result = Fetch(handle, out e);
+            List<ulong> calls;
+            lock (UL) { calls = Waiting[handle]; Waiting.Remove(handle); }
+            Log.W("RemoteStorage ugc download " + handle + " -> " + result + " " + (e?.Size ?? 0) + " bytes");
+            foreach (var c in calls) Hub.CompleteCall(c, 1317, DownloadResult(result, handle, result == EOk ? e : null));
+        });
+        return (long)call;
+    }
+
+    /// <summary>GET api/storage/ugc/{handle} into the cache; the server's answer is checked before anything is written.</summary>
+    private static int Fetch(ulong handle, out Entry? entry)
+    {
+        entry = null;
+        var res = Server("GET", "api/storage/ugc/" + handle, null);
+        if (res.Status == 0) return ENoConnection;
+        if (res.Status == 404) return EFileNotFound;
+        if (res.Status / 100 != 2 || J.U64(res.Body, "Handle") != handle) return EFail;
+        var b64 = J.S(res.Body, "ContentBase64");
+        if (b64.Length > (MaxShared + 2) / 3 * 4) return EFail;
+        byte[] content;
+        try { content = Convert.FromBase64String(b64); } catch (FormatException) { return EFail; }
+        var sha = J.S(res.Body, "Sha256").ToLowerInvariant();
+        if (content.Length > MaxShared || content.Length != J.I(res.Body, "Size") || (sha.Length > 0 && sha != Sha256Hex(content))) return EFail;
+        var name = J.S(res.Body, "FileName");
+        if (!StoreEntry(handle, content, name, (uint)J.U64(res.Body, "AppId"), J.U64(res.Body, "OwnerSteamId"), Sha256Hex(content))) return EFail;
+        entry = LoadEntry(handle);
+        return entry == null ? EFail : EOk;
+    }
+
+    /// <summary>bool GetUGCDownloadProgress(handle, downloaded*, expected*): true only while the download runs (0 of an unknown total); a cached file reports its size and false.</summary>
+    private static long UgcProgress(ulong handle, IntPtr downloaded, IntPtr expected)
+    {
+        bool pending; int size = 0;
+        lock (UL) pending = Waiting.ContainsKey(handle);
+        if (!pending) size = LoadEntry(handle)?.Size ?? 0;
+        if (downloaded != IntPtr.Zero) Marshal.WriteInt32(downloaded, size);
+        if (expected != IntPtr.Zero) Marshal.WriteInt32(expected, size);
+        return pending ? 1 : 0;
+    }
+
+    /// <summary>bool GetUGCDetails(handle, app*, name**, size*, owner*): the metadata of a downloaded (or own shared) handle; false and nothing written otherwise.</summary>
+    private static long UgcDetails(ulong handle, IntPtr app, IntPtr name, IntPtr size, IntPtr owner)
+    {
+        var e = LoadEntry(handle);
+        if (e == null) return 0;
+        if (app != IntPtr.Zero) Marshal.WriteInt32(app, (int)e.App);
+        if (name != IntPtr.Zero) Marshal.WriteIntPtr(name, N.Str(e.Name));
+        if (size != IntPtr.Zero) Marshal.WriteInt32(size, e.Size);
+        if (owner != IntPtr.Zero) Marshal.WriteInt64(owner, unchecked((long)e.Owner));
+        return 1;
+    }
+
+    /// <summary>
+    /// int32 UGCRead(handle, buffer, cub[, offset[, action]]): bytes read from a downloaded handle, -1 for a handle that is not downloaded. From v009 the read starts at offset;
+    /// before that it continues from the position the previous read left, which restarts at 0 once the last byte was read. The action (0 until finished, 1 continue, 2 close)
+    /// only decides whether the handle stays open: reads after the end or a close are still served from the cache, which is persistent.
+    /// </summary>
+    private static long UgcRead(ulong handle, IntPtr buf, int cub, bool withOffset, uint offset, int action)
+    {
+        var e = LoadEntry(handle);
+        if (e == null) return -1;
+        if (buf == IntPtr.Zero || cub <= 0) return 0;
+        long pos;
+        if (withOffset) pos = offset;
+        else lock (UL) pos = Cursors.TryGetValue(handle, out var c) ? c : 0;
+        var n = pos >= e.Size ? 0 : (int)Math.Min(cub, e.Size - pos);
+        if (n > 0)
+        {
+            try
+            {
+                var data = new byte[n];
+                using (var f = new FileStream(e.Bin, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    f.Seek(pos, SeekOrigin.Begin);
+                    var got = 0;
+                    while (got < n) { var k = f.Read(data, got, n - got); if (k <= 0) break; got += k; }
+                    n = got;
+                }
+                if (n > 0) Marshal.Copy(data, 0, buf, n);
+            }
+            catch (Exception ex) { Log.W("RemoteStorage UGCRead " + handle + ": " + ex.Message); return -1; }
+        }
+        if (!withOffset) lock (UL) { if (action == 2 || pos + n >= e.Size) Cursors.Remove(handle); else Cursors[handle] = pos + n; }
+        return n;
     }
 
     /// <summary>ISteamUser::GetUserDataFolder: UTF-8, NUL terminated, no trailing separator.</summary>
