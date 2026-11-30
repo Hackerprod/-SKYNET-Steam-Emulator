@@ -1,4 +1,4 @@
-import { DotaTeam, DotaTeamMember, RawMessageContext, gc } from "../framework/gc";
+import { DotaTeam, DotaTeamMember, DotaTeamPlayerInfo, RawMessageContext, gc } from "../framework/gc";
 import {
     CMsgDOTACreateTeam,
     CMsgDOTACreateTeamResponse,
@@ -162,6 +162,7 @@ export class Teams {
             result = ETeamInviteResult.TeamInviteSuccess;
         }
 
+        ctx.logger.info("Teams: invite account=" + request.accountId + " by=" + ctx.accountId + " result=" + result + " job=" + ctx.sourceJobId);
         ctx.reply<CMsgDOTATeamInviteGCImmediateResponseToInviter>(
             Msg.GCTeamInviteGCImmediateResponseToInviter,
             Proto.CMsgDOTATeamInviteGCImmediateResponseToInviter,
@@ -176,6 +177,7 @@ export class Teams {
         ) as CMsgDOTATeamInviteInviteeResponseToGC;
         const invite = takePendingInvite(ctx.accountId);
         const result = request.result ?? ETeamInviteResult.TeamInviteFailureInviteRejected;
+        ctx.logger.info("Teams: invite response account=" + ctx.accountId + " result=" + result + " pending=" + (invite !== null));
         if (invite === null) {
             ctx.reply<CMsgDOTATeamInviteGCResponseToInvitee>(
                 Msg.GCTeamInviteGCResponseToInvitee,
@@ -189,7 +191,7 @@ export class Teams {
             ctx.services.teams.addMember(invite.teamId, ctx.accountId, TEAM_ROLE_MEMBER);
             // The new member's client lists its teams from a full team list; the others refresh from the single-team update.
             ctx.send(Msg.GCToClientTeamsInfo, Proto.CMsgDOTATeamsInfo, {
-                teams: mapTeams(ctx.services.teams.getForAccount(ctx.accountId))
+                teams: mapTeams(ctx.services.teams.getForAccount(ctx.accountId), (id) => ctx.services.teams.getPlayerInfo(id))
             });
             pushTeamInfo(ctx, ctx.services.teams.get(invite.teamId));
         }
@@ -231,7 +233,7 @@ export class Teams {
                 steamIdFromAccountId(kicked),
                 Msg.GCToClientTeamInfo,
                 Proto.CMsgDOTATeamInfo,
-                { ...mapTeams([team])[0], members: [] }
+                { ...mapTeams([team], (id) => ctx.services.teams.getPlayerInfo(id))[0], members: [] }
             );
             sendTeamPopup(ctx, kicked, CMsgDOTAPopup_PopupID.KickedFromTeam, team);
         }
@@ -262,7 +264,7 @@ export class Teams {
             }
             result = CMsgDOTALeaveTeamResponse_Result.Success;
             // The leaver gets the team without members so the client drops it; the rest get the new roster. Both arrive before the response.
-            ctx.send(Msg.GCToClientTeamInfo, Proto.CMsgDOTATeamInfo, { ...mapTeams([team])[0], members: [] });
+            ctx.send(Msg.GCToClientTeamInfo, Proto.CMsgDOTATeamInfo, { ...mapTeams([team], (id) => ctx.services.teams.getPlayerInfo(id))[0], members: [] });
             pushTeamInfo(ctx, ctx.services.teams.get(team.teamId));
         }
 
@@ -354,6 +356,10 @@ export class Teams {
                 sponsor: request.sponsor ?? "",
                 realName: request.realName ?? ""
             });
+            ctx.logger.info("Teams: player info saved account=" + ctx.accountId + " team=" + teamId);
+            if (team !== null) {
+                pushTeamInfo(ctx, ctx.services.teams.get(team.teamId));
+            }
         }
 
         ctx.reply<CMsgGCPlayerInfoSubmitResponse>(
@@ -456,7 +462,10 @@ function takePendingInvite(accountId: number): PendingTeamInvite | null {
     return null;
 }
 
-export function mapTeams(source: DotaTeam[]): CMsgDOTATeamInfo[] {
+export function mapTeams(
+    source: DotaTeam[],
+    playerInfo: (accountId: number) => DotaTeamPlayerInfo | null
+): CMsgDOTATeamInfo[] {
     const teams: CMsgDOTATeamInfo[] = [];
     for (let i = 0; i < source.length; i++) {
         const team = source[i];
@@ -478,10 +487,17 @@ export function mapTeams(source: DotaTeam[]): CMsgDOTATeamInfo[] {
             gamesPlayedTotal: team.gamesPlayedTotal,
             gamesPlayedMatchmaking: team.gamesPlayedMatchmaking,
             region: team.region,
-            members: teamMembers(team).map((member) => ({
-                accountId: member.accountId,
-                admin: member.role === TEAM_ROLE_ADMIN
-            }))
+            // Each member carries what the member submitted as player information (display name, role, real name).
+            members: teamMembers(team).map((member) => {
+                const info = playerInfo(member.accountId);
+                return {
+                    accountId: member.accountId,
+                    admin: member.role === TEAM_ROLE_ADMIN,
+                    proName: info?.name ?? "",
+                    role: info?.fantasyRole ?? 0,
+                    realName: info?.realName ?? ""
+                };
+            })
         });
     }
 
@@ -494,7 +510,7 @@ function pushTeamInfo(ctx: RawMessageContext, team: DotaTeam | null): void {
         return;
     }
 
-    const info = mapTeams([team])[0];
+    const info = mapTeams([team], (id) => ctx.services.teams.getPlayerInfo(id))[0];
     const members = teamMembers(team);
     for (let i = 0; i < members.length; i++) {
         queueToSteam<CMsgDOTATeamInfo>(

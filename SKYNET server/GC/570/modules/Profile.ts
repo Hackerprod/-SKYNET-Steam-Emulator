@@ -246,7 +246,7 @@ export class Profile {
     }
 
     private myTeamInfo(ctx: RawMessageContext): boolean {
-        const response: CMsgDOTATeamsInfo = { teams: mapTeams(ctx.services.teams.getForAccount(ctx.accountId)) };
+        const response: CMsgDOTATeamsInfo = { teams: mapTeams(ctx.services.teams.getForAccount(ctx.accountId), (id) => ctx.services.teams.getPlayerInfo(id)) };
         ctx.reply(Msg.GCToClientTeamsInfo, Proto.CMsgDOTATeamsInfo, response);
         return true;
     }
