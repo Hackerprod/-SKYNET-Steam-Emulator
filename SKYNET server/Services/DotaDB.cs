@@ -294,6 +294,67 @@ public sealed class DotaDB : ScriptDatabase
             : "{}";
     }
 
+    internal sealed record PlayerInfoRow(uint AccountId, string Name, string CountryCode, uint FantasyRole, string TeamId, string Sponsor, string RealName);
+    internal sealed record TeamRow(string TeamId, string Name, string Tag, string TeamJson, string CreatedAtUtc);
+    internal sealed record TeamMemberRow(uint AccountId, uint Role, string UpdatedAtUtc);
+
+    private const string PlayerInfoColumns = "SELECT AccountId, Name, CountryCode, FantasyRole, TeamId, Sponsor, RealName FROM TeamPlayerInfo";
+
+    private static PlayerInfoRow ReadPlayerInfoRow(SqliteDataReader reader) => new(
+        Convert.ToUInt32(reader.GetInt64(0)), reader.GetString(1), reader.GetString(2), Convert.ToUInt32(reader.GetInt64(3)),
+        reader.GetString(4), reader.GetString(5), reader.GetString(6));
+
+    internal PlayerInfoRow? TryGetPlayerInfoRow(uint accountId)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = PlayerInfoColumns + " WHERE AccountId = $accountId;";
+        command.Parameters.AddWithValue("$accountId", accountId);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? ReadPlayerInfoRow(reader) : null;
+    }
+
+    internal List<PlayerInfoRow> ListPlayerInfoRows()
+    {
+        var rows = new List<PlayerInfoRow>();
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = PlayerInfoColumns + " ORDER BY AccountId;";
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            rows.Add(ReadPlayerInfoRow(reader));
+        }
+
+        return rows;
+    }
+
+    internal TeamRow? TryGetTeamRow(string teamId)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT TeamId, Name, Tag, TeamJson, CreatedAtUtc FROM Teams WHERE TeamId = $teamId;";
+        command.Parameters.AddWithValue("$teamId", teamId ?? string.Empty);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? new TeamRow(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4)) : null;
+    }
+
+    internal List<TeamMemberRow> ListTeamMemberRows(string teamId)
+    {
+        var rows = new List<TeamMemberRow>();
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT AccountId, Role, UpdatedAtUtc FROM TeamMembers WHERE TeamId = $teamId ORDER BY AccountId;";
+        command.Parameters.AddWithValue("$teamId", teamId ?? string.Empty);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            rows.Add(new TeamMemberRow(Convert.ToUInt32(reader.GetInt64(0)), Convert.ToUInt32(reader.GetInt64(1)), reader.GetString(2)));
+        }
+
+        return rows;
+    }
+
     internal bool DeletePlayerInfo(uint accountId)
     {
         if (accountId == 0)

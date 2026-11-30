@@ -38,6 +38,13 @@ if (args.Contains("--verify-gc-ts"))
     return;
 }
 
+// Self-check of the Valve web API answers (player / team information) on a temporary dota.db, without starting the server.
+if (args.Contains("--verify-webapi"))
+{
+    Environment.ExitCode = DotaWebApiSelfCheck.Run(Console.WriteLine) ? 0 : 1;
+    return;
+}
+
 // Self-check that Dota's item importer keeps equipable hero/global cosmetics
 // while dropping tools, bundles, treasures, gems, and other non-loadout entries.
 if (args.Contains("--verify-dota-cosmetics"))
@@ -713,6 +720,19 @@ api.MapGet("/storage/ugc/{handle}", (HttpRequest request, ulong handle, SteamApi
     }
     var ugc = state.GetShared(handle);
     return ugc == null ? Results.NotFound() : Results.Ok(ugc);
+});
+
+// Valve web API calls the game client makes through ISteamHTTP (the hook forwards the absolute URL): 404 when the path is not served.
+api.MapGet("/webapi", (HttpRequest request, SteamApiStateService state, DotaDB dotaDb) =>
+{
+    var token = SteamApiStateService.GetBearerToken(request) ?? string.Empty;
+    if (!state.IsValidToken(token))
+    {
+        return Results.Unauthorized();
+    }
+
+    var body = DotaWebApi.Handle(request.Query["url"].ToString(), dotaDb);
+    return body == null ? Results.NotFound() : Results.Content(body, "application/json; charset=utf-8");
 });
 
 api.MapGet("/storage/quota", (HttpRequest request, SteamApiStateService state) =>

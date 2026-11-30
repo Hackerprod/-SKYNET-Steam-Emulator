@@ -138,6 +138,22 @@ internal static class Srv
         return string.IsNullOrWhiteSpace(ini) ? null : ini;
     }
 
+    private static long _webApiDownUntil;
+
+    /// <summary>
+    /// The server's answer for a Valve web API URL, or null when it does not serve that path or cannot be reached. Runs on a worker thread, never
+    /// logs in (only an existing session is used) and, after a failed call, skips the server for 30 s so unanswered polls cannot pile up on the thread pool.
+    /// </summary>
+    public static string? WebApi(string url)
+    {
+        if (!HasSession || DateTime.UtcNow.Ticks < Interlocked.Read(ref _webApiDownUntil)) return null;
+        var tok = Token;
+        var t = Send("GET", "api/webapi?url=" + Uri.EscapeDataString(url), null, 4000, out var st);
+        if (st == 401) { Invalidate(tok); return null; }
+        if (st == 0 || st >= 500) { Interlocked.Exchange(ref _webApiDownUntil, DateTime.UtcNow.AddSeconds(30).Ticks); return null; }
+        return st / 100 == 2 && !string.IsNullOrWhiteSpace(t) ? t : null;
+    }
+
     /// <summary>The game servers the server lists for an app (logged on, advertised, lease alive), or null when the call failed.</summary>
     public static List<object>? ListGameServers(uint appId)
     {
