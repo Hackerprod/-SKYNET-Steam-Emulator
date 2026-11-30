@@ -205,28 +205,52 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
 
             var logSuffix = $"dedicated_{lobbyId}_{port}";
 
-            try
-            {
-                Directory.CreateDirectory(_diagnosticsDirectory);
-                var outputPath = Path.Combine(_diagnosticsDirectory, $"dota_dedicated_{lobbyId}_{port}_stdout.log");
-                var errorPath = Path.Combine(_diagnosticsDirectory, $"dota_dedicated_{lobbyId}_{port}_stderr.log");
-                // The hook is injected before the game runs; it reads steam_api.ini and writes its logs in the
-                // SKYNET folder beside dota2.exe, while the game's own files stay untouched on disk.
-                var process = LaunchThroughLauncher(arguments, logSuffix);
-                File.WriteAllText(outputPath, $"Launched through the launcher: {_launcherPath}{Environment.NewLine}");
-                File.WriteAllText(errorPath, string.Empty);
+            // The reservation exists (state Starting, no process yet) before the launcher runs, so the port stays taken and a repeated
+            // Start for the lobby answers with it. The launcher takes seconds; it runs outside the lock and outside the request.
+            var reservation = new DedicatedReservation(lobbyId, port, map, DateTime.UtcNow);
+            _reservations[lobbyId] = reservation;
+            _ = Task.Run(() => LaunchReserved(reservation, arguments, logSuffix));
+            return new DedicatedLaunchResult(true, port, reservation.State, string.Empty);
+        }
+    }
 
-                var reservation = new DedicatedReservation(lobbyId, port, map, process, DateTime.UtcNow);
-                _reservations[lobbyId] = reservation;
-                _logger.LogInformation(
-                    "Started Dota dedicated server pid {ProcessId} for lobby {LobbyId} on port {Port} map {Map}. Launcher: {Launcher}. Args: {Arguments}. Stdout: {StdoutPath}. Stderr: {StderrPath}",
-                    process.Id, lobbyId, port, map, _launcherPath, string.Join(" ", arguments), outputPath, errorPath);
-                return new DedicatedLaunchResult(true, port, reservation.State, string.Empty);
-            }
-            catch (Exception ex)
+    private void LaunchReserved(DedicatedReservation reservation, List<string> arguments, string logSuffix)
+    {
+        var lobbyId = reservation.LobbyId;
+        var port = reservation.Port;
+        try
+        {
+            Directory.CreateDirectory(_diagnosticsDirectory);
+            var outputPath = Path.Combine(_diagnosticsDirectory, $"dota_dedicated_{lobbyId}_{port}_stdout.log");
+            var errorPath = Path.Combine(_diagnosticsDirectory, $"dota_dedicated_{lobbyId}_{port}_stderr.log");
+            // The hook is injected before the game runs; it reads steam_api.ini and writes its logs in the
+            // SKYNET folder beside dota2.exe, while the game's own files stay untouched on disk.
+            var process = LaunchThroughLauncher(arguments, logSuffix);
+            File.WriteAllText(outputPath, $"Launched through the launcher: {_launcherPath}{Environment.NewLine}");
+            File.WriteAllText(errorPath, string.Empty);
+
+            lock (_sync)
             {
-                _logger.LogError(ex, "Could not start Dota dedicated server for lobby {LobbyId}", lobbyId);
-                return DedicatedLaunchResult.Failed(ex.Message);
+                reservation.Process = process;
+                if (reservation.State is DedicatedReservationState.Stopped or DedicatedReservationState.Failed)
+                {
+                    StopProcess(reservation, "the reservation ended while the dedicated server was starting");
+                }
+            }
+            _logger.LogInformation(
+                "Started Dota dedicated server pid {ProcessId} for lobby {LobbyId} on port {Port} map {Map}. Launcher: {Launcher}. Args: {Arguments}. Stdout: {StdoutPath}. Stderr: {StderrPath}",
+                process.Id, lobbyId, port, reservation.Map, _launcherPath, string.Join(" ", arguments), outputPath, errorPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not start Dota dedicated server for lobby {LobbyId}", lobbyId);
+            lock (_sync)
+            {
+                if (reservation.State != DedicatedReservationState.Stopped)
+                {
+                    reservation.State = DedicatedReservationState.Failed;
+                    reservation.Error = ex.Message;
+                }
             }
         }
     }
@@ -387,7 +411,7 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
                 reservation.Error = "Dedicated Dota process exited before the match was ready.";
                 _logger.LogWarning(
                     "Dedicated server for lobby {LobbyId} stopped before ready. Exit code: {ExitCode}",
-                    reservation.LobbyId, TryGetExitCode(reservation.Process));
+                    reservation.LobbyId, reservation.Process == null ? null : TryGetExitCode(reservation.Process));
             }
             else if (reservation.State == DedicatedReservationState.Starting &&
                      now - reservation.StartedAt > _startupTimeout)
@@ -441,14 +465,16 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
             reservation.State = DedicatedReservationState.Stopped;
         }
 
+        var process = reservation.Process;
+        if (process == null) return;   // still launching: LaunchReserved stops it once it exists
         try
         {
-            if (!reservation.Process.HasExited)
+            if (!process.HasExited)
             {
-                reservation.Process.Kill(entireProcessTree: true);
+                process.Kill(entireProcessTree: true);
                 _logger.LogInformation(
                     "Stopped dedicated Dota pid {ProcessId} for lobby {LobbyId}: {Reason}",
-                    reservation.Process.Id, reservation.LobbyId, reason);
+                    process.Id, reservation.LobbyId, reason);
             }
         }
         catch (InvalidOperationException)
@@ -521,19 +547,19 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
 
     private sealed class DedicatedReservation
     {
-        public DedicatedReservation(ulong lobbyId, int port, string map, Process process, DateTime startedAt)
+        public DedicatedReservation(ulong lobbyId, int port, string map, DateTime startedAt)
         {
             LobbyId = lobbyId;
             Port = port;
             Map = map;
-            Process = process;
             StartedAt = startedAt;
         }
 
         public ulong LobbyId { get; }
         public int Port { get; }
         public string Map { get; }
-        public Process Process { get; }
+        /// <summary>Null while the launcher is still starting the game.</summary>
+        public Process? Process { get; set; }
         public DateTime StartedAt { get; }
         public ulong GameServerSteamId { get; set; }
         public DedicatedReservationState State { get; set; } = DedicatedReservationState.Starting;
@@ -542,7 +568,9 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
         {
             get
             {
-                try { return !Process.HasExited; }
+                var process = Process;
+                if (process == null) return State is not DedicatedReservationState.Failed and not DedicatedReservationState.Stopped;
+                try { return !process.HasExited; }
                 catch (InvalidOperationException) { return false; }
             }
         }
