@@ -41,8 +41,6 @@ const TEAM_ROLE_MEMBER = 0;
 const TEAM_ROLE_ADMIN = 1;
 const TEAM_MEMBER_LIMIT = 5;
 const DOTA_POPUP_MESSAGE_ID = 7102;
-// Play time the game coordinator reports with an accepted invite request (seen unchanged in a real session).
-const INVITEE_REQUIRED_PLAY_TIME = 6000;
 
 interface PendingTeamInvite {
     inviterAccountId: number;
@@ -164,7 +162,7 @@ export class Teams {
         ctx.reply<CMsgDOTATeamInviteGCImmediateResponseToInviter>(
             Msg.GCTeamInviteGCImmediateResponseToInviter,
             Proto.CMsgDOTATeamInviteGCImmediateResponseToInviter,
-            { result, inviteeName, requiredPlayTime: INVITEE_REQUIRED_PLAY_TIME }
+            { result, inviteeName }
         );
         return true;
     }
@@ -450,7 +448,7 @@ export function mapTeams(source: DotaTeam[]): CMsgDOTATeamInfo[] {
             teamId: team.teamId,
             name: team.name,
             tag: team.tag,
-            pro: false,
+            pro: true,
             ugcLogo: team.logo,
             ugcBaseLogo: team.baseLogo,
             ugcBannerLogo: team.bannerLogo,
