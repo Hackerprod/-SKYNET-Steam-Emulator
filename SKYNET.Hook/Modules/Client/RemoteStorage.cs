@@ -488,9 +488,11 @@ internal static class RemoteStorage
         }
         DownloadLane.Enqueue(() =>
         {
-            var e = LoadEntry(handle);
+            Entry? e = null;
             var result = EOk;
-            if (e == null) result = Fetch(handle, out e);
+            // A failure of the fetch must still complete the waiting calls, or later downloads of this handle would wait for ever.
+            try { e = LoadEntry(handle); if (e == null) result = Fetch(handle, out e); }
+            catch (Exception ex) { Log.W("RemoteStorage ugc download " + handle + ": " + ex.Message); e = null; result = EFail; }
             List<ulong> calls;
             lock (UL) { calls = Waiting[handle]; Waiting.Remove(handle); }
             Log.W("RemoteStorage ugc download " + handle + " -> " + result + " " + (e?.Size ?? 0) + " bytes");

@@ -142,7 +142,7 @@ public sealed partial class SteamApiStateService
         }
     }
 
-﻿    /// <summary>Largest file a share (and a UGC download) may carry.</summary>
+    /// <summary>Largest file a share (and a UGC download) may carry.</summary>
     public const int MaxSharedFileBytes = 16 * 1024 * 1024;
     // Base64 characters needed for MaxSharedFileBytes: ceil(n / 3) * 4.
     private const int MaxSharedBase64Length = (MaxSharedFileBytes + 2) / 3 * 4;
