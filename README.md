@@ -61,7 +61,7 @@ build-publish.cmd       Publishes server and launcher to Publish\Server and Publ
 | Windows x64 | Launcher, hook and the games. |
 | .NET 8 SDK | Builds and runs the server and the tools. |
 | .NET Framework 4.7.2 Developer Pack | Builds the launcher and the hook. |
-| Node.js and npm | Optional. Rebuilds the Tailwind CSS and runs typecheck, lint and format checks on `SKYNET server/GC/570`. |
+| Node.js and npm | Optional. Rebuilds the Tailwind CSS and runs typecheck, lint and format checks on the Game Coordinator scripts. |
 | A Steamworks game (x64) | Needed to run a client or a dedicated server. |
 
 Clone with the submodule (`SKYNET server` needs `external/Ts.NET-Runtime`):
@@ -112,7 +112,7 @@ The launcher log is `%AppData%\SKYNET\client\launcher.log`.
 | Server self-checks (no port is bound; each exits non-zero on failure) | `dotnet "SKYNET server\bin\Debug\net8.0\SKYNET server.dll" --verify-persistence` / `--verify-presence` / `--verify-identity` / `--verify-friends` (the Game Coordinator checks are listed under Game Coordinator) |
 | Hook self-test: builds every embedded interface spec offline, expects `247 interface objects, 7374 slots built, 0 problems` (it also exercises the small interfaces through their native vtables: `smallifaces`) | `DeveloperTools\SkynetHookCheck\bin\Release\net472\SkynetHookCheck.exe selftest` |
 | Slots gate: after a client run, the same client connected to a dedicated server for a minute, and that dedicated server's own run, every slot of the baseline must be hit again (union of the `--hits` files) and the overrides must still be active; the baseline (re-recorded from real runs of the in-memory steamclient) includes the game-server authentication slots, which only a played match reaches, so slots the run did not reach are listed as `MISSING`. Each `slots*.txt` file in `DeveloperTools\SkynetHookCheck\baseline` belongs to the runs of one game | `SkynetHookCheck.exe slots --baseline DeveloperTools\SkynetHookCheck\baseline\slots.txt --hits <client hits.tsv> --hits <client-vs-dedicated hits.tsv> --hits <dedicated hits.tsv>` |
-| GC TypeScript typecheck, lint, format | in `SKYNET server\GC\570`: `npm run` scripts (see `SKYNET server/GC/README.md`) |
+| GC TypeScript typecheck, lint, format | in the Game Coordinator folder (`SKYNET server\GC\<AppID>`): `npm run` scripts (see `SKYNET server/GC/README.md`) |
 | Real GC capture and flow analysis, interface tracer | `DeveloperTools\SkynetGc` (see its README) |
 | The same tools for AI agents over MCP | `DeveloperTools\SkynetMcp` (see its README; offline check `selftest.ps1`) |
 
