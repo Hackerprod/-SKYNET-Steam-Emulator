@@ -10,7 +10,8 @@ internal static class HookMain
     private static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "start") return CaptureCommand.Run(args.Skip(1).ToArray());
-        Console.Error.WriteLine("skynet-gc-hook.exe start [--out DIR] [--args \"...\"] [--dota DIR]   (use: skynet-gc capture start)");
+        if (args.Length > 0 && args[0] == "selftest") return GcTapSelfTest.Run();
+        Console.Error.WriteLine("skynet-gc-hook.exe start [--out DIR] [--args \"...\"] [--dota DIR] | selftest   (use: skynet-gc capture start)");
         return 2;
     }
 }

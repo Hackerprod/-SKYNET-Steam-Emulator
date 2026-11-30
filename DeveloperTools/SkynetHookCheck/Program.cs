@@ -238,6 +238,9 @@ internal static class Program
         bad += BaselineBound();
         bad += Plumbing.BindMatrix();
         bad += Plumbing.FloatShapes();
+        bad += SKYNET.Gc.Capture.GcTapSelfTest.Run();
+        var entryPoints = typeof(HookEntryPoint).Assembly.GetTypes().Where(t => typeof(EasyHook.IEntryPoint).IsAssignableFrom(t) && !t.IsAbstract).Select(t => t.Name).ToList();
+        if (entryPoints.Count != 1 || entryPoints[0] != nameof(HookEntryPoint)) { bad++; Console.WriteLine("selftest entry points: expected exactly HookEntryPoint, found " + string.Join(",", entryPoints)); }
         var pr = ShimImports.SelfTestAttach(out var what);
         foreach (var x in pr) Console.WriteLine("selftest attach: " + x);
         Console.WriteLine("selftest attach: " + what + (pr.Count == 0 ? " ok" : " FAIL"));

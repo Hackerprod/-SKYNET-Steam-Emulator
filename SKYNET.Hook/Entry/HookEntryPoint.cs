@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using EasyHook;
+using SKYNET.Capture;
 using SKYNET.Iface;
 
 namespace SKYNET.Hook;
@@ -11,6 +12,8 @@ namespace SKYNET.Hook;
 /// (SteamClientShim) that answers the Steamworks calls from the SKYNET server. Two system functions are hooked, nothing else: CreateProcessInternalW (ChildProcessHook) and,
 /// where no copy was found beforehand, LoadLibraryExW (LibraryWatch, arms a steam_api64.dll that loads later). Writes steam_api[.suffix].log and
 /// steam_api[.suffix].hits.tsv (the slots the game called) into the SKYNET folder beside the game executable; a child process writes them only once it armed a steam_api64.dll.
+/// The role "capture" is a different mode of the same entry point: it arms none of the above and only records the game coordinator traffic of a process running against the real Steam
+/// client (GcTap) into gc.jsonl in the folder given as outDir.
 /// </summary>
 public sealed class HookEntryPoint : IEntryPoint
 {
@@ -24,6 +27,28 @@ public sealed class HookEntryPoint : IEntryPoint
     }
 
     public void Run(RemoteHooking.IContext ctx, string outDir, string role, string logSuffix, int parentPid)
+    {
+        if (role == "capture") RunCapture(outDir);
+        else RunEmulator(outDir, role, logSuffix, parentPid);
+    }
+
+    // Never returns (the recorder polls until the process ends). It touches none of the emulator's types, so none of their static state is initialised in a capture.
+    private static void RunCapture(string outDir)
+    {
+        try
+        {
+            var tap = new GcTap(Path.Combine(outDir, "gc.jsonl"));
+            tap.Run();
+            GC.KeepAlive(tap);
+        }
+        catch (Exception ex)
+        {
+            try { File.AppendAllText(Path.Combine(outDir, "gc-hook-error.txt"), ex + Environment.NewLine); } catch { }
+            try { RemoteHooking.WakeUpProcess(); } catch { }
+        }
+    }
+
+    private void RunEmulator(string outDir, string role, string logSuffix, int parentPid)
     {
         try
         {

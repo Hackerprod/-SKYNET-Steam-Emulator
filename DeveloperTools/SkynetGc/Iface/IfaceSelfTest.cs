@@ -99,6 +99,15 @@ internal static class IfaceSelfTest
             Check("hook exe selftest", p.ExitCode == 0, "exit " + p.ExitCode);
         }
         else Console.WriteLine("note: " + hook + " not found, hook selftest skipped");
+
+        var gcHook = Path.Combine(AppContext.BaseDirectory, "hook", "skynet-gc-hook.exe");
+        if (File.Exists(gcHook))
+        {
+            using var p = Process.Start(new ProcessStartInfo(gcHook, "selftest") { UseShellExecute = false })!;
+            p.WaitForExit();
+            Check("gc recorder selftest", p.ExitCode == 0, "exit " + p.ExitCode);
+        }
+        else Console.WriteLine("note: " + gcHook + " not found, recorder selftest skipped");
         Console.WriteLine("iface selftest: " + _ok + " passed, " + _fail + " failed");
         return _fail == 0 ? 0 : 1;
     }
