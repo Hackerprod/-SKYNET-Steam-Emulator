@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>dota-schema-gen</AssemblyName>
+    <RootNamespace>SKYNET.DotaSchemaGen</RootNamespace>
+    <!-- Only the .NET 10 runtime may be installed on a dev machine; the net8 CLI must still start there. -->
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="protobuf-net" Version="3.2.56" />
+    <PackageReference Include="protobuf-net.Reflection" Version="3.2.52" />
+  </ItemGroup>
+</Project>
