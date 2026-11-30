@@ -997,7 +997,6 @@ function applyCreateRequest(lobby: LobbyState, request: CMsgPracticeLobbyCreate)
     }
 
     normalizeLobbyLocation(lobby);
-    lobby.allowSpectating = false;
 }
 
 function applyDetails(lobby: LobbyState, details: CMsgPracticeLobbySetDetails): void {

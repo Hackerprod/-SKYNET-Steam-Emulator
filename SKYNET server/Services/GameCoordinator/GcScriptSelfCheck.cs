@@ -358,7 +358,7 @@ public static class GcScriptSelfCheck
             && subscribe != null
             && subscribeTypes.SequenceEqual([2004, 2013, 2014, 2015, 2016])
             && result?.Eresult == 1
-            && subscribedLobby?.AllowSpectating == false
+            && subscribedLobby?.AllowSpectating == true
             && subscribedLobby?.LobbyId > 9007199254740991UL
             && subscribedLobby.SeriesType == 0
             && subscribedLobby.TeamDetails.Count == 0
