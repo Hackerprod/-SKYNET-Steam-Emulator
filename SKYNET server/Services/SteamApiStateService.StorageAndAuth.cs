@@ -18,7 +18,7 @@ public sealed partial class SteamApiStateService
                 return false;
             }
 
-            if (!TryNormalizeRemotePath(file.FileName, out var normalized))
+            if (!TryNormalizeRemotePath(file.FileName, out var normalized) || IsReservedRemotePath(normalized))
             {
                 return false;
             }
@@ -75,7 +75,7 @@ public sealed partial class SteamApiStateService
                 return null;
             }
 
-            if (!TryNormalizeRemotePath(fileName, out var normalized))
+            if (!TryNormalizeRemotePath(fileName, out var normalized) || IsReservedRemotePath(normalized))
             {
                 return null;
             }
@@ -99,7 +99,7 @@ public sealed partial class SteamApiStateService
                 return null;
             }
 
-            return _state.Files.Values
+            return _state.Files.Where(kv => !IsSharedSnapshotKey(kv.Key)).Select(kv => kv.Value)
                 .Where(f => f.OwnerSteamId == session!.SteamId && f.AppId == session.AppId && f.DeletedAt == null)
                 .OrderBy(f => f.FileName)
                 .Select(f => new ApiRemoteStorageFileListItem
@@ -123,7 +123,7 @@ public sealed partial class SteamApiStateService
                 return false;
             }
 
-            if (!TryNormalizeRemotePath(fileName, out var normalized))
+            if (!TryNormalizeRemotePath(fileName, out var normalized) || IsReservedRemotePath(normalized))
             {
                 return false;
             }
@@ -142,8 +142,30 @@ public sealed partial class SteamApiStateService
         }
     }
 
-    public ApiRemoteStorageShare? ShareFile(string token, string fileName)
+﻿    /// <summary>Largest file a share (and a UGC download) may carry.</summary>
+    public const int MaxSharedFileBytes = 16 * 1024 * 1024;
+    // Base64 characters needed for MaxSharedFileBytes: ceil(n / 3) * 4.
+    private const int MaxSharedBase64Length = (MaxSharedFileBytes + 2) / 3 * 4;
+    private const string SharedSnapshotPrefix = ".ugc/";
+
+    /// <summary>Shared snapshots live under a reserved name that no user path may address.</summary>
+    public static bool IsReservedRemotePath(string normalized) =>
+        normalized == ".ugc" || normalized.StartsWith(SharedSnapshotPrefix, StringComparison.Ordinal);
+
+    // Key = "{owner}:{app}:{normalized}": a snapshot is identified by its key; its FileName is the name the sharer used.
+    private static bool IsSharedSnapshotKey(string key)
     {
+        var parts = key.Split(':', 3);
+        return parts.Length == 3 && IsReservedRemotePath(parts[2]);
+    }
+
+    /// <summary>
+    /// ISteamRemoteStorage::FileShare: stores an immutable snapshot of the content and returns a handle valid for every session.
+    /// Result: 1 ok, 2 the name or the base64 is invalid, 25 the content exceeds the cap.
+    /// </summary>
+    public ApiRemoteStorageShare? ShareFile(string token, ApiRemoteStorageShareRequest request)
+    {
+        ulong owner; uint app;
         lock (_sync)
         {
             if (!TryGetSession(token, out var session))
@@ -151,27 +173,65 @@ public sealed partial class SteamApiStateService
                 return null;
             }
 
-            if (!TryNormalizeRemotePath(fileName, out var normalized))
-            {
-                return null;
-            }
+            owner = session!.SteamId;
+            app = session.AppId;
+        }
 
-            var key = MakeRemoteStorageKey(session!.SteamId, session.AppId, normalized);
-            if (!_state.Files.TryGetValue(key, out var file) || file.DeletedAt != null)
-            {
-                return null;
-            }
+        if (!TryNormalizeRemotePath(request.FileName ?? string.Empty, out _))
+        {
+            return new ApiRemoteStorageShare { Result = 2 };
+        }
 
+        var base64 = request.ContentBase64 ?? string.Empty;
+        if (base64.Length > MaxSharedBase64Length)
+        {
+            return new ApiRemoteStorageShare { Result = 25 };
+        }
+
+        // Decode and hash outside the lock: a large upload must not block every other request.
+        byte[] content;
+        try
+        {
+            content = base64.Length == 0 ? Array.Empty<byte>() : Convert.FromBase64String(base64);
+        }
+        catch (FormatException)
+        {
+            return new ApiRemoteStorageShare { Result = 2 };
+        }
+
+        if (content.Length > MaxSharedFileBytes)
+        {
+            return new ApiRemoteStorageShare { Result = 25 };
+        }
+
+        var sha256 = Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
+        var canonical = Convert.ToBase64String(content);
+
+        lock (_sync)
+        {
             var handle = ++_nextFileShareHandle;
-            var share = new ApiRemoteStorageShareRecord
+            var snapshotName = SharedSnapshotPrefix + handle;
+            _state.Files[MakeRemoteStorageKey(owner, app, snapshotName)] = new ApiRemoteStorageFile
+            {
+                OwnerSteamId = owner,
+                AppId = app,
+                FileName = request.FileName!,
+                ContentBase64 = canonical,
+                Size = content.Length,
+                Timestamp = ToUnixTime(DateTime.UtcNow),
+                Sha256 = sha256,
+                SyncPlatforms = 0xFFFFFFFFU,
+                Version = 1,
+                Persisted = true,
+                DeletedAt = null
+            };
+            _state.FileShares[handle] = new ApiRemoteStorageShareRecord
             {
                 Handle = handle,
-                OwnerSteamId = session.SteamId,
-                AppId = session.AppId,
-                NormalizedName = normalized
+                OwnerSteamId = owner,
+                AppId = app,
+                NormalizedName = snapshotName
             };
-
-            _state.FileShares[handle] = share;
             SaveState();
 
             return new ApiRemoteStorageShare
@@ -182,6 +242,37 @@ public sealed partial class SteamApiStateService
         }
     }
 
+    /// <summary>ISteamRemoteStorage::UGCDownload: the snapshot of a share by handle, for any valid session; null for an unknown handle.</summary>
+    public ApiRemoteStorageUgc? GetShared(ulong handle)
+    {
+        lock (_sync)
+        {
+            if (!_state.FileShares.TryGetValue(handle, out var share))
+            {
+                return null;
+            }
+
+            // The snapshot is immutable and never tombstoned, so DeletedAt plays no part in what a handle resolves to.
+            if (!_state.Files.TryGetValue(MakeRemoteStorageKey(share.OwnerSteamId, share.AppId, share.NormalizedName), out var file))
+            {
+                return null;
+            }
+
+            return new ApiRemoteStorageUgc
+            {
+                Handle = handle,
+                Result = ResultOk,
+                OwnerSteamId = share.OwnerSteamId,
+                AppId = share.AppId,
+                FileName = file.FileName,
+                Size = file.Size,
+                Sha256 = file.Sha256,
+                ContentBase64 = file.ContentBase64
+            };
+        }
+    }
+
+
     public ApiRemoteStorageQuota? GetQuota(string token)
     {
         lock (_sync)
@@ -191,7 +282,7 @@ public sealed partial class SteamApiStateService
                 return null;
             }
 
-            var used = (ulong)_state.Files.Values
+            var used = (ulong)_state.Files.Where(kv => !IsSharedSnapshotKey(kv.Key)).Select(kv => kv.Value)
                 .Where(f => f.OwnerSteamId == session!.SteamId && f.AppId == session.AppId && f.DeletedAt == null)
                 .Sum(f => (long)f.Size);
 

@@ -300,6 +300,169 @@ internal static class ContentChecks
         return 22;
     }
 
+    // ------------------------------------------------------------------ shared files (UGC handles) ------------------------------------------------------------------
+
+    private const string RsV16 = "STEAMREMOTESTORAGE_INTERFACE_VERSION016";
+
+    private static long H(ulong v) => unchecked((long)v);
+
+    private static string ShareName(byte[] r) { var n = 0; while (n < 260 && r[16 + n] != 0) n++; return Encoding.UTF8.GetString(r, 16, n); }
+    private static string DownloadName(byte[] r) { var n = 0; while (n < 260 && r[24 + n] != 0) n++; return Encoding.UTF8.GetString(r, 24, n); }
+
+    private static void SharedFiles(string tmp)
+    {
+        Bound(@"^STEAMREMOTESTORAGE_INTERFACE_VERSION\d+$", false, "UGCDownload", "GetUGCDetails", "UGCRead", "GetCachedUGCCount", "GetCachedUGCHandle");
+        Bound(@"^STEAMREMOTESTORAGE_INTERFACE_VERSION0(0[3-9]|1\d)$", false, "FileShare");
+        Bound(@"^STEAMREMOTESTORAGE_INTERFACE_VERSION0(0[6-9]|1\d)$", false, "GetUGCDownloadProgress");
+        Check(Obj("STEAMREMOTESTORAGE_INTERFACE_VERSION002").Slots.All(s => s == null || s.Row.Name != "FileShare"), "FileShare does not exist before v003");
+
+        var oldServer = Srv.C.Server; var oldHook = RemoteStorage.Server;
+        const string A = "http://a.test:1/", B = "http://b.test:1";
+        const ulong OtherOwner = 76561197960266999UL;
+        var remote = Path.Combine(tmp, "userdata", "7", "remote");
+        var fake = new Dictionary<ulong, (string Name, byte[] Data, string Sha, int SizeField)>();
+        var posts = new List<(string Name, string B64)>(); var gets = new List<ulong>();
+        ulong next = 70000000000000000UL;
+        Func<(int, object?)>? forced = null;
+        var gate = new ManualResetEventSlim(true);
+        RemoteStorage.Server = (method, path, body) =>
+        {
+            if (method == "POST" && path == "api/storage/files/share")
+            {
+                if (forced != null) return forced();
+                var d = (Dictionary<string, object>)body!;
+                var bytes = Convert.FromBase64String((string)d["ContentBase64"]);
+                posts.Add(((string)d["FileName"], (string)d["ContentBase64"]));
+                var h = ++next;
+                fake[h] = ((string)d["FileName"], bytes, "", bytes.Length);
+                return (200, J.Parse("{\"Handle\":" + h + ",\"Result\":1}"));   // a plain JSON number above 2^53, as the server writes it
+            }
+            if (method == "GET" && path.StartsWith("api/storage/ugc/"))
+            {
+                var h = ulong.Parse(path.Substring("api/storage/ugc/".Length));
+                gets.Add(h); gate.Wait(5000);
+                if (!fake.TryGetValue(h, out var f)) return (404, null);
+                var sha = f.Sha.Length > 0 ? f.Sha : BitConverter.ToString(System.Security.Cryptography.SHA256.Create().ComputeHash(f.Data)).Replace("-", "").ToLowerInvariant();
+                return (200, J.Parse("{\"Handle\":" + h + ",\"Result\":1,\"OwnerSteamId\":" + OtherOwner + ",\"AppId\":480,\"FileName\":\"" + f.Name + "\",\"Size\":" + f.SizeField + ",\"Sha256\":\"" + sha + "\",\"ContentBase64\":\"" + Convert.ToBase64String(f.Data) + "\"}"));
+            }
+            return (500, null);
+        };
+        try
+        {
+            Srv.C.Server = A;
+            var rs = Obj(RsV16);
+            var content = Buf(10, 0); for (var i = 0; i < 10; i++) Marshal.WriteByte(content, i, (byte)(i + 1));
+            Check(Call(rs, "FileWrite", (long)Str("teams/logo.png"), (long)content, 10) == 1, "shared files: write the file");
+
+            // FileShare: the call completes 1307 with the server handle (above 2^53), the name echoed, and sends the exact bytes
+            var call = (ulong)Call(rs, "FileShare", (long)Str("teams/logo.png"));
+            RemoteStorage.Drain();
+            var sr = Result(call, 1307, 280);
+            const ulong H1 = 70000000000000001UL;
+            Check(call != 0 && sr != null && BitConverter.ToInt32(sr, 0) == 1 && BitConverter.ToUInt64(sr, 8) == H1 && ShareName(sr) == "teams/logo.png", "FileShare completes 1307 (280 bytes) with the handle and the name");
+            Check(posts.Count == 1 && posts[0].Name == "teams/logo.png" && posts[0].B64 == Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }), "FileShare sends the file name and exactly the file bytes");
+
+            // UGCDownload of an own share: a local hit with the share metadata (v016 takes a priority)
+            call = (ulong)Call(rs, "UGCDownload", H(H1), 0);
+            var dr = Result(call, 1317, 296);
+            Check(dr != null && BitConverter.ToInt32(dr, 0) == 1 && BitConverter.ToUInt64(dr, 8) == H1 && BitConverter.ToUInt32(dr, 16) == 480 && BitConverter.ToInt32(dr, 20) == 10 && DownloadName(dr) == "teams/logo.png" && BitConverter.ToUInt64(dr, 288) == Srv.SelfId, "UGCDownload of an own share completes 1317 (296 bytes) from the cache");
+            Check(gets.Count == 0, "no GET for a cached handle");
+            var app = Buf(4); var nm = Buf(8); var sz = Buf(4); var ow = Buf(8);
+            Check(Call(rs, "GetUGCDetails", H(H1), (long)app, (long)nm, (long)sz, (long)ow) == 1 && Marshal.ReadInt32(app) == BitConverter.ToInt32(dr!, 16) && Ansi(Marshal.ReadIntPtr(nm)) == "teams/logo.png" && Marshal.ReadInt32(sz) == 10 && Marshal.ReadInt64(ow) == (long)Srv.SelfId, "GetUGCDetails matches the 1317 metadata");
+            app = Buf(4); nm = Buf(8); sz = Buf(4); ow = Buf(8);
+            Check(Call(rs, "GetUGCDetails", 12345, (long)app, (long)nm, (long)sz, (long)ow) == 0 && Untouched(app, 0, 4) && Untouched(nm, 0, 8) && Untouched(sz, 0, 4) && Untouched(ow, 0, 8), "GetUGCDetails of an unknown handle writes nothing");
+
+            // UGCRead: from v009 the offset is always honoured; the action only decides whether the handle stays open
+            var rb = Buf(32);
+            Check(Call(rs, "UGCRead", H(H1), (long)rb, 5, 2, 0) == 5 && Marshal.ReadByte(rb) == 3 && Marshal.ReadByte(rb, 4) == 7 && Untouched(rb, 5, 32), "UGCRead v016 (handle, buf, 5, offset 2) reads bytes 3..7");
+            rb = Buf(32);
+            Check(Call(rs, "UGCRead", H(H1), (long)rb, 5, 2, 0) == 5 && Marshal.ReadByte(rb) == 3, "the same read again returns the same bytes");
+            rb = Buf(32);
+            Check(Call(rs, "UGCRead", H(H1), (long)rb, 100, 0, 1) == 10 && Marshal.ReadByte(rb, 9) == 10 && Untouched(rb, 10, 32), "a read from 0 returns the whole file");
+            Check(Call(rs, "UGCRead", H(H1), (long)rb, 4, 10, 0) == 0 && Call(rs, "UGCRead", H(H1), (long)rb, 4, 50, 0) == 0, "reads at and past the end return 0");
+            rb = Buf(32);
+            Check(Call(rs, "UGCRead", H(H1), (long)rb, 4, 8, 2) == 2 && Call(rs, "UGCRead", H(H1), (long)rb, 4, 8, 0) == 2, "a Close read leaves later reads served from the cache");
+            Check(Call(rs, "UGCRead", 999, (long)rb, 4, 0, 0) == -1 && Call(rs, "UGCRead", H(H1), 0, 4, 0, 0) == 0, "UGCRead: unknown handle is -1, no buffer is 0");
+            var rs8 = Obj("STEAMREMOTESTORAGE_INTERFACE_VERSION008");
+            rb = Buf(32);
+            Check(Call(rs8, "UGCRead", H(H1), (long)rb, 4) == 4 && Marshal.ReadByte(rb) == 1 && Call(rs8, "UGCRead", H(H1), (long)rb, 4) == 4 && Marshal.ReadByte(rb) == 5 && Call(rs8, "UGCRead", H(H1), (long)rb, 4) == 2 && Marshal.ReadByte(rb) == 9 && Call(rs8, "UGCRead", H(H1), (long)rb, 4) == 4 && Marshal.ReadByte(rb) == 1, "UGCRead v008 reads sequentially and starts again after the last byte");
+            rb = Buf(32);
+            Check(Call(Obj("STEAMREMOTESTORAGE_INTERFACE_VERSION010"), "UGCRead", H(H1), (long)rb, 5, 8) == 2 && Marshal.ReadByte(rb) == 9, "UGCRead v010 reads at the offset");
+
+            // progress and the cache listing
+            var pd = Buf(4); var pe = Buf(4);
+            Check(Call(rs, "GetUGCDownloadProgress", H(H1), (long)pd, (long)pe) == 0 && Marshal.ReadInt32(pd) == 10 && Marshal.ReadInt32(pe) == 10, "progress of a cached handle: not in progress, size / size");
+            pd = Buf(4); pe = Buf(4);
+            Check(Call(Obj("STEAMREMOTESTORAGE_INTERFACE_VERSION006"), "GetUGCDownloadProgress", 4242, (long)pd, (long)pe) == 0 && Marshal.ReadInt32(pd) == 0 && Marshal.ReadInt32(pe) == 0, "progress of an unknown handle (v006): not in progress, 0 / 0");
+            Check(Call(rs, "GetCachedUGCCount") == 1 && Call(rs, "GetCachedUGCHandle", 0) == H(H1) && Call(rs, "GetCachedUGCHandle", 1) == H(ulong.MaxValue) && Call(rs, "GetCachedUGCHandle", -1) == H(ulong.MaxValue), "cached handles are listed, out of range is invalid");
+
+            // a second share, an empty file and a long non-ASCII name
+            Check(Call(rs, "FileWrite", (long)Str("e.dat"), (long)content, 0) == 1, "shared files: write an empty file");
+            call = (ulong)Call(rs, "FileShare", (long)Str("e.dat")); RemoteStorage.Drain();
+            sr = Result(call, 1307, 280);
+            Check(sr != null && BitConverter.ToInt32(sr, 0) == 1 && BitConverter.ToUInt64(sr, 8) == H1 + 1, "an empty file can be shared");
+            Check(BitConverter.ToInt32(Result((ulong)Call(rs, "UGCDownload", H(H1 + 1), 0), 1317, 296)!, 20) == 0 && Call(rs, "GetCachedUGCCount") == 2 && Call(rs, "GetCachedUGCHandle", 1) == H(H1 + 1), "an empty share is cached; handles are listed in ascending order");
+            var longName = new string('é', 130);   // 260 UTF-8 bytes: cut to 259 bytes on a character boundary
+            Check(Call(rs, "FileWrite", (long)N.Str(longName), (long)content, 3) == 1, "shared files: write the long name");
+            call = (ulong)Call(rs, "FileShare", (long)N.Str(longName)); RemoteStorage.Drain();
+            sr = Result(call, 1307, 280);
+            Check(sr != null && BitConverter.ToInt32(sr, 0) == 1 && sr[16 + 258] == 0 && ShareName(sr) == new string('é', 129), "the echoed name is cut to 259 bytes on a character boundary");
+
+            // another server: handles are only unique per server, the cache must not answer for it
+            Srv.C.Server = B;
+            Check(Call(rs, "GetCachedUGCCount") == 0 && Call(rs, "UGCRead", H(H1), (long)rb, 4, 0, 0) == -1 && Call(rs, "GetUGCDetails", H(H1), 0, 0, 0, 0) == 0, "a handle cached for one server is a miss for another");
+            gets.Clear(); gate.Reset();
+            var c1 = (ulong)Call(rs, "UGCDownload", H(H1), 0); var c2 = (ulong)Call(rs, "UGCDownload", H(H1), 0);
+            pd = Buf(4); pe = Buf(4);
+            Check(c1 != 0 && c2 != 0 && c1 != c2 && Call(rs, "GetUGCDownloadProgress", H(H1), (long)pd, (long)pe) == 1 && Marshal.ReadInt32(pd) == 0 && Marshal.ReadInt32(pe) == 0, "progress while the download runs: in progress, 0 / 0");
+            Check(Call(rs, "GetUGCDetails", H(H1), 0, 0, 0, 0) == 0, "no details before the download finished");
+            gate.Set(); RemoteStorage.Drain();
+            var d1 = Result(c1, 1317, 296); var d2 = Result(c2, 1317, 296);
+            Check(gets.Count == 1 && d1 != null && d2 != null && BitConverter.ToInt32(d1, 0) == 1 && BitConverter.ToInt32(d2, 0) == 1 && BitConverter.ToUInt64(d1, 288) == OtherOwner && BitConverter.ToUInt32(d1, 16) == 480 && DownloadName(d1) == "teams/logo.png", "two downloads of one handle send one GET and both complete with the server metadata");
+            rb = Buf(32);
+            Check(Call(rs, "UGCRead", H(H1), (long)rb, 10, 0, 0) == 10 && Marshal.ReadByte(rb, 9) == 10 && Call(rs, "GetCachedUGCCount") == 1, "the downloaded content is cached for this server");
+            Srv.C.Server = A;
+            gets.Clear();
+            Check(BitConverter.ToInt32(Result((ulong)Call(rs, "UGCDownload", H(H1), 0), 1317, 296)!, 0) == 1 && gets.Count == 0, "back on the first server the cache still answers without a GET");
+
+            // failures
+            Check(Call(rs, "FileShare", (long)Str("none.png")) is var m && Result((ulong)m, 1307, 280) is { } nf && BitConverter.ToInt32(nf, 0) == 9 && BitConverter.ToUInt64(nf, 8) == ulong.MaxValue, "FileShare of a missing file completes FileNotFound with the invalid handle");
+            File.WriteAllBytes(Path.Combine(remote, "big.bin"), new byte[(16 << 20) + 1]);
+            var postsBefore = posts.Count;
+            Check(Result((ulong)Call(rs, "FileShare", (long)Str("big.bin")), 1307, 280) is { } big && BitConverter.ToInt32(big, 0) == 25 && posts.Count == postsBefore, "a file over 16 MiB completes LimitExceeded without a request");
+            Check(Call(rs, "FileShare", (long)Str("../x")) == 0 && Call(rs, "FileShare", 0) == 0, "FileShare with a bad name is the invalid call");
+            foreach (var (status, want) in new[] { (0, 3), (413, 25), (400, 2), (500, 2) })
+            {
+                forced = () => (status, null);
+                call = (ulong)Call(rs, "FileShare", (long)Str("teams/logo.png")); RemoteStorage.Drain();
+                var fr = Result(call, 1307, 280);
+                Check(fr != null && BitConverter.ToInt32(fr, 0) == want && BitConverter.ToUInt64(fr, 8) == ulong.MaxValue, "FileShare with HTTP " + status + " completes " + want);
+            }
+            foreach (var bad in new[] { "0", "18446744073709551615" })
+            {
+                forced = () => (200, J.Parse("{\"Handle\":" + bad + ",\"Result\":1}"));
+                call = (ulong)Call(rs, "FileShare", (long)Str("teams/logo.png")); RemoteStorage.Drain();
+                Check(Result(call, 1307, 280) is { } bh && BitConverter.ToInt32(bh, 0) == 2, "a server handle of " + bad + " completes Fail");
+            }
+            forced = null;
+            Check(Call(rs, "UGCDownload", 0, 0) == 0 && Call(rs, "UGCDownload", H(ulong.MaxValue), 0) == 0, "UGCDownload of an invalid handle is the invalid call");
+            var cnt = Call(rs, "GetCachedUGCCount");
+            var u1 = (ulong)Call(rs, "UGCDownload", 31337, 0); RemoteStorage.Drain();
+            Check(Result(u1, 1317, 296) is { } nh && BitConverter.ToInt32(nh, 0) == 9 && BitConverter.ToUInt64(nh, 8) == 31337 && BitConverter.ToInt32(nh, 20) == 0 && DownloadName(nh) == "", "UGCDownload of an unknown handle completes FileNotFound");
+            fake[40000] = ("lie.bin", new byte[] { 1, 2, 3 }, "", 99);   // declared size differs from the content
+            fake[40001] = ("sha.bin", new byte[] { 1, 2, 3 }, new string('0', 64), 3);   // declared hash differs from the content
+            foreach (var bh in new ulong[] { 40000, 40001 })
+            {
+                var uc = (ulong)Call(rs, "UGCDownload", H(bh), 0); RemoteStorage.Drain();
+                Check(Result(uc, 1317, 296) is { } lr && BitConverter.ToInt32(lr, 0) == 2 && Call(rs, "GetCachedUGCCount") == cnt, "a download whose size or hash disagrees with the content completes Fail and caches nothing (" + bh + ")");
+            }
+            RemoteStorage.Server = (method, path, body) => (0, null);
+            var un = (ulong)Call(rs, "UGCDownload", 777, 0); RemoteStorage.Drain();
+            Check(Result(un, 1317, 296) is { } ncn && BitConverter.ToInt32(ncn, 0) == 3, "UGCDownload without a server answer completes NoConnection");
+        }
+        finally { Srv.C.Server = oldServer; RemoteStorage.Server = oldHook; }
+    }
+
     // ------------------------------------------------------------------ gap ports ------------------------------------------------------------------
 
     private static void Gaps(string tmp)
@@ -393,6 +556,8 @@ internal static class ContentChecks
         Check(Call(rs, "GetSyncPlatforms", (long)Str("save.dat")) == -1 && Call(rs, "SetSyncPlatforms", (long)Str("save.dat"), 2) == 1 && Call(rs, "GetSyncPlatforms", (long)Str("save.dat")) == 2, "sync platforms default to all, then follow SetSyncPlatforms");
         var en = Result((ulong)Call(rs, "EnumerateUserPublishedFiles", 0), 1312, 416);
         Check(en != null && BitConverter.ToInt32(en, 0) == 1 && BitConverter.ToInt32(en, 4) == 0, "EnumerateUserPublishedFiles completes empty");
+
+        SharedFiles(tmp);
 
         // ---- SteamInventory (properties follow the legacy: nothing stored, Submit answers an empty Ok result) ----
         var inv = Obj("STEAMINVENTORY_INTERFACE_V003");

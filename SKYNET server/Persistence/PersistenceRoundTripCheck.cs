@@ -53,6 +53,20 @@ public static class PersistenceRoundTripCheck
         }
     }
 
+    private static ApiRemoteStorageFile SampleFile(ulong owner, uint app, string name, byte[] content) => new()
+    {
+        OwnerSteamId = owner,
+        AppId = app,
+        FileName = name,
+        ContentBase64 = Convert.ToBase64String(content),
+        Size = content.Length,
+        Timestamp = 1234,
+        Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content)).ToLowerInvariant(),
+        SyncPlatforms = 0xFFFFFFFFU,
+        Version = 1,
+        Persisted = true
+    };
+
     private static ApiState BuildSampleState()
     {
         const ulong a = 76561197960287930UL;
@@ -120,6 +134,16 @@ public static class PersistenceRoundTripCheck
             AppId = sampleAppId,
             NormalizedName = normalizedName
         };
+
+        // Two shared snapshots of the same original name plus a live cloud file of that name: three distinct entries.
+        var logoLive = new byte[] { 1, 1, 1 };
+        state.Files[SteamApiStateService.MakeRemoteStorageKey(a, sampleAppId, "teams/logo.png")] = SampleFile(a, sampleAppId, "teams/logo.png", logoLive);
+        foreach (var (handle, bytes) in new[] { (70000000000000001UL, new byte[] { 2, 2 }), (70000000000000002UL, new byte[] { 3, 3, 3, 3 }) })
+        {
+            var snap = ".ugc/" + handle;
+            state.Files[SteamApiStateService.MakeRemoteStorageKey(a, sampleAppId, snap)] = SampleFile(a, sampleAppId, "teams/logo.png", bytes);
+            state.FileShares[handle] = new ApiRemoteStorageShareRecord { Handle = handle, OwnerSteamId = a, AppId = sampleAppId, NormalizedName = snap };
+        }
 
         state.DotaItems[101] = new ApiDotaItem { DefIndex = 101, Name = "Blade", Slot = "weapon", HeroNames = { "npc_dota_hero_axe" }, HeroIds = { 2 } };
         state.DotaItems[102] = new ApiDotaItem { DefIndex = 102, Name = "Terrain", Slot = "terrain", Prefab = "terrain" };
@@ -205,8 +229,14 @@ public static class PersistenceRoundTripCheck
         Check("Lobby.GameServer", lobby?.GameServer is not null && lobby.GameServer.Port == 27015);
 
         var expectedKey = SteamApiStateService.MakeRemoteStorageKey(a, sampleAppId, "a/save.dat");
-        Check("RemoteFiles", loaded.Files.Count == 1 && loaded.Files[expectedKey].ContentBase64 == original.Files[expectedKey].ContentBase64);
-        Check("FileShares", loaded.FileShares.Count == 1 && loaded.FileShares[80000000000000001UL].NormalizedName == "a/save.dat");
+        Check("RemoteFiles", loaded.Files.Count == 4 && loaded.Files[expectedKey].ContentBase64 == original.Files[expectedKey].ContentBase64);
+        Check("FileShares", loaded.FileShares.Count == 3 && loaded.FileShares[80000000000000001UL].NormalizedName == "a/save.dat");
+        // Shared snapshots keep their own identity (key) although they carry the same original name as a live file.
+        var liveLogo = loaded.Files.GetValueOrDefault(SteamApiStateService.MakeRemoteStorageKey(a, sampleAppId, "teams/logo.png"));
+        var snap1 = loaded.Files.GetValueOrDefault(SteamApiStateService.MakeRemoteStorageKey(a, sampleAppId, ".ugc/70000000000000001"));
+        var snap2 = loaded.Files.GetValueOrDefault(SteamApiStateService.MakeRemoteStorageKey(a, sampleAppId, ".ugc/70000000000000002"));
+        Check("SharedSnapshots", liveLogo?.Size == 3 && snap1?.Size == 2 && snap2?.Size == 4 && snap1?.FileName == "teams/logo.png" && snap2?.ContentBase64 == Convert.ToBase64String(new byte[] { 3, 3, 3, 3 }));
+        Check("SharedSnapshots.reserved", SteamApiStateService.IsReservedRemotePath(".ugc/1") && SteamApiStateService.IsReservedRemotePath(".ugc") && !SteamApiStateService.IsReservedRemotePath("teams/.ugc/1") && !SteamApiStateService.IsReservedRemotePath("ugc/1"));
         Check("DotaItems", loaded.DotaItems.Count == 3 && loaded.DotaItems[101].HeroNames.Count == 1 && loaded.DotaItems[101].HeroIds.Contains(2u));
         Check("DotaEquipment", loaded.DotaEquipment.TryGetValue(76561197960287930UL, out var eq) &&
                                eq.Count == 3 &&
@@ -223,7 +253,7 @@ public static class PersistenceRoundTripCheck
 
         if (failures.Count == 0)
         {
-            log($"Persistence round-trip: PASS ({22} checks).");
+            log($"Persistence round-trip: PASS ({24} checks).");
             return true;
         }
 
