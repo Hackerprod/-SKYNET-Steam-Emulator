@@ -38,14 +38,14 @@
     <PackageReference Include="protobuf-net" Version="3.2.56" />
     <PackageReference Include="System.Management" Version="8.0.0" />
     <ProjectReference Include="..\..\SKYNET server\SKYNET server.csproj" />
-    <Compile Remove="Capture\GcHookEntryPoint.cs;Capture\HookMain.cs;Capture\CaptureCommand.cs" />
+    <Compile Remove="Capture\GcHookEntryPoint.cs;Capture\HookMain.cs;Capture\CaptureCommand.cs;Capture\GcTapSelfTest.cs" />
     <!-- Builds (and restores) the tracer; it is not referenced as a library, only copied to hook\ below. -->
     <ProjectReference Include="..\SkynetIfaceHook\SkynetIfaceHook.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" SetTargetFramework="TargetFramework=net472" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
     <Compile Remove="**\*.cs" />
-    <Compile Include="Capture\GcHookEntryPoint.cs;Capture\HookMain.cs;Capture\CaptureCommand.cs;DotaLocator.cs" />
+    <Compile Include="Capture\GcHookEntryPoint.cs;Capture\HookMain.cs;Capture\CaptureCommand.cs;Capture\GcTapSelfTest.cs;DotaLocator.cs;..\..\Shared\GcTap.cs" />
   </ItemGroup>
 
   <Target Name="BuildAndCopyHook" AfterTargets="Build" Condition="'$(TargetFramework)' == 'net8.0-windows'">

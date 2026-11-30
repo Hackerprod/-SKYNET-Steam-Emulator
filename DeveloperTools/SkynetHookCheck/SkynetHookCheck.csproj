@@ -14,6 +14,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The recorder selftest of the developer CLI, run here against the GcTap compiled into SKYNET.Hook (internals are visible to this assembly). -->
+    <Compile Include="..\SkynetGc\Capture\GcTapSelfTest.cs" Link="reused\GcTapSelfTest.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="EasyHook" Version="2.7.7097" />
     <Reference Include="System.Web.Extensions" />
     <ProjectReference Include="..\..\SKYNET.Hook\SKYNET.Hook.csproj" />

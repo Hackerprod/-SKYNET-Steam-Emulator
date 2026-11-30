@@ -39,6 +39,12 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => UpdateMaximizeGlyph();
         UpdateMaximizeGlyph();
 
+        // The capture service outlives view switches; its status is refreshed while the admin view is open or a capture is running.
+        App.GcCapture.Exited += () => Dispatcher.BeginInvoke(new Action(RefreshCaptureUi));
+        var captureTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        captureTimer.Tick += (_, _) => { if (AdminView.Visibility == Visibility.Visible || App.GcCapture.IsBusy) RefreshCaptureUi(); };
+        captureTimer.Start();
+
         InitSortUi();
         LoadGames();
         Loaded += async (_, _) =>
@@ -153,7 +159,7 @@ public partial class MainWindow : Window
         NavAdmin.Foreground = view == "Admin" ? accent : muted;
 
         if (view == "Users") _ = LoadUsersAsync();
-        if (view == "Admin") _ = LoadAdminAsync();
+        if (view == "Admin") { _ = LoadAdminAsync(); RefreshCaptureUi(); }
     }
 
     private async Task LoadUsersAsync()
@@ -203,6 +209,55 @@ public partial class MainWindow : Window
     private void AdminRefresh_Click(object sender, RoutedEventArgs e) => _ = LoadAdminAsync();
 
     private void AdminOpenPanel_Click(object sender, RoutedEventArgs e) => OpenWeb("admin");
+
+    // ---- game coordinator capture (admin card). The check below is client side only: it hides a developer tool from other accounts, it is not a security boundary. ----
+
+    private bool CaptureAllowed => _session?.User?.IsAdmin == true;
+
+    private void RefreshCaptureUi()
+    {
+        var svc = App.GcCapture;
+        CaptureStatus.Text = svc.Status();
+        CaptureFolderText.Text = svc.Folder is { } folder ? "Folder: " + folder : "";
+        CaptureStartBtn.IsEnabled = !svc.IsBusy;
+        CaptureStopBtn.IsEnabled = svc.IsRunning;
+    }
+
+    private void CaptureStart_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CaptureAllowed) return;
+        var refusal = App.GcCapture.Preflight();
+        if (refusal != null) { Views.Dialog.Info(this, "GC capture", refusal); RefreshCaptureUi(); return; }
+
+        var message = "This starts the game with the REAL Steam and attaches a recording component to the game process. " +
+                      "Launching a game with an injected component can be detected by Valve Anti-Cheat and may get this Steam account banned: use an account you accept that risk for.\n\n" +
+                      "The capture records the game coordinator messages of this account (account id, friends, party and lobby data, inventory and similar). " +
+                      "It stays in a local folder; share it only with the developer.\n\nContinue?";
+        if (GcCaptureService.SteamLooksSignedOut()) message += "\n\nSteam does not appear to be signed in.";
+        if (!Views.Dialog.Confirm(this, "Start GC capture", message, "START CAPTURE", cancelIsDefault: true)) return;
+
+        CaptureStartBtn.IsEnabled = false;
+        var error = App.GcCapture.Start();
+        if (error != null) Views.Dialog.Info(this, "GC capture", error);
+        RefreshCaptureUi();
+    }
+
+    private async void CaptureStop_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CaptureAllowed) return;
+        CaptureStopBtn.IsEnabled = false;
+        await App.GcCapture.StopAsync();
+        RefreshCaptureUi();
+    }
+
+    private void CaptureOpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CaptureAllowed) return;
+        var folder = App.GcCapture.Folder;
+        if (folder == null || !Directory.Exists(folder)) { Views.Dialog.Info(this, "GC capture", "No capture folder yet."); return; }
+        try { Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true }); }
+        catch (Exception ex) { Views.Dialog.Info(this, "GC capture", ex.Message); }
+    }
 
     // ================= data =================
 

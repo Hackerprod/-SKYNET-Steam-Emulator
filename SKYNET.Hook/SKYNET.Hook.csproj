@@ -28,6 +28,8 @@
     <Compile Include="..\DeveloperTools\SkynetIfaceHook\Spec.cs" Link="reused\Spec.cs" />
     <Compile Include="..\DeveloperTools\SkynetIfaceHook\Types.cs" Link="reused\Types.cs" />
     <Compile Include="..\DeveloperTools\SkynetIfaceHook\Interposers.cs" Link="reused\Interposers.cs" />
+    <!-- The game coordinator recorder used by the capture role (HookEntryPoint.RunCapture), shared with the developer CLI's hook exe. -->
+    <Compile Include="..\Shared\GcTap.cs" Link="reused\GcTap.cs" />
     <!-- The spec files (vtable layouts, one per interface version) are embedded as resource "specs/<name>.txt", read by SpecStore. -->
     <EmbeddedResource Include="specs\*.txt" LogicalName="specs/%(Filename)%(Extension)" />
   </ItemGroup>
