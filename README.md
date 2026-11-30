@@ -1,21 +1,21 @@
 # SKYNET Steam Emulator
 
-SKYNET lets Dota 2 clients and Dota 2 dedicated servers run against a private backend instead of Valve's services. The game keeps its own `steam_api64.dll`; a small library, `SKYNET.Hook.dll`, is injected at process start and answers the game's Steamworks calls from the SKYNET server.
+SKYNET lets x64 Steamworks games (clients and dedicated servers) run against a private backend instead of Valve's services. The game keeps its own `steam_api64.dll`; a small library, `SKYNET.Hook.dll`, is injected at process start and answers the game's Steamworks calls from the SKYNET server.
 
 ## Components
 
 | Component | Folder | What it is |
 | --- | --- | --- |
-| Server and Game Coordinator | `SKYNET server/` | ASP.NET Core (.NET 8) backend. Owns identity, sessions, friends, avatars, lobbies, stats, storage, tickets, game server state, P2P relay queues, SDR certificates and relay, and the Dota 2 Game Coordinator (TypeScript modules in `SKYNET server/GC/570`). Serves a Razor web UI and the `/api` surface. Starts dedicated Dota servers. |
-| Launcher | `SKYNET Steam Client/` | WPF app (.NET Framework 4.7.2). Manages the game library, writes the game's `steam_api.ini`, starts `dota2.exe` suspended, injects the hook. The server also uses it, headless, to start dedicated servers. |
-| Hook | `SKYNET.Hook/` | `SKYNET.Hook.dll` (.NET Framework 4.7.2, x64), an EasyHook entry assembly injected into `dota2.exe`. Gives the game's own, unmodified `steam_api64.dll` an in-memory `steamclient64` (only the DLL's import slots are patched in memory) and talks to the server. |
+| Server | `SKYNET server/` | ASP.NET Core (.NET 8) backend. Owns identity, sessions, friends, avatars, lobbies, stats, storage, tickets, game server state, P2P relay queues, SDR certificates and relay, and hosts the Game Coordinators (see Game Coordinator). Serves a Razor web UI and the `/api` surface. Can start dedicated game servers. |
+| Launcher | `SKYNET Steam Client/` | WPF app (.NET Framework 4.7.2). Manages the game library, writes the game's `steam_api.ini`, starts the game suspended, injects the hook. The server also uses it, headless, to start dedicated servers. |
+| Hook | `SKYNET.Hook/` | `SKYNET.Hook.dll` (.NET Framework 4.7.2, x64), an EasyHook entry assembly injected into the game process. Gives the game's own, unmodified `steam_api64.dll` an in-memory `steamclient64` (only the DLL's import slots are patched in memory) and talks to the server. |
 | Developer tools | `DeveloperTools/` | Self-checks for the hook, GC capture and analysis, interface tracer, MCP server, spec generator. None of them is shipped. |
 
 ## How a client launch works
 
 1. The launcher (or `SKYNET Steam Client.exe --launch <game exe|game id> [--role client|dedicated] [--log-suffix S] [--hidden] [--pid-file F] [-- game args]`) resolves the session with the server: the web user logged in from this machine, or the configured fallback account.
-2. It writes `<dota>\game\bin\win64\SKYNET\steam_api.ini` with the AppID, language, server URL, account, persona and client instance id (see Configuration).
-3. It sets the environment Steam would give the game (`SteamPath`, `SteamAppId`, `SteamGameId`), copies `SKYNET.Hook.dll` and `EasyHook.dll` to a per-build shadow folder under `%TEMP%\SKYNETSteamClient\hook-shadow`, and starts `dota2.exe` suspended with the hook injected (EasyHook). Nothing is written into the game folder except `SKYNET\`.
+2. It writes `<game exe folder>\SKYNET\steam_api.ini` with the AppID, language, server URL, account, persona and client instance id (see Configuration).
+3. It sets the environment Steam would give the game (`SteamPath`, `SteamAppId`, `SteamGameId`), copies `SKYNET.Hook.dll` and `EasyHook.dll` to a per-build shadow folder under `%TEMP%\SKYNETSteamClient\hook-shadow`, and starts the game suspended with the hook injected (EasyHook). Nothing is written into the game folder except `SKYNET\`.
 4. In the still-suspended process the hook loads every `steam_api64.dll` under the game folder and patches, in memory, only the import slots of those DLLs that point to 14 `kernel32`/`advapi32`/`shell32` functions: the DLL then finds a fake Steam registry (pid, `steamclient64.dll` path) and "loads" an in-memory `steamclient64` whose few exports (`CreateInterface`, `Steam_BGetCallback`, `Steam_GetAPICallResult`, ...) are ours. The original DLL does init, callback registration, `RunCallbacks` and call results itself; no export of it is patched. The game's later load of the DLL reuses a patched module. Then the game is resumed. Two system functions are hooked in the game process: `CreateProcessInternalW`, so that every x64 child process of the game under the game folder (a helper process that hosts Steamworks, a game that relaunches itself) is created suspended, gets the same hook injected and is then resumed (a child that arms no `steam_api64.dll` writes no file), and, in a process where no `steam_api64.dll` was found beforehand, `LoadLibraryExW`, so that a copy loaded later from any folder (also as the dependency of an addon) is patched before its load returns. Child processes log to `steam_api.pid<pid>.log`.
 5. The interface objects the game receives are built from the vtable specs embedded in the hook (`SKYNET.Hook/specs`, 247 interface versions). Every slot logs and returns a neutral default unless an override answers it (an interface version without a spec file gets a generic table of 256 such default slots instead of NULL, logged as `<version>.slot<N>` and counted as `iface_nospec` in the `shim stats` line): friends, persona, presence and avatars, AppID, language, lobbies (including member data and the lobby game server), stats, achievements and leaderboards, remote storage, the Workshop (`ISteamUGC`: subscriptions, queries over them, install folders), `ISteamGameServerStats`, `ISteamNetworking` P2P, `ISteamNetworkingSockets` connections (relayed through the server, or in memory when client and game server share a process), the server browser (`ISteamMatchmakingServers`), HTTP, Steam Input init, voice, inventory, the Game Coordinator pipe, authentication tickets, `ISteamGameServer`, SteamNetworkingSockets certificates and the SDR network config. Interfaces that need no state (parental settings, Steam TV, app update disabling) answer the neutral default for every method. Alongside the interfaces above, the hook answers ISteamTimeline (events and game phases kept in a per-session JSON file, overlay panels), ISteamHTMLSurface (an embedded browser), ISteamScreenshots (screenshots stored in a per-app folder), ISteamController, ISteamMusic (a small player over the audio files in the `Music` folder) and ISteamMusicRemote, ISteamVideo, ISteamRemotePlay and ISteamAppList (the one app the game reports), each across every committed interface version. Every method an interface family has in a spec version is bound by name in all versions of the family; the ones the legacy refused (publishing, voting, ...) stay default slots.
 6. Overrides call the server: `POST /api/auth/steam/session`, `GET /api/friends`, `GET /api/events` (long poll, delivers friend events and GC messages), `POST /api/gamecoordinator/exchange`, `/api/gameservers/*`, `/api/networking/sdr/*`. Callbacks and call results are queued by the hook and delivered from the game's own `RunCallbacks` calls.
@@ -25,21 +25,21 @@ SKYNET lets Dota 2 clients and Dota 2 dedicated servers run against a private ba
 
 ## How dedicated servers are started
 
-The Game Coordinator asks `DotaDedicatedServerSupervisor` (server) to launch a lobby. The supervisor reserves a port, builds the `dota2.exe -dedicated -ip ... -port ... +tv_port ... +map ...` arguments and runs the launcher headless:
+A Game Coordinator can ask the server to start a dedicated game server. The server reserves a port and runs the launcher headless:
 
 ```text
-"SKYNET Steam Client.exe" --launch <dota2.exe> --role dedicated --log-suffix dedicated_<lobby>_<port> [--hidden] --pid-file <file> -- <game args>
+"SKYNET Steam Client.exe" --launch <game exe> --role dedicated --log-suffix dedicated_<lobby>_<port> [--hidden] --pid-file <file> -- <game args>
 ```
 
-The launcher does the same steps as for a client with role `dedicated`, writes the game pid to the pid file and exits; the supervisor tracks the game process. With `--hidden` the game is created suspended with its window hidden, the hook is injected, and the game is resumed only after the hook signals that the `steam_api64.dll` copies are armed (named event `Local\SKYNET_HOOK_READY_<pid>`); the hook then keeps every window of the process hidden. In the dedicated role the hook registers the game server with `/api/gameservers/*` and routes all Game Coordinator traffic as game-server traffic. The server matches the registration and the `GCGameServerInfo` message to the reservation by port, and the lobby launches. The launcher is looked up at `..\Client\SKYNET Steam Client.exe` (published layout) or at `..\SKYNET Steam Client\bin\{Release,Debug}\net472\` (repository).
+The launcher does the same steps as for a client with role `dedicated`, writes the game pid to the pid file and exits; the server tracks the game process. With `--hidden` the game is created suspended with its window hidden, the hook is injected, and the game is resumed only after the hook signals that the `steam_api64.dll` copies are armed (named event `Local\SKYNET_HOOK_READY_<pid>`); the hook then keeps every window of the process hidden. In the dedicated role the hook registers the game server with `/api/gameservers/*` and routes all Game Coordinator traffic as game-server traffic. The server matches the registration to the reservation by port. The launcher is looked up at `..\Client\SKYNET Steam Client.exe` (published layout) or at `..\SKYNET Steam Client\bin\{Release,Debug}\net472\` (repository). The Game Coordinator that implements the start decides the game arguments (see Game Coordinator).
 
 ## Repository layout
 
 ```text
 SKYNET server/          Server, Razor UI, API, Game Coordinator host
-  GC/570/               Dota 2 Game Coordinator (TypeScript), contracts, tools
-  Services/             State, discovery, SDR certificates and relay, dedicated supervisor, GC plugin
-  Persistence/          steam.db and dota.db (SQLite) contexts and migrations
+  GC/<AppID>/           One Game Coordinator per AppID (TypeScript), contracts, tools
+  Services/             State, discovery, SDR certificates and relay, GC host and plugins
+  Persistence/          SQLite contexts and migrations (steam.db and the Game Coordinator state)
   Data/                 Runtime databases and generated sdr-relays.ini (git-ignored)
 SKYNET Steam Client/    Launcher (WPF)
 SKYNET.Hook/            The hook
@@ -58,11 +58,11 @@ build-publish.cmd       Publishes server and launcher to Publish\Server and Publ
 
 | Requirement | Purpose |
 | --- | --- |
-| Windows x64 | Launcher, hook and Dota 2. |
+| Windows x64 | Launcher, hook and the games. |
 | .NET 8 SDK | Builds and runs the server and the tools. |
 | .NET Framework 4.7.2 Developer Pack | Builds the launcher and the hook. |
 | Node.js and npm | Optional. Rebuilds the Tailwind CSS and runs typecheck, lint and format checks on `SKYNET server/GC/570`. |
-| Dota 2 | Needed to run a client or a dedicated server. |
+| A Steamworks game (x64) | Needed to run a client or a dedicated server. |
 
 Clone with the submodule (`SKYNET server` needs `external/Ts.NET-Runtime`):
 
@@ -100,7 +100,7 @@ dotnet run --project "SKYNET server\SKYNET server.csproj"
 Launcher: start `SKYNET Steam Client.exe`, add a game executable (any x64 exe; the AppID comes from `steam_appid.txt` next to the exe, else from the library entry, and a launch without one is refused; 32-bit exes are refused because the hook is x64 only), set the server URL in Options (or let it discover the server on the LAN) and press play. Headless:
 
 ```powershell
-& "SKYNET Steam Client\bin\Release\net472\SKYNET Steam Client.exe" --launch "<dota>\game\bin\win64\dota2.exe" -- -condebug
+& "SKYNET Steam Client\bin\Release\net472\SKYNET Steam Client.exe" --launch "<game folder>\game.exe" -- <game args>
 ```
 
 The launcher log is `%AppData%\SKYNET\client\launcher.log`.
@@ -109,16 +109,16 @@ The launcher log is `%AppData%\SKYNET\client\launcher.log`.
 
 | Check | Command |
 | --- | --- |
-| Server self-checks (no port is bound; each exits non-zero on failure) | `dotnet "SKYNET server\bin\Debug\net8.0\SKYNET server.dll" --verify-persistence` / `--verify-gc-ts` / `--verify-dota-cosmetics` / `--verify-presence` / `--verify-identity` / `--verify-friends` |
+| Server self-checks (no port is bound; each exits non-zero on failure) | `dotnet "SKYNET server\bin\Debug\net8.0\SKYNET server.dll" --verify-persistence` / `--verify-presence` / `--verify-identity` / `--verify-friends` (the Game Coordinator checks are listed under Game Coordinator) |
 | Hook self-test: builds every embedded interface spec offline, expects `247 interface objects, 7374 slots built, 0 problems` (it also exercises the small interfaces through their native vtables: `smallifaces`) | `DeveloperTools\SkynetHookCheck\bin\Release\net472\SkynetHookCheck.exe selftest` |
-| Slots gate (Dota): after a client run (menu), the same client connected to a dedicated server for a minute, and that dedicated server's own run, every slot of the baseline must be hit again (union of the `--hits` files) and the overrides must still be active; the baseline (re-recorded from real runs of the in-memory steamclient) includes the game-server authentication slots, which only a played match reaches, so slots the run did not reach are listed as `MISSING`. Farm Together has its own baseline (`slots_farm.txt`: lobbies, P2P, stats; host run plus joiner run) | `SkynetHookCheck.exe slots --baseline DeveloperTools\SkynetHookCheck\baseline\slots.txt --hits <client hits.tsv> --hits <client-vs-dedicated hits.tsv> --hits <dedicated hits.tsv>` |
+| Slots gate: after a client run, the same client connected to a dedicated server for a minute, and that dedicated server's own run, every slot of the baseline must be hit again (union of the `--hits` files) and the overrides must still be active; the baseline (re-recorded from real runs of the in-memory steamclient) includes the game-server authentication slots, which only a played match reaches, so slots the run did not reach are listed as `MISSING`. Each `slots*.txt` file in `DeveloperTools\SkynetHookCheck\baseline` belongs to the runs of one game | `SkynetHookCheck.exe slots --baseline DeveloperTools\SkynetHookCheck\baseline\slots.txt --hits <client hits.tsv> --hits <client-vs-dedicated hits.tsv> --hits <dedicated hits.tsv>` |
 | GC TypeScript typecheck, lint, format | in `SKYNET server\GC\570`: `npm run` scripts (see `SKYNET server/GC/README.md`) |
 | Real GC capture and flow analysis, interface tracer | `DeveloperTools\SkynetGc` (see its README) |
 | The same tools for AI agents over MCP | `DeveloperTools\SkynetMcp` (see its README; offline check `selftest.ps1`) |
 
 CI (`.github/workflows/ci.yml`) builds the server and runs its self-checks, builds the launcher, and builds the hook with the self-test.
 
-Useful logs: `<dota>\game\bin\win64\SKYNET\steam_api[.<suffix>].log` (hook), `SKYNET\steam_api[.<suffix>].hits.tsv`, `<dota>\game\dota\console.log` (client launched with `-condebug`), server stdout, `/Admin/GcConsole` (live GC trace), `.tmp\dota_dedicated_*` (dedicated server launch logs).
+Useful logs: `<game exe folder>\SKYNET\steam_api[.<suffix>].log` (hook), `SKYNET\steam_api[.<suffix>].hits.tsv`, server stdout, `/Admin/GcConsole` (live GC trace).
 
 ## Configuration
 
@@ -129,24 +129,20 @@ Useful logs: `<dota>\game\bin\win64\SKYNET\steam_api[.<suffix>].log` (hook), `SK
 | `Urls` | HTTP bind address, default `http://0.0.0.0:27080`. |
 | `Server:AdvertisedIp`, `Server:HttpPort` | Address and port advertised to clients when the server publishes an endpoint (relay list, game servers). Empty (default): the server picks the local address the client reached it on (a host interface on the client's subnet for game servers). |
 | `Discovery:Enabled`, `Discovery:Port` | UDP discovery (`SKYNET_DISCOVER` / `SKYNET_SERVER <url>`), default port `27081`. |
-| `Data:Root` | Folder of `steam.db`, `dota.db` and `sdr-relays.ini`; empty = `SKYNET server/Data`. |
+| `Data:Root` | Folder of the databases and `sdr-relays.ini`; empty = `SKYNET server/Data`. |
 | `Session:TimeoutMinutes` | Session lifetime. |
 | `Presence:TimeoutSeconds`, `Presence:SweepIntervalMs` | Online/offline sweep. |
 | `GameServers:LeaseTimeoutSeconds` | Game server registration lease. |
 | `Sdr:CaKeyId`, `Sdr:Revision`, `Sdr:RelayPort`, `Sdr:Relays`, `Sdr:TypicalPings` | SDR certificate authority key id, relay config revision, UDP relay port (default `28009`), explicit relay nodes and inter-POP latencies (defaults: one relay from `Server:AdvertisedIp` + `Sdr:RelayPort`). |
 | `GameCoordinator:TickIntervalMs` | GC TypeScript tick interval. |
-| `GameCoordinator:Dota:Dedicated:Enabled` | Allow the server to start dedicated servers. |
-| `GameCoordinator:Dota:Dedicated:BindIp`, `PortStart`, `TvPortOffset` | Bind address, first game port (`27025`), SourceTV port offset (`10000`). |
-| `GameCoordinator:Dota:Dedicated:StartupTimeoutSeconds` | Time a reservation may stay in `Starting`. |
-| `GameCoordinator:Dota:Dedicated:ShowWindow` | `true` (default) shows the dedicated server window; `false` starts it hidden (`--hidden`). |
 
-### Hook (`<dota>\game\bin\win64\SKYNET\steam_api.ini`, written by the launcher before every launch)
+### Hook (`<game exe folder>\SKYNET\steam_api.ini`, written by the launcher before every launch)
 
 | Section | Key | Purpose |
 | --- | --- | --- |
 | `User Settings` | `ClientInstanceId` | Stable client identifier for the session bootstrap. |
 | `User Settings` | `FallbackPersonaName`, `FallbackAccountId` | Identity when no web user is active (the account must exist on the server). |
-| `Game Settings` | `AppId` | The game's AppID (`570`); keys the server-side state. |
+| `Game Settings` | `AppId` | The game's AppID; keys the server-side state. |
 | `Game Settings` | `CompatibilityAppId` | Optional AppID reported to the game (`ISteamUtils::GetAppID`, presence); `0`/absent = `AppId`. |
 | `Game Settings` | `Languaje` | Game language (spelling kept). |
 | `Network Settings` | `ServerUrl` | Server base URL. The launcher writes it from its own setting (default `http://127.0.0.1:27080/`); the hook falls back to `http://127.0.0.1:27080/` (`HookConfig.DefaultServer`) only when the ini has no value. |
@@ -165,22 +161,39 @@ Access and refresh tokens are runtime session state and are never written to the
 | `27080` | TCP | server | HTTP API and Razor UI. |
 | `27081` | UDP | server | Autodiscovery. |
 | `28009` | UDP | server | SDR relay. |
-| `27025+` | UDP/TCP | Dota dedicated server | Game ports. |
-| `37025+` | UDP/TCP | Dota SourceTV | TV ports (`PortStart` + `TvPortOffset`). |
+| per game | UDP/TCP | dedicated game servers | Ports reserved by the server for a dedicated game server (the Game Coordinator that starts it defines them). |
 
 ## Server data
 
-`SKYNET server/Data/steam.db` holds generic Steam state: users, web accounts, sessions, friends, avatars, stats and achievements, remote storage. `SKYNET server/Data/dota.db` holds Dota 2 state: lobbies, game servers, profiles and presence, items and equipment, matches, parties, guilds, reports and GC support tables.
+`SKYNET server/Data/steam.db` holds generic Steam state: users, web accounts, sessions, friends, avatars, stats and achievements, remote storage. The Game Coordinators keep their own state in a separate database (see Game Coordinator).
 
 IDs are allocated by the server only: web accounts are "highest account id + 1" starting at `1000` (range `1000`-`2147483647`); a session never creates users (with `UseActiveWebUser = true` the user is the web user of the caller's IP, otherwise the named account must already exist: unknown id = `401`, identity used by another live instance = `409`); game servers keep their own SteamID while it is a real game server id held by no other live endpoint, otherwise the server assigns one from a counter per type starting at `1000`. `--verify-identity` checks this.
 
 ## API surface
 
-Groups under `/api`: `auth/steam/session`, `users`, `friends`, `presence`, `stats`, `events`, `lobbies`, `storage`, `auth/tickets`, `gameservers`, `networking/sdr`, `network/p2p`, `gamecoordinator`, `dota`, `workshop`, `leaderboards`, `apps`, `admin/overview`. The API is stateful: session tokens, active users, lobby ownership, pending events and game server claims affect responses.
+Groups under `/api`: `auth/steam/session`, `users`, `friends`, `presence`, `stats`, `events`, `lobbies`, `storage`, `auth/tickets`, `gameservers`, `networking/sdr`, `network/p2p`, `gamecoordinator`, `workshop`, `leaderboards`, `apps`, `admin/overview`. The API is stateful: session tokens, active users, lobby ownership, pending events and game server claims affect responses.
 
-## Dota 2 Game Coordinator
+## Game Coordinator
 
-Dota-specific GC behavior lives in `SKYNET server/GC/570` as TypeScript with generated protobuf contracts, persistent state, hot reload and live traces in `/Admin/GcConsole`. See [`SKYNET server/GC/README.md`](SKYNET%20server/GC/README.md) for the TypeScript API and the capture workflow.
+The server hosts Game Coordinators. The host is generic: each game gets one folder `SKYNET server/GC/<AppID>` with TypeScript modules, protobuf contracts generated from the game's own descriptors, persistent state, hot reload and live traces in `/Admin/GcConsole`, and the hook's Game Coordinator pipe forwards the game's messages to it (`POST /api/gamecoordinator/exchange`). Implementing the Game Coordinator of another game means adding its folder; the host, the pipe and the tools are shared. See [`SKYNET server/GC/README.md`](SKYNET%20server/GC/README.md) for the TypeScript API and the capture workflow.
+
+Implemented: Dota 2 (`GC/570`).
+
+### Dota 2
+
+- **State:** `SKYNET server/Data/dota.db` holds lobbies, game servers, profiles and presence, items and equipment, matches, parties, guilds, teams, reports and GC support tables. The `/api/dota` group exposes part of it.
+- **Dedicated servers:** `DotaDedicatedServerSupervisor` reserves a port, builds the `dota2.exe -dedicated -ip ... -port ... +tv_port ... +map ...` arguments and runs the launcher headless as described in How dedicated servers are started. The GC matches the registration and the `GCGameServerInfo` message to the reservation by port, and the lobby launches. Launch logs: `.tmp\dota_dedicated_*`.
+- **Configuration (`SKYNET server/appsettings.json`):**
+
+| Key | Purpose |
+| --- | --- |
+| `GameCoordinator:Dota:Dedicated:Enabled` | Allow the server to start dedicated servers. |
+| `GameCoordinator:Dota:Dedicated:BindIp`, `PortStart`, `TvPortOffset` | Bind address, first game port (`27025`), SourceTV port offset (`10000`); the TV ports start at `PortStart` + `TvPortOffset` (`37025`). |
+| `GameCoordinator:Dota:Dedicated:StartupTimeoutSeconds` | Time a reservation may stay in `Starting`. |
+| `GameCoordinator:Dota:Dedicated:ShowWindow` | `true` (default) shows the dedicated server window; `false` starts it hidden (`--hidden`). |
+
+- **Self-checks:** `--verify-gc-ts` and `--verify-dota-cosmetics` (same command form as the server self-checks above).
+- **Client log:** launching the client with `-condebug` writes `<dota>\game\dota\console.log`.
 
 ## License
 
