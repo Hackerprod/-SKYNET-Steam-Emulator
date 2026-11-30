@@ -5,7 +5,8 @@ using System.Runtime.InteropServices;
 namespace SKYNET.Hook;
 
 /// <summary>
-/// The IAT patcher and the kernel32/advapi32/shell32 thunks of the shim. Rules: only the IAT slots of steam_api64.dll change; each thunk answers the
+/// The IAT patcher and the kernel32/advapi32/shell32 thunks of the shim. Rules: only the IAT slots of steam_api64.dll change (this class patches no system function;
+/// the hook's two system hooks are LibraryWatch and ChildProcessHook); each thunk answers the
 /// fake steamclient64 / fake Valve registry cases from memory (no allocation, no lock: blittable arguments, in-place string compares, constants)
 /// and forwards everything else to the REAL function, whose address is the one that was in the IAT slot (so detours of other software stay in the chain).
 /// </summary>
@@ -506,7 +507,7 @@ internal static unsafe partial class ShimImports
 
     private static bool _installed;
 
-    /// <summary>Builds the sentinel, the thunks and the pre-bound real delegates, and warms every one of them up (IL stubs and JIT happen now, never inside a loader lock). Hooks nothing.</summary>
+    /// <summary>Builds the sentinel, the thunks and the pre-bound real delegates, and warms every one of them up (IL stubs and JIT happen now, never inside a loader lock). Hooks nothing (the system hooks are LibraryWatch and ChildProcessHook).</summary>
     public static void Install()
     {
         if (_installed) return;
@@ -594,12 +595,14 @@ internal static unsafe partial class ShimImports
     /// </summary>
     public static int Attach(IntPtr module, string via, bool requireValve = true)
     {
+        if (module == IntPtr.Zero) return 0;
+        var path = ModulePath(module);          // outside AttachLock: this also runs from the LoadLibraryExW detour, possibly under the loader lock
         lock (AttachLock)
         {
-            if (module == IntPtr.Zero || Attached.ContainsKey(module)) return 0;
+            if (Attached.ContainsKey(module)) return 0;
+            Log.Activate();
             var warn = new List<string>();
             var list = Parse(module, out var err, warn);
-            var path = ModulePath(module);
             if (list == null) { Log.W("SHIM-SKIP " + path + ": " + err); Attached[module] = "skipped"; return 0; }
             if (requireValve && !IsValveSteamApi(module, list, out var why)) { Log.W("SHIM-SKIP " + path + ": " + why); Attached[module] = "skipped"; return 0; }
             var todo = list.Where(e => e.Fn != ShimFn.None).ToList();
@@ -643,7 +646,7 @@ internal static unsafe partial class ShimImports
             }
             Attached[module] = via;
             Interlocked.Add(ref ShimStats.Iat, n);
-            Log.W("shim armed: hooks=0 iat-slots=" + n + " via=" + via + " module=0x" + ((long)module).ToString("X") + " " + path);
+            Log.W("shim armed: iat-slots=" + n + " via=" + via + " module=0x" + ((long)module).ToString("X") + " " + path);
             foreach (var l in lines) Log.W(l);
             return n;
         }
@@ -704,11 +707,12 @@ internal static unsafe partial class ShimImports
     }
 
     /// <summary>
-    /// Pre-wake, in the still-suspended game process: attach every steam_api64.dll already loaded, then LOAD (by full path) and attach every copy under the game folder
-    /// (exe dir, three levels deep: Unity's Plugins\x86_64 and Mono copies, the engine's bin\win64 ...). The game's later LoadLibrary of any of them, by full path or by bare
-    /// name, reuses a patched module. No loader notification and no managed code under the loader lock.
+    /// Pre-wake, in the still-suspended game process: attach every steam_api64.dll already loaded, then (<paramref name="scan"/>: the process the launcher started, not a child)
+    /// LOAD (by full path) and attach every copy under the game folder (exe dir, three levels deep: Unity's Plugins\x86_64 and Mono copies, the engine's bin\win64 ...).
+    /// The game's later LoadLibrary of any of them, by full path or by bare name, reuses a patched module; a copy loaded later from anywhere else is armed by LibraryWatch.
+    /// Returns the IAT slots patched.
     /// </summary>
-    public static void Arm(string exeDir, uint ownAppId)
+    public static int Arm(string exeDir, uint ownAppId, bool scan)
     {
         // RestartAppIfNecessary compares the env SteamAppId with the id the game passes: it must be the game's own id (the launcher sets it; this is the fallback)
         try
@@ -724,6 +728,7 @@ internal static unsafe partial class ShimImports
             var h = K.GetModuleHandleW(name);
             if (h != IntPtr.Zero) total += Attach(h, "scan");
         }
+        if (!scan) return total;
         var copies = FindCopies(exeDir, 3).ToList();
         Log.W("shim: steam_api copies under the game folder: " + (copies.Count == 0 ? "none" : string.Join(" | ", copies)));
         foreach (var f in copies)
@@ -737,8 +742,8 @@ internal static unsafe partial class ShimImports
             }
             catch (Exception ex) { Log.W("pre-wake patch of " + f + " failed: " + ex.Message); }
         }
-        Log.W("shim armed: " + total + " IAT slots in " + Attached.Count(a => a.Value != "skipped") + " module(s), hooks=0");
-        if (total == 0) { Interlocked.Increment(ref ShimStats.Warn); Log.W("SHIM-WARN no steam_api64.dll was patched (the game has none beside it, or statically linked Steamworks: unsupported)"); }
+        Log.W("shim armed: " + total + " IAT slots in " + Attached.Count(a => a.Value != "skipped") + " module(s)");
+        return total;
     }
 
     // ------------------------------------------------------------------ stats (one line per minute, from the hits thread)

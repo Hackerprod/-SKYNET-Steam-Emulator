@@ -6,52 +6,74 @@ using SKYNET.Iface;
 namespace SKYNET.Hook;
 
 /// <summary>
-/// Injected into the game exe by the launcher. While the process is still suspended it loads the game's own steam_api64.dll copies and patches only their
-/// import slots (ShimImports) so that the original DLL finds an in-memory steamclient64 (SteamClientShim) that answers the Steamworks calls from the SKYNET server. Writes steam_api[.suffix].log and
-/// steam_api[.suffix].hits.tsv (the slots the game called) into the SKYNET folder beside the game executable.
+/// Injected into the game exe by the launcher, and by itself into every x64 child process of the game under the game folder (ChildProcessHook). While the process is still
+/// suspended it loads the game's own steam_api64.dll copies and patches only their import slots (ShimImports) so that the original DLL finds an in-memory steamclient64
+/// (SteamClientShim) that answers the Steamworks calls from the SKYNET server. Two system functions are hooked, nothing else: CreateProcessInternalW (ChildProcessHook) and,
+/// where no copy was found beforehand, LoadLibraryExW (LibraryWatch, arms a steam_api64.dll that loads later). Writes steam_api[.suffix].log and
+/// steam_api[.suffix].hits.tsv (the slots the game called) into the SKYNET folder beside the game executable; a child process writes them only once it armed a steam_api64.dll.
 /// </summary>
 public sealed class HookEntryPoint : IEntryPoint
 {
     private string _hitsFile = "steam_api.hits.tsv";
+    private bool _child;
 
-    // Injection arguments (all primitives, set by the launcher): outDir = log folder, role = client|dedicated, logSuffix = steam_api.<suffix>.log.
-    public HookEntryPoint(RemoteHooking.IContext ctx, string outDir, string role, string logSuffix)
+    // Injection arguments (all primitives, set by the launcher or by the parent hook): outDir = log folder, role = client|dedicated, logSuffix = steam_api.<suffix>.log,
+    // parentPid = the process that created this one (0 = started by the launcher).
+    public HookEntryPoint(RemoteHooking.IContext ctx, string outDir, string role, string logSuffix, int parentPid)
     {
     }
 
-    public void Run(RemoteHooking.IContext ctx, string outDir, string role, string logSuffix)
+    public void Run(RemoteHooking.IContext ctx, string outDir, string role, string logSuffix, int parentPid)
     {
         try
         {
+            _child = parentPid != 0;
             var exeDir = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule!.FileName)!;
-            var cfg = HookConfig.Resolve(HookConfig.DefaultIniPath(exeDir), role, logSuffix);
+            // The ini sits in the SKYNET folder next to the game's main executable, which is not this process's exe folder for a child.
+            var ini = Path.Combine(outDir, "steam_api.ini");
+            var cfg = HookConfig.Resolve(File.Exists(ini) ? ini : HookConfig.DefaultIniPath(exeDir), role, logSuffix);
             _hitsFile = cfg.HitsFileName;
-            Log.Open(outDir, cfg.LogFileName);
+            var up = "hook up in pid " + Process.GetCurrentProcess().Id + (_child ? " (child of pid " + parentPid + ")" : "") + " config: " + cfg;
+            if (_child) Log.OpenLazy(outDir, cfg.LogFileName, up); else Log.Open(outDir, cfg.LogFileName);
             N.DataDir = outDir;
             AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { Log.W("UNHANDLED EXCEPTION (terminating=" + e.IsTerminating + "): " + e.ExceptionObject); } catch { } };
             Srv.C = new Cfg { Server = cfg.ServerUrl, AccountId = cfg.AccountId, Persona = cfg.PersonaName, Instance = cfg.ClientInstanceId,
                 AppId = cfg.AppId, ReportedAppId = cfg.ReportedAppId, Language = cfg.Language, Role = cfg.Role, UseActiveWebUser = cfg.UseActiveWebUser };
             RemoteStorage.Init(cfg.AccountId);
-            Log.W("hook up in pid " + Process.GetCurrentProcess().Id + " config: " + cfg);
-            Log.W("specs: " + SpecStore.Names().Count + " embedded");
+            if (!_child) { Log.W(up); Log.W("specs: " + SpecStore.Names().Count + " embedded"); }
             // The game calls SteamAPI_Init microseconds after it loads steam_api64.dll, so everything is armed while the process is still suspended:
             // the fake steamclient64 is built, every steam_api64.dll under the game folder is loaded (by full path) and its IAT patched,
-            // and only then the game runs (a later LoadLibrary of the same file, by path or by name, reuses the patched module). No export and no
-            // system function is patched or hooked: the original steam_api64.dll runs unmodified except for its import slots.
-            try { ShimImports.Install(); ShimImports.Arm(exeDir, cfg.AppId); }
-            catch (Exception ex) { Log.W("ERROR SHIM-FATAL install/arm failed, the launch is aborted: " + ex); Process.GetCurrentProcess().Kill(); return; }
+            // and only then the game runs (a later LoadLibrary of the same file, by path or by name, reuses the patched module). The original steam_api64.dll runs
+            // unmodified except for its import slots. A copy that is not there yet (a child process loads it as the dependency of an addon, from a folder nobody scanned) is
+            // armed by LibraryWatch when it loads, before its LoadLibrary returns; the launcher's process installs that hook only when its scan found nothing.
+            int armed;
+            try { ShimImports.Install(); armed = ShimImports.Arm(exeDir, cfg.AppId, !_child); }
+            catch (Exception ex) { Log.Activate(); Log.W("ERROR SHIM-FATAL install/arm failed, the launch is aborted: " + ex); Process.GetCurrentProcess().Kill(); return; }
+            var watching = false;
+            if (_child || armed == 0)
+            {
+                try { LibraryWatch.Install(); watching = true; }
+                catch (Exception ex) { Log.Activate(); Log.W("SHIM-WARN lazy arming (LoadLibraryExW hook) not installed: " + ex.Message); }
+            }
+            if (!_child && armed == 0)
+            {
+                if (watching) Log.W("no steam_api64.dll to patch yet: armed when one loads");
+                else { Interlocked.Increment(ref ShimStats.Warn); Log.W("SHIM-WARN no steam_api64.dll was patched (the game has none beside it, or statically linked Steamworks: unsupported)"); }
+            }
+            try { ChildProcessHook.Install(outDir, role, logSuffix); }
+            catch (Exception ex) { Log.Activate(); Log.W("SHIM-WARN child processes are not followed (CreateProcessInternalW hook): " + ex.Message); }
             SignalReady();
             Main(outDir);
         }
-        catch (Exception ex) { Log.W("HOOK FATAL " + ex); SignalReady(); }
+        catch (Exception ex) { Log.Activate(); Log.W("HOOK FATAL " + ex); SignalReady(); }
     }
 
-    /// <summary>Lets the process run: a hidden start (launcher --hidden) created it suspended and waits for the named event; CreateAndInject children are woken by EasyHook.</summary>
-    private static void SignalReady()
+    /// <summary>Lets the process run: a hidden start (launcher --hidden) or the parent hook (ChildProcessHook) created it suspended and waits for the named event; CreateAndInject children are woken by EasyHook.</summary>
+    private void SignalReady()
     {
         try
         {
-            if (System.Threading.EventWaitHandle.TryOpenExisting(@"Local\SKYNET_HOOK_READY_" + Process.GetCurrentProcess().Id, out var ev)) { ev.Set(); ev.Dispose(); Log.W("hidden start: ready event signalled (patched before resume)"); StartWindowHider(); return; }
+            if (System.Threading.EventWaitHandle.TryOpenExisting(@"Local\SKYNET_HOOK_READY_" + Process.GetCurrentProcess().Id, out var ev)) { ev.Set(); ev.Dispose(); Log.W("hidden start: ready event signalled (patched before resume)"); if (!_child) StartWindowHider(); return; }
         }
         catch (Exception ex) { Log.W("ready event: " + ex.Message); }
         try { RemoteHooking.WakeUpProcess(); } catch { }
@@ -97,9 +119,13 @@ public sealed class HookEntryPoint : IEntryPoint
         // The hits table is rewritten every 2 s for as long as the game runs; the process ending ends this thread.
         while (true)
         {
-            try { File.WriteAllText(Path.Combine(outDir, _hitsFile), Factory.HitsTsv()); }
-            catch (Exception ex) { Log.W("hits table: " + ex.Message); }
-            try { ShimImports.MaybeLogStats(); } catch { }
+            // a child process that did not arm a steam_api64.dll writes nothing
+            if (!_child || Interlocked.Read(ref ShimStats.Iat) > 0)
+            {
+                try { File.WriteAllText(Path.Combine(outDir, _hitsFile), Factory.HitsTsv()); }
+                catch (Exception ex) { Log.W("hits table: " + ex.Message); }
+                try { ShimImports.MaybeLogStats(); } catch { }
+            }
             Thread.Sleep(2000);
         }
     }

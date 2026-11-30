@@ -8,6 +8,7 @@ namespace SKYNET.Hook.Check;
 ///                                           a client run and a dedicated run), and still overridden when the baseline says OVERRIDE
 ///   selftest                                builds every spec'd interface object offline from the embedded specs; walks the import table of the
 ///                                           two real steam_api64.dll files when they are on this PC (expected: 14 patched imports each)
+///                                           (also: the childhook and libwatch checks, the two system hooks of the hook assembly, against copies of system files)
 ///   bindmatrix --write FILE                 regenerates baselineindmatrix.tsv (spec.method -> delegate shape of every bound slot); selftest diffs against it
 ///   iat FILE                                prints the imports of a PE file (expanded by its section table, no LoadLibrary) the shim would patch
 /// </summary>
@@ -233,6 +234,7 @@ internal static class Program
         bad += SmallIfaces.Run();
         bad += ContentChecks.Run();
         bad += NetFamilies.Run();
+        bad += ChildChecks.Run();
         bad += BaselineBound();
         bad += Plumbing.BindMatrix();
         bad += Plumbing.FloatShapes();

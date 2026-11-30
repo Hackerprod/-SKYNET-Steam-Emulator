@@ -18,6 +18,28 @@ internal static class Log
         _w = new StreamWriter(new FileStream(Path.Combine(dir, fileName), FileMode.Append, FileAccess.Write, FileShare.ReadWrite), new UTF8Encoding(false)) { AutoFlush = true };
     }
 
+    // A child process that never runs Steamworks must leave no file behind: its log is only created at Activate (see OpenLazy).
+    private static string? _lazyDir, _lazyFile, _lazyFirst;
+
+    /// <summary>Like <see cref="Open"/>, but the file is created at the first <see cref="Activate"/>; lines written before that are dropped.</summary>
+    public static void OpenLazy(string dir, string fileName, string firstLine) { _lazyDir = dir; _lazyFile = fileName; _lazyFirst = firstLine; }
+
+    /// <summary>Creates the log of a lazily opened process (no-op when it is open already or was opened with <see cref="Open"/>).</summary>
+    public static void Activate()
+    {
+        try
+        {
+            lock (L)
+            {
+                if (_lazyDir == null) return;
+                var dir = _lazyDir; var first = _lazyFirst; _lazyDir = null;
+                Open(dir, _lazyFile!);
+                W(first!);
+            }
+        }
+        catch { }
+    }
+
     public static void W(string msg)
     {
         try

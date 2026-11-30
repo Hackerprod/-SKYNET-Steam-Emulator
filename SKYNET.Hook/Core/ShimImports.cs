@@ -28,7 +28,7 @@ internal sealed class ImportEntry
 
 /// <summary>
 /// PE import-table walker for steam_api64.dll plus the IAT patcher (ShimImports.Attach): the only process modification of the shim is
-/// the IAT slots of steam_api64.dll that point to the 14 kernel32/advapi32/shell32 functions below. No code of any system DLL is touched.
+/// the IAT slots of steam_api64.dll that point to the 14 kernel32/advapi32/shell32 functions below. This class touches no code of any system DLL.
 /// </summary>
 internal static unsafe partial class ShimImports
 {
