@@ -1007,6 +1007,7 @@ function applyCreateRequest(lobby: LobbyState, request: CMsgPracticeLobbyCreate)
 function dropForeignTeams(ctx: GcContextBase, lobby: LobbyState, before: CLobbyTeamDetails[]): void {
     const own = ctx.services.teams.getForAccount(ctx.accountId).map((team) => team.teamId);
     lobby.teamDetails = normalizeLobbyTeamDetails(lobby.teamDetails);
+    ctx.logger.info("Lobby: team details of account " + ctx.accountId + " = " + lobby.teamDetails.map((d) => d.teamId ?? 0).join(",") + ", own teams = " + own.join(","));
     for (let i = 0; i < lobby.teamDetails.length; i++) {
         const teamId = lobby.teamDetails[i].teamId ?? 0;
         if (teamId !== 0 && own.indexOf(teamId) < 0) {

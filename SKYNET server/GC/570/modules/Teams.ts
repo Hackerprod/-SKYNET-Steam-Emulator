@@ -225,6 +225,7 @@ export class Teams {
             result = CMsgDOTAKickTeamMemberResponse_Result.FailureKickeeNotMember;
         } else if (team !== null) {
             const kicked = request.accountId ?? 0;
+            ctx.logger.info("Teams: kick account=" + kicked + " by=" + ctx.accountId + " team=" + team.teamId);
             ctx.services.teams.removeMember(team.teamId, kicked);
             ctx.services.teams.deletePlayerInfo(kicked);
             result = CMsgDOTAKickTeamMemberResponse_Result.Success;
