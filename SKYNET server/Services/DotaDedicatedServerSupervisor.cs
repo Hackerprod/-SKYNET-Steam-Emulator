@@ -178,6 +178,11 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
             }
             arguments.Add("-port");
             arguments.Add(port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            // The broadcast relay (GOTV) is off unless enabled; a lobby with a broadcaster slot needs it listening.
+            arguments.Add("+tv_enable");
+            arguments.Add("1");
+            arguments.Add("+tv_secret_code");
+            arguments.Add("0");
             arguments.Add("+tv_port");
             arguments.Add((port + _tvPortOffset).ToString(System.Globalization.CultureInfo.InvariantCulture));
             arguments.Add("+sv_lan");
