@@ -17,7 +17,6 @@ public partial class GameSettingsWindow : Window
         _game = game;
 
         Load();
-        Loaded += async (_, _) => await ShowBackendSettingAsync();
     }
 
     private void Load()
@@ -31,23 +30,6 @@ public partial class GameSettingsWindow : Window
         TServerUrl.Text = s.ServerUrl;
         TLanguage.Text = s.Language;
         CActiveWeb.IsChecked = s.UseActiveWebUser;
-    }
-
-    /// <summary>
-    /// Shows the Backend emulation setting only when the server reports an enabled backend module for the game; the query runs off the UI thread and gives up after one second,
-    /// and the control stays hidden when the server is unreachable or has no module.
-    /// </summary>
-    private async Task ShowBackendSettingAsync()
-    {
-        var appId = GameLauncher.ResolveAppId(_game);
-        if (appId == 0 && !uint.TryParse(TAppId.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out appId)) return;
-        var url = IniWriter.ResolveServerUrl(_game.Ini, App.Store.Config);
-        BackendsForApp? modules;
-        try { modules = await Task.Run(() => App.Server.GetBackendsForAppAsync(url, appId)); }
-        catch { return; }
-        if (modules == null || modules.Modules.Count == 0) return;
-        CBackend.IsChecked = _game.BackendEmulation;
-        CBackend.Visibility = Visibility.Visible;
     }
 
     private bool Apply()
@@ -68,7 +50,6 @@ public partial class GameSettingsWindow : Window
         s.ServerUrl = string.IsNullOrWhiteSpace(TServerUrl.Text) ? s.ServerUrl : TServerUrl.Text.Trim();
         s.Language = string.IsNullOrWhiteSpace(TLanguage.Text) ? s.Language : TLanguage.Text.Trim();
         s.UseActiveWebUser = CActiveWeb.IsChecked == true;
-        if (CBackend.Visibility == Visibility.Visible) _game.BackendEmulation = CBackend.IsChecked == true;
         return true;
     }
 

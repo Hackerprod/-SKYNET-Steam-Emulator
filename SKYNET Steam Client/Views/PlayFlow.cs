@@ -22,7 +22,7 @@ public static class PlayFlow
             // One query per launch, off the UI thread; the certificate step and the launch both use its answer.
             var appId = GameLauncher.ResolveAppId(game);
             var url = IniWriter.ResolveServerUrl(game.Ini, cfg);
-            var relay = appId == 0 ? new GameLauncher.BackendRelayAnswer(null) : await GameLauncher.QueryBackendRelayAsync(game, url, appId);
+            var relay = appId == 0 ? new GameLauncher.BackendRelayAnswer(null) : await GameLauncher.QueryBackendRelayAsync(url, appId);
             if (relay.Info != null) await InstallRelayCertificateAsync(url, relay.Info, cfg);
             return App.Launcher.Launch(game, cfg, user, backendRelay: relay);
         }
