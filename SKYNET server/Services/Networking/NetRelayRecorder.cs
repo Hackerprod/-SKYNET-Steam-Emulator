@@ -95,7 +95,7 @@ public sealed class NetRelayRecorder
         Write(flow, "raw", new Dictionary<string, object?> { ["dir"] = dir, ["size"] = data.Length, ["b64"] = Convert.ToBase64String(data) });
     }
 
-    public void WriteRequest(NetRelayFlow flow, int seq, string method, string target, string version, List<string[]> headers, byte[] body, long bodyLen, bool chunked)
+    public void WriteRequest(NetRelayFlow flow, int seq, string method, string target, string version, List<string[]> headers, byte[] body, long bodyLen, bool chunked, Dictionary<string, object?>? extra = null)
     {
         var fields = new Dictionary<string, object?>
         {
@@ -106,10 +106,11 @@ public sealed class NetRelayRecorder
             ["headers"] = headers,
         };
         AddBody(fields, flow, seq, "req", headers, body, bodyLen, chunked);
+        Merge(fields, extra);
         Write(flow, "req", fields, seq);
     }
 
-    public void WriteResponse(NetRelayFlow flow, int reqSeq, int status, string reason, string version, List<string[]> headers, byte[] body, long bodyLen, bool chunked)
+    public void WriteResponse(NetRelayFlow flow, int reqSeq, int status, string reason, string version, List<string[]> headers, byte[] body, long bodyLen, bool chunked, Dictionary<string, object?>? extra = null)
     {
         var seq = flow.NextSeq();
         var fields = new Dictionary<string, object?>
@@ -121,7 +122,21 @@ public sealed class NetRelayRecorder
             ["headers"] = headers,
         };
         AddBody(fields, flow, seq, "res", headers, body, bodyLen, chunked);
+        Merge(fields, extra);
         Write(flow, "res", fields, seq);
+    }
+
+    private static void Merge(Dictionary<string, object?> fields, Dictionary<string, object?>? extra)
+    {
+        if (extra == null)
+        {
+            return;
+        }
+
+        foreach (var pair in extra)
+        {
+            fields[pair.Key] = pair.Value;
+        }
     }
 
     private void AddBody(Dictionary<string, object?> fields, NetRelayFlow flow, int seq, string dir, List<string[]> headers, byte[] body, long bodyLen, bool chunked)

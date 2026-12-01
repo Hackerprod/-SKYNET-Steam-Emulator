@@ -283,6 +283,19 @@ public sealed class ServerClient
         catch { return null; }
     }
 
+    /// <summary>GET api/backends/for-app/&lt;appId&gt;: the modules the server has enabled for the game (no login needed); null when the server is unreachable, answers anything but 2xx within 1 s, or has no such endpoint.</summary>
+    public async Task<BackendsForApp?> GetBackendsForAppAsync(string baseUrl, uint appId)
+    {
+        try
+        {
+            using var cts = new System.Threading.CancellationTokenSource(1000);
+            using var resp = await _http.GetAsync(Slash(baseUrl) + "api/backends/for-app/" + appId, cts.Token).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode) return null;
+            return await resp.Content.ReadFromJsonAsync<BackendsForApp>(Json, cts.Token).ConfigureAwait(false);
+        }
+        catch { return null; }
+    }
+
     /// <summary>GET api/netrelay/ca: the DER certificate of the relay CA; null on any failure.</summary>
     public async Task<byte[]?> GetNetRelayCaAsync(string baseUrl)
     {

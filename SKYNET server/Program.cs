@@ -4,6 +4,7 @@ using SKYNET_server.Json;
 using SKYNET_server.Models;
 using SKYNET_server.Persistence;
 using SKYNET_server.Services;
+using SKYNET_server.Services.Backends;
 using SKYNET_server.Services.Captures;
 using SKYNET_server.Services.Diagnostics;
 using SKYNET_server.Services.Mcp;
@@ -95,6 +96,13 @@ if (args.Contains("--verify-netrelay"))
     return;
 }
 
+// Self-check of the backend modules: host patterns, catalog, host functions, a sample module answering through the relay against a fake HTTPS upstream.
+if (args.Contains("--verify-backends"))
+{
+    Environment.ExitCode = BackendSelfCheck.Run(Console.WriteLine) ? 0 : 1;
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorPages()
@@ -132,6 +140,13 @@ builder.Services.AddPooledDbContextFactory<SteamDbContext>(options =>
     options.UseSqlite($"Data Source={Path.Combine(dataRoot, "steam.db")}"));
 builder.Services.AddPooledDbContextFactory<DotaDbContext>(options =>
     options.UseSqlite($"Data Source={Path.Combine(dataRoot, "dota.db")}"));
+builder.Services.AddPooledDbContextFactory<BackendsDbContext>(options =>
+    options.UseSqlite($"Data Source={Path.Combine(dataRoot, "backends.db")}"));
+builder.Services.AddSingleton(sp => new BackendCatalog(BackendCatalog.ResolveRoot(builder.Environment.ContentRootPath), sp.GetRequiredService<ILogger<BackendCatalog>>()));
+builder.Services.AddSingleton<BackendTraceService>();
+builder.Services.AddSingleton<BackendDocumentStore>();
+builder.Services.AddSingleton<BackendRuntimeCache>();
+builder.Services.AddSingleton<IBackendRouter, BackendRouter>();
 builder.Services.AddSingleton<SteamApiStateService>();
 builder.Services.AddHostedService<DiscoveryService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DotaDedicatedServerSupervisor>());
@@ -166,6 +181,10 @@ app.MapMcp("/mcp");
     steam.Database.EnsureCreated();
     dota.Database.EnsureCreated();
     DatabaseSchemaMaintenance.EnsureCurrent(steam, dota);
+    using var backendsDb = app.Services.GetRequiredService<IDbContextFactory<BackendsDbContext>>().CreateDbContext();
+    backendsDb.Database.EnsureCreated();
+    DatabaseSchemaMaintenance.EnsureBackendsCurrent(backendsDb);
+    backendsDb.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
     steam.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
     dota.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
 }
@@ -186,6 +205,8 @@ app.Lifetime.ApplicationStopping.Register(() =>
         using var dota = app.Services.GetRequiredService<IDbContextFactory<DotaDbContext>>().CreateDbContext();
         steam.Database.ExecuteSqlRaw("PRAGMA wal_checkpoint(TRUNCATE);");
         dota.Database.ExecuteSqlRaw("PRAGMA wal_checkpoint(TRUNCATE);");
+        using var backendsDb = app.Services.GetRequiredService<IDbContextFactory<BackendsDbContext>>().CreateDbContext();
+        backendsDb.Database.ExecuteSqlRaw("PRAGMA wal_checkpoint(TRUNCATE);");
     }
     catch
     {
@@ -239,6 +260,39 @@ api.MapGet("/netrelay/info", (NetRelayService relay, NetRelayCa ca) => Results.J
     ["caThumbprint"] = ca.Thumbprint,
     ["caSubject"] = NetRelayCa.Subject,
 }));
+
+api.MapGet("/backends/for-app/{appId}", (uint appId, BackendCatalog catalog) => Results.Json(new Dictionary<string, object?>
+{
+    ["appId"] = appId,
+    ["modules"] = catalog.ForApp(appId).Select(d => new Dictionary<string, object?> { ["id"] = d.Id, ["name"] = d.Name, ["hosts"] = d.Hosts }).ToList(),
+}));
+
+api.MapGet("/backends", (HttpRequest request, SteamApiStateService state, BackendCatalog catalog, BackendRuntimeCache runtimes, BackendTraceService trace) =>
+{
+    if (!state.IsWebAdmin(SteamApiStateService.GetBearerToken(request) ?? string.Empty)) return Results.Unauthorized();
+    return Results.Json(catalog.List().Select(d =>
+    {
+        var runtime = d.Claims ? runtimes.Ensure(d) : new BackendRuntimeState(false, null, d.Error);
+        var counters = trace.Counters(d.Id);
+        return new Dictionary<string, object?>
+        {
+            ["id"] = d.Id, ["name"] = d.Name, ["enabled"] = d.Enabled, ["appIds"] = d.AppIds, ["hosts"] = d.Hosts,
+            ["state"] = runtime.Loaded ? "loaded" : d.Enabled || d.Error != null ? "error" : "disabled",
+            ["loadedUtc"] = runtime.LoadedUtc, ["error"] = d.Error ?? runtime.Error, ["conflicts"] = d.Conflicts,
+            ["counters"] = new Dictionary<string, object?>
+            {
+                ["requests"] = counters.Requests, ["emulated"] = counters.Emulated, ["forwarded"] = counters.Forwarded, ["errors"] = counters.Errors,
+                ["lastRequestUtc"] = counters.LastRequestTicks == 0 ? null : new DateTime(counters.LastRequestTicks, DateTimeKind.Utc),
+            },
+        };
+    }).ToList());
+});
+
+api.MapDelete("/backends/{id}/data", (HttpRequest request, string id, SteamApiStateService state, BackendCatalog catalog, BackendDocumentStore store) =>
+{
+    if (!state.IsWebAdmin(SteamApiStateService.GetBearerToken(request) ?? string.Empty)) return Results.Unauthorized();
+    return catalog.Find(id) == null ? Results.NotFound() : Results.Json(new { deleted = store.DeleteModule(id) });
+});
 
 api.MapGet("/netrelay/ca", (NetRelayCa ca) => Results.File(ca.CaDer, "application/x-x509-ca-cert", "skynet-net-relay-ca.cer"));
 

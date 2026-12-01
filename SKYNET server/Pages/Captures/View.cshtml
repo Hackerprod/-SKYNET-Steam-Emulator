@@ -23,6 +23,7 @@
     .cap-spacer { position: relative; min-width: 640px; }
     .cap-row { position: absolute; left: 0; right: 0; height: 34px; border-bottom: 1px solid #1c1c1c; cursor: pointer; font-size: 0.75rem; transition: background 0.15s; }
     .cap-row:hover { background: #111111; }
+    .cap-row.emu { box-shadow: inset 2px 0 0 #a855f7; }
     .cap-row.sel { background: rgba(59, 130, 246, 0.08); box-shadow: inset 2px 0 0 #3b82f6; }
     .cap-cell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d1d5db; }
     .cap-mono { font-family: Consolas, 'SF Mono', monospace; }
@@ -271,7 +272,7 @@
         for (var i = first; i <= last; i++) {
             var row = getRow(i);
             if (!row) { loadChunk(Math.floor(i / CHUNK)); continue; }
-            var r = el('div', 'cap-row' + (row.id === st.selId ? ' sel' : ''));
+            var r = el('div', 'cap-row' + (row.tone === 'emu' ? ' emu' : '') + (row.id === st.selId ? ' sel' : ''));
             r.style.top = (i * ROW_H) + 'px';
             r.style.gridTemplateColumns = tpl;
             r.style.minWidth = minWidth();

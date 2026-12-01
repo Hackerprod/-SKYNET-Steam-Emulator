@@ -85,8 +85,8 @@ public sealed class HookEntryPoint : IEntryPoint
             catch (Exception ex) { Log.Activate(); Log.W("SHIM-WARN child processes are not followed (CreateProcessInternalW hook): " + ex.Message); }
             if (cfg.CaptureSession.Length > 0 && cfg.CaptureGc)
                 GcBridge.StartRecording(new CaptureUploader(NetRecorders.IngestUrl(cfg.ServerUrl, cfg.CaptureSession, "gc")).Enqueue);
-            if (cfg.CaptureSession.Length > 0 && cfg.CaptureNet)
-                NetRecorders.Install(cfg.ServerUrl, cfg.RelayPort, cfg.CaptureSession, (text, warning) => { if (warning) Log.Activate(); Log.W(text); });
+            if (cfg.CaptureSession.Length > 0 && (cfg.CaptureNet || cfg.RelayPort > 0))
+                NetRecorders.Install(cfg.ServerUrl, cfg.RelayPort, cfg.CaptureSession, cfg.CaptureNet, (text, warning) => { if (warning) Log.Activate(); Log.W(text); });
             SignalReady();
             Main(outDir);
         }

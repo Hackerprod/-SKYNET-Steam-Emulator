@@ -49,6 +49,14 @@ internal static class CaptureRoleChecks
         finally { closesocket(s); }
     }
 
+    private static bool IniKeys(string text, out HookConfig cfg)
+    {
+        var path = Path.Combine(Path.GetTempPath(), "skynet-hookcheck-" + Guid.NewGuid().ToString("N") + ".ini");
+        try { File.WriteAllText(path, text); cfg = HookConfig.Resolve(path, "client", ""); return true; }
+        catch { cfg = null!; return false; }
+        finally { try { File.Delete(path); } catch { } }
+    }
+
     public static int Run()
     {
         _bad = 0;
@@ -78,6 +86,13 @@ internal static class CaptureRoleChecks
             Check("gc record reached the session's gc file", gc.Any(l => l.Contains("\"dir\":\"send\",\"type\":4004,\"proto\":true,\"size\":8,\"b64\":\"" + Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }) + "\"")), string.Join(" | ", gc));
             Check("net recorder installed in the same session", NetHarness.Ingest.Lines(NetHarness.Session + "/net").Any(l => l.Contains("net-tap-installed")));
             Check("relay installed without failures", NetRelay.Failures.Count == 0);
+            Check("relay port with captureNet=false installs the relay and not NetTap", NetHarness.RelayOnlyNetRelayFailures == 0 && !NetHarness.RelayOnlyNetTap
+                && NetHarness.RelayOnlyReports.Any(r => r.StartsWith("I net relay armed")) && !NetHarness.RelayOnlyReports.Any(r => r.Contains("network recorder")), string.Join(" | ", NetHarness.RelayOnlyReports));
+            Check("the role (captureNet=true) adds NetTap after the relay-only install", NetTap.IsInstalled);
+            Check("ini keys: Session + RelayPort without Net", IniKeys("[Capture]\nSession = s1\nRelayPort = 4321\n", out var c1) && c1.CaptureSession == "s1" && c1.RelayPort == 4321 && !c1.CaptureNet && !c1.CaptureGc);
+            Check("ini keys: Net and Gc parsed", IniKeys("[Capture]\nSession = s2\nNet = true\nGc = true\nRelayPort = 7\n", out var c2) && c2.CaptureNet && c2.CaptureGc && c2.RelayPort == 7);
+            Check("ini keys: no [Capture] section, invalid port ignored", IniKeys("[Game Settings]\nAppId = 5\n", out var c3) && c3.CaptureSession.Length == 0 && c3.RelayPort == 0 && !c3.CaptureNet
+                && IniKeys("[Capture]\nSession = s\nRelayPort = 70000\n", out var c4) && c4.RelayPort == 0);
 
             var redirected = new byte[16]; redirected[0] = 2; redirected[2] = 0x01; redirected[3] = 0xBB; redirected[4] = 203; redirected[5] = 0; redirected[6] = 113; redirected[7] = 7;
             var nb = Task.Run(() => NonBlockingConnect(2, redirected)).GetAwaiter().GetResult();      // not on this thread: it installed the hooks and is excluded from them

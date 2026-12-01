@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using SKYNET_server.Services.Backends;
 
 namespace SKYNET_server.Services.Networking;
 
@@ -9,9 +10,11 @@ public sealed class NetRelayService : BackgroundService
     private readonly NetRelayCa _ca;
     private readonly NetRelayRecorder _recorder;
     private readonly ILogger<NetRelayService> _logger;
+    private readonly IBackendRouter? _backends;
 
-    public NetRelayService(IConfiguration configuration, NetRelayCa ca, NetRelayRecorder recorder, ILogger<NetRelayService> logger)
+    public NetRelayService(IConfiguration configuration, NetRelayCa ca, NetRelayRecorder recorder, ILogger<NetRelayService> logger, IBackendRouter? backends = null)
     {
+        _backends = backends;
         _ca = ca;
         _recorder = recorder;
         _logger = logger;
@@ -24,7 +27,7 @@ public sealed class NetRelayService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var server = new NetRelayServer(_ca, _recorder, _logger);
+        using var server = new NetRelayServer(_ca, _recorder, _logger, backends: _backends);
         try
         {
             try

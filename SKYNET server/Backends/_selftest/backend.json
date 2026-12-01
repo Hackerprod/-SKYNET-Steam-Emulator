@@ -1,0 +1,7 @@
+{
+    "id": "_selftest",
+    "name": "Framework sample module",
+    "enabled": false,
+    "appIds": [],
+    "hosts": ["selftest.invalid"]
+}

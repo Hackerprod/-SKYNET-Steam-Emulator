@@ -151,6 +151,9 @@ internal static class NetHarness
     public static GcTap Tap = null!;
     public static long CertBaselineSsl = -2, CertBaselineAuthenticode = -2;
     public const string Session = "selftest";
+    public static readonly List<string> RelayOnlyReports = new();
+    public static bool RelayOnlyNetTap;
+    public static int RelayOnlyNetRelayFailures = -1;
     private static string? _error;
     private static bool _done;
 
@@ -166,6 +169,10 @@ internal static class NetHarness
             var serverUrl = "http://127.0.0.1:" + Ingest.Port + "/";
             CertBaselineSsl = Task.Run(() => CertVerdict(4)).GetAwaiter().GetResult();
             CertBaselineAuthenticode = Task.Run(() => CertVerdict(2)).GetAwaiter().GetResult();
+            // the relay alone first (a relay port without the network recording): the relay is installed, NetTap is not; the role then adds NetTap to the same relay
+            NetRecorders.Install(serverUrl, Relay.Port, Session, false, (text, warning) => RelayOnlyReports.Add((warning ? "W " : "I ") + text));
+            RelayOnlyNetTap = NetTap.IsInstalled;
+            RelayOnlyNetRelayFailures = NetRelay.Failures.Count;
             Tap = CaptureRole.Parse("capture:gc,net").Arm(serverUrl, Session, Relay.Port, out _)!;
         }
         catch (Exception ex) { _error = ex.ToString(); }

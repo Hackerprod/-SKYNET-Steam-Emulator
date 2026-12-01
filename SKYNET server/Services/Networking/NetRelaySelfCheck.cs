@@ -17,7 +17,7 @@ namespace SKYNET_server.Services.Networking;
 /// </summary>
 public static class NetRelaySelfCheck
 {
-    private const string Session = "selfcheck";
+    internal const string Session = "selfcheck";
 
     public static bool Run(Action<string> log)
     {
@@ -80,9 +80,9 @@ public static class NetRelaySelfCheck
 
         // Fake upstreams.
         using var upstreamCert = SelfSigned("upstream.test");
-        using var tlsUpstream = new FakeUpstream(upstreamCert, serveHttp: true);
-        using var plainUpstream = new FakeUpstream(null, serveHttp: true);
-        using var rawUpstream = new FakeUpstream(null, serveHttp: false);
+        using var tlsUpstream = new NetRelayFakeUpstream(upstreamCert, serveHttp: true);
+        using var plainUpstream = new NetRelayFakeUpstream(null, serveHttp: true);
+        using var rawUpstream = new NetRelayFakeUpstream(null, serveHttp: false);
 
         var store = new CaptureStore(Path.Combine(root, "Captures"));
         var recorder = new NetRelayRecorder(store);
@@ -241,7 +241,7 @@ public static class NetRelaySelfCheck
             => log("  relay " + logLevel + ": " + formatter(state, exception) + (exception == null ? string.Empty : " | " + exception));
     }
 
-    private static HttpClient Client(int relayPort, int upstreamPort, NetRelayCa ca)
+    internal static HttpClient Client(int relayPort, int upstreamPort, NetRelayCa ca)
     {
         var handler = new SocketsHttpHandler
         {
@@ -264,7 +264,7 @@ public static class NetRelaySelfCheck
         return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
     }
 
-    private static bool ChainsToCa(NetRelayCa ca, X509Certificate2 cert)
+    internal static bool ChainsToCa(NetRelayCa ca, X509Certificate2 cert)
     {
         using var chain = new X509Chain();
         chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
@@ -279,7 +279,7 @@ public static class NetRelaySelfCheck
         return ext == null ? string.Empty : ext.Format(true);
     }
 
-    private static X509Certificate2 SelfSigned(string name)
+    internal static X509Certificate2 SelfSigned(string name)
     {
         using var key = RSA.Create(2048);
         var request = new CertificateRequest("CN=" + name, key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -287,7 +287,7 @@ public static class NetRelaySelfCheck
         return new X509Certificate2(cert.Export(X509ContentType.Pfx), (string?)null, X509KeyStorageFlags.Exportable);
     }
 
-    private static string Gunzip(byte[] data)
+    internal static string Gunzip(byte[] data)
     {
         using var gz = new GZipStream(new MemoryStream(data), CompressionMode.Decompress);
         using var reader = new StreamReader(gz, Encoding.UTF8);
@@ -311,7 +311,7 @@ public static class NetRelaySelfCheck
         }
     }
 
-    private static List<JsonElement> ReadRecords(string path)
+    internal static List<JsonElement> ReadRecords(string path)
     {
         var result = new List<JsonElement>();
         if (!File.Exists(path))
@@ -333,12 +333,12 @@ public static class NetRelaySelfCheck
         return result;
     }
 
-    private static string? Str(JsonElement e, string name)
+    internal static string? Str(JsonElement e, string name)
         => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
     private static int HeaderCount(JsonElement e) => e.TryGetProperty("headers", out var h) ? h.GetArrayLength() : 0;
 
-    private static string? HeaderValue(JsonElement e, string name)
+    internal static string? HeaderValue(JsonElement e, string name)
     {
         if (!e.TryGetProperty("headers", out var h))
         {
@@ -354,172 +354,5 @@ public static class NetRelaySelfCheck
         }
 
         return null;
-    }
-
-    /// <summary>A loopback upstream: HTTP/1.1 with keep-alive (optionally TLS with its own certificate) or a raw echo.</summary>
-    private sealed class FakeUpstream : IDisposable
-    {
-        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
-        private readonly X509Certificate2? _cert;
-        private readonly bool _http;
-
-        public FakeUpstream(X509Certificate2? cert, bool serveHttp)
-        {
-            _cert = cert;
-            _http = serveHttp;
-            _listener.Start();
-            _ = Task.Run(AcceptAsync);
-        }
-
-        public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
-
-        private async Task AcceptAsync()
-        {
-            while (true)
-            {
-                TcpClient client;
-                try
-                {
-                    client = await _listener.AcceptTcpClientAsync();
-                }
-                catch (Exception)
-                {
-                    return;
-                }
-
-                _ = Task.Run(() => ServeAsync(client));
-            }
-        }
-
-        private async Task ServeAsync(TcpClient client)
-        {
-            using (client)
-            {
-                try
-                {
-                    Stream stream = client.GetStream();
-                    if (_cert != null)
-                    {
-                        var ssl = new SslStream(stream);
-                        await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = _cert, ApplicationProtocols = [SslApplicationProtocol.Http11] });
-                        stream = ssl;
-                    }
-
-                    if (_http)
-                    {
-                        await ServeHttpAsync(stream);
-                    }
-                    else
-                    {
-                        var buffer = new byte[4096];
-                        int n;
-                        while ((n = await stream.ReadAsync(buffer)) > 0)
-                        {
-                            await stream.WriteAsync(buffer.AsMemory(0, n));
-                        }
-                    }
-                }
-                catch (Exception)
-                {
-                }
-            }
-        }
-
-        private static async Task ServeHttpAsync(Stream stream)
-        {
-            while (true)
-            {
-                var head = new StringBuilder();
-                var one = new byte[1];
-                while (!head.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal))
-                {
-                    if (await stream.ReadAsync(one) == 0)
-                    {
-                        return;
-                    }
-
-                    head.Append((char)one[0]);
-                }
-
-                var lines = head.ToString().Split("\r\n");
-                var request = lines[0].Split(' ');
-                var length = 0;
-                foreach (var l in lines.Skip(1))
-                {
-                    if (l.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
-                    {
-                        length = int.Parse(l[15..].Trim());
-                    }
-                }
-
-                var body = new byte[length];
-                var got = 0;
-                while (got < length)
-                {
-                    var n = await stream.ReadAsync(body.AsMemory(got));
-                    if (n == 0)
-                    {
-                        return;
-                    }
-
-                    got += n;
-                }
-
-                var path = request[1];
-                if (path.StartsWith("/hello", StringComparison.Ordinal))
-                {
-                    await Send(stream, "200 OK", "X-Test: one\r\n", Encoding.ASCII.GetBytes("hello"));
-                }
-                else if (path == "/chunked")
-                {
-                    await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n4\r\ndefg\r\n0\r\n\r\n"));
-                }
-                else if (path == "/gzip")
-                {
-                    using var ms = new MemoryStream();
-                    using (var gz = new GZipStream(ms, CompressionLevel.Fastest, true))
-                    {
-                        gz.Write(Encoding.UTF8.GetBytes("gzip text"));
-                    }
-
-                    await Send(stream, "200 OK", "Content-Encoding: gzip\r\n", ms.ToArray());
-                }
-                else if (path == "/login")
-                {
-                    await Send(stream, "200 OK", "Content-Type: application/json\r\n", body);
-                }
-                else if (path == "/big")
-                {
-                    var big = new byte[200_000];
-                    Array.Fill(big, (byte)'x');
-                    await Send(stream, "200 OK", string.Empty, big);
-                }
-                else if (path == "/bin")
-                {
-                    await Send(stream, "200 OK", "Content-Type: application/octet-stream\r\n", Enumerable.Range(0, 256).Select(i => (byte)i).ToArray());
-                }
-                else if (path == "/untilclose")
-                {
-                    await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nuntil-close"));
-                    return;
-                }
-                else
-                {
-                    await Send(stream, "404 Not Found", string.Empty, []);
-                }
-            }
-        }
-
-        private static async Task Send(Stream stream, string status, string extraHeaders, byte[] body)
-        {
-            await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 " + status + "\r\n" + extraHeaders + "Content-Length: " + body.Length + "\r\n\r\n"));
-            await stream.WriteAsync(body);
-        }
-
-        public void Dispose()
-        {
-            _listener.Stop();
-            _cert?.Dispose();
-        }
     }
 }

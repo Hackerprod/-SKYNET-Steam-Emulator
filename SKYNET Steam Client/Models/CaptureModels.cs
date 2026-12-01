@@ -9,6 +9,21 @@ public sealed class NetRelayInfo
     public string CaSubject { get; set; } = "";
 }
 
+/// <summary>One backend module of the server that is enabled for a game (GET api/backends/for-app/{appId}).</summary>
+public sealed class BackendModuleInfo
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public List<string> Hosts { get; set; } = new();
+}
+
+/// <summary>Answer of GET api/backends/for-app/{appId}: the enabled modules of the server for the game.</summary>
+public sealed class BackendsForApp
+{
+    public uint AppId { get; set; }
+    public List<BackendModuleInfo> Modules { get; set; } = new();
+}
+
 /// <summary>One stored file of a capture session on the server (gc, net or flows).</summary>
 public sealed class CaptureFileInfo
 {

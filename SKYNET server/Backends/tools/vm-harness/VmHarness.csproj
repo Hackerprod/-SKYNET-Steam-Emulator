@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Console harness for the backend module framework: runs TypeScript test suites and compiles modules inside the
+    same embedded runtime the server uses, against an in-process fake of the be* host functions.
+    Run it through tools/run-vm-tests.ps1. This project is not part of the server build.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>VmHarness</RootNamespace>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\external\Ts.NET-Runtime\src\TypeSharp.Hosting\TypeSharp.Hosting.csproj" />
+    <ProjectReference Include="..\..\..\..\external\Ts.NET-Runtime\src\TypeSharp.VM\TypeSharp.VM.csproj" />
+  </ItemGroup>
+
+</Project>

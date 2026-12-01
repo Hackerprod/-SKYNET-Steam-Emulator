@@ -1,15 +1,17 @@
 # Persistence layout
 
-The server has two live SQLite databases:
+The server has three live SQLite databases:
 
 - `steam.db` owns Steam/server state: users, credentials, friendships, Steam stats, achievements, remote storage, web sessions, avatars, and generic server state.
 - `dota.db` owns Dota/Game Coordinator state: lobbies, game servers, Dota cosmetics, Dota equipment, Dota live-match cache, and Dota-specific user/game data.
+
+- `backends.db` owns the documents written by backend modules (`BackendDocumentRecord`: module, collection, id, JSON), modelled by `BackendsDbContext`. Modules reach it only through the host storage functions, which add the module id to every key.
 
 Game Coordinator code resolves Steam identity and relationships from `steam.db`; it does not duplicate that ownership in `dota.db`.
 
 ## EF Core and SQL stores
 
-Canonical durable aggregates are modeled through EF Core in `SteamDbContext` and `DotaDbContext`. JSON value objects stored by EF use the shared compatibility serializer so old persisted shapes can still be read when fields are added, removed, or represented as strings/nulls.
+Canonical durable aggregates are modeled through EF Core in `SteamDbContext`, `DotaDbContext` and `BackendsDbContext`. JSON value objects stored by EF use the shared compatibility serializer so old persisted shapes can still be read when fields are added, removed, or represented as strings/nulls.
 
 Some Dota GC stores still use explicit SQLite commands because their schemas are specialized and hot-path oriented. Those stores must remain behind typed service classes, use parameters for all values, and keep schema creation/migration inside the owning store or the shared schema maintenance layer. New durable state should prefer EF Core unless a domain-specific store has a clear reason to own raw SQL.
 

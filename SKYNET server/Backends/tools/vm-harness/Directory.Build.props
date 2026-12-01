@@ -1,0 +1,7 @@
+<Project>
+  <!-- Keep build output out of the server source tree (the server project globs its own folder). -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$([System.IO.Path]::Combine($([System.IO.Path]::GetTempPath()), 'skynet-vm-harness', 'obj'))\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$([System.IO.Path]::Combine($([System.IO.Path]::GetTempPath()), 'skynet-vm-harness', 'bin'))\</BaseOutputPath>
+  </PropertyGroup>
+</Project>

@@ -74,6 +74,14 @@ public sealed class GameLauncher
                     captureGc = true;
                 if (captureNet || captureGc) captureSession = CaptureSessions.New(game.Name, captureGc ? "gc-" : "");
             }
+            // The relay also serves the server's backend modules, for any player: when no capture set a relay and the server has an enabled module for this AppID,
+            // the game's connections go through the relay (there is no recording unless captureNet is on) and the launch gets a session folder for it.
+            if (relayPort == 0)
+            {
+                var info = QueryBackendRelay(IniWriter.ResolveServerUrl(game.Ini, app), appId);
+                if (info != null) relayPort = info.Port;
+            }
+            if (relayPort > 0 && captureSession == null) captureSession = CaptureSessions.New(game.Name);
             IniWriter.Write(game, app, user, captureSession, relayPort, captureNet, captureGc);
         }
         catch (Exception ex)
@@ -109,6 +117,18 @@ public sealed class GameLauncher
 
         game.LastPlayedUtc = DateTimeOffset.UtcNow;
         return LaunchResult.Ok(proc);
+    }
+
+    /// <summary>
+    /// The relay of the server when it has an enabled backend module for the game and the relay is listening; null otherwise (no module, relay down, server unreachable or too old to know modules).
+    /// Blocks up to about two seconds; call it off the UI thread or accept that.
+    /// </summary>
+    public static NetRelayInfo? QueryBackendRelay(string serverUrl, uint appId)
+    {
+        var modules = Task.Run(() => App.Server.GetBackendsForAppAsync(serverUrl, appId)).GetAwaiter().GetResult();
+        if (modules == null || modules.Modules.Count == 0) return null;
+        var info = Task.Run(() => App.Server.GetNetRelayInfoAsync(serverUrl)).GetAwaiter().GetResult();
+        return info is { Listening: true, Port: > 0 } ? info : null;
     }
 
     /// <summary>steam_appid.txt beside the exe (digits only), else the library entry's AppId; 0 when neither gives one.</summary>

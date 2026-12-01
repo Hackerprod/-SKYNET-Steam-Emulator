@@ -1,0 +1,585 @@
+using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using SKYNET_server.Persistence;
+using SKYNET_server.Services.Captures;
+using SKYNET_server.Services.Networking;
+
+namespace SKYNET_server.Services.Backends;
+
+/// <summary>
+/// <c>--verify-backends</c>: host patterns, the catalog, the host functions, and a sample module (plain TypeScript on the raw host functions) answering
+/// through the relay in-process against a fake HTTPS upstream: emulated, forwarded and failing requests, hot reload, storage, upgrades, large bodies and the recorded markers.
+/// Temporary data folder, loopback only.
+/// </summary>
+public static class BackendSelfCheck
+{
+    private const string SampleMain = """
+        let calls = 0;
+
+        function header(name: string): string {
+            const r = beReq();
+            let i = 0;
+            while (i < r.headers.length) {
+                const h = r.headers[i];
+                if (h[0].toLowerCase() === name) {
+                    return h[1];
+                }
+                i = i + 1;
+            }
+            return "";
+        }
+
+        function json(status: number, value: any): void {
+            beRespond(status, [["Content-Type", "application/json"]], beUtf8Encode(JSON.stringify(value)));
+        }
+
+        export async function handle(): Promise<boolean> {
+            calls = calls + 1;
+            const r = beReq();
+            const p = r.path;
+            if (p === "/hello") {
+                json(200, { hello: "one", session: r.session, ip: r.clientIp, pid: r.pid, host: r.host, query: r.query, tls: r.tls });
+                return true;
+            }
+            if (p === "/echo") {
+                const body = beJsonParse(beReqText());
+                json(200, { n: body.n, isOne: body.n === 1, x: header("x-test"), len: beReqBody().length, method: r.method });
+                return true;
+            }
+            if (p === "/count") {
+                const doc = beDbGet("c", "n");
+                let n = 1;
+                if (doc != null) {
+                    n = doc.v + 1;
+                }
+                beDbPut("c", "n", { v: n });
+                json(200, { n: n, calls: calls });
+                return true;
+            }
+            if (p === "/list") {
+                beDbPut("l", "a1", { x: 1 });
+                beDbPut("l", "a2", { x: 2 });
+                beDbPut("l", "b1", { x: 3 });
+                const rows = beDbList("l", "a", 10);
+                json(200, { count: rows.length, first: rows[0].id, x: rows[0].value.x, deleted: beDbDelete("l", "b1"), missing: beDbGet("l", "b1") == null });
+                return true;
+            }
+            if (p === "/boom") {
+                throw new Error("boom");
+            }
+            if (p === "/hostboom") {
+                beFixtureBytes("missing.bin");
+                beLog("info", "after-failure");
+                json(200, { reached: true });
+                return true;
+            }
+            if (p === "/badinput") {
+                const rsa = beRsaEncrypt("not a pem", beUtf8Encode("x"), "pkcs1");
+                json(200, {
+                    json: beJsonParse("{bad") == null,
+                    b64: beBase64Decode("!!!") == null,
+                    hex: beHexDecode("zz") == null,
+                    utf8: beUtf8Decode(beHexDecode("c328")) == null,
+                    rsa: rsa == null,
+                    text: beReqText() == null,
+                    reached: true
+                });
+                return true;
+            }
+            if (p === "/wrongtype") {
+                const n: any = 5;
+                beUtf8Encode(n);
+                beLog("info", "after-wrongtype");
+                json(200, { reached: true });
+                return true;
+            }
+            if (p === "/pass") {
+                beFallthrough();
+                return true;
+            }
+            if (p === "/nocontent") {
+                beRespond(204, [], null);
+                return true;
+            }
+            if (p === "/headbody") {
+                beRespond(200, [["Content-Type", "text/plain"]], beUtf8Encode("headbody"));
+                return true;
+            }
+            if (p === "/crypto") {
+                const key = beUtf8Encode("Jefe");
+                const data = beUtf8Encode("what do ya want for nothing?");
+                json(200, {
+                    sha: beHexEncode(beSha256(beUtf8Encode("abc"))),
+                    hmac: beHexEncode(beHmacSha256(key, data)),
+                    b64u: beBase64Encode(beHexDecode("fbff"), true),
+                    b64: beBase64Encode(beHexDecode("fbff"), false),
+                    back: beHexEncode(beBase64Decode("-_8")),
+                    rnd: beRandomBytes(16).length,
+                    text: beUtf8Decode(beUtf8Encode("héllo"))
+                });
+                return true;
+            }
+            if (p === "/rsa") {
+                const b = beJsonParse(beReqText());
+                json(200, { ct: beBase64Encode(beRsaEncrypt(b.pem, beUtf8Encode("secret"), b.padding), false) });
+                return true;
+            }
+            if (p === "/fixture") {
+                if (beFixtureExists("hello.txt")) {
+                    beRespond(200, [["Content-Type", "text/plain"]], beFixtureBytes("hello.txt"));
+                }
+                return true;
+            }
+            if (p === "/escape") {
+                beRespond(200, [], beFixtureBytes("../backend.json"));
+                return true;
+            }
+            if (p === "/ints") {
+                const o = beJsonParse("{\"a\":1101,\"c\":1.5}");
+                json(200, { a: o.a === 1101, c: o.c === 1.5 });
+                return true;
+            }
+            return false;
+        }
+        """;
+
+    public static bool Run(Action<string> log)
+    {
+        var failures = 0;
+
+        void Check(bool ok, string what)
+        {
+            log((ok ? "PASS " : "FAIL ") + what);
+            if (!ok)
+            {
+                failures++;
+            }
+        }
+
+        var root = Path.Combine(Path.GetTempPath(), "skynet-backends-check-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            RunAsync(root, Check, log).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            Check(false, "unexpected exception: " + ex);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(root, true);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        log(failures == 0 ? "backends self-check: OK" : "backends self-check: " + failures + " failure(s)");
+        return failures == 0;
+    }
+
+    private sealed class Factory(string path) : IDbContextFactory<BackendsDbContext>
+    {
+        public BackendsDbContext CreateDbContext() => new(new DbContextOptionsBuilder<BackendsDbContext>().UseSqlite("Data Source=" + path).Options);
+    }
+
+    private static void Module(string backends, string id, string manifest, string main)
+    {
+        var folder = Path.Combine(backends, id);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "backend.json"), manifest);
+        File.WriteAllText(Path.Combine(folder, "main.ts"), main);
+    }
+
+    private static async Task RunAsync(string root, Action<bool, string> check, Action<string> log)
+    {
+        // Host patterns.
+        check(BackendHostPattern.Matches("api.x.test", "API.x.test") && !BackendHostPattern.Matches("api.x.test", "api.x.test.evil"), "pattern: exact name, case-insensitive");
+        check(BackendHostPattern.Matches("*.x.test", "a.x.test") && BackendHostPattern.Matches("*.x.test", "a.b.x.test") && !BackendHostPattern.Matches("*.x.test", "x.test") && !BackendHostPattern.Matches("*.x.test", "ax.test"), "pattern: *.suffix needs at least one more label");
+        check(BackendHostPattern.IsValid("*.x.test") && !BackendHostPattern.IsValid("x.test:443") && !BackendHostPattern.IsValid("*.") && !BackendHostPattern.IsValid("a b"), "pattern: grammar rejects ports and spaces");
+
+        // Catalog: sample module, a broken one, a disabled one, a duplicate host, a bad manifest and an ignored folder.
+        var backends = Path.Combine(root, "Backends");
+        Module(backends, "sample", "{\"id\":\"sample\",\"name\":\"Sample\",\"enabled\":true,\"appIds\":[4242],\"hosts\":[\"api.selftest.test\",\"*.wild.selftest.test\"]}", SampleMain);
+        Directory.CreateDirectory(Path.Combine(backends, "sample", "fixtures"));
+        File.WriteAllText(Path.Combine(backends, "sample", "fixtures", "hello.txt"), "fixture text");
+        Module(backends, "broken", "{\"id\":\"broken\",\"name\":\"Broken\",\"hosts\":[\"broken2.selftest.test\"]}", "export async function handle(: {");
+        Module(backends, "off", "{\"id\":\"off\",\"enabled\":false,\"hosts\":[\"off.selftest.test\"]}", SampleMain);
+        Module(backends, "zdup", "{\"id\":\"zdup\",\"hosts\":[\"api.selftest.test\"]}", SampleMain);
+        Module(backends, "badjson", "{ not json", SampleMain);
+        Module(backends, "_hidden", "{\"id\":\"_hidden\",\"hosts\":[\"hidden.selftest.test\"]}", SampleMain);
+
+        var catalog = new BackendCatalog(backends);
+        check(catalog.List().Select(d => d.Id).SequenceEqual(["badjson", "broken", "off", "sample", "zdup"]), "catalog: folders with backend.json listed, _folders ignored");
+        check(catalog.FindByHost("api.selftest.test")?.Id == "sample" && catalog.FindByHost("x.wild.selftest.test")?.Id == "sample" && catalog.FindByHost("wild.selftest.test") == null, "catalog: exact and wildcard lookup");
+        check(catalog.FindByHost("off.selftest.test") == null && catalog.Find("off")!.Enabled == false, "catalog: a disabled module claims nothing");
+        check(catalog.Find("zdup")!.Conflicts.Count == 1 && catalog.FindByHost("api.selftest.test")!.Id == "sample", "catalog: a host owned twice stays with the smaller id, the other module shows a conflict");
+        check(catalog.Find("badjson")!.Error != null && catalog.ForApp(4242).Select(d => d.Id).SequenceEqual(["sample"]), "catalog: a bad manifest is an error entry; for-app lists claiming modules only");
+
+        // Host functions are the declared ones.
+        var declared = Path.Combine(BackendCatalog.ResolveRoot(AppContext.BaseDirectory), "runtime-globals.d.ts");
+        if (File.Exists(declared))
+        {
+            var names = Regex.Matches(File.ReadAllText(declared), @"function (be\w+)\(").Select(m => m.Groups[1].Value).OrderBy(n => n, StringComparer.Ordinal).ToList();
+            check(names.SequenceEqual(BackendHostFunctions.Names.OrderBy(n => n, StringComparer.Ordinal)), "host functions: runtime-globals.d.ts declares exactly the " + BackendHostFunctions.Names.Count + " registered functions");
+        }
+        else
+        {
+            log("SKIP host functions: no runtime-globals.d.ts next to the server");
+        }
+
+        // Runtime, store and router.
+        var dbPath = Path.Combine(root, "backends.db");
+        var factory = new Factory(dbPath);
+        using (var db = factory.CreateDbContext())
+        {
+            db.Database.EnsureCreated();
+            DatabaseSchemaMaintenance.EnsureBackendsCurrent(db);
+        }
+
+        var logger = new CheckLogger(log);
+        var trace = new BackendTraceService();
+        var docs = new BackendDocumentStore(factory);
+        var runtimes = new BackendRuntimeCache(docs, trace, new CheckLogger<BackendRuntimeCache>(log));
+        var router = new BackendRouter(catalog, runtimes, trace, new CheckLogger<BackendRouter>(log));
+
+        // Real modules of the repository (and the framework's own self-test module) must compile in the VM.
+        var realRoot = BackendCatalog.ResolveRoot(AppContext.BaseDirectory);
+        var realCatalog = new BackendCatalog(realRoot);
+        var compiled = 0;
+        foreach (var definition in realCatalog.List().Where(d => d.Claims))
+        {
+            var state = runtimes.Ensure(definition);
+            check(state.Loaded, "module '" + definition.Id + "' compiles in the VM" + (state.Error == null ? string.Empty : ": " + state.Error));
+            compiled++;
+        }
+
+        var selftestFolder = Path.Combine(realRoot, "_selftest");
+        if (File.Exists(Path.Combine(selftestFolder, "main.ts")))
+        {
+            var state = runtimes.Ensure(new BackendDefinition("_selftest", "_selftest", true, [], ["api.selftest.test"], selftestFolder, null, []));
+            check(state.Loaded, "module '_selftest' compiles in the VM" + (state.Error == null ? string.Empty : ": " + state.Error));
+            compiled++;
+        }
+
+        if (compiled == 0)
+        {
+            log("SKIP no module of the repository to compile");
+        }
+
+        var caDir = Path.Combine(root, "NetRelay");
+        using var ca = new NetRelayCa(caDir);
+        using var upstreamCert = NetRelaySelfCheck.SelfSigned("upstream.test");
+        using var upstream = new NetRelayFakeUpstream(upstreamCert, serveHttp: true);
+        var store = new CaptureStore(Path.Combine(root, "Captures"));
+        var recorder = new NetRelayRecorder(store);
+        using var relay = new NetRelayServer(ca, recorder, logger, allowPrivateUpstream: true, backends: router);
+        relay.Start(new IPEndPoint(IPAddress.Loopback, 0));
+        var session = NetRelaySelfCheck.Session;
+        string Url(string host, string path) => "https://" + host + ":" + upstream.Port + path;
+
+        // Claimed host: answered by the module, upstream untouched.
+        using var http = NetRelaySelfCheck.Client(relay.Port, upstream.Port, ca);
+        var hello = await http.GetAsync(Url("api.selftest.test", "/hello?x=1"));
+        var helloJson = JsonDocument.Parse(await hello.Content.ReadAsStringAsync()).RootElement;
+        check(hello.IsSuccessStatusCode && helloJson.GetProperty("hello").GetString() == "one" && upstream.RequestCount == 0, "claimed host: answered by the module, upstream saw 0 requests");
+        check(helloJson.GetProperty("session").GetString() == session && helloJson.GetProperty("ip").GetString() == "127.0.0.1" && helloJson.GetProperty("pid").GetInt32() == Environment.ProcessId
+            && helloJson.GetProperty("host").GetString() == "api.selftest.test" && helloJson.GetProperty("query").GetString() == "x=1" && helloJson.GetProperty("tls").GetBoolean(), "claimed host: request carries session, client ip, pid, host, query, tls");
+        check(hello.Headers.Date != null && hello.Content.Headers.ContentLength > 0 && hello.Content.Headers.ContentType?.MediaType == "application/json", "response framing: Date, Content-Length and the module's Content-Type");
+
+        // Unclaimed host: transparent forward.
+        var plain = await http.GetStringAsync(Url("fake.test", "/hello"));
+        check(plain == "hello" && upstream.RequestCount == 1, "unclaimed host: forwarded unchanged to the upstream");
+
+        // Forward from a claimed host: the module does not answer.
+        var pass = await http.GetAsync(Url("api.selftest.test", "/pass"));
+        check(pass.StatusCode == HttpStatusCode.NotFound && upstream.RequestCount == 2, "claimed host: fallthrough reaches the upstream and its answer is relayed");
+        var unknown = await http.GetStringAsync(Url("api.selftest.test", "/hello-upstream"));
+        check(unknown == "hello" && upstream.RequestCount == 3, "claimed host: a path the module does not know is forwarded (upstream connection reused)");
+
+        // Bodies and methods.
+        var echo = await http.PostAsync(Url("api.selftest.test", "/echo"), Json("{\"n\":1}", ("X-Test", "abc")));
+        var echoJson = JsonDocument.Parse(await echo.Content.ReadAsStringAsync()).RootElement;
+        check(echoJson.GetProperty("isOne").GetBoolean() && echoJson.GetProperty("x").GetString() == "abc" && echoJson.GetProperty("len").GetInt32() == 7 && echoJson.GetProperty("method").GetString() == "POST", "echo: JSON body parsed, integer === literal, header read");
+        using var gzipBody = new ByteArrayContent(Gzip("{\"n\":1}"));
+        gzipBody.Headers.ContentEncoding.Add("gzip");
+        var gzipEcho = JsonDocument.Parse(await (await http.PostAsync(Url("api.selftest.test", "/echo"), gzipBody)).Content.ReadAsStringAsync()).RootElement;
+        check(gzipEcho.GetProperty("isOne").GetBoolean(), "request body: gzip decoded for the module");
+        var chunkedEcho = JsonDocument.Parse(await (await http.PostAsync(Url("api.selftest.test", "/echo"), new ChunkedContent("{\"n\":1}"))).Content.ReadAsStringAsync()).RootElement;
+        check(chunkedEcho.GetProperty("isOne").GetBoolean() && chunkedEcho.GetProperty("len").GetInt32() == 7, "request body: chunked body de-chunked for the module");
+        var head = await http.SendAsync(new HttpRequestMessage(HttpMethod.Head, Url("api.selftest.test", "/headbody")));
+        check(head.StatusCode == HttpStatusCode.OK && head.Content.Headers.ContentLength == 8 && (await head.Content.ReadAsByteArrayAsync()).Length == 0, "HEAD: Content-Length of the body, no body sent");
+        var empty = await http.GetAsync(Url("api.selftest.test", "/nocontent"));
+        check(empty.StatusCode == HttpStatusCode.NoContent && (await empty.Content.ReadAsByteArrayAsync()).Length == 0 && empty.Content.Headers.ContentLength is null or 0, "204: no body");
+        var ints = JsonDocument.Parse(await http.GetStringAsync(Url("api.selftest.test", "/ints"))).RootElement;
+        check(ints.GetProperty("a").GetBoolean() && ints.GetProperty("c").GetBoolean(), "JSON numbers: integers compare === to literals, fractions to fractions");
+        check(await http.GetStringAsync(Url("api.selftest.test", "/fixture")) == "fixture text", "fixture: bytes read from the module's fixtures folder");
+
+        // Crypto and data vectors through the module.
+        var crypto = JsonDocument.Parse(await http.GetStringAsync(Url("api.selftest.test", "/crypto"))).RootElement;
+        check(crypto.GetProperty("sha").GetString() == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "crypto: SHA-256 of abc");
+        check(crypto.GetProperty("hmac").GetString() == "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", "crypto: HMAC-SHA256 RFC 4231 case 2");
+        check(crypto.GetProperty("b64u").GetString() == "-_8" && crypto.GetProperty("b64").GetString() == "+/8=" && crypto.GetProperty("back").GetString() == "fbff", "data: base64 url-safe without padding, standard with padding, decode of both");
+        check(crypto.GetProperty("rnd").GetInt32() == 16 && crypto.GetProperty("text").GetString() == "héllo", "data: random bytes length, UTF-8 round trip");
+        using (var rsa = RSA.Create(2048))
+        {
+            foreach (var (padding, mode) in new[] { ("pkcs1", RSAEncryptionPadding.Pkcs1), ("oaep", RSAEncryptionPadding.OaepSHA1) })
+            {
+                var request = JsonSerializer.Serialize(new { pem = rsa.ExportSubjectPublicKeyInfoPem(), padding });
+                var ct = JsonDocument.Parse(await (await http.PostAsync(Url("api.selftest.test", "/rsa"), Json(request))).Content.ReadAsStringAsync()).RootElement.GetProperty("ct").GetString()!;
+                check(Encoding.UTF8.GetString(rsa.Decrypt(Convert.FromBase64String(ct), mode)) == "secret", "crypto: RSA " + padding + " ciphertext decrypts with the private key");
+            }
+        }
+
+        // Keep-alive, several connections, pipelining, Expect.
+        using (var ka = NetRelaySelfCheck.Client(relay.Port, upstream.Port, ca))
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                await ka.GetStringAsync(Url("ka.wild.selftest.test", "/hello"));
+            }
+        }
+
+        using (var second = NetRelaySelfCheck.Client(relay.Port, upstream.Port, ca))
+        {
+            await second.GetStringAsync(Url("ka.wild.selftest.test", "/hello"));
+        }
+
+        await using (var raw = await OpenRawAsync(relay.Port, upstream.Port, "api.selftest.test", ca))
+        {
+            await raw.WriteAsync(Encoding.ASCII.GetBytes("GET /hello?a=1 HTTP/1.1\r\nHost: api.selftest.test\r\n\r\nGET /hello?a=2 HTTP/1.1\r\nHost: api.selftest.test\r\n\r\n"));
+            var text = await ReadUntilAsync(raw, t => Regex.Matches(t, "HTTP/1.1 200").Count == 2 && t.TrimEnd().EndsWith('}'));
+            check(Regex.Matches(text, "\"query\":\"a=").Count == 2 && text.IndexOf("a=1", StringComparison.Ordinal) < text.IndexOf("a=2", StringComparison.Ordinal), "pipelining: two requests in one write are answered in order");
+        }
+
+        await using (var raw = await OpenRawAsync(relay.Port, upstream.Port, "api.selftest.test", ca))
+        {
+            await raw.WriteAsync(Encoding.ASCII.GetBytes("POST /echo HTTP/1.1\r\nHost: api.selftest.test\r\nExpect: 100-continue\r\nContent-Length: 7\r\n\r\n"));
+            var interim = await ReadUntilAsync(raw, t => t.Contains("100 Continue\r\n\r\n"));
+            await raw.WriteAsync(Encoding.ASCII.GetBytes("{\"n\":1}"));
+            var final = await ReadUntilAsync(raw, t => t.TrimEnd().EndsWith('}'));
+            check(interim.StartsWith("HTTP/1.1 100 Continue") && final.Contains("HTTP/1.1 200") && final.Contains("\"isOne\":true"), "Expect: 100-continue answered by the relay before the module runs");
+        }
+
+        var before = upstream.RequestCount;
+        await using (var raw = await OpenRawAsync(relay.Port, upstream.Port, "api.selftest.test", ca))
+        {
+            await raw.WriteAsync(Encoding.ASCII.GetBytes("POST /login HTTP/1.1\r\nHost: api.selftest.test\r\nExpect: 100-continue\r\nContent-Length: 4\r\n\r\n"));
+            await ReadUntilAsync(raw, t => t.Contains("100 Continue\r\n\r\n"));
+            await raw.WriteAsync(Encoding.ASCII.GetBytes("abcd"));
+            var final = await ReadUntilAsync(raw, t => t.EndsWith("abcd"));
+            check(upstream.RequestCount == before + 1 && Regex.Matches(final, "100 Continue").Count == 0 && final.Contains("HTTP/1.1 200"), "Expect: 100-continue on a forwarded request: one interim answer, the upstream's own is skipped");
+        }
+
+        // WebSocket upgrade: forwarded transparently, first frame behind the 101 head arrives, then both directions work.
+        await using (var raw = await OpenRawAsync(relay.Port, upstream.Port, "ws.wild.selftest.test", ca))
+        {
+            before = upstream.RequestCount;
+            await raw.WriteAsync(Encoding.ASCII.GetBytes("GET /ws HTTP/1.1\r\nHost: ws.wild.selftest.test\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n"));
+            var head101 = await ReadUntilAsync(raw, t => t.Contains("\r\n\r\nWS1"));
+            await raw.WriteAsync(Encoding.ASCII.GetBytes("ping"));
+            var pong = await ReadUntilAsync(raw, t => t.Contains("ping"));
+            check(head101.StartsWith("HTTP/1.1 101") && upstream.RequestCount == before + 1 && pong.Contains("ping"), "websocket: upgrade forwarded, frame behind the 101 head delivered, bytes flow both ways");
+        }
+
+        // Large bodies: over the cap the connection is handed to the transparent pumps (no 413, nothing dropped).
+        var cap = NetRelayBackendConnection.BodyCap;
+        var bigRequest = new byte[cap + 100];
+        Array.Fill(bigRequest, (byte)'q');
+        using (var big = NetRelaySelfCheck.Client(relay.Port, upstream.Port, ca))
+        {
+            before = upstream.RequestCount;
+            var echoed = await big.PostAsync(Url("api.selftest.test", "/login"), new ByteArrayContent(bigRequest));
+            check(echoed.IsSuccessStatusCode && (await echoed.Content.ReadAsByteArrayAsync()).Length == bigRequest.Length && upstream.RequestCount == before + 1, "large request: " + bigRequest.Length + " bytes forwarded, echoed back in full, no 413");
+        }
+
+        using (var huge = NetRelaySelfCheck.Client(relay.Port, upstream.Port, ca))
+        {
+            var response = await huge.GetAsync(Url("api.selftest.test", "/huge"));
+            check((await response.Content.ReadAsByteArrayAsync()).Length == cap + 1000, "large response: " + (cap + 1000) + " bytes relayed in full");
+        }
+
+        // Failures: exception, host-function failure, build error; the host stays claimed and the runtime stays usable.
+        var boom = await http.GetAsync(Url("api.selftest.test", "/boom"));
+        var boomBody = await boom.Content.ReadAsStringAsync();
+        check(boom.StatusCode == HttpStatusCode.InternalServerError && boomBody == "{\"error\":\"backend module error\",\"module\":\"sample\"}", "handler exception: 500 JSON, not forwarded");
+        check(trace.GetSince(0).Any(e => e.Kind == "error" && e.Path == "/boom") && router.Claims("api.selftest.test"), "handler exception: logged in the trace, host still claimed");
+        var hostBoom = await http.GetAsync(Url("api.selftest.test", "/hostboom"));
+        check(hostBoom.StatusCode == HttpStatusCode.InternalServerError && trace.GetSince(0).Any(e => e.Kind == "log:info" && e.Detail == "after-failure"), "host fault (missing fixture file): the function returned instead of throwing (script continued), request answered 500");
+        var wrongType = await http.GetAsync(Url("api.selftest.test", "/wrongtype"));
+        check(wrongType.StatusCode == HttpStatusCode.InternalServerError && trace.GetSince(0).Any(e => e.Kind == "log:info" && e.Detail == "after-wrongtype"), "host fault (argument of the wrong type): script continued, request answered 500");
+        var gzipBad = new ByteArrayContent(Encoding.UTF8.GetBytes("not gzip data"));
+        gzipBad.Headers.ContentEncoding.Add("gzip");
+        var badInput = await http.PostAsync(Url("api.selftest.test", "/badinput"), gzipBad);
+        var badInputJson = JsonDocument.Parse(await badInput.Content.ReadAsStringAsync()).RootElement;
+        check(badInput.StatusCode == HttpStatusCode.OK && badInputJson.EnumerateObject().All(p => p.Value.GetBoolean()), "invalid input (JSON, base64, hex, UTF-8, RSA key, corrupt gzip body): the functions return null, the handler answers itself (200, not 500)");
+        var escape = await http.GetAsync(Url("api.selftest.test", "/escape"));
+        check(escape.StatusCode == HttpStatusCode.InternalServerError, "fixture path with '..' is refused");
+        check((await http.GetStringAsync(Url("api.selftest.test", "/hello"))).Contains("\"hello\":\"one\""), "after failures the module answers again");
+        var brokenResponse = await http.GetAsync(Url("broken2.selftest.test", "/hello"));
+        check(brokenResponse.StatusCode == HttpStatusCode.InternalServerError && router.Claims("broken2.selftest.test"), "module that fails to build: 500, host stays claimed");
+        check(runtimes.Ensure(catalog.Find("sample")!).Loaded && !runtimes.Ensure(catalog.Find("broken")!).Loaded, "runtime state: sample loaded, broken module reports its build error");
+
+        // Storage persists across a hot reload; module-level script state does not.
+        var count1 = JsonDocument.Parse(await http.GetStringAsync(Url("api.selftest.test", "/count"))).RootElement;
+        var count2 = JsonDocument.Parse(await http.GetStringAsync(Url("api.selftest.test", "/count"))).RootElement;
+        var callsBefore = count2.GetProperty("calls").GetInt32();
+        var mainPath = Path.Combine(backends, "sample", "main.ts");
+        File.WriteAllText(mainPath, File.ReadAllText(mainPath).Replace("hello: \"one\"", "hello: \"three\""));
+        File.SetLastWriteTimeUtc(mainPath, DateTime.UtcNow.AddSeconds(5));
+        var count3 = JsonDocument.Parse(await http.GetStringAsync(Url("api.selftest.test", "/count"))).RootElement;
+        check(count2.GetProperty("n").GetInt32() == count1.GetProperty("n").GetInt32() + 1 && count3.GetProperty("n").GetInt32() == count2.GetProperty("n").GetInt32() + 1
+            && count3.GetProperty("calls").GetInt32() == 1 && callsBefore > 1, "hot reload: counter continues from storage, module variable restarted");
+        check((await http.GetStringAsync(Url("api.selftest.test", "/hello"))).Contains("\"hello\":\"three\""), "hot reload: the edited module answers the next request");
+        var list = JsonDocument.Parse(await http.GetStringAsync(Url("api.selftest.test", "/list"))).RootElement;
+        check(list.GetProperty("count").GetInt32() == 2 && list.GetProperty("first").GetString() == "a1" && list.GetProperty("x").GetInt32() == 1 && list.GetProperty("deleted").GetBoolean() && list.GetProperty("missing").GetBoolean(), "storage: prefix list ordered by id, delete, get after delete");
+        docs.Put("other", "c", "n", "{\"v\":99}");
+        check(docs.Count("sample") >= 3 && docs.Get("other", "c", "n") == "{\"v\":99}", "storage: rows exist in backends.db, keyed per module");
+        check(docs.DeleteModule("sample") >= 3 && docs.Count("sample") == 0 && docs.Get("other", "c", "n") != null, "storage: deleting a module's data leaves other modules alone");
+
+        // Records.
+        var flows = Path.Combine(root, "Captures", session, "flows.jsonl");
+        List<JsonElement> records = [];
+        for (var i = 0; i < 100; i++)
+        {
+            records = NetRelaySelfCheck.ReadRecords(flows);
+            if (records.Count(r => NetRelaySelfCheck.Str(r, "note") == "backend-demoted") == 3)
+            {
+                break;
+            }
+
+            await Task.Delay(100);
+        }
+
+        string? Mode(string kind, string url)
+        {
+            var record = records.FirstOrDefault(r => NetRelaySelfCheck.Str(r, "kind") == kind && NetRelaySelfCheck.Str(r, "url") == url);
+            return record.ValueKind == JsonValueKind.Object && record.TryGetProperty("backend", out var b) ? b.GetProperty("module").GetString() + ":" + b.GetProperty("mode").GetString() : null;
+        }
+
+        var helloReq = records.First(r => NetRelaySelfCheck.Str(r, "kind") == "req" && NetRelaySelfCheck.Str(r, "url") == "/hello?x=1");
+        var helloRes = records.First(r => NetRelaySelfCheck.Str(r, "kind") == "res" && r.TryGetProperty("reqSeq", out var q) && q.GetInt32() == helloReq.GetProperty("seq").GetInt32());
+        check(Mode("req", "/hello?x=1") == "sample:emulated" && helloRes.GetProperty("backend").GetProperty("mode").GetString() == "emulated" && helloRes.GetProperty("status").GetInt32() == 200, "records: emulated exchange carries the marker on req and res, res paired by reqSeq");
+        check(Mode("req", "/pass") == "sample:forward" && Mode("req", "/boom") == "sample:error" && Mode("req", "/hello") == null, "records: forward and error markers; unclaimed host has none");
+        check(records.Any(r => NetRelaySelfCheck.Str(r, "kind") == "open" && r.TryGetProperty("backend", out var b) && b.ValueKind == JsonValueKind.True && !r.TryGetProperty("upstreamTls", out _)), "records: claimed open line says backend, no upstreamTls");
+        check(records.Any(r => NetRelaySelfCheck.Str(r, "note") == "upstream-open"), "records: upstream-open note when the first request was forwarded");
+        check(records.Count(r => NetRelaySelfCheck.Str(r, "kind") == "open" && NetRelaySelfCheck.Str(r, "sni") == "ka.wild.selftest.test") == 2, "records: three requests on one connection share one open line; a second client opens a second connection");
+        var bigRecord = records.FirstOrDefault(r => NetRelaySelfCheck.Str(r, "kind") == "req" && r.TryGetProperty("bodyLen", out var l) && l.GetInt64() == bigRequest.Length);
+        check(bigRecord.ValueKind == JsonValueKind.Object && bigRecord.TryGetProperty("bodyFile", out var bf) && File.Exists(Path.Combine(root, "Captures", session, bf.GetString()!.Replace('/', Path.DirectorySeparatorChar)))
+            && new FileInfo(Path.Combine(root, "Captures", session, bf.GetString()!.Replace('/', Path.DirectorySeparatorChar))).Length == bigRequest.Length, "records: the demoted large request is recorded in full (sidecar)");
+        check(records.Count(r => NetRelaySelfCheck.Str(r, "note") == "backend-demoted") == 3 && records.Any(r => NetRelaySelfCheck.Str(r, "kind") == "res" && r.TryGetProperty("bodyLen", out var l) && l.GetInt64() == cap + 1000), "records: demotions noted, the demoted large response recorded in full");
+        check(records.Any(r => NetRelaySelfCheck.Str(r, "kind") == "raw"), "records: websocket frames recorded as raw chunks");
+
+        var indexes = new CaptureIndexes(store);
+        var index = new FlowCallIndex();
+        index.Update(indexes.Get(session, "flows.jsonl"));
+        var paired = index.Calls.FirstOrDefault(c => c.Url == "/hello?x=1");
+        check(paired != null && paired.Backend == "sample:emulated" && paired.Status == 200 && index.Calls.Any(c => c.Backend == "sample:error"), "capture browser: FlowCallIndex pairs the exchange and exposes module:mode");
+    }
+
+    private static StringContent Json(string text, params (string Name, string Value)[] headers)
+    {
+        var content = new StringContent(text, Encoding.UTF8, "application/json");
+        foreach (var (name, value) in headers)
+        {
+            content.Headers.Add(name, value);
+        }
+
+        return content;
+    }
+
+    private static byte[] Gzip(string text)
+    {
+        using var ms = new MemoryStream();
+        using (var gz = new GZipStream(ms, CompressionLevel.Fastest, true))
+        {
+            gz.Write(Encoding.UTF8.GetBytes(text));
+        }
+
+        return ms.ToArray();
+    }
+
+    /// <summary>A TLS connection through the relay to the fake upstream with the given server name.</summary>
+    private static async Task<SslStream> OpenRawAsync(int relayPort, int upstreamPort, string sni, NetRelayCa ca)
+    {
+        var tcp = new TcpClient();
+        await tcp.ConnectAsync(IPAddress.Loopback, relayPort);
+        var ns = tcp.GetStream();
+        await ns.WriteAsync(Encoding.ASCII.GetBytes(NetRelayPreamble.Format("127.0.0.1", upstreamPort, null, NetRelaySelfCheck.Session, Environment.ProcessId)));
+        var ssl = new SslStream(ns, false, (_, cert, _, _) => cert != null && NetRelaySelfCheck.ChainsToCa(ca, new System.Security.Cryptography.X509Certificates.X509Certificate2(cert)));
+        await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = sni, ApplicationProtocols = [SslApplicationProtocol.Http11] });
+        return ssl;
+    }
+
+    private static async Task<string> ReadUntilAsync(Stream stream, Func<string, bool> done)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var text = new StringBuilder();
+        var buffer = new byte[8192];
+        try
+        {
+            while (!done(text.ToString()))
+            {
+                var n = await stream.ReadAsync(buffer, cts.Token);
+                if (n == 0)
+                {
+                    break;
+                }
+
+                text.Append(Encoding.Latin1.GetString(buffer, 0, n));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>A request body without a known length, so the client sends it chunked.</summary>
+    private sealed class ChunkedContent : HttpContent
+    {
+        private readonly byte[] _bytes;
+
+        public ChunkedContent(string text)
+        {
+            _bytes = Encoding.UTF8.GetBytes(text);
+            Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) => stream.WriteAsync(_bytes).AsTask();
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+
+    private class CheckLogger(Action<string> log) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+            {
+                log("  server " + logLevel + ": " + formatter(state, exception).Split('\n')[0]);
+            }
+        }
+    }
+
+    private sealed class CheckLogger<T>(Action<string> log) : CheckLogger(log), ILogger<T>;
+}

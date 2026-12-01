@@ -76,15 +76,16 @@ public sealed class FlowCaptureSource : ICaptureSource
             || CaptureFilter.Contains(c.Host, f.Text)
             || CaptureFilter.Contains(c.Url, f.Text)
             || CaptureFilter.Contains(c.ContentType, f.Text)
+            || CaptureFilter.Contains(c.Backend, f.Text)
             || (c.Http && c.Status.ToString() == f.Text);
     }
 
     private static CaptureRow Row(FlowCall c)
     {
         var time = c.Time.Contains('T') ? c.Time[(c.Time.IndexOf('T') + 1)..].TrimEnd('Z') : c.Time;
-        var tone = !c.Http ? "flow" : c.Status >= 500 ? "err" : c.Status >= 400 ? "warn" : c.Status == 0 ? "meta" : "ok";
+        var tone = !c.Http ? "flow" : c.Backend.EndsWith(":emulated", StringComparison.Ordinal) ? "emu" : c.Status >= 500 ? "err" : c.Status >= 400 ? "warn" : c.Status == 0 ? "meta" : "ok";
         var status = c.Http ? (c.Status == 0 ? "-" : c.Status.ToString()) : string.Empty;
-        return new CaptureRow(c.Id, [time, c.Method, c.Http ? c.Host + c.Url : c.Host + "  " + c.Url, status, c.ReqBytes.ToString(), c.ResBytes.ToString(), c.ContentType], tone);
+        return new CaptureRow(c.Id, [time, c.Method, c.Http ? c.Host + c.Url : c.Host + "  " + c.Url, status, c.ReqBytes.ToString(), c.ResBytes.ToString(), c.Backend.Length > 0 ? c.ContentType + "  [" + c.Backend + "]" : c.ContentType], tone);
     }
 
     public CaptureDetail? GetDetail(string session, int id, CaptureViewOptions view)
@@ -134,6 +135,9 @@ public sealed class FlowCaptureSource : ICaptureSource
             detail.Field("Request time", Text(rq, "t")).Field("Method", Text(rq, "method")).Field("URL", Text(rq, "url")).Field("Host", Text(rq, "host"))
                 .Field("Version", Text(rq, "version"));
         }
+
+        var backend = call.Backend.Split(':');
+        detail.Field("Backend module", backend[0]).Field("Backend mode", backend.Length > 1 ? backend[1] : null);
 
         if (res is { } rs)
         {

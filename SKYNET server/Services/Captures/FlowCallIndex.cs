@@ -21,6 +21,9 @@ public sealed class FlowCall
     public int OpenLine = -1;
     public string Info = string.Empty;
 
+    /// <summary>"module:mode" when a backend module took part in the exchange, else empty.</summary>
+    public string Backend = string.Empty;
+
     /// <summary>For flow rows: the meta and raw-chunk lines of the flow.</summary>
     public List<int> Lines = new();
 }
@@ -110,6 +113,7 @@ public sealed class FlowCallIndex
             call.ReqLine = line;
             call.OpenLine = state.OpenLine;
             call.ContentType = ContentType(r);
+            call.Backend = BackendMarker(r, call.Backend);
             state.ByReqSeq[(int)Long(r, "seq")] = call;
         }
         else if (kind == "res")
@@ -126,6 +130,7 @@ public sealed class FlowCallIndex
             call.Status = (int)Long(r, "status");
             call.ResBytes = Long(r, "bodyLen");
             call.ResLine = line;
+            call.Backend = BackendMarker(r, call.Backend);
             var ct = ContentType(r);
             if (ct.Length > 0)
             {
@@ -177,6 +182,20 @@ public sealed class FlowCallIndex
     {
         var chunks = row.Lines.Count;
         return state.Info.Length > 0 ? state.Info + ", " + chunks + " records" : chunks + " records";
+    }
+
+    private static string BackendMarker(JsonElement r, string current)
+    {
+        if (r.TryGetProperty("backend", out var b) && b.ValueKind == JsonValueKind.Object)
+        {
+            var module = Str(b, "module");
+            if (module.Length > 0)
+            {
+                return module + ":" + Str(b, "mode");
+            }
+        }
+
+        return current;
     }
 
     private static string ContentType(JsonElement r)

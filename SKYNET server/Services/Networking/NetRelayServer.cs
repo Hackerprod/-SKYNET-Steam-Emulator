@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using SKYNET_server.Services.Backends;
 
 namespace SKYNET_server.Services.Networking;
 
@@ -11,9 +12,9 @@ public sealed class NetRelayServer : IDisposable
     private TcpListener? _listener;
 
     /// <param name="allowPrivateUpstream">Test seam: lets a check relay to loopback. Production never sets it.</param>
-    public NetRelayServer(NetRelayCa ca, NetRelayRecorder recorder, ILogger logger, bool allowPrivateUpstream = false)
+    public NetRelayServer(NetRelayCa ca, NetRelayRecorder recorder, ILogger logger, bool allowPrivateUpstream = false, IBackendRouter? backends = null)
     {
-        _connection = new NetRelayConnection(ca, recorder, logger, allowPrivateUpstream);
+        _connection = new NetRelayConnection(ca, recorder, logger, allowPrivateUpstream, backends);
     }
 
     public int Port => ((IPEndPoint?)_listener?.LocalEndpoint)?.Port ?? 0;

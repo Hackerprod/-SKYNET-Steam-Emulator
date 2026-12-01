@@ -9,6 +9,8 @@ internal static class DatabaseSchemaMaintenance
     private const string DotaComponent = "dota-core";
     private const int SteamVersion = 5;
     private const int DotaVersion = 2;
+    private const string BackendsComponent = "backends-core";
+    private const int BackendsVersion = 1;
 
     public static void EnsureCurrent(SteamDbContext steam, DotaDbContext dota)
     {
@@ -37,6 +39,15 @@ internal static class DatabaseSchemaMaintenance
             EnsureDotaEquipmentKey(context);
             EnsureDotaCosmeticClientVersion(context);
             SetVersion(context, DotaComponent, DotaVersion);
+        }
+    }
+
+    public static void EnsureBackendsCurrent(BackendsDbContext context)
+    {
+        EnsureSchemaVersionTable(context);
+        if (GetVersion(context, BackendsComponent) < BackendsVersion)
+        {
+            SetVersion(context, BackendsComponent, BackendsVersion);
         }
     }
 

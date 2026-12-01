@@ -58,6 +58,7 @@ internal static class NetTap
 
     private static int _pid;
     private static bool _installed;
+    internal static bool IsInstalled => _installed;
     private static CaptureUploader? _uploader;
 
     private static ConnectD? _connect; private static WsaConnectD? _wsaConnect; private static SendD? _send, _recv; private static SendToD? _sendTo; private static RecvFromD? _recvFrom;

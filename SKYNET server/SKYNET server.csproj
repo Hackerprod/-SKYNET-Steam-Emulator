@@ -24,6 +24,12 @@
     <Content Update="GC\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Compile Remove="Backends\**\*.cs" />
+    <Content Remove="Backends\**" />
+    <None Remove="Backends\**" />
+    <Content Include="Backends\**\*" Exclude="Backends\**\node_modules\**;Backends\tools\**;Backends\tests\**;Backends\package.json;Backends\package-lock.json;Backends\tsconfig.json;Backends\eslint.config.js;Backends\prettier.config.js">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <None Update="Assets\games.ini">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

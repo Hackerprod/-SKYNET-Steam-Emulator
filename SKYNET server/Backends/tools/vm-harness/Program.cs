@@ -1,0 +1,402 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using TypeSharp.Hosting;
+using TypeSharp.VM.Memory;
+
+// Usage:
+//   VmHarness test <backendsRoot> [suite]   run tests/vm/<suite>/main.ts (all suites when omitted); prints PASS/FAIL lines
+//   VmHarness compile <backendsRoot>        compile every Backends/<id>/main.ts (the _selftest sample included) with the framework
+//   VmHarness names                         print the be* function names this fake host registers (one per line)
+//
+// The fake host implements the be* contract in memory. Names starting with beTest are harness-only controls.
+
+if (args.Length >= 1 && args[0] == "names")
+{
+    foreach (var name in FakeHost.ContractNames) Console.WriteLine(name);
+    return 0;
+}
+
+if (args.Length < 2)
+{
+    Console.Error.WriteLine("usage: VmHarness test|compile <backendsRoot> [suite]");
+    return 2;
+}
+
+var root = Path.GetFullPath(args[1]);
+return args[0] switch
+{
+    "test" => await Runner.Test(root, args.Length > 2 ? args[2] : null),
+    "compile" => await Runner.Compile(root),
+    _ => 2
+};
+
+static class Runner
+{
+    // Same file set and order as the server host: the module entry file first, then the rest sorted by path.
+    static IEnumerable<string> Sources(string root, string moduleDir, params string[] extraDirs)
+    {
+        var dirs = new List<string> { Path.Combine(root, "framework") };
+        dirs.AddRange(extraDirs);
+        dirs.Add(moduleDir);
+        var files = dirs.SelectMany(dir => Directory.EnumerateFiles(dir, "*.ts", SearchOption.AllDirectories))
+            .Where(file => !file.EndsWith(".d.ts", StringComparison.OrdinalIgnoreCase))
+            .Select(Path.GetFullPath).Distinct().OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+        var main = Path.GetFullPath(Path.Combine(moduleDir, "main.ts"));
+        files.Remove(main);
+        files.Insert(0, main);
+        return files;
+    }
+
+    static async Task<TypeSharpRuntime> Build(FakeHost host, IEnumerable<string> files)
+    {
+        var builder = new TypeSharpRuntimeBuilder()
+            .ConfigureLimits(o =>
+            {
+                o.ExecutionTimeout = TimeSpan.FromSeconds(10);
+                o.MaximumInstructions = 100_000_000;
+                o.MaximumMemoryBytes = 256L * 1024 * 1024;
+            });
+        host.Register(builder);
+        foreach (var file in files) builder.AddSourceFile(file);
+        return await builder.BuildAsync();
+    }
+
+    public static async Task<int> Test(string root, string? only)
+    {
+        var suitesRoot = Path.Combine(root, "tests", "vm");
+        var suites = Directory.GetDirectories(suitesRoot).Where(d => Path.GetFileName(d) != "lib")
+            .Where(d => only == null || Path.GetFileName(d) == only).OrderBy(d => d, StringComparer.Ordinal).ToList();
+        if (suites.Count == 0) { Console.WriteLine("FAIL no suites found"); return 1; }
+        int failed = 0, passed = 0;
+        foreach (var suite in suites)
+        {
+            var name = Path.GetFileName(suite);
+            var host = new FakeHost(Path.Combine(suite, "fixtures"));
+            string report;
+            try
+            {
+                var rt = await Build(host, Sources(root, suite, Path.Combine(suitesRoot, "lib")));
+                report = await rt.InvokeAsync<string>("tests/vm/" + name, "run");
+                await rt.DisposeAsync();
+            }
+            catch (Exception ex)
+            {
+                report = "FAIL " + name + " suite crashed: " + ex.GetType().Name + ": " + ex.Message.Replace("\r", " ").Replace("\n", " | ");
+            }
+            foreach (var line in report.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                Console.WriteLine($"[{name}] {line}");
+                if (line.StartsWith("FAIL")) failed++; else if (line.StartsWith("PASS")) passed++;
+            }
+        }
+        Console.WriteLine($"passed {passed}, failed {failed}");
+        return failed == 0 && passed > 0 ? 0 : 1;
+    }
+
+    public static async Task<int> Compile(string root)
+    {
+        int failed = 0, checkedCount = 0;
+        foreach (var dir in Directory.GetDirectories(root).OrderBy(d => d, StringComparer.Ordinal))
+        {
+            var id = Path.GetFileName(dir);
+            if (id.StartsWith('.') || id is "framework" or "tests" or "tools" or "node_modules") continue;
+            if (!File.Exists(Path.Combine(dir, "main.ts"))) continue;
+            checkedCount++;
+            try
+            {
+                var rt = await Build(new FakeHost(Path.Combine(dir, "fixtures")), Sources(root, dir));
+                await rt.DisposeAsync();
+                Console.WriteLine("PASS compile " + id);
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                Console.WriteLine("FAIL compile " + id + ": " + ex.Message.Replace("\r", " ").Replace("\n", " | "));
+            }
+        }
+        Console.WriteLine($"compiled {checkedCount}, failed {failed}");
+        return failed == 0 ? 0 : 1;
+    }
+}
+
+sealed class FakeHost
+{
+    public static readonly string[] ContractNames =
+    {
+        "beReq", "beReqBody", "beReqText", "beRespond", "beFallthrough",
+        "beJsonParse", "beUtf8Encode", "beUtf8Decode", "beBase64Encode", "beBase64Decode", "beHexEncode", "beHexDecode",
+        "beSha256", "beHmacSha256", "beRandomBytes", "beRsaEncrypt",
+        "beDbGet", "beDbPut", "beDbDelete", "beDbList", "beFixtureExists", "beFixtureBytes", "beLog"
+    };
+
+    readonly string _fixtureDir;
+    readonly SortedDictionary<string, SortedDictionary<string, string>> _db = new(StringComparer.Ordinal);
+    readonly List<string> _logs = new();
+    string _method = "GET", _host = "", _path = "/", _query = "";
+    List<string[]> _headers = new();
+    byte[] _body = Array.Empty<byte>();
+    string _decision = "none";
+    int _status;
+    List<string[]> _respHeaders = new();
+    byte[]? _respBody;
+
+    public FakeHost(string fixtureDir) { _fixtureDir = fixtureDir; }
+
+    static string Str(TsValue[] a, int i) => a.Length > i && a[i] is TsStringValue s ? s.Value : throw new ArgumentException($"argument {i} must be a string");
+    static byte[] Bytes(TsValue[] a, int i) => a.Length > i && a[i] is TsUint8ArrayValue b ? b.Value : throw new ArgumentException($"argument {i} must be a Uint8Array");
+
+    static double Num(TsValue v) => v switch
+    {
+        TsInt32Value i => i.Value,
+        TsInt64Value l => l.Value,
+        TsFloat64Value d => d.Value,
+        _ => throw new ArgumentException("number expected")
+    };
+
+    static TsValue ArrayOfStrings(IEnumerable<string[]> pairs)
+    {
+        var outer = new TsArray();
+        foreach (var pair in pairs)
+        {
+            var inner = new TsArray();
+            foreach (var s in pair) inner.Add(TsValue.FromString(s));
+            outer.Add(new TsArrayValue(inner));
+        }
+        return new TsArrayValue(outer);
+    }
+
+    static List<string[]> PairsFrom(TsValue v)
+    {
+        var list = new List<string[]>();
+        if (v is not TsArrayValue av) return list;
+        for (int i = 0; i < av.Value.Count; i++)
+            if (av.Value.Get(i) is TsArrayValue inner)
+                list.Add(new[] { inner.Value.Get(0).RawValue?.ToString() ?? "", inner.Value.Get(1).RawValue?.ToString() ?? "" });
+        return list;
+    }
+
+    public static JsonNode? ToJson(TsValue v) => v switch
+    {
+        TsVoid or TsNull => null,
+        TsBoolValue b => JsonValue.Create(b.Value),
+        TsInt32Value i => JsonValue.Create(i.Value),
+        TsInt64Value l => JsonValue.Create(l.Value),
+        TsUInt64Value u => JsonValue.Create(u.Value),
+        TsFloat32Value f => JsonValue.Create(f.Value),
+        TsFloat64Value d => JsonValue.Create(d.Value),
+        TsStringValue s => JsonValue.Create(s.Value),
+        TsUint8ArrayValue u8 => new JsonArray(u8.Value.Select(x => (JsonNode?)JsonValue.Create((int)x)).ToArray()),
+        TsArrayValue av => ToJsonArray(av.Value),
+        TsObjectValue ov => ToJsonObject(ov.Value),
+        _ => throw new NotSupportedException("cannot serialise " + v.GetType().Name)
+    };
+
+    static JsonNode ToJsonArray(TsArray arr)
+    {
+        var a = new JsonArray();
+        for (int i = 0; i < arr.Count; i++) a.Add(ToJson(arr.Get(i)));
+        return a;
+    }
+
+    static JsonNode ToJsonObject(TsObject obj)
+    {
+        var o = new JsonObject();
+        foreach (var kv in obj.Fields) if (kv.Value is not TsFunctionValue) o[kv.Key] = ToJson(kv.Value);
+        return o;
+    }
+
+    // Integers cross as Int32 (fits) else Int64; fractions as Float64.
+    public static TsValue FromJson(JsonElement e)
+    {
+        switch (e.ValueKind)
+        {
+            case JsonValueKind.Object:
+                var o = new TsObject("Object");
+                foreach (var p in e.EnumerateObject()) o.SetField(p.Name, FromJson(p.Value));
+                return TsValue.FromObject(o);
+            case JsonValueKind.Array:
+                var a = new TsArray();
+                foreach (var x in e.EnumerateArray()) a.Add(FromJson(x));
+                return new TsArrayValue(a);
+            case JsonValueKind.String: return TsValue.FromString(e.GetString()!);
+            case JsonValueKind.True: return TsValue.FromBool(true);
+            case JsonValueKind.False: return TsValue.FromBool(false);
+            case JsonValueKind.Number:
+                if (e.TryGetInt32(out var i32)) return TsValue.FromInt32(i32);
+                if (e.TryGetInt64(out var i64)) return TsValue.FromInt64(i64);
+                return TsValue.FromFloat64(e.GetDouble());
+            default: return TsValue.Null;
+        }
+    }
+
+    static TsValue InputOrNull(Func<TsValue> convert)
+    {
+        try { return convert(); }
+        catch (Exception ex) when (ex is JsonException or FormatException or DecoderFallbackException or CryptographicException or ArgumentException) { return TsValue.Null; }
+    }
+
+    static byte[] DecodeBase64(string s)
+    {
+        s = s.Replace('-', '+').Replace('_', '/');
+        s = s.PadRight(s.Length + (4 - s.Length % 4) % 4, '=');
+        return Convert.FromBase64String(s);
+    }
+
+    string FixturePath(string rel)
+    {
+        if (rel.Length == 0 || rel.Contains("..") || Path.IsPathRooted(rel) || rel.Contains(':') || rel.Contains('\\'))
+            throw new ArgumentException("bad fixture path");
+        var full = Path.GetFullPath(Path.Combine(_fixtureDir, rel));
+        if (!full.StartsWith(Path.GetFullPath(_fixtureDir), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("bad fixture path");
+        return full;
+    }
+
+    SortedDictionary<string, string> Collection(string name)
+    {
+        if (!_db.TryGetValue(name, out var c)) _db[name] = c = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        return c;
+    }
+
+    public void Register(TypeSharpRuntimeBuilder b)
+    {
+        b.RegisterHostFunction("be", "beReq", _ =>
+        {
+            var o = new TsObject("Object");
+            o.SetField("method", TsValue.FromString(_method));
+            o.SetField("host", TsValue.FromString(_host));
+            o.SetField("path", TsValue.FromString(_path));
+            o.SetField("query", TsValue.FromString(_query));
+            o.SetField("headers", ArrayOfStrings(_headers));
+            o.SetField("session", TsValue.FromString("session-1"));
+            o.SetField("clientIp", TsValue.FromString("127.0.0.1"));
+            o.SetField("pid", TsValue.FromInt32(4242));
+            o.SetField("tls", TsValue.FromBool(true));
+            return TsValue.FromObject(o);
+        });
+        b.RegisterHostFunction("be", "beReqBody", _ => TsValue.FromUint8Array(_body));
+        b.RegisterHostFunction("be", "beReqText", _ => TsValue.FromString(Encoding.UTF8.GetString(_body)));
+        b.RegisterHostFunction("be", "beRespond", a =>
+        {
+            _decision = "respond";
+            _status = (int)Num(a[0]);
+            _respHeaders = PairsFrom(a[1]);
+            _respBody = a.Length > 2 && a[2] is TsUint8ArrayValue bytes ? bytes.Value : null;
+            return TsValue.Void;
+        });
+        b.RegisterHostFunction("be", "beFallthrough", _ => { _decision = "fallthrough"; return TsValue.Void; });
+
+        // Invalid input data gives null like the server host (it returns, nothing is recorded); a wrong argument type throws.
+        b.RegisterHostFunction("be", "beJsonParse", a => InputOrNull(() => FromJson(JsonDocument.Parse(Str(a, 0)).RootElement.Clone())));
+        b.RegisterHostFunction("be", "beUtf8Encode", a => TsValue.FromUint8Array(Encoding.UTF8.GetBytes(Str(a, 0))));
+        b.RegisterHostFunction("be", "beUtf8Decode", a => InputOrNull(() => TsValue.FromString(new UTF8Encoding(false, true).GetString(Bytes(a, 0)))));
+        b.RegisterHostFunction("be", "beBase64Encode", a =>
+        {
+            var s = Convert.ToBase64String(Bytes(a, 0));
+            if (a.Length > 1 && a[1] is TsBoolValue { Value: true }) s = s.TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            return TsValue.FromString(s);
+        });
+        b.RegisterHostFunction("be", "beBase64Decode", a => InputOrNull(() => TsValue.FromUint8Array(DecodeBase64(Str(a, 0)))));
+        b.RegisterHostFunction("be", "beHexEncode", a => TsValue.FromString(Convert.ToHexString(Bytes(a, 0)).ToLowerInvariant()));
+        b.RegisterHostFunction("be", "beHexDecode", a => InputOrNull(() => TsValue.FromUint8Array(Convert.FromHexString(Str(a, 0)))));
+
+        b.RegisterHostFunction("be", "beSha256", a => TsValue.FromUint8Array(SHA256.HashData(Bytes(a, 0))));
+        b.RegisterHostFunction("be", "beHmacSha256", a => TsValue.FromUint8Array(HMACSHA256.HashData(Bytes(a, 0), Bytes(a, 1))));
+        b.RegisterHostFunction("be", "beRandomBytes", a =>
+        {
+            var n = (int)Num(a[0]);
+            if (n < 0 || n > 4096) throw new ArgumentException("count out of range");
+            return TsValue.FromUint8Array(RandomNumberGenerator.GetBytes(n));
+        });
+        b.RegisterHostFunction("be", "beRsaEncrypt", a =>
+        {
+            var pem = Str(a, 0);
+            var data = Bytes(a, 1);
+            var padding = Str(a, 2) switch
+            {
+                "pkcs1" => RSAEncryptionPadding.Pkcs1,
+                "oaep" => RSAEncryptionPadding.OaepSHA1,
+                _ => throw new InvalidOperationException("padding must be pkcs1 or oaep")
+            };
+            return InputOrNull(() =>
+            {
+                using var rsa = RSA.Create();
+                rsa.ImportFromPem(pem);
+                return TsValue.FromUint8Array(rsa.Encrypt(data, padding));
+            });
+        });
+
+        b.RegisterHostFunction("be", "beDbGet", a =>
+            Collection(Str(a, 0)).TryGetValue(Str(a, 1), out var json) ? FromJson(JsonDocument.Parse(json).RootElement.Clone()) : TsValue.Null);
+        b.RegisterHostFunction("be", "beDbPut", a =>
+        {
+            var json = ToJson(a[2])?.ToJsonString() ?? "null";
+            if (Encoding.UTF8.GetByteCount(json) > 4 * 1024 * 1024) throw new ArgumentException("document too large");
+            Collection(Str(a, 0))[Str(a, 1)] = json;
+            return TsValue.Void;
+        });
+        b.RegisterHostFunction("be", "beDbDelete", a => TsValue.FromBool(Collection(Str(a, 0)).Remove(Str(a, 1))));
+        b.RegisterHostFunction("be", "beDbList", a =>
+        {
+            var prefix = a.Length > 1 && a[1] is TsStringValue ps ? ps.Value : "";
+            var limit = a.Length > 2 ? (int)Num(a[2]) : 100;
+            var rows = new TsArray();
+            foreach (var kv in Collection(Str(a, 0)))
+            {
+                if (rows.Count >= limit) break;
+                if (!kv.Key.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                var row = new TsObject("Object");
+                row.SetField("id", TsValue.FromString(kv.Key));
+                row.SetField("value", FromJson(JsonDocument.Parse(kv.Value).RootElement.Clone()));
+                rows.Add(TsValue.FromObject(row));
+            }
+            return new TsArrayValue(rows);
+        });
+
+        b.RegisterHostFunction("be", "beFixtureExists", a => TsValue.FromBool(File.Exists(FixturePath(Str(a, 0)))));
+        b.RegisterHostFunction("be", "beFixtureBytes", a => TsValue.FromUint8Array(File.ReadAllBytes(FixturePath(Str(a, 0)))));
+        b.RegisterHostFunction("be", "beLog", a => { _logs.Add(Str(a, 0) + ": " + Str(a, 1)); return TsValue.Void; });
+
+        // Harness-only controls.
+        b.RegisterHostFunction("be", "beTestSetRequest", a =>
+        {
+            _method = Str(a, 0); _host = Str(a, 1); _path = Str(a, 2); _query = Str(a, 3);
+            _headers = PairsFrom(a[4]);
+            _body = a.Length > 5 && a[5] is TsUint8ArrayValue body ? body.Value : Array.Empty<byte>();
+            _decision = "none"; _status = 0; _respHeaders = new(); _respBody = null;
+            return TsValue.Void;
+        });
+        b.RegisterHostFunction("be", "beTestDecision", _ =>
+        {
+            var o = new TsObject("Object");
+            o.SetField("kind", TsValue.FromString(_decision));
+            o.SetField("status", TsValue.FromInt32(_status));
+            o.SetField("headers", ArrayOfStrings(_respHeaders));
+            o.SetField("body", _respBody == null ? TsValue.Null : TsValue.FromUint8Array(_respBody));
+            return TsValue.FromObject(o);
+        });
+        b.RegisterHostFunction("be", "beTestLogs", _ =>
+        {
+            var arr = new TsArray();
+            foreach (var l in _logs) arr.Add(TsValue.FromString(l));
+            return new TsArrayValue(arr);
+        });
+        b.RegisterHostFunction("be", "beTestRsaKeyPair", _ =>
+        {
+            using var rsa = RSA.Create(1024);
+            var o = new TsObject("Object");
+            o.SetField("publicPem", TsValue.FromString(rsa.ExportSubjectPublicKeyInfoPem()));
+            o.SetField("privatePem", TsValue.FromString(rsa.ExportPkcs8PrivateKeyPem()));
+            return TsValue.FromObject(o);
+        });
+        b.RegisterHostFunction("be", "beTestRsaDecrypt", a =>
+        {
+            using var rsa = RSA.Create();
+            rsa.ImportFromPem(Str(a, 0));
+            var padding = Str(a, 2) == "oaep" ? RSAEncryptionPadding.OaepSHA1 : RSAEncryptionPadding.Pkcs1;
+            return TsValue.FromUint8Array(rsa.Decrypt(Bytes(a, 1), padding));
+        });
+        b.RegisterHostFunction("be", "beTestThrow", _ => throw new InvalidOperationException("host failure"));
+    }
+}
