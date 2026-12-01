@@ -24,6 +24,8 @@ public sealed class BackendRouter : IBackendRouter
 
     public bool Claims(string host) => _catalog.FindByHost(host) != null;
 
+    public string? ModuleOf(string host) => _catalog.FindByHost(host)?.Id;
+
     public async Task<BackendDecision> HandleAsync(BackendRequest request, CancellationToken ct)
     {
         var definition = _catalog.FindByHost(request.Host);
@@ -37,7 +39,7 @@ public sealed class BackendRouter : IBackendRouter
         {
             var response = await Task.Run(() => _runtimes.Invoke(definition, request), ct);
             var decision = new BackendDecision(response == null ? BackendAction.Forward : BackendAction.Respond, definition.Id, response, null, clock.ElapsedMilliseconds);
-            _trace.Record(definition.Id, response == null ? "forward" : "respond", request.Method, request.Host, request.Path, response?.Status ?? 0, decision.Ms, string.Empty);
+            _trace.Record(definition.Id, response == null ? "forward" : "respond", request.Method, request.Host, request.Path, response?.Status ?? 0, decision.Ms, string.Empty, request.Session);
             _trace.Count(definition.Id, response == null ? "forward" : "emulated");
             return decision;
         }
@@ -45,7 +47,7 @@ public sealed class BackendRouter : IBackendRouter
         {
             var error = ex.Message;
             _logger.LogError(ex, "Backend module {Module} failed on {Method} {Path}", definition.Id, request.Method, request.Path);
-            _trace.Record(definition.Id, "error", request.Method, request.Host, request.Path, 500, clock.ElapsedMilliseconds, ex.ToString());
+            _trace.Record(definition.Id, "error", request.Method, request.Host, request.Path, 500, clock.ElapsedMilliseconds, ex.ToString(), request.Session);
             _trace.Count(definition.Id, "error");
             var body = Encoding.UTF8.GetBytes("{\"error\":\"backend module error\",\"module\":\"" + definition.Id + "\"}");
             var response = new BackendResponse(500, [["Content-Type", "application/json; charset=utf-8"]], body);

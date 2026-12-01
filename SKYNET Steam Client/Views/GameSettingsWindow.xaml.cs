@@ -81,7 +81,7 @@ public partial class GameSettingsWindow : Window
         try { user = (await App.Server.ResolveSessionAsync(App.Store.Config, presence: false)).User; }
         catch { }
 
-        var result = PlayFlow.Play(this, _game, user);
+        var result = await PlayFlow.PlayAsync(this, _game, user);
         if (result == null) return;
         if (!result.Success)
         {

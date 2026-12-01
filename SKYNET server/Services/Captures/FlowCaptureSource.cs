@@ -39,6 +39,42 @@ public sealed class FlowCaptureSource : ICaptureSource
         return calls;
     }
 
+    /// <summary>
+    /// The exchange of a session that a backend module handled: same module, method, host and path, closest in time to <paramref name="whenUtc"/>
+    /// (within a minute). Returns the call id used by the capture view, or null.
+    /// </summary>
+    public int? FindBackendCall(string session, string module, string method, string host, string path, DateTime whenUtc)
+    {
+        var index = Calls(session);
+        lock (index.Gate)
+        {
+            FlowCall? best = null;
+            var bestGap = TimeSpan.FromMinutes(1);
+            foreach (var call in index.Calls)
+            {
+                if (!call.Http || !call.Backend.StartsWith(module + ":", StringComparison.Ordinal) || call.Method != method
+                    || !string.Equals(call.Host, host, StringComparison.OrdinalIgnoreCase) || !call.Url.StartsWith(path, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (!DateTime.TryParse(call.Time, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var at))
+                {
+                    continue;
+                }
+
+                var gap = (at - whenUtc).Duration();
+                if (gap <= bestGap)
+                {
+                    best = call;
+                    bestGap = gap;
+                }
+            }
+
+            return best?.Id;
+        }
+    }
+
     public CapturePage GetPage(string session, CaptureFilter filter, int skip, int take, CaptureViewOptions view)
     {
         var index = Calls(session);

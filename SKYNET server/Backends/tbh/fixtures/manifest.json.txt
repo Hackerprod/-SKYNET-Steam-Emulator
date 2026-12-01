@@ -1,0 +1,16 @@
+{
+  "version": 14,
+  "generatedAt": "2026-10-27T04:15:51Z",
+  "files": {
+    "config": {
+      "path": "files/41b6b471047b/config.json",
+      "hash": "sha256:41b6b471047bd4f13a349fb42c4ca42e4264b02b43aad8cdb528dbe05763a028",
+      "size": 412
+    },
+    "banners": {
+      "path": "files/ce57c56e34e7/banners.json",
+      "hash": "sha256:ce57c56e34e740c8b0790a1e018231249a874ee24e5d6dae14db70d74716b8dd",
+      "size": 8664
+    }
+  }
+}

@@ -14,13 +14,17 @@ public static class PlayFlow
     /// <summary>
     /// The emulated launch result, or null when no emulated process was started: the real-Steam launch was requested, or it was refused or cancelled (the user was told).
     /// </summary>
-    public static LaunchResult? Play(Window owner, GameEntry game, WebUser? user)
+    public static async Task<LaunchResult?> PlayAsync(Window owner, GameEntry game, WebUser? user)
     {
         var cfg = App.Store.Config;
         if (user?.IsAdmin != true || cfg.Emulation)
         {
-            AskRelayCertificate(owner, game, cfg);
-            return App.Launcher.Launch(game, cfg, user);
+            // One query per launch, off the UI thread; the certificate question and the launch both use its answer.
+            var appId = GameLauncher.ResolveAppId(game);
+            var url = IniWriter.ResolveServerUrl(game.Ini, cfg);
+            var relay = appId == 0 ? new GameLauncher.BackendRelayAnswer(null) : await GameLauncher.QueryBackendRelayAsync(url, appId);
+            await AskRelayCertificateAsync(owner, url, relay.Info, cfg);
+            return App.Launcher.Launch(game, cfg, user, backendRelay: relay);
         }
 
         if (!cfg.GcCapture && !cfg.NetworkCapture)
@@ -49,13 +53,9 @@ public static class PlayFlow
     /// When the server answers online services of this game through its relay and the relay certificate is not trusted by this Windows user, asks once whether to install it. Whatever the
     /// answer (or a failure) the game is launched afterwards through the relay: clients that validate through the Windows store are covered by the hook alone. Never asks without a module for the game.
     /// </summary>
-    private static void AskRelayCertificate(Window owner, GameEntry game, AppConfig cfg)
+    private static async Task AskRelayCertificateAsync(Window owner, string url, NetRelayInfo? info, AppConfig cfg)
     {
         if (cfg.RelayCertificateAsked) return;
-        var appId = GameLauncher.ResolveAppId(game);
-        if (appId == 0) return;
-        var url = IniWriter.ResolveServerUrl(game.Ini, cfg);
-        var info = GameLauncher.QueryBackendRelay(url, appId);
         if (info == null || info.CaThumbprint.Length == 0 || NetRelayCa.IsInstalled(info.CaThumbprint)) return;
 
         cfg.RelayCertificateAsked = true;
@@ -66,7 +66,7 @@ public static class PlayFlow
         if (!Dialog.Confirm(owner, "Relay certificate", message, "INSTALL", cancelIsDefault: true)) return;
 
         string? problem = null;
-        var der = Task.Run(() => App.Server.GetNetRelayCaAsync(url)).GetAwaiter().GetResult();
+        var der = await App.Server.GetNetRelayCaAsync(url);
         if (der == null) problem = "The relay certificate could not be downloaded from the server.";
         else if (!string.Equals(NetRelayCa.Thumbprint(der), info.CaThumbprint, StringComparison.OrdinalIgnoreCase)) problem = "The relay certificate does not match the thumbprint the server reports; it was not installed.";
         else

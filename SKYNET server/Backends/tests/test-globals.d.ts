@@ -10,7 +10,7 @@ declare global {
     ): void;
     function beTestDecision(): { kind: string; status: number; headers: string[][]; body: Uint8Array | null };
     function beTestLogs(): string[];
-    function beTestRsaKeyPair(): { publicPem: string; privatePem: string };
+    function beTestRsaKeyPair(bits?: number): { publicPem: string; privatePem: string };
     function beTestRsaDecrypt(privatePem: string, data: Uint8Array, padding: string): Uint8Array;
 }
 

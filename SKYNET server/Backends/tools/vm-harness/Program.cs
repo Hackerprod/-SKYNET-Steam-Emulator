@@ -73,11 +73,15 @@ static class Runner
         foreach (var suite in suites)
         {
             var name = Path.GetFileName(suite);
-            var host = new FakeHost(Path.Combine(suite, "fixtures"));
+            // A suite may test a module: suite.json {"module": "<id>"} adds that module's sources and uses its fixtures.
+            var config = Path.Combine(suite, "suite.json");
+            var moduleId = File.Exists(config) ? JsonDocument.Parse(File.ReadAllText(config)).RootElement.GetProperty("module").GetString() : null;
+            var host = new FakeHost(moduleId == null ? Path.Combine(suite, "fixtures") : Path.Combine(root, moduleId, "fixtures"));
+            var extraDirs = moduleId == null ? new[] { Path.Combine(suitesRoot, "lib") } : new[] { Path.Combine(suitesRoot, "lib"), Path.Combine(root, moduleId) };
             string report;
             try
             {
-                var rt = await Build(host, Sources(root, suite, Path.Combine(suitesRoot, "lib")));
+                var rt = await Build(host, Sources(root, suite, extraDirs));
                 report = await rt.InvokeAsync<string>("tests/vm/" + name, "run");
                 await rt.DisposeAsync();
             }
@@ -382,9 +386,9 @@ sealed class FakeHost
             foreach (var l in _logs) arr.Add(TsValue.FromString(l));
             return new TsArrayValue(arr);
         });
-        b.RegisterHostFunction("be", "beTestRsaKeyPair", _ =>
+        b.RegisterHostFunction("be", "beTestRsaKeyPair", a =>
         {
-            using var rsa = RSA.Create(1024);
+            using var rsa = RSA.Create(a.Length > 0 ? (int)Num(a[0]) : 1024);
             var o = new TsObject("Object");
             o.SetField("publicPem", TsValue.FromString(rsa.ExportSubjectPublicKeyInfoPem()));
             o.SetField("privatePem", TsValue.FromString(rsa.ExportPkcs8PrivateKeyPem()));

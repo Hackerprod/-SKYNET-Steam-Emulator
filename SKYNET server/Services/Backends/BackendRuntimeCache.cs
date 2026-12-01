@@ -11,8 +11,10 @@ public sealed record BackendRuntimeState(bool Loaded, DateTime? LoadedUtc, strin
 /// One TypeScript runtime per module. A single lock per module covers the source check, a rebuild after an edit (the old runtime is disposed first)
 /// and the invocation, so a request never runs in a runtime that another request is replacing. Module-level script state is lost on a rebuild.
 /// </summary>
-public sealed class BackendRuntimeCache
+public sealed class BackendRuntimeCache : IDisposable
 {
+    private static readonly TimeSpan SweepInterval = TimeSpan.FromSeconds(10);
+
     private const long MemoryLimitBytes = 256L * 1024 * 1024;
     private const long MaximumInstructions = 100_000_000;
     private static readonly TimeSpan ExecutionTimeout = TimeSpan.FromSeconds(10);
@@ -28,16 +30,70 @@ public sealed class BackendRuntimeCache
     }
 
     private readonly ConcurrentDictionary<string, Slot> _slots = new(StringComparer.Ordinal);
+    private readonly BackendCatalog _catalog;
     private readonly BackendDocumentStore _store;
     private readonly BackendTraceService _trace;
     private readonly ILogger _logger;
+    private readonly Timer _sweeper;
 
-    public BackendRuntimeCache(BackendDocumentStore store, BackendTraceService trace, ILogger<BackendRuntimeCache> logger)
+    public BackendRuntimeCache(BackendCatalog catalog, BackendDocumentStore store, BackendTraceService trace, ILogger<BackendRuntimeCache> logger)
     {
+        _catalog = catalog;
         _store = store;
         _trace = trace;
         _logger = logger;
+        _sweeper = new Timer(_ => Sweep(), null, SweepInterval, SweepInterval);
     }
+
+    public void Dispose()
+    {
+        _sweeper.Dispose();
+    }
+
+    /// <summary>
+    /// Disposes the runtime of every module that no longer claims hosts (folder deleted, disabled, manifest invalid); the next request after it is claimed again builds a fresh one.
+    /// A module with a request in flight is left for the next sweep, so a request never loses its runtime.
+    /// </summary>
+    public void Sweep()
+    {
+        try
+        {
+            var claiming = _catalog.List().Where(d => d.Claims).Select(d => d.Id).ToHashSet(StringComparer.Ordinal);
+            foreach (var (id, slot) in _slots)
+            {
+                if (claiming.Contains(id) || !Monitor.TryEnter(slot.Sync))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    if (slot.Runtime != null)
+                    {
+                        slot.Runtime.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                        _trace.Note(id, "reload", "unloaded: module no longer claims hosts");
+                        _logger.LogInformation("Backend module {Module} unloaded", id);
+                    }
+
+                    slot.Runtime = null;
+                    slot.Key = null;
+                    slot.Error = null;
+                    slot.LoadedUtc = null;
+                }
+                finally
+                {
+                    Monitor.Exit(slot.Sync);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Backend runtime sweep failed");
+        }
+    }
+
+    /// <summary>True when the module currently holds a runtime (false once it was disposed).</summary>
+    public bool Holds(string id) => _slots.TryGetValue(id, out var slot) && slot.Runtime != null;
 
     /// <summary>Brings the module's runtime up to date with its sources and reports the result; a build error is reported, not thrown.</summary>
     public BackendRuntimeState Ensure(BackendDefinition definition)

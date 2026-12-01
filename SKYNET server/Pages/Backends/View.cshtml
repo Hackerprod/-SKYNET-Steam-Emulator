@@ -1,0 +1,274 @@
+@page "/backends/{id}"
+@model SKYNET_server.Pages.Backends.ViewModel
+@{
+    ViewData["Title"] = Model.ModuleName;
+}
+
+<link rel="stylesheet" href="~/css/backends.css" asp-append-version="true" />
+
+<div class="space-y-6">
+    <header class="bk-head">
+        <div class="bk-head-main">
+            <a asp-page="/Backends/Index" class="bk-back" title="Backends"><i class="fas fa-arrow-left text-sm"></i></a>
+            <div>
+                <h1 class="bk-h1">@Model.ModuleName</h1>
+                <p class="text-[10px] text-skynet-muted uppercase tracking-widest mt-1">@Model.ModuleId</p>
+            </div>
+        </div>
+        <button type="button" id="bkReset" class="bk-danger" title="Delete every stored document of this module"><i class="fas fa-trash"></i>Reset data</button>
+    </header>
+
+    <div id="bkError" class="bk-alert" style="display:none"></div>
+    <div class="bk-card"><div class="bk-body" id="bkSummary"></div></div>
+
+    <div class="bk-bar">
+        <input type="text" id="fText" class="bk-input bk-grow" placeholder="Filter method, host, path or error..." autocomplete="off" />
+        <select id="fMode" class="bk-input skynet-select">
+            <option value="">All modes</option>
+            <option value="emulated">Emulated</option>
+            <option value="forward">Forwarded</option>
+            <option value="error">Error</option>
+        </select>
+        <select id="fStatus" class="bk-input skynet-select">
+            <option value="">All statuses</option>
+            <option value="2xx">2xx</option>
+            <option value="3xx">3xx</option>
+            <option value="4xx">4xx</option>
+            <option value="5xx">5xx</option>
+        </select>
+        <button type="button" id="bkPause" class="bk-btn"><i class="fas fa-pause"></i><span>Pause</span></button>
+        <button type="button" id="bkClear" class="bk-btn"><i class="fas fa-eraser"></i>Clear view</button>
+        <span class="bk-count" id="bkCount">0 requests</span>
+    </div>
+
+    <div class="bk-panel">
+        <div class="bk-panel-head"><i class="fas fa-right-left"></i><span class="grow">Requests, newest first</span><span class="bk-note" id="bkLive">live</span></div>
+        <div class="bk-line bk-colhead bk-dim" id="bkColHead">
+            <div class="bk-cell">Time</div><div class="bk-cell">Method</div><div class="bk-cell">Host and path</div><div class="bk-cell">Mode</div><div class="bk-cell bk-right">Status</div><div class="bk-cell bk-right">Duration</div><div></div>
+        </div>
+        <div class="bk-scroll" id="bkRows"></div>
+    </div>
+
+    <div class="bk-panel">
+        <div class="bk-panel-head"><i class="fas fa-terminal"></i><span class="grow">Module console and errors</span><span class="bk-note" id="bkLogCount">0 lines</span></div>
+        <div class="bk-scroll short" id="bkLogs"></div>
+    </div>
+</div>
+
+<script src="~/js/BackendsCommon.js" asp-append-version="true"></script>
+<script>
+    (function () {
+        var ID = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ModuleId));
+        var NAME = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ModuleName));
+        var BASE = '/api/backends/' + encodeURIComponent(ID);
+        var MAX_ROWS = 500;
+        var $ = function (id) { return document.getElementById(id); };
+        var st = { seq: 0, logSeq: 0, paused: false, rows: 0, logs: 0, gen: 0, busy: false };
+
+        function showError(msg) {
+            var box = $('bkError');
+            box.textContent = msg || '';
+            box.style.display = msg ? 'block' : 'none';
+        }
+
+        function renderSummary(m) {
+            var box = $('bkSummary');
+            box.textContent = '';
+            var top = Bk.el('div', 'bk-top');
+            top.appendChild(Bk.stateChips(m));
+            if (m.appIds.length) top.appendChild(Bk.chip('app ' + m.appIds.join(', '), 'blue'));
+            box.appendChild(top);
+            box.appendChild(Bk.hostChips(m));
+            if (m.error) box.appendChild(Bk.el('div', 'bk-alert', 'Last build error: ' + m.error));
+            box.appendChild(Bk.stats(m));
+        }
+
+        function pollSummary() {
+            Bk.api(BASE).then(function (m) { showError(''); renderSummary(m); }).catch(function (e) { showError(e.message); });
+        }
+
+        function filterQuery(since) {
+            var q = new URLSearchParams();
+            q.set('since', since);
+            q.set('take', st.seq === 0 ? 200 : 100);
+            if ($('fText').value.trim()) q.set('text', $('fText').value.trim());
+            if ($('fMode').value) q.set('mode', $('fMode').value);
+            if ($('fStatus').value) q.set('status', $('fStatus').value);
+            return q.toString();
+        }
+
+        function firstLine(text) {
+            var i = text.indexOf('\n');
+            return (i < 0 ? text : text.slice(0, i)).trim();
+        }
+
+        function openCapture(row, button) {
+            button.disabled = true;
+            Bk.api(BASE + '/flow?seq=' + row.seq).then(function (r) {
+                location.href = '/captures/' + encodeURIComponent(r.session) + '?source=flows&call=' + r.call;
+            }).catch(function () {
+                button.disabled = false;
+                showToast('No matching row in the capture of this session (it may have been deleted or not recorded).', 'warning');
+            });
+        }
+
+        function requestRow(r, fresh) {
+            var tone = r.mode === 'emulated' ? 'emu' : r.mode === 'error' ? 'err' : 'fwd';
+            var root = Bk.el('div', 'bk-row ' + tone + (fresh ? ' fresh' : ''));
+            var line = Bk.el('div', 'bk-line');
+            line.appendChild(Bk.el('div', 'bk-cell bk-mono bk-dim', Bk.clock(r.t)));
+            line.appendChild(Bk.el('div', 'bk-cell bk-mono', r.method));
+            var path = Bk.el('div', 'bk-cell bk-mono c-path', r.host + r.path);
+            path.title = r.host + r.path;
+            line.appendChild(path);
+            var mode = Bk.el('div', 'bk-cell c-mode');
+            mode.appendChild(Bk.chip(r.mode, r.mode === 'emulated' ? 'purple' : r.mode === 'error' ? 'red' : 'blue'));
+            line.appendChild(mode);
+            line.appendChild(Bk.el('div', 'bk-cell bk-mono bk-right c-status', r.status ? String(r.status) : '-'));
+            line.appendChild(Bk.el('div', 'bk-cell bk-mono bk-dim bk-right c-ms', r.ms + ' ms'));
+            var act = Bk.el('div', 'c-act');
+            if (r.session) {
+                var go = Bk.el('button', 'bk-icon-btn');
+                go.type = 'button';
+                go.title = 'Open this exchange in Captures';
+                go.appendChild(Bk.el('i', 'fas fa-arrow-up-right-from-square'));
+                go.onclick = function (e) { e.stopPropagation(); openCapture(r, go); };
+                act.appendChild(go);
+            }
+            line.appendChild(act);
+            root.appendChild(line);
+
+            if (r.error) root.appendChild(Bk.el('div', 'bk-errline', firstLine(r.error)));
+
+            var open = Bk.el('div', 'bk-open');
+            var actions = Bk.el('div', 'bk-open-actions');
+            var copyUrl = Bk.el('button', 'bk-btn');
+            copyUrl.type = 'button';
+            copyUrl.appendChild(Bk.el('i', 'fas fa-copy'));
+            copyUrl.appendChild(document.createTextNode('Copy URL'));
+            copyUrl.onclick = function () { Bk.copy('https://' + r.host + r.path); };
+            actions.appendChild(copyUrl);
+            if (r.error) {
+                var copyErr = Bk.el('button', 'bk-btn');
+                copyErr.type = 'button';
+                copyErr.appendChild(Bk.el('i', 'fas fa-copy'));
+                copyErr.appendChild(document.createTextNode('Copy error'));
+                copyErr.onclick = function () { Bk.copy(r.error); };
+                actions.appendChild(copyErr);
+            }
+            open.appendChild(actions);
+            var info = r.method + ' ' + r.host + r.path + '\n' + r.mode + (r.status ? ' / status ' + r.status : '') + ' / ' + r.ms + ' ms' + (r.session ? ' / session ' + r.session : '');
+            open.appendChild(Bk.el('pre', 'bk-pre', info + (r.error ? '\n\n' + r.error : '')));
+            root.appendChild(open);
+            line.onclick = function () { root.classList.toggle('expanded'); };
+            return root;
+        }
+
+        function emptyNote(text) {
+            var e = Bk.el('div', 'bk-empty');
+            e.appendChild(Bk.el('p', 'bk-note', text));
+            return e;
+        }
+
+        function updateCounts() {
+            $('bkCount').textContent = st.rows.toLocaleString() + (st.rows === 1 ? ' request' : ' requests');
+            $('bkLogCount').textContent = st.logs + (st.logs === 1 ? ' line' : ' lines');
+        }
+
+        function pollRequests() {
+            var gen = st.gen;
+            var box = $('bkRows');
+            return Bk.api(BASE + '/trace?' + filterQuery(st.seq)).then(function (page) {
+                if (gen !== st.gen) return;
+                var first = st.seq === 0;
+                st.seq = page.latest;
+                if (first) box.textContent = '';
+                if (!page.rows.length) {
+                    if (first) box.appendChild(emptyNote('No matching requests yet'));
+                    return;
+                }
+                if (first || st.rows === 0) box.textContent = '';
+                var anchor = box.firstChild;
+                page.rows.forEach(function (r) { box.insertBefore(requestRow(r, !first), anchor); });
+                st.rows += page.rows.length;
+                while (box.children.length > MAX_ROWS) { box.removeChild(box.lastChild); st.rows--; }
+                updateCounts();
+            });
+        }
+
+        function logRow(l) {
+            var kind = l.kind.indexOf('log:') === 0 ? l.kind.slice(4) : l.kind;
+            var row = Bk.el('div', 'bk-log ' + (kind === 'error' ? 'error' : kind === 'warn' ? 'warn' : ''));
+            row.appendChild(Bk.el('div', 'bk-dim', Bk.clock(l.t)));
+            row.appendChild(Bk.el('div', 'kind ' + (kind === 'error' ? '' : 'bk-dim'), kind));
+            row.appendChild(Bk.el('div', 'msg', l.message));
+            return row;
+        }
+
+        function pollLogs() {
+            var box = $('bkLogs');
+            return Bk.api(BASE + '/logs?since=' + st.logSeq + '&take=100').then(function (page) {
+                var first = st.logSeq === 0;
+                st.logSeq = page.latest;
+                if (first) box.textContent = '';
+                if (!page.rows.length) {
+                    if (first) box.appendChild(emptyNote('The module has not logged anything yet'));
+                    return;
+                }
+                if (st.logs === 0) box.textContent = '';
+                var anchor = box.firstChild;
+                page.rows.forEach(function (l) { box.insertBefore(logRow(l), anchor); });
+                st.logs += page.rows.length;
+                while (box.children.length > MAX_ROWS) { box.removeChild(box.lastChild); st.logs--; }
+                updateCounts();
+            });
+        }
+
+        function resetRequests() {
+            st.gen++;
+            st.seq = 0;
+            st.rows = 0;
+            $('bkRows').textContent = '';
+            updateCounts();
+            tick();
+        }
+
+        function tick() {
+            if (st.paused || st.busy) return;
+            st.busy = true;
+            Promise.all([pollRequests(), pollLogs()]).then(function () { showError(''); }).catch(function (e) { showError(e.message); }).then(function () { st.busy = false; });
+        }
+
+        var typing = null;
+        $('fText').addEventListener('input', function () { clearTimeout(typing); typing = setTimeout(resetRequests, 250); });
+        $('fMode').addEventListener('change', resetRequests);
+        $('fStatus').addEventListener('change', resetRequests);
+        $('bkClear').addEventListener('click', function () {
+            st.rows = 0;
+            $('bkRows').textContent = '';
+            $('bkRows').appendChild(emptyNote('View cleared, new requests appear here'));
+            updateCounts();
+        });
+        $('bkPause').addEventListener('click', function () {
+            st.paused = !st.paused;
+            this.classList.toggle('on', st.paused);
+            this.querySelector('span').textContent = st.paused ? 'Resume' : 'Pause';
+            this.querySelector('i').className = 'fas ' + (st.paused ? 'fa-play' : 'fa-pause');
+            $('bkLive').textContent = st.paused ? 'paused' : 'live';
+            if (!st.paused) tick();
+        });
+        $('bkReset').addEventListener('click', function () {
+            showConfirm('Reset data', 'Delete every stored document of ' + NAME + '? The module starts again from an empty state and this cannot be undone.', 'Reset data', 'bg-red-500 text-white hover:bg-red-600', function () {
+                Bk.api(BASE + '/data', { method: 'DELETE' }).then(function (r) {
+                    showToast(r.deleted + (r.deleted === 1 ? ' document' : ' documents') + ' deleted.', 'success');
+                    pollSummary();
+                }).catch(function (e) { showToast(e.message, 'error'); });
+            });
+        });
+
+        pollSummary();
+        tick();
+        setInterval(pollSummary, 2000);
+        setInterval(tick, 2000);
+    })();
+</script>

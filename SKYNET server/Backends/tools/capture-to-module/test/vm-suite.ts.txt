@@ -1,0 +1,23 @@
+// VM suite of the capture-to-module tests: loads the generated module (module.ts is a copy of its main.ts) and checks
+// that every recorded request is answered with the recorded status, content type and body bytes.
+import { crypto, enc, fixtures } from "../../../framework/backend";
+import { check, eq, headerOf, must, summarize } from "../lib/check";
+import { handle } from "./module";
+
+export async function run(): Promise<string> {
+    const cases = fixtures.json("expect.json");
+    check("expectations present", cases.length > 0);
+    for (const c of cases) {
+        beTestSetRequest(c.method, c.host, c.path, c.query, [], must(enc.fromBase64(c.bodyB64)));
+        await handle();
+        const d = beTestDecision();
+        eq(`${c.name} decision`, d.kind, c.kind);
+        if (c.kind === "respond") {
+            eq(`${c.name} status`, d.status, c.status);
+            eq(`${c.name} body length`, d.body == null ? 0 : d.body.length, c.bodyLen);
+            eq(`${c.name} body sha256`, d.body == null ? "" : enc.hex(crypto.sha256(d.body)), c.bodySha256);
+            eq(`${c.name} content-type`, headerOf(d, "content-type"), c.contentType);
+        }
+    }
+    return summarize();
+}

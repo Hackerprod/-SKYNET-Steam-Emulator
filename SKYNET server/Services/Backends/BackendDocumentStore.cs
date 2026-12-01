@@ -61,6 +61,14 @@ public sealed class BackendDocumentStore
         return db.Documents.Count(d => d.Module == module);
     }
 
+    /// <summary>Number of documents and the total size of their JSON text in characters.</summary>
+    public (int Documents, long Chars) Usage(string module)
+    {
+        using var db = _factory.CreateDbContext();
+        var rows = db.Documents.AsNoTracking().Where(d => d.Module == module);
+        return (rows.Count(), rows.Sum(d => (long?)d.Json.Length) ?? 0);
+    }
+
     /// <summary>Removes every document of a module; returns how many were deleted.</summary>
     public int DeleteModule(string module)
     {

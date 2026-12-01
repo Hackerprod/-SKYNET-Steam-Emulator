@@ -674,7 +674,7 @@ public partial class MainWindow : Window
         }
 
         await RefreshSessionAsync();
-        var result = Views.PlayFlow.Play(this, vm.Game, _session?.User);
+        var result = await Views.PlayFlow.PlayAsync(this, vm.Game, _session?.User);
         App.Store.Save();
         if (result == null) { RefreshCaptureUi(); return; }
         if (!result.Success)

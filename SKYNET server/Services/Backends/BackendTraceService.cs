@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 namespace SKYNET_server.Services.Backends;
 
-public sealed record BackendTraceEntry(long Seq, DateTime TimestampUtc, string Module, string Kind, string Method, string Host, string Path, int Status, long Ms, string Detail);
+public sealed record BackendTraceEntry(long Seq, DateTime TimestampUtc, string Module, string Kind, string Method, string Host, string Path, int Status, long Ms, string Detail, string Session = "");
 
 public sealed class BackendCounters
 {
@@ -24,11 +24,12 @@ public sealed class BackendTraceService
     private long _seq;
 
     /// <param name="kind">request, log, error or reload.</param>
-    public void Record(string module, string kind, string method, string host, string path, int status, long ms, string detail)
+    /// <param name="session">The capture session the request travelled through (empty when unknown).</param>
+    public void Record(string module, string kind, string method, string host, string path, int status, long ms, string detail, string session = "")
     {
         lock (_sync)
         {
-            _entries.Enqueue(new BackendTraceEntry(++_seq, DateTime.UtcNow, module, kind, method, host, path, status, ms, detail));
+            _entries.Enqueue(new BackendTraceEntry(++_seq, DateTime.UtcNow, module, kind, method, host, path, status, ms, detail, session));
             while (_entries.Count > Capacity)
             {
                 _entries.Dequeue();

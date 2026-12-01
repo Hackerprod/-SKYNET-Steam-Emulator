@@ -17,11 +17,15 @@ internal sealed class NetRelayBackendConnection
     /// <summary>Largest request or response the module path buffers.</summary>
     public const int BodyCap = 8 * 1024 * 1024;
 
+    /// <summary>Connect and TLS handshake limit for the upstream of a claimed host: an unreachable server gives the client its 502 after this long.</summary>
+    public static readonly TimeSpan UpstreamTimeout = TimeSpan.FromSeconds(5);
+
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(5);
 
     private readonly NetRelayRecorder _recorder;
     private readonly IBackendRouter _router;
     private readonly ILogger _logger;
+    private string _module = string.Empty;
 
     public NetRelayBackendConnection(NetRelayRecorder recorder, IBackendRouter router, ILogger logger)
     {
@@ -33,6 +37,7 @@ internal sealed class NetRelayBackendConnection
     public async Task RunAsync(Stream client, TcpClient clientTcp, NetRelayFlow flow, NetRelayBackendClient who, Func<CancellationToken, Task<NetRelayUpstream>> openUpstream, CancellationToken ct)
     {
         var reader = new HttpWireReader(client);
+        _module = _router.ModuleOf(who.Host) ?? string.Empty;
         NetRelayUpstream? upstream = null;
         HttpWireReader? upstreamReader = null;
         long s2c = 0;
@@ -170,6 +175,14 @@ internal sealed class NetRelayBackendConnection
 
                 result = read;
             }
+            catch (Exception) when (clientFailed)
+            {
+                // The client went away while the response was relayed: the upstream is mid-response and unusable, and nothing is retried or blamed on the upstream.
+                upstream?.Dispose();
+                upstream = null;
+                upstreamReader = null;
+                break;
+            }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 // A connect or handshake timeout is an OperationCanceledException of the relay's own timer, not a shutdown: the client gets the 502.
@@ -182,6 +195,12 @@ internal sealed class NetRelayBackendConnection
                     break;
                 }
             }
+        }
+
+        if (clientFailed)
+        {
+            _recorder.Meta(flow, "client-write-failed", "the client closed the connection while the response was relayed");
+            return new ForwardOutcome(null, null, sent, true, null);
         }
 
         if (result == null)
@@ -218,6 +237,7 @@ internal sealed class NetRelayBackendConnection
         byte[] toUpstream, byte[] sentToClient, byte[] unsentToClient, (string Method, int Seq)? pending, string reason, CancellationToken ct)
     {
         _recorder.Meta(flow, "backend-demoted", reason);
+        flow.DemotedMarker = new Dictionary<string, object?> { ["backend"] = new Dictionary<string, object?> { ["module"] = _module, ["mode"] = "demoted", ["reason"] = reason } };
         try
         {
             upstream ??= await open(ct);

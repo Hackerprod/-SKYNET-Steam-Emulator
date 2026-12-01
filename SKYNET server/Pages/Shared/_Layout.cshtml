@@ -23,6 +23,15 @@
     <link rel="stylesheet" href="~/lib/fontawesome/css/all.min.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+        /* Keeps the admin navigation inside narrow desktop widths. */
+        @@media (min-width: 768px) and (max-width: 1199px) {
+            header nav .nav-link { padding-left: 0.5rem; padding-right: 0.5rem; font-size: 11px; letter-spacing: 0.05em; }
+            header nav { margin-left: 1.25rem !important; }
+            header .text-right { display: none !important; }
+        }
+        @@media (min-width: 768px) and (max-width: 999px) { header > div:first-child > a > span { display: none; } }
+    </style>
     <script src="~/js/CallHelper.js" asp-append-version="true"></script>
     <script>
         var _snTimer = null;
@@ -140,6 +149,7 @@
                     {
                         <a asp-page="/Admin/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Admin")">Admin</a>
                         <a asp-page="/Captures/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Captures")">Captures</a>
+                        <a asp-page="/Backends/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Backends")">Backends</a>
                     }
                 </nav>
             </div>
@@ -199,6 +209,7 @@
                     {
                         <a asp-page="/Admin/Index" onclick="closeMobileNav()" class="flex items-center px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin")">Admin</a>
                         <a asp-page="/Captures/Index" onclick="closeMobileNav()" class="flex items-center px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Captures")">Captures</a>
+                        <a asp-page="/Backends/Index" onclick="closeMobileNav()" class="flex items-center px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Backends")">Backends</a>
                     }
                 </nav>
                 <div class="p-3 border-t border-skynet-border shrink-0">

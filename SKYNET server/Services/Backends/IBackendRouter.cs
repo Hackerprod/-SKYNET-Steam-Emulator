@@ -6,6 +6,9 @@ public interface IBackendRouter
     /// <summary>True when an enabled module owns this TLS server name (lock-free snapshot read).</summary>
     bool Claims(string host);
 
+    /// <summary>The id of the module that owns this TLS server name, null when none does.</summary>
+    string? ModuleOf(string host);
+
     /// <summary>Runs the module of the request's host under that module's lock. A build error, exception or limit gives a 500 response with <see cref="BackendDecision.Error"/> set.</summary>
     Task<BackendDecision> HandleAsync(BackendRequest request, CancellationToken ct);
 }

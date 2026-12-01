@@ -1,0 +1,2 @@
+# Fixtures are byte-exact copies of recorded responses; formatting them would change what a module replays.
+*/fixtures/

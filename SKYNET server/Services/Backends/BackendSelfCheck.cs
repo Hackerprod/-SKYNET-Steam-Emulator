@@ -94,6 +94,11 @@ public static class BackendSelfCheck
                 });
                 return true;
             }
+            if (p === "/bomb") {
+                const t = beReqText();
+                json(200, { text: t == null, len: t == null ? 0 : t.length, reached: true });
+                return true;
+            }
             if (p === "/wrongtype") {
                 const n: any = 5;
                 beUtf8Encode(n);
@@ -250,7 +255,7 @@ public static class BackendSelfCheck
         var logger = new CheckLogger(log);
         var trace = new BackendTraceService();
         var docs = new BackendDocumentStore(factory);
-        var runtimes = new BackendRuntimeCache(docs, trace, new CheckLogger<BackendRuntimeCache>(log));
+        var runtimes = new BackendRuntimeCache(catalog, docs, trace, new CheckLogger<BackendRuntimeCache>(log));
         var router = new BackendRouter(catalog, runtimes, trace, new CheckLogger<BackendRouter>(log));
 
         // Real modules of the repository (and the framework's own self-test module) must compile in the VM.
@@ -485,6 +490,163 @@ public static class BackendSelfCheck
         index.Update(indexes.Get(session, "flows.jsonl"));
         var paired = index.Calls.FirstOrDefault(c => c.Url == "/hello?x=1");
         check(paired != null && paired.Backend == "sample:emulated" && paired.Status == 200 && index.Calls.Any(c => c.Backend == "sample:error"), "capture browser: FlowCallIndex pairs the exchange and exposes module:mode");
+
+        // Demoted exchanges are marked, not left unmarked.
+        check(records.Any(r => NetRelaySelfCheck.Str(r, "kind") == "res" && r.TryGetProperty("bodyLen", out var l) && l.GetInt64() == cap + 1000 && DemotedBy(r) == "sample")
+            && records.Any(r => NetRelaySelfCheck.Str(r, "kind") == "req" && NetRelaySelfCheck.Str(r, "url") == "/ws" && DemotedBy(r) == "sample")
+            && bigRecord.ValueKind == JsonValueKind.Object && DemotedBy(bigRecord) == "sample", "records: demoted requests and responses carry backend.mode 'demoted' with the module");
+        check(index.Calls.Any(c => c.Backend == "sample:demoted"), "capture browser: a demoted exchange shows as module:demoted");
+
+        await BombChecksAsync(http, Url, check);
+        await RuntimeLifecycleChecksAsync(backends, catalog, runtimes, router, http, Url, check);
+        await UpstreamChecksAsync(relay, upstream, ca, flows, check);
+    }
+
+    private static string? DemotedBy(JsonElement record)
+    {
+        return record.TryGetProperty("backend", out var b) && b.ValueKind == JsonValueKind.Object && b.TryGetProperty("mode", out var mode) && mode.GetString() == "demoted"
+            ? b.GetProperty("module").GetString()
+            : null;
+    }
+
+    /// <summary>Compressed request bodies that expand past the decoded cap are invalid input (null in the module), not a host fault, for every supported encoding.</summary>
+    private static async Task BombChecksAsync(HttpClient http, Func<string, string, string> url, Action<bool, string> check)
+    {
+        foreach (var encoding in new[] { "gzip", "deflate", "br" })
+        {
+            var bomb = Compress(encoding, BackendExchangeApi.MaxDecodedBytes + 1024 * 1024);
+            using var content = new ByteArrayContent(bomb);
+            content.Headers.ContentEncoding.Add(encoding);
+            var response = await http.PostAsync(url("api.selftest.test", "/bomb"), content);
+            var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+            check(response.StatusCode == HttpStatusCode.OK && bomb.Length < NetRelayBackendConnection.BodyCap && json.GetProperty("text").GetBoolean() && json.GetProperty("reached").GetBoolean(),
+                "request body: a " + encoding + " bomb (" + bomb.Length + " bytes -> over " + BackendExchangeApi.MaxDecodedBytes + ") is invalid input, handler answers 200");
+        }
+
+        using var fine = new ByteArrayContent(Compress("gzip", 2 * 1024 * 1024));
+        fine.Headers.ContentEncoding.Add("gzip");
+        var ok = JsonDocument.Parse(await (await http.PostAsync(url("api.selftest.test", "/bomb"), fine)).Content.ReadAsStringAsync()).RootElement;
+        check(!ok.GetProperty("text").GetBoolean() && ok.GetProperty("len").GetInt32() == 2 * 1024 * 1024, "request body: a 2 MiB compressed body still decodes in full");
+    }
+
+    /// <summary>Removing, disabling or breaking a module disposes its runtime and frees the host; claiming it again builds a new runtime.</summary>
+    private static async Task RuntimeLifecycleChecksAsync(
+        string backends, BackendCatalog catalog, BackendRuntimeCache runtimes, BackendRouter router, HttpClient http, Func<string, string, string> url, Action<bool, string> check)
+    {
+        const string manifest = "{\"id\":\"gone\",\"hosts\":[\"gone.selftest.test\"]}";
+        var folder = Path.Combine(backends, "gone");
+        Module(backends, "gone", manifest, SampleMain);
+        catalog.Rescan();
+        var first = await http.GetStringAsync(url("gone.selftest.test", "/hello"));
+        check(first.Contains("\"hello\":\"one\"") && runtimes.Holds("gone"), "lifecycle: a new module answers and holds a runtime");
+
+        File.WriteAllText(Path.Combine(folder, "backend.json"), manifest.Replace("\"id\"", "\"enabled\":false,\"id\""));
+        catalog.Rescan();
+        runtimes.Sweep();
+        check(!runtimes.Holds("gone") && !router.Claims("gone.selftest.test"), "lifecycle: disabling a module disposes its runtime and frees the host");
+
+        File.WriteAllText(Path.Combine(folder, "backend.json"), manifest);
+        catalog.Rescan();
+        var again = await http.GetStringAsync(url("gone.selftest.test", "/hello"));
+        check(again.Contains("\"hello\":\"one\"") && runtimes.Holds("gone"), "lifecycle: enabling it again builds a fresh runtime that answers");
+
+        File.WriteAllText(Path.Combine(folder, "backend.json"), "{ not json");
+        catalog.Rescan();
+        runtimes.Sweep();
+        check(!runtimes.Holds("gone") && !router.Claims("gone.selftest.test"), "lifecycle: a manifest that became invalid disposes the runtime");
+
+        File.WriteAllText(Path.Combine(folder, "backend.json"), manifest);
+        catalog.Rescan();
+        await http.GetStringAsync(url("gone.selftest.test", "/hello"));
+        Directory.Delete(folder, true);
+        catalog.Rescan();
+        runtimes.Sweep();
+        check(!runtimes.Holds("gone") && !router.Claims("gone.selftest.test") && catalog.Find("gone") == null, "lifecycle: deleting the module folder disposes the runtime");
+
+        Module(backends, "gone", manifest, SampleMain);
+        catalog.Rescan();
+        check((await http.GetStringAsync(url("gone.selftest.test", "/hello"))).Contains("\"hello\":\"one\"") && runtimes.Holds("gone"), "lifecycle: a module restored with the same files is rebuilt on its next request");
+    }
+
+    /// <summary>An upstream that never answers the handshake gives the 502 after the claimed-host timeout; a client that leaves mid-response ends the connection without a retry or an upstream failure.</summary>
+    private static async Task UpstreamChecksAsync(NetRelayServer relay, NetRelayFakeUpstream upstream, NetRelayCa ca, string flows, Action<bool, string> check)
+    {
+        using var mute = new TcpListener(IPAddress.Loopback, 0);
+        mute.Start();
+        var held = new List<TcpClient>();
+        var accepting = Task.Run(async () =>
+        {
+            try
+            {
+                while (true)
+                {
+                    held.Add(await mute.AcceptTcpClientAsync());
+                }
+            }
+            catch (Exception)
+            {
+            }
+        });
+        using (var slow = NetRelaySelfCheck.Client(relay.Port, ((IPEndPoint)mute.LocalEndpoint).Port, ca))
+        {
+            var started = Environment.TickCount64;
+            var response = await slow.GetAsync("https://api.selftest.test/unknown-path");
+            var seconds = (Environment.TickCount64 - started) / 1000.0;
+            check(response.StatusCode == HttpStatusCode.BadGateway && seconds >= NetRelayBackendConnection.UpstreamTimeout.TotalSeconds - 0.5 && seconds < 9, "unreachable upstream of a claimed host: 502 after " + seconds.ToString("0.0") + " s (limit " + NetRelayBackendConnection.UpstreamTimeout.TotalSeconds + " s)");
+        }
+
+        mute.Stop();
+        await accepting;
+        foreach (var c in held)
+        {
+            c.Dispose();
+        }
+
+        // A reused upstream connection, then a client that resets the connection while the second response is relayed.
+        var before = upstream.RequestCount;
+        var tcp = new TcpClient();
+        await tcp.ConnectAsync(IPAddress.Loopback, relay.Port);
+        var network = tcp.GetStream();
+        await network.WriteAsync(Encoding.ASCII.GetBytes(NetRelayPreamble.Format("127.0.0.1", upstream.Port, null, NetRelaySelfCheck.Session, Environment.ProcessId)));
+        var ssl = new SslStream(network, false, (_, cert, _, _) => cert != null && NetRelaySelfCheck.ChainsToCa(ca, new System.Security.Cryptography.X509Certificates.X509Certificate2(cert)));
+        await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = "api.selftest.test", ApplicationProtocols = [SslApplicationProtocol.Http11] });
+        await ssl.WriteAsync(Encoding.ASCII.GetBytes("GET /hello-upstream HTTP/1.1\r\nHost: api.selftest.test\r\n\r\n"));
+        await ReadUntilAsync(ssl, t => t.EndsWith("hello"));
+        await ssl.WriteAsync(Encoding.ASCII.GetBytes("GET /big HTTP/1.1\r\nHost: api.selftest.test\r\n\r\n"));
+        tcp.Client.LingerState = new LingerOption(true, 0);
+        tcp.Dispose();
+
+        List<JsonElement> records = [];
+        string? flowId = null;
+        for (var i = 0; i < 100 && flowId == null; i++)
+        {
+            await Task.Delay(100);
+            records = NetRelaySelfCheck.ReadRecords(flows);
+            flowId = records.Where(r => NetRelaySelfCheck.Str(r, "note") == "client-write-failed").Select(r => NetRelaySelfCheck.Str(r, "flow")).FirstOrDefault();
+        }
+
+        check(flowId != null && !records.Any(r => NetRelaySelfCheck.Str(r, "flow") == flowId && NetRelaySelfCheck.Str(r, "note") == "upstream-failed") && upstream.RequestCount == before + 2,
+            "client write failure while forwarding: connection ends with 'client-write-failed', no 'upstream-failed' note, no retry (upstream saw exactly the 2 requests)");
+    }
+
+    private static byte[] Compress(string encoding, int zeroBytes)
+    {
+        using var ms = new MemoryStream();
+        using (Stream encoder = encoding switch
+        {
+            "gzip" => new GZipStream(ms, CompressionLevel.Fastest, true),
+            "deflate" => new ZLibStream(ms, CompressionLevel.Fastest, true),
+            _ => new BrotliStream(ms, CompressionLevel.Fastest, true),
+        })
+        {
+            var chunk = new byte[1024 * 1024];
+            for (var written = 0; written < zeroBytes; written += chunk.Length)
+            {
+                encoder.Write(chunk, 0, Math.Min(chunk.Length, zeroBytes - written));
+            }
+        }
+
+        return ms.ToArray();
     }
 
     private static StringContent Json(string text, params (string Name, string Value)[] headers)

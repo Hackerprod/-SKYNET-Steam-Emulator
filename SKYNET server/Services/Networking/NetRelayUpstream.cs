@@ -25,16 +25,17 @@ internal sealed class NetRelayUpstream : IDisposable
     /// <summary>Negotiated TLS protocol and cipher, null for a plain connection.</summary>
     public string? TlsInfo => Ssl == null ? null : Ssl.SslProtocol + " " + Ssl.NegotiatedCipherSuite;
 
-    public static async Task<NetRelayUpstream> OpenAsync(IPAddress[] addresses, int port, bool tls, string targetHost, bool http11Only, CancellationToken ct)
+    /// <summary>Connects and, when <paramref name="tls"/>, handshakes; <paramref name="timeout"/> bounds the connect (per address) and the handshake.</summary>
+    public static async Task<NetRelayUpstream> OpenAsync(IPAddress[] addresses, int port, bool tls, string targetHost, bool http11Only, TimeSpan timeout, CancellationToken ct)
     {
-        var tcp = await ConnectAsync(addresses, port, ct);
+        var tcp = await ConnectAsync(addresses, port, ct, timeout);
         try
         {
             Stream stream = tcp.GetStream();
             SslStream? ssl = null;
             if (tls)
             {
-                ssl = await AuthenticateAsync(stream, targetHost, http11Only, ct);
+                ssl = await AuthenticateAsync(stream, targetHost, http11Only, ct, timeout);
                 stream = ssl;
             }
 
@@ -47,7 +48,7 @@ internal sealed class NetRelayUpstream : IDisposable
         }
     }
 
-    public static async Task<TcpClient> ConnectAsync(IPAddress[] addresses, int port, CancellationToken ct)
+    public static async Task<TcpClient> ConnectAsync(IPAddress[] addresses, int port, CancellationToken ct, TimeSpan? timeout = null)
     {
         Exception? last = null;
         foreach (var address in addresses)
@@ -56,7 +57,7 @@ internal sealed class NetRelayUpstream : IDisposable
             try
             {
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                cts.CancelAfter(TimeSpan.FromSeconds(10));
+                cts.CancelAfter(timeout ?? TimeSpan.FromSeconds(10));
                 await tcp.ConnectAsync(address, port, cts.Token);
                 return tcp;
             }
@@ -71,11 +72,11 @@ internal sealed class NetRelayUpstream : IDisposable
     }
 
     /// <summary>Client-side TLS handshake with the upstream. The stream is disposed with the returned <see cref="SslStream"/> when the handshake fails.</summary>
-    public static async Task<SslStream> AuthenticateAsync(Stream stream, string targetHost, bool http11Only, CancellationToken ct)
+    public static async Task<SslStream> AuthenticateAsync(Stream stream, string targetHost, bool http11Only, CancellationToken ct, TimeSpan? timeout = null)
     {
         var ssl = new SslStream(stream, false, (_, _, _, _) => true);
         using var hs = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        hs.CancelAfter(TimeSpan.FromSeconds(15));
+        hs.CancelAfter(timeout ?? TimeSpan.FromSeconds(15));
         await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
         {
             TargetHost = targetHost,

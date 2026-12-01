@@ -49,6 +49,13 @@ Limits worth knowing:
 - The relay redirects all public TCP traffic of the game while a module is active, not only claimed hosts. Unclaimed
   hosts stay byte-transparent.
 - Upgrade requests (WebSocket) are always forwarded; modules never see them.
+- A connection leaves the module path for good, and stays byte-transparent for the rest of that keep-alive connection,
+  on an upgrade, CONNECT, HTTP/2, a request or response over 8 MiB, or an HTTP parse error. The capture still records
+  the traffic in full, and every request and response recorded after the switch carries `backend.mode = "demoted"`
+  (plus the module and the reason) instead of a module marker; the connection also gets a `backend-demoted` note.
+- `beReqText` decodes at most 64 MiB: a compressed body that expands further is invalid input (it returns null).
+- When the real server of a claimed host cannot be reached (connect or TLS handshake over 5 s), the client gets a 502
+  and the exchange is recorded as `error`.
 - Exactly one request runs in a module at a time (per-module lock). State kept in module-level variables is lost when
   the module files change (hot reload) or the server restarts; use `store` for anything that must survive.
 - A compile error, an exception thrown by a handler (other than `failure`), a host-function fault (see Errors) or
@@ -199,6 +206,50 @@ To emulate a service from a capture:
 
 When a response embeds another JSON document as a string, keep that inner document pretty-printed in its own fixture
 file and wrap it at runtime with `res.json({ result: fixtures.text("inner.json") })`.
+
+## Generating a module from a capture
+
+`npm run gen` turns a captured relay session into a module skeleton, so a first module exists in one command:
+
+```powershell
+cd "SKYNET server\Backends"
+npm run gen -- "..\Data\Captures\<session>" --id my-service --name "My service" --host-filter "api.example.test,*.auth.example.test"
+```
+
+| Argument               | Meaning                                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `<captureDir>`         | A capture session folder (its `flows.jsonl` and `bodies\`), or the path of a `flows.jsonl` file |
+| `--id`, `--name`       | Module id (`[a-z0-9-]{1,40}`) and display name; both required                                   |
+| `--host-filter <list>` | Comma separated names or `*.suffix` patterns to keep; a `!` prefix excludes. Default: all hosts |
+| `--app-ids <list>`     | Comma separated AppIDs for `backend.json` (default: none)                                       |
+| `--out <dir>`          | Folder that receives `<id>/` (default: this `Backends` folder)                                  |
+| `--force`              | Replace `main.ts`, `backend.json` and `fixtures/` of an existing `<id>/`; other files stay      |
+
+Without `--force` the tool refuses to touch an existing `<id>/` folder. It writes:
+
+- `backend.json` with `enabled: false`, so the module never claims traffic until you switch it on, and `hosts` set to the
+  server names of the answered exchanges. Hosts that only carried WebSocket upgrades, raw streams, plain HTTP or
+  connections without a server name are not claimed.
+- `fixtures/`: one file per distinct response body, named `<method>-<path>-<hash>.<ext>` (`.json`, `.txt`, `.html`,
+  `.xml`, `.css` or `.bin`). Bodies are de-chunked and `Content-Encoding` is undone, byte for byte. A `.gitattributes` in
+  the folder keeps git from normalising their line endings, and `.prettierignore` leaves them alone.
+- `main.ts`: one route per distinct `(host, method, path)` that replays the recorded status, `Content-Type` and body
+  bytes. Hop-by-hop headers, `Content-Length`, `Content-Encoding`, `Date`, CDN telemetry headers and `Set-Cookie` are not
+  replayed. Routes are grouped by host (each group is its own `App`, guarded to that host, because routes match the path
+  only), and each has a comment with the observed query, request headers, body size and answer. A `// customise:` comment
+  inside every handler marks where to replace the replay with real behaviour. The header comment lists what is not
+  emulated and stays forwarded: WebSocket upgrades, raw streams, plain HTTP, hosts without SNI, responses whose body was
+  not captured in full.
+
+Path segments that look like ids (a UUID, a run of digits, 16 or more hex digits) become `:id`, `:id2`, ... when the same
+method and shape was seen with different values. When one route answered differently, the handler picks the recorded
+answer by path parameter, query string and SHA-256 of the request body (only the attributes that differ), and replays the
+most recent answer for anything else. `304` answers are ignored.
+
+Then edit `backend.json` (set `enabled`, `appIds`) and read the comments in `main.ts`: values that must change per
+request or player (timestamps, ids, tokens, counters) still replay as recorded until you change them (see
+Capture-derived fixtures). `npm run gen:test` runs the generator tests, which check a generated module with tsc, eslint
+and prettier and replay recorded requests in the VM harness.
 
 ## The TypeScript subset
 

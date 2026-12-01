@@ -1,0 +1,413 @@
+{
+  "message": "success",
+  "ver": "1.1.4:289cac6+",
+  "data": {
+    "added": [],
+    "boxes": [
+      {
+        "itemId": 910011,
+        "itemKey": "201",
+        "claimableAt": "2026-12-01T02:51:39Z",
+        "rewardItemId": 310001,
+        "rewardItemKey": "202",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "203",
+        "claimableAt": "2026-12-01T02:53:39Z",
+        "rewardItemId": 520001,
+        "rewardItemKey": "204",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "205",
+        "claimableAt": "2026-12-01T02:55:39Z",
+        "rewardItemId": 500001,
+        "rewardItemKey": "206",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "207",
+        "claimableAt": "2026-12-01T02:57:39Z",
+        "rewardItemId": 321011,
+        "rewardItemKey": "208",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "209",
+        "claimableAt": "2026-12-01T02:59:39Z",
+        "rewardItemId": 140003,
+        "rewardItemKey": "210",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "211",
+        "claimableAt": "2026-12-01T03:01:39Z",
+        "rewardItemId": 140001,
+        "rewardItemKey": "212",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "213",
+        "claimableAt": "2026-12-01T03:03:39Z",
+        "rewardItemId": 510001,
+        "rewardItemKey": "214",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "215",
+        "claimableAt": "2026-12-01T03:05:39Z",
+        "rewardItemId": 530001,
+        "rewardItemKey": "216",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "217",
+        "claimableAt": "2026-12-01T03:07:39Z",
+        "rewardItemId": 411011,
+        "rewardItemKey": "218",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "219",
+        "claimableAt": "2026-12-01T03:09:39Z",
+        "rewardItemId": 320001,
+        "rewardItemKey": "220",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "221",
+        "claimableAt": "2026-12-01T03:11:39Z",
+        "rewardItemId": 310001,
+        "rewardItemKey": "222",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "223",
+        "claimableAt": "2026-12-01T03:13:39Z",
+        "rewardItemId": 310001,
+        "rewardItemKey": "224",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "225",
+        "claimableAt": "2026-12-01T03:15:39Z",
+        "rewardItemId": 501011,
+        "rewardItemKey": "226",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "227",
+        "claimableAt": "2026-12-01T03:17:39Z",
+        "rewardItemId": 140001,
+        "rewardItemKey": "228",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "229",
+        "claimableAt": "2026-12-01T03:19:39Z",
+        "rewardItemId": 521011,
+        "rewardItemKey": "230",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "231",
+        "claimableAt": "2026-12-01T03:21:39Z",
+        "rewardItemId": 511011,
+        "rewardItemKey": "232",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "233",
+        "claimableAt": "2026-12-01T03:23:39Z",
+        "rewardItemId": 520001,
+        "rewardItemKey": "234",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "235",
+        "claimableAt": "2026-12-01T03:25:39Z",
+        "rewardItemId": 330001,
+        "rewardItemKey": "236",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "237",
+        "claimableAt": "2026-12-01T03:27:39Z",
+        "rewardItemId": 510001,
+        "rewardItemKey": "238",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "239",
+        "claimableAt": "2026-12-01T03:29:39Z",
+        "rewardItemId": 321011,
+        "rewardItemKey": "240",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "241",
+        "claimableAt": "2026-12-01T03:31:39Z",
+        "rewardItemId": 520001,
+        "rewardItemKey": "242",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "243",
+        "claimableAt": "2026-12-01T03:33:39Z",
+        "rewardItemId": 530001,
+        "rewardItemKey": "244",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "245",
+        "claimableAt": "2026-12-01T03:35:39Z",
+        "rewardItemId": 510001,
+        "rewardItemKey": "246",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "247",
+        "claimableAt": "2026-12-01T03:37:39Z",
+        "rewardItemId": 500001,
+        "rewardItemKey": "248",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "249",
+        "claimableAt": "2026-12-01T03:39:39Z",
+        "rewardItemId": 320001,
+        "rewardItemKey": "250",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "251",
+        "claimableAt": "2026-12-01T03:41:39Z",
+        "rewardItemId": 310001,
+        "rewardItemKey": "252",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "253",
+        "claimableAt": "2026-12-01T03:43:39Z",
+        "rewardItemId": 511011,
+        "rewardItemKey": "254",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "255",
+        "claimableAt": "2026-12-01T03:45:39Z",
+        "rewardItemId": 501011,
+        "rewardItemKey": "256",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "257",
+        "claimableAt": "2026-12-01T03:47:39Z",
+        "rewardItemId": 401011,
+        "rewardItemKey": "258",
+        "isGet": false
+      },
+      {
+        "itemId": 910011,
+        "itemKey": "259",
+        "claimableAt": "2026-12-01T03:49:39Z",
+        "rewardItemId": 510001,
+        "rewardItemKey": "260",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "261",
+        "claimableAt": "2026-12-01T02:51:39Z",
+        "rewardItemId": 300001,
+        "rewardItemKey": "262",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "263",
+        "claimableAt": "2026-12-01T02:53:39Z",
+        "rewardItemId": 520001,
+        "rewardItemKey": "264",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "265",
+        "claimableAt": "2026-12-01T02:55:39Z",
+        "rewardItemId": 331011,
+        "rewardItemKey": "266",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "267",
+        "claimableAt": "2026-12-01T02:57:39Z",
+        "rewardItemId": 300001,
+        "rewardItemKey": "268",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "269",
+        "claimableAt": "2026-12-01T02:59:39Z",
+        "rewardItemId": 531011,
+        "rewardItemKey": "270",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "271",
+        "claimableAt": "2026-12-01T03:01:39Z",
+        "rewardItemId": 331011,
+        "rewardItemKey": "272",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "273",
+        "claimableAt": "2026-12-01T03:03:39Z",
+        "rewardItemId": 532011,
+        "rewardItemKey": "274",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "275",
+        "claimableAt": "2026-12-01T03:05:39Z",
+        "rewardItemId": 521011,
+        "rewardItemKey": "276",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "277",
+        "claimableAt": "2026-12-01T03:07:39Z",
+        "rewardItemId": 331011,
+        "rewardItemKey": "278",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "279",
+        "claimableAt": "2026-12-01T03:09:39Z",
+        "rewardItemId": 312011,
+        "rewardItemKey": "280",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "281",
+        "claimableAt": "2026-12-01T03:11:39Z",
+        "rewardItemId": 331011,
+        "rewardItemKey": "282",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "283",
+        "claimableAt": "2026-12-01T03:13:39Z",
+        "rewardItemId": 511011,
+        "rewardItemKey": "284",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "285",
+        "claimableAt": "2026-12-01T03:15:39Z",
+        "rewardItemId": 500001,
+        "rewardItemKey": "286",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "287",
+        "claimableAt": "2026-12-01T03:17:39Z",
+        "rewardItemId": 310001,
+        "rewardItemKey": "288",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "289",
+        "claimableAt": "2026-12-01T03:19:39Z",
+        "rewardItemId": 430001,
+        "rewardItemKey": "290",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "291",
+        "claimableAt": "2026-12-01T03:21:39Z",
+        "rewardItemId": 330001,
+        "rewardItemKey": "292",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "293",
+        "claimableAt": "2026-12-01T03:23:39Z",
+        "rewardItemId": 311011,
+        "rewardItemKey": "294",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "295",
+        "claimableAt": "2026-12-01T03:25:39Z",
+        "rewardItemId": 330001,
+        "rewardItemKey": "296",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "297",
+        "claimableAt": "2026-12-01T03:27:39Z",
+        "rewardItemId": 402011,
+        "rewardItemKey": "298",
+        "isGet": false
+      },
+      {
+        "itemId": 920011,
+        "itemKey": "299",
+        "claimableAt": "2026-12-01T03:29:39Z",
+        "rewardItemId": 530001,
+        "rewardItemKey": "300",
+        "isGet": false
+      }
+    ],
+    "pollutionValue": 0,
+    "plagueIn": false,
+    "plagueLocked": false
+  },
+  "nonce": 1083110403
+}

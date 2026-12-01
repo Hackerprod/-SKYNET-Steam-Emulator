@@ -267,32 +267,7 @@ api.MapGet("/backends/for-app/{appId}", (uint appId, BackendCatalog catalog) => 
     ["modules"] = catalog.ForApp(appId).Select(d => new Dictionary<string, object?> { ["id"] = d.Id, ["name"] = d.Name, ["hosts"] = d.Hosts }).ToList(),
 }));
 
-api.MapGet("/backends", (HttpRequest request, SteamApiStateService state, BackendCatalog catalog, BackendRuntimeCache runtimes, BackendTraceService trace) =>
-{
-    if (!state.IsWebAdmin(SteamApiStateService.GetBearerToken(request) ?? string.Empty)) return Results.Unauthorized();
-    return Results.Json(catalog.List().Select(d =>
-    {
-        var runtime = d.Claims ? runtimes.Ensure(d) : new BackendRuntimeState(false, null, d.Error);
-        var counters = trace.Counters(d.Id);
-        return new Dictionary<string, object?>
-        {
-            ["id"] = d.Id, ["name"] = d.Name, ["enabled"] = d.Enabled, ["appIds"] = d.AppIds, ["hosts"] = d.Hosts,
-            ["state"] = runtime.Loaded ? "loaded" : d.Enabled || d.Error != null ? "error" : "disabled",
-            ["loadedUtc"] = runtime.LoadedUtc, ["error"] = d.Error ?? runtime.Error, ["conflicts"] = d.Conflicts,
-            ["counters"] = new Dictionary<string, object?>
-            {
-                ["requests"] = counters.Requests, ["emulated"] = counters.Emulated, ["forwarded"] = counters.Forwarded, ["errors"] = counters.Errors,
-                ["lastRequestUtc"] = counters.LastRequestTicks == 0 ? null : new DateTime(counters.LastRequestTicks, DateTimeKind.Utc),
-            },
-        };
-    }).ToList());
-});
-
-api.MapDelete("/backends/{id}/data", (HttpRequest request, string id, SteamApiStateService state, BackendCatalog catalog, BackendDocumentStore store) =>
-{
-    if (!state.IsWebAdmin(SteamApiStateService.GetBearerToken(request) ?? string.Empty)) return Results.Unauthorized();
-    return catalog.Find(id) == null ? Results.NotFound() : Results.Json(new { deleted = store.DeleteModule(id) });
-});
+api.MapBackendAdmin();
 
 api.MapGet("/netrelay/ca", (NetRelayCa ca) => Results.File(ca.CaDer, "application/x-x509-ca-cert", "skynet-net-relay-ca.cer"));
 

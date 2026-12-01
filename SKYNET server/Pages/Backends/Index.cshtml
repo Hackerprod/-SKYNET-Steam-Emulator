@@ -1,0 +1,83 @@
+@page "/backends"
+@model SKYNET_server.Pages.Backends.IndexModel
+@{
+    ViewData["Title"] = "Backends";
+}
+
+<link rel="stylesheet" href="~/css/backends.css" asp-append-version="true" />
+
+<div class="space-y-6">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+            <h1 class="text-3xl font-bold tracking-tight">Backends</h1>
+            <p class="text-[10px] text-skynet-muted uppercase tracking-widest mt-1" id="bkSummary">Loading modules</p>
+        </div>
+        <span class="bk-chip green"><i class="fas fa-rotate"></i>Hot reload: edits apply on the next request</span>
+    </div>
+
+    <div id="bkError" class="bk-alert" style="display:none"></div>
+    <div id="bkList" class="bk-list"></div>
+</div>
+
+<script src="~/js/BackendsCommon.js" asp-append-version="true"></script>
+<script>
+    (function () {
+        var list = document.getElementById('bkList');
+        var summary = document.getElementById('bkSummary');
+        var errorBox = document.getElementById('bkError');
+        var loaded = false;
+
+        function card(m) {
+            var cls = 'bk-card bk-link' + (m.state === 'disabled' ? ' bk-disabled' : '') + (m.state === 'error' || m.conflicts.length ? ' bk-bad' : '');
+            var a = Bk.el('a', cls);
+            a.href = '/backends/' + encodeURIComponent(m.id);
+            var body = Bk.el('div', 'bk-body');
+
+            var top = Bk.el('div', 'bk-top');
+            var icon = Bk.el('div', 'bk-icon');
+            icon.appendChild(Bk.el('i', 'fas fa-cubes'));
+            top.appendChild(icon);
+            var title = Bk.el('div', 'bk-title');
+            title.appendChild(Bk.el('p', 'bk-name', m.name));
+            title.appendChild(Bk.el('p', 'bk-sub', m.id + (m.appIds.length ? ' / app ' + m.appIds.join(', ') : '')));
+            top.appendChild(title);
+            top.appendChild(Bk.stateChips(m));
+            body.appendChild(top);
+
+            body.appendChild(Bk.hostChips(m));
+            if (m.error) body.appendChild(Bk.el('div', 'bk-alert', m.error));
+            body.appendChild(Bk.stats(m));
+            a.appendChild(body);
+            return a;
+        }
+
+        function render(modules) {
+            list.textContent = '';
+            if (!modules.length) {
+                var empty = Bk.el('div', 'bk-card bk-empty');
+                empty.appendChild(Bk.el('i', 'fas fa-cubes'));
+                empty.appendChild(Bk.el('p', 'bk-note', 'No backend modules found'));
+                list.appendChild(empty);
+            }
+            modules.forEach(function (m) { list.appendChild(card(m)); });
+            var active = modules.filter(function (m) { return m.state === 'loaded'; }).length;
+            var failing = modules.filter(function (m) { return m.state === 'error'; }).length;
+            summary.textContent = modules.length + ' modules / ' + active + ' loaded' + (failing ? ' / ' + failing + ' failing' : '');
+        }
+
+        function refresh() {
+            Bk.api('/api/backends').then(function (modules) {
+                loaded = true;
+                errorBox.style.display = 'none';
+                render(modules);
+            }).catch(function (e) {
+                errorBox.textContent = e.message;
+                errorBox.style.display = 'block';
+                if (!loaded) summary.textContent = 'Unavailable';
+            });
+        }
+
+        refresh();
+        setInterval(refresh, 3000);
+    })();
+</script>

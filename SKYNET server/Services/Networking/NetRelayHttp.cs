@@ -404,7 +404,7 @@ internal sealed class NetRelayHttp
         var body = _body.ToArray();
         if (_isRequest)
         {
-            _recorder.WriteRequest(_flow, _seq, _a, _b, _c, _headers, body, _bodyLen, _chunked);
+            _recorder.WriteRequest(_flow, _seq, _a, _b, _c, _headers, body, _bodyLen, _chunked, _flow.DemotedMarker);
             if (_a.Equals("CONNECT", StringComparison.OrdinalIgnoreCase))
             {
                 _flow.Raw = true;
@@ -413,7 +413,7 @@ internal sealed class NetRelayHttp
         else
         {
             var status = int.Parse(_b, CultureInfo.InvariantCulture);
-            _recorder.WriteResponse(_flow, _seq, status, _c, _a, _headers, body, _bodyLen, _chunked);
+            _recorder.WriteResponse(_flow, _seq, status, _c, _a, _headers, body, _bodyLen, _chunked, _flow.DemotedMarker);
             if (status == 101 || (string.Equals(_method, "CONNECT", StringComparison.OrdinalIgnoreCase) && status >= 200 && status < 300))
             {
                 _flow.Raw = true;

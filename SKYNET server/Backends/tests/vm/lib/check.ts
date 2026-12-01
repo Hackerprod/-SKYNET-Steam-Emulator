@@ -23,7 +23,7 @@ export function eq(name: string, actual: unknown, expected: unknown): void {
 // A value the test expects to exist (the framework helpers give null for invalid input).
 export function must<T>(value: T | null): T {
     if (value == null) {
-        throw "unexpected null";
+        throw `unexpected null after ${lines.length} checks: ${lines[lines.length - 1]}`;
     }
     return value;
 }

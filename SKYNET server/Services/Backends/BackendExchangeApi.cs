@@ -33,6 +33,9 @@ internal sealed class BackendExchangeSlot
 /// <summary>Host functions to read the request (<c>beReq</c>, <c>beReqBody</c>, <c>beReqText</c>) and to decide (<c>beRespond</c>, <c>beFallthrough</c>).</summary>
 internal sealed class BackendExchangeApi : IBackendHostApi
 {
+    /// <summary>Largest decoded request body <c>beReqText</c> produces; a compressed body that expands further is invalid input.</summary>
+    public const int MaxDecodedBytes = 64 * 1024 * 1024;
+
     private readonly BackendExchangeSlot _slot;
 
     public BackendExchangeApi(BackendExchangeSlot slot)
@@ -114,7 +117,7 @@ internal sealed class BackendExchangeApi : IBackendHostApi
         return TsValue.Void;
     }
 
-    /// <summary>The body decoded per <c>Content-Encoding</c> (gzip, deflate, br) as UTF-8 text; an unsupported or corrupt encoding is invalid input.</summary>
+    /// <summary>The body decoded per <c>Content-Encoding</c> (gzip, deflate, br) as UTF-8 text; an unsupported or corrupt encoding, or a result over <see cref="MaxDecodedBytes"/>, is invalid input.</summary>
     private static string Text(BackendRequest request)
     {
         var encoding = (NetRelayHttp.GetHeader(request.Headers, "Content-Encoding") ?? string.Empty).Trim().ToLowerInvariant();
@@ -132,7 +135,18 @@ internal sealed class BackendExchangeApi : IBackendHostApi
             _ => throw new InvalidDataException("unsupported Content-Encoding '" + encoding + "'"),
         };
         using var output = new MemoryStream();
-        decoder.CopyTo(output);
+        var chunk = new byte[81920];
+        int read;
+        while ((read = decoder.Read(chunk, 0, chunk.Length)) > 0)
+        {
+            if (output.Length + read > MaxDecodedBytes)
+            {
+                throw new InvalidDataException("decoded request body is larger than " + MaxDecodedBytes + " bytes");
+            }
+
+            output.Write(chunk, 0, read);
+        }
+
         return Encoding.UTF8.GetString(output.GetBuffer(), 0, (int)output.Length);
     }
 }

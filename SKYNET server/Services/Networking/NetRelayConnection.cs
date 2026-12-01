@@ -148,7 +148,7 @@ internal sealed class NetRelayConnection
             try
             {
                 await new NetRelayBackendConnection(_recorder, _backends, _logger).RunAsync(
-                    clientStream, client, flow, who, token => NetRelayUpstream.OpenAsync(addresses, pre.Port, true, claimed, http11Only, token), ct);
+                    clientStream, client, flow, who, token => NetRelayUpstream.OpenAsync(addresses, pre.Port, true, claimed, http11Only, NetRelayBackendConnection.UpstreamTimeout, token), ct);
             }
             finally
             {

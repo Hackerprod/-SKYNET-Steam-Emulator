@@ -1,0 +1,29 @@
+{
+  "message": "success",
+  "ver": "1.1.4:289cac6+",
+  "data": {
+    "items": [],
+    "marketData": [],
+    "steamSlots": {},
+    "dlc": [],
+    "lastClearStageKey": 0,
+    "plagueClear": {},
+    "pollutionValue": 0,
+    "plagueIn": false,
+    "plagueLocked": false,
+    "plaguelands": {
+      "pollutionMax": 500,
+      "pollutionChargeSec": 360,
+      "pollutionInitValue": 100,
+      "pollutionDrainSec": 60,
+      "pollutionEntryMin": 30,
+      "unlockStageKey": {
+        "nightmare": 2110,
+        "hell": 3110,
+        "torment": 4110
+      }
+    },
+    "gen": 0
+  },
+  "nonce": 2129173224
+}

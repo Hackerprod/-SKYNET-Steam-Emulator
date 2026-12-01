@@ -24,6 +24,9 @@ public sealed class NetRelayFlow
     /// <summary>Set after an upgrade or CONNECT: both directions are recorded as raw chunks from then on.</summary>
     public volatile bool Raw;
 
+    /// <summary>Set when a claimed connection was handed to the transparent pumps: every request and response recorded from then on carries it as the <c>backend</c> marker (mode <c>demoted</c>).</summary>
+    internal Dictionary<string, object?>? DemotedMarker { get; set; }
+
     /// <summary>Requests seen and not yet answered (method, record seq), matched to responses in order.</summary>
     internal ConcurrentQueue<(string Method, int Seq)> Pending { get; } = new();
 
