@@ -397,8 +397,8 @@ Compiles but misbehaves:
 - the instruction budget, time limit and memory limit are set by the host (currently 100 million instructions, 10 s,
   256 MB per call); recursion depth is limited to 256 frames. A TypeScript `throw` is catchable by TypeScript; a
   host function throws only `Error("Host function failed")` (see Errors).
-- two source files that export a class with the same name: `new X()` reads its fields as `null` in both (methods
-  work). Keep exported class names unique; functions, constants, interfaces and types may repeat.
+- two source files that export a class with the same name: `new X()` reads its fields as `null` in both; methods work only inside the
+  declaring file and fail with "Function 'X::get' not found" when called from another file. Keep exported class names unique; functions, constants, interfaces and types may repeat.
 - Compile errors are reported for several files at once and cascade: when a library file fails to compile, every file
   importing it reports "Cannot return 'void'" style errors. Fix the first error in the list, usually a file other than
   the one you were editing.
