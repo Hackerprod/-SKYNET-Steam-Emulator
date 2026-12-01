@@ -2,7 +2,7 @@
 
 Goal: the Game Coordinator scripts (`GC/`) and the backend modules (`Backends/`) are written as ordinary TypeScript. Every place where the code is roundabout only because the embedded Ts.NET runtime (`external/Ts.NET-Runtime`) lacks a normal language feature is a **workaround**. A robust Ts.NET (the runtime implements the feature) means robust GC and modules (the workaround is deleted, the idiomatic code runs). This file is the single list of those workarounds, the runtime item each one waits for, and the state of each. It is updated at the end of every cycle.
 
-Audit date: 2026-12-01. Pinned runtime at audit time: `ab02046` (R27); since cycle 2 the pin is `8788d5c` (runtime branch `gc04-number-int64`, which is not yet on the runtime `main`; SKYNET's `.gitmodules` tracks `main`, so do NOT run `git submodule update --remote` until the runtime side fast-forwards `main`). In cycle 1 the pin was `c7ea567` plus a local one-line patch (RT-00), now removed. Runtime `origin/main` at audit time: `c7ea567` (closes the Game Coordinator roadmap items GC-01..03 and GC-05..16; GC-04 open). All entries below were found by reading the code; entries marked **unverified** have not been compiled against the runtime yet.
+Audit date: 2026-12-01. Pinned runtime at audit time: `ab02046` (R27); since cycle 3 the pin is `7ea6da3` (runtime branch `rt05-06-module-linking`, a stack over `rt26-negative-bigint` 793d943, `rt16-number-literals` 9800ada and `gc04-number-int64` 8788d5c, the pin of cycle 2; none of them is on the runtime `main`; SKYNET's `.gitmodules` tracks `main`, so do NOT run `git submodule update --remote` until the runtime side fast-forwards `main`). In cycle 1 the pin was `c7ea567` plus a local one-line patch (RT-00), now removed. Runtime `origin/main` at audit time: `c7ea567` (closes the Game Coordinator roadmap items GC-01..03 and GC-05..16; GC-04 open). All entries below were found by reading the code; entries marked **unverified** have not been compiled against the runtime yet.
 
 ## Rules of the cycles
 
@@ -17,7 +17,7 @@ Audit date: 2026-12-01. Pinned runtime at audit time: `ab02046` (R27); since cyc
 - `dotnet build` of `SKYNET server` (net8.0).
 - `--verify-gc-ts`, `--verify-backends`, `--verify-netrelay`, `--verify-persistence`, `--verify-webapi`, `--verify-identity`.
 - `npm test` in `SKYNET server/Backends` (typecheck, lint, prettier, boundaries, host functions, VM harness).
-- The Dota game coordinator smoke test (`gc_smoke/smoke.py`, own server instance; 119/119 at R27).
+- The Dota game coordinator smoke test (`gc_smoke/smoke.py`, own server instance; 119/119 at R27 and at 7ea6da3).
 - End to end: the sample game (AppID 3678970) launched through the launcher reaches gameplay against the `tbh` module (authorize, websocket, 18+ emulated requests, no TLS failures); a real Dota lobby on this PC.
 - Byte-for-byte: every fixture response of `tbh` is unchanged after a rewrite of its helpers (the fixtures are hashed).
 
@@ -27,8 +27,8 @@ Audit date: 2026-12-01. Pinned runtime at audit time: `ab02046` (R27); since cyc
 |---|---|---|
 | RT-00 | Build on `net8.0`: `Convert.ToHexStringLower` (.NET 9 only) in `src/TypeSharp.Semantics/Binder/BoundTree.cs:33` (commit GC-15 dadec9e) breaks the SKYNET build; replace with an API that exists on both targets, build and test both | DONE: closed by 1f995b2 (pin 8788d5c builds on net8.0 without a patch) |
 | RT-04 | GC-04: a number that comes from the host (`beJsonParse` gives Int32/Int64/Double by text) and the same number as a literal are different runtime types; `1700000000123 === 1700000000123.0` is false. JS has one `number` type; BigInt/uint64/bigint-keyed Map/Set must stay intact | DONE: delivered by 8788d5c (cycle 2). Int32, Int64 and Float64 are one `number` class, compare `===` by value (also as Map/Set keys); `bigint` stays a separate class (`5n === 5` false); `JSON.parse` gives an exact Int64 for integer tokens beyond 2^53 that fit a long |
-| RT-05 | Imported function used as a value (`app.post(path, handleAuthorize)`) is evaluated as its result | open (not on the runtime roadmap) |
-| RT-06 | Module-level `const` imported from another file is not initialised yet when read at module load (and const-to-const aliases across files can read 0) | open |
+| RT-05 | Imported function used as a value (`app.post(path, handleAuthorize)`) is evaluated as its result | DONE: 7ea6da3 (cycle 3): same-named functions in several files, aliases, barrels, `export default name;` and `import * as m` link correctly. The literal symptom never reproduced at 8788d5c or 7ea6da3 (six shapes tried); what failed before was a second exported function with the same name ("Function 'handle' not found", entry `run` plus another module's `run` recursing). Locked by the `tests/vm/modules` suite |
+| RT-06 | Module-level `const` imported from another file is not initialised yet when read at module load (and const-to-const aliases across files can read 0) | DONE: 7ea6da3 (cycle 3). Module initialisers run in dependency order (before: alphabetical by initialiser name, so a const-of-const chain across three files read null). Locked by the three-file const chain in `tests/vm/modules` |
 | RT-07 | `decodeURIComponent`, `encodeURIComponent`, `URLSearchParams` | open |
 | RT-08 | Method shorthand and interface method members in object literals/interfaces fail; callbacks must be function-typed properties | open |
 | RT-09 | Union of `Promise<T>` and plain return does not type-check (handler type weakened to `any`) | open |
@@ -38,7 +38,7 @@ Audit date: 2026-12-01. Pinned runtime at audit time: `ab02046` (R27); since cyc
 | RT-13 | `Object.entries`, `Object.values`, `Object.assign` (GC-08 added only `Object.keys`, on supported values; verify host objects) | open |
 | RT-14 | Getters/setters in object literals (`Expected identifier, got OpenParen`) and `readonly` class fields assigned in the constructor (`Cannot assign to readonly member`); class getters/setters work at c7ea567 | open |
 | RT-15 | Tuple types in signatures and returns (GC-05 covers only array literals of pairs); `Record<K,V>` beyond `Record<string, number>` and field mutation (GC-13); enum values across files (GC-12 covers reads of simple numeric members in the same file) | open |
-| RT-16 | Integer literal above 32 bits passed to a `number` parameter fails (`Number("1781918434515")` workaround); probably fixed together with RT-04 | open: still failing at 8788d5c (cycle 2). The literal is rejected wherever a `number` is expected: a call argument, `const x: number = 1781918434515`, a `return`, an object or array literal element, `map.get(3000000000)`, `f(2147483648)`, `f(-2147483649)`, `f(9007199254740993)`, and an inferred `const x = 1781918434515` passed as `number`. Compiles: `f(1781918434515.0)`, `f(1e12)`, an `any` parameter, `new Date(1781918434515)`, `x === 1700000000123`. Expected: an integer literal of any magnitude is assignable to `number` |
+| RT-16 | Integer literal above 32 bits passed to a `number` parameter fails (`Number("1781918434515")` workaround) | DONE: 9800ada (cycle 3). Integer literals up to 2^63-1 are accepted wherever a `number` is expected (call argument, typed const, `return`, object and array elements, `Map` keys, negative literals, inferred const). Limit: a literal of 2^63 or more does not compile, see RT-31. Locked in `tests/vm/data` |
 | RT-17 | `TextDecoder` (GC-09 added `TextEncoder.encode` only) | open |
 | RT-18 | `GC-03` follow-up: host functions can throw recoverable exceptions; SKYNET's host (`BackendRuntimeCache.Guard`) still swallows everything and returns null | closed by S-30 (189b026): the host marks I/O and database faults with `TsRecoverableHostException` |
 | RT-19 | A regular expression literal that starts with `=` does not lex: `"abc==".replace(/=+$/, "")` expected `"abc"`, actual compile error `Unexpected token: SlashEquals '/='` (also `/=$/`, `.split(/=/)`); `/[=]+$/` works | open (SKYNET waits: `stripPadding` keeps its loop) |
@@ -47,9 +47,12 @@ Audit date: 2026-12-01. Pinned runtime at audit time: `ab02046` (R27); since cyc
 | RT-22 | `new TextEncoder().encode(x)` with `x: any`: expected accepted, actual compile error "accepts zero arguments or one primitive string" (a `string` argument works) | open |
 | RT-23 | `\d` in a regular expression matches non-ASCII decimal digits, unlike JavaScript where it is `[0-9]` | open (verify; `tbh` frame parsing uses `\d` on ASCII input) |
 | RT-25 | A property that does not exist reads `null`, not `undefined`, on a `JSON.parse` result and on a host object: `x.missing === undefined` is false, `x.missing === null` true (a `Map.get` miss is `undefined`). Expected: `undefined` as in JavaScript | asked to the runtime side (cycle 2; SKYNET keeps `== null`, S-64) |
-| RT-26 | A negative bigint literal: `-5n` is typed `number`, and `(-5n) === (-5n)` throws `OverflowException`; reproduces at c7ea567 too. Expected: `bigint` typed, `true`. SKYNET writes `BigInt(-5)` where a negative bigint is needed | open (cycle 2) |
+| RT-26 | A negative bigint literal: `-5n` was typed `number`, and `(-5n) === (-5n)` threw `OverflowException` | DONE: 793d943 (cycle 3). `-5n` is a `bigint`, `-5n === BigInt(-5)`, `~5n`, `x++` on a bigint member work. Still open and unused by SKYNET: `+x` and `**` on bigint, `~` and `++` on `uint64`. SKYNET had no `BigInt(-5)` to replace; locks in `tests/vm/data` |
 | RT-27 | Static integer division truncates: `const s = 3000000000; s / 7` gives 428571428, `[1,2,3].length / 2` gives 1, literal `7 / 2` gives 3; JavaScript has only `number`, `/` must not truncate. Runtime side agreed (computes in double unless provably exact; `%` stays exact integer; `/=` follows `/`) | runtime queue (after RT-26, RT-05/06) |
 | RT-28 | A division of two integer literals by zero (`7 / 0`) is a runtime fault `InvalidOperationException: Division by zero` that kills the whole script/suite; JavaScript gives `Infinity` | open, reported |
+| RT-29 | Statements other than declarations, `const`/`let` initialisers and calls are silently dropped at the top level of a file: `let n = 0; if (true) { n = 5; }` leaves `n` 0, same for a bare block, `for`, `while` and `try`/`catch`; `a = 5;`, `b++`, `c += 3`, `arr.push(1)` do run. Expected: executed at module initialisation like JavaScript, or a compile diagnostic. Same at 8788d5c and 7ea6da3; SKYNET has no such statement | open, reported (cycle 3) |
+| RT-30 | The same exported class name in two files compiles without a diagnostic and the fields are `null` in both (`export class Box { v: string = "boxA"; ... }` in `a.ts` and `b.ts`, each `new Box()`: expected `boxA`/`boxB`, actual `null`; methods are right). Expected: it works or it is a compile error. SKYNET has no duplicated class name | open, reported (cycle 3) |
+| RT-31 | An integer literal of 2^63 or more does not compile: `f(9223372036854775808)` fails with "Value was either too large or too small for an Int64". Expected: it compiles as a `number` (double) like JavaScript. Workaround for users: `1e20` or a bigint. Found while validating RT-16 | open, reported (cycle 3) |
 | RT-24 | `JSON.parse` limits: input above 1 Mi characters or depth above 64 throws `RangeError`; expected a larger or configurable limit (request bodies reach 8 MiB) | open (SKYNET answers null for it, documented in `Backends/README.md`) |
 
 ## SKYNET-side work items
@@ -114,14 +117,14 @@ State legend: **NOW** = the runtime already supports it at the pin `c7ea567`; **
 | ID | Where | Now | Idiomatic | Runtime item |
 |---|---|---|---|---|
 | S-40 | `Backends/framework/http.ts:53-87` (`percentDecode`), `134-162` (`queryParam`) | hand-written percent decoding and query parsing | `decodeURIComponent`, `URLSearchParams` | RT-07 |
-| S-41 | `Backends/tbh/main.ts:394,404,405,411,412` | `(req) => handleX(req)` wrappers | `app.post(path, handleX)` | RT-05 |
-| S-42 | `Backends/tbh/modules/notification.ts:222` (`notificationHandlers()` builder function) | function that builds the handler table at call time | module-level `const handlers = {...}` imported elsewhere | RT-06 |
+| S-41 | `Backends/tbh/main.ts:394,404,405,411,412` | `(req) => handleX(req)` wrappers | `app.post(path, handleX)` | DONE (1eb4239, cycle 3): the wrappers are removed (`app.post(path, handleX)`); the symptom never existed in the tbh layout (the whole harness passes with and without them at 8788d5c too), RT-05 |
+| S-42 | `Backends/tbh/modules/notification.ts:222` (`notificationHandlers()` builder function) | function that builds the handler table at call time | module-level `const handlers = {...}` imported elsewhere | DONE (1eb4239, cycle 3): `notificationHandlers` is a module-level `const` of type `WsHandlers` imported by `main.ts` (`app.ws("/socket.io/", notificationHandlers)`); the old runtime crashed the `tbhws` suite on it, RT-06 |
 | S-43 | `Backends/framework/ws.ts:477-486`, lint `eslint.config.js:47-50` | handlers as function-typed properties (`open: (c) => ...`) | method shorthand / interface methods | RT-08 |
 | S-44 | `Backends/eslint.config.js:40-46` | object-literal getters and `readonly` fields assigned in the constructor banned (class getters/setters are allowed since cycle 1) | allow | RT-14 |
 | S-45 | `Backends/framework/http.ts:45` (`Handler = (req) => any`), `router.ts:270` (`Before`) | return type weakened to `any` | `Response \| Promise<Response>` | RT-09 |
 | S-46 | `Backends/framework/http.ts:101-102` (`textCache`+`textLoaded`, `queryList`+`queryParsed`) | separate flags next to the field | `T \| null` with narrowing | RT-10 (partly legitimate memoisation; **unsure**) |
 | S-47 | `GC/570/modules/Lobby.ts:2139` | explicit checks instead of `lobby?.members.map(...)` | optional chain | RT-11 |
-| S-48 | `GC/570/modules/shared/soIds.ts:39` | `DOTA_SO_WORKING_LOBBY_INVITE_CACHE = 2013` literal, because imported const-to-const aliases may read 0 | alias the shared const | RT-06 |
+| S-48 | `GC/570/modules/shared/soIds.ts:39` | `DOTA_SO_WORKING_LOBBY_INVITE_CACHE = 2013` literal, because imported const-to-const aliases may read 0 | alias the shared const | DONE (1eb4239, cycle 3): `DOTA_SO_WORKING_LOBBY_INVITE_CACHE = DOTA_SO_DYNAMIC_LOBBY`, the alias reads 2013 at module load (old runtime: null, `--verify-gc-ts` failed), RT-06 |
 | S-49 | `Backends/eslint.config.js:55-59` (`substr`, `globalThis`, `setTimeout`, `structuredClone`) | banned | | `for(;;)` is DONE (the runtime supports it, rule removed); the rest is not on the roadmap, harmless; decide per item whether the runtime should support it |
 | S-50 | `Backends/tbh/modules/util.ts:69-89` (`leBytesToDecimal`) | manual decimal big-number arithmetic, comment: a 64-bit SteamID does not fit a number | `BigInt` (the GC already uses `BigInt`, e.g. `GC/570/modules/Items.ts:352-356`) | DONE (a4cd1b9) |
 | S-51 | `GC/570/modules/Items.ts:360` (`containsNumber`) | loop | `Array#includes` | DONE (bc042a3) |
@@ -132,9 +135,22 @@ State legend: **NOW** = the runtime already supports it at the pin `c7ea567`; **
 |---|---|---|---|---|
 | S-60 | `Backends/tests/vm/lib/check.ts:16-21` (`eq`) | compares through `JSON.stringify` "so Int32/Int64/Float64 host numbers and literals compare" | `===` / deep equal | DONE (cycle 2: scalars `===`, arrays/objects by JSON text because JavaScript has no structural `===`) |
 | S-61 | `Backends/tests/vm/data/main.ts:25-26` | `back.uid == 1700000000123` with `eslint-disable eqeqeq` | `===` | DONE (cycle 2; the two json big-integer checks also lock exactness above 2^53 and a SteamID64) |
-| S-62 | `Backends/tests/vm/crypto/main.ts:126` | `Number("1781918434515")` because a >32-bit integer literal passed to a `number` parameter fails | the literal | RT-16: verified still failing at 8788d5c (matrix in the RT-16 row); stays `Number("1781918434515")` |
+| S-62 | `Backends/tests/vm/crypto/main.ts:126` | `Number("1781918434515")` because a >32-bit integer literal passed to a `number` parameter fails | the literal | DONE (1eb4239, cycle 3): `time.iso(1781918434515)`; lock in `tests/vm/data`, RT-16 |
 | S-63 | `GC/570/modules/Guilds.ts:604`, `Teams.ts:538` | `BigInt(String(accountId))` ("without BigInt on a double", commit 344756b) | `BigInt(accountId)` (used directly at `Economy.ts:143`) | DONE (cycle 2; equal bigint for Int32, Int64 and Float64 carriers) |
 | S-64 | `Backends/eslint.config.js:76` (`eqeqeq` with `{null: "ignore"}`), ~52 `== null` uses | `== null` because a missing property is `null` not `undefined` | `== null` is idiomatic JS | KEEP (cycle 2: a missing property reads `null` (RT-25), `x === undefined` is false, `== null` is correct whichever way RT-25 is decided) |
+
+### G3. Cycle 3 regression audit (pin 7ea6da3)
+
+| ID | Finding | State |
+|---|---|---|
+| C1-C3 | GC module initialisation order changed (24 modules, dependency order; `main.ts` now last); 53 non-literal module-level values and the 164-entry handler table (`id:source:raw`) are identical to 8788d5c | VERIFIED-WORKS, no change |
+| C4, C5 | load-time side effects in `Backends` are only `backend()` and `app.*` registrations in explicit source order; no two sibling modules share state at load | VERIFIED-WORKS; keep registration inside explicit `registerX()` calls |
+| C6, C7 | link-time renames affect only same-named functions, no stack traces or logs expose names; hot reload recompiles from scratch | VERIFIED-WORKS |
+| C8 | const-to-const alias across files read null at load (the S-48 reason) | fixed by RT-06 |
+| C9..C13 | duplicate exported function names work; number joins of RT-16 print and compare the same; no unary minus, `~` or `++` on bigint in GC; import cycles still `TS3003`; no persisted bytecode | VERIFIED-WORKS |
+| G1, G2 | top-level control flow dropped silently; same exported class name in two files gives null fields | reported as RT-29, RT-30 |
+| S-65 | negative bigint: no `BigInt(-5)` in the repo, locks added in `tests/vm/data` | DONE |
+| — | real game and a real Dota lobby (end to end) | not exercised in cycle 3; the VM suites replay every `tbh` request and the smoke covers lobby, party, guild and team flows |
 
 ### G2. Cycle 2 regression audit (pin 8788d5c)
 
@@ -165,7 +181,11 @@ Exit: all Validation green, `Backends/README.md` subset section and the lint con
 
 Pin `8788d5c`; rows S-13 (leftover), S-60, S-61, S-63 DONE, S-64 KEEP, S-62 waits for RT-16; A3 fixed; README subset section updated (single `number` class, static integer division trap, `any` and bigint mixing).
 
-### Cycle 3..n (pairs of cycles, SKYNET side and runtime side)
+### Cycle 3 (done): adopt RT-05/06, RT-16, RT-26
+
+Pin `7ea6da3`; rows S-41, S-42, S-48, S-62 DONE, S-65 added; new `tests/vm/modules` suite and six locks in `tests/vm/data`; README module bullets corrected. S-47 (RT-11) is not part of this cycle.
+
+### Cycle 4..n (pairs of cycles, SKYNET side and runtime side)
 
 For each group of RT items (RT-04 first, then RT-05/RT-06, RT-07, RT-08..RT-11, RT-12, RT-13..RT-17):
 1. SKYNET side: an agent flow (design, validate, implement, validate) rewrites the code to the idiomatic TypeScript listed in the table, deleting the workaround and the lint rule. It is expected to fail only on the runtime items not delivered yet.
@@ -186,3 +206,4 @@ No row of this file is open: no workaround for a runtime limit remains in `GC/` 
 | 2026-12-01 | Cycle 1 validated by validator D with fixes: class getters/setters and `for(;;)` lint rules removed (RT-14 and S-44 narrowed, S-49 `for(;;)` done), S-02b added, module backlog note added. |
 | 2026-12-01 | Cycle 2 (SKYNET side) done. Pin `8788d5c` (RT-00 closed by 1f995b2, no local patch; RT-04 delivered). Commit exists on the runtime branch `gc04-number-int64` only until the runtime side fast-forwards `main`; do not run `git submodule update --remote`. DONE: S-13, S-60, S-61, S-63, A3. S-62 waits for RT-16 (still failing, matrix recorded), S-64 KEEP. New items RT-25, RT-26 and verify-item V1. Checks: `npm test` 356 VM tests, `--verify-*` all pass, Dota smoke 119/119. |
 | 2026-12-01 | Cycle 2 validated by D (one README wording fix: the literal `7 / 2` is 3, typed operands give 3.5; literal `7 / 0` faults, RT-28). RT-16 delivered by the runtime side on branch `rt16-number-literals` (9800ada, on top of 8788d5c), adopted in cycle 3 (S-62). RT-06 root cause confirmed by the runtime side (module initialisers run in alphabetical path order, not dependency order); RT-05 does not reproduce at 9800ada, SKYNET verifies by removing the wrappers; related group: same-named exports across modules, `import * as m`, `export default ident;`, imported `app` null by init order. |
+| 2026-12-01 | Cycle 3 (SKYNET side) done. Pin `7ea6da3` (branch `rt05-06-module-linking` only; no `submodule update --remote`): RT-16 (9800ada), RT-26 (793d943), RT-06 and RT-05 (7ea6da3) delivered. DONE: S-41, S-42, S-48, S-62, S-65. New runtime items RT-29 (top-level control flow dropped), RT-30 (duplicate exported class names), RT-31 (literals of 2^63 or more). Checks: `npm test` 368 VM tests (356 + 6 `modules` + 6 `data`), `gen:test` 9, `--verify-*` all pass with the same line counts as before (backends 159, gc-ts 103, netrelay 58, persistence 2, webapi 30, identity 55), Dota smoke 119/119. Validated by the cycle 3 validator (README wording of the RT-16 limit, the ordering claim of the `modules` check). |

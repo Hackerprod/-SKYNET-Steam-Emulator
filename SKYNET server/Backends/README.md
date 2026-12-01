@@ -118,7 +118,8 @@ export async function handle(): Promise<boolean> {
 
 Import only from `../framework/backend`. Modules must not call `be*` functions directly (checked by
 `tools/verify-backends-boundaries.ps1`). Extra source files go in `<id>/modules/` and are compiled with the module;
-their exported names are shared with the module, so keep function names unique across files.
+files may declare and export functions with the same name (`handle` in two files): the runtime links each call to the
+function of the file that declares it. Exported class names must be unique across files (see "The TypeScript subset").
 
 ### Routing
 
@@ -355,9 +356,9 @@ Does not compile:
 - destructuring outside declarations (`for (const [k, v] of map)`, `([k, v]) => ...`), iterating generators
 - `readonly` class fields assigned in the constructor, assigning `array.length`
 - a union of `Promise` and plain return types for handlers: the framework types handlers as `(req) => any`
-- an integer literal beyond 32 bits wherever a `number` is expected (RT-16): a call argument
-  (`time.iso(1781918434515)`), `const ms: number = 1781918434515`, a `return`, an object or array literal element,
-  `map.get(3000000000)`, and a `const x = 1781918434515` later passed as a `number`: use `Number("1781918434515")`
+- an integer literal of 2^63 or more (`f(9223372036854775808)`, RT-31): write `1e20` or use a bigint
+- `import "./x"` (side effects only), `new m.Class()` and `m` as a value or assignment target with `import * as m`,
+  and `export default <expression>` (only `export default name;` works)
 - an array literal mixing types (`[1, "a", null]`): declare it as `any[]` first
 - narrowing of `T | null` class fields: copy to a local or keep a separate boolean flag
 - a regular expression literal that starts with `=` (`/=+$/`): the lexer reads `/=` as an operator (RT-19)
@@ -396,16 +397,14 @@ Compiles but misbehaves:
 - the instruction budget, time limit and memory limit are set by the host (currently 100 million instructions, 10 s,
   256 MB per call); recursion depth is limited to 256 frames. A TypeScript `throw` is catchable by TypeScript; a
   host function throws only `Error("Host function failed")` (see Errors).
-- Function names are shared by every source file of a module (renamed on conflict for private helpers, but exported
-  names must be unique).
+- two source files that export a class with the same name: `new X()` reads its fields as `null` in both (methods
+  work). Keep exported class names unique; functions, constants, interfaces and types may repeat.
 - Compile errors are reported for several files at once and cascade: when a library file fails to compile, every file
   importing it reports "Cannot return 'void'" style errors. Fix the first error in the list, usually a file other than
   the one you were editing.
-- a module-level `const` of another source file is not initialised yet when the entry file runs its top-level code
-  (`app.ws("/x", handlersFromAnotherFile)` registers `undefined`): export a function that builds the object and call it
-  (`app.ws("/x", makeHandlers())`)
-- an imported function passed as a value (`run(handleWs)`) is evaluated as its result; wrap it: `run(() => handleWs())`.
-  A class instance is not assignable to an interface-typed parameter it only matches structurally.
+- statements other than declarations, `const`/`let` initialisers and calls are dropped at the top level of a file
+  (`if`, `for`, `while`, `try` or a bare block outside any function never runs); put them in a function
+- a class instance is not assignable to an interface-typed parameter it only matches structurally.
 - an interface member declared as a method (`open?(c: X): any`) does not accept an object literal; declare the
   property as a function type (`open?: (c: X) => any`). `Map<number, Map<string, any>>` fails on the `>>` token; write
   `> >` or use a type alias.
@@ -416,7 +415,10 @@ Works (checked): `async`/`await` (async arrows and functions, `await` on sync va
 plain objects, closures, default and rest parameters, spread, optional chaining, `??`, template literals, classes at the
 top level (constructor-assigned fields, `implements`), generics, interfaces and type aliases, `Map`, `Set`,
 `for..in` over host objects, `for..of` over arrays and `Uint8Array`, tuple types (`[string, string][]`), optional arrow
-parameters, `+` on `any`, `Date.now()`/`Date.parse`, `JSON.parse` (a `SyntaxError` is catchable), `new TextEncoder().encode(string)`, `BigInt`, `Map`/`Set` with `bigint` keys, `Array#includes`, `Record<string, number>`, `export type { }` re-exports, string
+parameters, `+` on `any`, `Date.now()`/`Date.parse`, `JSON.parse` (a `SyntaxError` is catchable), `new TextEncoder().encode(string)`, `BigInt`, negative bigint literals (`-5n`), `Map`/`Set` with `bigint` keys, `Array#includes`, `Record<string, number>`, `export type { }` re-exports, integer literals up to 2^63-1 (larger ones do not compile: `f(9223372036854775808)` fails with "Value was either too large or too small for an Int64"; write `1e20` or use a bigint), modules that start in
+dependency order (a file after every file it imports, so a module-level `const` read from another file at load is
+initialised; a cycle is a compile error), functions passed as values across files (`app.post(path, handle)`),
+`import * as m` with `m.f(1)`, `m.f` and `m.value`, `export default name;`, `export { x } from`, string
 `split/slice/substring/indexOf/includes/startsWith/endsWith/charCodeAt/padStart/repeat/replaceAll(string)`, array
 `map/filter/reduce/sort/find/some/every/concat/slice/splice/join/forEach`, `new Uint8Array(number[])`, `Math.*`,
 `parseInt`, `Number()`.
