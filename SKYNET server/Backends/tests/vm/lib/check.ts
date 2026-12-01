@@ -11,11 +11,14 @@ export function check(name: string, ok: boolean, detail: string = ""): void {
     }
 }
 
-// Compares by text so Int32/Int64/Float64 host numbers and literals compare as the test author reads them.
+// Scalars compare with ===, which holds across the Int32, Int64 and Float64 carriers of a number; arrays and objects
+// have no structural ===, so they compare by their JSON text.
 export function eq(name: string, actual: unknown, expected: unknown): void {
-    const a = JSON.stringify(actual);
-    const e = JSON.stringify(expected);
-    check(name, a === e, `expected ${e} got ${a}`);
+    const ok =
+        typeof actual === "object" && actual !== null
+            ? JSON.stringify(actual) === JSON.stringify(expected)
+            : actual === expected;
+    check(name, ok, `expected ${JSON.stringify(expected)} got ${JSON.stringify(actual)}`);
 }
 
 // A value the test expects to exist (the framework helpers give null for invalid input).

@@ -22,8 +22,7 @@ export async function run(): Promise<string> {
         nested: { ok: true }
     });
     check("store int compares === literal", back.n === 5);
-    // eslint-disable-next-line eqeqeq
-    check("store int64 compares == literal", back.uid == 1700000000123);
+    check("store int64 compares === literal", back.uid === 1700000000123);
     store.put("accounts", "a2", { n: 2 });
     store.put("accounts", "b1", { n: 3 });
     store.put("other", "a1", { n: 9 });
@@ -52,8 +51,18 @@ export async function run(): Promise<string> {
     eq("json.get nested", json.get(parsed, "a.b.1.c"), "deep");
     eq("json.get missing", json.get(parsed, "a.x.y", "dflt"), "dflt");
     check("json integer is === literal", parsed.n === 7);
-    // eslint-disable-next-line eqeqeq
-    check("json big integer == literal", parsed.big == 1700000000123);
+    check("json big integer === literal", parsed.big === 1700000000123);
+    check(
+        "json integer above 2^53 is exact",
+        JSON.stringify(json.parse('{"a":9007199254740993}')) === '{"a":9007199254740993}'
+    );
+    check(
+        "json large integer converts to BigInt exactly",
+        BigInt(json.parse('{"a":9007199254740993}').a) === 9007199254740993n
+    );
+    const steamId = json.parse('{"id":76561198000000000}');
+    check("json SteamID64 round trips exactly", JSON.stringify(steamId) === '{"id":76561198000000000}');
+    check("json SteamID64 equals the BigInt value", BigInt(steamId.id) === 76561198000000000n);
     eq("json fraction", parsed.f, 2.5);
     eq("json.keys", json.keys(parsed), ["a", "n", "f", "big", "s"]);
     eq("json.keys of non-object", json.keys("x"), []);
@@ -62,7 +71,7 @@ export async function run(): Promise<string> {
     eq("json.asString null", json.asString(null, "z"), "z");
     eq("json.asNumber string", json.asNumber("12"), 12);
     eq("json.asNumber garbage", json.asNumber("zz", -1), -1);
-    eq("json.stringify", json.stringify({ k: mixed }), '{"k":[1,"a",null,true]}');
+    eq("json.stringify", JSON.stringify({ k: mixed }), '{"k":[1,"a",null,true]}');
     eq("json.parse of invalid text is null", json.parse("{broken"), null);
     eq("json.parse of an empty text is null", json.parse(""), null);
     eq("json.parse of text after the value is null", json.parse("1 2"), null);

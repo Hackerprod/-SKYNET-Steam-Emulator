@@ -1,3 +1,4 @@
+using TypeSharp.VM.Memory;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging.Abstractions;
 using SKYNET_server.Models;
@@ -191,6 +192,7 @@ public static class GcScriptSelfCheck
         ok &= ExpectResponse(plugin, context, 8944, 8945, 1, write);
         ok &= ExpectResponse(plugin, context, 9023, 9024, 1, write);
         ok &= ExpectUnhandled(plugin, context, 999999, write);
+        ok &= ExpectProtoInt64IsBigInt(contentRoot, write);
 
         foreach (var entry in trace.GetSince(0))
         {
@@ -1244,6 +1246,35 @@ public static class GcScriptSelfCheck
         write(
             $"connected players flow -> handled={response.Handled}, queued={queuedMessages.Count}, " +
             $"state={lobby?.state}, gameState={lobby?.GameState}, leaver={member?.LeaverStatus}, ok={ok}");
+        return ok;
+    }
+
+    // A proto int64 field decodes to the BigInt carrier because the generated TypeScript contract types it bigint
+    // (a bigint-typed field compares === with a bigint literal; an Int64 number carrier would not).
+    private static bool ExpectProtoInt64IsBigInt(string contentRoot, Action<string> write)
+    {
+        var codec = new GameCoordinatorProtoCodec();
+        codec.ConfigureApp(
+            GameCoordinatorAppCatalog.LoadApp(DotaAppId, Path.Combine(contentRoot, "GC", "570")),
+            typeof(GameCoordinatorScriptPlugin).Assembly);
+
+        var ok = true;
+        var expected = new (long Value, System.Numerics.BigInteger Big)[]
+        {
+            (5L, 5),
+            (-5L, -5),
+            (9007199254740993L, System.Numerics.BigInteger.Parse("9007199254740993"))
+        };
+        foreach (var (value, big) in expected)
+        {
+            var payload = Serialize(new CMsgDOTALeagueNodeGroup.TeamStanding { Score = value });
+            var decoded = codec.Decode(DotaAppId, "CMsgDOTALeagueNodeGroup+TeamStanding", payload) as TsObjectValue;
+            var score = decoded?.Value.GetField("score") as TsBigIntValue;
+            var itemOk = score != null && score.Value == big;
+            write($"proto int64 score {value} -> bigint carrier={score != null}, value={score?.Value}, ok={itemOk}");
+            ok &= itemOk;
+        }
+
         return ok;
     }
 

@@ -656,7 +656,7 @@ public sealed class GameCoordinatorProtoCodec
 
         if (value is long longValue)
         {
-            return TsValue.FromInt64(longValue);
+            return TsValue.FromBigInt(longValue);
         }
 
         if (value is float floatValue)

@@ -535,7 +535,7 @@ function sendTeamPopup(ctx: RawMessageContext, accountId: number, id: number, te
 }
 
 function steamIdFromAccountId(accountId: number): bigint {
-    return 76561197960265728n + BigInt(String(accountId));
+    return 76561197960265728n + BigInt(accountId);
 }
 
 function hasText(value: string | undefined): boolean {
