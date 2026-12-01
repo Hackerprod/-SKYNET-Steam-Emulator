@@ -381,8 +381,10 @@ Compiles but misbehaves:
   fits a 64-bit long, which is an exact Int64 (`9007199254740993` round-trips); beyond the long range it rounds like
   JavaScript. `JSON.stringify` writes a `bigint` as a quoted string (`5n` gives `"5"`) and an Int64 as digits.
 - static integer division truncates: a local the compiler infers as an integer (`const s = 3000000000; s / 7` gives
-  428571428, `[1, 2, 3].length / 2` gives 1). Operands typed `number` and `any` operands divide as JavaScript does
-  (`7 / 2` is 3.5, `x / 0` is Infinity). Declare `const s: number = ...` or use `Math.floor` when the intent is explicit.
+  428571428, `[1, 2, 3].length / 2` gives 1; two integer literals too: `7 / 2` gives 3). Operands typed `number` and `any`
+  operands divide as JavaScript does (`div(a: number, b: number)` with `div(7, 2)` is 3.5, a typed or `any` `x / 0` is
+  Infinity). A division of two integer literals by zero (`7 / 0`) is a runtime fault (`Division by zero`) that stops the
+  whole suite (roadmap RT-28). Declare `const s: number = ...` or use `Math.floor` when the intent is explicit.
 - arithmetic on `any` follows JavaScript only for `any` operands that are not bigint: mixing a bigint with a number on
   `any` returns a bigint (`7n + 5` gives `12n`; JavaScript would throw).
 - `JSON.parse` accepts at most 1 Mi characters and 64 nesting levels and throws a `RangeError` above that;
