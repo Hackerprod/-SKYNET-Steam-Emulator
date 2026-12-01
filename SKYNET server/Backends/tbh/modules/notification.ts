@@ -7,10 +7,6 @@ const PING_INTERVAL_MS = 25000;
 const PING_TIMEOUT_MS = 20000;
 const DENIED_REASON = "bad gamerId";
 
-function isDigit(code: number): boolean {
-    return code >= 48 && code <= 57;
-}
-
 function openPacket(sid: string): string {
     return `0{"sid":"${sid}","upgrades":[],"pingInterval":${PING_INTERVAL_MS},"pingTimeout":${PING_TIMEOUT_MS}}`;
 }
@@ -36,12 +32,12 @@ function authorizeEvent(c: WsConn, ackId: string, arg: unknown): void {
 }
 
 function handleEvent(c: WsConn, text: string): void {
-    let at = 2;
-    while (at < text.length && isDigit(text.charCodeAt(at))) {
-        at = at + 1;
+    const packet = /^42(\d*)([\s\S]*)$/.exec(text);
+    if (packet == null) {
+        return;
     }
-    const ackId = text.substring(2, at);
-    const parsed = json.parse(text.substring(at));
+    const ackId = packet[1];
+    const parsed = json.parse(packet[2]);
     if (!Array.isArray(parsed) || parsed.length === 0 || typeof parsed[0] !== "string") {
         log.warn(`notification: ignored malformed event packet (${text.length} chars)`);
         return;

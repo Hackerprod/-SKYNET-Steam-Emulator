@@ -45,7 +45,7 @@ async function login(appId: string): Promise<string> {
         "/federation/single/v1.3/authorize",
         "",
         [["client_app_id", appId]],
-        beUtf8Encode(body)
+        new TextEncoder().encode(body)
     );
     await handle();
     const d = beTestDecision();
@@ -104,7 +104,7 @@ export async function run(): Promise<string> {
     eq("other path is not a socket", r.decision, "fallthrough");
     r = await wsText(entry, 3, CAP_WS_CLIENT_PING);
     eq("rejected connection is unknown", r.handled, false);
-    beTestSetRequest("GET", SOCKET_HOST, "/socket.io/", EIO, [], beUtf8Encode(""));
+    beTestSetRequest("GET", SOCKET_HOST, "/socket.io/", EIO, [], new TextEncoder().encode(""));
     await handle();
     eq("plain HTTP on the socket path is still a 404", beTestDecision().status, 404);
 
@@ -183,7 +183,7 @@ export async function run(): Promise<string> {
             warned = true;
         }
         if (line.includes("no reply to event chat")) {
-            loggedEvent = loggedEvent + 1;
+            loggedEvent++;
         }
     }
     check("binary frame is logged", warned);
@@ -191,7 +191,7 @@ export async function run(): Promise<string> {
     let loggedAgain = 0;
     for (const line of beTestLogs()) {
         if (line.includes("no reply to event chat")) {
-            loggedAgain = loggedAgain + 1;
+            loggedAgain++;
         }
     }
     eq("other event is logged once per connection", [loggedEvent, loggedAgain], [1, 1]);

@@ -31,7 +31,7 @@ interface SessionRow {
 
 // The player identity of an authorize body: the SteamID64 inside the Steam ticket (8 bytes little endian at offset 12),
 // else an id derived from the device. Returns [user id, steam id or ""].
-export function playerIdentity(ticketHex: string, deviceId: string): string[] {
+export function playerIdentity(ticketHex: string, deviceId: string): [string, string] {
     const ticket = enc.fromHex(ticketHex);
     if (ticket != null && ticket.length >= 20) {
         const steamId = leBytesToDecimal(ticket.slice(12, 20));
@@ -143,7 +143,7 @@ export function handleAuthorize(req: BackendRequest): BackendResponse {
             store.delete("sessions", oldest);
         }
     }
-    user.logins = user.logins + 1;
+    user.logins++;
     user.lastLogin = time.iso(nowMs);
     store.put("users", userId, user);
 

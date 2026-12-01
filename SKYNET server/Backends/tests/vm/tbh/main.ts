@@ -2,7 +2,7 @@
 import { crypto, enc, fixtures, jwt, json, store, time } from "../../../framework/backend";
 import { handle } from "../../../tbh/main";
 import { playerIdentity, sessionSecret } from "../../../tbh/modules/auth";
-import { epochToIsoSeconds, isoSecondsToEpoch, jsonQuote, leBytesToDecimal } from "../../../tbh/modules/util";
+import { epochToIsoSeconds, isoSecondsToEpoch, leBytesToDecimal } from "../../../tbh/modules/util";
 import { check, eq, headerOf, must, summarize } from "../lib/check";
 import type { Decision } from "../lib/check";
 import {
@@ -37,7 +37,7 @@ async function send(
     headers: string[][] = [],
     body: string = ""
 ): Promise<Decision> {
-    beTestSetRequest(method, host, path, "", headers, beUtf8Encode(body));
+    beTestSetRequest(method, host, path, "", headers, new TextEncoder().encode(body));
     await handle();
     return beTestDecision();
 }
@@ -49,15 +49,7 @@ function text(d: Decision): string {
 // Replaces the number after the last "nonce" key (plain or escaped inside a string) with N.
 function maskNonce(doc: string): string {
     const at = doc.lastIndexOf("nonce");
-    let start = at;
-    while (start < doc.length && !(doc.charCodeAt(start) >= 48 && doc.charCodeAt(start) <= 57)) {
-        start = start + 1;
-    }
-    let end = start;
-    while (end < doc.length && doc.charCodeAt(end) >= 48 && doc.charCodeAt(end) <= 57) {
-        end = end + 1;
-    }
-    return `${doc.substring(0, start)}N${doc.substring(end)}`;
+    return `${doc.substring(0, at)}${doc.substring(at).replace(/\d+/, "N")}`;
 }
 
 function claimTimes(doc: string): string[] {
@@ -99,9 +91,7 @@ export async function run(): Promise<string> {
     eq("derived identity is stable", playerIdentity("zz", "some-device"), derived);
     eq("iso to epoch", isoSecondsToEpoch("2026-12-01T02:51:39Z"), 1796093499);
     eq("epoch to iso", epochToIsoSeconds(1796093499), "2026-12-01T02:51:39Z");
-    // The control character comes from a byte: the runtime does not read \u escapes in string literals.
-    const control = must(enc.utf8Text(new Uint8Array([97, 34, 92, 10, 1])));
-    eq("jsonQuote escapes", jsonQuote(control), '"a\\"\\\\\\n\\' + "u0001" + '"');
+    eq("stringify escapes", JSON.stringify('a"\\\n\u0001'), '"a\\"\\\\\\n\\u0001"');
 
     // Fixture bytes are the capture
     eq("manifest fixture is the capture", fixtures.text("manifest.json.txt"), CAP_MANIFEST);

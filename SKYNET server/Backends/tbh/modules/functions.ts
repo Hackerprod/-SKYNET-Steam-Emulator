@@ -1,7 +1,7 @@
 // Server-side function calls and the data upload endpoints of the game backend.
 import { BackendRequest, BackendResponse, fixtures, json, log, res, store, time } from "../../framework/backend";
 import { sessionUser } from "./auth";
-import { backendError, epochToIsoSeconds, isoSecondsToEpoch, jsonQuote, randomInt31 } from "./util";
+import { backendError, epochToIsoSeconds, isoSecondsToEpoch, randomInt31 } from "./util";
 
 const NO_CONTENT_ETAG = 'W/"2-vyGp6PvFo4RvsFtPoIWeCReyIC8"';
 const CLAIMABLE_KEY = '"claimableAt": "';
@@ -9,7 +9,7 @@ const NONCE_KEY = '"nonce": ';
 
 // The result of a function call travels as a JSON document inside a JSON string.
 function resultResponse(inner: string): BackendResponse {
-    return res.text(`{"result":${jsonQuote(inner)}}`, 200, "application/json; charset=utf-8", [
+    return res.text(`{"result":${JSON.stringify(inner)}}`, 200, "application/json; charset=utf-8", [
         ["X-Powered-By", "Express"]
     ]);
 }
@@ -20,11 +20,8 @@ function withFreshNonce(doc: string): string {
     if (at < 0) {
         return doc;
     }
-    let end = at + NONCE_KEY.length;
-    while (end < doc.length && doc.charCodeAt(end) >= 48 && doc.charCodeAt(end) <= 57) {
-        end = end + 1;
-    }
-    return `${doc.substring(0, at + NONCE_KEY.length)}${randomInt31()}${doc.substring(end)}`;
+    const digits = at + NONCE_KEY.length;
+    return `${doc.substring(0, digits)}${doc.substring(digits).replace(/^\d*/, String(randomInt31()))}`;
 }
 
 // Moves every claimableAt time so the first one is "now"; the spacing between them stays as recorded.
