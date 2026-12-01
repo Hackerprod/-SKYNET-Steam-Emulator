@@ -356,6 +356,9 @@ Does not compile:
 - destructuring outside declarations (`for (const [k, v] of map)`, `([k, v]) => ...`), iterating generators
 - `readonly` class fields assigned in the constructor, assigning `array.length`
 - a union of `Promise` and plain return types for handlers: the framework types handlers as `(req) => any`
+- assigning a quotient to an inferred integer member or element: `const o = { n: 9 }; o.n = o.n / 2`, `o.n /= 2`,
+  `const a = [9]; a[0] %= 4` (declare `{ n: number }` or `number[]`)
+- `const a: uint32 = 7` and `const a: float32 = 1` (an integer literal is only assignable to `int32`/`int64`, RT-35)
 - an integer literal of 2^63 or more (`f(9223372036854775808)`, RT-31): write `1e20` or use a bigint
 - `import "./x"` (side effects only), `new m.Class()` and `m` as a value or assignment target with `import * as m`,
   and `export default <expression>` (only `export default name;` works)
@@ -364,7 +367,7 @@ Does not compile:
 - a regular expression literal that starts with `=` (`/=+$/`): the lexer reads `/=` as an operator (RT-19)
 - `Object.keys` of a value that came from a host function (a `store` row, `beReq()`) throws a TypeError (RT-20): use
   `json.keys`, which works on every object; the lint rule bans every `Object.*`
-- missing members: `Object.entries/values/assign`, `TextDecoder`, `btoa`, `encodeURIComponent`, `substr`,
+- missing members: `Object.entries/values/assign/is`, `TextDecoder`, `btoa`, `encodeURIComponent`, `substr`,
   `localeCompare`, `Number#toString/toFixed`, `Uint8Array#fill/indexOf/buffer`, `Uint8Array.from`,
   `hasOwnProperty`, `Symbol`, `globalThis`, `structuredClone`, `setTimeout`, the `Promise` global (async functions work;
   only a direct `await Promise.resolve(x)` exists)
@@ -381,11 +384,23 @@ Compiles but misbehaves:
   larger), fractions as Float64. `JSON.parse` gives Float64 for every number except an integer token beyond +-2^53 that
   fits a 64-bit long, which is an exact Int64 (`9007199254740993` round-trips); beyond the long range it rounds like
   JavaScript. `JSON.stringify` writes a `bigint` as a quoted string (`5n` gives `"5"`) and an Int64 as digits.
-- static integer division truncates: a local the compiler infers as an integer (`const s = 3000000000; s / 7` gives
-  428571428, `[1, 2, 3].length / 2` gives 1; two integer literals too: `7 / 2` gives 3). Operands typed `number` and `any`
-  operands divide as JavaScript does (`div(a: number, b: number)` with `div(7, 2)` is 3.5, a typed or `any` `x / 0` is
-  Infinity). A division of two integer literals by zero (`7 / 0`) is a runtime fault (`Division by zero`) that stops the
-  whole suite (roadmap RT-28). Declare `const s: number = ...` or use `Math.floor` when the intent is explicit.
+- `/` and `%` follow JavaScript for every operand except `bigint` and `uint64`: `7 / 2` is 3.5, `[1, 2, 3].length / 2` is
+  1.5, `x / 0` is Infinity or -Infinity, `0 / 0` and `x % 0` are NaN, `-4 % 2` is -0 (it prints "0" and equals 0) and an
+  exact quotient is the integer (`6 / 3 === 2`, it finds the `Map` key 2). Whole-number division is explicit:
+  `Math.floor(a / b)`, `Math.trunc(a / b)` for negative operands, or `(a / b) | 0`. Pass whole numbers to host
+  functions: `BackendArgs.Int` (the one number reader of the Backends host) truncates a fraction toward zero and throws
+  on NaN, Infinity and values outside the Int32 range. `%` stays exact for any 64-bit integer. `bigint` and `uint64`
+  divide as integers.
+- bitwise operators and shifts on numbers wrap to 32 bits as in JavaScript when an operand is typed `number`
+  (`const b: number = 3000000000; b | 0` is -1294967296, `3e10 | 0` is -64771072). A literal or constant above 2^31 and
+  an `any` operand keep 64 bits: `3000000000 | 0` is 3000000000, and `json.parse("3000000000") | 0` is 3000000000
+  (`json.parse` returns `any`; JavaScript gives -1294967296): type the value `number` first when 32-bit wrapping matters.
+- a fractional array index reads the truncated element (`[10, 20, 30][1.5]` is 20; JavaScript gives `undefined`), so
+  `a[i / 2]` needs a whole `i / 2` (RT-32)
+- a number turned into text with `+` or a template follows the host culture (`"" + 3.5` is "3,5" under a comma culture)
+  and prints Infinity as the infinity sign (U+221E); `String(x)` and `JSON.stringify` do not (RT-33)
+- a division of `bigint` by zero known at compile time (`7n / 0n` on two typed locals) is not catchable: it ends the
+  call with `Division by zero` (RT-34); a `bigint` through `any` throws a catchable error
 - arithmetic on `any` follows JavaScript only for `any` operands that are not bigint: mixing a bigint with a number on
   `any` returns a bigint (`7n + 5` gives `12n`; JavaScript would throw).
 - `JSON.parse` accepts at most 1 Mi characters and 64 nesting levels and throws a `RangeError` above that;
@@ -421,7 +436,7 @@ initialised; a cycle is a compile error), functions passed as values across file
 `import * as m` with `m.f(1)`, `m.f` and `m.value`, `export default name;`, `export { x } from`, string
 `split/slice/substring/indexOf/includes/startsWith/endsWith/charCodeAt/padStart/repeat/replaceAll(string)`, array
 `map/filter/reduce/sort/find/some/every/concat/slice/splice/join/forEach`, `new Uint8Array(number[])`, `Math.*`,
-`parseInt`, `Number()`.
+`parseInt`, `Number()`, `/` and `%` with JavaScript results, division by zero as a value.
 
 ## Host functions
 
