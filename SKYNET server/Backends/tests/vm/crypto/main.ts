@@ -123,7 +123,7 @@ export async function run(): Promise<string> {
 
     // Time
     check("time.nowMs is current", time.nowMs() > 1700000000000);
-    eq("time.iso", time.iso(Number("1781918434515")), "2026-06-20T01:20:34.515Z");
+    eq("time.iso", time.iso(1781918434515), "2026-06-20T01:20:34.515Z");
     eq("time.isoNow shape", time.isoNow().length, 24);
 
     return summarize();

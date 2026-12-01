@@ -18,7 +18,7 @@ app.get("/game/setting/v1", () =>
         ["Etag", NO_CONTENT_ETAG]
     ])
 );
-app.post("/federation/single/v1.3/authorize", (req) => handleAuthorize(req));
+app.post("/federation/single/v1.3/authorize", handleAuthorize);
 
 // api host
 app.get("/data/setting/version/s", () =>
@@ -28,18 +28,18 @@ app.get("/data/setting/version/s", () =>
 );
 app.get("/data/time/v1", () => res.text(`{"utcTime":"${time.isoNow()}"}`, 200, "application/json"));
 app.get("/object-storage/folders/snapshot/presigned", () => backendError(404, "NotFound", "not exist file"));
-app.post("/backend-function/base/v1", (req) => handleBackendFunction(req));
-app.post("/data/gameLog/v2/DataSnap/:n", (req) => handleDataSnap(req));
+app.post("/backend-function/base/v1", handleBackendFunction);
+app.post("/data/gameLog/v2/DataSnap/:n", handleDataSnap);
 
 // telemetry host
 app.put("/log/v1", () => res.text("OK", 200, "text/plain; charset=utf-8"));
 
 // content host
-app.get("/manifest.json", () => handleManifest());
-app.get("/files/:dir/:name", (req) => handleContentFile(req));
+app.get("/manifest.json", handleManifest);
+app.get("/files/:dir/:name", handleContentFile);
 
 // notification host: socket.io (engine.io v3) over a WebSocket
-app.ws("/socket.io/", notificationHandlers());
+app.ws("/socket.io/", notificationHandlers);
 
 // Anything else on a claimed host: the backend's own not-found body, and a log line so gaps are visible.
 app.any("/*rest", (req) => {

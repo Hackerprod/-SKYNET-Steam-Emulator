@@ -35,8 +35,4 @@ export const DOTA_GC_SOCACHE_FILE_VERSION = 20;
 // real client: [2004, 2013, 2014, 2015, 2016]). It is NOT the pending lobby invite:
 // that SO is DOTA_SO_LOBBY_INVITE_CANONICAL (2011, client.dll
 // CProtoBufSharedObject<CSODOTALobbyInvite, 2011>).
-//
-// Keep this as a direct literal. The TypeScript runtime may evaluate imported
-// const-to-const aliases before the referenced export is materialized, which can
-// turn the SO type into 0 in the generated cache subscription.
-export const DOTA_SO_WORKING_LOBBY_INVITE_CACHE = 2013;
+export const DOTA_SO_WORKING_LOBBY_INVITE_CACHE = DOTA_SO_DYNAMIC_LOBBY;

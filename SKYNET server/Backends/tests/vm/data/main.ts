@@ -1,6 +1,16 @@
 import { fixture, fixtures, json, log, store } from "../../../framework/backend";
 import { check, eq, summarize } from "../lib/check";
 
+const BIG_MS: number = 1781918434515;
+
+function echoNumber(n: number): number {
+    return n;
+}
+
+function bigLiteral(): number {
+    return 3000000000;
+}
+
 export async function run(): Promise<string> {
     // Storage through the fake host
     eq("store.get miss", store.get("accounts", "a1"), null);
@@ -63,6 +73,19 @@ export async function run(): Promise<string> {
     const steamId = json.parse('{"id":76561198000000000}');
     check("json SteamID64 round trips exactly", JSON.stringify(steamId) === '{"id":76561198000000000}');
     check("json SteamID64 equals the BigInt value", BigInt(steamId.id) === 76561198000000000n);
+
+    // Integer literals beyond 32 bits are accepted wherever a number is expected.
+    const holder: { ms: number } = { ms: 1781918434515 };
+    const byMs = new Map<number, string>();
+    byMs.set(3000000000, "x");
+    check("big integer literal as an argument", echoNumber(1781918434515) === 1781918434515);
+    check("big integer literal as a return value", bigLiteral() === 3000000000);
+    check("big integer literal in a typed const and an object member", BIG_MS === holder.ms);
+    check("big integer literal as a Map key", byMs.get(3000000000) === "x");
+
+    // A negative bigint literal is a real bigint.
+    check("negative bigint literal", -5n === BigInt(-5) && -5n < 0n && typeof -5n === "bigint");
+    check("negative bigint Map key", new Map<bigint, string>().set(-5n, "k").get(BigInt(-5)) === "k");
     eq("json fraction", parsed.f, 2.5);
     eq("json.keys", json.keys(parsed), ["a", "n", "f", "big", "s"]);
     eq("json.keys of non-object", json.keys("x"), []);
