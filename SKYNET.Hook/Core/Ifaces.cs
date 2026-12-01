@@ -140,7 +140,15 @@ internal static class Factory
 
     private static int _faults;
 
+    /// <summary>Every game call into an interface object lands here; the handler timer (StallWatch) brackets it.</summary>
     private static long Dispatch(ObjSlot s, long[] r)
+    {
+        var tok = StallWatch.Enter(s.Name);
+        try { return Invoke(s, r); }
+        finally { StallWatch.Leave(tok); }
+    }
+
+    private static long Invoke(ObjSlot s, long[] r)
     {
         var n = Interlocked.Increment(ref s.Hits);
         if (s.Impl != null)

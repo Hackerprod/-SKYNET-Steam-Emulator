@@ -12,8 +12,8 @@ internal static class SteamClient
 {
     private static int _pipes;
     private static readonly HashSet<int> Open = new HashSet<int>();
-    private static void PipeOpened(int p) { lock (Open) Open.Add(p); }
-    private static void PipeClosed(int p) { lock (Open) Open.Remove(p); }
+    private static void PipeOpened(int p) { lock (Open) Open.Add(p); StallWatch.Paused = false; }
+    private static void PipeClosed(int p) { bool none; lock (Open) { Open.Remove(p); none = Open.Count == 0; } if (none) StallWatch.Paused = true; }
     private static bool AllClosed() { lock (Open) return Open.Count == 0; }
 
     /// <summary>Pipe numbers: 1, 3, 4, ...; 2 is reserved for the local game server (SteamClientShim.GsHandle).</summary>

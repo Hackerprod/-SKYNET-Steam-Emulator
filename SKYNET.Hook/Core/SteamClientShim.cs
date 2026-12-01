@@ -97,6 +97,12 @@ internal static unsafe class SteamClientShim
     }
     private static IntPtr CreateInterface_I(IntPtr name, IntPtr rc)
     {
+        var tok = StallWatch.Enter("CreateInterface");
+        try { return CreateInterface_T(name, rc); }
+        finally { StallWatch.Leave(tok); }
+    }
+    private static IntPtr CreateInterface_T(IntPtr name, IntPtr rc)
+    {
         Interlocked.Increment(ref ShimStats.ExpCreate);
         var v = N.ReadStr((long)name);
         var p = Factory.Get(v, false);
@@ -148,9 +154,16 @@ internal static unsafe class SteamClientShim
     }
     private static int BGetCallback_I(int pipe, IntPtr msg)
     {
-        Interlocked.Increment(ref ShimStats.BGetPoll);
+        StallWatch.Frame();   // one per game frame: the frame counter and the identity of the game thread (the latest caller)
         var gs = pipe == GsHandle;
         if (GamePump.HasWork) GamePump.Run();   // server-browser responses and the registered global function pointers run on the game thread
+        var tok = StallWatch.Enter("Steam_BGetCallback");
+        try { return Deliver(msg, gs); }
+        finally { StallWatch.Leave(tok); }
+    }
+
+    private static int Deliver(IntPtr msg, bool gs)
+    {
         while (true)
         {
             if (!Hub.TryDequeue(gs, out var p)) { if (ProbeDue) ProbeRegistered(); return 0; }
@@ -187,10 +200,15 @@ internal static unsafe class SteamClientShim
     }
     private static int GetAPICallResult_I(int pipe, ulong call, IntPtr buf, int cub, int expected, IntPtr failed)
     {
-        var ok = Hub.GetCallResult(call, buf, cub, expected, out var f);
-        if (failed != IntPtr.Zero) Marshal.WriteByte(failed, (byte)(f ? 1 : 0));
-        var n = Interlocked.Increment(ref ShimStats.GetRes);
-        if (n <= 100) Log.W("Steam_GetAPICallResult(pipe=" + pipe + ", call=" + call + ", cub=" + cub + ", expected=" + expected + ") -> " + ok);
-        return ok ? 1 : 0;
+        var tok = StallWatch.Enter("Steam_GetAPICallResult");
+        try
+        {
+            var ok = Hub.GetCallResult(call, buf, cub, expected, out var f);
+            if (failed != IntPtr.Zero) Marshal.WriteByte(failed, (byte)(f ? 1 : 0));
+            var n = Interlocked.Increment(ref ShimStats.GetRes);
+            if (n <= 100) Log.W("Steam_GetAPICallResult(pipe=" + pipe + ", call=" + call + ", cub=" + cub + ", expected=" + expected + ") -> " + ok);
+            return ok ? 1 : 0;
+        }
+        finally { StallWatch.Leave(tok); }
     }
 }

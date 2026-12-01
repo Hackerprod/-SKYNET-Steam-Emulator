@@ -87,6 +87,7 @@ public sealed class HookEntryPoint : IEntryPoint
                 GcBridge.StartRecording(new CaptureUploader(NetRecorders.IngestUrl(cfg.ServerUrl, cfg.CaptureSession, "gc")).Enqueue);
             if (cfg.CaptureSession.Length > 0 && (cfg.CaptureNet || cfg.RelayPort > 0))
                 NetRecorders.Install(cfg.ServerUrl, cfg.RelayPort, cfg.CaptureSession, cfg.RelayHosts, cfg.CaptureNet, (text, warning) => { if (warning) Log.Activate(); Log.W(text); });
+            StallWatch.Start();
             SignalReady();
             Main(outDir);
         }

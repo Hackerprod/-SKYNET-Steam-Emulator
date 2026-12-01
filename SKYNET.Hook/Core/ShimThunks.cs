@@ -764,7 +764,7 @@ internal static unsafe partial class ShimImports
             if (h != IntPtr.Zero) Attach(h, "late");
         }
         if (_probes < 2 && t > (_probes == 0 ? 15000 : 90000)) { _probes++; SteamClientShim.ProbeDue = true; }
-        Log.W("shim stats: " + ShimStats.Line());
+        Log.W("shim stats: " + ShimStats.Line() + " " + StallWatch.Summary());
     }
 }
 

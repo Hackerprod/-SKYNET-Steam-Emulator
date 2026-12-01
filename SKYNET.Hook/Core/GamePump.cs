@@ -17,7 +17,12 @@ internal static class GamePump
     public static void Run()
     {
         HasWork = false;
-        while (Queue.TryDequeue(out var a))
-            try { a(); } catch (Exception ex) { Log.W("[pump] " + ex.Message); }
+        var tok = StallWatch.Enter("game callbacks (not hook code)");   // the game's own code runs here; a long run is billed to the game, not to a hook
+        try
+        {
+            while (Queue.TryDequeue(out var a))
+                try { a(); } catch (Exception ex) { Log.W("[pump] " + ex.Message); }
+        }
+        finally { StallWatch.Leave(tok); }
     }
 }
