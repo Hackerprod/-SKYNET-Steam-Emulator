@@ -37,13 +37,12 @@ export class WsConn {
     // The upgrade request: path, query, headers, route parameters, session, client address.
     req: BackendRequest;
     // Per-connection state; starts as {} and is dropped when the connection closes.
-    data: any;
+    data: any = {};
     handlers: WsHandlers;
 
     constructor(id: number, req: BackendRequest, handlers: WsHandlers) {
         this.id = id;
         this.req = req;
-        this.data = {};
         this.handlers = handlers;
     }
 

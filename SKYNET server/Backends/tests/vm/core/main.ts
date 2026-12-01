@@ -1,6 +1,13 @@
 import { backend, failure, fallthrough, res } from "../../../framework/backend";
 import { bodyText, call, check, eq, summarize, headerOf } from "../lib/check";
 
+let moduleCounter = 0;
+
+class Fielded {
+    count: number = 3;
+    list: number[] = [];
+}
+
 const app = backend();
 app.get("/hello", () => res.json({ hello: "world", n: 3 }));
 app.get("/users/:id", (req) => res.json({ id: req.param("id") }));
@@ -108,7 +115,7 @@ export async function run(): Promise<string> {
     check("empty has no content-type", headerOf(d, "content-type") == null);
 
     d = await call(app, "GET", "/q", "a=%C3%A9&b%20c=x+y&flag");
-    eq("query params", bodyText(d), '{"a":"\\u00E9","b":"x y","none":null}');
+    eq("query params", bodyText(d), `{"a":"${String.fromCharCode(233)}","b":"x y","none":null}`);
     d = await call(app, "GET", "/dup");
     eq("first registered route wins", bodyText(d), "first");
     d = await call(app, "GET", "/hdr");
@@ -122,6 +129,23 @@ export async function run(): Promise<string> {
     eq("middleware continues", bodyText(d), "ok");
     d = await call(guarded, "GET", "/g", "", [["X-Block", "1"]]);
     eq("middleware stops", d.status, 403);
+
+    moduleCounter++;
+    moduleCounter++;
+    eq("i++ on a module-level let updates it", moduleCounter, 2);
+    const fielded = new Fielded();
+    const other = new Fielded();
+    fielded.list.push(1);
+    eq(
+        "class field initialisers run for each instance",
+        [fielded.count, fielded.list.length, other.list.length],
+        [3, 1, 0]
+    );
+    eq(
+        "indexOf honours the start index",
+        ["abcabc".indexOf("b", 2), "abcabc".indexOf("b"), "abcabc".indexOf("z", 1), [1, 2, 1].indexOf(1, 1)],
+        [4, 1, -1, 2]
+    );
 
     return summarize();
 }

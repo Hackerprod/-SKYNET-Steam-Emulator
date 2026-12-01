@@ -1053,13 +1053,8 @@ class GcLogger {
 }
 
 class GcAbortSignal implements AbortSignal {
-    aborted: boolean;
-    reason: string | null;
-
-    constructor() {
-        this.aborted = false;
-        this.reason = null;
-    }
+    aborted: boolean = false;
+    reason: string | null = null;
 
     throwIfAborted(): void {
         if (this.aborted) {
@@ -1701,11 +1696,7 @@ interface RegisteredHandler {
 }
 
 class GcRouter {
-    handlers: Map<number, RegisteredHandler>;
-
-    constructor() {
-        this.handlers = new Map<number, RegisteredHandler>();
-    }
+    handlers: Map<number, RegisteredHandler> = new Map<number, RegisteredHandler>();
 
     on<TRequest, TResponse>(route: GcRoute<TRequest, TResponse>, handler: RouteHandler<TRequest, TResponse>): void {
         this.register({

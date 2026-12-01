@@ -1026,7 +1026,7 @@ internal sealed class ScriptExchangeHost
 
     public TsValue AppId() => TsValue.FromInt32(unchecked((int)_context.AppId));
 
-    public TsValue SteamId() => TsValue.FromUInt64(_context.SteamId);
+    public TsValue SteamId() => TsValue.FromBigInt(_context.SteamId);
 
     public TsValue AccountId() => _context.AccountId <= int.MaxValue
         ? TsValue.FromInt32((int)_context.AccountId)
@@ -1894,7 +1894,7 @@ internal sealed class ScriptExchangeHost
         foreach (var channel in DotaGcRuntimeServices.ChatStore.All())
         {
             var value = new TsObject("DotaChatChannelSummary");
-            value.SetField("channelId", TsValue.FromUInt64(channel.ChannelId));
+            value.SetField("channelId", TsValue.FromBigInt(channel.ChannelId));
             value.SetField("channelName", TsValue.FromString(channel.ChannelName));
             value.SetField("channelType", TsValue.FromInt32(unchecked((int)channel.ChannelType)));
             value.SetField("maxMembers", TsValue.FromInt32(unchecked((int)channel.MaxMembers)));
@@ -2937,7 +2937,7 @@ internal sealed class ScriptExchangeHost
         var conduct = store?.GetConduct(profile.AccountId) ?? new DotaStatsConduct { AccountId = profile.AccountId };
         var value = new TsObject("DotaProfileSnapshot");
         value.SetField("accountId", ToTsUInt32(profile.AccountId));
-        value.SetField("steamId", TsValue.FromUInt64(profile.SteamId));
+        value.SetField("steamId", TsValue.FromBigInt(profile.SteamId));
         value.SetField("personaName", TsValue.FromString(profile.PersonaName ?? string.Empty));
         value.SetField(
             "backgroundItemDefIndex",
@@ -3037,7 +3037,7 @@ internal sealed class ScriptExchangeHost
             var value = new TsObject("DotaProfileSlot");
             value.SetField("slotId", TsValue.FromInt32(unchecked((int)slot.SlotId)));
             value.SetField("slotType", TsValue.FromInt32(unchecked((int)slot.SlotType)));
-            value.SetField("slotValue", TsValue.FromUInt64(slot.SlotValue));
+            value.SetField("slotValue", TsValue.FromBigInt(slot.SlotValue));
             array.Add(new TsObjectValue(value));
         }
 
@@ -3081,7 +3081,7 @@ internal sealed class ScriptExchangeHost
         foreach (var match in matches)
         {
             var value = new TsObject("DotaRecentMatch");
-            value.SetField("matchId", TsValue.FromUInt64(match.MatchId));
+            value.SetField("matchId", TsValue.FromBigInt(match.MatchId));
             value.SetField("startTime", TsValue.FromInt32(unchecked((int)match.StartTime)));
             value.SetField("duration", TsValue.FromInt32(unchecked((int)match.Duration)));
             value.SetField("heroId", TsValue.FromInt32(unchecked((int)match.HeroId)));
@@ -3113,9 +3113,9 @@ internal sealed class ScriptExchangeHost
     private static TsValue ToTsMatch(DotaStatsMatch match)
     {
         var value = new TsObject("DotaMatch");
-        value.SetField("matchId", TsValue.FromUInt64(match.MatchId));
-        value.SetField("ownerSteamId", TsValue.FromUInt64(match.OwnerSteamId));
-        value.SetField("serverSteamId", TsValue.FromUInt64(match.ServerSteamId));
+        value.SetField("matchId", TsValue.FromBigInt(match.MatchId));
+        value.SetField("ownerSteamId", TsValue.FromBigInt(match.OwnerSteamId));
+        value.SetField("serverSteamId", TsValue.FromBigInt(match.ServerSteamId));
         value.SetField("startTime", TsValue.FromInt32(unchecked((int)match.StartTime)));
         value.SetField("duration", TsValue.FromInt32(unchecked((int)match.Duration)));
         value.SetField("gameMode", TsValue.FromInt32(unchecked((int)match.GameMode)));
@@ -3133,9 +3133,9 @@ internal sealed class ScriptExchangeHost
     private static TsValue ToTsMatchPlayer(DotaStatsMatchPlayer player)
     {
         var value = new TsObject("DotaMatchPlayer");
-        value.SetField("matchId", TsValue.FromUInt64(player.MatchId));
+        value.SetField("matchId", TsValue.FromBigInt(player.MatchId));
         value.SetField("accountId", ToTsUInt32(player.AccountId));
-        value.SetField("steamId", TsValue.FromUInt64(player.SteamId));
+        value.SetField("steamId", TsValue.FromBigInt(player.SteamId));
         value.SetField("personaName", TsValue.FromString(player.PersonaName ?? string.Empty));
         value.SetField("team", TsValue.FromInt32(unchecked((int)player.Team)));
         value.SetField("playerSlot", TsValue.FromInt32(unchecked((int)player.PlayerSlot)));
@@ -3213,7 +3213,7 @@ internal sealed class ScriptExchangeHost
     private static TsValue ToTsPlayerRecentMatchInfo(DotaStatsMatchPlayer match)
     {
         var value = new TsObject("DotaPlayerRecentMatchInfo");
-        value.SetField("matchId", TsValue.FromUInt64(match.MatchId));
+        value.SetField("matchId", TsValue.FromBigInt(match.MatchId));
         value.SetField("timestamp", TsValue.FromInt32(unchecked((int)match.StartTime)));
         value.SetField("duration", TsValue.FromInt32(unchecked((int)match.Duration)));
         value.SetField("win", TsValue.FromBool(match.Winner));
@@ -3276,7 +3276,7 @@ internal sealed class ScriptExchangeHost
         foreach (var member in snapshot.Members)
         {
             var memberValue = new TsObject("DotaChatMember");
-            memberValue.SetField("steamId", TsValue.FromUInt64(member.SteamId));
+            memberValue.SetField("steamId", TsValue.FromBigInt(member.SteamId));
             memberValue.SetField("accountId", TsValue.FromInt32(unchecked((int)member.AccountId)));
             memberValue.SetField("personaName", TsValue.FromString(member.PersonaName ?? string.Empty));
             memberValue.SetField("channelUserId", TsValue.FromInt32(unchecked((int)member.ChannelUserId)));
@@ -3284,7 +3284,7 @@ internal sealed class ScriptExchangeHost
         }
 
         var value = new TsObject("DotaChatChannel");
-        value.SetField("channelId", TsValue.FromUInt64(snapshot.ChannelId));
+        value.SetField("channelId", TsValue.FromBigInt(snapshot.ChannelId));
         value.SetField("channelName", TsValue.FromString(snapshot.ChannelName ?? string.Empty));
         value.SetField("channelType", TsValue.FromInt32(unchecked((int)snapshot.ChannelType)));
         value.SetField("maxMembers", TsValue.FromInt32(unchecked((int)snapshot.MaxMembers)));
@@ -3301,13 +3301,13 @@ internal sealed class ScriptExchangeHost
         foreach (var item in events)
         {
             var value = new TsObject("DotaSocialFeedEvent");
-            value.SetField("feedEventId", TsValue.FromUInt64(item.FeedEventId));
+            value.SetField("feedEventId", TsValue.FromBigInt(item.FeedEventId));
             value.SetField("accountId", TsValue.FromInt32(unchecked((int)item.AccountId)));
             value.SetField("timestamp", TsValue.FromInt32(unchecked((int)item.Timestamp)));
             value.SetField("commentCount", TsValue.FromInt32(unchecked((int)item.CommentCount)));
             value.SetField("eventType", TsValue.FromInt32(unchecked((int)item.EventType)));
             value.SetField("eventSubType", TsValue.FromInt32(unchecked((int)item.EventSubType)));
-            value.SetField("paramBigInt1", TsValue.FromUInt64(item.ParamBigInt1));
+            value.SetField("paramBigInt1", TsValue.FromBigInt(item.ParamBigInt1));
             value.SetField("paramInt1", TsValue.FromInt32(unchecked((int)item.ParamInt1)));
             value.SetField("paramInt2", TsValue.FromInt32(unchecked((int)item.ParamInt2)));
             value.SetField("paramInt3", TsValue.FromInt32(unchecked((int)item.ParamInt3)));
@@ -3333,7 +3333,7 @@ internal sealed class ScriptExchangeHost
         foreach (var comment in comments)
         {
             var value = new TsObject("DotaSocialFeedComment");
-            value.SetField("feedEventId", TsValue.FromUInt64(feedEventId));
+            value.SetField("feedEventId", TsValue.FromBigInt(feedEventId));
             value.SetField("commenterAccountId", TsValue.FromInt32(unchecked((int)comment.AccountId)));
             value.SetField("personaName", TsValue.FromString(comment.PersonaName ?? string.Empty));
             value.SetField("commentText", TsValue.FromString(comment.Comment ?? string.Empty));
@@ -3415,7 +3415,7 @@ internal sealed class ScriptExchangeHost
             value.SetField("games", TsValue.FromInt32(unchecked((int)teammate.Games)));
             value.SetField("wins", TsValue.FromInt32(unchecked((int)teammate.Wins)));
             value.SetField("mostRecentGameTimestamp", TsValue.FromInt32(unchecked((int)teammate.MostRecentGameTimestamp)));
-            value.SetField("mostRecentGameMatchId", TsValue.FromUInt64(teammate.MostRecentGameMatchId));
+            value.SetField("mostRecentGameMatchId", TsValue.FromBigInt(teammate.MostRecentGameMatchId));
             var performance = teammate.Games == 0 ? 0.0 : teammate.Wins * 100.0 / teammate.Games;
             value.SetField("performance", TsValue.FromFloat64(performance));
             array.Add(new TsObjectValue(value));
@@ -3432,8 +3432,8 @@ internal sealed class ScriptExchangeHost
         }
 
         var value = new TsObject("DotaPartyState");
-        value.SetField("partyId", TsValue.FromUInt64(party.PartyId));
-        value.SetField("leaderSteamId", TsValue.FromUInt64(party.LeaderSteamId));
+        value.SetField("partyId", TsValue.FromBigInt(party.PartyId));
+        value.SetField("leaderSteamId", TsValue.FromBigInt(party.LeaderSteamId));
         value.SetField("state", TsValue.FromInt32(unchecked((int)party.State)));
         value.SetField("permanent", TsValue.FromBool(party.Permanent));
         value.SetField("readyStartTimestamp", TsValue.FromInt32(unchecked((int)party.ReadyStartTimestamp)));
@@ -3449,7 +3449,7 @@ internal sealed class ScriptExchangeHost
         foreach (var member in members)
         {
             var value = new TsObject("DotaPartyMember");
-            value.SetField("steamId", TsValue.FromUInt64(member.SteamId));
+            value.SetField("steamId", TsValue.FromBigInt(member.SteamId));
             value.SetField("accountId", TsValue.FromInt32(unchecked((int)member.AccountId)));
             value.SetField("personaName", TsValue.FromString(member.PersonaName ?? string.Empty));
             value.SetField("position", TsValue.FromInt32(member.Position));
@@ -3473,10 +3473,10 @@ internal sealed class ScriptExchangeHost
         }
 
         var value = new TsObject("DotaPartyInvite");
-        value.SetField("inviteGid", TsValue.FromUInt64(invite.InviteGid));
-        value.SetField("partyId", TsValue.FromUInt64(invite.PartyId));
-        value.SetField("targetSteamId", TsValue.FromUInt64(invite.TargetSteamId));
-        value.SetField("senderSteamId", TsValue.FromUInt64(invite.SenderSteamId));
+        value.SetField("inviteGid", TsValue.FromBigInt(invite.InviteGid));
+        value.SetField("partyId", TsValue.FromBigInt(invite.PartyId));
+        value.SetField("targetSteamId", TsValue.FromBigInt(invite.TargetSteamId));
+        value.SetField("senderSteamId", TsValue.FromBigInt(invite.SenderSteamId));
         value.SetField("senderName", TsValue.FromString(invite.SenderName ?? string.Empty));
         value.SetField("teamId", TsValue.FromInt32(unchecked((int)invite.TeamId)));
         value.SetField("asCoach", TsValue.FromBool(invite.AsCoach));
@@ -3516,7 +3516,7 @@ internal sealed class ScriptExchangeHost
     {
         var value = new TsObject("DotaConductScorecard");
         value.SetField("accountId", ToTsUInt32(conduct.AccountId));
-        value.SetField("matchId", TsValue.FromUInt64(conduct.MatchId));
+        value.SetField("matchId", TsValue.FromBigInt(conduct.MatchId));
         value.SetField("seqNum", TsValue.FromInt32(0));
         value.SetField("reasons", ToTsUInt32(conduct.ReportsCount == 0 ? 0u : 1u));
         value.SetField("matchesInReport", ToTsUInt32(conduct.MatchesInReport));
@@ -3586,7 +3586,7 @@ internal sealed class ScriptExchangeHost
             value.SetField("heroId", ToTsUInt32(sticker.HeroId));
             value.SetField("itemDefId", ToTsUInt32(sticker.ItemDefId));
             value.SetField("quality", ToTsUInt32(sticker.Quality));
-            value.SetField("sourceItemId", TsValue.FromUInt64(sticker.SourceItemId));
+            value.SetField("sourceItemId", TsValue.FromBigInt(sticker.SourceItemId));
             array.Add(new TsObjectValue(value));
         }
 
@@ -3618,11 +3618,11 @@ internal sealed class ScriptExchangeHost
         value.SetField("createdTimestamp", ToTsUInt32(info.CreatedTimestamp));
         value.SetField("guildLanguage", ToTsUInt32(info.GuildLanguage));
         value.SetField("guildFlags", ToTsUInt32(info.GuildFlags));
-        value.SetField("guildLogo", TsValue.FromUInt64(info.GuildLogo));
+        value.SetField("guildLogo", TsValue.FromBigInt(info.GuildLogo));
         value.SetField("guildRegion", ToTsUInt32(info.GuildRegion));
-        value.SetField("guildChatGroupId", TsValue.FromUInt64(info.GuildChatGroupId));
+        value.SetField("guildChatGroupId", TsValue.FromBigInt(info.GuildChatGroupId));
         value.SetField("guildDescription", TsValue.FromString(info.GuildDescription));
-        value.SetField("defaultChatChannelId", TsValue.FromUInt64(info.DefaultChatChannelId));
+        value.SetField("defaultChatChannelId", TsValue.FromBigInt(info.DefaultChatChannelId));
         value.SetField("guildPrimaryColor", ToTsUInt32(info.GuildPrimaryColor));
         value.SetField("guildSecondaryColor", ToTsUInt32(info.GuildSecondaryColor));
         value.SetField("guildPattern", ToTsUInt32(info.GuildPattern));
@@ -3727,7 +3727,7 @@ internal sealed class ScriptExchangeHost
         foreach (var item in summary.Updates)
         {
             var update = new TsObject("DotaReporterUpdate");
-            update.SetField("matchId", TsValue.FromUInt64(item.MatchId));
+            update.SetField("matchId", TsValue.FromBigInt(item.MatchId));
             update.SetField("heroId", ToTsUInt32(item.HeroId));
             update.SetField("reportReason", ToTsUInt32(item.ReportReason));
             update.SetField("timestamp", ToTsUInt32(item.Timestamp));
@@ -3779,10 +3779,10 @@ internal sealed class ScriptExchangeHost
         value.SetField("name", TsValue.FromString(JsonString(row, "name", details.Name)));
         value.SetField("tag", TsValue.FromString(JsonString(row, "tag", details.Tag)));
         value.SetField("role", role.HasValue ? ToTsUInt32(role.Value) : TsValue.Null);
-        value.SetField("logo", TsValue.FromUInt64(details.Logo));
-        value.SetField("baseLogo", TsValue.FromUInt64(details.BaseLogo));
-        value.SetField("bannerLogo", TsValue.FromUInt64(details.BannerLogo));
-        value.SetField("sponsorLogo", TsValue.FromUInt64(details.SponsorLogo));
+        value.SetField("logo", TsValue.FromBigInt(details.Logo));
+        value.SetField("baseLogo", TsValue.FromBigInt(details.BaseLogo));
+        value.SetField("bannerLogo", TsValue.FromBigInt(details.BannerLogo));
+        value.SetField("sponsorLogo", TsValue.FromBigInt(details.SponsorLogo));
         value.SetField("logoUrl", TsValue.FromString(details.LogoUrl));
         value.SetField("abbreviation", TsValue.FromString(details.Abbreviation));
         value.SetField("countryCode", TsValue.FromString(details.CountryCode));
@@ -4165,9 +4165,9 @@ internal sealed class ScriptExchangeHost
     private static TsValue ToTsDotaMatchSnapshot(ApiDotaMatch snapshot)
     {
         var value = new TsObject("DotaLobbyMatchSnapshot");
-        value.SetField("lobbyId", TsValue.FromUInt64(snapshot.LobbyId));
-        value.SetField("matchId", TsValue.FromUInt64(snapshot.MatchId));
-        value.SetField("serverSteamId", TsValue.FromUInt64(snapshot.ServerSteamId));
+        value.SetField("lobbyId", TsValue.FromBigInt(snapshot.LobbyId));
+        value.SetField("matchId", TsValue.FromBigInt(snapshot.MatchId));
+        value.SetField("serverSteamId", TsValue.FromBigInt(snapshot.ServerSteamId));
         value.SetField("connect", TsValue.FromString(snapshot.Connect ?? string.Empty));
         value.SetField("state", TsValue.FromInt32(unchecked((int)snapshot.State)));
         value.SetField("gameState", TsValue.FromInt32(unchecked((int)snapshot.GameState)));
@@ -4179,7 +4179,7 @@ internal sealed class ScriptExchangeHost
         foreach (var player in snapshot.Players)
         {
             var item = new TsObject("DotaLobbyMatchPlayer");
-            item.SetField("steamId", TsValue.FromUInt64(player.SteamId));
+            item.SetField("steamId", TsValue.FromBigInt(player.SteamId));
             item.SetField("accountId", TsValue.FromInt32(unchecked((int)player.AccountId)));
             item.SetField("personaName", TsValue.FromString(player.PersonaName ?? string.Empty));
             item.SetField("team", TsValue.FromInt32(unchecked((int)player.Team)));
@@ -4281,8 +4281,8 @@ internal sealed class ScriptExchangeHost
         inventory ??= new ApiDotaRuntimeInventory();
 
         var value = new TsObject("DotaRuntimeInventory");
-        value.SetField("steamId", TsValue.FromUInt64(inventory.SteamId));
-        value.SetField("version", TsValue.FromUInt64(inventory.Version));
+        value.SetField("steamId", TsValue.FromBigInt(inventory.SteamId));
+        value.SetField("version", TsValue.FromBigInt(inventory.Version));
         value.SetField("catalogItems", ToTsCatalogItems(inventory.Items));
         value.SetField("ownedItems", ToTsCatalogItems(inventory.OwnedItems));
         value.SetField("equipment", ToTsEquipmentList(inventory.Equipment));
@@ -4315,11 +4315,11 @@ internal sealed class ScriptExchangeHost
         foreach (var item in equipment)
         {
             var value = new TsObject("DotaEquipment");
-            value.SetField("steamId", TsValue.FromUInt64(item.SteamId));
+            value.SetField("steamId", TsValue.FromBigInt(item.SteamId));
             value.SetField("heroId", TsValue.FromInt32(unchecked((int)item.HeroId)));
             value.SetField("slotId", TsValue.FromInt32(unchecked((int)item.SlotId)));
             value.SetField("defIndex", TsValue.FromInt32(unchecked((int)item.DefIndex)));
-            value.SetField("itemId", TsValue.FromUInt64(item.ItemId));
+            value.SetField("itemId", TsValue.FromBigInt(item.ItemId));
             value.SetField("style", TsValue.FromInt32(unchecked((int)item.Style)));
             array.Add(new TsObjectValue(value));
         }

@@ -651,7 +651,7 @@ public sealed class GameCoordinatorProtoCodec
 
         if (value is ulong ulongValue)
         {
-            return TsValue.FromUInt64(ulongValue);
+            return TsValue.FromBigInt(ulongValue);
         }
 
         if (value is long longValue)

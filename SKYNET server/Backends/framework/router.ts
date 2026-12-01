@@ -67,15 +67,9 @@ function applyResult(result: any): boolean {
 }
 
 export class App {
-    private routes: Route[];
-    private wsRoutes: WsRoute[];
-    private before: Before[];
-
-    constructor() {
-        this.routes = [];
-        this.wsRoutes = [];
-        this.before = [];
-    }
+    private routes: Route[] = [];
+    private wsRoutes: WsRoute[] = [];
+    private before: Before[] = [];
 
     // method "*" matches any method; pattern "/a/:id/b" or "/files/*rest".
     route(method: string, pattern: string, handler: Handler): App {

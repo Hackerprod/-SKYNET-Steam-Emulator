@@ -97,11 +97,11 @@ export class HttpRequest implements BackendRequest {
     tls: boolean;
     body: Uint8Array;
     private headerList: HeaderPairs;
-    private routeParams: Map<string, string>;
-    private textCache: string | null;
-    private textLoaded: boolean;
-    private queryList: string[][];
-    private queryParsed: boolean;
+    private routeParams: Map<string, string> = new Map<string, string>();
+    private textCache: string | null = "";
+    private textLoaded: boolean = false;
+    private queryList: string[][] = [];
+    private queryParsed: boolean = false;
 
     constructor() {
         const info = beReq();
@@ -115,11 +115,6 @@ export class HttpRequest implements BackendRequest {
         this.tls = info.tls;
         this.headerList = info.headers;
         this.body = beReqBody();
-        this.routeParams = new Map<string, string>();
-        this.textCache = "";
-        this.textLoaded = false;
-        this.queryList = [];
-        this.queryParsed = false;
     }
 
     header(name: string): string | null {

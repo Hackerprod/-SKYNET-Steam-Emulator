@@ -353,9 +353,8 @@ Does not compile:
   `Number("1781918434515")`
 - an array literal mixing types (`[1, "a", null]`): declare it as `any[]` first
 - narrowing of `T | null` class fields: copy to a local or keep a separate boolean flag
-- missing members: `JSON.parse`, `Object.*`, `TextEncoder/TextDecoder`, `btoa`, `encodeURIComponent`, `Date.now`,
-  `Date.parse`, `getUTC*`, `String.fromCharCode`, `codePointAt`, `at`, `substr`, `localeCompare`, `trimStart`,
-  `Number#toString/toFixed`, `Number.isInteger`, `Array#flat`, `Uint8Array#fill/indexOf/buffer`, `Uint8Array.from`,
+- missing members: `JSON.parse`, `Object.*`, `TextEncoder/TextDecoder`, `btoa`, `encodeURIComponent`, `substr`,
+  `localeCompare`, `Number#toString/toFixed`, `Uint8Array#fill/indexOf/buffer`, `Uint8Array.from`,
   `hasOwnProperty`, `Symbol`, `globalThis`, `structuredClone`, `setTimeout`, the `Promise` global (async functions work,
   `Promise.resolve` does not exist)
 
@@ -365,14 +364,13 @@ Compiles but misbehaves:
   `replaceAll("x", ...)` and `split("x")` with strings.
 - `+` where an operand is `any` (host results, parsed JSON) is a numeric add: `o.a + o.b` of two strings gives 0.
   Build strings with template literals or `String(...)`.
-- `i++` on a module-level `let` does not update it; write `i = i + 1`. Class field initialisers (`class A { v = 3 }`)
-  do not run; assign in the constructor. `indexOf(x, fromIndex)` ignores `fromIndex`.
-- a missing property or `Map.get` miss is `null`; `=== undefined` is never true. Test with `== null`.
+- `i++` on a module-level `let`, class field initialisers (`class A { v = 3 }`) and `indexOf(x, fromIndex)` work in the
+  pinned runtime (they were broken in the previous pin); `tests/vm/core` covers them.
+- a missing property is `null` (`=== undefined` is false); a `Map.get` miss is `undefined`. Test with `== null`, which
+  matches both.
 - numbers from the host are Int32 or Int64 for integers and Float64 for fractions. An Int32 never `===` a Float64 and a
   Float64 above 2^31 is not `===` an integer literal (`==` is). Host functions return integers as Int32/Int64.
-- `JSON.stringify` is compact (the indent argument is ignored), writes non-ASCII as `é` and a quote inside a string
-  as `"`: valid JSON, but not byte-identical to Node. `undefined` becomes `null`, a class instance serialises only
-  its constructor-assigned fields.
+- `JSON.stringify` is compact (the indent argument is ignored). `undefined` becomes `null`.
 - `s += x` is O(n^2); build large strings with `Array#join`. Per-byte loops over bodies are slow (about 3 us per
   `Uint8Array` access): use the host helpers (`enc`, `crypto`).
 - `Uint8Array#subarray` aliases, `slice` copies; a byte array from the host aliases the host buffer.

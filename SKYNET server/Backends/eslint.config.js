@@ -38,10 +38,6 @@ const unsupported = [
         message: "Record<> is not supported; use an interface with an index signature."
     },
     {
-        selector: "PropertyDefinition[value]",
-        message: "class field initialisers do not run; assign in the constructor."
-    },
-    {
         selector: "PropertyDefinition[readonly=true]",
         message: "readonly class fields cannot be assigned in the constructor."
     },
@@ -58,7 +54,6 @@ const unsupported = [
     },
     { selector: "ForStatement[test=null]", message: "for(;;) loops are not supported; use while." },
     { selector: "MemberExpression[property.name='substr']", message: "String#substr does not exist; use substring." },
-    { selector: "CallExpression[callee.property.name='fromCharCode']", message: "String.fromCharCode does not exist." },
     { selector: "Identifier[name='globalThis']", message: "globalThis does not exist." },
     { selector: "Identifier[name='setTimeout']", message: "setTimeout does not exist." },
     { selector: "Identifier[name='structuredClone']", message: "structuredClone does not exist." }

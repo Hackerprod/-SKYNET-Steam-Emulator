@@ -38,7 +38,7 @@ public sealed class BackendRuntimeCache : IDisposable
     /// <summary>What a WebSocket event invocation found: the generation it ran in, whether the connection is stale (the runtime was replaced) or the module has no <c>handleWs</c>, and the response an <c>open</c> chose.</summary>
     internal sealed record WsInvocation(int Generation, bool Stale, bool Missing, BackendResponse? Response);
 
-    private const string WsEntryMissing = "Entry point 'handleWs' not found";
+    private const string WsEntryMissing = "Function 'handleWs' not found in module";
 
     private readonly ConcurrentDictionary<string, Slot> _slots = new(StringComparer.Ordinal);
     private readonly BackendCatalog _catalog;
