@@ -45,15 +45,16 @@ passes them on unchanged.
 Launching Dota against real Steam with an injected DLL carries VAC risk. Use it deliberately, with an
 account you accept that risk for, and stop the capture if a VAC popup appears.
 
-The same recording is available without this CLI: the Admin tab of SKYNET Steam Client has a GAME COORDINATOR
-CAPTURE card (a start/stop button and a status line) for admin accounts. It starts the game itself with
+The same recording is available without this CLI: the Admin tab of SKYNET Steam Client has a CAPTURE card for admin
+accounts (toggles Emulation, Game Coordinator capture, Network capture, and a status line). With Emulation off and
+Game Coordinator capture on, the Play button of a library game starts the game through the real Steam with
 `SKYNET.Hook.dll` injected in the `capture` role, which arms none of the emulator and only runs the shared
 recorder (`Shared\GcTap.cs`, also compiled into `skynet-gc-hook.exe`, so the record format is identical). That
 role does not write a file: every record is sent to the SKYNET server (`POST /api/captures/<session>/gc`) and
 stored there, under the server's data folder in `Captures\<session>\gc.jsonl`; the card shows the session name
 (`yyyyMMdd-HHmmss-gc-<game>`) and how many records the server has. Copy that folder from the server to the dev PC
-and run `analyze` on it. Each start asks for a VAC confirmation (Cancel is the default) and is
-refused while Steam is not running, the server does not answer, or any `dota2.exe` is already running.
+and run `analyze` on it. Each such launch asks for a VAC confirmation (Cancel is the default) and is
+refused while Steam is not running, the server does not answer, or the game's process is already running.
 `skynet-gc iface selftest` and `SkynetHookCheck selftest` run the recorder's offline check.
 
 ## iface: trace the calls of a Steam interface

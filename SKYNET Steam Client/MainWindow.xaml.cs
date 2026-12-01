@@ -40,9 +40,9 @@ public partial class MainWindow : Window
         UpdateMaximizeGlyph();
 
         // The capture service outlives view switches; its status is refreshed while the admin view is open or a capture is running.
-        App.GcCapture.Exited += () => Dispatcher.BeginInvoke(new Action(RefreshCaptureUi));
+        App.RealCapture.Exited += () => Dispatcher.BeginInvoke(new Action(RefreshCaptureUi));
         var captureTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        captureTimer.Tick += (_, _) => { if (AdminView.Visibility == Visibility.Visible || App.GcCapture.IsBusy) RefreshCaptureUi(); };
+        captureTimer.Tick += (_, _) => { if (AdminView.Visibility == Visibility.Visible || App.RealCapture.IsBusy) RefreshCaptureUi(); };
         captureTimer.Start();
 
         InitSortUi();
@@ -210,60 +210,60 @@ public partial class MainWindow : Window
 
     private void AdminOpenPanel_Click(object sender, RoutedEventArgs e) => OpenWeb("admin");
 
-    // ---- game coordinator capture (admin card). The check below is client side only: it hides a developer tool from other accounts, it is not a security boundary. ----
+    // ---- capture toggles (admin card). The check below is client side only: it hides a developer tool from other accounts, it is not a security boundary. ----
 
     private bool CaptureAllowed => _session?.User?.IsAdmin == true;
-
-    private void RefreshCaptureUi()
-    {
-        var svc = App.GcCapture;
-        CaptureStatus.Text = svc.Status();
-        CaptureFolderText.Text = svc.Session is { } session ? "Saved on the server: " + session : "";
-        CaptureToggleBtn.Content = svc.IsBusy ? "STOP CAPTURE" : "START CAPTURE";
-        CaptureToggleBtn.IsEnabled = true;
-        RefreshNetworkUi();
-        if (CaptureGameIcon.Source == null && svc.GameExecutable is { } exe) CaptureGameIcon.Source = Images.FromBytes(IconExtractor.ExtractPng(exe));
-    }
-
-    // One button: starts a capture, or stops the running one (also cancels the wait for the game to start).
-    private async void CaptureToggle_Click(object sender, RoutedEventArgs e)
-    {
-        if (!CaptureAllowed) return;
-        if (App.GcCapture.IsBusy)
-        {
-            CaptureToggleBtn.IsEnabled = false;
-            await App.GcCapture.StopAsync();
-            RefreshCaptureUi();
-            return;
-        }
-
-        var refusal = App.GcCapture.Preflight();
-        if (refusal != null) { Views.Dialog.Info(this, "GC capture", refusal); RefreshCaptureUi(); return; }
-
-        var message = "This starts the game with the REAL Steam and attaches a recording component to the game process. " +
-                      "Launching a game with an injected component can be detected by Valve Anti-Cheat and may get this Steam account banned: use an account you accept that risk for.\n\n" +
-                      "The capture records the game coordinator messages of this account (account id, friends, party and lobby data, inventory and similar). " +
-                      "It is sent to the SKYNET server and stored there; share it only with the developer.\n\nContinue?";
-        if (GcCaptureService.SteamLooksSignedOut()) message += "\n\nSteam does not appear to be signed in.";
-        if (!Views.Dialog.Confirm(this, "Start GC capture", message, "START CAPTURE", cancelIsDefault: true)) return;
-
-        CaptureToggleBtn.IsEnabled = false;
-        var error = App.GcCapture.Start();
-        if (error != null) Views.Dialog.Info(this, "GC capture", error);
-        RefreshCaptureUi();
-    }
 
     // State of the server's net relay as last asked (refreshed in the background every 10 s while the network capture is on).
     private NetRelayInfo? _relayInfo;
     private bool _relayAsked;
     private DateTime _relayAskedUtc = DateTime.MinValue;
     private int _relayBusy;
+    private bool _syncingToggles;
+
+    private void RefreshCaptureUi()
+    {
+        var cfg = App.Store.Config;
+        _syncingToggles = true;
+        ToggleEmulation.IsChecked = cfg.Emulation;
+        // the game coordinator would be the SKYNET server's own while the emulator is on
+        ToggleGc.IsEnabled = !cfg.Emulation;
+        ToggleGc.IsChecked = !cfg.Emulation && cfg.GcCapture;
+        ToggleNet.IsChecked = cfg.NetworkCapture;
+        _syncingToggles = false;
+        GcHint.Visibility = cfg.Emulation ? Visibility.Visible : Visibility.Collapsed;
+
+        var svc = App.RealCapture;
+        CaptureStatus.Text = svc.Status();
+        CaptureFolderText.Text = svc.Session is { } session ? "Saved on the server: " + session : "";
+        RefreshNetworkUi();
+    }
+
+    private void Emulation_Click(object sender, RoutedEventArgs e)
+    {
+        if (_syncingToggles) return;
+        if (CaptureAllowed)
+        {
+            App.Store.Config.Emulation = ToggleEmulation.IsChecked == true;
+            App.Store.Save();
+        }
+        RefreshCaptureUi();
+    }
+
+    private void Gc_Click(object sender, RoutedEventArgs e)
+    {
+        if (_syncingToggles) return;
+        if (CaptureAllowed && !App.Store.Config.Emulation)
+        {
+            App.Store.Config.GcCapture = ToggleGc.IsChecked == true;
+            App.Store.Save();
+        }
+        RefreshCaptureUi();
+    }
 
     private void RefreshNetworkUi()
     {
-        var on = App.Store.Config.NetworkCapture;
-        NetworkToggleBtn.Content = on ? "DISABLE NETWORK CAPTURE" : "ENABLE NETWORK CAPTURE";
-        if (!on) { NetworkStatus.Text = "Off."; return; }
+        if (!App.Store.Config.NetworkCapture) { NetworkStatus.Text = "Network capture is off."; return; }
 
         if (DateTime.UtcNow - _relayAskedUtc > TimeSpan.FromSeconds(10) && System.Threading.Interlocked.CompareExchange(ref _relayBusy, 1, 0) == 0)
         {
@@ -280,8 +280,8 @@ public partial class MainWindow : Window
             });
         }
 
-        var text = "On: games started from this client send their traffic to the SKYNET server (one session per game start).";
-        if (_relayAsked && _relayInfo == null) text = "On, but the SKYNET server did not answer: a game started now is not recorded.";
+        var text = "Network capture is on: games started from this client send their traffic to the SKYNET server (one session per game start).";
+        if (_relayAsked && _relayInfo == null) text = "Network capture is on, but the SKYNET server did not answer: a game started now is not recorded.";
         else if (_relayInfo is { Listening: true })
         {
             text += " Net relay listening on port " + _relayInfo.Port;
@@ -291,18 +291,27 @@ public partial class MainWindow : Window
         NetworkStatus.Text = text;
     }
 
-    private async void NetworkToggle_Click(object sender, RoutedEventArgs e)
+    private async void Net_Click(object sender, RoutedEventArgs e)
     {
-        if (!CaptureAllowed) return;
+        if (_syncingToggles || !ToggleNet.IsEnabled) return;
+        ToggleNet.IsEnabled = false; // no second click while the dialogs and the certificate download of this one are open
+        try { await NetToggleAsync(); }
+        finally { ToggleNet.IsEnabled = true; }
+    }
+
+    private async Task NetToggleAsync()
+    {
+        if (!CaptureAllowed) { RefreshCaptureUi(); return; }
+        var turnOn = ToggleNet.IsChecked == true;
         var url = App.Server.BaseUrl;
-        if (!App.Store.Config.NetworkCapture)
+        if (turnOn)
         {
             var message = "Every game you start from this client sends a record of what it sends and receives, including TLS traffic after decryption, to the SKYNET server: " +
                           "tokens, tickets, account and chat data can be in it. It is stored on the server only; share it only with the developer.\n\n" +
                           "The server can also route the game's outgoing connections through its net relay. To read the encrypted ones, this also installs the SKYNET relay certificate " +
                           "as a trusted root for your Windows user (Windows asks you to confirm). A game that runs as another or an elevated user looks at a different store and does not trust it.\n\n" +
                           "It slows the game down a little. It applies to the next game you start.\n\nContinue?";
-            if (!Views.Dialog.Confirm(this, "Network capture", message, "ENABLE", cancelIsDefault: true)) return;
+            if (!Views.Dialog.Confirm(this, "Network capture", message, "ENABLE", cancelIsDefault: true)) { RefreshCaptureUi(); return; }
 
             var problem = "";
             var info = await App.Server.GetNetRelayInfoAsync(url);
@@ -326,10 +335,10 @@ public partial class MainWindow : Window
             try { NetRelayCa.RemoveAll(); }
             catch (Exception ex) { Views.Dialog.Info(this, "Network capture", "The relay certificate was not removed: " + ex.Message); }
         }
-        App.Store.Config.NetworkCapture = !App.Store.Config.NetworkCapture;
+        App.Store.Config.NetworkCapture = turnOn;
         App.Store.Save();
         _relayAskedUtc = DateTime.MinValue;
-        RefreshNetworkUi();
+        RefreshCaptureUi();
     }
 
     // ================= data =================
@@ -668,8 +677,9 @@ public partial class MainWindow : Window
         }
 
         await RefreshSessionAsync();
-        var result = App.Launcher.Launch(vm.Game, App.Store.Config, _session?.User);
+        var result = Views.PlayFlow.Play(this, vm.Game, _session?.User);
         App.Store.Save();
+        if (result == null) { RefreshCaptureUi(); return; }
         if (!result.Success)
         {
             Views.Dialog.Info(this, "Launch failed", result.Error ?? "Unknown error");

@@ -7,7 +7,7 @@ namespace SKYNET.Hook.Check;
 
 /// <summary>
 /// selftest nettap: the network recorder (installed by NetHarness after the relay, with its records going to a fake ingest endpoint instead of any file) sees a loopback TCP
-/// exchange against one listener that is recorded and one that is the "server" endpoint (excluded); the records the ingest endpoint received must hold the exact bytes and the peer
+/// exchange against one listener that is recorded and the "server" endpoint (the fake ingest, excluded); the records the ingest endpoint received must hold the exact bytes and the peer
 /// for the first and nothing for the second, the full transfer (no cut), and no dropped marker. The TLS layer is checked by calling sspicli!EncryptMessage with a SECBUFFER_DATA
 /// buffer (the plaintext is recorded before the real call, which fails on the fake context).
 /// </summary>
@@ -46,13 +46,14 @@ internal static class NetTapChecks
         var setup = NetHarness.Setup();
         if (setup != null) { Console.WriteLine("selftest nettap: setup failed: " + setup); return 1; }
         using var shown = Listen(out var shownPort);
-        var server = NetHarness.ServerListener; var serverPort = NetHarness.ServerPort;
+        var serverPort = NetHarness.Ingest.Port;
         try
         {
             var ping = new byte[] { 0x50, 0x49, 0x4E, 0x47, 0x01, 0x02, 0xFE, 0x00, 0x7F }; var pong = System.Text.Encoding.ASCII.GetBytes("PONG-visible-xyz");
             // the installing thread is excluded from the hooks (ThreadACL {0}), as the injected thread of a game is: the traffic runs on a pool thread
             var sockShown = Task.Run(() => Exchange(shown, shownPort, ping, pong)).GetAwaiter().GetResult();
-            Task.Run(() => Exchange(server, serverPort, System.Text.Encoding.ASCII.GetBytes("HIDDEN-ping"), System.Text.Encoding.ASCII.GetBytes("HIDDEN-pong"))).GetAwaiter().GetResult();
+            // the "server" endpoint is the fake ingest: a client connection to it that sends bytes must leave no record
+            Task.Run(() => { using var c = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp); c.Connect(IPAddress.Loopback, serverPort); c.Send(System.Text.Encoding.ASCII.GetBytes("HIDDEN-ping")); }).GetAwaiter().GetResult();
 
             var plain = System.Text.Encoding.ASCII.GetBytes("GET /tls-plain HTTP/1.1");
             var pin = GCHandle.Alloc(plain, GCHandleType.Pinned);

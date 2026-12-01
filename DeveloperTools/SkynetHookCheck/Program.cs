@@ -237,6 +237,7 @@ internal static class Program
         bad += ChildChecks.Run();
         bad += NetRelayChecks.Run();
         bad += NetTapChecks.Run();
+        bad += CaptureRoleChecks.Run();
         bad += CaptureUploaderChecks.Run();
         bad += BaselineBound();
         bad += Plumbing.BindMatrix();

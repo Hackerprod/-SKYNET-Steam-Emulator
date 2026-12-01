@@ -10,8 +10,8 @@ public partial class App : Application
     public static ServerClient Server { get; } = new();
     public static GameLauncher Launcher { get; } = new();
 
-    /// <summary>Admin game coordinator capture; one instance so a running capture outlives view switches.</summary>
-    public static GcCaptureService GcCapture { get; } = new();
+    /// <summary>Admin real-Steam launch with recorders; one instance so a running capture outlives view switches.</summary>
+    public static RealSteamCapture RealCapture { get; } = new();
 
     /// <summary>Set right before a real shutdown, so MainWindow's Close button
     /// knows to let the window close instead of hiding it to the tray.</summary>

@@ -28,7 +28,7 @@
     <Compile Include="..\DeveloperTools\SkynetIfaceHook\Spec.cs" Link="reused\Spec.cs" />
     <Compile Include="..\DeveloperTools\SkynetIfaceHook\Types.cs" Link="reused\Types.cs" />
     <Compile Include="..\DeveloperTools\SkynetIfaceHook\Interposers.cs" Link="reused\Interposers.cs" />
-    <!-- The game coordinator recorder used by the capture role (HookEntryPoint.RunCapture), shared with the developer CLI's hook exe. -->
+    <!-- The game coordinator recorder used by the capture role (CaptureRole), shared with the developer CLI's hook exe. -->
     <Compile Include="..\Shared\GcTap.cs" Link="reused\GcTap.cs" />
     <!-- Queue + sender thread that carries every capture record (GcTap in the capture role, NetTap) to the server. -->
     <Compile Include="..\Shared\CaptureUploader.cs" Link="reused\CaptureUploader.cs" />

@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Runtime.InteropServices;
 using System.Text;
+using SKYNET.Capture;
 
 namespace SKYNET.Hook.Check;
 
@@ -139,15 +140,15 @@ internal sealed class FakeRelay : IDisposable
 }
 
 /// <summary>
-/// The one-time setup the net checks share, in the order a game launch uses: the relay is installed first, NetTap second (both are process-wide and can only be installed once),
-/// the relay is a fake listener on loopback, the NetTap records go to a fake ingest endpoint, and a loopback listener plays the SKYNET server (its endpoint is excluded from both).
+/// The one-time setup the net checks share: the capture role with both recorders ("capture:gc,net", CaptureRole.Arm, the code the injected hook runs) is armed once (the net hooks are process-wide
+/// and can only be installed once), the relay is a fake listener on loopback and the fake ingest endpoint plays the SKYNET server: it receives the records of the net recorder and of the
+/// game coordinator tap, and its endpoint is excluded from the recording.
 /// </summary>
 internal static class NetHarness
 {
     public static FakeIngest Ingest = null!;
     public static FakeRelay Relay = null!;
-    public static Socket ServerListener = null!;
-    public static int ServerPort;
+    public static GcTap Tap = null!;
     public static long CertBaselineSsl = -2, CertBaselineAuthenticode = -2;
     public const string Session = "selftest";
     private static string? _error;
@@ -162,14 +163,10 @@ internal static class NetHarness
         {
             Ingest = new FakeIngest(); Ingest.Start();
             Relay = new FakeRelay();
-            ServerListener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            ServerListener.Bind(new IPEndPoint(IPAddress.Loopback, 0)); ServerListener.Listen(4);
-            ServerPort = ((IPEndPoint)ServerListener.LocalEndPoint!).Port;
-            var serverUrl = "http://127.0.0.1:" + ServerPort + "/";
+            var serverUrl = "http://127.0.0.1:" + Ingest.Port + "/";
             CertBaselineSsl = Task.Run(() => CertVerdict(4)).GetAwaiter().GetResult();
             CertBaselineAuthenticode = Task.Run(() => CertVerdict(2)).GetAwaiter().GetResult();
-            NetRelay.Install(serverUrl, Relay.Port, Session);
-            NetTap.Install(Ingest.Url(Session, "net"), serverUrl);
+            Tap = CaptureRole.Parse("capture:gc,net").Arm(serverUrl, Session, Relay.Port, out _)!;
         }
         catch (Exception ex) { _error = ex.ToString(); }
         return _error;

@@ -81,7 +81,8 @@ public partial class GameSettingsWindow : Window
         try { user = (await App.Server.ResolveSessionAsync(App.Store.Config, presence: false)).User; }
         catch { }
 
-        var result = App.Launcher.Launch(_game, App.Store.Config, user);
+        var result = PlayFlow.Play(this, _game, user);
+        if (result == null) return;
         if (!result.Success)
         {
             Dialog.Info(this, "Launch failed", result.Error ?? "Unknown error");

@@ -12,11 +12,11 @@ namespace SKYNET.Hook;
 /// (SteamClientShim) that answers the Steamworks calls from the SKYNET server. Two system functions are hooked, nothing else: CreateProcessInternalW (ChildProcessHook) and,
 /// where no copy was found beforehand, LoadLibraryExW (LibraryWatch, arms a steam_api64.dll that loads later). Writes steam_api[.suffix].log and
 /// steam_api[.suffix].hits.tsv (the slots the game called) into the SKYNET folder beside the game executable; a child process writes them only once it armed a steam_api64.dll.
-/// The role "capture" is a different mode of the same entry point: it arms none of the above and only records the game coordinator traffic of a process running against the real Steam
-/// client (GcTap) and sends every record to the SKYNET server (CaptureUploader, POST api/captures/&lt;session&gt;/gc); nothing is written on this machine. In that role the injection
-/// arguments carry: outDir = the server base URL (http://host:port/), logSuffix = the capture session name (the folder name on the server), parentPid = 0.
-/// An emulator launch with the admin network capture on gets its capture settings from the ini ([Capture] Session, RelayPort): NetRelay (redirect of outgoing TCP connections to the
-/// server's net relay, installed first) and NetTap (records, sent to api/captures/&lt;Session&gt;/net).
+/// The role "capture" (see CaptureRole) is a different mode of the same entry point: it arms none of the above. It runs in a process that runs against the real Steam client and installs
+/// only the recorders the launcher chose, sending every record to the SKYNET server; nothing is written on this machine. In that role the injection arguments carry:
+/// outDir = the server base URL (http://host:port/), role = "capture:gc", "capture:net" or "capture:gc,net" (the recorders: game coordinator tap GcTap, and/or NetRecorders = net relay
+/// + network recorder), logSuffix = the capture session name (the folder name on the server), parentPid = the TCP port of the server's net relay for the network recorder (0 = no redirect).
+/// An emulator launch with the admin network capture on gets its capture settings from the ini ([Capture] Session, RelayPort) and installs the same NetRecorders.
 /// </summary>
 public sealed class HookEntryPoint : IEntryPoint
 {
@@ -24,35 +24,15 @@ public sealed class HookEntryPoint : IEntryPoint
     private bool _child;
 
     // Injection arguments (all primitives, set by the launcher or by the parent hook): outDir = log folder, role = client|dedicated, logSuffix = steam_api.<suffix>.log,
-    // parentPid = the process that created this one (0 = started by the launcher). Role "capture": outDir = server base URL, logSuffix = capture session (see the class comment).
+    // parentPid = the process that created this one (0 = started by the launcher). Role "capture...": outDir = server base URL, logSuffix = capture session, parentPid = net relay port (see the class comment).
     public HookEntryPoint(RemoteHooking.IContext ctx, string outDir, string role, string logSuffix, int parentPid)
     {
     }
 
     public void Run(RemoteHooking.IContext ctx, string outDir, string role, string logSuffix, int parentPid)
     {
-        if (role == "capture") RunCapture(outDir, logSuffix);
+        if (CaptureRole.Is(role)) CaptureRole.Run(role, outDir, logSuffix, parentPid);
         else RunEmulator(outDir, role, logSuffix, parentPid);
-    }
-
-    // Never returns (the recorder polls until the process ends). It touches none of the emulator's types, so none of their static state is initialised in a capture.
-    private static void RunCapture(string serverUrl, string session)
-    {
-        CaptureUploader? uploader = null;
-        try
-        {
-            uploader = new CaptureUploader((serverUrl.EndsWith("/") ? serverUrl : serverUrl + "/") + "api/captures/" + session + "/gc");
-            var tap = new GcTap(uploader.Enqueue);
-            tap.Run();
-            GC.KeepAlive(tap);
-        }
-        catch (Exception ex)
-        {
-            // the error text goes to the server as a meta record of the same file
-            try { uploader?.Enqueue("{\"t\":0,\"dir\":\"meta\",\"type\":0,\"proto\":false,\"size\":0,\"note\":\"hook-error: " + ex.ToString().Replace("\\", "/").Replace("\"", "'").Replace("\r", " ").Replace("\n", " ") + "\"}"); } catch { }
-            try { RemoteHooking.WakeUpProcess(); } catch { }
-            try { uploader?.Flush(5000); } catch { }
-        }
     }
 
     private void RunEmulator(string outDir, string role, string logSuffix, int parentPid)
@@ -103,25 +83,8 @@ public sealed class HookEntryPoint : IEntryPoint
             }
             try { ChildProcessHook.Install(outDir, role, logSuffix); }
             catch (Exception ex) { Log.Activate(); Log.W("SHIM-WARN child processes are not followed (CreateProcessInternalW hook): " + ex.Message); }
-            // The relay goes first: the later of two hooks on one function is the outer one, so NetTap sees the destination the game asked for and never the relay preamble.
-            if (cfg.RelayPort > 0)
-            {
-                try
-                {
-                    NetRelay.Install(cfg.ServerUrl, cfg.RelayPort, cfg.CaptureSession);
-                    Log.W("net relay armed: port " + cfg.RelayPort + ", session " + (cfg.CaptureSession.Length > 0 ? cfg.CaptureSession : "-") + (NetRelay.Failures.Count > 0 ? ", hooks missing: " + string.Join("; ", NetRelay.Failures) : "") + (NetRelay.ConnectExPointersMatch ? "" : ", ConnectEx pointers of the families differ"));
-                }
-                catch (Exception ex) { Log.Activate(); Log.W("NET-WARN net relay not installed (connections stay direct): " + ex.Message); }
-            }
             if (cfg.CaptureSession.Length > 0)
-            {
-                try
-                {
-                    NetTap.Install((cfg.ServerUrl.EndsWith("/") ? cfg.ServerUrl : cfg.ServerUrl + "/") + "api/captures/" + cfg.CaptureSession + "/net", cfg.ServerUrl);
-                    Log.W("network recorder installed, session " + cfg.CaptureSession);
-                }
-                catch (Exception ex) { Log.Activate(); Log.W("NET-WARN network recorder not installed: " + ex.Message); }
-            }
+                NetRecorders.Install(cfg.ServerUrl, cfg.RelayPort, cfg.CaptureSession, (text, warning) => { if (warning) Log.Activate(); Log.W(text); });
             SignalReady();
             Main(outDir);
         }
