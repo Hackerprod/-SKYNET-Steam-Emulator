@@ -326,7 +326,7 @@ function distinctChangedDefIndexes(changed: DotaEquipment[]): number[] {
     const result: number[] = [];
     for (let i = 0; i < changed.length; i++) {
         const defIndex = changed[i].defIndex;
-        if (defIndex === 0 || containsNumber(result, defIndex)) {
+        if (defIndex === 0 || result.includes(defIndex)) {
             continue;
         }
 
@@ -355,14 +355,4 @@ function readUInt64LittleEndian(payload: Uint8Array, offset: number): bigint {
     }
 
     return value;
-}
-
-function containsNumber(values: number[], value: number): boolean {
-    for (let i = 0; i < values.length; i++) {
-        if (values[i] === value) {
-            return true;
-        }
-    }
-
-    return false;
 }
