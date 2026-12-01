@@ -51,7 +51,7 @@ Limits worth knowing:
 - A WebSocket upgrade request is shown to the module only when it has a `ws` route for the path (see WebSockets); any
   other upgrade request is forwarded and recorded as raw frames, as before.
 - A connection leaves the module path for good, and stays byte-transparent for the rest of that keep-alive connection,
-  on an upgrade, CONNECT, HTTP/2, a request or response over 8 MiB, or an HTTP parse error. The capture still records
+  on an upgrade the module does not accept, CONNECT, HTTP/2, a request or response over 8 MiB, or an HTTP parse error. The capture still records
   the traffic in full, and every request and response recorded after the switch carries `backend.mode = "demoted"`
   (plus the module and the reason) instead of a module marker; the connection also gets a `backend-demoted` note.
 - `beReqText` decodes at most 64 MiB: a compressed body that expands further is invalid input (it returns null).
@@ -261,6 +261,17 @@ export async function handleWs(): Promise<boolean> {
 
 Test a `ws` route in a VM suite with `wsOpen`, `wsText`, `wsBinary` and `wsClosed` from `tests/vm/lib/ws.ts` (see
 Testing).
+
+### WebSocket (server side)
+
+| Aspect        | Behaviour                                                                                                                                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Route rule    | An upgrade request on a claimed host reaches the module's optional `handleWs` entry point. The connection is answered by the module only when a `ws` route matches and `open` accepts; otherwise it is forwarded.                     |
+| Plain `ws://` | Plain-HTTP websockets (port 80) are not claimed: they stay byte-transparent, only TLS connections reach a module.                                                                                                                     |
+| Reload        | When the module is rebuilt, fails to rebuild or is disabled, its open sockets are closed with 1012 `service restart` and no `close` event runs for the replaced runtime.                                                              |
+| Limits        | A message or frame over 8 MiB ends the connection; a connection that sent no frame for 120 s is closed with 1001 `idle timeout`; a module holds at most 256 connections, the next upgrade is answered 503.                            |
+| Captures      | The upgrade request and its 101 are recorded as a request and response (`ws: true`); every frame in either direction is a `ws` record (`dir`, `op`, `size`, `src` client or module, `text` or the start of the bytes) in `/captures`. |
+| Admin trace   | The module's page under `/backends` shows the WS counters: connections open now, connections opened and frames handled.                                                                                                               |
 
 ## Capture-derived fixtures
 
