@@ -14,13 +14,16 @@ public sealed class BackendRouter : IBackendRouter
     private readonly BackendTraceService _trace;
     private readonly ILogger<BackendRouter> _logger;
 
-    public BackendRouter(BackendCatalog catalog, BackendRuntimeCache runtimes, BackendTraceService trace, ILogger<BackendRouter> logger)
+    public BackendRouter(BackendCatalog catalog, BackendRuntimeCache runtimes, BackendTraceService trace, IBackendWebSocketHost webSockets, ILogger<BackendRouter> logger)
     {
+        WebSockets = webSockets;
         _catalog = catalog;
         _runtimes = runtimes;
         _trace = trace;
         _logger = logger;
     }
+
+    public IBackendWebSocketHost WebSockets { get; }
 
     public bool Claims(string host) => _catalog.FindByHost(host) != null;
 

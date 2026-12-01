@@ -6,7 +6,7 @@ public sealed record CaptureRow(int Id, string[] Cells, string Tone);
 /// <summary>One window of a calls list. Total counts all calls of the file, Matched those passing the filter.</summary>
 public sealed record CapturePage(int Total, int Matched, List<CaptureRow> Rows);
 
-/// <summary>A readable block of a detail view. Kinds: text, json, hex, tree, image. Content is plain text: the page escapes it.</summary>
+/// <summary>A readable block of a detail view. Kinds: text, json, hex, tree, image, frames (WebSocket frames, one tab separated line each). Content is plain text: the page escapes it.</summary>
 public sealed record CaptureSection(string Title, string Kind, string Text, string? Note = null, string? Url = null, string? Download = null);
 
 /// <summary>Detail of one call: key/value fields plus readable sections.</summary>

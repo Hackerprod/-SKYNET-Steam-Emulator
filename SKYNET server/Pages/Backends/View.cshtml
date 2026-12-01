@@ -28,6 +28,7 @@
             <option value="emulated">Emulated</option>
             <option value="forward">Forwarded</option>
             <option value="error">Error</option>
+            <option value="websocket">WebSocket</option>
         </select>
         <select id="fStatus" class="bk-input skynet-select">
             <option value="">All statuses</option>
@@ -113,7 +114,7 @@
         }
 
         function requestRow(r, fresh) {
-            var tone = r.mode === 'emulated' ? 'emu' : r.mode === 'error' ? 'err' : 'fwd';
+            var tone = r.mode === 'emulated' ? 'emu' : r.mode === 'error' ? 'err' : r.mode === 'websocket' ? 'ws' : 'fwd';
             var root = Bk.el('div', 'bk-row ' + tone + (fresh ? ' fresh' : ''));
             var line = Bk.el('div', 'bk-line');
             line.appendChild(Bk.el('div', 'bk-cell bk-mono bk-dim', Bk.clock(r.t)));
@@ -122,7 +123,7 @@
             path.title = r.host + r.path;
             line.appendChild(path);
             var mode = Bk.el('div', 'bk-cell c-mode');
-            mode.appendChild(Bk.chip(r.mode, r.mode === 'emulated' ? 'purple' : r.mode === 'error' ? 'red' : 'blue'));
+            mode.appendChild(Bk.chip(r.mode, r.mode === 'emulated' ? 'purple' : r.mode === 'error' ? 'red' : r.mode === 'websocket' ? 'green' : 'blue'));
             line.appendChild(mode);
             line.appendChild(Bk.el('div', 'bk-cell bk-mono bk-right c-status', r.status ? String(r.status) : '-'));
             line.appendChild(Bk.el('div', 'bk-cell bk-mono bk-dim bk-right c-ms', r.ms + ' ms'));
@@ -139,6 +140,7 @@
             root.appendChild(line);
 
             if (r.error) root.appendChild(Bk.el('div', 'bk-errline', firstLine(r.error)));
+            if (r.detail) root.appendChild(Bk.el('div', 'bk-detail', r.detail));
 
             var open = Bk.el('div', 'bk-open');
             var actions = Bk.el('div', 'bk-open-actions');
@@ -157,7 +159,7 @@
                 actions.appendChild(copyErr);
             }
             open.appendChild(actions);
-            var info = r.method + ' ' + r.host + r.path + '\n' + r.mode + (r.status ? ' / status ' + r.status : '') + ' / ' + r.ms + ' ms' + (r.session ? ' / session ' + r.session : '');
+            var info = r.method + ' ' + r.host + r.path + '\n' + r.mode + (r.status ? ' / status ' + r.status : '') + ' / ' + r.ms + ' ms' + (r.session ? ' / session ' + r.session : '') + (r.detail ? '\n' + r.detail : '');
             open.appendChild(Bk.el('pre', 'bk-pre', info + (r.error ? '\n\n' + r.error : '')));
             root.appendChild(open);
             line.onclick = function () { root.classList.toggle('expanded'); };

@@ -25,6 +25,8 @@ interface SessionRow {
     userId: string;
     key: string;
     exp: number;
+    // The client_app_id header of the authorize call; "" when it had none.
+    appId: string;
 }
 
 // The player identity of an authorize body: the SteamID64 inside the Steam ticket (8 bytes little endian at offset 12),
@@ -74,6 +76,20 @@ export function sessionSecret(accessToken: string): string | null {
     return row == null ? null : row.key;
 }
 
+// True when the token is one this module issued (signature, expiry and a remembered session) for the given client app.
+// A session that was issued without a client app id accepts any.
+export function accessTokenValid(accessToken: string, clientAppId: string): boolean {
+    if (jwt.verifyHs256(accessToken, serverSigningKey()) == null) {
+        return false;
+    }
+    const row: SessionRow | null = store.get("sessions", sessionIdOf(accessToken));
+    if (row == null) {
+        return false;
+    }
+    const known = row.appId == null ? "" : row.appId;
+    return known.length === 0 || known === clientAppId;
+}
+
 export function handleAuthorize(req: BackendRequest): BackendResponse {
     const body = req.json();
     if (!json.isObject(body)) {
@@ -114,7 +130,12 @@ export function handleAuthorize(req: BackendRequest): BackendResponse {
               }
             : known;
     const sessionId = sessionIdOf(accessToken);
-    store.put("sessions", sessionId, { userId: userId, key: secret, exp: nowSec + ACCESS_TTL_SEC });
+    store.put("sessions", sessionId, {
+        userId: userId,
+        key: secret,
+        exp: nowSec + ACCESS_TTL_SEC,
+        appId: json.asString(req.header("client_app_id"))
+    });
     user.sessions.push(sessionId);
     while (user.sessions.length > MAX_SESSIONS_PER_USER) {
         const oldest = user.sessions.shift();

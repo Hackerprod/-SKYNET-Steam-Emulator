@@ -9,7 +9,7 @@ internal sealed record NetRelayBackendClient(string Ip, int Pid, string Host);
 /// <summary>
 /// HTTP/1.1 loop for a connection whose TLS server name is claimed by a backend module. Requests are handled one at a time (pipelined requests wait in the reader's buffer):
 /// the module decides first, then the <c>req</c> record is written, then the answer is sent (emulated) or the request is replayed to the real server (forward), then the <c>res</c> record.
-/// Whatever the module path cannot handle (upgrade, CONNECT, HTTP/2, parse problems, a request or response over <see cref="BodyCap"/>) switches the connection,
+/// A WebSocket upgrade the module accepts is served by <see cref="NetRelayBackendWebSocket"/> after the 101. Whatever the module path cannot handle (any other upgrade, CONNECT, HTTP/2, parse problems, a request or response over <see cref="BodyCap"/>) switches the connection,
 /// with the bytes already read, to the byte-transparent pumps, which record it exactly as an unclaimed connection.
 /// </summary>
 internal sealed class NetRelayBackendConnection
@@ -42,6 +42,7 @@ internal sealed class NetRelayBackendConnection
         HttpWireReader? upstreamReader = null;
         long s2c = 0;
         var demoted = false;
+        NetRelayWsSummary? wsSummary = null;
         try
         {
             while (true)
@@ -66,18 +67,37 @@ internal sealed class NetRelayBackendConnection
                 }
 
                 var request = read.Message!;
-                if (request.A.Equals("CONNECT", StringComparison.OrdinalIgnoreCase) || NetRelayHttp.GetHeader(request.Headers, "Upgrade") != null)
+                var close = WantsClose(request.Headers, request.C);
+                BackendDecision decision;
+                if (WebSocketHandshake.TryValidate(request, out var key))
+                {
+                    var open = await _router.WebSockets.OpenAsync(BuildBackendRequest(request, who, flow), ct);
+                    if (open.Action == BackendWsAction.Accept)
+                    {
+                        s2c += await ServeWebSocketAsync(client, flow, request, key, open, reader.Unconsumed(), ct, summary => wsSummary = summary);
+                        return;
+                    }
+
+                    if (open.Action == BackendWsAction.Forward)
+                    {
+                        demoted = true;
+                        await DemoteAsync(client, clientTcp, flow, upstream, openUpstream, [.. request.Raw, .. reader.Unconsumed()], [], [], null, "upgrade or CONNECT", ct);
+                        return;
+                    }
+
+                    decision = new BackendDecision(BackendAction.Respond, open.ModuleId, open.Response, open.Error, open.Ms);
+                }
+                else if (request.A.Equals("CONNECT", StringComparison.OrdinalIgnoreCase) || NetRelayHttp.GetHeader(request.Headers, "Upgrade") != null)
                 {
                     demoted = true;
                     await DemoteAsync(client, clientTcp, flow, upstream, openUpstream, [.. request.Raw, .. reader.Unconsumed()], [], [], null, "upgrade or CONNECT", ct);
                     return;
                 }
+                else
+                {
+                    decision = await _router.HandleAsync(BuildBackendRequest(request, who, flow), ct);
+                }
 
-                var close = WantsClose(request.Headers, request.C);
-                var question = request.B.IndexOf('?');
-                var decision = await _router.HandleAsync(new BackendRequest(
-                    request.A, who.Host, question < 0 ? request.B : request.B[..question], question < 0 ? string.Empty : request.B[(question + 1)..],
-                    request.Headers, request.Body, flow.Session, who.Ip, who.Pid, true), ct);
                 var mode = decision.Error != null ? "error" : decision.Action == BackendAction.Respond ? "emulated" : "forward";
                 var seq = flow.NextSeq();
                 _recorder.WriteRequest(flow, seq, request.A, request.B, request.C, request.Headers, request.Body, request.Body.Length, request.Chunked, Marker(decision, mode, null));
@@ -124,9 +144,49 @@ internal sealed class NetRelayBackendConnection
             if (!demoted)
             {
                 upstream?.Dispose();
-                _recorder.Write(flow, "close", new Dictionary<string, object?> { ["c2sBytes"] = reader.BytesRead, ["s2cBytes"] = s2c });
+                var fields = new Dictionary<string, object?> { ["c2sBytes"] = reader.BytesRead + (wsSummary?.BytesIn ?? 0), ["s2cBytes"] = s2c };
+                if (wsSummary != null)
+                {
+                    fields["ws"] = new Dictionary<string, object?>
+                    {
+                        ["framesC2s"] = wsSummary.FramesC2s,
+                        ["framesS2c"] = wsSummary.FramesS2c,
+                        ["code"] = wsSummary.Code,
+                        ["reason"] = wsSummary.Reason,
+                        ["clean"] = wsSummary.Clean,
+                    };
+                }
+
+                _recorder.Write(flow, "close", fields);
             }
         }
+    }
+
+    private static BackendRequest BuildBackendRequest(WireMessage request, NetRelayBackendClient who, NetRelayFlow flow)
+    {
+        var question = request.B.IndexOf('?');
+        return new BackendRequest(
+            request.A, who.Host, question < 0 ? request.B : request.B[..question], question < 0 ? string.Empty : request.B[(question + 1)..],
+            request.Headers, request.Body, flow.Session, who.Ip, who.Pid, true);
+    }
+
+    /// <summary>
+    /// Answers an accepted upgrade with 101 and serves the connection until it ends. The request and the 101 are recorded like any exchange of the module (marker mode emulated, <c>ws</c> true, the connection id);
+    /// the module's first frames follow the 101 head. Returns the bytes written to the client.
+    /// </summary>
+    private async Task<long> ServeWebSocketAsync(
+        Stream client, NetRelayFlow flow, WireMessage request, string key, BackendWsOpenResult open, byte[] prefix, CancellationToken ct, Action<NetRelayWsSummary> done)
+    {
+        var (head, headers) = WebSocketHandshake.BuildResponse(key);
+        var seq = flow.NextSeq();
+        var marker = new Dictionary<string, object?> { ["module"] = open.ModuleId, ["mode"] = "emulated", ["ms"] = open.Ms, ["conn"] = open.ConnId };
+        var extra = new Dictionary<string, object?> { ["backend"] = marker, ["ws"] = true };
+        _recorder.WriteRequest(flow, seq, request.A, request.B, request.C, request.Headers, request.Body, request.Body.Length, request.Chunked, extra);
+        _recorder.WriteResponse(flow, seq, 101, "Switching Protocols", "HTTP/1.1", headers, [], 0, false, extra);
+        await client.WriteAsync(head, ct);
+        var summary = await new NetRelayBackendWebSocket(_recorder, _router.WebSockets, _logger).RunAsync(client, flow, seq, open, prefix, ct);
+        done(summary);
+        return head.Length + summary.BytesOut;
     }
 
     private sealed record ForwardOutcome(NetRelayUpstream? Upstream, HttpWireReader? Reader, long Sent, bool CloseClient, WireResult? Demote);

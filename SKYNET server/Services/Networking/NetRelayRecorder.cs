@@ -33,6 +33,11 @@ public sealed class NetRelayFlow
     internal int NextSeq() => Interlocked.Increment(ref _seq);
 }
 
+/// <summary>One WebSocket frame or message of a module-served connection, as <see cref="NetRelayRecorder.WriteWs"/> records it.</summary>
+/// <param name="Frames">The wire frames of a message that arrived fragmented; null otherwise.</param>
+internal sealed record NetRelayWsRecord(
+    string Dir, int Opcode, byte[] Payload, string Src, int Conn, string Module, byte[]? Mask, int? Code, string? Reason, IReadOnlyList<WebSocketFrameInfo>? Frames);
+
 /// <summary>
 /// Writes the relay's records (<c>flows.jsonl</c>, <c>bodies\</c>) into the capture store. Writes go straight to disk: nothing is queued or dropped.
 /// Every body is kept in full: the record carries a display copy up to <see cref="BodyCap"/> bytes and, when the body is larger or binary,
@@ -96,6 +101,75 @@ public sealed class NetRelayRecorder
     public void WriteRaw(NetRelayFlow flow, string dir, ReadOnlySpan<byte> data)
     {
         Write(flow, "raw", new Dictionary<string, object?> { ["dir"] = dir, ["size"] = data.Length, ["b64"] = Convert.ToBase64String(data) });
+    }
+
+    /// <summary>
+    /// A WebSocket frame (control frames) or message (data frames, fragments joined). Text shows as text, anything else as base64, both cut at <see cref="BodyCap"/> bytes with the full payload in a sidecar;
+    /// <c>mask</c> is the client key of a single frame and <c>frames</c> lists the wire layout of a fragmented message, so the original bytes can be rebuilt.
+    /// </summary>
+    internal void WriteWs(NetRelayFlow flow, int reqSeq, NetRelayWsRecord frame)
+    {
+        var seq = flow.NextSeq();
+        var payload = frame.Payload;
+        var cut = payload.Length > BodyCap;
+        var shown = payload.AsSpan(0, Math.Min(payload.Length, BodyCap));
+        var fields = new Dictionary<string, object?>
+        {
+            ["reqSeq"] = reqSeq,
+            ["dir"] = frame.Dir,
+            ["op"] = WebSocketOpcode.Name(frame.Opcode),
+            ["size"] = payload.Length,
+            ["src"] = frame.Src,
+            ["backend"] = new Dictionary<string, object?> { ["module"] = frame.Module, ["conn"] = frame.Conn },
+        };
+        if (frame.Frames is { Count: > 1 })
+        {
+            fields["fragments"] = frame.Frames.Count;
+            fields["frames"] = frame.Frames.Select(f => new Dictionary<string, object?>
+            {
+                ["fin"] = f.Fin,
+                ["op"] = f.Opcode,
+                ["len"] = f.Length,
+                ["mask"] = Convert.ToHexString(f.Mask).ToLowerInvariant(),
+            }).ToList();
+        }
+        else if (frame.Mask != null)
+        {
+            fields["mask"] = Convert.ToHexString(frame.Mask).ToLowerInvariant();
+        }
+
+        if (frame.Code != null)
+        {
+            fields["code"] = frame.Code;
+        }
+
+        if (frame.Reason != null)
+        {
+            fields["reason"] = frame.Reason;
+        }
+
+        if (payload.Length > 0)
+        {
+            var text = frame.Opcode == WebSocketOpcode.Text ? Utf8Prefix(shown, cut) : null;
+            if (text != null)
+            {
+                fields["text"] = text;
+            }
+            else
+            {
+                fields["b64"] = Convert.ToBase64String(shown);
+            }
+
+            fields["truncated"] = cut;
+            if (cut)
+            {
+                var name = flow.Id + "-" + seq + "-ws.bin";
+                _store.WriteBody(flow.Session, name, payload);
+                fields["bodyFile"] = "bodies/" + name;
+            }
+        }
+
+        Write(flow, "ws", fields, seq);
     }
 
     public void WriteRequest(NetRelayFlow flow, int seq, string method, string target, string version, List<string[]> headers, byte[] body, long bodyLen, bool chunked, Dictionary<string, object?>? extra = null)
@@ -237,7 +311,12 @@ public sealed class NetRelayRecorder
             }
         }
 
-        // A display copy cut in the middle of a character is still text: drop up to three trailing bytes.
+        return Utf8Prefix(data, cut);
+    }
+
+    /// <summary>The text of valid UTF-8; a display copy cut in the middle of a character is still text: up to three trailing bytes are dropped.</summary>
+    private static string? Utf8Prefix(ReadOnlySpan<byte> data, bool cut)
+    {
         for (var drop = 0; drop <= (cut ? 3 : 0) && drop <= data.Length; drop++)
         {
             try

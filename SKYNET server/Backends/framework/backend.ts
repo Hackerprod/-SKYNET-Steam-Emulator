@@ -11,3 +11,5 @@ export { log } from "./log";
 export { backend, App } from "./router";
 export { store } from "./store";
 export { time } from "./time";
+export { WsConn } from "./ws";
+export type { WsClose, WsHandlers, WsMessage } from "./ws";

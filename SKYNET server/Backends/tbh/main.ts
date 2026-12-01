@@ -3,6 +3,7 @@ import { backend, log, res, time } from "../framework/backend";
 import { handleAuthorize } from "./modules/auth";
 import { handleContentFile, handleManifest } from "./modules/cdn";
 import { handleBackendFunction, handleDataSnap } from "./modules/functions";
+import { notificationHandlers } from "./modules/notification";
 import { backendError } from "./modules/util";
 
 const app = backend();
@@ -37,6 +38,9 @@ app.put("/log/v1", () => res.text("OK", 200, "text/plain; charset=utf-8"));
 app.get("/manifest.json", () => handleManifest());
 app.get("/files/:dir/:name", (req) => handleContentFile(req));
 
+// notification host: socket.io (engine.io v3) over a WebSocket
+app.ws("/socket.io/", notificationHandlers());
+
 // Anything else on a claimed host: the backend's own not-found body, and a log line so gaps are visible.
 app.any("/*rest", (req) => {
     log.warn(`unhandled ${req.method} ${req.host}${req.path}`);
@@ -45,4 +49,8 @@ app.any("/*rest", (req) => {
 
 export async function handle(): Promise<boolean> {
     return await app.dispatch();
+}
+
+export async function handleWs(): Promise<boolean> {
+    return await app.dispatchWs();
 }

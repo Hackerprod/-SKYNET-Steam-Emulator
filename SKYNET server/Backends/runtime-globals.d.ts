@@ -24,6 +24,18 @@ declare global {
         tls: boolean;
     }
 
+    // The WebSocket event being handled (valid only inside handleWs).
+    interface BeWsEvent {
+        kind: string; // "open" | "message" | "close"
+        connId: number;
+        binary: boolean; // message: the frame was binary
+        text: string | null; // message: text frame
+        bytes: Uint8Array | null; // message: binary frame
+        code: number; // close: received or assigned close code (1005 none, 1006 abnormal)
+        reason: string; // close
+        clean: boolean; // close: a Close frame exchange happened
+    }
+
     interface BeDbRow {
         id: string;
         value: unknown;
@@ -37,6 +49,15 @@ declare global {
     // Decision (the last call wins; no call means the request is forwarded unchanged)
     function beRespond(status: number, headers: string[][], body: Uint8Array | null): void;
     function beFallthrough(): void;
+
+    // WebSocket (valid only while a WebSocket event is handled). beWsAccept is the decision of an `open` event, next to
+    // beRespond and beFallthrough (the last decision call wins). Frames are sent in call order after the handler returns;
+    // beWsClose is queued after them and a send or close after it is a host fault.
+    function beWsEvent(): BeWsEvent;
+    function beWsAccept(): void;
+    function beWsSend(text: string): void;
+    function beWsSendBinary(bytes: Uint8Array): void;
+    function beWsClose(code: number, reason: string): void;
 
     // Data (beJsonParse gives null for text that is not JSON, like the JSON text "null")
     function beJsonParse(text: string): unknown;

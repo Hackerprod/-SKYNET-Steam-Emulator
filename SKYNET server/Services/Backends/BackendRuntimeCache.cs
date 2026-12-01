@@ -27,7 +27,18 @@ public sealed class BackendRuntimeCache : IDisposable
         public string? Key;
         public DateTime? LoadedUtc;
         public string? Error;
+
+        /// <summary>Incremented every time a runtime is disposed; a WebSocket connection belongs to the generation its <c>open</c> ran in.</summary>
+        public int Generation;
+
+        /// <summary>The current runtime has no <c>handleWs</c> entry point (reset when the runtime is disposed).</summary>
+        public bool WsMissing;
     }
+
+    /// <summary>What a WebSocket event invocation found: the generation it ran in, whether the connection is stale (the runtime was replaced) or the module has no <c>handleWs</c>, and the response an <c>open</c> chose.</summary>
+    internal sealed record WsInvocation(int Generation, bool Stale, bool Missing, BackendResponse? Response);
+
+    private const string WsEntryMissing = "Entry point 'handleWs' not found";
 
     private readonly ConcurrentDictionary<string, Slot> _slots = new(StringComparer.Ordinal);
     private readonly BackendCatalog _catalog;
@@ -35,6 +46,11 @@ public sealed class BackendRuntimeCache : IDisposable
     private readonly BackendTraceService _trace;
     private readonly ILogger _logger;
     private readonly Timer _sweeper;
+
+    /// <summary>
+    /// Raised with the module id, under the module lock, right before a runtime is disposed (hot reload, failed rebuild, unload). Listeners only signal: they must not take locks or call back into the cache.
+    /// </summary>
+    public event Action<string>? RuntimeReleased;
 
     public BackendRuntimeCache(BackendCatalog catalog, BackendDocumentStore store, BackendTraceService trace, ILogger<BackendRuntimeCache> logger)
     {
@@ -70,6 +86,7 @@ public sealed class BackendRuntimeCache : IDisposable
                 {
                     if (slot.Runtime != null)
                     {
+                        Release(id, slot);
                         slot.Runtime.DisposeAsync().AsTask().GetAwaiter().GetResult();
                         _trace.Note(id, "reload", "unloaded: module no longer claims hosts");
                         _logger.LogInformation("Backend module {Module} unloaded", id);
@@ -91,6 +108,16 @@ public sealed class BackendRuntimeCache : IDisposable
             _logger.LogError(ex, "Backend runtime sweep failed");
         }
     }
+
+    private void Release(string id, Slot slot)
+    {
+        slot.Generation++;
+        slot.WsMissing = false;
+        RuntimeReleased?.Invoke(id);
+    }
+
+    /// <summary>The module's runtime generation (0 until its first runtime is disposed); a lock-free read.</summary>
+    internal int Generation(string id) => _slots.TryGetValue(id, out var slot) ? Volatile.Read(ref slot.Generation) : 0;
 
     /// <summary>True when the module currently holds a runtime (false once it was disposed).</summary>
     public bool Holds(string id) => _slots.TryGetValue(id, out var slot) && slot.Runtime != null;
@@ -141,6 +168,61 @@ public sealed class BackendRuntimeCache : IDisposable
     }
 
     /// <summary>
+    /// Runs the module's <c>handleWs</c> for one WebSocket event under the module lock. The source check (and a rebuild it triggers) comes first, then the stale check:
+    /// a connection that belongs to an older generation is not delivered. <paramref name="accepted"/> runs under the lock when an <c>open</c> was accepted, with the generation it ran in,
+    /// so the connection is registered before any reload can happen. Throws on build errors and handler failures; what was queued before a failure stays in <paramref name="ws"/>.
+    /// </summary>
+    internal WsInvocation InvokeWs(BackendDefinition definition, BackendRequest request, BackendWsExchange ws, int? expectedGeneration, Action<int>? accepted)
+    {
+        var slot = _slots.GetOrAdd(definition.Id, _ => new Slot());
+        lock (slot.Sync)
+        {
+            Refresh(slot, definition);
+            if (expectedGeneration != null && expectedGeneration != slot.Generation)
+            {
+                return new WsInvocation(slot.Generation, true, false, null);
+            }
+
+            if (slot.WsMissing)
+            {
+                return new WsInvocation(slot.Generation, false, true, null);
+            }
+
+            var exchange = new BackendExchange(request) { Ws = ws };
+            slot.Exchange.Current = exchange;
+            slot.Exchange.Failure = null;
+            try
+            {
+                try
+                {
+                    slot.Runtime!.InvokeAsync<bool>(definition.Id, "handleWs").GetAwaiter().GetResult();
+                }
+                catch (InvalidOperationException ex) when (ex.Message.StartsWith(WsEntryMissing, StringComparison.Ordinal))
+                {
+                    slot.WsMissing = true;
+                    return new WsInvocation(slot.Generation, false, true, null);
+                }
+
+                if (slot.Exchange.Failure != null)
+                {
+                    throw new InvalidOperationException("host function failed: " + slot.Exchange.Failure.Message, slot.Exchange.Failure);
+                }
+
+                if (ws.Kind == "open" && ws.Accepted)
+                {
+                    accepted?.Invoke(slot.Generation);
+                }
+
+                return new WsInvocation(slot.Generation, false, false, exchange.Response);
+            }
+            finally
+            {
+                slot.Exchange.Current = null;
+            }
+        }
+    }
+
+    /// <summary>
     /// A host function must not throw into the script (TypeScript cannot catch it). Invalid input data makes it return null and nothing else, so the module can answer 400 itself;
     /// any other failure (a bug, an I/O error, an argument of the wrong type) is kept, the function returns null and the request ends in the 500 path after the handler returns.
     /// </summary>
@@ -181,6 +263,7 @@ public sealed class BackendRuntimeCache : IDisposable
         slot.Error = null;
         if (slot.Runtime != null)
         {
+            Release(definition.Id, slot);
             slot.Runtime.DisposeAsync().AsTask().GetAwaiter().GetResult();
             slot.Runtime = null;
         }

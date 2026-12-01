@@ -26,6 +26,7 @@
 .bk-stat dt { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; color: #888888; }
 .bk-stat dd { margin: 0.15rem 0 0; font-size: 0.85rem; color: #e5e7eb; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bk-stat dd.red { color: #ef4444; }
+.bk-stat dd.green { color: #22c55e; }
 .bk-alert { border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.06); border-radius: 0.5rem; padding: 0.6rem 0.75rem; font: 0.75rem/1.5 Consolas, "SF Mono", monospace; color: #fca5a5; white-space: pre-wrap; word-break: break-word; min-width: 0; max-height: 9rem; overflow: auto; }
 .bk-empty { padding: 2.5rem 1.5rem; text-align: center; color: #888888; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
 .bk-note { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #888888; }
@@ -59,6 +60,7 @@
 .bk-row.emu { box-shadow: inset 2px 0 0 #a855f7; }
 .bk-row.err { box-shadow: inset 2px 0 0 #ef4444; }
 .bk-row.fwd { box-shadow: inset 2px 0 0 #3b82f6; }
+.bk-row.ws { box-shadow: inset 2px 0 0 #22c55e; }
 .bk-row.fresh { animation: bk-fresh 1.6s ease-out 1; }
 @keyframes bk-fresh { 0% { background: rgba(59, 130, 246, 0.18); } 100% { background: transparent; } }
 .bk-line { display: grid; grid-template-columns: 5.5rem 4rem minmax(0, 1fr) 6.5rem 3.5rem 4.5rem 2rem; align-items: center; column-gap: 0.75rem; padding: 0.45rem 1rem; cursor: pointer; transition: background 0.15s; }
@@ -70,6 +72,7 @@
 .bk-dim { color: #888888; }
 .bk-right { text-align: right; }
 .bk-errline { padding: 0 1rem 0.45rem 7.25rem; font: 0.7rem/1.4 Consolas, "SF Mono", monospace; color: #f87171; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-detail { padding: 0 1rem 0.45rem 7.25rem; font: 0.7rem/1.4 Consolas, "SF Mono", monospace; color: #888888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bk-open { display: none; padding: 0.5rem 1rem 0.75rem; background: #0a0a0a; border-top: 1px solid #1c1c1c; }
 .bk-row.expanded .bk-open { display: block; }
 .bk-pre { margin: 0; padding: 0.6rem 0.75rem; max-height: 16rem; overflow: auto; font: 0.72rem/1.5 Consolas, "SF Mono", monospace; color: #d1d5db; white-space: pre-wrap; word-break: break-word; background: #111111; border: 1px solid #222222; border-radius: 0.5rem; }
@@ -90,7 +93,7 @@
   .bk-line .c-status, .bk-line .c-ms { display: none; }
   .bk-line .c-act { grid-column: 4; grid-row: 1; }
   .bk-colhead { display: none; }
-  .bk-errline { padding-left: 0.75rem; padding-right: 0.75rem; }
+  .bk-errline, .bk-detail { padding-left: 0.75rem; padding-right: 0.75rem; }
   .bk-log { grid-template-columns: 4.5rem minmax(0, 1fr); }
   .bk-log .kind { display: none; }
   .bk-h1 { font-size: 1.5rem; line-height: 2rem; }

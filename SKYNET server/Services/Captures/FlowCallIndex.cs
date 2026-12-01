@@ -26,6 +26,11 @@ public sealed class FlowCall
 
     /// <summary>For flow rows: the meta and raw-chunk lines of the flow.</summary>
     public List<int> Lines = new();
+
+    /// <summary>The exchange upgraded to a WebSocket served by a backend module; <see cref="WsLines"/> are its frame records.</summary>
+    public bool Ws;
+    public int WsFrames;
+    public List<int> WsLines = new();
 }
 
 /// <summary>
@@ -42,6 +47,7 @@ public sealed class FlowCallIndex
         public string Host = string.Empty;
         public string Info = string.Empty;
         public readonly Dictionary<int, FlowCall> ByReqSeq = new();
+        public readonly Dictionary<int, FlowCall> WsCalls = new();
         public FlowCall? FlowRow;
     }
 
@@ -114,6 +120,7 @@ public sealed class FlowCallIndex
             call.OpenLine = state.OpenLine;
             call.ContentType = ContentType(r);
             call.Backend = BackendMarker(r, call.Backend);
+            call.Ws = Flag(r, "ws");
             state.ByReqSeq[(int)Long(r, "seq")] = call;
         }
         else if (kind == "res")
@@ -135,6 +142,27 @@ public sealed class FlowCallIndex
             if (ct.Length > 0)
             {
                 call.ContentType = ct;
+            }
+
+            if (call.Ws)
+            {
+                state.WsCalls[reqSeq] = call;
+            }
+        }
+        else if (kind == "ws")
+        {
+            if (state.WsCalls.TryGetValue((int)Long(r, "reqSeq"), out var call))
+            {
+                call.WsLines.Add(line);
+                call.WsFrames++;
+                if (Str(r, "dir") == "c2s")
+                {
+                    call.ReqBytes += Long(r, "size");
+                }
+                else
+                {
+                    call.ResBytes += Long(r, "size");
+                }
             }
         }
         else if (kind == "meta" || kind == "raw")
@@ -216,6 +244,8 @@ public sealed class FlowCallIndex
 
         return string.Empty;
     }
+
+    private static bool Flag(JsonElement r, string name) => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
     private static string Str(JsonElement r, string name)
     {

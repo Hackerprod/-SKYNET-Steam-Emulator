@@ -28,6 +28,25 @@ app.get("/items/:id", (req) => {
     return res.json(item);
 });
 
+// WebSocket: echoes text and binary messages, closes on "bye"; /ws/reject answers the upgrade request with 403.
+app.ws("/ws/echo", {
+    open: (c) => c.send("welcome"),
+    message: (c, m) => {
+        if (m.text === "bye") {
+            c.close(1000, "bye");
+        } else if (m.text != null) {
+            c.send(m.text);
+        } else if (m.bytes != null) {
+            c.sendBinary(m.bytes);
+        }
+    }
+});
+app.ws("/ws/reject", { open: () => res.status(403, "not allowed") });
+
 export async function handle(): Promise<boolean> {
     return await app.dispatch();
+}
+
+export async function handleWs(): Promise<boolean> {
+    return await app.dispatchWs();
 }

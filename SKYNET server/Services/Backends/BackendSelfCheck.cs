@@ -198,7 +198,7 @@ public static class BackendSelfCheck
         public BackendsDbContext CreateDbContext() => new(new DbContextOptionsBuilder<BackendsDbContext>().UseSqlite("Data Source=" + path).Options);
     }
 
-    private static void Module(string backends, string id, string manifest, string main)
+    internal static void Module(string backends, string id, string manifest, string main)
     {
         var folder = Path.Combine(backends, id);
         Directory.CreateDirectory(folder);
@@ -256,7 +256,9 @@ public static class BackendSelfCheck
         var trace = new BackendTraceService();
         var docs = new BackendDocumentStore(factory);
         var runtimes = new BackendRuntimeCache(catalog, docs, trace, new CheckLogger<BackendRuntimeCache>(log));
-        var router = new BackendRouter(catalog, runtimes, trace, new CheckLogger<BackendRouter>(log));
+        var registry = new BackendWebSocketRegistry();
+        var webSockets = new BackendWebSocketHost(catalog, runtimes, registry, trace, new WebSocketLimits(), new CheckLogger<BackendWebSocketHost>(log));
+        var router = new BackendRouter(catalog, runtimes, trace, webSockets, new CheckLogger<BackendRouter>(log));
 
         // Real modules of the repository (and the framework's own self-test module) must compile in the VM.
         var realRoot = BackendCatalog.ResolveRoot(AppContext.BaseDirectory);
@@ -500,6 +502,8 @@ public static class BackendSelfCheck
         await BombChecksAsync(http, Url, check);
         await RuntimeLifecycleChecksAsync(backends, catalog, runtimes, router, http, Url, check);
         await UpstreamChecksAsync(relay, upstream, ca, flows, check);
+        await new BackendWebSocketSelfCheck(new WsCheckContext(
+            backends, Path.Combine(root, "Captures"), session, ca, upstream, relay, store, catalog, runtimes, trace, logger, new CheckLogger<BackendWebSocketHost>(log), new CheckLogger<BackendRouter>(log)), check).RunAsync();
     }
 
     private static string? DemotedBy(JsonElement record)
@@ -672,7 +676,7 @@ public static class BackendSelfCheck
     }
 
     /// <summary>A TLS connection through the relay to the fake upstream with the given server name.</summary>
-    private static async Task<SslStream> OpenRawAsync(int relayPort, int upstreamPort, string sni, NetRelayCa ca)
+    internal static async Task<SslStream> OpenRawAsync(int relayPort, int upstreamPort, string sni, NetRelayCa ca)
     {
         var tcp = new TcpClient();
         await tcp.ConnectAsync(IPAddress.Loopback, relayPort);

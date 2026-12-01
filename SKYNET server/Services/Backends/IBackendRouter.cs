@@ -11,6 +11,9 @@ public interface IBackendRouter
 
     /// <summary>Runs the module of the request's host under that module's lock. A build error, exception or limit gives a 500 response with <see cref="BackendDecision.Error"/> set.</summary>
     Task<BackendDecision> HandleAsync(BackendRequest request, CancellationToken ct);
+
+    /// <summary>WebSocket upgrades of claimed hosts: the module's <c>open</c>, its messages and the end of the connection.</summary>
+    IBackendWebSocketHost WebSockets { get; }
 }
 
 /// <param name="Host">The claimed TLS server name (lower case, no port); the Host header stays in <paramref name="Headers"/>.</param>

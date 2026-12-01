@@ -3,5 +3,11 @@
     "name": "Task Bar Hero backend",
     "enabled": true,
     "appIds": [3678970],
-    "hosts": ["auth.thebackend.io", "api.thebackend.io", "sdk-log.thebackend.io", "cdn-tbh.nugemstudio.com"]
+    "hosts": [
+        "auth.thebackend.io",
+        "api.thebackend.io",
+        "sdk-log.thebackend.io",
+        "cdn-tbh.nugemstudio.com",
+        "game.notification.thebackend.io"
+    ]
 }

@@ -8,6 +8,7 @@ internal static class BackendHostFunctions
         return
         [
             new BackendExchangeApi(exchange),
+            new BackendWebSocketApi(exchange),
             new BackendDataApi(),
             new BackendCryptoApi(),
             new BackendStorageApi(module, store),

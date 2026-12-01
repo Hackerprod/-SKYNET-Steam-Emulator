@@ -48,7 +48,8 @@ Limits worth knowing:
   domain no longer exists, there is no connection to claim.
 - The relay redirects all public TCP traffic of the game while a module is active, not only claimed hosts. Unclaimed
   hosts stay byte-transparent.
-- Upgrade requests (WebSocket) are always forwarded; modules never see them.
+- A WebSocket upgrade request is shown to the module only when it has a `ws` route for the path (see WebSockets); any
+  other upgrade request is forwarded and recorded as raw frames, as before.
 - A connection leaves the module path for good, and stays byte-transparent for the rest of that keep-alive connection,
   on an upgrade, CONNECT, HTTP/2, a request or response over 8 MiB, or an HTTP parse error. The capture still records
   the traffic in full, and every request and response recorded after the switch carries `backend.mode = "demoted"`
@@ -191,6 +192,76 @@ prefix = "", limit = 100)` (`[{ id, value }]` ordered by id). Per module, durabl
 - `fixtures.exists`, `fixtures.bytes`, `fixtures.text`, `fixtures.json`, and `fixture(path)` (JSON files parsed,
   anything else as text). Paths are relative to `<id>/fixtures/`, use `/`, no `..`.
 
+## WebSockets
+
+A module answers a WebSocket connection itself when it registers a `ws` route and exports `handleWs`. The relay does
+the protocol work (handshake, framing, masking, fragmentation, ping/pong, the Close handshake); the module sees whole
+messages. Only TLS connections reach a module, so the scheme is `wss://`.
+
+```ts
+import { backend, log, res } from "../framework/backend";
+
+const app = backend();
+
+app.ws("/room/:name", {
+    open: (c) => {
+        if (c.req.queryParam("token") == null) {
+            return res.status(401, "token required"); // answers the upgrade request with this HTTP response
+        }
+        c.data.room = c.req.param("name"); // per-connection state, starts as {}
+        c.send("welcome");
+    },
+    message: (c, m) => {
+        if (m.text === "bye") {
+            c.close(1000, "bye");
+        } else if (m.isText) {
+            c.send(`${c.data.room}: ${m.text}`);
+        } else if (m.bytes != null) {
+            c.sendBinary(m.bytes);
+        }
+    },
+    close: (c, info) => log.info(`closed ${c.id} code ${info.code} clean ${info.clean}`)
+});
+
+export async function handleWs(): Promise<boolean> {
+    return await app.dispatchWs();
+}
+```
+
+- `app.ws(pattern, handlers)`: patterns work as for HTTP routes (the path only; first match wins). Guards added with
+  `app.use(fn)` run before the route match on the upgrade request; a response or `fallthrough()` they return decides.
+  A host guard works as for HTTP routes (compare `req.host`).
+- `handlers.open(c)`: runs on the upgrade request before the handshake answer. Returning nothing accepts the
+  connection (the relay answers 101). Returning `res.*` or throwing `failure(status, message)` answers the upgrade
+  request with that HTTP response and the connection stays an ordinary HTTP connection. Returning `fallthrough()` (or
+  having no matching route) forwards the connection to the real server. Frames sent in an `open` that does not accept
+  are discarded.
+- `handlers.message(c, m)`: one call per complete message (fragments are joined). `m.text` is set for a text frame and
+  `m.bytes` for a binary frame (`null` for the other), `m.isText`, `m.size` (payload bytes). The return value is
+  ignored; an exception closes the connection with 1011.
+- `handlers.close(c, info)`: the connection ended. `info.code` (1005: the peer sent none, 1006: the connection ended
+  without a Close frame), `info.reason`, `info.clean`. Frames sent here are dropped. No `close` call arrives for a
+  connection that was cut by a module reload.
+- `c.id` is unique per server run; `c.req` is the upgrade request (`host`, `path`, `query`, `header()`, `queryParam()`,
+  `param()`, `session`, `clientIp`); `c.data` is a free-form object dropped when the connection closes (`{}` at open).
+- `c.send(text)` and `c.sendBinary(bytes)` are queued and written in call order after the handler returns, before the
+  next client frame is read. `c.close(code = 1000, reason = "")` is queued after them; sending or closing again in the
+  same event is a host fault and is dropped. The relay answers the client's pings itself and echoes its Close frame.
+- Handlers are function-valued properties (`open: (c) => ...`), not methods.
+- Frames can only be sent from inside a handler, as a reaction to an event: there are no timers, so the module cannot
+  push a frame on its own or ping the client (a protocol where the server pings does not fit). A module that is rebuilt
+  (file change, unload, failed build) closes its open connections; clients reconnect and `open` runs again.
+  Per-connection state lives in module memory, so keep anything durable in `store`.
+- Limits are set by the host (message size, connections per module, idle time). Control frames, fragmentation,
+  UTF-8 checking of text frames and protocol errors are handled by the relay and never reach the module.
+- Not supported: WebSocket subprotocols and extensions (none is ever negotiated), HTTP/2 WebSockets, plain `ws://`.
+- A reply built from an array literal of mixed element types needs a typed array first (`const a: any[] = [...]`),
+  and modules may not write `any`: build the text from `JSON.stringify` of the parts instead, as
+  `tbh/modules/notification.ts` does.
+
+Test a `ws` route in a VM suite with `wsOpen`, `wsText`, `wsBinary` and `wsClosed` from `tests/vm/lib/ws.ts` (see
+Testing).
+
 ## Capture-derived fixtures
 
 Captures (`Data\Captures\<session>\flows.jsonl` and the `bodies\` sidecar files) hold the real exchanges.
@@ -302,6 +373,14 @@ Compiles but misbehaves:
 - Compile errors are reported for several files at once and cascade: when a library file fails to compile, every file
   importing it reports "Cannot return 'void'" style errors. Fix the first error in the list, usually a file other than
   the one you were editing.
+- a module-level `const` of another source file is not initialised yet when the entry file runs its top-level code
+  (`app.ws("/x", handlersFromAnotherFile)` registers `undefined`): export a function that builds the object and call it
+  (`app.ws("/x", makeHandlers())`)
+- an imported function passed as a value (`run(handleWs)`) is evaluated as its result; wrap it: `run(() => handleWs())`.
+  A class instance is not assignable to an interface-typed parameter it only matches structurally.
+- an interface member declared as a method (`open?(c: X): any`) does not accept an object literal; declare the
+  property as a function type (`open?: (c: X) => any`). `Map<number, Map<string, any>>` fails on the `>>` token; write
+  `> >` or use a type alias.
 - Inside the runtime a module's name is its folder path relative to the common root of all source files (`framework`,
   `<id>`, `tests/vm/<suite>`).
 
@@ -319,15 +398,16 @@ Declared in `runtime-globals.d.ts`, implemented by the server host, called only 
 cross the boundary as: integers Int32 (Int64 when larger), fractions Float64, absent values `null`, byte arrays as
 `Uint8Array`, nested arrays and objects as native values (no JSON text except the input of `beJsonParse`).
 
-| Group    | Functions                                                                                                                       |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Exchange | `beReq()`, `beReqBody()`, `beReqText()`                                                                                         |
-| Decision | `beRespond(status, headers, body)`, `beFallthrough()` (the last call wins; none means forward)                                  |
-| Data     | `beJsonParse`, `beUtf8Encode`, `beUtf8Decode`, `beBase64Encode(bytes, urlSafe)`, `beBase64Decode`, `beHexEncode`, `beHexDecode` |
-| Crypto   | `beSha256`, `beHmacSha256`, `beRandomBytes(n <= 4096)`, `beRsaEncrypt(pem, data, "pkcs1" or "oaep")`                            |
-| Storage  | `beDbGet`, `beDbPut`, `beDbDelete`, `beDbList(collection, prefix, limit)`                                                       |
-| Fixtures | `beFixtureExists`, `beFixtureBytes`                                                                                             |
-| Log      | `beLog(level, message)`                                                                                                         |
+| Group     | Functions                                                                                                                                                                                                                                                         |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Exchange  | `beReq()`, `beReqBody()`, `beReqText()`                                                                                                                                                                                                                           |
+| Decision  | `beRespond(status, headers, body)`, `beFallthrough()` (the last call wins; none means forward)                                                                                                                                                                    |
+| Data      | `beJsonParse`, `beUtf8Encode`, `beUtf8Decode`, `beBase64Encode(bytes, urlSafe)`, `beBase64Decode`, `beHexEncode`, `beHexDecode`                                                                                                                                   |
+| Crypto    | `beSha256`, `beHmacSha256`, `beRandomBytes(n <= 4096)`, `beRsaEncrypt(pem, data, "pkcs1" or "oaep")`                                                                                                                                                              |
+| Storage   | `beDbGet`, `beDbPut`, `beDbDelete`, `beDbList(collection, prefix, limit)`                                                                                                                                                                                         |
+| Fixtures  | `beFixtureExists`, `beFixtureBytes`                                                                                                                                                                                                                               |
+| Log       | `beLog(level, message)`                                                                                                                                                                                                                                           |
+| WebSocket | `beWsEvent()` (kind `open`/`message`/`close`, `connId`, `binary`, `text`, `bytes`, `code`, `reason`, `clean`), `beWsAccept()` (decision of `open`, next to `beRespond` and `beFallthrough`), `beWsSend(text)`, `beWsSendBinary(bytes)`, `beWsClose(code, reason)` |
 
 The `.d.ts`, the C# registration and the harness fake are three hand-kept copies of this list;
 `tools/verify-host-functions.ps1` fails when they differ. Change all three together.
@@ -345,6 +425,10 @@ The VM suites (`tests/vm/<suite>/main.ts`) run inside the same embedded runtime 
 fake host of `tools/vm-harness`, so they catch subset problems that tsc cannot see. A suite exports
 `async function run(): Promise<string>` and returns the report of `tests/vm/lib/check.ts` (`PASS`/`FAIL` lines).
 `call(app, method, path, query, headers, body)` sends a request through an `App` and returns the host decision.
+`wsOpen(entry, connId, path, query, headers, host)`, `wsText`, `wsBinary` and `wsClosed` in `tests/vm/lib/ws.ts` play one
+WebSocket event through `entry` (`() => app.dispatchWs()`, or a module's `handleWs`) and return what the module did:
+`decision` (`accept`, `respond`, `fallthrough`), `status`, the queued `sends`, `closeCode`, `closeReason` and the host
+`faults`.
 `tools/run-vm-tests.ps1` also compiles every `<id>/main.ts` (and `_selftest`) with the framework. The harness-only functions are the
 `beTest*` ones declared in `tests/test-globals.d.ts`; they are never registered by the server.
 

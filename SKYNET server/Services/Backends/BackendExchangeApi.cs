@@ -15,8 +15,20 @@ internal sealed class BackendExchange
 
     public BackendRequest Request { get; }
 
+    /// <summary>Set while a WebSocket event is handled; the request is then the connection's upgrade request.</summary>
+    public BackendWsExchange? Ws { get; init; }
+
     /// <summary>Null means the request is forwarded unchanged (no decision, or a fallthrough after a response).</summary>
     public BackendResponse? Response { get; set; }
+
+    /// <summary>A response or a fallthrough after <c>beWsAccept</c> replaces the acceptance.</summary>
+    public void RevokeAcceptance()
+    {
+        if (Ws != null)
+        {
+            Ws.Accepted = false;
+        }
+    }
 }
 
 /// <summary>Holds the exchange of the module's current invocation; host functions fail when no handler is running.</summary>
@@ -30,7 +42,7 @@ internal sealed class BackendExchangeSlot
     public BackendExchange Require() => Current ?? throw new InvalidOperationException("no backend request is being handled");
 }
 
-/// <summary>Host functions to read the request (<c>beReq</c>, <c>beReqBody</c>, <c>beReqText</c>) and to decide (<c>beRespond</c>, <c>beFallthrough</c>).</summary>
+/// <summary>Host functions to read the request (<c>beReq</c>, <c>beReqBody</c>, <c>beReqText</c>) and to decide (<c>beRespond</c>, <c>beFallthrough</c>); the last decision wins, also against <c>beWsAccept</c>.</summary>
 internal sealed class BackendExchangeApi : IBackendHostApi
 {
     /// <summary>Largest decoded request body <c>beReqText</c> produces; a compressed body that expands further is invalid input.</summary>
@@ -55,7 +67,9 @@ internal sealed class BackendExchangeApi : IBackendHostApi
         yield return ("beRespond", Respond);
         yield return ("beFallthrough", _ =>
         {
-            _slot.Require().Response = null;
+            var exchange = _slot.Require();
+            exchange.Response = null;
+            exchange.RevokeAcceptance();
             return TsValue.Void;
         });
     }
@@ -114,6 +128,7 @@ internal sealed class BackendExchangeApi : IBackendHostApi
 
         var body = BackendArgs.Absent(args, 2) ? [] : (byte[])BackendArgs.Bytes(args, 2, "beRespond.body").Clone();
         exchange.Response = new BackendResponse(status, headers, body);
+        exchange.RevokeAcceptance();
         return TsValue.Void;
     }
 

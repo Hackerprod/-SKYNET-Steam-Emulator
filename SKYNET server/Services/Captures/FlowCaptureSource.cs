@@ -6,7 +6,7 @@ using SKYNET_server.Services.Networking;
 
 namespace SKYNET_server.Services.Captures;
 
-/// <summary>Relay sessions (flows.jsonl): one row per HTTP exchange and one per non-HTTP flow.</summary>
+/// <summary>Relay sessions (flows.jsonl): one row per HTTP exchange (a WebSocket served by a module is one, with its frames in the detail) and one per non-HTTP flow.</summary>
 public sealed class FlowCaptureSource : ICaptureSource
 {
     private const int ChunksPerView = 40;
@@ -113,6 +113,7 @@ public sealed class FlowCaptureSource : ICaptureSource
             || CaptureFilter.Contains(c.Url, f.Text)
             || CaptureFilter.Contains(c.ContentType, f.Text)
             || CaptureFilter.Contains(c.Backend, f.Text)
+            || (c.Ws && CaptureFilter.Contains("websocket", f.Text))
             || (c.Http && c.Status.ToString() == f.Text);
     }
 
@@ -121,7 +122,13 @@ public sealed class FlowCaptureSource : ICaptureSource
         var time = c.Time.Contains('T') ? c.Time[(c.Time.IndexOf('T') + 1)..].TrimEnd('Z') : c.Time;
         var tone = !c.Http ? "flow" : c.Backend.EndsWith(":emulated", StringComparison.Ordinal) ? "emu" : c.Status >= 500 ? "err" : c.Status >= 400 ? "warn" : c.Status == 0 ? "meta" : "ok";
         var status = c.Http ? (c.Status == 0 ? "-" : c.Status.ToString()) : string.Empty;
-        return new CaptureRow(c.Id, [time, c.Method, c.Http ? c.Host + c.Url : c.Host + "  " + c.Url, status, c.ReqBytes.ToString(), c.ResBytes.ToString(), c.Backend.Length > 0 ? c.ContentType + "  [" + c.Backend + "]" : c.ContentType], tone);
+        return new CaptureRow(c.Id, [time, c.Method, c.Http ? c.Host + c.Url : c.Host + "  " + c.Url, status, c.ReqBytes.ToString(), c.ResBytes.ToString(), Type(c)], tone);
+    }
+
+    private static string Type(FlowCall c)
+    {
+        var type = c.Ws ? "websocket, " + c.WsFrames + (c.WsFrames == 1 ? " frame" : " frames") : c.ContentType;
+        return c.Backend.Length > 0 ? type + "  [" + c.Backend + "]" : type;
     }
 
     public CaptureDetail? GetDetail(string session, int id, CaptureViewOptions view)
@@ -141,7 +148,7 @@ public sealed class FlowCaptureSource : ICaptureSource
         var lines = _indexes.Get(session, File);
         var detail = new CaptureDetail();
         AddOpenFields(detail, lines, call);
-        return call.Http ? HttpDetail(detail, session, lines, call) : FlowDetail(detail, lines, call, view);
+        return call.Http ? HttpDetail(detail, session, lines, call, view) : FlowDetail(detail, lines, call, view);
     }
 
     private static void AddOpenFields(CaptureDetail detail, CaptureLineIndex lines, FlowCall call)
@@ -159,7 +166,7 @@ public sealed class FlowCaptureSource : ICaptureSource
             .Field("SNI", Text(r, "sni")).Field("TLS", Text(r, "tls")).Field("Upstream TLS", Text(r, "upstreamTls")).Field("ALPN", Text(r, "alpn"));
     }
 
-    private CaptureDetail HttpDetail(CaptureDetail detail, string session, CaptureLineIndex lines, FlowCall call)
+    private CaptureDetail HttpDetail(CaptureDetail detail, string session, CaptureLineIndex lines, FlowCall call, CaptureViewOptions view)
     {
         using var reqDoc = ParseLine(lines, call.ReqLine);
         using var resDoc = ParseLine(lines, call.ResLine);
@@ -193,6 +200,11 @@ public sealed class FlowCaptureSource : ICaptureSource
         if (res is { } rs2)
         {
             AddPart(detail, session, call, rs2, "res", "Response");
+        }
+
+        if (call.Ws)
+        {
+            detail.Sections.Add(FlowWebSocketView.Build(lines, call, view.Skip, session));
         }
 
         return detail;

@@ -146,6 +146,9 @@ builder.Services.AddSingleton(sp => new BackendCatalog(BackendCatalog.ResolveRoo
 builder.Services.AddSingleton<BackendTraceService>();
 builder.Services.AddSingleton<BackendDocumentStore>();
 builder.Services.AddSingleton<BackendRuntimeCache>();
+builder.Services.AddSingleton(new WebSocketLimits());
+builder.Services.AddSingleton<BackendWebSocketRegistry>();
+builder.Services.AddSingleton<IBackendWebSocketHost, BackendWebSocketHost>();
 builder.Services.AddSingleton<IBackendRouter, BackendRouter>();
 builder.Services.AddSingleton<SteamApiStateService>();
 builder.Services.AddHostedService<DiscoveryService>();

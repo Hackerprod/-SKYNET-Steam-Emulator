@@ -4,7 +4,7 @@ namespace SKYNET_server.Services.Backends;
 
 /// <summary>
 /// JSON endpoints under /api/backends for the admin pages: module list with state, one module, its request trace, its log lines, its capture
-/// flow lookup and the data reset. All of them require a web administrator (web session cookie or bearer token).
+/// flow lookup and the data reset. WebSocket connections show as <c>ws-open</c> and <c>ws-close</c> rows with the mode websocket. All of them require a web administrator (web session cookie or bearer token).
 /// </summary>
 public static class BackendAdminApi
 {
@@ -13,17 +13,17 @@ public static class BackendAdminApi
 
     public static void MapBackendAdmin(this RouteGroupBuilder api)
     {
-        api.MapGet("/backends", (HttpRequest request, SteamApiStateService state, BackendCatalog catalog, BackendRuntimeCache runtimes, BackendTraceService trace, BackendDocumentStore store) =>
+        api.MapGet("/backends", (HttpRequest request, SteamApiStateService state, BackendCatalog catalog, BackendRuntimeCache runtimes, BackendTraceService trace, BackendDocumentStore store, BackendWebSocketRegistry sockets) =>
         {
             if (!CaptureBrowserEndpoints.IsAdmin(request, state))
             {
                 return Results.Unauthorized();
             }
 
-            return Results.Json(catalog.List().Select(d => Describe(d, runtimes, trace, store)).ToList());
+            return Results.Json(catalog.List().Select(d => Describe(d, runtimes, trace, store, sockets)).ToList());
         });
 
-        api.MapGet("/backends/{id}", (HttpRequest request, string id, SteamApiStateService state, BackendCatalog catalog, BackendRuntimeCache runtimes, BackendTraceService trace, BackendDocumentStore store) =>
+        api.MapGet("/backends/{id}", (HttpRequest request, string id, SteamApiStateService state, BackendCatalog catalog, BackendRuntimeCache runtimes, BackendTraceService trace, BackendDocumentStore store, BackendWebSocketRegistry sockets) =>
         {
             if (!CaptureBrowserEndpoints.IsAdmin(request, state))
             {
@@ -31,7 +31,7 @@ public static class BackendAdminApi
             }
 
             var definition = catalog.Find(id);
-            return definition == null ? Results.NotFound() : Results.Json(Describe(definition, runtimes, trace, store));
+            return definition == null ? Results.NotFound() : Results.Json(Describe(definition, runtimes, trace, store, sockets));
         });
 
         api.MapGet("/backends/{id}/trace", (HttpRequest request, string id, long? since, int? take, string? text, string? mode, string? status, SteamApiStateService state, BackendCatalog catalog, BackendTraceService trace) =>
@@ -100,9 +100,9 @@ public static class BackendAdminApi
         });
     }
 
-    private static bool IsRequest(BackendTraceEntry entry) => entry.Method.Length > 0 && entry.Kind is "respond" or "forward" or "error";
+    private static bool IsRequest(BackendTraceEntry entry) => entry.Method.Length > 0 && entry.Kind is "respond" or "forward" or "error" or "ws-open" or "ws-close";
 
-    private static string ModeOf(BackendTraceEntry entry) => entry.Kind switch { "respond" => "emulated", "forward" => "forward", _ => "error" };
+    private static string ModeOf(BackendTraceEntry entry) => entry.Kind switch { "respond" => "emulated", "forward" => "forward", "ws-open" or "ws-close" => "websocket", _ => "error" };
 
     private static bool Matches(BackendTraceEntry entry, string? text, string? mode, string? status)
     {
@@ -142,10 +142,11 @@ public static class BackendAdminApi
         status = entry.Status,
         ms = entry.Ms,
         error = entry.Kind == "error" ? entry.Detail : string.Empty,
+        detail = entry.Kind is "ws-open" or "ws-close" ? entry.Detail : string.Empty,
         session = entry.Session,
     };
 
-    private static Dictionary<string, object?> Describe(BackendDefinition d, BackendRuntimeCache runtimes, BackendTraceService trace, BackendDocumentStore store)
+    private static Dictionary<string, object?> Describe(BackendDefinition d, BackendRuntimeCache runtimes, BackendTraceService trace, BackendDocumentStore store, BackendWebSocketRegistry sockets)
     {
         var runtime = d.Claims ? runtimes.Ensure(d) : new BackendRuntimeState(false, null, d.Error);
         var counters = trace.Counters(d.Id);
@@ -170,6 +171,9 @@ public static class BackendAdminApi
                 ["emulated"] = counters.Emulated,
                 ["forwarded"] = counters.Forwarded,
                 ["errors"] = counters.Errors,
+                ["wsActive"] = sockets.ActiveCount(d.Id),
+                ["wsOpened"] = counters.WsOpened,
+                ["wsFrames"] = counters.WsFrames,
                 ["lastRequestUtc"] = counters.LastRequestTicks == 0 ? null : new DateTime(counters.LastRequestTicks, DateTimeKind.Utc),
             },
         };

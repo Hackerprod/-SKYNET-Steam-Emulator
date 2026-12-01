@@ -104,6 +104,9 @@ var Bk = (function () {
         grid.appendChild(stat('Emulated', c.emulated.toLocaleString()));
         grid.appendChild(stat('Forwarded', c.forwarded.toLocaleString()));
         grid.appendChild(stat('Errors', c.errors.toLocaleString(), c.errors > 0 ? 'red' : ''));
+        grid.appendChild(stat('WS open', c.wsActive.toLocaleString(), c.wsActive > 0 ? 'green' : ''));
+        grid.appendChild(stat('WS opened', c.wsOpened.toLocaleString()));
+        grid.appendChild(stat('WS frames', c.wsFrames.toLocaleString()));
         grid.appendChild(stat('Last request', ago(c.lastRequestUtc)));
         grid.appendChild(stat('Data', m.data.documents + (m.data.documents === 1 ? ' doc / ' : ' docs / ') + size(m.data.chars)));
         return grid;

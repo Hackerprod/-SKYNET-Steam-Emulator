@@ -1,11 +1,17 @@
 // Route registration and dispatch. Matching works on path segments only (split("/")), no regular expressions.
 import { failure, isFailure } from "./errors";
 import { BackendRequest, Handler, HttpRequest, fallthrough, percentDecode, res } from "./http";
+import { WsHandlers, wsAttach, wsDeliver, wsDetach } from "./ws";
 
 interface Route {
     method: string;
     segments: string[];
     handler: Handler;
+}
+
+interface WsRoute {
+    segments: string[];
+    handlers: WsHandlers;
 }
 
 type Before = (req: BackendRequest) => any;
@@ -62,10 +68,12 @@ function applyResult(result: any): boolean {
 
 export class App {
     private routes: Route[];
+    private wsRoutes: WsRoute[];
     private before: Before[];
 
     constructor() {
         this.routes = [];
+        this.wsRoutes = [];
         this.before = [];
     }
 
@@ -99,6 +107,12 @@ export class App {
         return this.route("*", pattern, handler);
     }
 
+    // WebSocket route (the upgrade request is a GET); the pattern follows the same rules as the HTTP routes.
+    ws(pattern: string, handlers: WsHandlers): App {
+        this.wsRoutes.push({ segments: splitPath(pattern), handlers: handlers });
+        return this;
+    }
+
     // Runs before routing. A returned response (or fallthrough) ends dispatch; null/undefined continues.
     use(before: Before): App {
         this.before.push(before);
@@ -128,6 +142,54 @@ export class App {
                 req.setParams(params);
                 const result: any = await route.handler(req);
                 return applyResult(result);
+            }
+            return applyResult(fallthrough());
+        } catch (e) {
+            if (isFailure(e)) {
+                const f: any = e;
+                return applyResult(res.status(f.status, f.message));
+            }
+            throw e;
+        }
+    }
+
+    // Handles the current WebSocket event. An upgrade request runs the guards added with use() and takes the first
+    // matching ws route; later messages and the close go to the connection that route accepted. Returns true when the
+    // event was handled. An upgrade without a matching route is forwarded.
+    async dispatchWs(): Promise<boolean> {
+        const ev: any = beWsEvent();
+        if (ev.kind !== "open") {
+            return await wsDeliver(ev);
+        }
+        const req = new HttpRequest();
+        try {
+            for (const guard of this.before) {
+                const early: any = await guard(req);
+                if (early != null) {
+                    return applyResult(early);
+                }
+            }
+            const pathSegments = splitPath(req.path);
+            for (const route of this.wsRoutes) {
+                const params = matchSegments(route.segments, pathSegments);
+                if (params == null) {
+                    continue;
+                }
+                req.setParams(params);
+                const conn = wsAttach(ev.connId, req, route.handlers);
+                try {
+                    const opener = route.handlers.open;
+                    const result: any = opener == null ? null : await opener(conn);
+                    if (result != null) {
+                        wsDetach(ev.connId);
+                        return applyResult(result);
+                    }
+                } catch (e) {
+                    wsDetach(ev.connId);
+                    throw e;
+                }
+                beWsAccept();
+                return true;
             }
             return applyResult(fallthrough());
         } catch (e) {

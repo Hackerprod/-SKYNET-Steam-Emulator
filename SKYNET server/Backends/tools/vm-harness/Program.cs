@@ -132,7 +132,8 @@ sealed class FakeHost
         "beReq", "beReqBody", "beReqText", "beRespond", "beFallthrough",
         "beJsonParse", "beUtf8Encode", "beUtf8Decode", "beBase64Encode", "beBase64Decode", "beHexEncode", "beHexDecode",
         "beSha256", "beHmacSha256", "beRandomBytes", "beRsaEncrypt",
-        "beDbGet", "beDbPut", "beDbDelete", "beDbList", "beFixtureExists", "beFixtureBytes", "beLog"
+        "beDbGet", "beDbPut", "beDbDelete", "beDbList", "beFixtureExists", "beFixtureBytes", "beLog",
+        "beWsEvent", "beWsAccept", "beWsSend", "beWsSendBinary", "beWsClose"
     };
 
     readonly string _fixtureDir;
@@ -145,6 +146,32 @@ sealed class FakeHost
     int _status;
     List<string[]> _respHeaders = new();
     byte[]? _respBody;
+
+    // The scripted WebSocket event and what the module did during it.
+    bool _wsActive;
+    string _wsKind = "open", _wsText = "", _wsReason = "";
+    int _wsConn, _wsCode;
+    bool _wsBinary, _wsClean, _wsHasText;
+    byte[]? _wsBytes;
+    readonly List<(bool Binary, string Text, byte[] Bytes)> _wsSends = new();
+    int? _wsCloseCode;
+    string _wsCloseReason = "";
+    readonly List<string> _wsFaults = new();
+
+    bool WsCanAct(string fn, string kind)
+    {
+        if (!_wsActive) { _wsFaults.Add("no websocket event is being handled"); return false; }
+        if (_wsKind != kind) { _wsFaults.Add(fn + " is only valid in an " + kind + " event"); return false; }
+        return true;
+    }
+
+    // Frames after a close are a host fault and dropped.
+    bool WsCanSend(string fn)
+    {
+        if (!_wsActive) { _wsFaults.Add("no websocket event is being handled"); return false; }
+        if (_wsCloseCode != null) { _wsFaults.Add(fn + " after beWsClose in the same event"); return false; }
+        return true;
+    }
 
     public FakeHost(string fixtureDir) { _fixtureDir = fixtureDir; }
 
@@ -291,6 +318,43 @@ sealed class FakeHost
         });
         b.RegisterHostFunction("be", "beFallthrough", _ => { _decision = "fallthrough"; return TsValue.Void; });
 
+        // WebSocket: a misuse is recorded as a fault and the call does nothing, like the server host (nothing throws into the script).
+        b.RegisterHostFunction("be", "beWsEvent", _ =>
+        {
+            if (!_wsActive) { _wsFaults.Add("no websocket event is being handled"); return TsValue.Null; }
+            var o = new TsObject("Object");
+            o.SetField("kind", TsValue.FromString(_wsKind));
+            o.SetField("connId", TsValue.FromInt32(_wsConn));
+            o.SetField("binary", TsValue.FromBool(_wsBinary));
+            o.SetField("text", _wsHasText ? TsValue.FromString(_wsText) : TsValue.Null);
+            o.SetField("bytes", _wsBytes == null ? TsValue.Null : TsValue.FromUint8Array(_wsBytes));
+            o.SetField("code", TsValue.FromInt32(_wsCode));
+            o.SetField("reason", TsValue.FromString(_wsReason));
+            o.SetField("clean", TsValue.FromBool(_wsClean));
+            return TsValue.FromObject(o);
+        });
+        b.RegisterHostFunction("be", "beWsAccept", _ =>
+        {
+            if (!WsCanAct("beWsAccept", "open")) return TsValue.Void;
+            _decision = "accept";
+            return TsValue.Void;
+        });
+        b.RegisterHostFunction("be", "beWsSend", a =>
+        {
+            if (WsCanSend("beWsSend")) _wsSends.Add((false, Str(a, 0), Array.Empty<byte>()));
+            return TsValue.Void;
+        });
+        b.RegisterHostFunction("be", "beWsSendBinary", a =>
+        {
+            if (WsCanSend("beWsSendBinary")) _wsSends.Add((true, "", Bytes(a, 0)));
+            return TsValue.Void;
+        });
+        b.RegisterHostFunction("be", "beWsClose", a =>
+        {
+            if (WsCanSend("beWsClose")) { _wsCloseCode = (int)Num(a[0]); _wsCloseReason = Str(a, 1); }
+            return TsValue.Void;
+        });
+
         // Invalid input data gives null like the server host (it returns, nothing is recorded); a wrong argument type throws.
         b.RegisterHostFunction("be", "beJsonParse", a => InputOrNull(() => FromJson(JsonDocument.Parse(Str(a, 0)).RootElement.Clone())));
         b.RegisterHostFunction("be", "beUtf8Encode", a => TsValue.FromUint8Array(Encoding.UTF8.GetBytes(Str(a, 0))));
@@ -400,6 +464,45 @@ sealed class FakeHost
             rsa.ImportFromPem(Str(a, 0));
             var padding = Str(a, 2) == "oaep" ? RSAEncryptionPadding.OaepSHA1 : RSAEncryptionPadding.Pkcs1;
             return TsValue.FromUint8Array(rsa.Decrypt(Bytes(a, 1), padding));
+        });
+        // Scripts the next WebSocket event; clears the outputs of the previous one.
+        b.RegisterHostFunction("be", "beTestSetWsEvent", a =>
+        {
+            _wsActive = true;
+            _wsKind = Str(a, 0);
+            _wsConn = (int)Num(a[1]);
+            _wsBinary = a.Length > 2 && a[2] is TsBoolValue { Value: true };
+            _wsHasText = a.Length > 3 && a[3] is TsStringValue;
+            _wsText = _wsHasText ? Str(a, 3) : "";
+            _wsBytes = a.Length > 4 && a[4] is TsUint8ArrayValue wb ? wb.Value : null;
+            _wsCode = a.Length > 5 ? (int)Num(a[5]) : 0;
+            _wsReason = a.Length > 6 && a[6] is TsStringValue wr ? wr.Value : "";
+            _wsClean = a.Length > 7 && a[7] is TsBoolValue { Value: true };
+            _wsSends.Clear(); _wsCloseCode = null; _wsCloseReason = ""; _wsFaults.Clear();
+            _decision = "none"; _status = 0; _respHeaders = new(); _respBody = null;
+            return TsValue.Void;
+        });
+        b.RegisterHostFunction("be", "beTestWsEnd", _ => { _wsActive = false; return TsValue.Void; });
+        b.RegisterHostFunction("be", "beTestWsResult", _ =>
+        {
+            var o = new TsObject("Object");
+            var sends = new TsArray();
+            foreach (var s in _wsSends)
+            {
+                var item = new TsObject("Object");
+                item.SetField("binary", TsValue.FromBool(s.Binary));
+                item.SetField("text", s.Binary ? TsValue.Null : TsValue.FromString(s.Text));
+                item.SetField("bytes", s.Binary ? TsValue.FromUint8Array(s.Bytes) : TsValue.Null);
+                sends.Add(TsValue.FromObject(item));
+            }
+            var faults = new TsArray();
+            foreach (var f in _wsFaults) faults.Add(TsValue.FromString(f));
+            o.SetField("decision", TsValue.FromString(_decision));
+            o.SetField("sends", new TsArrayValue(sends));
+            o.SetField("closeCode", _wsCloseCode == null ? TsValue.Null : TsValue.FromInt32(_wsCloseCode.Value));
+            o.SetField("closeReason", TsValue.FromString(_wsCloseReason));
+            o.SetField("faults", new TsArrayValue(faults));
+            return TsValue.FromObject(o);
         });
         b.RegisterHostFunction("be", "beTestThrow", _ => throw new InvalidOperationException("host failure"));
     }

@@ -50,6 +50,17 @@
     .cap-pre { margin: 0; padding: 0.75rem; max-height: 28rem; overflow: auto; font: 0.75rem/1.5 Consolas, 'SF Mono', monospace; color: #d1d5db; white-space: pre; tab-size: 4; }
     .cap-pre.wrap { white-space: pre-wrap; word-break: break-word; }
     .cap-note { padding: 0.4rem 0.75rem; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: #888888; border-top: 1px solid #222222; }
+    .cap-frames { max-height: 28rem; overflow: auto; }
+    .cap-frame { padding: 0.45rem 0.75rem; border-bottom: 1px solid #1c1c1c; border-left: 2px solid transparent; }
+    .cap-frame:last-child { border-bottom: 0; }
+    .cap-frame.out { border-left-color: #3b82f6; }
+    .cap-frame.in { border-left-color: #a855f7; }
+    .cap-frame-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; font: 0.68rem/1.4 Consolas, 'SF Mono', monospace; color: #888888; }
+    .cap-frame-dir { font-weight: 900; letter-spacing: 0.06em; }
+    .cap-frame.out .cap-frame-dir { color: #3b82f6; }
+    .cap-frame.in .cap-frame-dir { color: #a855f7; }
+    .cap-frame-op { color: #d1d5db; text-transform: uppercase; letter-spacing: 0.06em; }
+    .cap-frame-body { margin-top: 0.15rem; font: 0.75rem/1.5 Consolas, 'SF Mono', monospace; color: #e5e7eb; white-space: pre-wrap; word-break: break-all; }
     .cap-img { display: block; max-width: 100%; max-height: 24rem; margin: 0.75rem auto; border-radius: 0.5rem; background: #111111; }
 </style>
 
@@ -358,11 +369,31 @@
         document.body.removeChild(ta);
     }
 
+    // WebSocket frames: one block per line, tab separated (time, direction, opcode, size, source, content).
+    function framesEl(text) {
+        var list = el('div', 'cap-frames');
+        text.split('\n').forEach(function (line) {
+            if (!line) return;
+            var f = line.split('\t');
+            var row = el('div', 'cap-frame ' + (f[1] === 'C>S' ? 'out' : 'in'));
+            var meta = el('div', 'cap-frame-meta');
+            meta.appendChild(el('span', '', f[0]));
+            meta.appendChild(el('span', 'cap-frame-dir', f[1]));
+            meta.appendChild(el('span', 'cap-frame-op', f[2]));
+            meta.appendChild(el('span', '', f[3]));
+            if (f[4]) meta.appendChild(el('span', '', f[4]));
+            row.appendChild(meta);
+            if (f[5]) row.appendChild(el('div', 'cap-frame-body', f[5]));
+            list.appendChild(row);
+        });
+        return list;
+    }
+
     function sectionEl(s) {
         var box = el('div', 'cap-section');
         var hd = el('div', 'cap-section-head');
         hd.appendChild(el('h3', '', s.title));
-        if (s.kind !== 'text' && s.kind !== 'image') hd.appendChild(el('span', 'cap-chip', s.kind));
+        if (s.kind !== 'text' && s.kind !== 'image' && s.kind !== 'frames') hd.appendChild(el('span', 'cap-chip', s.kind));
         var dl = safeUrl(s.download);
         if (dl) {
             var a = el('a', 'cap-btn');
@@ -386,6 +417,8 @@
             img.src = imgUrl;
             img.alt = s.title;
             box.appendChild(img);
+        } else if (s.kind === 'frames' && s.text) {
+            box.appendChild(framesEl(s.text));
         } else if (s.text) {
             box.appendChild(el('pre', 'cap-pre' + (s.kind === 'text' || s.kind === 'json' ? ' wrap' : ''), s.text));
         }

@@ -10,6 +10,8 @@ public sealed class BackendCounters
     public long Emulated;
     public long Forwarded;
     public long Errors;
+    public long WsOpened;
+    public long WsFrames;
     public long LastRequestTicks;
 }
 
@@ -23,7 +25,7 @@ public sealed class BackendTraceService
     private readonly ConcurrentDictionary<string, BackendCounters> _counters = new(StringComparer.Ordinal);
     private long _seq;
 
-    /// <param name="kind">request, log, error or reload.</param>
+    /// <param name="kind">respond, forward, error, ws-open, ws-close, log, or reload.</param>
     /// <param name="session">The capture session the request travelled through (empty when unknown).</param>
     public void Record(string module, string kind, string method, string host, string path, int status, long ms, string detail, string session = "")
     {
@@ -48,6 +50,12 @@ public sealed class BackendTraceService
     }
 
     public BackendCounters Counters(string module) => _counters.GetOrAdd(module, _ => new BackendCounters());
+
+    /// <summary>Counts an accepted WebSocket connection.</summary>
+    public void CountWsOpen(string module) => Interlocked.Increment(ref Counters(module).WsOpened);
+
+    /// <summary>Counts WebSocket frames handled for the module: messages delivered to it and frames it sent.</summary>
+    public void CountWsFrames(string module, int frames) => Interlocked.Add(ref Counters(module).WsFrames, frames);
 
     /// <summary>Counts one answered request: mode is emulated, forward or error.</summary>
     public void Count(string module, string mode)
