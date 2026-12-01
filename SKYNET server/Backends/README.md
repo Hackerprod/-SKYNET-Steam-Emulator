@@ -136,7 +136,7 @@ their exported names are shared with the module, so keep function names unique a
 
 `method`, `host`, `path` (still percent-encoded), `query` (without `?`), `session`, `clientIp`, `pid`, `tls`,
 `body` (`Uint8Array`, as sent: still content-encoded, de-chunked), `header(name)` (case-insensitive, first value or
-`null`), `headers()` (`string[][]`), `queryParam(name)` (decoded or `null`), `param(name)`, `text()` (body decoded per
+`null`), `headers()` (`[string, string][]`), `queryParam(name)` (decoded or `null`), `param(name)`, `text()` (body decoded per
 `Content-Encoding` gzip/deflate/br as UTF-8; `null` when the encoding is unsupported or the data is corrupt),
 `json()` (parsed body, `null` when the body is not valid JSON) and `jsonOrFail()`.
 
@@ -156,23 +156,26 @@ app.post("/save", (req) => {
 `res.json(body, status = 200, headers = [])`, `res.text(body, status = 200, contentType, headers)`,
 `res.bytes(body, contentType, status = 200, headers)`, `res.empty(status = 204, headers)` (no body, no
 Content-Type), `res.status(code, message)` (JSON `{"error": message}`), `res.notFound(message)`,
-`res.withHeaders(response, extra)`. Headers are `string[][]` pairs such as `[["Etag", "x"]]`. A `Content-Type` you
+`res.withHeaders(response, extra)`. Headers are `[string, string][]` pairs such as `[["Etag", "x"]]`. A `Content-Type` you
 pass wins over the default. `Date`, `Content-Length` and `Connection` are set by the relay.
 
 `fallthrough()` hands the request to the real server.
 
 ### Errors
 
-`class extends Error` does not work in the runtime. Use `throw failure(status, message)`: the dispatcher answers it
+`class extends Error` and `instanceof` do not work across files in the runtime. Use `throw failure(status, message)`: the dispatcher answers it
 with `res.status(status, message)`. Anything else that is thrown ends in the host's HTTP 500 path (recorded as
 `error`). `isFailure(value)` tests a caught value.
 
-Host functions never throw into the script. Invalid input data (malformed JSON, base64 or hex text, bytes that are
-not UTF-8, a key RSA cannot use, a request body with a corrupt or unsupported `Content-Encoding`) makes the helper
-return `null` and nothing else: the request is not marked failed, so the module can answer 400 itself. Any other
-host-function failure is a fault of the host or of the module (a bug, an I/O error such as a missing fixture file, an
-argument of the wrong type): it is recorded, the helper returns `null`, the handler runs on and the request is answered
-with HTTP 500 and the `error` marker after the handler returns.
+Invalid input data (malformed base64 or hex text, bytes that are not UTF-8, a key RSA cannot use, a request body
+with a corrupt or unsupported `Content-Encoding`) makes the helper return `null` and nothing else: the request is not
+marked failed, so the module can answer 400 itself. `json.parse` of text that is not JSON is `null` too.
+
+A failure of the environment (an I/O error such as a missing fixture file, a database error) is thrown to the script as
+`Error("Host function failed")`: a `try/catch` can handle it, and uncaught it ends the handler in the host's HTTP 500
+path (recorded as `error`, with the cause in the backend log and trace). Any other host-function failure is a bug of
+the host or of the module (an argument of the wrong type, a call in the wrong state): the script cannot catch it, the
+handler ends and the request is answered with HTTP 500.
 
 ### Helpers
 
@@ -344,11 +347,11 @@ here. Everything below was observed with the pinned runtime and is covered by th
 
 Does not compile:
 
-- tuple types (`[string, string][]`): use `string[][]`
-- `enum`, `Record<>`, inline `{ [k: string]: T }` (an interface with an index signature works), `instanceof`,
-  `class extends Error` (any `extends`), `declare`, `async function` declarations inside a function body
+- `enum` other than a simple numeric enum read as `Enum.Member`, `Record<>` other than `Record<string, number>`,
+  inline `{ [k: string]: T }` (an interface with an index signature works), `instanceof` (only on a direct
+  `new X()` of a non-exported class), `class extends Error` (a non-exported subclass only, and the module can then
+  export only primitive functions), `declare`, `async function` declarations inside a function body
 - getters/setters, object-literal method shorthand (`{ f() {} }`): use `f: () => ...`
-- optional parameters on arrow functions (`(a, b?: X) =>`): use a default value (`b: X = []`)
 - destructuring outside declarations (`for (const [k, v] of map)`, `([k, v]) => ...`), iterating generators
 - `readonly` class fields assigned in the constructor, assigning `array.length`
 - a union of `Promise` and plain return types for handlers: the framework types handlers as `(req) => any`
@@ -356,30 +359,34 @@ Does not compile:
   `Number("1781918434515")`
 - an array literal mixing types (`[1, "a", null]`): declare it as `any[]` first
 - narrowing of `T | null` class fields: copy to a local or keep a separate boolean flag
-- missing members: `JSON.parse`, `Object.*`, `TextEncoder/TextDecoder`, `btoa`, `encodeURIComponent`, `substr`,
+- a regular expression literal that starts with `=` (`/=+$/`): the lexer reads `/=` as an operator (RT-19)
+- `Object.keys` of a value that came from a host function (a `store` row, `beReq()`) throws a TypeError (RT-20): use
+  `json.keys`, which works on every object; the lint rule bans every `Object.*`
+- missing members: `Object.entries/values/assign`, `TextDecoder`, `btoa`, `encodeURIComponent`, `substr`,
   `localeCompare`, `Number#toString/toFixed`, `Uint8Array#fill/indexOf/buffer`, `Uint8Array.from`,
-  `hasOwnProperty`, `Symbol`, `globalThis`, `structuredClone`, `setTimeout`, the `Promise` global (async functions work,
-  `Promise.resolve` does not exist)
+  `hasOwnProperty`, `Symbol`, `globalThis`, `structuredClone`, `setTimeout`, the `Promise` global (async functions work;
+  only a direct `await Promise.resolve(x)` exists)
 
 Compiles but misbehaves:
 
-- regular expressions only support `RegExp.test`; `replace(/x/g, ...)` and `split(/re/)` silently do nothing. Use
-  `replaceAll("x", ...)` and `split("x")` with strings.
-- `+` where an operand is `any` (host results, parsed JSON) is a numeric add: `o.a + o.b` of two strings gives 0.
-  Build strings with template literals or `String(...)`.
 - `i++` on a module-level `let`, class field initialisers (`class A { v = 3 }`) and `indexOf(x, fromIndex)` work in the
   pinned runtime (they were broken in the previous pin); `tests/vm/core` covers them.
 - a missing property is `null` (`=== undefined` is false); a `Map.get` miss is `undefined`. Test with `== null`, which
   matches both.
 - numbers from the host are Int32 or Int64 for integers and Float64 for fractions. An Int32 never `===` a Float64 and a
   Float64 above 2^31 is not `===` an integer literal (`==` is). Host functions return integers as Int32/Int64.
+  `JSON.parse` returns Float64 for every number: a parsed integer up to 2147483647 is `===` to the literal, a parsed
+  integer above 2^31 is not `===` an integer literal or a host Int64 (`==` is; RT-04), and an integer above 2^53 loses
+  precision.
+- `JSON.parse` accepts at most 1 Mi characters and 64 nesting levels and throws a `RangeError` above that;
+  `json.parse` answers `null` for it like for malformed text (RT-24: larger or configurable limit).
 - `JSON.stringify` is compact (the indent argument is ignored). `undefined` becomes `null`.
 - `s += x` is O(n^2); build large strings with `Array#join`. Per-byte loops over bodies are slow (about 3 us per
   `Uint8Array` access): use the host helpers (`enc`, `crypto`).
 - `Uint8Array#subarray` aliases, `slice` copies; a byte array from the host aliases the host buffer.
 - the instruction budget, time limit and memory limit are set by the host (currently 100 million instructions, 10 s,
-  256 MB per call); recursion depth is limited to 256 frames. A TypeScript `throw` is catchable by TypeScript; host
-  functions never throw (see Errors).
+  256 MB per call); recursion depth is limited to 256 frames. A TypeScript `throw` is catchable by TypeScript; a
+  host function throws only `Error("Host function failed")` (see Errors).
 - Function names are shared by every source file of a module (renamed on conflict for private helpers, but exported
   names must be unique).
 - Compile errors are reported for several files at once and cascade: when a library file fails to compile, every file
@@ -399,7 +406,8 @@ Compiles but misbehaves:
 Works (checked): `async`/`await` (async arrows and functions, `await` on sync values), try/catch/rethrow with thrown
 plain objects, closures, default and rest parameters, spread, optional chaining, `??`, template literals, classes at the
 top level (constructor-assigned fields, `implements`), generics, interfaces and type aliases, `Map`, `Set`,
-`for..in` over host objects, `for..of` over arrays and `Uint8Array`, `export type { }` re-exports, string
+`for..in` over host objects, `for..of` over arrays and `Uint8Array`, tuple types (`[string, string][]`), optional arrow
+parameters, `+` on `any`, `Date.now()`/`Date.parse`, `JSON.parse` (a `SyntaxError` is catchable), `new TextEncoder().encode(string)`, `BigInt`, `Array#includes`, `Record<string, number>`, `export type { }` re-exports, string
 `split/slice/substring/indexOf/includes/startsWith/endsWith/charCodeAt/padStart/repeat/replaceAll(string)`, array
 `map/filter/reduce/sort/find/some/every/concat/slice/splice/join/forEach`, `new Uint8Array(number[])`, `Math.*`,
 `parseInt`, `Number()`.
@@ -408,13 +416,13 @@ top level (constructor-assigned fields, `implements`), generics, interfaces and 
 
 Declared in `runtime-globals.d.ts`, implemented by the server host, called only by `framework/`. `be*` values
 cross the boundary as: integers Int32 (Int64 when larger), fractions Float64, absent values `null`, byte arrays as
-`Uint8Array`, nested arrays and objects as native values (no JSON text except the input of `beJsonParse`).
+`Uint8Array`, nested arrays and objects as native values.
 
 | Group     | Functions                                                                                                                                                                                                                                                         |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Exchange  | `beReq()`, `beReqBody()`, `beReqText()`                                                                                                                                                                                                                           |
 | Decision  | `beRespond(status, headers, body)`, `beFallthrough()` (the last call wins; none means forward)                                                                                                                                                                    |
-| Data      | `beJsonParse`, `beUtf8Encode`, `beUtf8Decode`, `beBase64Encode(bytes, urlSafe)`, `beBase64Decode`, `beHexEncode`, `beHexDecode`                                                                                                                                   |
+| Data      | `beUtf8Decode`, `beBase64Encode(bytes, urlSafe)`, `beBase64Decode`, `beHexEncode`, `beHexDecode`                                                                                                                                                                  |
 | Crypto    | `beSha256`, `beHmacSha256`, `beRandomBytes(n <= 4096)`, `beRsaEncrypt(pem, data, "pkcs1" or "oaep")`                                                                                                                                                              |
 | Storage   | `beDbGet`, `beDbPut`, `beDbDelete`, `beDbList(collection, prefix, limit)`                                                                                                                                                                                         |
 | Fixtures  | `beFixtureExists`, `beFixtureBytes`                                                                                                                                                                                                                               |

@@ -1,0 +1,163 @@
+# TypeScript runtime roadmap: GC and backend modules as real TypeScript
+
+Goal: the Game Coordinator scripts (`GC/`) and the backend modules (`Backends/`) are written as ordinary TypeScript. Every place where the code is roundabout only because the embedded Ts.NET runtime (`external/Ts.NET-Runtime`) lacks a normal language feature is a **workaround**. A robust Ts.NET (the runtime implements the feature) means robust GC and modules (the workaround is deleted, the idiomatic code runs). This file is the single list of those workarounds, the runtime item each one waits for, and the state of each. It is updated at the end of every cycle.
+
+Audit date: 2026-12-01. Pinned runtime at audit time: `ab02046` (R27); since cycle 1 the pin is `c7ea567` plus a local, uncommitted one-line patch in the submodule working tree (RT-00). Runtime `origin/main` at audit time: `c7ea567` (closes the Game Coordinator roadmap items GC-01..03 and GC-05..16; GC-04 open). All entries below were found by reading the code; entries marked **unverified** have not been compiled against the runtime yet.
+
+## Rules of the cycles
+
+1. **Two actors.** SKYNET side (this repo): rewrites the TypeScript the way TypeScript is written, deletes the workaround, deletes the lint rule and the README "subset" line that existed only because of the limit. Runtime side (the laptop session, repo `Ts.NET-Runtime`): implements the missing feature with its own agent cycle (proposer, proposal validator until PASS, implementer, implementation validator until PASS) and a reproduction test script that fails before the fix and passes after.
+2. **SKYNET never adds a workaround for a runtime gap.** A gap is reported with: input, expected result, actual result, and the exact TypeScript the code should be able to use. The runtime side fixes it; SKYNET waits.
+3. **Order inside a cycle.** SKYNET side changes the code first (the SKYNET validation is expected to fail on the items the runtime does not support yet); the runtime side implements; the pin is bumped; SKYNET validation must pass. Every cycle ends with all SKYNET checks green (see "Validation") and with this file updated.
+4. **Pin.** The submodule pin moves only to a commit whose runtime test suite is green on both targets (`net8.0` and `net9.0`; SKYNET builds the `net8.0` one). Before the runtime side delivers the net8.0 fix (RT-00), a one-line local patch in the submodule working tree (`Convert.ToHexString(...).ToLowerInvariant()` in `BoundTree.cs`) is used for validation only and never committed in SKYNET.
+5. **Nothing is pushed** to the SKYNET `master` without the owner saying so.
+
+## Validation (every cycle ends green)
+
+- `dotnet build` of `SKYNET server` (net8.0).
+- `--verify-gc-ts`, `--verify-backends`, `--verify-netrelay`, `--verify-persistence`, `--verify-webapi`, `--verify-identity`.
+- `npm test` in `SKYNET server/Backends` (typecheck, lint, prettier, boundaries, host functions, VM harness).
+- The Dota game coordinator smoke test (`gc_smoke/smoke.py`, own server instance; 119/119 at R27).
+- End to end: the sample game (AppID 3678970) launched through the launcher reaches gameplay against the `tbh` module (authorize, websocket, 18+ emulated requests, no TLS failures); a real Dota lobby on this PC.
+- Byte-for-byte: every fixture response of `tbh` is unchanged after a rewrite of its helpers (the fixtures are hashed).
+
+## Runtime-side work items
+
+| ID | Runtime item | State |
+|---|---|---|
+| RT-00 | Build on `net8.0`: `Convert.ToHexStringLower` (.NET 9 only) in `src/TypeSharp.Semantics/Binder/BoundTree.cs:33` (commit GC-15 dadec9e) breaks the SKYNET build; replace with an API that exists on both targets, build and test both | handed to the laptop session; the local patch is in use until then |
+| RT-04 | GC-04: a number that comes from the host (`beJsonParse` gives Int32/Int64/Double by text) and the same number as a literal are different runtime types; `1700000000123 === 1700000000123.0` is false. JS has one `number` type; BigInt/uint64/bigint-keyed Map/Set must stay intact | handed to the laptop session (A proposes, B validates, C implements, D validates, repro test) |
+| RT-05 | Imported function used as a value (`app.post(path, handleAuthorize)`) is evaluated as its result | open (not on the runtime roadmap) |
+| RT-06 | Module-level `const` imported from another file is not initialised yet when read at module load (and const-to-const aliases across files can read 0) | open |
+| RT-07 | `decodeURIComponent`, `encodeURIComponent`, `URLSearchParams` | open |
+| RT-08 | Method shorthand and interface method members in object literals/interfaces fail; callbacks must be function-typed properties | open |
+| RT-09 | Union of `Promise<T>` and plain return does not type-check (handler type weakened to `any`) | open |
+| RT-10 | `T \| null` class fields do not narrow after a null check | open |
+| RT-11 | Optional chain does not short-circuit the whole chain (`lobby?.members.map(...)`) | open |
+| RT-12 | Cross-module `class X extends Error` and cross-module `instanceof` (GC-14/GC-15 cover only a local, non-exported class declared earlier in the same module, no inheritance chain beyond that) | open |
+| RT-13 | `Object.entries`, `Object.values`, `Object.assign` (GC-08 added only `Object.keys`, on supported values; verify host objects) | open |
+| RT-14 | Getters/setters and `readonly` class fields | open |
+| RT-15 | Tuple types in signatures and returns (GC-05 covers only array literals of pairs); `Record<K,V>` beyond `Record<string, number>` and field mutation (GC-13); enum values across files (GC-12 covers reads of simple numeric members in the same file) | open |
+| RT-16 | Integer literal above 32 bits passed to a `number` parameter fails (`Number("1781918434515")` workaround); probably fixed together with RT-04 | open, linked to RT-04 |
+| RT-17 | `TextDecoder` (GC-09 added `TextEncoder.encode` only) | open |
+| RT-18 | `GC-03` follow-up: host functions can throw recoverable exceptions; SKYNET's host (`BackendRuntimeCache.Guard`) still swallows everything and returns null | closed by S-30 (189b026): the host marks I/O and database faults with `TsRecoverableHostException` |
+| RT-19 | A regular expression literal that starts with `=` does not lex: `"abc==".replace(/=+$/, "")` expected `"abc"`, actual compile error `Unexpected token: SlashEquals '/='` (also `/=$/`, `.split(/=/)`); `/[=]+$/` works | open (SKYNET waits: `stripPadding` keeps its loop) |
+| RT-20 | `Object.keys` on an object returned by a host function (`store.get` row, nested value): expected the key list, actual `TypeError: Object.keys requires a supported ordinary value`; works on literals and `JSON.parse` results | open (SKYNET keeps `json.keys` with `for..in`, lint bans `Object.*`) |
+| RT-21 | `BigInt` value `.toString()`: expected the decimal text, actual compile error `No member 'toString' on type 'bigint'` (`String(v)` works) | open |
+| RT-22 | `new TextEncoder().encode(x)` with `x: any`: expected accepted, actual compile error "accepts zero arguments or one primitive string" (a `string` argument works) | open |
+| RT-23 | `\d` in a regular expression matches non-ASCII decimal digits, unlike JavaScript where it is `[0-9]` | open (verify; `tbh` frame parsing uses `\d` on ASCII input) |
+| RT-24 | `JSON.parse` limits: input above 1 Mi characters or depth above 64 throws `RangeError`; expected a larger or configurable limit (request bodies reach 8 MiB) | open (SKYNET answers null for it, documented in `Backends/README.md`) |
+
+## SKYNET-side work items
+
+State legend: **NOW** = the runtime already supports it at the pin `c7ea567`; **PIN** = needs the pin bumped to `c7ea567` (after RT-00); **RT-xx** = waits for that runtime item; **KEEP** = legitimate, not a workaround. File paths are relative to `SKYNET server/`.
+
+### A. Already supported at the pin, still worked around (stale)
+
+| ID | Where | What the code does now | Idiomatic TypeScript | Why it existed | State |
+|---|---|---|---|---|---|
+| S-01 | `Backends/eslint.config.js:30-32` | Lint forbids `Date.now`, message "Date.now does not exist" | `Date.now()` | Runtime lacked it before R19 (`docs/date-statics.md`); the README bump 0410791 already removed it from the missing list | DONE (0f8024a) |
+| S-02 | `Backends/framework/time.ts:1,4-5` | Uses `new Date().getTime()` ("the only Date features the runtime has") | `Date.now()` inside the `time.*` helper (the helper stays as public API) | same | DONE (0f8024a) |
+| S-03 | `Backends/tbh/modules/util.ts:42-61` (`daysFromCivil`, `isoSecondsToEpoch`) | Hand-written civil-date to epoch calculation | `Date.parse(iso) / 1000` | `Date.parse` missing before R19 | DONE (a4cd1b9) |
+| S-04 | `Backends/tbh/modules/util.ts:16-40` (`jsonQuote`), used at `functions.ts:12`, tested at `tests/vm/tbh/main.ts:104` | Hand-written JSON string quoter | `JSON.stringify(inner)` | Old runtime wrote quotes as `"`; the README claim was removed in 0410791 and the runtime test `JsonStringifyWireTextTests` at ab02046 expects `\"`. Compare byte for byte against the captured fixture before deleting | DONE (a4cd1b9; `\b` and `\f` now serialise as the standard `\b` and `\f`, no fixture contains them) |
+| S-05 | `Backends/tbh/modules/util.ts:33`, `tests/vm/tbh/main.ts:102`, README ~339 | `"\\" + "u00"` / control char built from a byte to avoid a `\u` escape | `"\u0000"` literal | Lexer did not read `\u` escapes; `LexerUnicodeEscapeTests` at ab02046 says it does. **unverified** | DONE (a4cd1b9) |
+| S-06 | `Backends/tests/vm/lib/check.ts:11`, `tests/vm/tbhws/main.ts:186,194` | `n = n + 1` on module-level `let` | `n++` | R27 fixed `i++` on module-level let | DONE (0f8024a, a4cd1b9) |
+| S-07 | `Backends/framework/crypto.ts:9,46`, `http.ts:72,82`, `notification.ts:41`, `functions.ts:25`, `tests/vm/tbh/main.ts:54,58` | local `x = x + 1` | `x++` | style leftover | DONE (0f8024a, a4cd1b9) |
+| S-08 | `Backends/framework/jwt.ts:69-81` (`isBase64UrlText`) | charCode loop | `/^[A-Za-z0-9_-]+$/.test(s)` (`.test` already worked at the pin) | never forced by a limit | DONE (0f8024a) |
+
+### B. Regular expressions (GC-02 replace/split, GC-10 exec)
+
+| ID | Where | Now | Idiomatic | State |
+|---|---|---|---|---|
+| S-10 | `Backends/framework/crypto.ts:5-12` (`stripPadding`) | while loop, comment "without regular expressions" | `s.replace(/=+$/, "")` | WAITING for RT-19: `/=+$/` does not lex; the loop stays with a comment naming the limit |
+| S-11 | `Backends/tbh/modules/notification.ts:173-206` | `isDigit` + scan loop parsing the `42<ack>[...]` frame | `/^42(\d*)(.*)$/.exec(text)` | DONE (a4cd1b9) |
+| S-11b | `Backends/tbh/modules/functions.ts:277-287` (`withFreshNonce`) | digit scan by hand; the text is kept raw on purpose | regex replace of the nonce digits | DONE (a4cd1b9; only the digit loop removed, the text stays raw) |
+| S-11c | `Backends/tests/vm/tbh/main.ts:50-60` (`maskNonce`) | digit loops | regex replace | DONE (a4cd1b9) |
+| S-12 | `Backends/eslint.config.js:17-20` | forbids every regex literal, even `.test` | allow regex | DONE (0f8024a) |
+| — | `Backends/framework/router.ts:1,301` | path split by segment | | KEEP (router design, not a limit) |
+
+### C. JSON, Object, TextEncoder
+
+| ID | Where | Now | Idiomatic | State |
+|---|---|---|---|---|
+| S-13 | `Backends/framework/json.ts:23` (`json.parse` over host `beJsonParse`); ~25 call sites: `http.ts:183`, `jwt.ts:108`, `fixtures.ts:194`, `notification.ts:207`, tests; plus `runtime-globals.d.ts`, `Services/Backends/TsJson.cs`, the VM harness fake, `tools/verify-host-functions.ps1`, lint `eslint.config.js:21-24` | `JSON.parse` was missing, so the host parses and hands back runtime values | `try { JSON.parse(text) } catch { null }` | DONE (0f8024a); parsed integers above 2^31 are not `===` literals (RT-04); `json.parse` answers null for SyntaxError and RangeError (RT-24) |
+| S-14 | `Backends/framework/json.ts:26-35` (`json.keys`, `for..in`) | `for..in` wrapper | `Object.keys(v)` | KEEP the `for..in` implementation: `Object.keys` throws a TypeError on host-returned objects (RT-20, RT-13) |
+| S-15 | `Backends/eslint.config.js:25-28` | forbids all `Object.*` | allow `Object.keys` only | DONE (0f8024a): lint bans every `Object.*`, message points to `json.keys` |
+| S-16 | host `beUtf8Encode`; 7 uses: `crypto.ts:15`, `http.ts:78,220,227,237,243`, `ws.ts:546`; lint `eslint.config.js:33` | host function because `TextEncoder` was missing | `new TextEncoder().encode(s)`; public `enc.utf8` helper stays | DONE (0f8024a); host functions 28 to 26 |
+| S-17 | host `beUtf8Decode`, lint rule for `TextDecoder` | host function (null on invalid bytes is an API choice) | `new TextDecoder().decode(b)` | RT-17; KEEP the null-on-invalid behaviour as API if wanted |
+
+### D. Host functions that never throw
+
+| ID | Where | Now | Idiomatic | State |
+|---|---|---|---|---|
+| S-30 | `Services/Backends/BackendRuntimeCache.cs:226-246` (`Guard`), `BackendExchangeApi.cs:39`, `runtime-globals.d.ts:7-11`, README Errors section | Every host exception is swallowed, null returned, first fault recorded in `exchange.Failure`, request answers 500 after the handler returns. Comment: "TypeScript cannot catch it" | Host throws; script uses `try/catch` or lets it propagate | DONE (189b026) |
+| — | host functions returning `null` on invalid input (bad JSON, base64, UTF-8, RSA key) | documented API | | KEEP |
+
+### E. `Error`, `instanceof`, `enum`, tuples, `Record`, optional parameters, `+`
+
+| ID | Where | Now | Idiomatic | State |
+|---|---|---|---|---|
+| S-20 | `Backends/framework/errors.ts:1-18` (`failure()`, `isFailure()`), used in `router.ts:141,189`, thrown from many files; lint `eslint.config.js:11-16` | Tagged plain object instead of `class X extends Error` + `instanceof` | `class Failure extends Error` thrown across files, `e instanceof Failure` | RT-12 (GC-14/GC-15 support only local, non-exported classes) |
+| S-21 | `Backends/framework/http.ts:5` (`HeaderPairs = string[][]`), `tbh/modules/auth.ts:34-44` (`playerIdentity(): string[]`), lint `eslint.config.js:35` | arrays instead of tuples | `[string, string][]` / `[string, string]` return, or an object (design choice for `playerIdentity`) | DONE for array-of-pairs and the 2-tuple return (0f8024a); general tuple signatures RT-15 |
+| S-22 | `Backends/eslint.config.js:11` (`enum`), `Record` rules | `enum` and `Record` banned | local numeric enum reads; `Record<string, number>` | DONE (0f8024a): lint messages narrowed, `enum` and `Record` rules stay for the unsupported forms |
+| S-23 | `Backends/eslint.config.js:51-54` | forbids `(x?: T) =>` | allow | DONE (0f8024a) |
+| S-24 | `Backends/framework/json.ts:48-57` (`asString`, `asNumber`), README "never use `+` on untyped values" | helper coercions | `+` or template literals | DONE (0f8024a): README bullet and comment removed, helpers stay as API |
+| S-25 | `Promise.resolve` | no occurrences | | n/a |
+
+### F. Not on the runtime roadmap (real limits, reported as RT-05..RT-15)
+
+| ID | Where | Now | Idiomatic | Runtime item |
+|---|---|---|---|---|
+| S-40 | `Backends/framework/http.ts:53-87` (`percentDecode`), `134-162` (`queryParam`) | hand-written percent decoding and query parsing | `decodeURIComponent`, `URLSearchParams` | RT-07 |
+| S-41 | `Backends/tbh/main.ts:394,404,405,411,412` | `(req) => handleX(req)` wrappers | `app.post(path, handleX)` | RT-05 |
+| S-42 | `Backends/tbh/modules/notification.ts:222` (`notificationHandlers()` builder function) | function that builds the handler table at call time | module-level `const handlers = {...}` imported elsewhere | RT-06 |
+| S-43 | `Backends/framework/ws.ts:477-486`, lint `eslint.config.js:47-50` | handlers as function-typed properties (`open: (c) => ...`) | method shorthand / interface methods | RT-08 |
+| S-44 | `Backends/eslint.config.js:40-46` | getters, setters, `readonly` fields banned | allow | RT-14 |
+| S-45 | `Backends/framework/http.ts:45` (`Handler = (req) => any`), `router.ts:270` (`Before`) | return type weakened to `any` | `Response \| Promise<Response>` | RT-09 |
+| S-46 | `Backends/framework/http.ts:101-102` (`textCache`+`textLoaded`, `queryList`+`queryParsed`) | separate flags next to the field | `T \| null` with narrowing | RT-10 (partly legitimate memoisation; **unsure**) |
+| S-47 | `GC/570/modules/Lobby.ts:2139` | explicit checks instead of `lobby?.members.map(...)` | optional chain | RT-11 |
+| S-48 | `GC/570/modules/shared/soIds.ts:39` | `DOTA_SO_WORKING_LOBBY_INVITE_CACHE = 2013` literal, because imported const-to-const aliases may read 0 | alias the shared const | RT-06 |
+| S-49 | `Backends/eslint.config.js:55-59` (`for(;;)`, `substr`, `globalThis`, `setTimeout`, `structuredClone`) | banned | | not on the roadmap, harmless; decide per item whether the runtime should support it |
+| S-50 | `Backends/tbh/modules/util.ts:69-89` (`leBytesToDecimal`) | manual decimal big-number arithmetic, comment: a 64-bit SteamID does not fit a number | `BigInt` (the GC already uses `BigInt`, e.g. `GC/570/modules/Items.ts:352-356`) | DONE (a4cd1b9) |
+| S-51 | `GC/570/modules/Items.ts:360` (`containsNumber`) | loop | `Array#includes` | DONE (bc042a3) |
+
+### G. GC-04 and the number types (RT-04)
+
+| ID | Where | Now | Idiomatic | State |
+|---|---|---|---|---|
+| S-60 | `Backends/tests/vm/lib/check.ts:16-21` (`eq`) | compares through `JSON.stringify` "so Int32/Int64/Float64 host numbers and literals compare" | `===` / deep equal | RT-04 |
+| S-61 | `Backends/tests/vm/data/main.ts:25-26` | `back.uid == 1700000000123` with `eslint-disable eqeqeq` | `===` | RT-04 |
+| S-62 | `Backends/tests/vm/crypto/main.ts:126` | `Number("1781918434515")` because a >32-bit integer literal passed to a `number` parameter fails | the literal | RT-16 (with RT-04) |
+| S-63 | `GC/570/modules/Guilds.ts:604`, `Teams.ts:538` | `BigInt(String(accountId))` ("without BigInt on a double", commit 344756b) | `BigInt(accountId)` (used directly at `Economy.ts:143`) | RT-04, **unsure**; retest on the new runtime |
+| S-64 | `Backends/eslint.config.js:76` (`eqeqeq` with `{null: "ignore"}`), ~52 `== null` uses | `== null` because a missing property is `null` not `undefined` | `== null` is idiomatic JS | KEEP/unsure |
+
+### H. Not workarounds (audited, kept)
+
+`router.ts:1,301` segment routing; `jwt.ts:83-92` constant-time compare; `store.*` returning null by API; `fixtures.ts` throwing `failure`; `ws.ts:546` byte size; `crypto.ts:52` copies host bytes (they alias the host buffer); GC index `for` loops (style).
+
+## Cycle plan
+
+### Cycle 1 (SKYNET side, now): use what the runtime already corrected
+
+Scope: S-01..S-08 (pin), S-10..S-16, S-21, S-22, S-23, S-24, S-30 (host `TsRecoverableHostException` design), S-50, S-51 (verify), and every lint rule and README "TypeScript subset" line that becomes false. Run with the pin at `c7ea567` plus the local one-line net8.0 patch (RT-00) until the laptop session delivers the official fix.
+Flow: designer agent writes the change plan per item; independent validator challenges it; implementer agents change the code; independent validator runs the whole Validation list. Items that need the runtime (S-13 large-integer case, anything depending on RT-04) are rewritten idiomatically but expected to fail until the runtime side delivers; they are listed as the cycle's "waiting" set.
+Exit: all Validation green, `Backends/README.md` subset section and the lint config match what the runtime really supports, this file updated (state of every row).
+
+### Cycle 2..n (pairs of cycles, SKYNET side and runtime side)
+
+For each group of RT items (RT-04 first, then RT-05/RT-06, RT-07, RT-08..RT-11, RT-12, RT-13..RT-17):
+1. SKYNET side: an agent flow (design, validate, implement, validate) rewrites the code to the idiomatic TypeScript listed in the table, deleting the workaround and the lint rule. It is expected to fail only on the runtime items not delivered yet.
+2. Runtime side (laptop session): its own agent cycle implements the feature with a reproduction test; reports commit hash, tests, behaviour changes.
+3. Orchestrator: fetches the runtime branch, bumps the pin, rebuilds, runs the whole Validation list. Anything red is either a SKYNET adaptation or a new runtime gap (reported with input, expected, actual).
+4. Update this file; repeat until every row is **DONE** or **KEEP**.
+
+### Exit criterion
+
+No row of this file is open: no workaround for a runtime limit remains in `GC/` or `Backends/`, the lint config bans nothing the runtime can do, `Backends/README.md` "The TypeScript subset" describes only real, tested limits, and the Validation list is green on the pinned runtime.
+
+## State log
+
+| Date | Event |
+|---|---|
+| 2026-12-01 | Audit written. Runtime `origin/main` c7ea567 evaluated: builds with SKYNET only after RT-00; with a temporary local patch of that one line all `--verify-*`, `npm test` (352) and the Dota smoke test (119/119) passed. RT-00 and RT-04 handed to the laptop session. |
+| 2026-12-01 | Cycle 1 (SKYNET side) done. Pin `c7ea567` with the local `Convert.ToHexString(...).ToLowerInvariant()` patch in `BoundTree.cs` (not committed; removed when RT-00 is delivered). Rows DONE: S-01..S-08, S-11, S-11b, S-11c, S-12, S-13, S-15, S-16, S-21 (partly), S-22, S-23, S-24, S-30, S-50, S-51; RT-18 closed. S-10 waits for RT-19, S-14 stays for RT-20. New runtime items RT-19..RT-24. Checks: `npm test` (352 VM tests, 2 modules compiled), `gen:test` 9, `--verify-backends`, `--verify-gc-ts`, `--verify-netrelay`, `--verify-persistence`, `--verify-webapi`, `--verify-identity` pass, Dota smoke 119/119, tbh responses and WebSocket frames byte-identical to the previous tree. |
