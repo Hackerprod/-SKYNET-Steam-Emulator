@@ -355,8 +355,9 @@ Does not compile:
 - destructuring outside declarations (`for (const [k, v] of map)`, `([k, v]) => ...`), iterating generators
 - `readonly` class fields assigned in the constructor, assigning `array.length`
 - a union of `Promise` and plain return types for handlers: the framework types handlers as `(req) => any`
-- an integer literal beyond 32 bits passed to a `number` parameter (`time.iso(1781918434515)`): use
-  `Number("1781918434515")`
+- an integer literal beyond 32 bits wherever a `number` is expected (RT-16): a call argument
+  (`time.iso(1781918434515)`), `const ms: number = 1781918434515`, a `return`, an object or array literal element,
+  `map.get(3000000000)`, and a `const x = 1781918434515` later passed as a `number`: use `Number("1781918434515")`
 - an array literal mixing types (`[1, "a", null]`): declare it as `any[]` first
 - narrowing of `T | null` class fields: copy to a local or keep a separate boolean flag
 - a regular expression literal that starts with `=` (`/=+$/`): the lexer reads `/=` as an operator (RT-19)
@@ -373,11 +374,17 @@ Compiles but misbehaves:
   pinned runtime (they were broken in the previous pin); `tests/vm/core` covers them.
 - a missing property is `null` (`=== undefined` is false); a `Map.get` miss is `undefined`. Test with `== null`, which
   matches both.
-- numbers from the host are Int32 or Int64 for integers and Float64 for fractions. An Int32 never `===` a Float64 and a
-  Float64 above 2^31 is not `===` an integer literal (`==` is). Host functions return integers as Int32/Int64.
-  `JSON.parse` returns Float64 for every number: a parsed integer up to 2147483647 is `===` to the literal, a parsed
-  integer above 2^31 is not `===` an integer literal or a host Int64 (`==` is; RT-04), and an integer above 2^53 loses
-  precision.
+- all integers and fractions are one class (`typeof` is `"number"`): Int32, Int64 and Float64 compare by value with
+  `===`, `indexOf`, `includes`, `switch` and as `Map`/`Set` keys. A `ulong`/`BigInt` is a `bigint`, a different class:
+  `5n === 5` is false (`==` is true), so compare ids as `BigInt(x) === id`. Host integers arrive as Int32 (Int64 when
+  larger), fractions as Float64. `JSON.parse` gives Float64 for every number except an integer token beyond +-2^53 that
+  fits a 64-bit long, which is an exact Int64 (`9007199254740993` round-trips); beyond the long range it rounds like
+  JavaScript. `JSON.stringify` writes a `bigint` as a quoted string (`5n` gives `"5"`) and an Int64 as digits.
+- static integer division truncates: a local the compiler infers as an integer (`const s = 3000000000; s / 7` gives
+  428571428, `[1, 2, 3].length / 2` gives 1). Operands typed `number` and `any` operands divide as JavaScript does
+  (`7 / 2` is 3.5, `x / 0` is Infinity). Declare `const s: number = ...` or use `Math.floor` when the intent is explicit.
+- arithmetic on `any` follows JavaScript only for `any` operands that are not bigint: mixing a bigint with a number on
+  `any` returns a bigint (`7n + 5` gives `12n`; JavaScript would throw).
 - `JSON.parse` accepts at most 1 Mi characters and 64 nesting levels and throws a `RangeError` above that;
   `json.parse` answers `null` for it like for malformed text (RT-24: larger or configurable limit).
 - `JSON.stringify` is compact (the indent argument is ignored). `undefined` becomes `null`.
@@ -407,7 +414,7 @@ Works (checked): `async`/`await` (async arrows and functions, `await` on sync va
 plain objects, closures, default and rest parameters, spread, optional chaining, `??`, template literals, classes at the
 top level (constructor-assigned fields, `implements`), generics, interfaces and type aliases, `Map`, `Set`,
 `for..in` over host objects, `for..of` over arrays and `Uint8Array`, tuple types (`[string, string][]`), optional arrow
-parameters, `+` on `any`, `Date.now()`/`Date.parse`, `JSON.parse` (a `SyntaxError` is catchable), `new TextEncoder().encode(string)`, `BigInt`, `Array#includes`, `Record<string, number>`, `export type { }` re-exports, string
+parameters, `+` on `any`, `Date.now()`/`Date.parse`, `JSON.parse` (a `SyntaxError` is catchable), `new TextEncoder().encode(string)`, `BigInt`, `Map`/`Set` with `bigint` keys, `Array#includes`, `Record<string, number>`, `export type { }` re-exports, string
 `split/slice/substring/indexOf/includes/startsWith/endsWith/charCodeAt/padStart/repeat/replaceAll(string)`, array
 `map/filter/reduce/sort/find/some/every/concat/slice/splice/join/forEach`, `new Uint8Array(number[])`, `Math.*`,
 `parseInt`, `Number()`.

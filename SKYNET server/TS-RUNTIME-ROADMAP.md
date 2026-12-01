@@ -2,14 +2,14 @@
 
 Goal: the Game Coordinator scripts (`GC/`) and the backend modules (`Backends/`) are written as ordinary TypeScript. Every place where the code is roundabout only because the embedded Ts.NET runtime (`external/Ts.NET-Runtime`) lacks a normal language feature is a **workaround**. A robust Ts.NET (the runtime implements the feature) means robust GC and modules (the workaround is deleted, the idiomatic code runs). This file is the single list of those workarounds, the runtime item each one waits for, and the state of each. It is updated at the end of every cycle.
 
-Audit date: 2026-12-01. Pinned runtime at audit time: `ab02046` (R27); since cycle 1 the pin is `c7ea567` plus a local, uncommitted one-line patch in the submodule working tree (RT-00). Runtime `origin/main` at audit time: `c7ea567` (closes the Game Coordinator roadmap items GC-01..03 and GC-05..16; GC-04 open). All entries below were found by reading the code; entries marked **unverified** have not been compiled against the runtime yet.
+Audit date: 2026-12-01. Pinned runtime at audit time: `ab02046` (R27); since cycle 2 the pin is `8788d5c` (runtime branch `gc04-number-int64`, which is not yet on the runtime `main`; SKYNET's `.gitmodules` tracks `main`, so do NOT run `git submodule update --remote` until the runtime side fast-forwards `main`). In cycle 1 the pin was `c7ea567` plus a local one-line patch (RT-00), now removed. Runtime `origin/main` at audit time: `c7ea567` (closes the Game Coordinator roadmap items GC-01..03 and GC-05..16; GC-04 open). All entries below were found by reading the code; entries marked **unverified** have not been compiled against the runtime yet.
 
 ## Rules of the cycles
 
 1. **Two actors.** SKYNET side (this repo): rewrites the TypeScript the way TypeScript is written, deletes the workaround, deletes the lint rule and the README "subset" line that existed only because of the limit. Runtime side (the laptop session, repo `Ts.NET-Runtime`): implements the missing feature with its own agent cycle (proposer, proposal validator until PASS, implementer, implementation validator until PASS) and a reproduction test script that fails before the fix and passes after.
 2. **SKYNET never adds a workaround for a runtime gap.** A gap is reported with: input, expected result, actual result, and the exact TypeScript the code should be able to use. The runtime side fixes it; SKYNET waits.
 3. **Order inside a cycle.** SKYNET side changes the code first (the SKYNET validation is expected to fail on the items the runtime does not support yet); the runtime side implements; the pin is bumped; SKYNET validation must pass. Every cycle ends with all SKYNET checks green (see "Validation") and with this file updated.
-4. **Pin.** The submodule pin moves only to a commit whose runtime test suite is green on both targets (`net8.0` and `net9.0`; SKYNET builds the `net8.0` one). Before the runtime side delivers the net8.0 fix (RT-00), a one-line local patch in the submodule working tree (`Convert.ToHexString(...).ToLowerInvariant()` in `BoundTree.cs`) is used for validation only and never committed in SKYNET.
+4. **Pin.** The submodule pin moves only to a commit whose runtime test suite is green on both targets (`net8.0` and `net9.0`; SKYNET builds the `net8.0` one). The net8.0 fix (RT-00) is delivered in 1f995b2, so no local patch is used any more.
 5. **Nothing is pushed** to the SKYNET `master` without the owner saying so.
 
 ## Validation (every cycle ends green)
@@ -25,8 +25,8 @@ Audit date: 2026-12-01. Pinned runtime at audit time: `ab02046` (R27); since cyc
 
 | ID | Runtime item | State |
 |---|---|---|
-| RT-00 | Build on `net8.0`: `Convert.ToHexStringLower` (.NET 9 only) in `src/TypeSharp.Semantics/Binder/BoundTree.cs:33` (commit GC-15 dadec9e) breaks the SKYNET build; replace with an API that exists on both targets, build and test both | handed to the laptop session; the local patch is in use until then |
-| RT-04 | GC-04: a number that comes from the host (`beJsonParse` gives Int32/Int64/Double by text) and the same number as a literal are different runtime types; `1700000000123 === 1700000000123.0` is false. JS has one `number` type; BigInt/uint64/bigint-keyed Map/Set must stay intact | handed to the laptop session (A proposes, B validates, C implements, D validates, repro test) |
+| RT-00 | Build on `net8.0`: `Convert.ToHexStringLower` (.NET 9 only) in `src/TypeSharp.Semantics/Binder/BoundTree.cs:33` (commit GC-15 dadec9e) breaks the SKYNET build; replace with an API that exists on both targets, build and test both | DONE: closed by 1f995b2 (pin 8788d5c builds on net8.0 without a patch) |
+| RT-04 | GC-04: a number that comes from the host (`beJsonParse` gives Int32/Int64/Double by text) and the same number as a literal are different runtime types; `1700000000123 === 1700000000123.0` is false. JS has one `number` type; BigInt/uint64/bigint-keyed Map/Set must stay intact | DONE: delivered by 8788d5c (cycle 2). Int32, Int64 and Float64 are one `number` class, compare `===` by value (also as Map/Set keys); `bigint` stays a separate class (`5n === 5` false); `JSON.parse` gives an exact Int64 for integer tokens beyond 2^53 that fit a long |
 | RT-05 | Imported function used as a value (`app.post(path, handleAuthorize)`) is evaluated as its result | open (not on the runtime roadmap) |
 | RT-06 | Module-level `const` imported from another file is not initialised yet when read at module load (and const-to-const aliases across files can read 0) | open |
 | RT-07 | `decodeURIComponent`, `encodeURIComponent`, `URLSearchParams` | open |
@@ -38,7 +38,7 @@ Audit date: 2026-12-01. Pinned runtime at audit time: `ab02046` (R27); since cyc
 | RT-13 | `Object.entries`, `Object.values`, `Object.assign` (GC-08 added only `Object.keys`, on supported values; verify host objects) | open |
 | RT-14 | Getters/setters in object literals (`Expected identifier, got OpenParen`) and `readonly` class fields assigned in the constructor (`Cannot assign to readonly member`); class getters/setters work at c7ea567 | open |
 | RT-15 | Tuple types in signatures and returns (GC-05 covers only array literals of pairs); `Record<K,V>` beyond `Record<string, number>` and field mutation (GC-13); enum values across files (GC-12 covers reads of simple numeric members in the same file) | open |
-| RT-16 | Integer literal above 32 bits passed to a `number` parameter fails (`Number("1781918434515")` workaround); probably fixed together with RT-04 | open, linked to RT-04 |
+| RT-16 | Integer literal above 32 bits passed to a `number` parameter fails (`Number("1781918434515")` workaround); probably fixed together with RT-04 | open: still failing at 8788d5c (cycle 2). The literal is rejected wherever a `number` is expected: a call argument, `const x: number = 1781918434515`, a `return`, an object or array literal element, `map.get(3000000000)`, `f(2147483648)`, `f(-2147483649)`, `f(9007199254740993)`, and an inferred `const x = 1781918434515` passed as `number`. Compiles: `f(1781918434515.0)`, `f(1e12)`, an `any` parameter, `new Date(1781918434515)`, `x === 1700000000123`. Expected: an integer literal of any magnitude is assignable to `number` |
 | RT-17 | `TextDecoder` (GC-09 added `TextEncoder.encode` only) | open |
 | RT-18 | `GC-03` follow-up: host functions can throw recoverable exceptions; SKYNET's host (`BackendRuntimeCache.Guard`) still swallows everything and returns null | closed by S-30 (189b026): the host marks I/O and database faults with `TsRecoverableHostException` |
 | RT-19 | A regular expression literal that starts with `=` does not lex: `"abc==".replace(/=+$/, "")` expected `"abc"`, actual compile error `Unexpected token: SlashEquals '/='` (also `/=$/`, `.split(/=/)`); `/[=]+$/` works | open (SKYNET waits: `stripPadding` keeps its loop) |
@@ -46,6 +46,8 @@ Audit date: 2026-12-01. Pinned runtime at audit time: `ab02046` (R27); since cyc
 | RT-21 | `BigInt` value `.toString()`: expected the decimal text, actual compile error `No member 'toString' on type 'bigint'` (`String(v)` works) | open |
 | RT-22 | `new TextEncoder().encode(x)` with `x: any`: expected accepted, actual compile error "accepts zero arguments or one primitive string" (a `string` argument works) | open |
 | RT-23 | `\d` in a regular expression matches non-ASCII decimal digits, unlike JavaScript where it is `[0-9]` | open (verify; `tbh` frame parsing uses `\d` on ASCII input) |
+| RT-25 | A property that does not exist reads `null`, not `undefined`, on a `JSON.parse` result and on a host object: `x.missing === undefined` is false, `x.missing === null` true (a `Map.get` miss is `undefined`). Expected: `undefined` as in JavaScript | asked to the runtime side (cycle 2; SKYNET keeps `== null`, S-64) |
+| RT-26 | A negative bigint literal: `-5n` is typed `number`, and `(-5n) === (-5n)` throws `OverflowException`; reproduces at c7ea567 too. Expected: `bigint` typed, `true`. SKYNET writes `BigInt(-5)` where a negative bigint is needed | open (cycle 2) |
 | RT-24 | `JSON.parse` limits: input above 1 Mi characters or depth above 64 throws `RangeError`; expected a larger or configurable limit (request bodies reach 8 MiB) | open (SKYNET answers null for it, documented in `Backends/README.md`) |
 
 ## SKYNET-side work items
@@ -81,7 +83,7 @@ State legend: **NOW** = the runtime already supports it at the pin `c7ea567`; **
 
 | ID | Where | Now | Idiomatic | State |
 |---|---|---|---|---|
-| S-13 | `Backends/framework/json.ts:23` (`json.parse` over host `beJsonParse`); ~25 call sites: `http.ts:183`, `jwt.ts:108`, `fixtures.ts:194`, `notification.ts:207`, tests; plus `runtime-globals.d.ts`, `Services/Backends/TsJson.cs`, the VM harness fake, `tools/verify-host-functions.ps1`, lint `eslint.config.js:21-24` | `JSON.parse` was missing, so the host parses and hands back runtime values | `try { JSON.parse(text) } catch { null }` | DONE (0f8024a); parsed integers above 2^31 are not `===` literals (RT-04); `json.parse` answers null for SyntaxError and RangeError (RT-24) |
+| S-13 | `Backends/framework/json.ts:23` (`json.parse` over host `beJsonParse`); ~25 call sites: `http.ts:183`, `jwt.ts:108`, `fixtures.ts:194`, `notification.ts:207`, tests; plus `runtime-globals.d.ts`, `Services/Backends/TsJson.cs`, the VM harness fake, `tools/verify-host-functions.ps1`, lint `eslint.config.js:21-24` | `JSON.parse` was missing, so the host parses and hands back runtime values | `try { JSON.parse(text) } catch { null }` | DONE (0f8024a); a parsed integer above 2^31 is now `===` its literal and one above 2^53 that fits a long is an exact Int64 (RT-04 delivered by 8788d5c, no code change needed); `json.parse` answers null for SyntaxError and RangeError (RT-24) |
 | S-14 | `Backends/framework/json.ts:26-35` (`json.keys`, `for..in`) | `for..in` wrapper | `Object.keys(v)` | KEEP the `for..in` implementation: `Object.keys` throws a TypeError on host-returned objects (RT-20, RT-13) |
 | S-15 | `Backends/eslint.config.js:25-28` | forbids all `Object.*` | allow `Object.keys` only | DONE (0f8024a): lint bans every `Object.*`, message points to `json.keys` |
 | S-16 | host `beUtf8Encode`; 7 uses: `crypto.ts:15`, `http.ts:78,220,227,237,243`, `ws.ts:546`; lint `eslint.config.js:33` | host function because `TextEncoder` was missing | `new TextEncoder().encode(s)`; public `enc.utf8` helper stays | DONE (0f8024a); host functions 28 to 26 |
@@ -126,11 +128,20 @@ State legend: **NOW** = the runtime already supports it at the pin `c7ea567`; **
 
 | ID | Where | Now | Idiomatic | State |
 |---|---|---|---|---|
-| S-60 | `Backends/tests/vm/lib/check.ts:16-21` (`eq`) | compares through `JSON.stringify` "so Int32/Int64/Float64 host numbers and literals compare" | `===` / deep equal | RT-04 |
-| S-61 | `Backends/tests/vm/data/main.ts:25-26` | `back.uid == 1700000000123` with `eslint-disable eqeqeq` | `===` | RT-04 |
-| S-62 | `Backends/tests/vm/crypto/main.ts:126` | `Number("1781918434515")` because a >32-bit integer literal passed to a `number` parameter fails | the literal | RT-16 (with RT-04) |
-| S-63 | `GC/570/modules/Guilds.ts:604`, `Teams.ts:538` | `BigInt(String(accountId))` ("without BigInt on a double", commit 344756b) | `BigInt(accountId)` (used directly at `Economy.ts:143`) | RT-04, **unsure**; retest on the new runtime |
-| S-64 | `Backends/eslint.config.js:76` (`eqeqeq` with `{null: "ignore"}`), ~52 `== null` uses | `== null` because a missing property is `null` not `undefined` | `== null` is idiomatic JS | KEEP/unsure |
+| S-60 | `Backends/tests/vm/lib/check.ts:16-21` (`eq`) | compares through `JSON.stringify` "so Int32/Int64/Float64 host numbers and literals compare" | `===` / deep equal | DONE (cycle 2: scalars `===`, arrays/objects by JSON text because JavaScript has no structural `===`) |
+| S-61 | `Backends/tests/vm/data/main.ts:25-26` | `back.uid == 1700000000123` with `eslint-disable eqeqeq` | `===` | DONE (cycle 2; the two json big-integer checks also lock exactness above 2^53 and a SteamID64) |
+| S-62 | `Backends/tests/vm/crypto/main.ts:126` | `Number("1781918434515")` because a >32-bit integer literal passed to a `number` parameter fails | the literal | RT-16: verified still failing at 8788d5c (matrix in the RT-16 row); stays `Number("1781918434515")` |
+| S-63 | `GC/570/modules/Guilds.ts:604`, `Teams.ts:538` | `BigInt(String(accountId))` ("without BigInt on a double", commit 344756b) | `BigInt(accountId)` (used directly at `Economy.ts:143`) | DONE (cycle 2; equal bigint for Int32, Int64 and Float64 carriers) |
+| S-64 | `Backends/eslint.config.js:76` (`eqeqeq` with `{null: "ignore"}`), ~52 `== null` uses | `== null` because a missing property is `null` not `undefined` | `== null` is idiomatic JS | KEEP (cycle 2: a missing property reads `null` (RT-25), `x === undefined` is false, `== null` is correct whichever way RT-25 is decided) |
+
+### G2. Cycle 2 regression audit (pin 8788d5c)
+
+| ID | Finding | State |
+|---|---|---|
+| A3 | A proto `int64` decoded as `FromInt64` (a `number` since GC-04) while the generated contract types it `bigint`: three fields, `revenueUsd` (two messages, `econ_gcmessages`) and `CMsgDOTALeagueNodeGroup_TeamStanding.score` (`dota.ts` ~5732, C# `TeamStanding.Score`); `=== 5n` would be false. Latent (no module reads them) | DONE: `GameCoordinatorProtoCodec.ToTsValue` returns `FromBigInt` for `long`; `--verify-gc-ts` decodes a `TeamStanding` with `Score` 5, -5 and 2^53+1 and checks the BigInt carrier |
+| A1, A2, A4..A14 | uses of Int64/UInt64 carriers, bigint-keyed Map/Set, `any` division, JSON printing, host readers, bytecode | VERIFIED-WORKS, no change (details in the cycle 2 plan) |
+| A15 | host `ToNumber`/`ToBool` do not accept `TsBigIntValue`; no failing case (tsc blocks it) | not changed |
+| V1 | `JSON.stringify(5n)` gives `"5"` (quoted) while a `UInt64` gives `5` | verify-item: decide with the runtime side which is the contract; SKYNET creates no UInt64 |
 
 ### H. Not workarounds (audited, kept)
 
@@ -148,7 +159,11 @@ Scope: S-01..S-08 (pin), S-10..S-16, S-21, S-22, S-23, S-24, S-30 (host `TsRecov
 Flow: designer agent writes the change plan per item; independent validator challenges it; implementer agents change the code; independent validator runs the whole Validation list. Items that need the runtime (S-13 large-integer case, anything depending on RT-04) are rewritten idiomatically but expected to fail until the runtime side delivers; they are listed as the cycle's "waiting" set.
 Exit: all Validation green, `Backends/README.md` subset section and the lint config match what the runtime really supports, this file updated (state of every row).
 
-### Cycle 2..n (pairs of cycles, SKYNET side and runtime side)
+### Cycle 2 (done): adopt the RT-04 delivery
+
+Pin `8788d5c`; rows S-13 (leftover), S-60, S-61, S-63 DONE, S-64 KEEP, S-62 waits for RT-16; A3 fixed; README subset section updated (single `number` class, static integer division trap, `any` and bigint mixing).
+
+### Cycle 3..n (pairs of cycles, SKYNET side and runtime side)
 
 For each group of RT items (RT-04 first, then RT-05/RT-06, RT-07, RT-08..RT-11, RT-12, RT-13..RT-17):
 1. SKYNET side: an agent flow (design, validate, implement, validate) rewrites the code to the idiomatic TypeScript listed in the table, deleting the workaround and the lint rule. It is expected to fail only on the runtime items not delivered yet.
@@ -167,3 +182,4 @@ No row of this file is open: no workaround for a runtime limit remains in `GC/` 
 | 2026-12-01 | Audit written. Runtime `origin/main` c7ea567 evaluated: builds with SKYNET only after RT-00; with a temporary local patch of that one line all `--verify-*`, `npm test` (352) and the Dota smoke test (119/119) passed. RT-00 and RT-04 handed to the laptop session. |
 | 2026-12-01 | Cycle 1 (SKYNET side) done. Pin `c7ea567` with the local `Convert.ToHexString(...).ToLowerInvariant()` patch in `BoundTree.cs` (not committed; removed when RT-00 is delivered). Rows DONE: S-01..S-08, S-11, S-11b, S-11c, S-12, S-13, S-15, S-16, S-21 (partly), S-22, S-23, S-24, S-30, S-50, S-51; RT-18 closed. S-10 waits for RT-19, S-14 stays for RT-20. New runtime items RT-19..RT-24. Checks: `npm test` (352 VM tests, 2 modules compiled), `gen:test` 9, `--verify-backends`, `--verify-gc-ts`, `--verify-netrelay`, `--verify-persistence`, `--verify-webapi`, `--verify-identity` pass, Dota smoke 119/119, tbh responses and WebSocket frames byte-identical to the previous tree. |
 | 2026-12-01 | Cycle 1 validated by validator D with fixes: class getters/setters and `for(;;)` lint rules removed (RT-14 and S-44 narrowed, S-49 `for(;;)` done), S-02b added, module backlog note added. |
+| 2026-12-01 | Cycle 2 (SKYNET side) done. Pin `8788d5c` (RT-00 closed by 1f995b2, no local patch; RT-04 delivered). Commit exists on the runtime branch `gc04-number-int64` only until the runtime side fast-forwards `main`; do not run `git submodule update --remote`. DONE: S-13, S-60, S-61, S-63, A3. S-62 waits for RT-16 (still failing, matrix recorded), S-64 KEEP. New items RT-25, RT-26 and verify-item V1. Checks: `npm test` 356 VM tests, `--verify-*` all pass, Dota smoke 119/119. |
