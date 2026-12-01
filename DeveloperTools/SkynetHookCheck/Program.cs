@@ -9,6 +9,8 @@ namespace SKYNET.Hook.Check;
 ///   selftest                                builds every spec'd interface object offline from the embedded specs; walks the import table of the
 ///                                           two real steam_api64.dll files when they are on this PC (expected: 14 patched imports each)
 ///                                           (also: the childhook and libwatch checks, the two system hooks of the hook assembly, against copies of system files)
+///   stall                                   the hook's log writer, stall detector and RemoteStorage write lane against a stalled log device / save write (also part of selftest); relative thresholds;
+///                                           a PASS measures the hook's own cost and mechanics, NOT that the game's freeze is fixed
 ///   bindmatrix --write FILE                 regenerates baselineindmatrix.tsv (spec.method -> delegate shape of every bound slot); selftest diffs against it
 ///   iat FILE                                prints the imports of a PE file (expanded by its section table, no LoadLibrary) the shim would patch
 /// </summary>
@@ -29,9 +31,10 @@ internal static class Program
             case "mms": return MatchmakingServers.Run();
             case "smallifaces": Log.Open(Path.Combine(Path.GetTempPath(), "skynet-hook-selftest")); return SmallIfaces.Run() == 0 ? 0 : 1;
             case "netfamilies": return NetFamilies.Run();
+            case "stall": Log.Open(Path.Combine(Path.GetTempPath(), "skynet-hook-selftest")); StallChecks.Verbose = true; return StallChecks.Run();
             case "bindmatrix": return rest.Length == 2 && rest[0] == "--write" ? Plumbing.Write(rest[1]) : 2;
         }
-        Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest|netsockets|mms|smallifaces|bindmatrix --write FILE|iat ...");
+        Console.Error.WriteLine("SkynetHookCheck.exe slots|selftest|stall|netsockets|mms|smallifaces|bindmatrix --write FILE|iat ...");
         return 2;
     }
 
@@ -240,6 +243,7 @@ internal static class Program
         bad += CaptureRoleChecks.Run();
         bad += CaptureUploaderChecks.Run();
         bad += GcBridgeChecks.Run();
+        bad += StallChecks.Run();
         bad += BaselineBound();
         bad += Plumbing.BindMatrix();
         bad += Plumbing.FloatShapes();
