@@ -23,13 +23,16 @@ public static class PlayFlow
             var appId = GameLauncher.ResolveAppId(game);
             var url = IniWriter.ResolveServerUrl(game.Ini, cfg);
             var relay = appId == 0 ? new GameLauncher.BackendRelayAnswer(null) : await GameLauncher.QueryBackendRelayAsync(url, appId);
-            await AskRelayCertificateAsync(owner, url, relay.Info, cfg);
+            try { await AskRelayCertificateAsync(owner, url, relay.Info, cfg); }
+            catch (Exception ex) { Dialog.Info(owner, "Relay certificate", "The relay certificate question failed: " + ex.Message + "\n\nThe game starts anyway."); }
             return App.Launcher.Launch(game, cfg, user, backendRelay: relay);
         }
 
         if (!cfg.GcCapture && !cfg.NetworkCapture)
         {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("steam://run/" + GameLauncher.ResolveAppId(game)) { UseShellExecute = true }); }
+            var realAppId = GameLauncher.ResolveAppId(game);
+            if (realAppId == 0) { Dialog.Info(owner, "Play", "The game has no AppID, so Steam cannot be asked to start it."); return null; }
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("steam://run/" + realAppId) { UseShellExecute = true }); }
             catch (Exception ex) { Dialog.Info(owner, "Play", "Steam could not be asked to start the game: " + ex.Message); }
             return null;
         }
@@ -62,6 +65,7 @@ public static class PlayFlow
         App.Store.Save();
         var message = "The online services of this game are answered by your SKYNET server. The game's connections go through the server's relay, which needs its certificate to be trusted by this Windows user " +
                       "(Windows asks you to confirm). A game that runs as another or an elevated user looks at a different store and does not trust it.\n\n" +
+                      "The server stores the relayed traffic in its capture folder. Trusting this certificate lets the server read the TLS traffic of this Windows user, so install it only for a server you run yourself.\n\n" +
                       "Install the relay certificate for this Windows user? The game starts either way; without it, encrypted connections of some games can fail.";
         if (!Dialog.Confirm(owner, "Relay certificate", message, "INSTALL", cancelIsDefault: true)) return;
 

@@ -388,6 +388,21 @@ public static class BackendSelfCheck
             check(upstream.RequestCount == before + 1 && Regex.Matches(final, "100 Continue").Count == 0 && final.Contains("HTTP/1.1 200"), "Expect: 100-continue on a forwarded request: one interim answer, the upstream's own is skipped");
         }
 
+        // Conflicting framing is never interpreted by the module path: it goes to the transparent pumps untouched.
+        before = upstream.RequestCount;
+        await using (var raw = await OpenRawAsync(relay.Port, upstream.Port, "api.selftest.test", ca))
+        {
+            await raw.WriteAsync(Encoding.ASCII.GetBytes("POST /hello HTTP/1.1\r\nHost: api.selftest.test\r\nContent-Length: 4\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"));
+            var smuggled = await ReadUntilAsync(raw, t => t.Contains("HTTP/1.1 "));
+            check(upstream.RequestCount == before + 1 && smuggled.Contains("HTTP/1.1 200"), "request with Content-Length and Transfer-Encoding: handed to the transparent path, not answered by the module");
+        }
+
+        var foreign = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        foreign.Request.Method = "DELETE";
+        foreign.Request.Host = new Microsoft.AspNetCore.Http.HostString("server.test", 5000);
+        foreign.Request.Headers.Origin = "http://evil.test";
+        check(!CaptureBrowserEndpoints.IsAdmin(foreign.Request, null!), "admin endpoints: a state-changing request from a foreign Origin is refused before the session is looked at");
+
         // WebSocket upgrade: forwarded transparently, first frame behind the 101 head arrives, then both directions work.
         await using (var raw = await OpenRawAsync(relay.Port, upstream.Port, "ws.wild.selftest.test", ca))
         {
@@ -460,7 +475,7 @@ public static class BackendSelfCheck
         for (var i = 0; i < 100; i++)
         {
             records = NetRelaySelfCheck.ReadRecords(flows);
-            if (records.Count(r => NetRelaySelfCheck.Str(r, "note") == "backend-demoted") == 3)
+            if (records.Count(r => NetRelaySelfCheck.Str(r, "note") == "backend-demoted") == 4)
             {
                 break;
             }
@@ -484,7 +499,7 @@ public static class BackendSelfCheck
         var bigRecord = records.FirstOrDefault(r => NetRelaySelfCheck.Str(r, "kind") == "req" && r.TryGetProperty("bodyLen", out var l) && l.GetInt64() == bigRequest.Length);
         check(bigRecord.ValueKind == JsonValueKind.Object && bigRecord.TryGetProperty("bodyFile", out var bf) && File.Exists(Path.Combine(root, "Captures", session, bf.GetString()!.Replace('/', Path.DirectorySeparatorChar)))
             && new FileInfo(Path.Combine(root, "Captures", session, bf.GetString()!.Replace('/', Path.DirectorySeparatorChar))).Length == bigRequest.Length, "records: the demoted large request is recorded in full (sidecar)");
-        check(records.Count(r => NetRelaySelfCheck.Str(r, "note") == "backend-demoted") == 3 && records.Any(r => NetRelaySelfCheck.Str(r, "kind") == "res" && r.TryGetProperty("bodyLen", out var l) && l.GetInt64() == cap + 1000), "records: demotions noted, the demoted large response recorded in full");
+        check(records.Count(r => NetRelaySelfCheck.Str(r, "note") == "backend-demoted") == 4 && records.Any(r => NetRelaySelfCheck.Str(r, "kind") == "res" && r.TryGetProperty("bodyLen", out var l) && l.GetInt64() == cap + 1000), "records: demotions noted, the demoted large response recorded in full");
         check(records.Any(r => NetRelaySelfCheck.Str(r, "kind") == "raw"), "records: websocket frames recorded as raw chunks");
 
         var indexes = new CaptureIndexes(store);

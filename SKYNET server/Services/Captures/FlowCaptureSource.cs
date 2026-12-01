@@ -289,7 +289,7 @@ public sealed class FlowCaptureSource : ICaptureSource
     private string? BodyPath(string session, JsonElement r)
     {
         var name = Path.GetFileName(Text(r, "bodyFile"));
-        if (name.Length == 0 || !CaptureStore.IsName(name, 128))
+        if (name.Length == 0 || !CaptureStore.IsFileName(name, 128))
         {
             return null;
         }

@@ -103,6 +103,13 @@ public static class CaptureBrowserEndpoints
     /// <summary>The caller is a web administrator: cookie of the web UI, or a bearer token.</summary>
     public static bool IsAdmin(HttpRequest request, SteamApiStateService state)
     {
+        // A cookie is sent along by any page the browser has open: a state-changing request must come from this server's own origin.
+        if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) && request.Headers.Origin.Count > 0
+            && !(Uri.TryCreate(request.Headers.Origin[0], UriKind.Absolute, out var origin) && string.Equals(origin.Authority, request.Host.Value, StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
         var token = request.Cookies[SteamApiStateService.WebSessionCookieName] ?? SteamApiStateService.GetBearerToken(request);
         return state.IsWebAdmin(token);
     }

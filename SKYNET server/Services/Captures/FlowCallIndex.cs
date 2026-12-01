@@ -80,7 +80,7 @@ public sealed class FlowCallIndex
                     using var doc = JsonDocument.Parse(data);
                     Apply(line, doc.RootElement);
                 }
-                catch (JsonException)
+                catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
                 {
                 }
             }

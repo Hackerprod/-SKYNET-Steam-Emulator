@@ -7,6 +7,7 @@ internal sealed class BackendStorageApi : IBackendHostApi
 {
     private const int MaxDocumentBytes = 4 * 1024 * 1024;
     private const int DefaultListLimit = 100;
+    private const int MaxListLimit = 1000;
 
     private readonly string _module;
     private readonly BackendDocumentStore _store;
@@ -50,7 +51,7 @@ internal sealed class BackendStorageApi : IBackendHostApi
         var prefix = BackendArgs.Absent(args, 1) ? string.Empty : BackendArgs.String(args, 1, "beDbList.prefix");
         var limit = BackendArgs.Absent(args, 2) ? DefaultListLimit : BackendArgs.Int(args, 2, "beDbList.limit");
         var rows = new TsArray();
-        foreach (var (id, json) in _store.List(_module, BackendArgs.String(args, 0, "beDbList.collection"), prefix, limit < 1 ? DefaultListLimit : limit))
+        foreach (var (id, json) in _store.List(_module, BackendArgs.String(args, 0, "beDbList.collection"), prefix, limit < 1 ? DefaultListLimit : Math.Min(limit, MaxListLimit)))
         {
             var row = new TsObject("Object");
             row.SetField("id", TsValue.FromString(id));

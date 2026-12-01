@@ -55,7 +55,19 @@ public sealed class CaptureStore
     /// <summary>Session folder names: the name grammar, and never only dots (that would address a parent folder).</summary>
     public static bool IsValidSession(string session)
     {
-        return IsName(session, 64) && session.Any(c => c != '.');
+        return IsFileName(session, 64) && session.Any(c => c != '.');
+    }
+
+    /// <summary>A name that is one plain file or folder name on Windows too: the name grammar, no trailing dot (it would alias the name without it) and no device name (CON, NUL, COM1, ...).</summary>
+    public static bool IsFileName(string value, int maxLength)
+    {
+        if (!IsName(value, maxLength) || value.EndsWith('.'))
+        {
+            return false;
+        }
+
+        var stem = value.Split('.')[0].ToUpperInvariant();
+        return !(stem is "CON" or "PRN" or "AUX" or "NUL" || (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) && stem[3] is >= '0' and <= '9'));
     }
 
     /// <summary>Handles one ingest request. Returns the HTTP status: 204 appended, 400 bad session or empty body, 404 unknown file, 413 too large.</summary>

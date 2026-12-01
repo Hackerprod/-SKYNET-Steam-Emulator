@@ -43,6 +43,12 @@ public sealed class NetRelayServer : IDisposable
             {
                 client = await listener.AcceptTcpClientAsync(_stop.Token);
             }
+            catch (Exception) when (!_stop.IsCancellationRequested)
+            {
+                // A failed accept (a connection reset before it was taken, a transient resource limit) must not end the listener.
+                await Task.Delay(50);
+                continue;
+            }
             catch (Exception)
             {
                 return;

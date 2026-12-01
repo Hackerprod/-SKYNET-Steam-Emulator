@@ -204,6 +204,9 @@ public static class NetRelaySelfCheck
         var rawOut = records.Where(r => Str(r, "kind") == "raw" && Str(r, "dir") == "c2s").SelectMany(r => Convert.FromBase64String(Str(r, "b64")!)).ToArray();
         var rawIn = records.Where(r => Str(r, "kind") == "raw" && Str(r, "dir") == "s2c").SelectMany(r => Convert.FromBase64String(Str(r, "b64")!)).ToArray();
         check(rawOut.SequenceEqual(rawSent) && rawIn.SequenceEqual(rawSent), "record: raw flow kept byte for byte in both directions");
+        check(new[] { "127.0.0.1", "10.1.1.1", "::1", "::127.0.0.1", "::ffff:192.168.0.1", "64:ff9b::7f00:1", "2002:c0a8:101::1", "fd00::1", "fe80::1" }.All(a => !NetRelayAddress.IsPublic(System.Net.IPAddress.Parse(a)))
+            && new[] { "8.8.8.8", "2606:4700::1111", "64:ff9b::808:808" }.All(a => NetRelayAddress.IsPublic(System.Net.IPAddress.Parse(a))), "address policy: loopback, private, mapped and embedded IPv4 refused, public allowed");
+        check(new[] { "con", "NUL.txt", "com1", "abc.", ".", "..", "a/b" }.All(n => !CaptureStore.IsValidSession(n)) && new[] { "gc-2026", "relay-20261201", "a.b_c" }.All(CaptureStore.IsValidSession), "session names: device names, trailing dots and dot-only names refused");
         check(records.Any(r => Str(r, "note") == "private-upstream-refused"), "record: private-upstream-refused");
         var dated = Path.Combine(root, "Captures", "relay-" + DateTime.UtcNow.ToString("yyyyMMdd"), "flows.jsonl");
         check(File.Exists(dated) && ReadRecords(dated).Any(r => Str(r, "note") == "no-preamble"), "record: no-preamble under the dated folder");

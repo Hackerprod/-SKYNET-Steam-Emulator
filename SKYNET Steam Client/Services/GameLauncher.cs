@@ -82,7 +82,7 @@ public sealed class GameLauncher
                 if (captureNet || captureGc) captureSession = CaptureSessions.New(game.Name, captureGc ? "gc-" : "");
             }
             // The relay also serves the server's backend modules, for any player: when no capture set a relay and the server has an enabled module for this AppID,
-            // the game's connections go through the relay (there is no recording unless captureNet is on) and the launch gets a session folder for it.
+            // the game's connections go through the relay, which stores them in the launch's session folder on the server like any relayed flow (nothing is kept on this PC).
             if (relayPort == 0)
             {
                 // Asked here only when the caller did not ask already (a headless launch has no UI thread to spare).

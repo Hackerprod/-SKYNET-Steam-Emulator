@@ -174,7 +174,7 @@ with HTTP 500 and the `error` marker after the handler returns.
 ### Helpers
 
 - `store.get(collection, id)` (value or `null`), `store.put`, `store.delete` (boolean), `store.list(collection,
-prefix = "", limit = 100)` (`[{ id, value }]` ordered by id). Per module, durable, values are JSON up to 4 MiB.
+prefix = "", limit = 100)` (`[{ id, value }]` ordered by id, at most 1000 rows per call). Per module, durable, values are JSON up to 4 MiB.
   There is no counter: read, add one, write back (the module lock makes it safe).
 - `json.parse` (`null` for text that is not JSON), `json.stringify` (compact only), `json.keys`, `json.get(value, "a.b.0.c", fallback)`,
   `json.isObject`, `json.asString`, `json.asNumber`.

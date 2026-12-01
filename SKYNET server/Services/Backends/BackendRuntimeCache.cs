@@ -263,9 +263,11 @@ public sealed class BackendRuntimeCache : IDisposable
         slot.Error = null;
         if (slot.Runtime != null)
         {
-            Release(definition.Id, slot);
-            slot.Runtime.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            // The slot never keeps a runtime that failed to dispose: it would match the new key and keep running the old source.
+            var old = slot.Runtime;
             slot.Runtime = null;
+            Release(definition.Id, slot);
+            old.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
 
         try

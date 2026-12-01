@@ -252,6 +252,13 @@ internal sealed class HttpWireReader
             return;
         }
 
+        // Conflicting framing is what request smuggling feeds on: whoever parses it differently decides where the next message starts, so the transparent path gets it untouched.
+        if ((te != null && length != null) || message.Headers.Count(h => h[0].Equals("Content-Length", StringComparison.OrdinalIgnoreCase)) > 1
+            || message.Headers.Count(h => h[0].Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase)) > 1)
+        {
+            throw new DemoteException("conflicting message framing");
+        }
+
         if (te != null && te.Contains("chunked", StringComparison.OrdinalIgnoreCase))
         {
             message.Chunked = true;

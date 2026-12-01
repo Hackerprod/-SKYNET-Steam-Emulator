@@ -47,7 +47,24 @@ internal static class NetRelayAddress
                 return false;
             }
 
-            return (address.GetAddressBytes()[0] & 0xFE) != 0xFC;
+            var v6 = address.GetAddressBytes();
+            if ((v6[0] & 0xFE) == 0xFC)
+            {
+                return false;
+            }
+
+            // ::/96 (IPv4-compatible), NAT64 64:ff9b::/96 and 6to4 2002::/16 carry an IPv4 address that must be public too.
+            if (v6.Take(12).All(x => x == 0))
+            {
+                return false;
+            }
+
+            if (v6[0] == 0x00 && v6[1] == 0x64 && v6[2] == 0xFF && v6[3] == 0x9B && v6.Skip(4).Take(8).All(x => x == 0))
+            {
+                return IsPublic(new IPAddress(v6.AsSpan(12, 4)));
+            }
+
+            return !(v6[0] == 0x20 && v6[1] == 0x02) || IsPublic(new IPAddress(v6.AsSpan(2, 4)));
         }
 
         return false;
