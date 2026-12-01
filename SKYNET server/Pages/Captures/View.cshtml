@@ -42,6 +42,8 @@
     .cap-section { border: 1px solid #222222; border-radius: 0.75rem; background: #0a0a0a; overflow: hidden; }
     .cap-section-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid #222222; background: #111111; }
     .cap-section-head h3 { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; color: #fff; flex: 1; min-width: 0; }
+    .cap-danger { display: inline-flex; align-items: center; padding: 0.5rem 1rem; border-radius: 0.75rem; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); cursor: pointer; transition: all 0.2s; flex-shrink: 0; }
+    .cap-danger:hover { background: #ef4444; color: #fff; }
     .cap-btn { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; color: #888888; background: transparent; border: 1px solid #222222; border-radius: 0.5rem; padding: 0.3rem 0.6rem; cursor: pointer; transition: all 0.2s; }
     .cap-btn:hover { color: #fff; border-color: #3b82f6; }
     .cap-pre { margin: 0; padding: 0.75rem; max-height: 28rem; overflow: auto; font: 0.75rem/1.5 Consolas, 'SF Mono', monospace; color: #d1d5db; white-space: pre; tab-size: 4; }
@@ -68,7 +70,7 @@
                 <button type="button" class="cap-tab" data-source="@source"><i class="fas @icons[source] mr-1.5"></i>@labels[source]</button>
             }
         </div>
-            <button type="button" id="capDelete" title="Delete capture" class="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-red-500/10 text-red-500 border border-red-500/20 hover:bg-red-500 hover:text-white transition">
+            <button type="button" id="capDelete" title="Delete capture" class="cap-danger">
                 <i class="fas fa-trash mr-1.5"></i>Delete
             </button>
         </div>

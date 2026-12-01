@@ -10,6 +10,14 @@
     };
 }
 
+<style>
+    .cap-item { position: relative; }
+    .cap-del { position: absolute; right: 1rem; top: 1rem; width: 2rem; height: 2rem; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; border-radius: 0.5rem; background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); opacity: 0.45; cursor: pointer; transition: all 0.2s; }
+    .cap-item:hover .cap-del, .cap-del:focus { opacity: 1; }
+    .cap-del:hover { background: #ef4444; color: #fff; }
+    @@media (min-width: 768px) { .cap-del { top: 50%; transform: translateY(-50%); } }
+</style>
+
 <div class="space-y-6">
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
@@ -34,7 +42,7 @@
         <div class="bg-skynet-card border border-skynet-border rounded-xl overflow-hidden">
             @foreach (var session in Model.Sessions)
             {
-                <div class="relative border-b border-skynet-border last:border-b-0 group" data-session="@session.Session @session.Name">
+                <div class="cap-item border-b border-skynet-border group" data-session="@session.Session @session.Name">
                 <a asp-page="/Captures/View" asp-route-session="@session.Session"
                    class="flex flex-col md:flex-row md:items-center gap-3 md:gap-6 pl-6 pr-16 py-4 hover:bg-skynet-dark transition">
                     <div class="w-10 h-10 rounded-lg bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/20 flex items-center justify-center shrink-0">
@@ -60,7 +68,7 @@
                     <i class="fas fa-chevron-right text-xs text-skynet-muted group-hover:text-white transition hidden md:block"></i>
                 </a>
                 <button type="button" onclick="deleteCapture('@session.Session', '@session.Name', function () { location.reload(); })" title="Delete capture"
-                        class="absolute right-4 top-4 md:top-1/2 md:-translate-y-1/2 w-8 h-8 rounded-lg bg-red-500/10 text-red-500 border border-red-500/20 flex items-center justify-center opacity-40 group-hover:opacity-100 focus:opacity-100 hover:bg-red-500 hover:text-white transition text-xs">
+                        class="cap-del">
                     <i class="fas fa-trash"></i>
                 </button>
                 </div>
