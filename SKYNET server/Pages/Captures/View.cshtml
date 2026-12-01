@@ -6,6 +6,7 @@
     var icons = new Dictionary<string, string> { ["flows"] = "fa-network-wired", ["gc"] = "fa-comments", ["net"] = "fa-plug" };
 }
 
+<script src="~/js/CaptureDelete.js" asp-append-version="true"></script>
 <style>
     .cap-panes { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1rem; height: calc(100dvh - 21rem); min-height: 26rem; }
     @@media (max-width: 1023px) { .cap-panes { grid-template-columns: minmax(0, 1fr); height: auto; } .cap-list { height: 55dvh; } .cap-detail { min-height: 24rem; } }
@@ -60,11 +61,16 @@
                 <p class="text-[10px] text-skynet-muted uppercase tracking-widest mt-1">@Model.DateUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm") &middot; @Model.Session</p>
             </div>
         </div>
+        <div class="flex flex-wrap items-center gap-2">
         <div class="flex flex-wrap gap-2" id="capTabs">
             @foreach (var source in Model.Sources)
             {
                 <button type="button" class="cap-tab" data-source="@source"><i class="fas @icons[source] mr-1.5"></i>@labels[source]</button>
             }
+        </div>
+            <button type="button" id="capDelete" title="Delete capture" class="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-red-500/10 text-red-500 border border-red-500/20 hover:bg-red-500 hover:text-white transition">
+                <i class="fas fa-trash mr-1.5"></i>Delete
+            </button>
         </div>
     </header>
 
@@ -471,4 +477,10 @@
         if (!isNaN(call)) select(-1, call);
     }).catch(function (e) { showEmpty('fa-triangle-exclamation', e.message); });
 })();
+</script>
+
+<script>
+    document.getElementById('capDelete').addEventListener('click', function () {
+        deleteCapture(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Session)), @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SessionName)), function () { location.href = '@Url.Page("/Captures/Index")'; });
+    });
 </script>

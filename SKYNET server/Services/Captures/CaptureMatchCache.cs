@@ -6,9 +6,20 @@ namespace SKYNET_server.Services.Captures;
 /// </summary>
 public sealed class CaptureMatchCache
 {
+    public const char KeySeparator = '\u0002';
     private const int MaxEntries = 8;
     private readonly object _gate = new();
     private readonly List<(string Key, int[] Ids)> _entries = new();
+
+    /// <summary>Drops the entries of one session (keys start with the session name followed by the key separator).</summary>
+    public void RemoveSession(string session)
+    {
+        var prefix = session + KeySeparator;
+        lock (_gate)
+        {
+            _entries.RemoveAll(e => e.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+        }
+    }
 
     public int[] GetOrBuild(string key, Func<int[]> build)
     {

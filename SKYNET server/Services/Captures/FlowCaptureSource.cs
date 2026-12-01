@@ -26,6 +26,11 @@ public sealed class FlowCaptureSource : ICaptureSource
 
     public string[] Columns { get; } = ["Time", "Method", "Host / Path", "Status", "Req", "Res", "Type"];
 
+    public void Forget(string session)
+    {
+        _calls.TryRemove(System.IO.Path.Combine(_indexes.SessionDirectory(session), File), out _);
+    }
+
     private FlowCallIndex Calls(string session)
     {
         var lines = _indexes.Get(session, File);

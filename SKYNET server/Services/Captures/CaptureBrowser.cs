@@ -15,11 +15,13 @@ public sealed class CaptureBrowser
     public const int MaxPage = 500;
 
     private readonly CaptureStore _store;
+    private readonly CaptureIndexes _indexes;
     private readonly Dictionary<string, ICaptureSource> _sources;
 
-    public CaptureBrowser(CaptureStore store, FlowCaptureSource flows, GcCaptureSource gc, NetCaptureSource net, GcCaptureDecoder decoder)
+    public CaptureBrowser(CaptureStore store, CaptureIndexes indexes, FlowCaptureSource flows, GcCaptureSource gc, NetCaptureSource net, GcCaptureDecoder decoder)
     {
         _store = store;
+        _indexes = indexes;
         _sources = new[] { (ICaptureSource)flows, gc, net }.ToDictionary(s => s.Name);
         Decoder = decoder;
     }
@@ -35,6 +37,19 @@ public sealed class CaptureBrowser
     }
 
     public bool Exists(string session) => CaptureStore.IsValidSession(session) && Directory.Exists(Path.Combine(_store.Root, session));
+
+    /// <summary>Deletes a session from disk and from every cache. False when the session does not exist.</summary>
+    public bool Delete(string session)
+    {
+        var deleted = _store.Delete(session);
+        _indexes.Forget(session);
+        foreach (var source in _sources.Values)
+        {
+            source.Forget(session);
+        }
+
+        return deleted;
+    }
 
     public List<CaptureSessionSummary> List()
     {

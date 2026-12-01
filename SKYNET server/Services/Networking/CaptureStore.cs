@@ -152,6 +152,73 @@ public sealed class CaptureStore
         state.LastUtc = File.GetLastWriteTimeUtc(path);
     }
 
+    /// <summary>
+    /// Deletes the whole session folder and forgets its in-memory state. False when the session is invalid or does not exist.
+    /// Open readers and a recorder that is still appending are tolerated: the removal is retried while handles are closing.
+    /// </summary>
+    public bool Delete(string session)
+    {
+        if (!IsValidSession(session))
+        {
+            return false;
+        }
+
+        var dir = Path.GetFullPath(Path.Combine(_root, session));
+        var rootFull = Path.GetFullPath(_root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!dir.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(dir))
+        {
+            return false;
+        }
+
+        var prefix = session + "/";
+        for (var attempt = 0; ; attempt++)
+        {
+            var gates = _states.Where(s => s.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList();
+            try
+            {
+                // Appends of this session wait on these gates, so none lands in the middle of the removal.
+                return RemoveFolder(dir, gates);
+            }
+            catch (Exception e) when ((e is IOException || e is UnauthorizedAccessException) && attempt < 20)
+            {
+                if (!Directory.Exists(dir))
+                {
+                    return true;
+                }
+
+                Thread.Sleep(50);
+            }
+        }
+    }
+
+    private bool RemoveFolder(string dir, List<KeyValuePair<string, FileState>> gates)
+    {
+        var held = new List<object>();
+        try
+        {
+            foreach (var gate in gates)
+            {
+                Monitor.Enter(gate.Value.Gate);
+                held.Add(gate.Value.Gate);
+            }
+
+            Directory.Delete(dir, true);
+            foreach (var gate in gates)
+            {
+                _states.TryRemove(gate.Key, out _);
+            }
+
+            return true;
+        }
+        finally
+        {
+            foreach (var gate in held)
+            {
+                Monitor.Exit(gate);
+            }
+        }
+    }
+
     /// <summary>Info for one session (zeros for files that do not exist yet).</summary>
     public Dictionary<string, object?> Info(string session)
     {

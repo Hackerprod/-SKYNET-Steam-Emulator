@@ -85,4 +85,7 @@ public interface ICaptureSource
 
     /// <summary>The raw payload of a call (part req/res for HTTP). decode removes the content encoding; inline only serves recognised image types.</summary>
     CaptureBody? GetBody(string session, int id, string part, bool decode, bool inline);
+
+    /// <summary>Drops everything cached for a session, so a later session with the same name starts clean.</summary>
+    void Forget(string session);
 }

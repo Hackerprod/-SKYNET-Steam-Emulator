@@ -16,6 +16,16 @@ public sealed class CaptureIndexes
 
     public string SessionDirectory(string session) => Path.Combine(_root, session);
 
+    /// <summary>Drops the line indexes of every file of a session.</summary>
+    public void Forget(string session)
+    {
+        var folder = Path.Combine(_root, session) + Path.DirectorySeparatorChar;
+        foreach (var path in _indexes.Keys.Where(p => p.StartsWith(folder, StringComparison.OrdinalIgnoreCase)))
+        {
+            _indexes.TryRemove(path, out _);
+        }
+    }
+
     /// <summary>The index of session/file.jsonl, extended with whatever was appended since the last access.</summary>
     public CaptureLineIndex Get(string session, string file)
     {

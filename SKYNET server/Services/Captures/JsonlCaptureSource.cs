@@ -18,6 +18,9 @@ public abstract class JsonlCaptureSource : ICaptureSource
 
     public abstract string Name { get; }
 
+    public void Forget(string session) => _matches.RemoveSession(session);
+
+
     public abstract string File { get; }
 
     public abstract string[] Columns { get; }
@@ -46,7 +49,7 @@ public abstract class JsonlCaptureSource : ICaptureSource
             return new CapturePage(total, total, rows);
         }
 
-        var key = string.Join('\u0002', session, File, total, filter.Key, view.AppId);
+        var key = string.Join(CaptureMatchCache.KeySeparator, session, File, total, filter.Key, view.AppId);
         var ids = _matches.GetOrBuild(key, () => Scan(index, total, filter, view));
         foreach (var id in ids.Skip(skip).Take(take))
         {

@@ -1,13 +1,30 @@
+using SKYNET_server.Services.Networking;
+
 namespace SKYNET_server.Services.Captures;
 
 /// <summary>
-/// Read-only JSON endpoints of the capture browser under /api/captures/{session}/... All of them require a web administrator,
+/// JSON endpoints of the capture browser under /api/captures/{session}/... (reads, and deleting a session). All of them require a web administrator,
 /// by the web session cookie (as the Admin pages) or by bearer token.
 /// </summary>
 public static class CaptureBrowserEndpoints
 {
     public static void MapCaptureBrowser(this RouteGroupBuilder api)
     {
+        api.MapDelete("/captures/{session}", (HttpRequest request, string session, CaptureBrowser browser, SteamApiStateService state) =>
+        {
+            if (!IsAdmin(request, state))
+            {
+                return Results.Unauthorized();
+            }
+
+            if (!CaptureStore.IsValidSession(session))
+            {
+                return Results.BadRequest();
+            }
+
+            return browser.Delete(session) ? Results.NoContent() : Results.NotFound();
+        });
+
         api.MapGet("/captures/{session}/sources", (HttpRequest request, string session, CaptureBrowser browser, SteamApiStateService state) =>
         {
             if (!IsAdmin(request, state))
