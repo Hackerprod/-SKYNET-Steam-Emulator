@@ -713,10 +713,30 @@ public static class GcScriptSelfCheck
             && deliveredPrivateBody.PersonaName == friendContext.PersonaName
             && deliveredPrivateBody.AccountId == friendContext.AccountId;
 
-        var ok = joinOk && listOk && chatOk && leaveOk && afterLeaveOk && privateInviteOk && privateMessageOk;
+        // Each private channel takes the next id of the module counter: the first two channels are reachable by two distinct ids and a third id does not exist yet.
+        plugin.Exchange(
+            context,
+            Request(8084, Serialize(new CMsgClientToGCPrivateChatInvite
+            {
+                PrivateChatChannelName = "private_selfcheck_two",
+                InvitedAccountId = friendContext.AccountId
+            })));
+        uint DeliveredPrivateChannelId(uint privateChannelId)
+        {
+            queuedMessages.Clear();
+            plugin.Exchange(context, Request(7273, Serialize(new CMsgDOTAChatMessage { PrivateChatChannelId = privateChannelId, Text = "ids" })));
+            var delivered = queuedMessages.FirstOrDefault(message => message.SteamId == friendContext.SteamId && message.Message.MessageType == 7273);
+            return delivered.Message == null ? 0U : Deserialize<CMsgDOTAChatMessage>(delivered.Message.PayloadBase64).PrivateChatChannelId;
+        }
+
+        var privateIdsOk = DeliveredPrivateChannelId(900000) == 900000
+            && DeliveredPrivateChannelId(900001) == 900001
+            && DeliveredPrivateChannelId(900002) == 0;
+
+        var ok = joinOk && listOk && chatOk && leaveOk && afterLeaveOk && privateInviteOk && privateMessageOk && privateIdsOk;
         write(
             $"chat flow -> join={joinOk}, list={listOk}, noSelfEcho={chatOk}, leave={leaveOk}, afterLeave={afterLeaveOk}, " +
-            $"privateInvite={privateInviteOk}, privateMessage={privateMessageOk}, ok={ok}");
+            $"privateInvite={privateInviteOk}, privateMessage={privateMessageOk}, privateIds={privateIdsOk}, ok={ok}");
         return ok;
     }
 
