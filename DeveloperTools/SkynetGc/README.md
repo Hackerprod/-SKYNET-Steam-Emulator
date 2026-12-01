@@ -49,7 +49,7 @@ The same recording is available without this CLI: the Admin tab of SKYNET Steam 
 card (Start, Stop, Open folder, a status line) for admin accounts. It starts the game itself with
 `SKYNET.Hook.dll` injected in the `capture` role, which arms none of the emulator and only runs the shared
 recorder (`Shared\GcTap.cs`, also compiled into `skynet-gc-hook.exe`, so the file format is identical).
-The result is a `gc.jsonl` in `%LOCALAPPDATA%\SKYNET Steam Client\gc-capture\<timestamp>`; copy that folder
+The result is a `gc.jsonl` in `Captures\gc\<timestamp>` beside the launcher; copy that folder
 to the dev PC and run `analyze` on it. Each start asks for a VAC confirmation (Cancel is the default) and is
 refused while Steam is not running or any `dota2.exe` is already running. `skynet-gc iface selftest` and
 `SkynetHookCheck selftest` run the recorder's offline check.

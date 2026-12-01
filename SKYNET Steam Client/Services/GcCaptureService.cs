@@ -9,7 +9,7 @@ namespace SKYNET.Client.Services;
 /// <summary>
 /// Records the game coordinator traffic of the game while it runs against the REAL Steam client (admin tool, local files only).
 /// Starts the game itself with SKYNET.Hook.dll injected in the "capture" role: that role arms none of the emulator, it only wraps the real
-/// interface and appends every message to gc.jsonl in a new timestamped folder under %LOCALAPPDATA%\SKYNET Steam Client\gc-capture.
+/// interface and appends every message to gc.jsonl in a new timestamped folder under Captures\gc beside the launcher.
 /// The emulated launch path (GameLauncher / HookInjector) is not involved: no ini is written, nothing is added to the game folder.
 /// One instance lives for the whole client session (App.GcCapture), so a running capture survives tab switches and a window hidden to the tray.
 /// Everything here is called on the UI thread; a start sets the "starting" flag before any blocking call, so a second start cannot overlap.
@@ -53,8 +53,7 @@ public sealed class GcCaptureService
     /// <summary>Folder of the current or last capture of this session, else the newest one on disk, else null.</summary>
     public string? Folder => _folder ?? NewestFolder();
 
-    private static string RootFolder => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SKYNET Steam Client", "gc-capture");
+    private static string RootFolder => CaptureFolders.GcRoot;
 
     /// <summary>Refusal text, or null when a capture may start.</summary>
     public string? Preflight()

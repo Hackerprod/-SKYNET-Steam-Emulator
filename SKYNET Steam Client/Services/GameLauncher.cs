@@ -55,7 +55,14 @@ public sealed class GameLauncher
 
         try
         {
-            IniWriter.Write(game, app, user);
+            // Network recording is an admin tool: it needs the toggle and an admin account.
+            string? networkDir = null;
+            if (app.NetworkCapture && user?.IsAdmin == true)
+            {
+                networkDir = CaptureFolders.NewNetworkFolder(game.Name);
+                Directory.CreateDirectory(networkDir);
+            }
+            IniWriter.Write(game, app, user, networkDir);
         }
         catch (Exception ex)
         {

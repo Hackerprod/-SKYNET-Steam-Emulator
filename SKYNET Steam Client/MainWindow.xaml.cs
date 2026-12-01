@@ -221,6 +221,7 @@ public partial class MainWindow : Window
         CaptureFolderText.Text = svc.Folder is { } folder ? "Folder: " + folder : "";
         CaptureToggleBtn.Content = svc.IsBusy ? "STOP CAPTURE" : "START CAPTURE";
         CaptureToggleBtn.IsEnabled = true;
+        RefreshNetworkUi();
         if (CaptureGameIcon.Source == null && svc.GameExecutable is { } exe) CaptureGameIcon.Source = Images.FromBytes(IconExtractor.ExtractPng(exe));
     }
 
@@ -250,6 +251,37 @@ public partial class MainWindow : Window
         var error = App.GcCapture.Start();
         if (error != null) Views.Dialog.Info(this, "GC capture", error);
         RefreshCaptureUi();
+    }
+
+    private void RefreshNetworkUi()
+    {
+        var on = App.Store.Config.NetworkCapture;
+        NetworkToggleBtn.Content = on ? "DISABLE NETWORK CAPTURE" : "ENABLE NETWORK CAPTURE";
+        NetworkStatus.Text = on ? "On: games started from this client record their traffic under " + CaptureFolders.NetworkRoot : "Off.";
+    }
+
+    private void NetworkToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CaptureAllowed) return;
+        if (!App.Store.Config.NetworkCapture)
+        {
+            var message = "Every game you start from this client records what it sends and receives, including TLS traffic after decryption: " +
+                          "tokens, tickets, account and chat data can be in it. It stays in a local folder under Captures; share it only with the developer.\n\n" +
+                          "It slows the game down a little. It applies to the next game you start.\n\nContinue?";
+            if (!Views.Dialog.Confirm(this, "Network capture", message, "ENABLE", cancelIsDefault: true)) return;
+        }
+        App.Store.Config.NetworkCapture = !App.Store.Config.NetworkCapture;
+        App.Store.Save();
+        RefreshNetworkUi();
+    }
+
+    private void NetworkOpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CaptureAllowed) return;
+        var folder = CaptureFolders.NetworkRoot;
+        if (!Directory.Exists(folder)) { Views.Dialog.Info(this, "Network capture", "No network capture yet."); return; }
+        try { Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true }); }
+        catch (Exception ex) { Views.Dialog.Info(this, "Network capture", ex.Message); }
     }
 
     private void CaptureOpenFolder_Click(object sender, RoutedEventArgs e)

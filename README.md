@@ -173,6 +173,15 @@ IDs are allocated by the server only: web accounts are "highest account id + 1" 
 
 Groups under `/api`: `auth/steam/session`, `users`, `friends`, `presence`, `stats`, `events`, `lobbies`, `storage`, `auth/tickets`, `gameservers`, `networking/sdr`, `network/p2p`, `gamecoordinator`, `workshop`, `leaderboards`, `apps`, `admin/overview`. The API is stateful: session tokens, active users, lobby ownership, pending events and game server claims affect responses.
 
+## Admin captures
+
+Admin accounts get two recording tools in the client's Admin tab. Both write local files under `Captures` beside the launcher and upload nothing.
+
+- **Game coordinator capture:** starts the game through the real Steam with a recorder attached and writes the coordinator messages to `Captures\gc\<timestamp>\gc.jsonl`.
+- **Network capture:** a toggle. While on, every game started from this client records its traffic into `Captures
+etwork\<timestamp>-<game>
+et-<pid>.jsonl`: Winsock sends and receives (with the peer address) and TLS plaintext taken from SChannel before encryption and after decryption. Traffic to the SKYNET server is skipped. Overlapped socket I/O is only visible at the TLS layer, and a game with its own TLS library is not decrypted.
+
 ## Game Coordinator
 
 The server hosts Game Coordinators. The host is generic: each game gets one folder `SKYNET server/GC/<AppID>` with TypeScript modules, protobuf contracts generated from the game's own descriptors, persistent state, hot reload and live traces in `/Admin/GcConsole`, and the hook's Game Coordinator pipe forwards the game's messages to it (`POST /api/gamecoordinator/exchange`). Implementing the Game Coordinator of another game means adding its folder; the host, the pipe and the tools are shared. See [`SKYNET server/GC/README.md`](SKYNET%20server/GC/README.md) for the TypeScript API and the capture workflow.

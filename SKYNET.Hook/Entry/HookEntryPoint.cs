@@ -96,6 +96,11 @@ public sealed class HookEntryPoint : IEntryPoint
             }
             try { ChildProcessHook.Install(outDir, role, logSuffix); }
             catch (Exception ex) { Log.Activate(); Log.W("SHIM-WARN child processes are not followed (CreateProcessInternalW hook): " + ex.Message); }
+            if (cfg.NetworkCaptureDir.Length > 0)
+            {
+                try { NetTap.Install(cfg.NetworkCaptureDir, cfg.ServerUrl); Log.W("network recorder installed in " + cfg.NetworkCaptureDir); }
+                catch (Exception ex) { Log.Activate(); Log.W("NET-WARN network recorder not installed: " + ex.Message); }
+            }
             SignalReady();
             Main(outDir);
         }

@@ -91,6 +91,8 @@ internal sealed class HookConfig
     public bool UseActiveWebUser = true;
     public string Role = "client";
     public string LogSuffix = "";
+    /// <summary>[Capture] NetworkDir = folder of the network traffic recorder (NetTap); "" = off.</summary>
+    public string NetworkCaptureDir = "";
 
     public const string DefaultServer = "http://127.0.0.1:27080/";
     public bool Dedicated => Role == "dedicated";
@@ -115,6 +117,8 @@ internal sealed class HookConfig
         if (ini.Last("Network Settings", "ServerUrl") is { } su && su.Trim().Length > 0) c.ServerUrl = su.Trim();
         if (ini.Last("Network Settings", "UseActiveWebUser") is { } uw && bool.TryParse(uw, out var uwb)) c.UseActiveWebUser = uwb;
 
+        if (ini.Last("Capture", "NetworkDir") is { } nd) c.NetworkCaptureDir = nd.Trim();
+
         c.Role = string.Equals(role, "dedicated", StringComparison.OrdinalIgnoreCase) ? "dedicated" : "client";
         c.LogSuffix = SanitiseSuffix(logSuffix);
         return c;
@@ -135,5 +139,6 @@ internal sealed class HookConfig
     public override string ToString() =>
         "Role=" + Role + " ini=" + IniPath + " ClientInstanceId=" + ClientInstanceId + " AppId=" + AppId +
         (CompatibilityAppId != 0 ? " CompatibilityAppId=" + CompatibilityAppId : "") + " ReportedAppId=" + ReportedAppId + " lang=" + Language +
-        " account=" + AccountId + " persona=" + PersonaName + " server=" + ServerUrl + " logSuffix=" + LogSuffix;
+        " account=" + AccountId + " persona=" + PersonaName + " server=" + ServerUrl + " logSuffix=" + LogSuffix +
+        (NetworkCaptureDir.Length > 0 ? " networkCapture=" + NetworkCaptureDir : "");
 }

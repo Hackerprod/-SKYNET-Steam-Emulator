@@ -28,5 +28,8 @@ public sealed class AppConfig
     /// <summary>Sort direction for <see cref="LibrarySortMode"/>.</summary>
     public bool LibrarySortDescending { get; set; } = true;
 
+    /// <summary>Admin tool: games launched from this client by an admin account record their network traffic into Captures\network (see IniWriter, [Capture]).</summary>
+    public bool NetworkCapture { get; set; }
+
     public List<GameEntry> Games { get; set; } = new();
 }

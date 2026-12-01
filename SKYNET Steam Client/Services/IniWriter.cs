@@ -16,7 +16,8 @@ public static class IniWriter
 
     public static string IniPath(GameEntry game) => Path.Combine(SkynetDir(game), "steam_api.ini");
 
-    public static void Write(GameEntry game, AppConfig app, WebUser? user)
+    /// <param name="networkCaptureDir">Folder the hook records the game's network traffic into, or null for no recording.</param>
+    public static void Write(GameEntry game, AppConfig app, WebUser? user, string? networkCaptureDir = null)
     {
         var s = game.Ini;
         var serverUrl = ResolveServerUrl(s, app);
@@ -43,6 +44,13 @@ public static class IniWriter
         sb.AppendLine($"ServerUrl = {serverUrl}");
         sb.AppendLine($"UseActiveWebUser = {B(s.UseActiveWebUser)}");
         sb.AppendLine();
+
+        if (networkCaptureDir != null)
+        {
+            sb.AppendLine("[Capture]");
+            sb.AppendLine($"NetworkDir = {networkCaptureDir}");
+            sb.AppendLine();
+        }
 
         Directory.CreateDirectory(SkynetDir(game));
         File.WriteAllText(IniPath(game), sb.ToString(), new UTF8Encoding(false));

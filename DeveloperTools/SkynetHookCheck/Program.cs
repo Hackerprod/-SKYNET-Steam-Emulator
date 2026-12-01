@@ -235,6 +235,7 @@ internal static class Program
         bad += ContentChecks.Run();
         bad += NetFamilies.Run();
         bad += ChildChecks.Run();
+        bad += NetTapChecks.Run();
         bad += BaselineBound();
         bad += Plumbing.BindMatrix();
         bad += Plumbing.FloatShapes();
