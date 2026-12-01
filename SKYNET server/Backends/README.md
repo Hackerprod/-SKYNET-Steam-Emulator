@@ -46,8 +46,11 @@ Limits worth knowing:
 - Only TLS connections that send SNI are claimed. Plain `http://` and clients that connect to a bare IP are not.
 - The relay only sees connections the game actually opens. If the game resolves the service domain itself and the
   domain no longer exists, there is no connection to claim.
-- The relay redirects all public TCP traffic of the game while a module is active, not only claimed hosts. Unclaimed
-  hosts stay byte-transparent.
+- The launcher redirects only the hosts the module lists (the hook matches the names the game resolved against the
+  `hosts` patterns) while a module is active; a host the game reaches by a literal address, or that was resolved
+  asynchronously through an API the hook does not see, is not redirected and not claimed. The network capture
+  redirects everything; its unclaimed hosts stay byte-transparent. The player can turn the redirect off per game
+  (game settings, "Backend emulation").
 - A WebSocket upgrade request is shown to the module only when it has a `ws` route for the path (see WebSockets); any
   other upgrade request is forwarded and recorded as raw frames, as before.
 - A connection leaves the module path for good, and stays byte-transparent for the rest of that keep-alive connection,
