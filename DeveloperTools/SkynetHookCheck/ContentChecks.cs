@@ -490,7 +490,15 @@ internal static class ContentChecks
         Check(Call(user, "InitiateGameConnection_DEPRECATED", (long)blob, 64, 1, 2, 3, 0) == 24 && Marshal.ReadInt32(blob) == 20 && Untouched(blob, 24, 64), "InitiateGameConnection writes a 24 byte ticket and returns its size");
         Check(Call(user, "InitiateGameConnection_DEPRECATED", (long)blob, 8, 1, 2, 3, 0) == 0, "InitiateGameConnection with a small buffer returns 0");
         Srv.PlayerLevel = 7;
-        Check(Call(user, "GetPlayerSteamLevel") == 7 && Call(user, "BIsPhoneVerified") == 1 && Call(user, "GetAuthTicketForWebApi", 0) == 1, "player level, phone verified, web api ticket");
+        Check(Call(user, "GetPlayerSteamLevel") == 7 && Call(user, "BIsPhoneVerified") == 1, "player level, phone verified");
+        var ident = Marshal.StringToHGlobalAnsi("identity");
+        Drain(false);
+        var wh = Call(user, "GetAuthTicketForWebApi", (long)ident);
+        var wcb = Enumerable.Range(0, 200).Select(_ => { Thread.Sleep(10); return Drain(false).FirstOrDefault(q => q.Id == 168); }).FirstOrDefault(q => q != null);
+        Check(wh != 0 && wcb != null && wcb.Data.Length == 2572 && BitConverter.ToUInt32(wcb.Data, 0) == (uint)wh && BitConverter.ToInt32(wcb.Data, 4) == 1 && BitConverter.ToInt32(wcb.Data, 8) == 24
+            && BitConverter.ToUInt32(wcb.Data, 12) == 20 && BitConverter.ToUInt64(wcb.Data, 24) == (Srv.SelfId != 0 ? Srv.SelfId : 76561197960265728UL + Srv.C.AccountId), "GetAuthTicketForWebApi returns a handle and posts GetTicketForWebApiResponse_t (168) with a 24 byte ticket holding the steam id at offset 12");
+        Check(Call(user, "CancelAuthTicket", wh) == 0 && Call(user, "GetAuthTicketForWebApi", (long)ident) != wh, "the web api ticket handle can be cancelled and handles are unique");
+        Marshal.FreeHGlobal(ident);
         Check(Call(user, "BSetDurationControlOnlineState", 0) == 0 && Call(user, "BSetDurationControlOnlineState", 1) == 1 && Call(user, "BSetDurationControlOnlineState", 3) == 1 && Call(user, "BSetDurationControlOnlineState", 4) == 0, "BSetDurationControlOnlineState accepts the three real states");
         var dc = Result((ulong)Call(user, "GetDurationControl"), 167, 32);
         Check(dc != null && BitConverter.ToInt32(dc, 0) == 1 && BitConverter.ToInt32(dc, 4) == 480 && dc[8] == 0 && BitConverter.ToInt32(dc, 16) == 1, "GetDurationControl completes DurationControl_t");

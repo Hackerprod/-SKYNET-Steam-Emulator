@@ -38,7 +38,7 @@ internal static class SteamUser
             case "BIsPhoneVerified": return (o, r) => 1;
             case "GetDurationControl": return (o, r) => GetDurationControl(o.Gs);
             case "BSetDurationControlOnlineState": return (o, r) => (int)r[1] >= 1 && (int)r[1] <= 3 ? 1 : 0;   // Offline, Online, OnlineHighPri; 0 is Invalid
-            case "GetAuthTicketForWebApi": return (o, r) => 1;   // the legacy answered "a ticket" with handle 1 (no GetTicketForWebApiResponse_t follows)
+            case "GetAuthTicketForWebApi": return (o, r) => Auth.GetWebApiTicket(Marshal.PtrToStringAnsi((IntPtr)r[1]), o.Gs);
         }
         return null;
     }

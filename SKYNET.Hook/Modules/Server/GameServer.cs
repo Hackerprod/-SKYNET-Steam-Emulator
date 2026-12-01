@@ -319,25 +319,55 @@ internal static class Auth
         finally { Marshal.FreeHGlobal(pcb); }
     }
 
-    public static long GetTicket(IntPtr buf, int max, IntPtr pcb, bool gs, bool announce = true)
+    private static uint NewHandle() { lock (L) { _current++; if (_current == 0) _current++; return _current; } }
+
+    private static byte[] Build(uint h, ulong me)
     {
-        uint h;
-        lock (L) { _current++; if (_current == 0) _current++; h = _current; }
-        var me = gs ? Gs.SteamId : Srv.SelfId;
-        if (buf == IntPtr.Zero || max < 24) { if (pcb != IntPtr.Zero) Marshal.WriteInt32(pcb, 0); return 0; }
         var b = new byte[24];
         BitConverter.GetBytes(20u).CopyTo(b, 0);
         BitConverter.GetBytes(((ulong)h << 32) | (uint)Environment.TickCount).CopyTo(b, 4);
         BitConverter.GetBytes(me).CopyTo(b, 12);
         BitConverter.GetBytes((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds()).CopyTo(b, 20);
-        Marshal.Copy(b, 0, buf, 24);
+        return b;
+    }
+
+    private static void Register(ulong me, bool gs, int size)
+    {
+        var req = new Dictionary<string, object> { ["AppId"] = Srv.C.AppId, ["SteamId"] = me, ["GameServer"] = gs, ["TicketBufferSize"] = size };
+        ThreadPool.QueueUserWorkItem(q0 => Srv.Send("POST", "api/auth/tickets/session", req, 5000, out _));
+    }
+
+    public static long GetTicket(IntPtr buf, int max, IntPtr pcb, bool gs, bool announce = true)
+    {
+        var h = NewHandle();
+        var me = gs ? Gs.SteamId : Srv.SelfId;
+        if (buf == IntPtr.Zero || max < 24) { if (pcb != IntPtr.Zero) Marshal.WriteInt32(pcb, 0); return 0; }
+        Marshal.Copy(Build(h, me), 0, buf, 24);
         if (pcb != IntPtr.Zero) Marshal.WriteInt32(pcb, 24);
         var cb = new byte[8]; BitConverter.GetBytes(h).CopyTo(cb, 0);           // GetAuthSessionTicketResponse_t { handle, k_EResultOK }
         BitConverter.GetBytes(1).CopyTo(cb, 4);
         if (announce) Hub.Post(163, cb, gs);
-        var req = new Dictionary<string, object> { ["AppId"] = Srv.C.AppId, ["SteamId"] = me, ["GameServer"] = gs, ["TicketBufferSize"] = max };
-        ThreadPool.QueueUserWorkItem(q0 => Srv.Send("POST", "api/auth/tickets/session", req, 5000, out _));
+        Register(me, gs, max);
         Log.W("GetAuthSessionTicket gs=" + gs + " handle=" + h + " id=" + me);
+        return h;
+    }
+
+    private const int WebApiTicketMax = 2560;
+
+    /// <summary>HAuthTicket GetAuthTicketForWebApi(const char* identity): a session ticket handle; shortly after, GetTicketForWebApiResponse_t (168: handle, eResult, cubTicket, ticket[2560]) carries the ticket.</summary>
+    public static long GetWebApiTicket(string? identity, bool gs)
+    {
+        var h = NewHandle();
+        var me = gs ? Gs.SteamId : Srv.SelfId;
+        var t = Build(h, me);
+        var cb = new byte[12 + WebApiTicketMax];
+        BitConverter.GetBytes(h).CopyTo(cb, 0);
+        BitConverter.GetBytes(1).CopyTo(cb, 4);
+        BitConverter.GetBytes(t.Length).CopyTo(cb, 8);
+        t.CopyTo(cb, 12);
+        Register(me, gs, WebApiTicketMax);
+        ThreadPool.QueueUserWorkItem(q0 => { Thread.Sleep(50); Hub.Post(168, cb, gs); });
+        Log.W("GetAuthTicketForWebApi gs=" + gs + " handle=" + h + " id=" + me + " identity=" + identity);
         return h;
     }
 
