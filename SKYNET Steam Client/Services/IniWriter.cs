@@ -20,7 +20,8 @@ public static class IniWriter
     /// <param name="relayPort">TCP port of the server's net relay the hook redirects outgoing connections to; 0 = no relay.</param>
     /// <param name="captureNet">Record the network traffic (net).</param>
     /// <param name="captureGc">Record the messages between the game and the emulated game coordinator (gc).</param>
-    public static void Write(GameEntry game, AppConfig app, WebUser? user, string? captureSession = null, int relayPort = 0, bool captureNet = false, bool captureGc = false)
+    /// <param name="relayHosts">Host patterns (exact names or *.suffix) the hook redirects to the relay; null or empty = every connection (the network capture).</param>
+    public static void Write(GameEntry game, AppConfig app, WebUser? user, string? captureSession = null, int relayPort = 0, bool captureNet = false, bool captureGc = false, IReadOnlyList<string>? relayHosts = null)
     {
         var s = game.Ini;
         var serverUrl = ResolveServerUrl(s, app);
@@ -55,6 +56,7 @@ public static class IniWriter
             if (captureNet) sb.AppendLine("Net = true");
             if (captureGc) sb.AppendLine("Gc = true");
             if (relayPort > 0) sb.AppendLine($"RelayPort = {relayPort}");
+            if (relayPort > 0 && relayHosts is { Count: > 0 }) sb.AppendLine($"Hosts = {string.Join(",", relayHosts)}");
             sb.AppendLine();
         }
 

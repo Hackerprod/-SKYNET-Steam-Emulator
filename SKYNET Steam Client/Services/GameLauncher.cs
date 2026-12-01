@@ -34,11 +34,12 @@ public sealed class LaunchOptions
 /// </summary>
 public sealed class GameLauncher
 {
-    /// <summary>What the server said about its relay for one launch: the relay when it serves a module for the game and listens, else null.</summary>
+    /// <summary>What the server said about its relay for one launch: the relay when it serves a module for the game and listens, else null; Hosts are the host patterns of the enabled modules.</summary>
     public sealed class BackendRelayAnswer
     {
-        public BackendRelayAnswer(NetRelayInfo? info) { Info = info; }
+        public BackendRelayAnswer(NetRelayInfo? info, IReadOnlyList<string>? hosts = null) { Info = info; Hosts = hosts ?? Array.Empty<string>(); }
         public NetRelayInfo? Info { get; }
+        public IReadOnlyList<string> Hosts { get; }
     }
 
     public event Action<GameEntry>? GameExited;
@@ -64,7 +65,7 @@ public sealed class GameLauncher
         {
             // Recording is an admin tool: it needs the toggles, an admin account and a server that answers. One session per launch is shared by the recorders;
             // the relay port is only given when the network capture is on and the server has the relay listening.
-            string? captureSession = null; var relayPort = 0; bool captureNet = false, captureGc = false;
+            string? captureSession = null; var relayPort = 0; bool captureNet = false, captureGc = false; IReadOnlyList<string>? relayHosts = null;
             if ((app.NetworkCapture || app.GcCapture) && user?.IsAdmin == true)
             {
                 var serverUrl = IniWriter.ResolveServerUrl(game.Ini, app);
@@ -81,16 +82,17 @@ public sealed class GameLauncher
                     captureGc = true;
                 if (captureNet || captureGc) captureSession = CaptureSessions.New(game.Name, captureGc ? "gc-" : "");
             }
-            // The relay also serves the server's backend modules, for any player: when no capture set a relay and the server has an enabled module for this AppID,
-            // the game's connections go through the relay, which stores them in the launch's session folder on the server like any relayed flow (nothing is kept on this PC).
+            // The relay also serves the server's backend modules, for any player: when no capture set a relay, the game's "Backend emulation" is on and the server has an enabled module for this AppID,
+            // only the hosts of the modules go through the relay, which stores them in the launch's session folder on the server like any relayed flow (nothing is kept on this PC).
+            // The network capture redirects every connection instead.
             if (relayPort == 0)
             {
                 // Asked here only when the caller did not ask already (a headless launch has no UI thread to spare).
-                var answer = backendRelay ?? Task.Run(() => QueryBackendRelayAsync(IniWriter.ResolveServerUrl(game.Ini, app), appId)).GetAwaiter().GetResult();
-                if (answer.Info != null) relayPort = answer.Info.Port;
+                var answer = backendRelay ?? Task.Run(() => QueryBackendRelayAsync(game, IniWriter.ResolveServerUrl(game.Ini, app), appId)).GetAwaiter().GetResult();
+                if (answer.Info != null && answer.Hosts.Count > 0) { relayPort = answer.Info.Port; relayHosts = answer.Hosts; }
             }
             if (relayPort > 0 && captureSession == null) captureSession = CaptureSessions.New(game.Name);
-            IniWriter.Write(game, app, user, captureSession, relayPort, captureNet, captureGc);
+            IniWriter.Write(game, app, user, captureSession, relayPort, captureNet, captureGc, relayHosts);
         }
         catch (Exception ex)
         {
@@ -128,15 +130,17 @@ public sealed class GameLauncher
     }
 
     /// <summary>
-    /// The relay of the server when it has an enabled backend module for the game and the relay is listening; no relay otherwise (no module, relay down, server unreachable or too old to know modules).
-    /// Each of the two requests gives up after one second.
+    /// The relay of the server and the hosts of its enabled backend modules for the game when the game's Backend emulation is on and the relay is listening; no relay otherwise (setting off, no module,
+    /// relay down, server unreachable or too old to know modules). Each of the two requests gives up after one second.
     /// </summary>
-    public static async Task<BackendRelayAnswer> QueryBackendRelayAsync(string serverUrl, uint appId)
+    public static async Task<BackendRelayAnswer> QueryBackendRelayAsync(GameEntry game, string serverUrl, uint appId)
     {
+        if (!game.BackendEmulation) return new BackendRelayAnswer(null);
         var modules = await App.Server.GetBackendsForAppAsync(serverUrl, appId).ConfigureAwait(false);
         if (modules == null || modules.Modules.Count == 0) return new BackendRelayAnswer(null);
         var info = await App.Server.GetNetRelayInfoAsync(serverUrl).ConfigureAwait(false);
-        return new BackendRelayAnswer(info is { Listening: true, Port: > 0 } ? info : null);
+        var hosts = modules.Modules.SelectMany(m => m.Hosts).Where(h => !string.IsNullOrWhiteSpace(h)).Select(h => h.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return new BackendRelayAnswer(info is { Listening: true, Port: > 0 } ? info : null, hosts);
     }
 
     /// <summary>steam_appid.txt beside the exe (digits only), else the library entry's AppId; 0 when neither gives one.</summary>

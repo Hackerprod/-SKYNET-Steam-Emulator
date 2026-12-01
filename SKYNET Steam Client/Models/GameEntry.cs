@@ -24,6 +24,12 @@ public sealed class GameEntry
     /// <summary>Extra command-line arguments passed to the game.</summary>
     public string LaunchArguments { get; set; } = "";
 
+    /// <summary>
+    /// Per-game setting "Backend emulation": when the server has an enabled backend module for the game, the launch redirects the hosts that module claims to the server's relay so the
+    /// server answers them. Off = the game launches without that relay. Only offered in the settings when the server reports a module for the game.
+    /// </summary>
+    public bool BackendEmulation { get; set; } = true;
+
     /// <summary>PNG bytes of the extracted exe icon (base64 in JSON). Optional.</summary>
     public byte[]? IconPng { get; set; }
 

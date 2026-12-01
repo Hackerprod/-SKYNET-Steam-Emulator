@@ -71,6 +71,7 @@
                     <TextBox x:Name="TLanguage" Style="{StaticResource Field}" />
 
                     <CheckBox x:Name="CActiveWeb" Content="Use the active web user" />
+                    <CheckBox x:Name="CBackend" Content="Backend emulation" Visibility="Collapsed" />
                 </StackPanel>
             </ScrollViewer>
 

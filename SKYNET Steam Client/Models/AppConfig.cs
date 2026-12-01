@@ -37,7 +37,7 @@ public sealed class AppConfig
     /// <summary>Admin tool: record the network traffic of the game (sockets, decrypted TLS, and the server relay's HTTP requests and responses). Applies to an emulated and to a real-Steam launch.</summary>
     public bool NetworkCapture { get; set; }
 
-    /// <summary>True once the player was asked to trust the relay certificate for a game whose online services the server answers (the question is not repeated, whatever the answer was).</summary>
+    /// <summary>True once the launcher tried to install the relay certificate for a game whose online services the server answers (Play does it silently; the attempt is not repeated, so a declined Windows prompt does not come back on every launch).</summary>
     public bool RelayCertificateAsked { get; set; }
 
     public List<GameEntry> Games { get; set; } = new();

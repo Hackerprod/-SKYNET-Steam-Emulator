@@ -19,12 +19,11 @@ public static class PlayFlow
         var cfg = App.Store.Config;
         if (user?.IsAdmin != true || cfg.Emulation)
         {
-            // One query per launch, off the UI thread; the certificate question and the launch both use its answer.
+            // One query per launch, off the UI thread; the certificate step and the launch both use its answer.
             var appId = GameLauncher.ResolveAppId(game);
             var url = IniWriter.ResolveServerUrl(game.Ini, cfg);
-            var relay = appId == 0 ? new GameLauncher.BackendRelayAnswer(null) : await GameLauncher.QueryBackendRelayAsync(url, appId);
-            try { await AskRelayCertificateAsync(owner, url, relay.Info, cfg); }
-            catch (Exception ex) { Dialog.Info(owner, "Relay certificate", "The relay certificate question failed: " + ex.Message + "\n\nThe game starts anyway."); }
+            var relay = appId == 0 ? new GameLauncher.BackendRelayAnswer(null) : await GameLauncher.QueryBackendRelayAsync(game, url, appId);
+            if (relay.Info != null) await InstallRelayCertificateAsync(url, relay.Info, cfg);
             return App.Launcher.Launch(game, cfg, user, backendRelay: relay);
         }
 
@@ -53,31 +52,19 @@ public static class PlayFlow
     }
 
     /// <summary>
-    /// When the server answers online services of this game through its relay and the relay certificate is not trusted by this Windows user, asks once whether to install it. Whatever the
-    /// answer (or a failure) the game is launched afterwards through the relay: clients that validate through the Windows store are covered by the hook alone. Never asks without a module for the game.
+    /// When the game's connections go through the relay and its CA is not trusted by this Windows user, installs it (Windows asks its own confirmation). The attempt is recorded first and made once, so a
+    /// declined confirmation does not come back on every launch. Never blocks or warns: any failure just leaves the CA out and the game starts anyway.
     /// </summary>
-    private static async Task AskRelayCertificateAsync(Window owner, string url, NetRelayInfo? info, AppConfig cfg)
+    private static async Task InstallRelayCertificateAsync(string url, NetRelayInfo info, AppConfig cfg)
     {
-        if (cfg.RelayCertificateAsked) return;
-        if (info == null || info.CaThumbprint.Length == 0 || NetRelayCa.IsInstalled(info.CaThumbprint)) return;
-
-        cfg.RelayCertificateAsked = true;
-        App.Store.Save();
-        var message = "The online services of this game are answered by your SKYNET server. The game's connections go through the server's relay, which needs its certificate to be trusted by this Windows user " +
-                      "(Windows asks you to confirm). A game that runs as another or an elevated user looks at a different store and does not trust it.\n\n" +
-                      "The server stores the relayed traffic in its capture folder. Trusting this certificate lets the server read the TLS traffic of this Windows user, so install it only for a server you run yourself.\n\n" +
-                      "Install the relay certificate for this Windows user? The game starts either way; without it, encrypted connections of some games can fail.";
-        if (!Dialog.Confirm(owner, "Relay certificate", message, "INSTALL", cancelIsDefault: true)) return;
-
-        string? problem = null;
-        var der = await App.Server.GetNetRelayCaAsync(url);
-        if (der == null) problem = "The relay certificate could not be downloaded from the server.";
-        else if (!string.Equals(NetRelayCa.Thumbprint(der), info.CaThumbprint, StringComparison.OrdinalIgnoreCase)) problem = "The relay certificate does not match the thumbprint the server reports; it was not installed.";
-        else
+        try
         {
-            try { NetRelayCa.Install(der); }
-            catch (Exception ex) { problem = "The relay certificate was not installed: " + ex.Message; }
+            if (cfg.RelayCertificateAsked || info.CaThumbprint.Length == 0 || NetRelayCa.IsInstalled(info.CaThumbprint)) return;
+            cfg.RelayCertificateAsked = true;
+            App.Store.Save();
+            var der = await App.Server.GetNetRelayCaAsync(url);
+            if (der != null && string.Equals(NetRelayCa.Thumbprint(der), info.CaThumbprint, StringComparison.OrdinalIgnoreCase)) NetRelayCa.Install(der);
         }
-        if (problem != null) Dialog.Info(owner, "Relay certificate", problem + "\n\nThe game starts anyway; encrypted connections that need the relay certificate may fail.");
+        catch { }
     }
 }
