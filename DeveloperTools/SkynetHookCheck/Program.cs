@@ -239,6 +239,7 @@ internal static class Program
         bad += NetTapChecks.Run();
         bad += CaptureRoleChecks.Run();
         bad += CaptureUploaderChecks.Run();
+        bad += GcBridgeChecks.Run();
         bad += BaselineBound();
         bad += Plumbing.BindMatrix();
         bad += Plumbing.FloatShapes();

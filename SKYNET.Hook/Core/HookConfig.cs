@@ -93,6 +93,10 @@ internal sealed class HookConfig
     public string LogSuffix = "";
     /// <summary>[Capture] Session = the capture session on the server (records go to api/captures/&lt;Session&gt;/net, the relay files its flows under it); "" = no capture.</summary>
     public string CaptureSession = "";
+    /// <summary>[Capture] Gc = true: the emulated game coordinator messages are recorded to api/captures/&lt;Session&gt;/gc.</summary>
+    public bool CaptureGc;
+    /// <summary>[Capture] Net = true: the network recorders run and record to api/captures/&lt;Session&gt;/net.</summary>
+    public bool CaptureNet;
     /// <summary>[Capture] RelayPort = TCP port of the server's net relay; 0 = no relay.</summary>
     public int RelayPort;
 
@@ -120,6 +124,8 @@ internal sealed class HookConfig
         if (ini.Last("Network Settings", "UseActiveWebUser") is { } uw && bool.TryParse(uw, out var uwb)) c.UseActiveWebUser = uwb;
 
         if (ini.Last("Capture", "Session") is { } cs) c.CaptureSession = cs.Trim();
+        if (ini.Last("Capture", "Gc") is { } cg && bool.TryParse(cg.Trim(), out var cgb)) c.CaptureGc = cgb;
+        if (ini.Last("Capture", "Net") is { } cn && bool.TryParse(cn.Trim(), out var cnb)) c.CaptureNet = cnb;
         if (ini.Last("Capture", "RelayPort") is { } rp && int.TryParse(rp.Trim(), out var relayPort) && relayPort > 0 && relayPort <= 65535) c.RelayPort = relayPort;
 
         c.Role = string.Equals(role, "dedicated", StringComparison.OrdinalIgnoreCase) ? "dedicated" : "client";
@@ -143,5 +149,5 @@ internal sealed class HookConfig
         "Role=" + Role + " ini=" + IniPath + " ClientInstanceId=" + ClientInstanceId + " AppId=" + AppId +
         (CompatibilityAppId != 0 ? " CompatibilityAppId=" + CompatibilityAppId : "") + " ReportedAppId=" + ReportedAppId + " lang=" + Language +
         " account=" + AccountId + " persona=" + PersonaName + " server=" + ServerUrl + " logSuffix=" + LogSuffix +
-        (CaptureSession.Length > 0 ? " captureSession=" + CaptureSession : "") + (RelayPort > 0 ? " relayPort=" + RelayPort : "");
+        (CaptureSession.Length > 0 ? " captureSession=" + CaptureSession : "") + (CaptureGc ? " captureGc" : "") + (CaptureNet ? " captureNet" : "") + (RelayPort > 0 ? " relayPort=" + RelayPort : "");
 }

@@ -27,6 +27,28 @@ internal static class CaptureRoleChecks
         try { CaptureRole.Parse(role); return false; } catch (ArgumentException) { return true; }
     }
 
+    [DllImport("ws2_32.dll", SetLastError = true)] private static extern IntPtr socket(int af, int type, int protocol);
+    [DllImport("ws2_32.dll", SetLastError = true)] private static extern int ioctlsocket(IntPtr s, int cmd, ref uint arg);
+    [DllImport("ws2_32.dll", SetLastError = true)] private static extern int connect(IntPtr s, byte[] name, int len);
+    [DllImport("ws2_32.dll")] private static extern int closesocket(IntPtr s);
+
+    /// <summary>
+    /// What the game sees of a hooked connect: the result and the error it reads right after it. A managed detour used to return with the last error cleared (the CLR does that when a
+    /// detour returns to native code), so a non-blocking connect that was redirected to the relay read WSAEWOULDBLOCK as 0: curl called it a failed connect (error 7) and the relay's
+    /// preamble was dropped. The native stub of NetThunk gives the error back.
+    /// </summary>
+    private static (int Rc, int Err) NonBlockingConnect(int family, byte[] addr)
+    {
+        var s = socket(family, 1, 6);
+        try
+        {
+            uint on = 1; ioctlsocket(s, unchecked((int)0x8004667E), ref on);
+            var rc = connect(s, addr, addr.Length);
+            return (rc, System.Runtime.InteropServices.Marshal.GetLastWin32Error());
+        }
+        finally { closesocket(s); }
+    }
+
     public static int Run()
     {
         _bad = 0;
@@ -56,6 +78,13 @@ internal static class CaptureRoleChecks
             Check("gc record reached the session's gc file", gc.Any(l => l.Contains("\"dir\":\"send\",\"type\":4004,\"proto\":true,\"size\":8,\"b64\":\"" + Convert.ToBase64String(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }) + "\"")), string.Join(" | ", gc));
             Check("net recorder installed in the same session", NetHarness.Ingest.Lines(NetHarness.Session + "/net").Any(l => l.Contains("net-tap-installed")));
             Check("relay installed without failures", NetRelay.Failures.Count == 0);
+
+            var redirected = new byte[16]; redirected[0] = 2; redirected[2] = 0x01; redirected[3] = 0xBB; redirected[4] = 203; redirected[5] = 0; redirected[6] = 113; redirected[7] = 7;
+            var nb = Task.Run(() => NonBlockingConnect(2, redirected)).GetAwaiter().GetResult();      // not on this thread: it installed the hooks and is excluded from them
+            Check("non-blocking connect redirected to the relay: the game reads WSAEWOULDBLOCK", nb.Rc == -1 && nb.Err == 10035, "rc " + nb.Rc + " err " + nb.Err);
+            var global6 = new byte[28]; global6[0] = 23; global6[2] = 0x01; global6[3] = 0xBB; global6[8] = 0x20; global6[9] = 0x01; global6[10] = 0x0d; global6[11] = 0xb8; global6[23] = 1;
+            var v6 = Task.Run(() => NonBlockingConnect(23, global6)).GetAwaiter().GetResult();
+            Check("connect to a global IPv6 address: the game reads WSAENETUNREACH", v6.Rc == -1 && v6.Err == 10051, "rc " + v6.Rc + " err " + v6.Err);
         }
         catch (Exception ex) { _bad++; Console.WriteLine("selftest capturerole: " + ex); }
         finally { GC.KeepAlive(send); GC.KeepAlive(retrieve); }

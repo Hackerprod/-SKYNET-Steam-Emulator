@@ -4,6 +4,7 @@ using SKYNET_server.Json;
 using SKYNET_server.Models;
 using SKYNET_server.Persistence;
 using SKYNET_server.Services;
+using SKYNET_server.Services.Captures;
 using SKYNET_server.Services.Diagnostics;
 using SKYNET_server.Services.Mcp;
 using SKYNET_server.Services.Networking;
@@ -140,6 +141,12 @@ builder.Services.AddHostedService<SKYNET_server.Services.Networking.SdrRelayServ
 builder.Services.AddSingleton(new CaptureStore(Path.Combine(dataRoot, "Captures")));
 builder.Services.AddSingleton(_ => new NetRelayCa(Path.Combine(dataRoot, "NetRelay")));
 builder.Services.AddSingleton<NetRelayRecorder>();
+builder.Services.AddSingleton<SKYNET_server.Services.Captures.CaptureIndexes>();
+builder.Services.AddSingleton<SKYNET_server.Services.Captures.GcCaptureDecoder>();
+builder.Services.AddSingleton<SKYNET_server.Services.Captures.FlowCaptureSource>();
+builder.Services.AddSingleton<SKYNET_server.Services.Captures.GcCaptureSource>();
+builder.Services.AddSingleton<SKYNET_server.Services.Captures.NetCaptureSource>();
+builder.Services.AddSingleton<SKYNET_server.Services.Captures.CaptureBrowser>();
 builder.Services.AddSingleton<NetRelayService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<NetRelayService>());
 
@@ -263,6 +270,7 @@ api.MapGet("/captures/{session}/info", (string session, CaptureStore captures) =
     CaptureStore.IsValidSession(session) ? Results.Json(captures.Info(session)) : Results.BadRequest());
 
 api.MapGet("/captures", (CaptureStore captures) => Results.Json(captures.List()));
+api.MapCaptureBrowser();
 
 api.MapPost("/auth/steam/session", (HttpRequest request, ApiSessionRequest payload, SteamApiStateService state) =>
 {

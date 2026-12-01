@@ -22,22 +22,20 @@ namespace SKYNET.Hook;
 /// </summary>
 internal static class NetTap
 {
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int ConnectD(IntPtr s, IntPtr name, int len);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int WsaConnectD(IntPtr s, IntPtr name, int len, IntPtr callerData, IntPtr calleeData, IntPtr sqos, IntPtr gqos);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int SendD(IntPtr s, IntPtr buf, int len, int flags);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int SendToD(IntPtr s, IntPtr buf, int len, int flags, IntPtr to, int toLen);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int RecvFromD(IntPtr s, IntPtr buf, int len, int flags, IntPtr from, IntPtr fromLen);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int WsaSendD(IntPtr s, IntPtr bufs, uint count, IntPtr sent, uint flags, IntPtr ov, IntPtr completion);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int WsaRecvD(IntPtr s, IntPtr bufs, uint count, IntPtr recvd, IntPtr flags, IntPtr ov, IntPtr completion);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int WsaSendToD(IntPtr s, IntPtr bufs, uint count, IntPtr sent, uint flags, IntPtr to, int toLen, IntPtr ov, IntPtr completion);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int WsaRecvFromD(IntPtr s, IntPtr bufs, uint count, IntPtr recvd, IntPtr flags, IntPtr from, IntPtr fromLen, IntPtr ov, IntPtr completion);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int CloseD(IntPtr s);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int EncryptD(IntPtr ctx, uint qop, IntPtr desc, uint seq);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int DecryptD(IntPtr ctx, IntPtr desc, uint seq, IntPtr qop);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int ConnectD(IntPtr s, IntPtr name, int len);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int WsaConnectD(IntPtr s, IntPtr name, int len, IntPtr callerData, IntPtr calleeData, IntPtr sqos, IntPtr gqos);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int SendD(IntPtr s, IntPtr buf, int len, int flags);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int SendToD(IntPtr s, IntPtr buf, int len, int flags, IntPtr to, int toLen);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int RecvFromD(IntPtr s, IntPtr buf, int len, int flags, IntPtr from, IntPtr fromLen);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int WsaSendD(IntPtr s, IntPtr bufs, uint count, IntPtr sent, uint flags, IntPtr ov, IntPtr completion);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int WsaRecvD(IntPtr s, IntPtr bufs, uint count, IntPtr recvd, IntPtr flags, IntPtr ov, IntPtr completion);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int WsaSendToD(IntPtr s, IntPtr bufs, uint count, IntPtr sent, uint flags, IntPtr to, int toLen, IntPtr ov, IntPtr completion);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int WsaRecvFromD(IntPtr s, IntPtr bufs, uint count, IntPtr recvd, IntPtr flags, IntPtr from, IntPtr fromLen, IntPtr ov, IntPtr completion);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int CloseD(IntPtr s);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int EncryptD(IntPtr ctx, uint qop, IntPtr desc, uint seq);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int DecryptD(IntPtr ctx, IntPtr desc, uint seq, IntPtr qop);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr LoadLibraryW(string name);
-    [DllImport("ws2_32.dll")] private static extern int WSAGetLastError();
-    [DllImport("ws2_32.dll")] private static extern void WSASetLastError(int e);
 
     private const int WouldBlock = 10035;
     private const uint SecBufferData = 1, SecBufferTypeMask = 0xFFFFFF;
@@ -107,7 +105,7 @@ internal static class NetTap
         {
             var addr = LocalHook.GetProcAddress(module, name);
             var r = Marshal.GetDelegateForFunctionPointer<T>(addr);
-            var h = LocalHook.Create(addr, detour, null);
+            var h = LocalHook.Create(addr, NetThunk.Wrap(detour), null);
             h.ThreadACL.SetExclusiveACL(new[] { 0 });
             Hooks.Add(h); Detours.Add(detour);
             real = r;
@@ -231,13 +229,13 @@ internal static class NetTap
 
     private static int Connect(IntPtr s, IntPtr name, int len)
     {
-        if (_inside) return _connect!(s, name, len);
+        if (_inside) return NetThunk.Keep(_connect!(s, name, len));
         _inside = true;
         try
         {
-            var rc = _connect!(s, name, len); var err = WSAGetLastError();
+            var rc = _connect!(s, name, len); var err = Marshal.GetLastWin32Error();
             try { AfterConnect("connect", s, name, len, rc, err); } catch { }
-            WSASetLastError(err);
+            NetThunk.Error(err);
             return rc;
         }
         finally { _inside = false; }
@@ -245,13 +243,13 @@ internal static class NetTap
 
     private static int WsaConnect(IntPtr s, IntPtr name, int len, IntPtr cd, IntPtr ce, IntPtr sq, IntPtr gq)
     {
-        if (_inside) return _wsaConnect!(s, name, len, cd, ce, sq, gq);
+        if (_inside) return NetThunk.Keep(_wsaConnect!(s, name, len, cd, ce, sq, gq));
         _inside = true;
         try
         {
-            var rc = _wsaConnect!(s, name, len, cd, ce, sq, gq); var err = WSAGetLastError();
+            var rc = _wsaConnect!(s, name, len, cd, ce, sq, gq); var err = Marshal.GetLastWin32Error();
             try { AfterConnect("connect", s, name, len, rc, err); } catch { }
-            WSASetLastError(err);
+            NetThunk.Error(err);
             return rc;
         }
         finally { _inside = false; }
@@ -259,7 +257,7 @@ internal static class NetTap
 
     private static void AfterConnect(string api, IntPtr s, IntPtr name, int len, int rc, int err)
     {
-        if (rc != 0 && err != WouldBlock) return;      // a non-blocking connect reports WSAEWOULDBLOCK and completes later
+        if (rc != 0 && err != WouldBlock && err != 0) return;      // a non-blocking connect reports WSAEWOULDBLOCK and completes later
         var peer = ParseSockaddr(name, len);
         Remember(s, peer);
         if (IsServer(peer)) return;
@@ -268,24 +266,24 @@ internal static class NetTap
 
     private static int Close(IntPtr s)
     {
-        if (_inside) return _close!(s);
+        if (_inside) return NetThunk.Keep(_close!(s));
         _inside = true;
         try { Peers.TryRemove((long)s, out _); } catch { }
         finally { _inside = false; }
-        return _close!(s);
+        return NetThunk.Keep(_close!(s));
     }
 
     // ------------------------------------------------------------------ detours: plain socket calls
 
     private static int Send(IntPtr s, IntPtr buf, int len, int flags)
     {
-        if (_inside || NetRelay.Emitting) return _send!(s, buf, len, flags);       // the relay's preamble is not the game's traffic
+        if (_inside || NetRelay.Emitting) return NetThunk.Keep(_send!(s, buf, len, flags));       // the relay's preamble is not the game's traffic
         _inside = true;
         try
         {
-            var rc = _send!(s, buf, len, flags); var err = WSAGetLastError();
+            var rc = _send!(s, buf, len, flags); var err = Marshal.GetLastWin32Error();
             try { if (rc > 0) RecordSocket("send", "send", s, null, Copy(buf, rc), rc); } catch { }
-            WSASetLastError(err);
+            NetThunk.Error(err);
             return rc;
         }
         finally { _inside = false; }
@@ -293,13 +291,13 @@ internal static class NetTap
 
     private static int Recv(IntPtr s, IntPtr buf, int len, int flags)
     {
-        if (_inside) return _recv!(s, buf, len, flags);
+        if (_inside) return NetThunk.Keep(_recv!(s, buf, len, flags));
         _inside = true;
         try
         {
-            var rc = _recv!(s, buf, len, flags); var err = WSAGetLastError();
+            var rc = _recv!(s, buf, len, flags); var err = Marshal.GetLastWin32Error();
             try { if (rc > 0 && (flags & 2) == 0) RecordSocket("recv", "recv", s, null, Copy(buf, rc), rc); } catch { }   // MSG_PEEK (2) would record the same bytes twice
-            WSASetLastError(err);
+            NetThunk.Error(err);
             return rc;
         }
         finally { _inside = false; }
@@ -307,13 +305,13 @@ internal static class NetTap
 
     private static int SendTo(IntPtr s, IntPtr buf, int len, int flags, IntPtr to, int toLen)
     {
-        if (_inside) return _sendTo!(s, buf, len, flags, to, toLen);
+        if (_inside) return NetThunk.Keep(_sendTo!(s, buf, len, flags, to, toLen));
         _inside = true;
         try
         {
-            var rc = _sendTo!(s, buf, len, flags, to, toLen); var err = WSAGetLastError();
+            var rc = _sendTo!(s, buf, len, flags, to, toLen); var err = Marshal.GetLastWin32Error();
             try { if (rc > 0) RecordSocket("sendto", "send", s, ParseSockaddr(to, toLen), Copy(buf, rc), rc); } catch { }
-            WSASetLastError(err);
+            NetThunk.Error(err);
             return rc;
         }
         finally { _inside = false; }
@@ -321,13 +319,13 @@ internal static class NetTap
 
     private static int RecvFrom(IntPtr s, IntPtr buf, int len, int flags, IntPtr from, IntPtr fromLen)
     {
-        if (_inside) return _recvFrom!(s, buf, len, flags, from, fromLen);
+        if (_inside) return NetThunk.Keep(_recvFrom!(s, buf, len, flags, from, fromLen));
         _inside = true;
         try
         {
-            var rc = _recvFrom!(s, buf, len, flags, from, fromLen); var err = WSAGetLastError();
+            var rc = _recvFrom!(s, buf, len, flags, from, fromLen); var err = Marshal.GetLastWin32Error();
             try { if (rc > 0 && (flags & 2) == 0) RecordSocket("recvfrom", "recv", s, from != IntPtr.Zero && fromLen != IntPtr.Zero ? ParseSockaddr(from, Marshal.ReadInt32(fromLen)) : null, Copy(buf, rc), rc); } catch { }
-            WSASetLastError(err);
+            NetThunk.Error(err);
             return rc;
         }
         finally { _inside = false; }
@@ -337,13 +335,13 @@ internal static class NetTap
 
     private static int WsaSend(IntPtr s, IntPtr bufs, uint count, IntPtr sent, uint flags, IntPtr ov, IntPtr completion)
     {
-        if (_inside) return _wsaSend!(s, bufs, count, sent, flags, ov, completion);
+        if (_inside) return NetThunk.Keep(_wsaSend!(s, bufs, count, sent, flags, ov, completion));
         _inside = true;
         try
         {
-            var rc = _wsaSend!(s, bufs, count, sent, flags, ov, completion); var err = WSAGetLastError();
+            var rc = _wsaSend!(s, bufs, count, sent, flags, ov, completion); var err = Marshal.GetLastWin32Error();
             try { if (rc == 0 && ov == IntPtr.Zero && sent != IntPtr.Zero) { var n = Marshal.ReadInt32(sent); if (n > 0) RecordSocket("send", "send", s, null, Gather(bufs, count, n), n); } } catch { }
-            WSASetLastError(err);
+            NetThunk.Error(err);
             return rc;
         }
         finally { _inside = false; }
@@ -351,14 +349,14 @@ internal static class NetTap
 
     private static int WsaRecv(IntPtr s, IntPtr bufs, uint count, IntPtr recvd, IntPtr flags, IntPtr ov, IntPtr completion)
     {
-        if (_inside) return _wsaRecv!(s, bufs, count, recvd, flags, ov, completion);
+        if (_inside) return NetThunk.Keep(_wsaRecv!(s, bufs, count, recvd, flags, ov, completion));
         _inside = true;
         try
         {
             var peek = flags != IntPtr.Zero && (Marshal.ReadInt32(flags) & 2) != 0;
-            var rc = _wsaRecv!(s, bufs, count, recvd, flags, ov, completion); var err = WSAGetLastError();
+            var rc = _wsaRecv!(s, bufs, count, recvd, flags, ov, completion); var err = Marshal.GetLastWin32Error();
             try { if (rc == 0 && ov == IntPtr.Zero && !peek && recvd != IntPtr.Zero) { var n = Marshal.ReadInt32(recvd); if (n > 0) RecordSocket("recv", "recv", s, null, Gather(bufs, count, n), n); } } catch { }
-            WSASetLastError(err);
+            NetThunk.Error(err);
             return rc;
         }
         finally { _inside = false; }
@@ -366,13 +364,13 @@ internal static class NetTap
 
     private static int WsaSendTo(IntPtr s, IntPtr bufs, uint count, IntPtr sent, uint flags, IntPtr to, int toLen, IntPtr ov, IntPtr completion)
     {
-        if (_inside) return _wsaSendTo!(s, bufs, count, sent, flags, to, toLen, ov, completion);
+        if (_inside) return NetThunk.Keep(_wsaSendTo!(s, bufs, count, sent, flags, to, toLen, ov, completion));
         _inside = true;
         try
         {
-            var rc = _wsaSendTo!(s, bufs, count, sent, flags, to, toLen, ov, completion); var err = WSAGetLastError();
+            var rc = _wsaSendTo!(s, bufs, count, sent, flags, to, toLen, ov, completion); var err = Marshal.GetLastWin32Error();
             try { if (rc == 0 && ov == IntPtr.Zero && sent != IntPtr.Zero) { var n = Marshal.ReadInt32(sent); if (n > 0) RecordSocket("sendto", "send", s, ParseSockaddr(to, toLen), Gather(bufs, count, n), n); } } catch { }
-            WSASetLastError(err);
+            NetThunk.Error(err);
             return rc;
         }
         finally { _inside = false; }
@@ -380,12 +378,12 @@ internal static class NetTap
 
     private static int WsaRecvFrom(IntPtr s, IntPtr bufs, uint count, IntPtr recvd, IntPtr flags, IntPtr from, IntPtr fromLen, IntPtr ov, IntPtr completion)
     {
-        if (_inside) return _wsaRecvFrom!(s, bufs, count, recvd, flags, from, fromLen, ov, completion);
+        if (_inside) return NetThunk.Keep(_wsaRecvFrom!(s, bufs, count, recvd, flags, from, fromLen, ov, completion));
         _inside = true;
         try
         {
             var peek = flags != IntPtr.Zero && (Marshal.ReadInt32(flags) & 2) != 0;
-            var rc = _wsaRecvFrom!(s, bufs, count, recvd, flags, from, fromLen, ov, completion); var err = WSAGetLastError();
+            var rc = _wsaRecvFrom!(s, bufs, count, recvd, flags, from, fromLen, ov, completion); var err = Marshal.GetLastWin32Error();
             try
             {
                 if (rc == 0 && ov == IntPtr.Zero && !peek && recvd != IntPtr.Zero)
@@ -395,7 +393,7 @@ internal static class NetTap
                 }
             }
             catch { }
-            WSASetLastError(err);
+            NetThunk.Error(err);
             return rc;
         }
         finally { _inside = false; }

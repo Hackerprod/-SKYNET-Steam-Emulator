@@ -6,8 +6,8 @@ namespace SKYNET.Client.Views;
 
 /// <summary>
 /// What the Play button of a library game does, with the admin toggles of the Admin tab (AppConfig.Emulation / GcCapture / NetworkCapture) applied.
-/// Emulation on, or any other account than an admin: the emulated launch (GameLauncher; the network capture toggle is applied there). Emulation off: the game is started through the
-/// real Steam client with the recorders the toggles choose (RealSteamCapture), after the confirmation that the injection can be detected by Valve Anti-Cheat.
+/// Emulation on, or any other account than an admin: the emulated launch (GameLauncher; both capture toggles are applied there). Emulation off: the game is started through the
+/// real Steam client; with a recorder on it is injected with the recorders the toggles choose (RealSteamCapture), after the confirmation that the injection can be detected by Valve Anti-Cheat, with both off it starts without any hook.
 /// </summary>
 public static class PlayFlow
 {
@@ -22,7 +22,8 @@ public static class PlayFlow
 
         if (!cfg.GcCapture && !cfg.NetworkCapture)
         {
-            Dialog.Info(owner, "Play", "Emulation is off and no capture is on: there is nothing to launch. Turn on Emulation, Game Coordinator capture or Network capture in the Admin tab.");
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("steam://run/" + GameLauncher.ResolveAppId(game)) { UseShellExecute = true }); }
+            catch (Exception ex) { Dialog.Info(owner, "Play", "Steam could not be asked to start the game: " + ex.Message); }
             return null;
         }
         var refusal = App.RealCapture.Preflight(game);

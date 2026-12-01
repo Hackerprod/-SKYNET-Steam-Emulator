@@ -55,20 +55,26 @@ public sealed class GameLauncher
 
         try
         {
-            // Network recording is an admin tool: it needs the toggle, an admin account and a server that answers api/netrelay/info.
-            // Records are stored on the server under the session name; the relay port is only given when the server has the relay listening.
-            string? captureSession = null; var relayPort = 0;
-            if (app.NetworkCapture && user?.IsAdmin == true)
+            // Recording is an admin tool: it needs the toggles, an admin account and a server that answers. One session per launch is shared by the recorders;
+            // the relay port is only given when the network capture is on and the server has the relay listening.
+            string? captureSession = null; var relayPort = 0; bool captureNet = false, captureGc = false;
+            if ((app.NetworkCapture || app.GcCapture) && user?.IsAdmin == true)
             {
                 var serverUrl = IniWriter.ResolveServerUrl(game.Ini, app);
-                var info = Task.Run(() => App.Server.GetNetRelayInfoAsync(serverUrl)).GetAwaiter().GetResult();
-                if (info != null)
+                if (app.NetworkCapture)
                 {
-                    captureSession = CaptureSessions.New(game.Name);
-                    if (info.Listening && info.Port > 0) relayPort = info.Port;
+                    var info = Task.Run(() => App.Server.GetNetRelayInfoAsync(serverUrl)).GetAwaiter().GetResult();
+                    if (info != null)
+                    {
+                        captureNet = true;
+                        if (info.Listening && info.Port > 0) relayPort = info.Port;
+                    }
                 }
+                if (app.GcCapture && (captureNet || Task.Run(() => App.Server.IsReachableAsync(serverUrl)).GetAwaiter().GetResult()))
+                    captureGc = true;
+                if (captureNet || captureGc) captureSession = CaptureSessions.New(game.Name, captureGc ? "gc-" : "");
             }
-            IniWriter.Write(game, app, user, captureSession, relayPort);
+            IniWriter.Write(game, app, user, captureSession, relayPort, captureNet, captureGc);
         }
         catch (Exception ex)
         {

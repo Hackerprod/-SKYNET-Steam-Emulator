@@ -8,3 +8,6 @@ games.ini
 *.db-wal
 *.db-shm
 backups/
+
+Captures/
+NetRelay/

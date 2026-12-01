@@ -226,12 +226,9 @@ public partial class MainWindow : Window
         var cfg = App.Store.Config;
         _syncingToggles = true;
         ToggleEmulation.IsChecked = cfg.Emulation;
-        // the game coordinator would be the SKYNET server's own while the emulator is on
-        ToggleGc.IsEnabled = !cfg.Emulation;
-        ToggleGc.IsChecked = !cfg.Emulation && cfg.GcCapture;
+        ToggleGc.IsChecked = cfg.GcCapture;
         ToggleNet.IsChecked = cfg.NetworkCapture;
         _syncingToggles = false;
-        GcHint.Visibility = cfg.Emulation ? Visibility.Visible : Visibility.Collapsed;
 
         var svc = App.RealCapture;
         CaptureStatus.Text = svc.Status();
@@ -253,7 +250,7 @@ public partial class MainWindow : Window
     private void Gc_Click(object sender, RoutedEventArgs e)
     {
         if (_syncingToggles) return;
-        if (CaptureAllowed && !App.Store.Config.Emulation)
+        if (CaptureAllowed)
         {
             App.Store.Config.GcCapture = ToggleGc.IsChecked == true;
             App.Store.Save();

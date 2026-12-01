@@ -16,9 +16,11 @@ public static class IniWriter
 
     public static string IniPath(GameEntry game) => Path.Combine(SkynetDir(game), "steam_api.ini");
 
-    /// <param name="captureSession">Capture session on the server the hook sends the game's network records to (api/captures/&lt;session&gt;/net), or null for no recording.</param>
+    /// <param name="captureSession">Capture session on the server the hook sends the game's records to (api/captures/&lt;session&gt;/net and /gc), or null for no recording.</param>
     /// <param name="relayPort">TCP port of the server's net relay the hook redirects outgoing connections to; 0 = no relay.</param>
-    public static void Write(GameEntry game, AppConfig app, WebUser? user, string? captureSession = null, int relayPort = 0)
+    /// <param name="captureNet">Record the network traffic (net).</param>
+    /// <param name="captureGc">Record the messages between the game and the emulated game coordinator (gc).</param>
+    public static void Write(GameEntry game, AppConfig app, WebUser? user, string? captureSession = null, int relayPort = 0, bool captureNet = false, bool captureGc = false)
     {
         var s = game.Ini;
         var serverUrl = ResolveServerUrl(s, app);
@@ -50,6 +52,8 @@ public static class IniWriter
         {
             sb.AppendLine("[Capture]");
             sb.AppendLine($"Session = {captureSession}");
+            if (captureNet) sb.AppendLine("Net = true");
+            if (captureGc) sb.AppendLine("Gc = true");
             if (relayPort > 0) sb.AppendLine($"RelayPort = {relayPort}");
             sb.AppendLine();
         }

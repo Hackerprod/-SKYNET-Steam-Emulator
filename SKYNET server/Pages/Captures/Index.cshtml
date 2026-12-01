@@ -1,0 +1,73 @@
+@page "/captures"
+@model SKYNET_server.Pages.Captures.IndexModel
+@{
+    ViewData["Title"] = "Captures";
+    var labels = new Dictionary<string, (string Label, string Icon)>
+    {
+        ["flows"] = ("Flows", "fa-network-wired"),
+        ["gc"] = ("GC", "fa-comments"),
+        ["net"] = ("Net", "fa-plug"),
+    };
+}
+
+<div class="space-y-6">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+            <h1 class="text-3xl font-bold tracking-tight">Captures</h1>
+            <p class="text-[10px] text-skynet-muted uppercase tracking-widest mt-1">@Model.Sessions.Count sessions</p>
+        </div>
+        <div class="relative w-full md:w-80">
+            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-skynet-muted text-xs"></i>
+            <input type="text" id="sessionSearch" class="w-full pl-10 pr-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="Search sessions..." oninput="filterSessions(this.value)">
+        </div>
+    </div>
+
+    @if (Model.Sessions.Count == 0)
+    {
+        <div class="bg-skynet-card border border-skynet-border rounded-xl p-6">
+            <h2 class="font-bold">No captures</h2>
+            <p class="text-[10px] text-skynet-muted uppercase tracking-widest mt-1">Sessions appear here as soon as a recorder sends data.</p>
+        </div>
+    }
+    else
+    {
+        <div class="bg-skynet-card border border-skynet-border rounded-xl overflow-hidden">
+            @foreach (var session in Model.Sessions)
+            {
+                <a asp-page="/Captures/View" asp-route-session="@session.Session" data-session="@session.Session @session.Name"
+                   class="flex flex-col md:flex-row md:items-center gap-3 md:gap-6 px-6 py-4 border-b border-skynet-border last:border-b-0 hover:bg-skynet-dark transition group">
+                    <div class="w-10 h-10 rounded-lg bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/20 flex items-center justify-center shrink-0">
+                        <i class="fas fa-box-archive text-sm"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="font-bold truncate group-hover:text-skynet-accent transition">@session.Name</p>
+                        <p class="text-[10px] text-skynet-muted uppercase tracking-widest">@session.DateUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        @if (session.Files.Count == 0)
+                        {
+                            <span class="text-[10px] px-2.5 py-1 rounded-full font-black bg-skynet-black text-skynet-muted border border-skynet-border uppercase tracking-widest">Empty</span>
+                        }
+                        @foreach (var file in session.Files)
+                        {
+                            var label = labels.GetValueOrDefault(file.Source, (file.Source, "fa-file"));
+                            <span class="text-[10px] px-2.5 py-1 rounded-full font-black bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/20 uppercase tracking-widest">
+                                <i class="fas @label.Item2 mr-1"></i>@label.Item1 @file.Records.ToString("N0") <span class="text-skynet-muted">@IndexModel.Size(file.Bytes)</span>
+                            </span>
+                        }
+                    </div>
+                    <i class="fas fa-chevron-right text-xs text-skynet-muted group-hover:text-white transition hidden md:block"></i>
+                </a>
+            }
+        </div>
+    }
+</div>
+
+<script>
+    function filterSessions(term) {
+        var t = term.toLowerCase();
+        document.querySelectorAll('a[data-session]').forEach(function (row) {
+            row.style.display = row.getAttribute('data-session').toLowerCase().indexOf(t) >= 0 ? '' : 'none';
+        });
+    }
+</script>

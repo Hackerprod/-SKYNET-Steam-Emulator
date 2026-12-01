@@ -35,19 +35,17 @@ namespace SKYNET.Hook;
 /// </summary>
 internal static class NetRelay
 {
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int ConnectD(IntPtr s, IntPtr name, int len);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int WsaConnectD(IntPtr s, IntPtr name, int len, IntPtr callerData, IntPtr calleeData, IntPtr sqos, IntPtr gqos);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int ConnectExD(IntPtr s, IntPtr name, int len, IntPtr sendBuf, uint sendLen, IntPtr bytesSent, IntPtr overlapped);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int SendD(IntPtr s, IntPtr buf, int len, int flags);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int WsaSendD(IntPtr s, IntPtr bufs, uint count, IntPtr sent, uint flags, IntPtr ov, IntPtr completion);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int WsaRecvD(IntPtr s, IntPtr bufs, uint count, IntPtr recvd, IntPtr flags, IntPtr ov, IntPtr completion);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int ConnectByNameD(IntPtr s, IntPtr node, IntPtr service, IntPtr localLen, IntPtr local, IntPtr remoteLen, IntPtr remote, IntPtr timeout, IntPtr reserved);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int CloseD(IntPtr s);
-    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int CertVerifyD(IntPtr policyOid, IntPtr chain, IntPtr para, IntPtr status);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int ConnectD(IntPtr s, IntPtr name, int len);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int WsaConnectD(IntPtr s, IntPtr name, int len, IntPtr callerData, IntPtr calleeData, IntPtr sqos, IntPtr gqos);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int ConnectExD(IntPtr s, IntPtr name, int len, IntPtr sendBuf, uint sendLen, IntPtr bytesSent, IntPtr overlapped);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int SendD(IntPtr s, IntPtr buf, int len, int flags);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int WsaSendD(IntPtr s, IntPtr bufs, uint count, IntPtr sent, uint flags, IntPtr ov, IntPtr completion);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int WsaRecvD(IntPtr s, IntPtr bufs, uint count, IntPtr recvd, IntPtr flags, IntPtr ov, IntPtr completion);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int ConnectByNameD(IntPtr s, IntPtr node, IntPtr service, IntPtr localLen, IntPtr local, IntPtr remoteLen, IntPtr remote, IntPtr timeout, IntPtr reserved);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int CloseD(IntPtr s);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi, SetLastError = true)] private delegate int CertVerifyD(IntPtr policyOid, IntPtr chain, IntPtr para, IntPtr status);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr LoadLibraryW(string name);
-    [DllImport("ws2_32.dll")] private static extern int WSAGetLastError();
-    [DllImport("ws2_32.dll")] private static extern void WSASetLastError(int e);
     [DllImport("ws2_32.dll")] private static extern int WSAStartup(ushort version, byte[] data);
     [DllImport("ws2_32.dll", SetLastError = true)] private static extern IntPtr socket(int af, int type, int protocol);
     [DllImport("ws2_32.dll")] private static extern int closesocket(IntPtr s);
@@ -200,7 +198,7 @@ internal static class NetRelay
         {
             if (addr == IntPtr.Zero) throw new InvalidOperationException("no address");
             var r = Marshal.GetDelegateForFunctionPointer<T>(addr);
-            var h = LocalHook.Create(addr, detour, null);
+            var h = LocalHook.Create(addr, NetThunk.Wrap(detour), null);
             h.ThreadACL.SetExclusiveACL(new[] { 0 });
             Hooks.Add(h); Detours.Add(detour);
             real = r;
@@ -238,7 +236,7 @@ internal static class NetRelay
                 {
                     var n = _rawSend!(s, pin.AddrOfPinnedObject() + p.Sent, p.Data.Length - p.Sent, 0);
                     if (n > 0) { p.Sent += n; continue; }
-                    var err = WSAGetLastError();
+                    var err = Marshal.GetLastWin32Error();
                     if (err == NotConnected || err == WouldBlock) return;
                     break;
                 }
@@ -331,20 +329,20 @@ internal static class NetRelay
 
     private static unsafe int Connect(IntPtr s, IntPtr name, int len)
     {
-        if (_inside) return _connect!(s, name, len);
+        if (_inside) return NetThunk.Keep(_connect!(s, name, len));
         _inside = true;
         try
         {
             Forget(s);
             var buf = stackalloc byte[28];
             var v = Decide(s, name, len, buf, out var newLen, out var preamble);
-            if (v == Verdict.Pass) return _connect!(s, name, len);
-            if (v == Verdict.Unreachable) { WSASetLastError(NetUnreachable); return -1; }
+            if (v == Verdict.Pass) return NetThunk.Keep(_connect!(s, name, len));
+            if (v == Verdict.Unreachable) { NetThunk.Error(NetUnreachable); return -1; }
             Arm(s, preamble!);
-            var rc = _connect!(s, (IntPtr)buf, newLen); var err = WSAGetLastError();
+            var rc = _connect!(s, (IntPtr)buf, newLen); var err = Marshal.GetLastWin32Error();
             if (rc == 0) { try { Emit(s); } catch { } }
-            else if (err != WouldBlock) Forget(s);
-            WSASetLastError(err);
+            else if (err != WouldBlock && err != 0) Forget(s);
+            NetThunk.Error(err);
             return rc;
         }
         finally { _inside = false; }
@@ -352,20 +350,20 @@ internal static class NetRelay
 
     private static unsafe int WsaConnect(IntPtr s, IntPtr name, int len, IntPtr cd, IntPtr ce, IntPtr sq, IntPtr gq)
     {
-        if (_inside) return _wsaConnect!(s, name, len, cd, ce, sq, gq);
+        if (_inside) return NetThunk.Keep(_wsaConnect!(s, name, len, cd, ce, sq, gq));
         _inside = true;
         try
         {
             Forget(s);
             var buf = stackalloc byte[28];
             var v = Decide(s, name, len, buf, out var newLen, out var preamble);
-            if (v == Verdict.Pass) return _wsaConnect!(s, name, len, cd, ce, sq, gq);
-            if (v == Verdict.Unreachable) { WSASetLastError(NetUnreachable); return -1; }
+            if (v == Verdict.Pass) return NetThunk.Keep(_wsaConnect!(s, name, len, cd, ce, sq, gq));
+            if (v == Verdict.Unreachable) { NetThunk.Error(NetUnreachable); return -1; }
             Arm(s, preamble!);
-            var rc = _wsaConnect!(s, (IntPtr)buf, newLen, cd, ce, sq, gq); var err = WSAGetLastError();
+            var rc = _wsaConnect!(s, (IntPtr)buf, newLen, cd, ce, sq, gq); var err = Marshal.GetLastWin32Error();
             if (rc == 0) { try { Emit(s); } catch { } }
-            else if (err != WouldBlock) Forget(s);
-            WSASetLastError(err);
+            else if (err != WouldBlock && err != 0) Forget(s);
+            NetThunk.Error(err);
             return rc;
         }
         finally { _inside = false; }
@@ -374,20 +372,20 @@ internal static class NetRelay
     /// <summary>ConnectEx (BOOL result; ERROR_IO_PENDING is the normal answer of an overlapped call). A call that carries its own send buffer is left alone: nothing could go in front of it.</summary>
     private static unsafe int ConnectEx(IntPtr s, IntPtr name, int len, IntPtr sendBuf, uint sendLen, IntPtr bytesSent, IntPtr ov)
     {
-        if (_inside) return _connectEx!(s, name, len, sendBuf, sendLen, bytesSent, ov);
+        if (_inside) return NetThunk.Keep(_connectEx!(s, name, len, sendBuf, sendLen, bytesSent, ov));
         _inside = true;
         try
         {
             Forget(s);
-            if (sendBuf != IntPtr.Zero && sendLen > 0) return _connectEx!(s, name, len, sendBuf, sendLen, bytesSent, ov);
+            if (sendBuf != IntPtr.Zero && sendLen > 0) return NetThunk.Keep(_connectEx!(s, name, len, sendBuf, sendLen, bytesSent, ov));
             var buf = stackalloc byte[28];
             var v = Decide(s, name, len, buf, out var newLen, out var preamble);
-            if (v == Verdict.Pass) return _connectEx!(s, name, len, sendBuf, sendLen, bytesSent, ov);
-            if (v == Verdict.Unreachable) { WSASetLastError(NetUnreachable); return 0; }
+            if (v == Verdict.Pass) return NetThunk.Keep(_connectEx!(s, name, len, sendBuf, sendLen, bytesSent, ov));
+            if (v == Verdict.Unreachable) { NetThunk.Error(NetUnreachable); return 0; }
             Arm(s, preamble!);
-            var rc = _connectEx!(s, (IntPtr)buf, newLen, sendBuf, sendLen, bytesSent, ov); var err = WSAGetLastError();
-            if (rc == 0 && err != IoPending) Forget(s);
-            WSASetLastError(err);
+            var rc = _connectEx!(s, (IntPtr)buf, newLen, sendBuf, sendLen, bytesSent, ov); var err = Marshal.GetLastWin32Error();
+            if (rc == 0 && err != IoPending && err != 0) Forget(s);
+            NetThunk.Error(err);
             return rc;
         }
         finally { _inside = false; }
@@ -397,21 +395,21 @@ internal static class NetRelay
     private static int ConnectByName(bool wide, IntPtr s, IntPtr node, IntPtr service, IntPtr localLen, IntPtr local, IntPtr remoteLen, IntPtr remote, IntPtr timeout, IntPtr reserved)
     {
         var real = wide ? _byNameW! : _byNameA!;
-        if (_inside) return real(s, node, service, localLen, local, remoteLen, remote, timeout, reserved);
+        if (_inside) return NetThunk.Keep(real(s, node, service, localLen, local, remoteLen, remote, timeout, reserved));
         _inside = true;
         try
         {
             Forget(s);
-            if (!PlanByName(wide, s, node, service, out var preamble)) return real(s, node, service, localLen, local, remoteLen, remote, timeout, reserved);
+            if (!PlanByName(wide, s, node, service, out var preamble)) return NetThunk.Keep(real(s, node, service, localLen, local, remoteLen, remote, timeout, reserved));
             Arm(s, preamble!);
             var relayNode = wide ? Marshal.StringToHGlobalUni(new IPAddress(_relayAddress).ToString()) : Marshal.StringToHGlobalAnsi(new IPAddress(_relayAddress).ToString());
             var relayService = wide ? Marshal.StringToHGlobalUni(_relayPort.ToString()) : Marshal.StringToHGlobalAnsi(_relayPort.ToString());
             int rc, err;
-            try { rc = real(s, relayNode, relayService, localLen, local, remoteLen, remote, timeout, reserved); err = WSAGetLastError(); }
+            try { rc = real(s, relayNode, relayService, localLen, local, remoteLen, remote, timeout, reserved); err = Marshal.GetLastWin32Error(); }
             finally { Marshal.FreeHGlobal(relayNode); Marshal.FreeHGlobal(relayService); }
             if (rc != 0) { try { Emit(s); } catch { } }
             else Forget(s);
-            WSASetLastError(err);
+            NetThunk.Error(err);
             return rc;
         }
         finally { _inside = false; }
@@ -452,15 +450,15 @@ internal static class NetRelay
 
     // ------------------------------------------------------------------ detours: first I/O, close
 
-    private static int Send(IntPtr s, IntPtr buf, int len, int flags) { Before(s); return _send!(s, buf, len, flags); }
-    private static int Recv(IntPtr s, IntPtr buf, int len, int flags) { Before(s); return _recv!(s, buf, len, flags); }
-    private static int WsaSend(IntPtr s, IntPtr bufs, uint count, IntPtr sent, uint flags, IntPtr ov, IntPtr cb) { Before(s); return _wsaSend!(s, bufs, count, sent, flags, ov, cb); }
-    private static int WsaRecv(IntPtr s, IntPtr bufs, uint count, IntPtr recvd, IntPtr flags, IntPtr ov, IntPtr cb) { Before(s); return _wsaRecv!(s, bufs, count, recvd, flags, ov, cb); }
+    private static int Send(IntPtr s, IntPtr buf, int len, int flags) { Before(s); return NetThunk.Keep(_send!(s, buf, len, flags)); }
+    private static int Recv(IntPtr s, IntPtr buf, int len, int flags) { Before(s); return NetThunk.Keep(_recv!(s, buf, len, flags)); }
+    private static int WsaSend(IntPtr s, IntPtr bufs, uint count, IntPtr sent, uint flags, IntPtr ov, IntPtr cb) { Before(s); return NetThunk.Keep(_wsaSend!(s, bufs, count, sent, flags, ov, cb)); }
+    private static int WsaRecv(IntPtr s, IntPtr bufs, uint count, IntPtr recvd, IntPtr flags, IntPtr ov, IntPtr cb) { Before(s); return NetThunk.Keep(_wsaRecv!(s, bufs, count, recvd, flags, ov, cb)); }
 
     private static int Close(IntPtr s)
     {
         try { Forget(s); } catch { }
-        return _close!(s);
+        return NetThunk.Keep(_close!(s));
     }
 
     // ------------------------------------------------------------------ detour: certificate policy

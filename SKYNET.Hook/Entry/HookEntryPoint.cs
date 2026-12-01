@@ -16,7 +16,7 @@ namespace SKYNET.Hook;
 /// only the recorders the launcher chose, sending every record to the SKYNET server; nothing is written on this machine. In that role the injection arguments carry:
 /// outDir = the server base URL (http://host:port/), role = "capture:gc", "capture:net" or "capture:gc,net" (the recorders: game coordinator tap GcTap, and/or NetRecorders = net relay
 /// + network recorder), logSuffix = the capture session name (the folder name on the server), parentPid = the TCP port of the server's net relay for the network recorder (0 = no redirect).
-/// An emulator launch with the admin network capture on gets its capture settings from the ini ([Capture] Session, RelayPort) and installs the same NetRecorders.
+/// An emulator launch with the admin network capture on gets its capture settings from the ini ([Capture] Session, Net, Gc, RelayPort): Net installs the same NetRecorders, Gc records the messages between the game and the emulated game coordinator (GcBridge) to the gc file of the session.
 /// </summary>
 public sealed class HookEntryPoint : IEntryPoint
 {
@@ -83,7 +83,9 @@ public sealed class HookEntryPoint : IEntryPoint
             }
             try { ChildProcessHook.Install(outDir, role, logSuffix); }
             catch (Exception ex) { Log.Activate(); Log.W("SHIM-WARN child processes are not followed (CreateProcessInternalW hook): " + ex.Message); }
-            if (cfg.CaptureSession.Length > 0)
+            if (cfg.CaptureSession.Length > 0 && cfg.CaptureGc)
+                GcBridge.StartRecording(new CaptureUploader(NetRecorders.IngestUrl(cfg.ServerUrl, cfg.CaptureSession, "gc")).Enqueue);
+            if (cfg.CaptureSession.Length > 0 && cfg.CaptureNet)
                 NetRecorders.Install(cfg.ServerUrl, cfg.RelayPort, cfg.CaptureSession, (text, warning) => { if (warning) Log.Activate(); Log.W(text); });
             SignalReady();
             Main(outDir);

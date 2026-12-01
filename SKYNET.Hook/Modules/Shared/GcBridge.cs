@@ -1,4 +1,5 @@
-﻿using SKYNET.Iface;
+﻿using SKYNET.Capture;
+using SKYNET.Iface;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 
@@ -19,6 +20,24 @@ internal static class GcBridge
             case "RetrieveMessage": return (o, r) => RetrieveMessage(o, (IntPtr)r[1], (IntPtr)r[2], (uint)r[3], (IntPtr)r[4]);
         }
         return null;
+    }
+
+    private static Action<string>? _record;
+    private static DateTime _recordStart;
+
+    /// <summary>Records every message the game sends to and retrieves from this bridge, in the record format of <see cref="GcTap"/>; each line goes to the sink.</summary>
+    public static void StartRecording(Action<string> sink)
+    {
+        _recordStart = DateTime.UtcNow;
+        _record = sink;
+        Record("meta", 0, false, null, 0, "hook-loaded");
+    }
+
+    private static void Record(string dir, uint type, bool proto, byte[]? bytes, uint size, string? note = null)
+    {
+        var sink = _record;
+        if (sink == null) return;
+        try { sink(GcTap.Record((long)(DateTime.UtcNow - _recordStart).TotalMilliseconds, dir, type, proto, bytes, size, note)); } catch { }
     }
 
     private const uint ProtoMask = 0x80000000u;
@@ -46,6 +65,7 @@ internal static class GcBridge
         var msg = rawType & 0x7FFFFFFF;
         var bytes = new byte[cub];
         if (cub > 0) Marshal.Copy(data, bytes, 0, (int)cub);
+        Record("send", msg, (rawType & ProtoMask) != 0, bytes, cub);
         Extract(msg, bytes, out var body, out var job);
         Log.W("GC SendMessage type=" + msg + " size=" + cub + " job=" + (job == InvalidJob ? "-" : job.ToString()) + (gsCtx ? " [GS]" : ""));
         EnsureWorker();
@@ -105,6 +125,7 @@ internal static class GcBridge
                     if (size > 0) Marshal.Copy(m.Value, 0, dest, (int)size);
                     q.Dequeue();
                     result = 0;
+                    Record("recv", type & 0x7FFFFFFF, (type & ProtoMask) != 0, m.Value, size);
                     Log.W("GC Retrieve type=" + (type & 0x7FFFFFFF) + " size=" + size);
                 }
             }

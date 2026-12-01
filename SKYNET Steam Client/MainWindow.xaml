@@ -382,13 +382,11 @@
                                            FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
                                 <CheckBox x:Name="ToggleEmulation" Content="Emulation" Margin="0,14,0,0" FontSize="12" Foreground="{StaticResource SkynetText}"
                                           Click="Emulation_Click" />
-                                <TextBlock Text="On: the game starts with the SKYNET emulator. Off: it starts through the real Steam client and only the recorders below run."
+                                <TextBlock Text="On: the game starts with the SKYNET emulator. Off: it starts through the real Steam client."
                                            FontSize="11" Foreground="{StaticResource SkynetMuted}" Margin="22,2,0,0" TextWrapping="Wrap" />
                                 <CheckBox x:Name="ToggleGc" Content="Game Coordinator capture" Margin="0,12,0,0" FontSize="12" Foreground="{StaticResource SkynetText}"
                                           Click="Gc_Click" />
                                 <TextBlock Text="Records the messages between the game and its game coordinator."
-                                           FontSize="11" Foreground="{StaticResource SkynetMuted}" Margin="22,2,0,0" TextWrapping="Wrap" />
-                                <TextBlock x:Name="GcHint" Text="Not available while Emulation is on: the game coordinator would be the SKYNET server's own. Turn Emulation off to record the real one."
                                            FontSize="11" Foreground="{StaticResource SkynetMuted}" Margin="22,2,0,0" TextWrapping="Wrap" />
                                 <CheckBox x:Name="ToggleNet" Content="Network capture" Margin="0,12,0,0" FontSize="12" Foreground="{StaticResource SkynetText}"
                                           Click="Net_Click" />

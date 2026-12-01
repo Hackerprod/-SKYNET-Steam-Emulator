@@ -102,20 +102,23 @@ internal sealed class GcTap
 
     private void Write(string dir, uint type, int proto, IntPtr data, uint size, string? note)
     {
+        byte[]? bytes = null;
+        if (data != IntPtr.Zero && size > 0) { bytes = new byte[size]; Marshal.Copy(data, bytes, 0, (int)size); }
+        _sink(Record((long)(DateTime.UtcNow - _start).TotalMilliseconds, dir, type, proto == 1, bytes, size, note));
+    }
+
+    /// <summary>The one writer of a record line (a complete JSON object ending in a line break); b64 is left out when there are no bytes.</summary>
+    internal static string Record(long t, string dir, uint type, bool proto, byte[]? bytes, uint size, string? note)
+    {
         var sb = new StringBuilder(128 + (int)size * 2);
-        sb.Append("{\"t\":").Append((long)(DateTime.UtcNow - _start).TotalMilliseconds)
+        sb.Append("{\"t\":").Append(t)
           .Append(",\"dir\":\"").Append(dir).Append("\",\"type\":").Append(type)
-          .Append(",\"proto\":").Append(proto == 1 ? "true" : "false")
+          .Append(",\"proto\":").Append(proto ? "true" : "false")
           .Append(",\"size\":").Append(size);
-        if (data != IntPtr.Zero && size > 0)
-        {
-            var bytes = new byte[size];
-            Marshal.Copy(data, bytes, 0, (int)size);
-            sb.Append(",\"b64\":\"").Append(Convert.ToBase64String(bytes)).Append('"');
-        }
+        if (bytes != null && size > 0) sb.Append(",\"b64\":\"").Append(Convert.ToBase64String(bytes, 0, (int)size)).Append('"');
         if (note != null) sb.Append(",\"note\":\"").Append(note.Replace("\\", "\\\\").Replace("\"", "'")).Append('"');
         sb.Append("}\n");
-        _sink(sb.ToString());
+        return sb.ToString();
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GetUserDelegate();

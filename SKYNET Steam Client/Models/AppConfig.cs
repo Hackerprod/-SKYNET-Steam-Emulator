@@ -28,10 +28,10 @@ public sealed class AppConfig
     /// <summary>Sort direction for <see cref="LibrarySortMode"/>.</summary>
     public bool LibrarySortDescending { get; set; } = true;
 
-    /// <summary>Admin tool (Admin tab). When false, the Play button of a library game launches it through the REAL Steam client instead of the emulator (see RealSteamCapture); only meaningful with a capture below on.</summary>
+    /// <summary>Admin tool (Admin tab). When false, the Play button of a library game launches it through the REAL Steam client instead of the emulator (see RealSteamCapture); with both captures below off the game just starts through the real Steam client.</summary>
     public bool Emulation { get; set; } = true;
 
-    /// <summary>Admin tool: record the game coordinator messages of the game. Only available while <see cref="Emulation"/> is off (with the emulator the coordinator is the SKYNET server's own).</summary>
+    /// <summary>Admin tool: record the game coordinator messages of the game: with the real Steam client those of the real coordinator, with the emulator those exchanged with the SKYNET server's coordinator.</summary>
     public bool GcCapture { get; set; }
 
     /// <summary>Admin tool: record the network traffic of the game (sockets, decrypted TLS, and the server relay's HTTP requests and responses). Applies to an emulated and to a real-Steam launch.</summary>
