@@ -57,7 +57,7 @@ public sealed class HookEntryPoint : IEntryPoint
                 Log.W("threadpool min workers " + minW + "->" + nowW + " io " + minIo + "->" + nowIo + (okMin ? "" : " (not applied)"));
             }
             catch (Exception ex) { Log.W("threadpool min failed: " + ex.Message); }
-            AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { Log.W("UNHANDLED EXCEPTION (terminating=" + e.IsTerminating + "): " + e.ExceptionObject); Log.Flush(1000); } catch { } };
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { Log.W("UNHANDLED EXCEPTION (terminating=" + e.IsTerminating + "): " + e.ExceptionObject); RemoteStorage.Flush(1000); Log.Flush(1000); } catch { } };
             Srv.C = new Cfg { Server = cfg.ServerUrl, AccountId = cfg.AccountId, Persona = cfg.PersonaName, Instance = cfg.ClientInstanceId,
                 AppId = cfg.AppId, ReportedAppId = cfg.ReportedAppId, Language = cfg.Language, Role = cfg.Role, UseActiveWebUser = cfg.UseActiveWebUser };
             RemoteStorage.Init(cfg.AccountId);

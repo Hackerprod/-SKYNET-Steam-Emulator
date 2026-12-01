@@ -12,6 +12,10 @@ namespace SKYNET.Hook;
 ///    sync platforms are remembered per file (default all);
 ///  - FileReadAsync reads the range at once and completes RemoteStorageFileReadAsyncComplete_t (1332), FileReadAsyncComplete copies the bytes out once;
 ///  - a write stream buffers its chunks and writes the file when it is closed; BeginFileWriteBatch / EndFileWriteBatch only track the batch state;
+///  - FileWriteAsync and FileDelete never touch the disk on the calling thread: the write or delete is staged in a pending overlay (name -> latest bytes, or a delete tombstone) that every read answers from first
+///    (exists, size, timestamp, read, async read, enumeration, quota, share), and ONE FIFO write lane persists the overlay entries; FileWriteAsync completes its call result from the lane after the file is on disk
+///    (or failed). FileWrite and closing a write stream stay synchronous. A name with no pending entry is read from disk as always, so another process's edits stay visible. The lane is flushed where the process ends;
+///    a hard kill loses what is staged and not yet persisted;
 ///  - the published-file enumerations complete with an empty OK result (there is no Workshop through this interface); everything else of the pre-UGC Workshop API stays default;
 ///  - a UGC handle is an opaque uint64 valid for every user of the server (0 and 0xFFFFFFFFFFFFFFFF are invalid). FileShare sends the file's current content to the server, which keeps
 ///    an immutable snapshot, and completes RemoteStorageFileShareResult_t (1307) with the handle. UGCDownload completes RemoteStorageDownloadUGCResult_t (1317) from the local cache
@@ -84,7 +88,13 @@ internal static class RemoteStorage
         var user = N.DataPath("userdata", accountId.ToString());
         _remote = Path.GetFullPath(Path.Combine(user, "remote"));
         _local = Path.GetFullPath(Path.Combine(user, "local"));
+        if (!_exitHooked) { _exitHooked = true; try { AppDomain.CurrentDomain.ProcessExit += (s, e) => Flush(1000); } catch { } }
     }
+
+    private static bool _exitHooked;
+
+    /// <summary>Waits until every write staged before this call is persisted (true) or the timeout passes (false). Called where the process ends.</summary>
+    internal static bool Flush(int timeoutMs) => StoreLane.Flush(timeoutMs);
 
     /// <summary>Resolves a relative storage name under root; null when it escapes the root or is malformed.</summary>
     internal static string? Resolve(string root, string? name)
@@ -104,7 +114,77 @@ internal static class RemoteStorage
 
     private static string? P(long nameRegister) => Resolve(_remote, N.ReadStr(nameRegister));
 
-    public static long FileExists(long[] r) { var p = P(r[1]); return p != null && File.Exists(p) ? 1 : 0; }
+    // ---- pending overlay: writes and deletes the game was told about, not necessarily on disk yet ----
+
+    /// <summary>One staged write (Bytes) or delete (Bytes null) of a file; replaced by the next write of the same file, removed once persisted.</summary>
+    private sealed class Pend { public string Rel = ""; public byte[]? Bytes; public DateTime Utc; }
+    private static readonly Dictionary<string, Pend> Overlay = new Dictionary<string, Pend>(StringComparer.OrdinalIgnoreCase);   // full path -> latest staged entry
+    private static readonly object DiskLock = new object();   // one disk write at a time (the lane and the synchronous writers)
+    private static readonly Lane StoreLane = new Lane("skynet-rs-store");
+
+    private static Pend Stage(string p, byte[]? bytes)
+    {
+        var e = new Pend { Rel = p.Substring(_remote.TrimEnd('\\').Length + 1).Replace('\\', '/'), Bytes = bytes, Utc = DateTime.UtcNow };
+        lock (L) Overlay[p] = e;
+        return e;
+    }
+
+    /// <summary>The disk step of a persist (replaced by a self-test): the temp file + replace write of a file, or the delete of it for null bytes.</summary>
+    internal static Func<string, byte[]?, bool> DiskPersist = (p, bytes) =>
+    {
+        var tmp = p + ".tmp";
+        try
+        {
+            if (bytes == null) { if (File.Exists(p)) File.Delete(p); return true; }
+            Directory.CreateDirectory(Path.GetDirectoryName(p)!);
+            File.WriteAllBytes(tmp, bytes);
+            if (File.Exists(p)) File.Replace(tmp, p, null); else File.Move(tmp, p);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.W("RemoteStorage " + (bytes == null ? "delete " : "write ") + p.Substring(p.LastIndexOf('\\') + 1) + " failed: " + ex.Message);
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            return false;
+        }
+    };
+
+    /// <summary>Puts a staged entry on disk and retires it from the overlay. An entry that a newer write replaced (or that already went to disk) is skipped: the newer one carries the file.</summary>
+    private static bool Persist(string p, Pend e)
+    {
+        lock (DiskLock)
+        {
+            lock (L) { if (!Overlay.TryGetValue(p, out var cur) || cur != e) return true; }
+            var ok = DiskPersist(p, e.Bytes);
+            if (ok) Log.W(e.Bytes == null ? "RemoteStorage delete " + e.Rel : "RemoteStorage write " + e.Rel + " " + e.Bytes.Length + " bytes");
+            lock (L) { if (Overlay.TryGetValue(p, out var cur) && cur == e) Overlay.Remove(p); }
+            return ok;
+        }
+    }
+
+    /// <summary>Size of a file as the game must see it (staged entry first, else disk); -1 when it does not exist.</summary>
+    private static long SizeOf(string p)
+    {
+        lock (L) { if (Overlay.TryGetValue(p, out var e)) return e.Bytes == null ? -1 : e.Bytes.Length; }
+        try { var fi = new FileInfo(p); return fi.Exists ? fi.Length : -1; } catch { return -1; }
+    }
+
+    private static long TimeOf(string p)
+    {
+        DateTime utc;
+        lock (L) { if (Overlay.TryGetValue(p, out var e)) return e.Bytes == null ? 0 : new DateTimeOffset(e.Utc).ToUnixTimeSeconds(); }
+        try { if (!File.Exists(p)) return 0; utc = File.GetLastWriteTimeUtc(p); } catch { return 0; }
+        return new DateTimeOffset(utc).ToUnixTimeSeconds();
+    }
+
+    /// <summary>The whole content as the game must see it; null when the file does not exist.</summary>
+    private static byte[]? ReadAll(string p)
+    {
+        lock (L) { if (Overlay.TryGetValue(p, out var e)) return e.Bytes; }
+        try { return File.Exists(p) ? File.ReadAllBytes(p) : null; } catch (FileNotFoundException) { return null; } catch (DirectoryNotFoundException) { return null; }
+    }
+
+    public static long FileExists(long[] r) { var p = P(r[1]); return p != null && SizeOf(p) >= 0 ? 1 : 0; }
 
     // "Stop syncing with the cloud, keep the local file": nothing is synced here, so only the legacy result remains (true when the file exists).
     public static long FileForget(long[] r) => FileExists(r);
@@ -112,13 +192,13 @@ internal static class RemoteStorage
     public static long GetFileSize(long[] r)
     {
         var p = P(r[1]);
-        try { return p != null && File.Exists(p) ? (int)Math.Min(new FileInfo(p).Length, int.MaxValue) : 0; } catch { return 0; }
+        return p == null ? 0 : (int)Math.Min(Math.Max(0, SizeOf(p)), int.MaxValue);
     }
 
     public static long GetFileTimestamp(long[] r)
     {
         var p = P(r[1]);
-        try { return p != null && File.Exists(p) ? new DateTimeOffset(File.GetLastWriteTimeUtc(p)).ToUnixTimeSeconds() : 0; } catch { return 0; }
+        return p == null ? 0 : TimeOf(p);
     }
 
     public static long FileRead(long[] r)
@@ -127,8 +207,8 @@ internal static class RemoteStorage
         if (p == null || buf == IntPtr.Zero || cub <= 0) return 0;
         try
         {
-            byte[] data;
-            lock (L) { if (!File.Exists(p)) return 0; data = File.ReadAllBytes(p); }
+            var data = ReadAll(p);
+            if (data == null) return 0;
             var n = Math.Min(data.Length, cub);
             if (n > 0) Marshal.Copy(data, 0, buf, n);
             return n;
@@ -136,69 +216,61 @@ internal static class RemoteStorage
         catch (Exception ex) { Log.W("RemoteStorage FileRead " + N.ReadStr(r[1]) + ": " + ex.Message); return 0; }
     }
 
-    private static bool Write(string? name, IntPtr data, int cub)
+    private static byte[]? Copy(string? name, IntPtr data, int cub)
     {
-        if (cub < 0 || (cub > 0 && data == IntPtr.Zero)) { Log.W("RemoteStorage write rejected: '" + name + "' cub=" + cub); return false; }
+        if (cub < 0 || (cub > 0 && data == IntPtr.Zero)) { Log.W("RemoteStorage write rejected: '" + name + "' cub=" + cub); return null; }
         var bytes = new byte[cub];
         if (cub > 0) Marshal.Copy(data, bytes, 0, cub);
-        return Write(name, bytes);
+        return bytes;
     }
 
-    private static bool Write(string? name, byte[] bytes)
+    /// <summary>Synchronous write (FileWrite, closing a stream): staged, then persisted on the calling thread.</summary>
+    private static bool Write(string? name, byte[]? bytes)
     {
+        if (bytes == null) return false;
         var p = Resolve(_remote, name);
-        var cub = bytes.Length;
-        if (p == null) { Log.W("RemoteStorage write rejected: '" + name + "' cub=" + cub); return false; }
-        var tmp = p + ".tmp";
-        lock (L)
-        {
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(p)!);
-                File.WriteAllBytes(tmp, bytes);
-                if (File.Exists(p)) File.Replace(tmp, p, null); else File.Move(tmp, p);
-                Log.W("RemoteStorage write " + name + " " + cub + " bytes");
-                return true;
-            }
-            catch (Exception ex)
-            {
-                Log.W("RemoteStorage write " + name + " failed: " + ex.Message);
-                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
-                return false;
-            }
-        }
+        if (p == null) { Log.W("RemoteStorage write rejected: '" + name + "' cub=" + bytes.Length); return false; }
+        return Persist(p, Stage(p, bytes));
     }
 
-    public static long FileWrite(long[] r) => Write(N.ReadStr(r[1]), (IntPtr)r[2], (int)r[3]) ? 1 : 0;
+    public static long FileWrite(long[] r) { var name = N.ReadStr(r[1]); return Write(name, Copy(name, (IntPtr)r[2], (int)r[3])) ? 1 : 0; }
 
+    /// <summary>SteamAPICall_t FileWriteAsync(name, data, cub): the data is staged at once and the call completes (1331) from the write lane after the file is persisted; a rejected write completes with a failure.</summary>
     public static long FileWriteAsync(long[] r)
     {
-        var ok = Write(N.ReadStr(r[1]), (IntPtr)r[2], (int)(uint)r[3]);
+        var name = N.ReadStr(r[1]);
+        var bytes = Copy(name, (IntPtr)r[2], (int)(uint)r[3]);
+        var p = bytes == null ? null : Resolve(_remote, name);
         var call = Hub.NewCall();
-        Hub.CompleteCall(call, 1331, BitConverter.GetBytes(ok ? 1 : 2));
+        if (p == null) { if (bytes != null) Log.W("RemoteStorage write rejected: '" + name + "' cub=" + bytes.Length); Hub.CompleteCall(call, 1331, BitConverter.GetBytes(2)); return (long)call; }
+        var e = Stage(p, bytes);
+        StoreLane.Enqueue(() => Hub.CompleteCall(call, 1331, BitConverter.GetBytes(Persist(p, e) ? 1 : 2)));
         return (long)call;
     }
 
+    /// <summary>Stages a delete tombstone (the file is gone for every read at once) and persists it on the write lane.</summary>
     public static long FileDelete(long[] r)
     {
         var p = P(r[1]);
-        if (p == null) return 0;
-        lock (L)
-        {
-            try { if (!File.Exists(p)) return 0; File.Delete(p); Log.W("RemoteStorage delete " + N.ReadStr(r[1])); return 1; }
-            catch (Exception ex) { Log.W("RemoteStorage delete failed: " + ex.Message); return 0; }
-        }
+        if (p == null || SizeOf(p) < 0) return 0;
+        var e = Stage(p, null);
+        StoreLane.Enqueue(() => Persist(p, e));
+        return 1;
     }
 
-    /// <summary>The files GetFileCount and GetFileNameAndSize enumerate: everything under the remote folder except *.tmp, ordered by relative path.</summary>
+    /// <summary>The files GetFileCount and GetFileNameAndSize enumerate: everything under the remote folder except *.tmp, plus staged writes, minus staged deletes; ordered by relative path.</summary>
     private static List<string> Files()
     {
-        var list = new List<string>();
-        if (_remote.Length == 0 || !Directory.Exists(_remote)) return list;
-        var prefix = _remote.TrimEnd('\\') + "\\";
-        foreach (var f in Directory.EnumerateFiles(_remote, "*", SearchOption.AllDirectories))
-            if (!f.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) && f.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                list.Add(f.Substring(prefix.Length).Replace('\\', '/'));
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (_remote.Length != 0 && Directory.Exists(_remote))
+        {
+            var prefix = _remote.TrimEnd('\\') + "\\";
+            foreach (var f in Directory.EnumerateFiles(_remote, "*", SearchOption.AllDirectories))
+                if (!f.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) && f.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                { var rel = f.Substring(prefix.Length).Replace('\\', '/'); names[rel] = rel; }
+        }
+        lock (L) foreach (var e in Overlay.Values) { if (e.Bytes == null) names.Remove(e.Rel); else names[e.Rel] = e.Rel; }
+        var list = names.Values.ToList();
         list.Sort(StringComparer.Ordinal);
         return list;
     }
@@ -223,7 +295,7 @@ internal static class RemoteStorage
                 var p = Resolve(_remote, files[i]);
                 if (p != null)
                 {
-                    try { size = File.Exists(p) ? (int)Math.Min(new FileInfo(p).Length, int.MaxValue) : 0; } catch { size = 0; }
+                    size = (int)Math.Min(Math.Max(0, SizeOf(p)), int.MaxValue);
                     ret = (long)N.Str(files[i]);
                 }
             }
@@ -240,7 +312,7 @@ internal static class RemoteStorage
     {
         const long Total = 1L << 30;
         long used = 0;
-        try { foreach (var f in Files()) { var p = Resolve(_remote, f); if (p != null && File.Exists(p)) used += new FileInfo(p).Length; } } catch { }
+        try { foreach (var f in Files()) { var p = Resolve(_remote, f); if (p != null) used += Math.Max(0, SizeOf(p)); } } catch { }
         var free = Math.Max(0, Total - used);
         if (total != IntPtr.Zero) { if (wide) Marshal.WriteInt64(total, Total); else Marshal.WriteInt32(total, (int)Total); }
         if (available != IntPtr.Zero) { if (wide) Marshal.WriteInt64(available, free); else Marshal.WriteInt32(available, (int)free); }
@@ -256,11 +328,12 @@ internal static class RemoteStorage
         byte[] bytes;
         try
         {
-            if (!File.Exists(p)) return 0;
-            var len = new FileInfo(p).Length;
-            if (offset >= len || cub > len - offset) return 0;
+            var len = SizeOf(p);
+            if (len < 0 || offset >= len || cub > len - offset) return 0;
             bytes = new byte[cub];
-            using (var f = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) { f.Seek(offset, SeekOrigin.Begin); var n = 0; while (n < bytes.Length) { var k = f.Read(bytes, n, bytes.Length - n); if (k <= 0) break; n += k; } }
+            byte[]? staged; lock (L) staged = Overlay.TryGetValue(p, out var pe) ? pe.Bytes : null;
+            if (staged != null) Array.Copy(staged, offset, bytes, 0, cub);
+            else using (var f = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) { f.Seek(offset, SeekOrigin.Begin); var n = 0; while (n < bytes.Length) { var k = f.Read(bytes, n, bytes.Length - n); if (k <= 0) break; n += k; } }
         }
         catch (Exception ex) { Log.W("RemoteStorage FileReadAsync " + name + ": " + ex.Message); return 0; }
         var call = Hub.NewCall(o.Gs);
@@ -330,7 +403,13 @@ internal static class RemoteStorage
             _work.Add(work);
         }
 
-        public void Drain() { var done = new ManualResetEventSlim(false); Enqueue(done.Set); done.Wait(10000); }
+        public bool Flush(int timeoutMs)
+        {
+            if (Volatile.Read(ref _started) == 0) return true;
+            var done = new ManualResetEventSlim(false); Enqueue(done.Set); return done.Wait(timeoutMs);
+        }
+
+        public void Drain() { Flush(10000); }
     }
 
     // Uploads and downloads run on separate lanes so a slow upload never delays the downloads of other handles.
@@ -345,7 +424,7 @@ internal static class RemoteStorage
     };
 
     /// <summary>Blocks until everything queued so far ran (self-test).</summary>
-    internal static void Drain() { UploadLane.Drain(); DownloadLane.Drain(); }
+    internal static void Drain() { StoreLane.Drain(); UploadLane.Drain(); DownloadLane.Drain(); }
 
     private static readonly object UL = new object();
     private static readonly Dictionary<ulong, List<ulong>> Waiting = new Dictionary<ulong, List<ulong>>();   // handle being downloaded -> the calls waiting for it
@@ -453,15 +532,15 @@ internal static class RemoteStorage
         var p = Resolve(_remote, name);
         if (p == null) return 0;
         var call = Hub.NewCall(o.Gs);
-        long len;
-        try { len = File.Exists(p) ? new FileInfo(p).Length : -1; } catch { len = -1; }
+        var len = SizeOf(p);
         if (len < 0) { Hub.CompleteCall(call, 1307, ShareResult(EFileNotFound, InvalidHandle, name)); return (long)call; }
         if (len > MaxShared) { Hub.CompleteCall(call, 1307, ShareResult(ELimitExceeded, InvalidHandle, name)); return (long)call; }
         UploadLane.Enqueue(() =>
         {
-            byte[] bytes;
-            try { lock (L) bytes = File.ReadAllBytes(p); }
-            catch (Exception ex) { Log.W("RemoteStorage share " + name + ": " + ex.Message); Hub.CompleteCall(call, 1307, ShareResult(EFileNotFound, InvalidHandle, name)); return; }
+            byte[]? bytes;
+            try { bytes = ReadAll(p); }
+            catch (Exception ex) { Log.W("RemoteStorage share " + name + ": " + ex.Message); bytes = null; }
+            if (bytes == null) { Hub.CompleteCall(call, 1307, ShareResult(EFileNotFound, InvalidHandle, name)); return; }
             if (bytes.Length > MaxShared) { Hub.CompleteCall(call, 1307, ShareResult(ELimitExceeded, InvalidHandle, name)); return; }
             var res = Server("POST", "api/storage/files/share", new Dictionary<string, object> { ["FileName"] = name, ["ContentBase64"] = Convert.ToBase64String(bytes) });
             var handle = res.Status / 100 == 2 ? J.U64(res.Body, "Handle") : 0;

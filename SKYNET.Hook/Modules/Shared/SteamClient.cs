@@ -31,7 +31,7 @@ internal static class SteamClient
         PipeClosed(pipe);
         if (pipe == SteamClientShim.GsHandle) { var n = Hub.ClearGs(); Hub.GsPipe = false; Log.W("ISteamClient." + via + "(GS 2): cleared " + n + " queued callbacks"); }
         else Log.W("ISteamClient." + via + "(" + pipe + ")");
-        if (AllClosed()) Log.Flush(1000);   // the game is shutting down: what is queued must reach the file
+        if (AllClosed()) { RemoteStorage.Flush(1000); Log.Flush(1000); }   // the game is shutting down: staged saves and queued log lines must reach the disk
         return 1;
     }
 
