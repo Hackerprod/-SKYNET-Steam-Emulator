@@ -12,7 +12,9 @@ namespace SKYNET.Hook.Check;
 /// (ConnectEx on IOCP), a non-blocking connect, WSAConnect and WSAConnectByNameW called directly. Each must arrive at the relay as the exact preamble line followed by the
 /// game's own bytes; UDP, LAN and loopback destinations are left alone, a global IPv6 destination fails with 10051, closesocket drops a pending preamble, the ConnectEx pointer
 /// is the same for both families, NetTap's records name the destination the game asked for and never contain the preamble, and the certificate policy hook turns a failing
-/// SSL/base policy verdict into "no error" while leaving other policies alone.
+/// SSL/base policy verdict into "no error" while leaving other policies alone. The relay of the checks has a host list: only a connect to an address that was resolved for a matching name
+/// (exact or *.suffix) is redirected, with that name in the preamble; an address of another name, an unresolved literal and a global IPv6 address of another name are left alone, and the
+/// resolver hooks (getaddrinfo, GetAddrInfoW, GetAddrInfoExW, gethostbyname) teach NetNames the names they resolve.
 /// </summary>
 internal static class NetRelayChecks
 {
@@ -21,6 +23,11 @@ internal static class NetRelayChecks
     [DllImport("ws2_32.dll", CharSet = CharSet.Unicode)]
     private static extern bool WSAConnectByNameW(IntPtr s, string node, string service, IntPtr localLen, IntPtr local, IntPtr remoteLen, IntPtr remote, IntPtr timeout, IntPtr reserved);
     [DllImport("ws2_32.dll")] private static extern int WSAGetLastError();
+
+    [DllImport("ws2_32.dll", CharSet = CharSet.Ansi)] private static extern int getaddrinfo(string node, string? service, IntPtr hints, out IntPtr result);
+    [DllImport("ws2_32.dll", CharSet = CharSet.Unicode)] private static extern int GetAddrInfoW(string node, string? service, IntPtr hints, out IntPtr result);
+    [DllImport("ws2_32.dll", CharSet = CharSet.Unicode)] private static extern int GetAddrInfoExW(string name, string? service, uint ns, IntPtr provider, IntPtr hints, out IntPtr result, IntPtr timeout, IntPtr overlapped, IntPtr completion, IntPtr handle);
+    [DllImport("ws2_32.dll", CharSet = CharSet.Ansi)] private static extern IntPtr gethostbyname(string name);
 
     private const string Dest = "203.0.113.7";
     private static int _bad;
@@ -31,7 +38,7 @@ internal static class NetRelayChecks
         if (!ok) _bad++;
     }
 
-    private static string Line(int port) => "SKYNETRELAY 1 " + Dest + " " + port + " - " + NetHarness.Session + " " + System.Diagnostics.Process.GetCurrentProcess().Id;
+    private static string Line(int port) => "SKYNETRELAY 1 " + Dest + " " + port + " " + NetHarness.ClaimedHost + " " + NetHarness.Session + " " + System.Diagnostics.Process.GetCurrentProcess().Id;
 
     private static IPEndPoint Ep(int port) => new IPEndPoint(IPAddress.Parse(Dest), port);
 
@@ -136,6 +143,48 @@ internal static class NetRelayChecks
             Task.Run(() => c9.Close()).GetAwaiter().GetResult();   // not on this thread: the installing thread is excluded from the hooks
             for (var i = 0; i < 200 && NetRelay.PendingCount != before; i++) Thread.Sleep(10);   // the handle is released a moment after Close returns
             Check("a never-used redirected socket holds a pending preamble, closesocket drops it", held == before + 1 && NetRelay.PendingCount == before, "before " + before + ", held " + held + ", after " + NetRelay.PendingCount);
+
+            // 9b. host filter: an address resolved for a matching name is redirected (the wildcard needs one more label), every other connect is left alone
+            NetNames.Remember("other.selftest.test", IPAddress.Parse("203.0.113.8"));
+            NetNames.Remember("api.wild.selftest.test", IPAddress.Parse("203.0.113.10"));
+            NetNames.Remember("wild.selftest.test", IPAddress.Parse("203.0.113.11"));
+            foreach (var (ip, port) in new[] { ("203.0.113.10", 40010), ("203.0.113.8", 40008), ("203.0.113.9", 40011), ("203.0.113.11", 40012) })
+            {
+                var sock = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { Blocking = false }; keep.Add(sock);
+                Task.Run(() => { try { sock.Connect(new IPEndPoint(IPAddress.Parse(ip), port)); } catch (SocketException) { } sock.Poll(1000000, SelectMode.SelectWrite); try { sock.Send(Encoding.ASCII.GetBytes("HELLO")); } catch (SocketException) { } }).GetAwaiter().GetResult();
+            }
+            var wild = NetHarness.Relay.Wait(" 203.0.113.10 40010 ", 4000);
+            Check("host filter: a name matching *.suffix is redirected, the preamble carries the name", wild != null && wild.Preamble == "SKYNETRELAY 1 203.0.113.10 40010 api.wild.selftest.test " + NetHarness.Session + " " + System.Diagnostics.Process.GetCurrentProcess().Id, wild?.Preamble ?? "no connection");
+            foreach (var (what, port) in new[] { ("an address resolved for another name", 40008), ("an address nobody resolved", 40011), ("the apex of a wildcard (*.suffix needs one more label)", 40012) })
+                Check("host filter: " + what + " is not redirected", NetHarness.Relay.Wait(" " + port + " ", 1500) == null);
+
+            // 9c. the resolver hooks teach the table: each API, asked for localhost, makes its addresses claimed by a pattern that matches the name
+            bool Learns(Action call, string ip)
+            {
+                NetNames.Clear();
+                Task.Run(call).GetAwaiter().GetResult();
+                return NetNames.Claimed(IPAddress.Parse(ip), new[] { "localhost" }, out _);
+            }
+            Check("resolver: getaddrinfo", Learns(() => getaddrinfo("localhost", null, IntPtr.Zero, out _), "127.0.0.1"));
+            Check("resolver: GetAddrInfoW", Learns(() => GetAddrInfoW("localhost", null, IntPtr.Zero, out _), "127.0.0.1"));
+            Check("resolver: GetAddrInfoExW (synchronous)", Learns(() => GetAddrInfoExW("localhost", null, 0, IntPtr.Zero, IntPtr.Zero, out _, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero), "127.0.0.1"));
+            Check("resolver: GetAddrInfoExW (overlapped)", Learns(() =>
+            {
+                using var done = new ManualResetEvent(false);
+                var ov = Marshal.AllocHGlobal(32);
+                try
+                {
+                    for (var i = 0; i < 32; i++) Marshal.WriteByte(ov, i, 0);
+                    Marshal.WriteIntPtr(ov, 24, done.SafeWaitHandle.DangerousGetHandle());
+                    var rc = GetAddrInfoExW("localhost", null, 0, IntPtr.Zero, IntPtr.Zero, out _, IntPtr.Zero, ov, IntPtr.Zero, IntPtr.Zero);
+                    if (rc == 11001) done.WaitOne(5000);
+                }
+                finally { Marshal.FreeHGlobal(ov); }
+            }, "127.0.0.1"));
+            Check("resolver: gethostbyname", Learns(() => gethostbyname("localhost"), "127.0.0.1"));
+            NetNames.Clear(); NetHarness.Teach();
+            Check("host patterns: exact, *.suffix, case and trailing dot", HostPatterns.Matches("a.b.test", "A.B.test.") && HostPatterns.Matches("*.b.test", "x.y.b.test") && !HostPatterns.Matches("*.b.test", "b.test") && !HostPatterns.Matches("a.b.test", "xa.b.test")
+                && HostPatterns.Parse("A.test, *.B.test;a.test").SequenceEqual(new[] { "a.test", "*.b.test" }));
 
             // 10. NetTap (outer hook) names the destination the game asked for and never saw the preamble
             if (!NetTap.Drain(8000)) Check("NetTap uploads drained", false);

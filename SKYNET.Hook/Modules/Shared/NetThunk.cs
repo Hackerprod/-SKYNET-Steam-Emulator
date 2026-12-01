@@ -7,7 +7,7 @@ namespace SKYNET.Hook;
 /// A managed detour cannot: the CLR clears the thread's last error when the detour returns to native code (measured on Windows 10 and 11: a managed detour that called
 /// WSASetLastError(10035) returns to its caller with last error 0, so a non-blocking connect looked like a failed connect, curl reported "Could not connect", and the relay
 /// never got its preamble). So the hook points at a small native stub that forwards the arguments to the managed detour and, as the very last thing before returning, sets the
-/// last error the detour left with <see cref="Error"/> (an unset value leaves the error alone). The stub keeps the arguments (up to 9, x64 only) and the result.
+/// last error the detour left with <see cref="Error"/> (an unset value leaves the error alone). The stub keeps the arguments (up to 10, x64 only) and the result.
 /// Detours read the error of a real call with Marshal.GetLastWin32Error (their delegate types are SetLastError = true) and return through <see cref="Keep"/> or <see cref="Error"/>.
 /// </summary>
 internal static class NetThunk
@@ -32,12 +32,12 @@ internal static class NetThunk
 
     /// <summary>
     /// A delegate of type <typeparamref name="T"/> that points at a native stub calling <paramref name="managed"/>; pass it to LocalHook.Create as the detour.
-    /// The arguments are all integer-class values (IntPtr, int, uint), at most 9.
+    /// The arguments are all integer-class values (IntPtr, int, uint), at most 10.
     /// </summary>
     public static T Wrap<T>(T managed) where T : Delegate
     {
         var n = typeof(T).GetMethod("Invoke")!.GetParameters().Length;
-        if (n > 9) throw new ArgumentException("too many arguments for the stub: " + n);
+        if (n > 10) throw new ArgumentException("too many arguments for the stub: " + n);
         var target = Marshal.GetFunctionPointerForDelegate(managed);
         IntPtr stub;
         lock (Gate)

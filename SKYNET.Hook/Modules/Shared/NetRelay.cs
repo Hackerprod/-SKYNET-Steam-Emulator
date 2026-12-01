@@ -30,6 +30,8 @@ namespace SKYNET.Hook;
 /// CERT_CHAIN_POLICY_STATUS.dwError (+4; the chain/element indexes follow at +8/+12); for the base (1) and SSL (4) policies a failing verdict is replaced by "no error". That
 /// covers SChannel, WinHTTP and TLS layers that ask CryptoAPI for the policy verdict; a client that reads CERT_CHAIN_CONTEXT.TrustStatus itself, or has its own root store,
 /// needs the CA in the Windows root store instead.
+/// Host filter (the optional pattern list of Install; see HostPatterns): only a connect to an address that the process resolved for a matching name (NetNames) is redirected, the preamble then
+/// carries that name; every other connect, a literal address nobody resolved and a global IPv6 address of another name included, is left alone. No list = every connection is redirected.
 /// Install the relay BEFORE NetTap: the later hook is the outer one, so NetTap records the destination the game asked for and never the preamble.
 /// A detour never throws into the process and keeps the result and last error of the call it wraps.
 /// </summary>
@@ -82,6 +84,7 @@ internal static class NetRelay
     private static byte[] _relayAddress = new byte[4];
     private static ushort _relayPort;
     private static string _session = "-";
+    private static string[]? _hosts;                // null = every connection is redirected; else only those to an address resolved for a matching name
     private static int _pid;
 
     private static ConnectD? _connect; private static WsaConnectD? _wsaConnect; private static ConnectExD? _connectEx;
@@ -104,7 +107,7 @@ internal static class NetRelay
     /// Resolves the server and the relay, probes the relay with one TCP connect (no redirect is armed when it does not answer: the game then connects directly) and installs the hooks.
     /// Call before the process runs (the hook thread is excluded from the detours). Throws when the relay is unusable; an individual hook that fails is listed in <see cref="Failures"/>.
     /// </summary>
-    public static void Install(string serverUrl, int relayPort, string session)
+    public static void Install(string serverUrl, int relayPort, string session, string[]? hosts = null)
     {
         lock (InstallLock)
         {
@@ -112,6 +115,7 @@ internal static class NetRelay
             if (relayPort < 1 || relayPort > 65535) throw new ArgumentException("relay port " + relayPort);
             _pid = Process.GetCurrentProcess().Id;
             _session = SafeToken(session, 64);
+            _hosts = hosts is { Length: > 0 } ? hosts : null;
             _relayPort = (ushort)relayPort;
 
             LoadLibraryW("ws2_32.dll"); LoadLibraryW("mswsock.dll"); LoadLibraryW("crypt32.dll");
@@ -150,6 +154,7 @@ internal static class NetRelay
             Hook("ws2_32.dll", "WSASend", new WsaSendD(WsaSend), out _wsaSend);
             Hook("ws2_32.dll", "WSARecv", new WsaRecvD(WsaRecv), out _wsaRecv);
             Hook("ws2_32.dll", "closesocket", new CloseD(Close), out _close);
+            if (_hosts != null) NetNames.Install();
             Hook("crypt32.dll", "CertVerifyCertificateChainPolicy", new CertVerifyD(CertVerify), out _certVerify);
             _armed = _connect != null || _wsaConnect != null || _connectEx != null || _byNameW != null || _byNameA != null;
             _installed = true;
@@ -183,7 +188,7 @@ internal static class NetRelay
         finally { closesocket(s); }
     }
 
-    private static void Hook<T>(string module, string name, T detour, out T? real) where T : Delegate
+    internal static void Hook<T>(string module, string name, T detour, out T? real) where T : Delegate
     {
         IntPtr addr;
         try { addr = LocalHook.GetProcAddress(module, name); }
@@ -287,11 +292,18 @@ internal static class NetRelay
                     if (b[0] == 0xFE && (b[1] & 0xC0) == 0x80) return Verdict.Pass;      // fe80::/10 link-local
                     if ((b[0] & 0xFE) == 0xFC) return Verdict.Pass;                       // fc00::/7 unique local
                     if (b[0] == 0xFF) return Verdict.Pass;                                // multicast
+                    if (_hosts != null && !NetNames.Claimed(new IPAddress(b), _hosts, out _)) return Verdict.Pass;
                     return Verdict.Unreachable;                                           // global: the relay is IPv4
                 }
                 Array.Copy(b, 12, ip4, 0, 4);
             }
             if (!Redirectable(ip4)) return Verdict.Pass;
+            var host = "-";
+            if (_hosts != null)
+            {
+                if (!NetNames.Claimed(new IPAddress(ip4), _hosts, out var claimed)) return Verdict.Pass;
+                host = SafeToken(claimed, 255);
+            }
 
             if (v6socket)
             {
@@ -308,7 +320,7 @@ internal static class NetRelay
                 for (var i = 0; i < 4; i++) buf[4 + i] = _relayAddress[i];
                 newLen = 16;
             }
-            preamble = Preamble(ip4[0] + "." + ip4[1] + "." + ip4[2] + "." + ip4[3], port, "-");
+            preamble = Preamble(ip4[0] + "." + ip4[1] + "." + ip4[2] + "." + ip4[3], port, host);
             return Verdict.Redirect;
         }
         catch { return Verdict.Pass; }
@@ -439,7 +451,9 @@ internal static class NetRelay
                 if (v4.AddressFamily != AddressFamily.InterNetwork) continue;
                 var b = v4.GetAddressBytes();
                 if (!Redirectable(b)) continue;
-                var host = literal || name!.Length > 255 || SafeToken(name, 255) != name ? "-" : name;
+                string? claimed = null;
+                if (_hosts != null && (literal ? !NetNames.Claimed(v4, _hosts, out claimed) : !HostPatterns.Any(_hosts, name!))) continue;
+                var host = claimed != null ? SafeToken(claimed, 255) : literal || name!.Length > 255 || SafeToken(name, 255) != name ? "-" : name;
                 preamble = Preamble(v4.ToString(), port, host);
                 return true;
             }

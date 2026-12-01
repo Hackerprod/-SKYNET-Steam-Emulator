@@ -99,6 +99,8 @@ internal sealed class HookConfig
     public bool CaptureNet;
     /// <summary>[Capture] RelayPort = TCP port of the server's net relay; 0 = no relay.</summary>
     public int RelayPort;
+    /// <summary>[Capture] Hosts = comma separated host patterns (exact names or *.suffix): the relay redirects only the connections to those names; empty = every connection.</summary>
+    public string[] RelayHosts = Array.Empty<string>();
 
     public const string DefaultServer = "http://127.0.0.1:27080/";
     public bool Dedicated => Role == "dedicated";
@@ -127,6 +129,7 @@ internal sealed class HookConfig
         if (ini.Last("Capture", "Gc") is { } cg && bool.TryParse(cg.Trim(), out var cgb)) c.CaptureGc = cgb;
         if (ini.Last("Capture", "Net") is { } cn && bool.TryParse(cn.Trim(), out var cnb)) c.CaptureNet = cnb;
         if (ini.Last("Capture", "RelayPort") is { } rp && int.TryParse(rp.Trim(), out var relayPort) && relayPort > 0 && relayPort <= 65535) c.RelayPort = relayPort;
+        c.RelayHosts = HostPatterns.Parse(ini.Last("Capture", "Hosts"));
 
         c.Role = string.Equals(role, "dedicated", StringComparison.OrdinalIgnoreCase) ? "dedicated" : "client";
         c.LogSuffix = SanitiseSuffix(logSuffix);
@@ -149,5 +152,5 @@ internal sealed class HookConfig
         "Role=" + Role + " ini=" + IniPath + " ClientInstanceId=" + ClientInstanceId + " AppId=" + AppId +
         (CompatibilityAppId != 0 ? " CompatibilityAppId=" + CompatibilityAppId : "") + " ReportedAppId=" + ReportedAppId + " lang=" + Language +
         " account=" + AccountId + " persona=" + PersonaName + " server=" + ServerUrl + " logSuffix=" + LogSuffix +
-        (CaptureSession.Length > 0 ? " captureSession=" + CaptureSession : "") + (CaptureGc ? " captureGc" : "") + (CaptureNet ? " captureNet" : "") + (RelayPort > 0 ? " relayPort=" + RelayPort : "");
+        (CaptureSession.Length > 0 ? " captureSession=" + CaptureSession : "") + (CaptureGc ? " captureGc" : "") + (CaptureNet ? " captureNet" : "") + (RelayPort > 0 ? " relayPort=" + RelayPort : "") + (RelayHosts.Length > 0 ? " relayHosts=" + string.Join(",", RelayHosts) : "");
 }

@@ -151,11 +151,21 @@ internal static class NetHarness
     public static GcTap Tap = null!;
     public static long CertBaselineSsl = -2, CertBaselineAuthenticode = -2;
     public const string Session = "selftest";
+    /// <summary>The host patterns the relay of the checks is installed with, and the names its test destinations are taught as (NetNames.Remember): the addresses are literals nobody resolves.</summary>
+    public static readonly string[] RelayHosts = { "claimed.selftest.test", "*.wild.selftest.test" };
+    public const string ClaimedHost = "claimed.selftest.test";
     public static readonly List<string> RelayOnlyReports = new();
     public static bool RelayOnlyNetTap;
     public static int RelayOnlyNetRelayFailures = -1;
     private static string? _error;
     private static bool _done;
+
+    /// <summary>Teaches the resolver table the names of the test destinations (literals nobody resolves).</summary>
+    public static void Teach()
+    {
+        NetNames.Remember(ClaimedHost, System.Net.IPAddress.Parse("203.0.113.7"));
+        NetNames.Remember(ClaimedHost, System.Net.IPAddress.Parse("2001:db8::1"));
+    }
 
     /// <summary>Null when the setup worked, else why not.</summary>
     public static string? Setup()
@@ -164,13 +174,14 @@ internal static class NetHarness
         _done = true;
         try
         {
+            Teach();
             Ingest = new FakeIngest(); Ingest.Start();
             Relay = new FakeRelay();
             var serverUrl = "http://127.0.0.1:" + Ingest.Port + "/";
             CertBaselineSsl = Task.Run(() => CertVerdict(4)).GetAwaiter().GetResult();
             CertBaselineAuthenticode = Task.Run(() => CertVerdict(2)).GetAwaiter().GetResult();
             // the relay alone first (a relay port without the network recording): the relay is installed, NetTap is not; the role then adds NetTap to the same relay
-            NetRecorders.Install(serverUrl, Relay.Port, Session, false, (text, warning) => RelayOnlyReports.Add((warning ? "W " : "I ") + text));
+            NetRecorders.Install(serverUrl, Relay.Port, Session, RelayHosts, false, (text, warning) => RelayOnlyReports.Add((warning ? "W " : "I ") + text));
             RelayOnlyNetTap = NetTap.IsInstalled;
             RelayOnlyNetRelayFailures = NetRelay.Failures.Count;
             Tap = CaptureRole.Parse("capture:gc,net").Arm(serverUrl, Session, Relay.Port, out _)!;

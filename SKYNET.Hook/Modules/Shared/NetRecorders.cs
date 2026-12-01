@@ -13,16 +13,17 @@ internal static class NetRecorders
     /// <param name="serverUrl">Base URL of the SKYNET server (it receives the records and is never recorded itself).</param>
     /// <param name="relayPort">TCP port of the server's net relay; 0 = no redirect, only the recorder.</param>
     /// <param name="session">Capture session name (the folder name on the server).</param>
+    /// <param name="relayHosts">Host patterns (HostPatterns): the relay redirects only the connections to those names; empty = every connection.</param>
     /// <param name="captureNet">True: NetTap records the traffic after the relay. False: only the relay redirect is installed and nothing is recorded or uploaded by the hook.</param>
     /// <param name="report">Receives a line of text and whether it is a warning.</param>
-    public static void Install(string serverUrl, int relayPort, string session, bool captureNet, Action<string, bool> report)
+    public static void Install(string serverUrl, int relayPort, string session, string[] relayHosts, bool captureNet, Action<string, bool> report)
     {
         if (relayPort > 0)
         {
             try
             {
-                NetRelay.Install(serverUrl, relayPort, session);
-                report("net relay armed: port " + relayPort + ", session " + (session.Length > 0 ? session : "-") + (NetRelay.Failures.Count > 0 ? ", hooks missing: " + string.Join("; ", NetRelay.Failures) : "") + (NetRelay.ConnectExPointersMatch ? "" : ", ConnectEx pointers of the families differ"), false);
+                NetRelay.Install(serverUrl, relayPort, session, relayHosts);
+                report("net relay armed: port " + relayPort + (relayHosts.Length > 0 ? ", hosts " + string.Join(",", relayHosts) : "") + ", session " + (session.Length > 0 ? session : "-") + (NetRelay.Failures.Count > 0 ? ", hooks missing: " + string.Join("; ", NetRelay.Failures) : "") + (NetRelay.ConnectExPointersMatch ? "" : ", ConnectEx pointers of the families differ"), false);
             }
             catch (Exception ex) { report("NET-WARN net relay not installed (connections stay direct): " + ex.Message, true); }
         }

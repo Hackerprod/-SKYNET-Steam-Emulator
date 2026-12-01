@@ -51,7 +51,7 @@ internal sealed class CaptureRole
         if (Net)
         {
             var uploader = gcUploader;
-            NetRecorders.Install(serverUrl, relayPort, session, true, (text, warning) => { if (warning && uploader != null) Meta(uploader, "net-warning: " + text); });
+            NetRecorders.Install(serverUrl, relayPort, session, Array.Empty<string>(), true, (text, warning) => { if (warning && uploader != null) Meta(uploader, "net-warning: " + text); });
         }
         return tap;
     }

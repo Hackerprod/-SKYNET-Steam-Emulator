@@ -94,6 +94,7 @@ internal static class CaptureRoleChecks
             Check("ini keys: no [Capture] section, invalid port ignored", IniKeys("[Game Settings]\nAppId = 5\n", out var c3) && c3.CaptureSession.Length == 0 && c3.RelayPort == 0 && !c3.CaptureNet
                 && IniKeys("[Capture]\nSession = s\nRelayPort = 70000\n", out var c4) && c4.RelayPort == 0);
 
+            Check("ini keys: Hosts list", IniKeys("[Capture]\nSession = s\nRelayPort = 5\nHosts = a.test,*.B.test\n", out var c5) && c5.RelayHosts.SequenceEqual(new[] { "a.test", "*.b.test" }) && c3.RelayHosts.Length == 0);
             var redirected = new byte[16]; redirected[0] = 2; redirected[2] = 0x01; redirected[3] = 0xBB; redirected[4] = 203; redirected[5] = 0; redirected[6] = 113; redirected[7] = 7;
             var nb = Task.Run(() => NonBlockingConnect(2, redirected)).GetAwaiter().GetResult();      // not on this thread: it installed the hooks and is excluded from them
             Check("non-blocking connect redirected to the relay: the game reads WSAEWOULDBLOCK", nb.Rc == -1 && nb.Err == 10035, "rc " + nb.Rc + " err " + nb.Err);
