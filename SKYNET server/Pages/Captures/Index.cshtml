@@ -11,11 +11,27 @@
 }
 
 <style>
-    .cap-item { position: relative; }
-    .cap-del { position: absolute; right: 1rem; top: 1rem; width: 2rem; height: 2rem; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; border-radius: 0.5rem; background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); opacity: 0.45; cursor: pointer; transition: all 0.2s; }
+    .cap-list { background: #161616; border: 1px solid #222222; border-radius: 0.75rem; overflow: hidden; }
+    .cap-item { display: flex; align-items: center; gap: 0.75rem; padding-right: 1rem; border-bottom: 1px solid #222222; transition: background 0.2s; }
+    .cap-item:last-child { border-bottom: 0; }
+    .cap-item:hover { background: #111111; }
+    .cap-link { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; padding: 1rem 0 1rem 1.5rem; color: inherit; text-decoration: none; }
+    .cap-main { flex: 1 1 14rem; min-width: 0; display: flex; align-items: center; gap: 1rem; }
+    .cap-icon { width: 2.5rem; height: 2.5rem; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 0.5rem; background: rgba(59, 130, 246, 0.1); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.2); }
+    .cap-text { flex: 1; min-width: 0; }
+    .cap-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.2s; }
+    .cap-item:hover .cap-name { color: #3b82f6; }
+    .cap-date { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: #888888; }
+    .cap-files { display: flex; flex-wrap: wrap; gap: 0.5rem; min-width: 0; max-width: 100%; }
+    .cap-file { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; padding: 0.25rem 0.625rem; border-radius: 999px; background: rgba(59, 130, 246, 0.1); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.2); }
+    .cap-file.empty { background: #0a0a0a; color: #888888; border-color: #222222; }
+    .cap-file .dim { color: #888888; }
+    .cap-go { flex-shrink: 0; font-size: 0.75rem; color: #888888; display: none; }
+    .cap-item:hover .cap-go { color: #fff; }
+    .cap-del { flex-shrink: 0; width: 2rem; height: 2rem; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; border-radius: 0.5rem; background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); opacity: 0.7; cursor: pointer; transition: all 0.2s; }
     .cap-item:hover .cap-del, .cap-del:focus { opacity: 1; }
     .cap-del:hover { background: #ef4444; color: #fff; }
-    @@media (min-width: 768px) { .cap-del { top: 50%; transform: translateY(-50%); } }
+    @@media (min-width: 768px) { .cap-go { display: block; } }
 </style>
 
 <div class="space-y-6">
@@ -39,38 +55,34 @@
     }
     else
     {
-        <div class="bg-skynet-card border border-skynet-border rounded-xl overflow-hidden">
+        <div class="cap-list">
             @foreach (var session in Model.Sessions)
             {
-                <div class="cap-item border-b border-skynet-border group" data-session="@session.Session @session.Name">
-                <a asp-page="/Captures/View" asp-route-session="@session.Session"
-                   class="flex flex-col md:flex-row md:items-center gap-3 md:gap-6 pl-6 pr-16 py-4 hover:bg-skynet-dark transition">
-                    <div class="w-10 h-10 rounded-lg bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/20 flex items-center justify-center shrink-0">
-                        <i class="fas fa-box-archive text-sm"></i>
-                    </div>
-                    <div class="flex-1 min-w-0">
-                        <p class="font-bold truncate group-hover:text-skynet-accent transition">@session.Name</p>
-                        <p class="text-[10px] text-skynet-muted uppercase tracking-widest">@session.DateUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</p>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        @if (session.Files.Count == 0)
-                        {
-                            <span class="text-[10px] px-2.5 py-1 rounded-full font-black bg-skynet-black text-skynet-muted border border-skynet-border uppercase tracking-widest">Empty</span>
-                        }
-                        @foreach (var file in session.Files)
-                        {
-                            var label = labels.GetValueOrDefault(file.Source, (file.Source, "fa-file"));
-                            <span class="text-[10px] px-2.5 py-1 rounded-full font-black bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/20 uppercase tracking-widest">
-                                <i class="fas @label.Item2 mr-1"></i>@label.Item1 @file.Records.ToString("N0") <span class="text-skynet-muted">@IndexModel.Size(file.Bytes)</span>
-                            </span>
-                        }
-                    </div>
-                    <i class="fas fa-chevron-right text-xs text-skynet-muted group-hover:text-white transition hidden md:block"></i>
-                </a>
-                <button type="button" onclick="deleteCapture('@session.Session', '@session.Name', function () { location.reload(); })" title="Delete capture"
-                        class="cap-del">
-                    <i class="fas fa-trash"></i>
-                </button>
+                <div class="cap-item" data-session="@session.Session @session.Name">
+                    <a asp-page="/Captures/View" asp-route-session="@session.Session" class="cap-link">
+                        <div class="cap-main">
+                            <div class="cap-icon"><i class="fas fa-box-archive text-sm"></i></div>
+                            <div class="cap-text">
+                                <p class="cap-name">@session.Name</p>
+                                <p class="cap-date">@session.DateUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</p>
+                            </div>
+                        </div>
+                        <div class="cap-files">
+                            @if (session.Files.Count == 0)
+                            {
+                                <span class="cap-file empty">Empty</span>
+                            }
+                            @foreach (var file in session.Files)
+                            {
+                                var label = labels.GetValueOrDefault(file.Source, (file.Source, "fa-file"));
+                                <span class="cap-file"><i class="fas @label.Item2"></i>@label.Item1 @file.Records.ToString("N0") <span class="dim">@IndexModel.Size(file.Bytes)</span></span>
+                            }
+                        </div>
+                    </a>
+                    <i class="fas fa-chevron-right cap-go"></i>
+                    <button type="button" onclick="deleteCapture('@session.Session', '@session.Name', function () { location.reload(); })" title="Delete capture" class="cap-del">
+                        <i class="fas fa-trash"></i>
+                    </button>
                 </div>
             }
         </div>
