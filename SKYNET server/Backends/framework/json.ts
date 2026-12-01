@@ -1,8 +1,19 @@
-// JSON helpers on top of the host parser. The runtime has no JSON.parse; stringify is compact only.
+// JSON helpers. stringify is compact only.
 
 export const json = {
-    // null when the text is not valid JSON (and for the JSON text "null"): untrusted text is checked by the caller.
-    parse: (text: string): any => beJsonParse(text),
+    // null when the text is not valid JSON, when it exceeds the runtime parse limits (1 Mi characters, depth 64) and
+    // for the JSON text "null": untrusted text is checked by the caller and must never fail the request.
+    parse: (text: string): any => {
+        try {
+            return JSON.parse(text);
+        } catch (e) {
+            const error: any = e;
+            if (error.name === "SyntaxError" || error.name === "RangeError") {
+                return null;
+            }
+            throw e;
+        }
+    },
     stringify: (value: any): string => JSON.stringify(value),
     // Own keys of an object (for..in also works on host objects).
     keys: (value: any): string[] => {
@@ -27,7 +38,7 @@ export const json = {
         }
         return current == null ? fallback : current;
     },
-    // Coercions that never use '+' on untyped values.
+    // Coercions of an untyped value with a fallback.
     asString: (value: any, fallback: string = ""): string => (value == null ? fallback : String(value)),
     asNumber: (value: any, fallback: number = 0): number => {
         if (value == null) {

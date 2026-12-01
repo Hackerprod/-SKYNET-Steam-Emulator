@@ -1,22 +1,13 @@
 // HS256 JSON Web Tokens. Compact output: header {"alg":"HS256","typ":"JWT"} then the claims in insertion order.
 import { crypto, enc } from "./crypto";
+import { json } from "./json";
 import { time } from "./time";
 
 const HEADER_TEXT = '{"alg":"HS256","typ":"JWT"}';
 
 // True when every character belongs to the base64url alphabet.
 function isBase64UrlText(text: string): boolean {
-    if (text.length === 0 || text.length % 4 === 1) {
-        return false;
-    }
-    for (let i = 0; i < text.length; i++) {
-        const c = text.charCodeAt(i);
-        const ok = (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 45 || c === 95;
-        if (!ok) {
-            return false;
-        }
-    }
-    return true;
+    return text.length > 0 && text.length % 4 !== 1 && /^[A-Za-z0-9_-]+$/.test(text);
 }
 
 function sameText(a: string, b: string): boolean {
@@ -44,7 +35,7 @@ function partToObject(part: string): any {
     if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) {
         return null;
     }
-    return beJsonParse(trimmed);
+    return json.parse(trimmed);
 }
 
 export const jwt = {

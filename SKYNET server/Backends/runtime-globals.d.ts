@@ -4,20 +4,25 @@
 // Value rules at the host boundary:
 // - integers arrive as Int32 (or Int64 when they do not fit), fractions as Float64, absent values as null
 // - byte arrays alias the host buffer and must be treated as read-only
-// - a host function never throws into the script (TypeScript cannot catch it). Invalid input data (malformed JSON,
-//   base64 or hex text, bytes that are not UTF-8, a key RSA cannot use, a request body with a corrupt or unsupported
-//   Content-Encoding) makes it return null and nothing else, so the handler can answer 400 itself. Any other failure
-//   (a bug, an I/O error, an argument of the wrong type) is recorded, the function returns null and the request is
-//   answered with HTTP 500 after the handler returns
+// - invalid input data (malformed base64 or hex text, bytes that are not UTF-8, a key RSA cannot use, a request body
+//   with a corrupt or unsupported Content-Encoding) makes a host function return null and nothing else, so the handler
+//   can answer 400 itself. A failure of the environment (an I/O or database error) throws Error("Host function
+//   failed") into the script, where try/catch can handle it; uncaught, the request is answered with HTTP 500. Any
+//   other failure (an argument of the wrong type, a call in the wrong state) is a bug: the script cannot catch it
 // - only framework/ may call these functions; modules use the framework API
 
 declare global {
+    // Standard runtime global: UTF-8 encoding of a string.
+    class TextEncoder {
+        encode(text?: string): Uint8Array;
+    }
+
     interface BeRequestInfo {
         method: string;
         host: string;
         path: string;
         query: string;
-        headers: string[][];
+        headers: [string, string][];
         session: string;
         clientIp: string;
         pid: number;
@@ -47,7 +52,7 @@ declare global {
     function beReqText(): string | null;
 
     // Decision (the last call wins; no call means the request is forwarded unchanged)
-    function beRespond(status: number, headers: string[][], body: Uint8Array | null): void;
+    function beRespond(status: number, headers: [string, string][], body: Uint8Array | null): void;
     function beFallthrough(): void;
 
     // WebSocket (valid only while a WebSocket event is handled). beWsAccept is the decision of an `open` event, next to
@@ -59,9 +64,7 @@ declare global {
     function beWsSendBinary(bytes: Uint8Array): void;
     function beWsClose(code: number, reason: string): void;
 
-    // Data (beJsonParse gives null for text that is not JSON, like the JSON text "null")
-    function beJsonParse(text: string): unknown;
-    function beUtf8Encode(text: string): Uint8Array;
+    // Data
     function beUtf8Decode(bytes: Uint8Array): string | null;
     function beBase64Encode(bytes: Uint8Array, urlSafe: boolean): string;
     function beBase64Decode(text: string): Uint8Array | null;

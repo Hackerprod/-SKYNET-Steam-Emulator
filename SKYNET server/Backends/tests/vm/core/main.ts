@@ -30,7 +30,7 @@ app.get("/asyncfail", async () => {
 });
 app.get("/bad", () => ({ nonsense: true }));
 app.any("/any", (req) => res.text(req.method));
-app.put("/bytes", () => res.bytes(beUtf8Encode("raw"), "application/octet-stream", 201, [["X-A", "1"]]));
+app.put("/bytes", () => res.bytes(new TextEncoder().encode("raw"), "application/octet-stream", 201, [["X-A", "1"]]));
 app.get("/empty", () => res.empty());
 app.get("/q", (req) => res.json({ a: req.queryParam("a"), b: req.queryParam("b c"), none: req.queryParam("zz") }));
 app.get("/dup", () => res.text("first"));

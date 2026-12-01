@@ -16,7 +16,7 @@ app.ws("/echo", {
         c.send("second");
     },
     message: (c, m) => {
-        c.data.count = c.data.count + 1;
+        c.data.count++;
         if (m.isText && m.text === "bye") {
             c.send("closing");
             c.close();

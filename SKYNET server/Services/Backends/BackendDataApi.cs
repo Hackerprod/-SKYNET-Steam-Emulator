@@ -3,15 +3,13 @@ using TypeSharp.VM.Memory;
 
 namespace SKYNET_server.Services.Backends;
 
-/// <summary>Host functions for data conversion: JSON parse, UTF-8, base64 (standard and url-safe) and hex. Text or bytes that are not valid for the conversion give null (see <see cref="BackendInputException"/>).</summary>
+/// <summary>Host functions for data conversion: UTF-8 decoding, base64 (standard and url-safe) and hex. Text or bytes that are not valid for the conversion give null (see <see cref="BackendInputException"/>).</summary>
 internal sealed class BackendDataApi : IBackendHostApi
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     public IEnumerable<(string Name, Func<TsValue[], TsValue?> Function)> Functions()
     {
-        yield return ("beJsonParse", a => Decode(a, "beJsonParse.text", TsJson.FromText));
-        yield return ("beUtf8Encode", a => BackendArgs.Bytes(Encoding.UTF8.GetBytes(BackendArgs.String(a, 0, "beUtf8Encode.text"))));
         yield return ("beUtf8Decode", a =>
         {
             var bytes = BackendArgs.Bytes(a, 0, "beUtf8Decode.bytes");

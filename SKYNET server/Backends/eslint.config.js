@@ -8,34 +8,28 @@ const configDirectory = path.dirname(fileURLToPath(import.meta.url));
 // The embedded TypeScript runtime compiles only a subset of the language (see README.md). These rules reject the
 // constructs that fail to compile or silently misbehave there.
 const unsupported = [
-    { selector: "TSEnumDeclaration", message: "enum is not supported by the runtime; use string constants." },
-    { selector: "BinaryExpression[operator='instanceof']", message: "instanceof is not supported; test a kind field." },
+    {
+        selector: "TSEnumDeclaration",
+        message: "enum: only a simple numeric enum read as Enum.Member works (no enum object); use constants."
+    },
+    {
+        selector: "BinaryExpression[operator='instanceof']",
+        message: "instanceof works only on a direct new of a non-exported class; test a kind field."
+    },
     {
         selector: "ClassDeclaration[superClass]",
-        message: "class inheritance (including extends Error) is not supported."
-    },
-    {
-        selector: "Literal[regex]",
-        message: "regular expressions only support .test; replace/split with a regex do nothing."
-    },
-    {
-        selector: "MemberExpression[object.name='JSON'][property.name='parse']",
-        message: "JSON.parse does not exist; use json.parse."
+        message: "class inheritance is not supported (extends Error only for a non-exported class)."
     },
     {
         selector: "MemberExpression[object.name='Object']",
-        message: "Object.* does not exist; use for..in or json.keys."
+        message:
+            "Object.* is not used: Object.keys throws a TypeError on host-returned objects (use json.keys); entries, values and assign do not exist."
     },
-    {
-        selector: "MemberExpression[object.name='Date'][property.name='now']",
-        message: "Date.now does not exist; use time.nowMs."
-    },
-    { selector: "NewExpression[callee.name='TextEncoder']", message: "TextEncoder is not usable; use enc.utf8." },
     { selector: "NewExpression[callee.name='TextDecoder']", message: "TextDecoder is not usable; use enc.utf8Text." },
-    { selector: "TSTupleType", message: "tuple types do not compile; use string[][]." },
     {
-        selector: "TSTypeReference[typeName.name='Record']",
-        message: "Record<> is not supported; use an interface with an index signature."
+        selector:
+            "TSTypeReference[typeName.name='Record']:not([typeArguments.params.0.type='TSStringKeyword'][typeArguments.params.1.type='TSNumberKeyword'])",
+        message: "Record<> works only as Record<string, number>; use an interface with an index signature."
     },
     {
         selector: "PropertyDefinition[readonly=true]",
@@ -47,10 +41,6 @@ const unsupported = [
     {
         selector: "Property[method=true]",
         message: "method shorthand in object literals is not supported; use name: () => ..."
-    },
-    {
-        selector: "ArrowFunctionExpression > Identifier[optional=true]",
-        message: "optional parameters on arrow functions fail; use a default value."
     },
     { selector: "ForStatement[test=null]", message: "for(;;) loops are not supported; use while." },
     { selector: "MemberExpression[property.name='substr']", message: "String#substr does not exist; use substring." },

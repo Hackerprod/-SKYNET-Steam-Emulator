@@ -1,5 +1,6 @@
 // Files under the module's fixtures folder (read-only, relative paths with '/').
 import { failure } from "./errors";
+import { json } from "./json";
 
 function checkPath(path: string): void {
     if (path.length === 0 || path.startsWith("/") || path.includes("\\") || path.includes("..") || path.includes(":")) {
@@ -31,7 +32,7 @@ export const fixtures = {
     },
     json: (path: string): any => {
         checkPath(path);
-        const value = beJsonParse(textOf(path));
+        const value = json.parse(textOf(path));
         if (value == null) {
             throw failure(500, `fixture '${path}' is not valid JSON`);
         }

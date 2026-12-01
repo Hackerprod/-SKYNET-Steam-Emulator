@@ -2,13 +2,11 @@
 import { App } from "../../../framework/backend";
 
 const lines: string[] = [];
-let failures = 0;
 
 export function check(name: string, ok: boolean, detail: string = ""): void {
     if (ok) {
         lines.push(`PASS ${name}`);
     } else {
-        failures = failures + 1;
         lines.push(`FAIL ${name} ${detail}`);
     }
 }
@@ -48,7 +46,7 @@ export async function call(
     headers: string[][] = [],
     body: string = ""
 ): Promise<Decision> {
-    beTestSetRequest(method, "api.example.test", path, query, headers, beUtf8Encode(body));
+    beTestSetRequest(method, "api.example.test", path, query, headers, new TextEncoder().encode(body));
     await app.dispatch();
     return beTestDecision();
 }

@@ -2,17 +2,18 @@
 
 const RANDOM_ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
-// Removes trailing '=' without regular expressions.
+// Removes trailing '='. A loop instead of replace(/=+$/, ""): a regular expression literal that starts with '=' does not
+// lex in the runtime (roadmap RT-19).
 function stripPadding(text: string): string {
     let end = text.length;
     while (end > 0 && text.charAt(end - 1) === "=") {
-        end = end - 1;
+        end--;
     }
     return text.substring(0, end);
 }
 
 export const enc = {
-    utf8: (text: string): Uint8Array => beUtf8Encode(text),
+    utf8: (text: string): Uint8Array => new TextEncoder().encode(text),
     // null when the bytes are not valid UTF-8.
     utf8Text: (bytes: Uint8Array): string | null => beUtf8Decode(bytes),
     base64: (bytes: Uint8Array): string => beBase64Encode(bytes, false),
@@ -43,7 +44,7 @@ export const crypto = {
                     chars.push(RANDOM_ID_ALPHABET.charAt(value % 62));
                 }
             }
-            guard = guard + 1;
+            guard++;
         }
         return chars.join("");
     },

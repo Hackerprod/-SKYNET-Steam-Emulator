@@ -8,7 +8,7 @@ $serverRoot = Resolve-Path "$root\.."
 # Used only while the C# host has not been written yet.
 $contractFallback = @(
     "beReq", "beReqBody", "beReqText", "beRespond", "beFallthrough",
-    "beJsonParse", "beUtf8Encode", "beUtf8Decode", "beBase64Encode", "beBase64Decode", "beHexEncode", "beHexDecode",
+    "beUtf8Decode", "beBase64Encode", "beBase64Decode", "beHexEncode", "beHexDecode",
     "beSha256", "beHmacSha256", "beRandomBytes", "beRsaEncrypt",
     "beDbGet", "beDbPut", "beDbDelete", "beDbList", "beFixtureExists", "beFixtureBytes", "beLog",
     "beWsEvent", "beWsAccept", "beWsSend", "beWsSendBinary", "beWsClose"

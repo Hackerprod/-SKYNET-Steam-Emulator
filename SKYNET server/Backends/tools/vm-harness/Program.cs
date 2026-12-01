@@ -130,7 +130,7 @@ sealed class FakeHost
     public static readonly string[] ContractNames =
     {
         "beReq", "beReqBody", "beReqText", "beRespond", "beFallthrough",
-        "beJsonParse", "beUtf8Encode", "beUtf8Decode", "beBase64Encode", "beBase64Decode", "beHexEncode", "beHexDecode",
+        "beUtf8Decode", "beBase64Encode", "beBase64Decode", "beHexEncode", "beHexDecode",
         "beSha256", "beHmacSha256", "beRandomBytes", "beRsaEncrypt",
         "beDbGet", "beDbPut", "beDbDelete", "beDbList", "beFixtureExists", "beFixtureBytes", "beLog",
         "beWsEvent", "beWsAccept", "beWsSend", "beWsSendBinary", "beWsClose"
@@ -318,7 +318,7 @@ sealed class FakeHost
         });
         b.RegisterHostFunction("be", "beFallthrough", _ => { _decision = "fallthrough"; return TsValue.Void; });
 
-        // WebSocket: a misuse is recorded as a fault and the call does nothing, like the server host (nothing throws into the script).
+        // WebSocket: a misuse is recorded as a fault and the call does nothing, unlike the server host, which throws and ends the handler; the suites assert that `faults` is empty.
         b.RegisterHostFunction("be", "beWsEvent", _ =>
         {
             if (!_wsActive) { _wsFaults.Add("no websocket event is being handled"); return TsValue.Null; }
@@ -356,8 +356,6 @@ sealed class FakeHost
         });
 
         // Invalid input data gives null like the server host (it returns, nothing is recorded); a wrong argument type throws.
-        b.RegisterHostFunction("be", "beJsonParse", a => InputOrNull(() => FromJson(JsonDocument.Parse(Str(a, 0)).RootElement.Clone())));
-        b.RegisterHostFunction("be", "beUtf8Encode", a => TsValue.FromUint8Array(Encoding.UTF8.GetBytes(Str(a, 0))));
         b.RegisterHostFunction("be", "beUtf8Decode", a => InputOrNull(() => TsValue.FromString(new UTF8Encoding(false, true).GetString(Bytes(a, 0)))));
         b.RegisterHostFunction("be", "beBase64Encode", a =>
         {

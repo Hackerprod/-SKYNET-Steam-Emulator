@@ -1,5 +1,6 @@
 // WebSocket connections of a module: the connection object handed to handlers, the registry that maps host events to
 // it, and the delivery of message and close events. Routing of the upgrade request lives in router.ts.
+import { enc } from "./crypto";
 import { BackendRequest } from "./http";
 
 export interface WsMessage {
@@ -89,7 +90,7 @@ export async function wsDeliver(ev: any): Promise<boolean> {
                 text: text,
                 bytes: bytes,
                 isText: text != null,
-                size: text != null ? beUtf8Encode(text).length : bytes == null ? 0 : bytes.length
+                size: text != null ? enc.utf8(text).length : bytes == null ? 0 : bytes.length
             };
             await handler(conn, message);
         }

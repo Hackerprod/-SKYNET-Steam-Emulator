@@ -1,8 +1,10 @@
 // Request and response types, the request wrapper over the host exchange, and the response helpers.
 
+import { enc } from "./crypto";
 import { failure } from "./errors";
+import { json } from "./json";
 
-export type HeaderPairs = string[][];
+export type HeaderPairs = [string, string][];
 
 export interface BackendRequest {
     readonly method: string;
@@ -69,17 +71,17 @@ export function percentDecode(text: string, plusAsSpace: boolean): string {
             i = i + 3;
         } else if (c === "+" && plusAsSpace) {
             bytes.push(32);
-            i = i + 1;
+            i++;
         } else {
             const code = text.charCodeAt(i);
             if (code < 128) {
                 bytes.push(code);
             } else {
-                for (const b of beUtf8Encode(c)) {
+                for (const b of enc.utf8(c)) {
                     bytes.push(b);
                 }
             }
-            i = i + 1;
+            i++;
         }
     }
     const decoded = beUtf8Decode(new Uint8Array(bytes));
@@ -180,7 +182,7 @@ export class HttpRequest implements BackendRequest {
 
     json(): any {
         const text = this.text();
-        return text == null ? null : beJsonParse(text);
+        return text == null ? null : json.parse(text);
     }
 
     jsonOrFail(): any {
@@ -204,7 +206,11 @@ function hasHeader(headers: HeaderPairs, name: string): boolean {
 
 // Adds a Content-Type unless the module already supplied one.
 function withContentType(headers: HeaderPairs, contentType: string): HeaderPairs {
-    return hasHeader(headers, "content-type") ? headers : [["Content-Type", contentType]].concat(headers);
+    if (hasHeader(headers, "content-type")) {
+        return headers;
+    }
+    const withType: HeaderPairs = [["Content-Type", contentType]];
+    return withType.concat(headers);
 }
 
 function respond(status: number, headers: HeaderPairs, body: Uint8Array | null): BackendResponse {
@@ -214,17 +220,13 @@ function respond(status: number, headers: HeaderPairs, body: Uint8Array | null):
 // Response helpers. Date, Content-Length and Connection are set by the relay.
 export const res = {
     json: (body: any, status: number = 200, headers: HeaderPairs = []): BackendResponse =>
-        respond(
-            status,
-            withContentType(headers, "application/json; charset=utf-8"),
-            beUtf8Encode(JSON.stringify(body))
-        ),
+        respond(status, withContentType(headers, "application/json; charset=utf-8"), enc.utf8(JSON.stringify(body))),
     text: (
         body: string,
         status: number = 200,
         contentType: string = "text/plain; charset=utf-8",
         headers: HeaderPairs = []
-    ): BackendResponse => respond(status, withContentType(headers, contentType), beUtf8Encode(body)),
+    ): BackendResponse => respond(status, withContentType(headers, contentType), enc.utf8(body)),
     bytes: (body: Uint8Array, contentType: string, status: number = 200, headers: HeaderPairs = []): BackendResponse =>
         respond(status, withContentType(headers, contentType), body),
     // No body and no Content-Type.
@@ -234,13 +236,13 @@ export const res = {
         respond(
             status,
             [["Content-Type", "application/json; charset=utf-8"]],
-            beUtf8Encode(JSON.stringify({ error: message }))
+            enc.utf8(JSON.stringify({ error: message }))
         ),
     notFound: (message: string = "not found"): BackendResponse =>
         respond(
             404,
             [["Content-Type", "application/json; charset=utf-8"]],
-            beUtf8Encode(JSON.stringify({ error: message }))
+            enc.utf8(JSON.stringify({ error: message }))
         ),
     // Copy of a response with extra headers appended.
     withHeaders: (response: BackendResponse, extra: HeaderPairs): BackendResponse =>

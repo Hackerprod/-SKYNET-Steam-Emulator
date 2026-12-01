@@ -24,7 +24,7 @@ internal sealed class BackendWebSocketSelfCheck
         export async function handle(): Promise<boolean> {
             const r = beReq();
             if (r.path === "/hello") {
-                beRespond(200, [["Content-Type", "text/plain"]], beUtf8Encode("hi"));
+                beRespond(200, [["Content-Type", "text/plain"]], new TextEncoder().encode("hi"));
                 return true;
             }
             return false;
@@ -35,7 +35,7 @@ internal sealed class BackendWebSocketSelfCheck
             const path = beReq().path;
             if (e.kind === "open") {
                 if (path === "/ws/reject") {
-                    beRespond(403, [["Content-Type", "text/plain"]], beUtf8Encode("denied"));
+                    beRespond(403, [["Content-Type", "text/plain"]], new TextEncoder().encode("denied"));
                     return true;
                 }
                 if (path === "/ws/open-boom") {

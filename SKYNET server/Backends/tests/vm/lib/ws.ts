@@ -40,7 +40,7 @@ export async function wsOpen(
     headers: string[][] = [],
     host: string = "ws.example.test"
 ): Promise<WsResult> {
-    beTestSetRequest("GET", host, path, query, headers, beUtf8Encode(""));
+    beTestSetRequest("GET", host, path, query, headers, new TextEncoder().encode(""));
     beTestSetWsEvent("open", connId);
     const handled = await entry();
     return result(handled);
