@@ -36,9 +36,6 @@ internal sealed class BackendExchangeSlot
 {
     public BackendExchange? Current { get; set; }
 
-    /// <summary>First host-function failure of the current invocation. Host functions never throw into the script: they record it here and return null.</summary>
-    public Exception? Failure { get; set; }
-
     public BackendExchange Require() => Current ?? throw new InvalidOperationException("no backend request is being handled");
 }
 

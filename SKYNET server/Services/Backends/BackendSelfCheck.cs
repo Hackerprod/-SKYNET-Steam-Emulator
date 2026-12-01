@@ -38,7 +38,16 @@ public static class BackendSelfCheck
         }
 
         function json(status: number, value: any): void {
-            beRespond(status, [["Content-Type", "application/json"]], beUtf8Encode(JSON.stringify(value)));
+            beRespond(status, [["Content-Type", "application/json"]], new TextEncoder().encode(JSON.stringify(value)));
+        }
+
+        function badJson(): boolean {
+            try {
+                JSON.parse("{bad");
+                return false;
+            } catch (e) {
+                return true;
+            }
         }
 
         export async function handle(): Promise<boolean> {
@@ -50,7 +59,7 @@ public static class BackendSelfCheck
                 return true;
             }
             if (p === "/echo") {
-                const body = beJsonParse(beReqText());
+                const body = JSON.parse(beReqText());
                 json(200, { n: body.n, isOne: body.n === 1, x: header("x-test"), len: beReqBody().length, method: r.method });
                 return true;
             }
@@ -81,10 +90,20 @@ public static class BackendSelfCheck
                 json(200, { reached: true });
                 return true;
             }
+            if (p === "/hostcatch") {
+                try {
+                    beFixtureBytes("missing.bin");
+                    json(200, { caught: false });
+                } catch (e) {
+                    const err: any = e;
+                    json(200, { caught: true, name: err.name, message: err.message });
+                }
+                return true;
+            }
             if (p === "/badinput") {
-                const rsa = beRsaEncrypt("not a pem", beUtf8Encode("x"), "pkcs1");
+                const rsa = beRsaEncrypt("not a pem", new TextEncoder().encode("x"), "pkcs1");
                 json(200, {
-                    json: beJsonParse("{bad") == null,
+                    json: badJson(),
                     b64: beBase64Decode("!!!") == null,
                     hex: beHexDecode("zz") == null,
                     utf8: beUtf8Decode(beHexDecode("c328")) == null,
@@ -101,7 +120,7 @@ public static class BackendSelfCheck
             }
             if (p === "/wrongtype") {
                 const n: any = 5;
-                beUtf8Encode(n);
+                beUtf8Decode(n);
                 beLog("info", "after-wrongtype");
                 json(200, { reached: true });
                 return true;
@@ -115,26 +134,26 @@ public static class BackendSelfCheck
                 return true;
             }
             if (p === "/headbody") {
-                beRespond(200, [["Content-Type", "text/plain"]], beUtf8Encode("headbody"));
+                beRespond(200, [["Content-Type", "text/plain"]], new TextEncoder().encode("headbody"));
                 return true;
             }
             if (p === "/crypto") {
-                const key = beUtf8Encode("Jefe");
-                const data = beUtf8Encode("what do ya want for nothing?");
+                const key = new TextEncoder().encode("Jefe");
+                const data = new TextEncoder().encode("what do ya want for nothing?");
                 json(200, {
-                    sha: beHexEncode(beSha256(beUtf8Encode("abc"))),
+                    sha: beHexEncode(beSha256(new TextEncoder().encode("abc"))),
                     hmac: beHexEncode(beHmacSha256(key, data)),
                     b64u: beBase64Encode(beHexDecode("fbff"), true),
                     b64: beBase64Encode(beHexDecode("fbff"), false),
                     back: beHexEncode(beBase64Decode("-_8")),
                     rnd: beRandomBytes(16).length,
-                    text: beUtf8Decode(beUtf8Encode("héllo"))
+                    text: beUtf8Decode(new TextEncoder().encode("héllo"))
                 });
                 return true;
             }
             if (p === "/rsa") {
-                const b = beJsonParse(beReqText());
-                json(200, { ct: beBase64Encode(beRsaEncrypt(b.pem, beUtf8Encode("secret"), b.padding), false) });
+                const b = JSON.parse(beReqText());
+                json(200, { ct: beBase64Encode(beRsaEncrypt(b.pem, new TextEncoder().encode("secret"), b.padding), false) });
                 return true;
             }
             if (p === "/fixture") {
@@ -148,7 +167,7 @@ public static class BackendSelfCheck
                 return true;
             }
             if (p === "/ints") {
-                const o = beJsonParse("{\"a\":1101,\"c\":1.5}");
+                const o = JSON.parse("{\"a\":1101,\"c\":1.5}");
                 json(200, { a: o.a === 1101, c: o.c === 1.5 });
                 return true;
             }
@@ -437,9 +456,11 @@ public static class BackendSelfCheck
         check(boom.StatusCode == HttpStatusCode.InternalServerError && boomBody == "{\"error\":\"backend module error\",\"module\":\"sample\"}", "handler exception: 500 JSON, not forwarded");
         check(trace.GetSince(0).Any(e => e.Kind == "error" && e.Path == "/boom") && router.Claims("api.selftest.test"), "handler exception: logged in the trace, host still claimed");
         var hostBoom = await http.GetAsync(Url("api.selftest.test", "/hostboom"));
-        check(hostBoom.StatusCode == HttpStatusCode.InternalServerError && trace.GetSince(0).Any(e => e.Kind == "log:info" && e.Detail == "after-failure"), "host fault (missing fixture file): the function returned instead of throwing (script continued), request answered 500");
+        check(hostBoom.StatusCode == HttpStatusCode.InternalServerError && !trace.GetSince(0).Any(e => e.Kind == "log:info" && e.Detail == "after-failure") && trace.GetSince(0).Any(e => e.Kind == "error" && e.Detail.Contains("host function failed")), "environment fault (missing fixture file): the function throws the recoverable error, the uncaught handler ends in 500, the cause is traced");
+        var hostCatch = JsonDocument.Parse(await http.GetStringAsync(Url("api.selftest.test", "/hostcatch"))).RootElement;
+        check(hostCatch.GetProperty("caught").GetBoolean() && hostCatch.GetProperty("name").GetString() == "Error" && hostCatch.GetProperty("message").GetString() == "Host function failed", "environment fault caught by the script: Error(\"Host function failed\"), the request is answered 200");
         var wrongType = await http.GetAsync(Url("api.selftest.test", "/wrongtype"));
-        check(wrongType.StatusCode == HttpStatusCode.InternalServerError && trace.GetSince(0).Any(e => e.Kind == "log:info" && e.Detail == "after-wrongtype"), "host fault (argument of the wrong type): script continued, request answered 500");
+        check(wrongType.StatusCode == HttpStatusCode.InternalServerError && !trace.GetSince(0).Any(e => e.Kind == "log:info" && e.Detail == "after-wrongtype"), "host bug (argument of the wrong type): not catchable, the handler ends, request answered 500");
         var gzipBad = new ByteArrayContent(Encoding.UTF8.GetBytes("not gzip data"));
         gzipBad.Headers.ContentEncoding.Add("gzip");
         var badInput = await http.PostAsync(Url("api.selftest.test", "/badinput"), gzipBad);

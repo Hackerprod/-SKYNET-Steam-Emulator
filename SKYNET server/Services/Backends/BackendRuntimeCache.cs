@@ -1,5 +1,8 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
 using TypeSharp.Hosting;
+using TypeSharp.VM.Interpreter;
 using TypeSharp.VM.Memory;
 
 namespace SKYNET_server.Services.Backends;
@@ -149,15 +152,9 @@ public sealed class BackendRuntimeCache : IDisposable
             Refresh(slot, definition);
             var exchange = new BackendExchange(request);
             slot.Exchange.Current = exchange;
-            slot.Exchange.Failure = null;
             try
             {
                 slot.Runtime!.InvokeAsync<bool>(definition.Id, "handle").GetAwaiter().GetResult();
-                if (slot.Exchange.Failure != null)
-                {
-                    throw new InvalidOperationException("host function failed: " + slot.Exchange.Failure.Message, slot.Exchange.Failure);
-                }
-
                 return exchange.Response;
             }
             finally
@@ -190,7 +187,6 @@ public sealed class BackendRuntimeCache : IDisposable
 
             var exchange = new BackendExchange(request) { Ws = ws };
             slot.Exchange.Current = exchange;
-            slot.Exchange.Failure = null;
             try
             {
                 try
@@ -201,11 +197,6 @@ public sealed class BackendRuntimeCache : IDisposable
                 {
                     slot.WsMissing = true;
                     return new WsInvocation(slot.Generation, false, true, null);
-                }
-
-                if (slot.Exchange.Failure != null)
-                {
-                    throw new InvalidOperationException("host function failed: " + slot.Exchange.Failure.Message, slot.Exchange.Failure);
                 }
 
                 if (ws.Kind == "open" && ws.Accepted)
@@ -223,10 +214,11 @@ public sealed class BackendRuntimeCache : IDisposable
     }
 
     /// <summary>
-    /// A host function must not throw into the script (TypeScript cannot catch it). Invalid input data makes it return null and nothing else, so the module can answer 400 itself;
-    /// any other failure (a bug, an I/O error, an argument of the wrong type) is kept, the function returns null and the request ends in the 500 path after the handler returns.
+    /// Invalid input data makes a host function return null and nothing else, so the module can answer 400 itself. A failure of the environment (an I/O or database error) is reported
+    /// and thrown to the script as the runtime's recoverable error, <c>Error("Host function failed")</c>, which a <c>try/catch</c> can handle; uncaught, it ends the handler in the 500 path.
+    /// Every other exception (an argument of the wrong type, a call made in the wrong state) is a bug: it is not marked, so the script cannot catch it and the runtime rethrows it unchanged.
     /// </summary>
-    private static Func<TsValue[], TsValue?> Guard(BackendExchangeSlot exchange, Func<TsValue[], TsValue?> function)
+    private static Func<TsValue[], TsValue?> Guard(string module, BackendTraceService trace, ILogger logger, Func<TsValue[], TsValue?> function)
     {
         return args =>
         {
@@ -238,10 +230,11 @@ public sealed class BackendRuntimeCache : IDisposable
             {
                 return TsValue.Null;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or DbException or DbUpdateException)
             {
-                exchange.Failure ??= ex;
-                return TsValue.Null;
+                logger.LogError(ex, "Backend module {Module}: host function failed", module);
+                trace.Note(module, "error", "host function failed: " + ex.Message);
+                throw new TsRecoverableHostException();
             }
         };
     }
@@ -280,7 +273,7 @@ public sealed class BackendRuntimeCache : IDisposable
             });
             foreach (var (name, function) in BackendHostFunctions.Create(definition.Id, definition.FixturesPath, slot.Exchange, _store, _trace, _logger).SelectMany(api => api.Functions()))
             {
-                builder.RegisterHostFunction("be", name, Guard(slot.Exchange, function));
+                builder.RegisterHostFunction("be", name, Guard(definition.Id, _trace, _logger, function));
             }
 
             foreach (var file in SourceFiles(definition))
