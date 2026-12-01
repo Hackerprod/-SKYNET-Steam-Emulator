@@ -243,7 +243,8 @@ public sealed partial class SteamApiStateService
         supervisorType.GetField("_logger", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(supervisor, NullLogger<DotaDedicatedServerSupervisor>.Instance);
         var reservations = (System.Collections.IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(typeof(ulong), reservationType))!;
         supervisorType.GetField("_reservations", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(supervisor, reservations);
-        var reservation = Activator.CreateInstance(reservationType, 777UL, 27015, "dota", System.Diagnostics.Process.GetCurrentProcess(), DateTime.UtcNow)!;
+        var reservation = Activator.CreateInstance(reservationType, 777UL, 27015, "dota", DateTime.UtcNow)!;
+        reservationType.GetProperty("Process")!.SetValue(reservation, System.Diagnostics.Process.GetCurrentProcess());
         reservationType.GetProperty("GameServerSteamId")!.SetValue(reservation, SteamIdAllocator.GameServerSteamId(1000, true));
         reservations.Add(777UL, reservation);
         typeof(SteamApiStateService).GetField("_dotaDedicatedServers", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(reserved, supervisor);
