@@ -31,13 +31,14 @@ internal static class ChildChecks
     {
         try
         {
+            Log.Flush(5000);
             using var f = new FileStream(LogFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             f.Seek(offset, SeekOrigin.Begin);
             return new StreamReader(f, Encoding.UTF8).ReadToEnd();
         }
         catch { return ""; }
     }
-    private static long LogLength() { try { return new FileInfo(LogFile).Length; } catch { return 0; } }
+    private static long LogLength() { try { Log.Flush(5000); return new FileInfo(LogFile).Length; } catch { return 0; } }
 
     private static ProcInfo Create(string exe, string args, uint flags)
     {

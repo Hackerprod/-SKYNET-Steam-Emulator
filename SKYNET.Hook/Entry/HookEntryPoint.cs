@@ -57,7 +57,7 @@ public sealed class HookEntryPoint : IEntryPoint
                 Log.W("threadpool min workers " + minW + "->" + nowW + " io " + minIo + "->" + nowIo + (okMin ? "" : " (not applied)"));
             }
             catch (Exception ex) { Log.W("threadpool min failed: " + ex.Message); }
-            AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { Log.W("UNHANDLED EXCEPTION (terminating=" + e.IsTerminating + "): " + e.ExceptionObject); } catch { } };
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { Log.W("UNHANDLED EXCEPTION (terminating=" + e.IsTerminating + "): " + e.ExceptionObject); Log.Flush(1000); } catch { } };
             Srv.C = new Cfg { Server = cfg.ServerUrl, AccountId = cfg.AccountId, Persona = cfg.PersonaName, Instance = cfg.ClientInstanceId,
                 AppId = cfg.AppId, ReportedAppId = cfg.ReportedAppId, Language = cfg.Language, Role = cfg.Role, UseActiveWebUser = cfg.UseActiveWebUser };
             RemoteStorage.Init(cfg.AccountId);
@@ -69,7 +69,7 @@ public sealed class HookEntryPoint : IEntryPoint
             // armed by LibraryWatch when it loads, before its LoadLibrary returns; the launcher's process installs that hook only when its scan found nothing.
             int armed;
             try { ShimImports.Install(); armed = ShimImports.Arm(exeDir, cfg.AppId, !_child); }
-            catch (Exception ex) { Log.Activate(); Log.W("ERROR SHIM-FATAL install/arm failed, the launch is aborted: " + ex); Process.GetCurrentProcess().Kill(); return; }
+            catch (Exception ex) { Log.Activate(); Log.W("ERROR SHIM-FATAL install/arm failed, the launch is aborted: " + ex); Log.Flush(2000); Process.GetCurrentProcess().Kill(); return; }
             var watching = false;
             if (_child || armed == 0)
             {
@@ -90,7 +90,7 @@ public sealed class HookEntryPoint : IEntryPoint
             SignalReady();
             Main(outDir);
         }
-        catch (Exception ex) { Log.Activate(); Log.W("HOOK FATAL " + ex); SignalReady(); }
+        catch (Exception ex) { Log.Activate(); Log.W("HOOK FATAL " + ex); Log.Flush(1000); SignalReady(); }
     }
 
     /// <summary>Lets the process run: a hidden start (launcher --hidden) or the parent hook (ChildProcessHook) created it suspended and waits for the named event; CreateAndInject children are woken by EasyHook.</summary>
