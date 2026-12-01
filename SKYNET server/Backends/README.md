@@ -351,7 +351,7 @@ Does not compile:
   inline `{ [k: string]: T }` (an interface with an index signature works), `instanceof` (only on a direct
   `new X()` of a non-exported class), `class extends Error` (a non-exported subclass only, and the module can then
   export only primitive functions), `declare`, `async function` declarations inside a function body
-- getters/setters, object-literal method shorthand (`{ f() {} }`): use `f: () => ...`
+- getters/setters in object literals, object-literal method shorthand (`{ f() {} }`): use `f: () => ...`
 - destructuring outside declarations (`for (const [k, v] of map)`, `([k, v]) => ...`), iterating generators
 - `readonly` class fields assigned in the constructor, assigning `array.length`
 - a union of `Promise` and plain return types for handlers: the framework types handlers as `(req) => any`

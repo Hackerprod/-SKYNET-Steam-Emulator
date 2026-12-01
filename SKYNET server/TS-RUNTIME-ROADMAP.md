@@ -36,7 +36,7 @@ Audit date: 2026-12-01. Pinned runtime at audit time: `ab02046` (R27); since cyc
 | RT-11 | Optional chain does not short-circuit the whole chain (`lobby?.members.map(...)`) | open |
 | RT-12 | Cross-module `class X extends Error` and cross-module `instanceof` (GC-14/GC-15 cover only a local, non-exported class declared earlier in the same module, no inheritance chain beyond that) | open |
 | RT-13 | `Object.entries`, `Object.values`, `Object.assign` (GC-08 added only `Object.keys`, on supported values; verify host objects) | open |
-| RT-14 | Getters/setters and `readonly` class fields | open |
+| RT-14 | Getters/setters in object literals (`Expected identifier, got OpenParen`) and `readonly` class fields assigned in the constructor (`Cannot assign to readonly member`); class getters/setters work at c7ea567 | open |
 | RT-15 | Tuple types in signatures and returns (GC-05 covers only array literals of pairs); `Record<K,V>` beyond `Record<string, number>` and field mutation (GC-13); enum values across files (GC-12 covers reads of simple numeric members in the same file) | open |
 | RT-16 | Integer literal above 32 bits passed to a `number` parameter fails (`Number("1781918434515")` workaround); probably fixed together with RT-04 | open, linked to RT-04 |
 | RT-17 | `TextDecoder` (GC-09 added `TextEncoder.encode` only) | open |
@@ -58,6 +58,7 @@ State legend: **NOW** = the runtime already supports it at the pin `c7ea567`; **
 |---|---|---|---|---|---|
 | S-01 | `Backends/eslint.config.js:30-32` | Lint forbids `Date.now`, message "Date.now does not exist" | `Date.now()` | Runtime lacked it before R19 (`docs/date-statics.md`); the README bump 0410791 already removed it from the missing list | DONE (0f8024a) |
 | S-02 | `Backends/framework/time.ts:1,4-5` | Uses `new Date().getTime()` ("the only Date features the runtime has") | `Date.now()` inside the `time.*` helper (the helper stays as public API) | same | DONE (0f8024a) |
+| S-02b | `GC/570/modules/Lobby.ts:883` | `new Date().getTime()` | `Date.now()` | DONE (this commit) |
 | S-03 | `Backends/tbh/modules/util.ts:42-61` (`daysFromCivil`, `isoSecondsToEpoch`) | Hand-written civil-date to epoch calculation | `Date.parse(iso) / 1000` | `Date.parse` missing before R19 | DONE (a4cd1b9) |
 | S-04 | `Backends/tbh/modules/util.ts:16-40` (`jsonQuote`), used at `functions.ts:12`, tested at `tests/vm/tbh/main.ts:104` | Hand-written JSON string quoter | `JSON.stringify(inner)` | Old runtime wrote quotes as `"`; the README claim was removed in 0410791 and the runtime test `JsonStringifyWireTextTests` at ab02046 expects `\"`. Compare byte for byte against the captured fixture before deleting | DONE (a4cd1b9; `\b` and `\f` now serialise as the standard `\b` and `\f`, no fixture contains them) |
 | S-05 | `Backends/tbh/modules/util.ts:33`, `tests/vm/tbh/main.ts:102`, README ~339 | `"\\" + "u00"` / control char built from a byte to avoid a `\u` escape | `"\u0000"` literal | Lexer did not read `\u` escapes; `LexerUnicodeEscapeTests` at ab02046 says it does. **unverified** | DONE (a4cd1b9) |
@@ -112,12 +113,12 @@ State legend: **NOW** = the runtime already supports it at the pin `c7ea567`; **
 | S-41 | `Backends/tbh/main.ts:394,404,405,411,412` | `(req) => handleX(req)` wrappers | `app.post(path, handleX)` | RT-05 |
 | S-42 | `Backends/tbh/modules/notification.ts:222` (`notificationHandlers()` builder function) | function that builds the handler table at call time | module-level `const handlers = {...}` imported elsewhere | RT-06 |
 | S-43 | `Backends/framework/ws.ts:477-486`, lint `eslint.config.js:47-50` | handlers as function-typed properties (`open: (c) => ...`) | method shorthand / interface methods | RT-08 |
-| S-44 | `Backends/eslint.config.js:40-46` | getters, setters, `readonly` fields banned | allow | RT-14 |
+| S-44 | `Backends/eslint.config.js:40-46` | object-literal getters and `readonly` fields assigned in the constructor banned (class getters/setters are allowed since cycle 1) | allow | RT-14 |
 | S-45 | `Backends/framework/http.ts:45` (`Handler = (req) => any`), `router.ts:270` (`Before`) | return type weakened to `any` | `Response \| Promise<Response>` | RT-09 |
 | S-46 | `Backends/framework/http.ts:101-102` (`textCache`+`textLoaded`, `queryList`+`queryParsed`) | separate flags next to the field | `T \| null` with narrowing | RT-10 (partly legitimate memoisation; **unsure**) |
 | S-47 | `GC/570/modules/Lobby.ts:2139` | explicit checks instead of `lobby?.members.map(...)` | optional chain | RT-11 |
 | S-48 | `GC/570/modules/shared/soIds.ts:39` | `DOTA_SO_WORKING_LOBBY_INVITE_CACHE = 2013` literal, because imported const-to-const aliases may read 0 | alias the shared const | RT-06 |
-| S-49 | `Backends/eslint.config.js:55-59` (`for(;;)`, `substr`, `globalThis`, `setTimeout`, `structuredClone`) | banned | | not on the roadmap, harmless; decide per item whether the runtime should support it |
+| S-49 | `Backends/eslint.config.js:55-59` (`substr`, `globalThis`, `setTimeout`, `structuredClone`) | banned | | `for(;;)` is DONE (the runtime supports it, rule removed); the rest is not on the roadmap, harmless; decide per item whether the runtime should support it |
 | S-50 | `Backends/tbh/modules/util.ts:69-89` (`leBytesToDecimal`) | manual decimal big-number arithmetic, comment: a 64-bit SteamID does not fit a number | `BigInt` (the GC already uses `BigInt`, e.g. `GC/570/modules/Items.ts:352-356`) | DONE (a4cd1b9) |
 | S-51 | `GC/570/modules/Items.ts:360` (`containsNumber`) | loop | `Array#includes` | DONE (bc042a3) |
 
@@ -134,6 +135,10 @@ State legend: **NOW** = the runtime already supports it at the pin `c7ea567`; **
 ### H. Not workarounds (audited, kept)
 
 `router.ts:1,301` segment routing; `jwt.ts:83-92` constant-time compare; `store.*` returning null by API; `fixtures.ts` throwing `failure`; `ws.ts:546` byte size; `crypto.ts:52` copies host bytes (they alias the host buffer); GC index `for` loops (style).
+
+### Module backlog (not runtime)
+
+The `tbh` module answers 404 "function not found" for the backend function `inventoryV2` `stageClear` (the game shows a warning popup in gameplay). The module has no handler for it; implement it from a capture in a later module cycle.
 
 ## Cycle plan
 
@@ -161,3 +166,4 @@ No row of this file is open: no workaround for a runtime limit remains in `GC/` 
 |---|---|
 | 2026-12-01 | Audit written. Runtime `origin/main` c7ea567 evaluated: builds with SKYNET only after RT-00; with a temporary local patch of that one line all `--verify-*`, `npm test` (352) and the Dota smoke test (119/119) passed. RT-00 and RT-04 handed to the laptop session. |
 | 2026-12-01 | Cycle 1 (SKYNET side) done. Pin `c7ea567` with the local `Convert.ToHexString(...).ToLowerInvariant()` patch in `BoundTree.cs` (not committed; removed when RT-00 is delivered). Rows DONE: S-01..S-08, S-11, S-11b, S-11c, S-12, S-13, S-15, S-16, S-21 (partly), S-22, S-23, S-24, S-30, S-50, S-51; RT-18 closed. S-10 waits for RT-19, S-14 stays for RT-20. New runtime items RT-19..RT-24. Checks: `npm test` (352 VM tests, 2 modules compiled), `gen:test` 9, `--verify-backends`, `--verify-gc-ts`, `--verify-netrelay`, `--verify-persistence`, `--verify-webapi`, `--verify-identity` pass, Dota smoke 119/119, tbh responses and WebSocket frames byte-identical to the previous tree. |
+| 2026-12-01 | Cycle 1 validated by validator D with fixes: class getters/setters and `for(;;)` lint rules removed (RT-14 and S-44 narrowed, S-49 `for(;;)` done), S-02b added, module backlog note added. |

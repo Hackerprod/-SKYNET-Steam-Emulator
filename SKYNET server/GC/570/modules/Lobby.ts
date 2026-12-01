@@ -880,7 +880,7 @@ export class Lobby {
 
     tick(): void {
         const ctx = gc.createRawContext(0);
-        const nowSeconds = Math.floor(new Date().getTime() / 1000);
+        const nowSeconds = Math.floor(Date.now() / 1000);
         const expired: LobbyState[] = [];
         const abandoned: LobbyState[] = [];
         const departed: Array<{ lobby: LobbyState; member: LobbyMemberState }> = [];

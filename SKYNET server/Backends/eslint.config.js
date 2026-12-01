@@ -35,14 +35,11 @@ const unsupported = [
         selector: "PropertyDefinition[readonly=true]",
         message: "readonly class fields cannot be assigned in the constructor."
     },
-    { selector: "MethodDefinition[kind='get']", message: "getters are not supported." },
-    { selector: "MethodDefinition[kind='set']", message: "setters are not supported." },
     { selector: "Property[kind='get']", message: "getters in object literals are not supported." },
     {
         selector: "Property[method=true]",
         message: "method shorthand in object literals is not supported; use name: () => ..."
     },
-    { selector: "ForStatement[test=null]", message: "for(;;) loops are not supported; use while." },
     { selector: "MemberExpression[property.name='substr']", message: "String#substr does not exist; use substring." },
     { selector: "Identifier[name='globalThis']", message: "globalThis does not exist." },
     { selector: "Identifier[name='setTimeout']", message: "setTimeout does not exist." },
