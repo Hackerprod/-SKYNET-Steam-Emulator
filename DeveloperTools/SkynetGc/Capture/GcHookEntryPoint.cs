@@ -13,7 +13,9 @@ public sealed class GcHookEntryPoint : IEntryPoint
 
     public void Run(RemoteHooking.IContext context, string logPath)
     {
-        var tap = new GcTap(logPath);
+        var gate = new object();
+        // the developer CLI keeps its own local file; the injected client hook sends to the server instead
+        var tap = new GcTap(line => { lock (gate) File.AppendAllText(logPath, line); });
         tap.Run();
         GC.KeepAlive(tap);
     }

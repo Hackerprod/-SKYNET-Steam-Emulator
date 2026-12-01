@@ -7,24 +7,24 @@ namespace SKYNET.Capture;
 
 /// <summary>
 /// Read-only recorder of the game coordinator traffic of a process that runs against the real Steam client.
-/// Wraps the send and retrieve methods of the process's own ISteamGameCoordinator and appends every message, already
-/// decrypted by Steam, to a JSON-lines file; the original methods always run and their results are untouched.
+/// Wraps the send and retrieve methods of the process's own ISteamGameCoordinator and hands every message, already decrypted by Steam,
+/// to a sink as one JSON line (the injected hook sends it to the server, the developer CLI appends it to a file); the original methods always run and their results are untouched.
 /// Record: {"t":ms,"dir":"send|recv|meta","type":N,"proto":bool,"size":N,"b64":"..."[,"note":"..."]}
 /// where b64 is the exact buffer handed to / received from the interface (8-byte or 18-byte GC header + protobuf body).
-/// Compiled into every assembly that records (the injected hook of the client and the developer CLI's hook exe), so the file format has a single writer.
+/// Compiled into every assembly that records (the injected hook of the client and the developer CLI's hook exe), so the record format has a single writer.
 /// This is not an EasyHook entry point: the owning assembly's own entry point creates it and keeps it alive for the lifetime of the process.
 /// </summary>
 internal sealed class GcTap
 {
-    private readonly string _logPath;
-    private readonly object _lock = new object();
+    private readonly Action<string> _sink;
     private readonly DateTime _start = DateTime.UtcNow;
     private readonly List<LocalHook> _hooks = new List<LocalHook>();
     private SendDelegate? _origSend;
     private RetrieveDelegate? _origRetrieve;
     private bool _hooked;
 
-    public GcTap(string logPath) { _logPath = logPath; }
+    /// <param name="sink">Receives each record as a complete JSON line ending in a line break; it must not block, it is called on the game's threads.</param>
+    public GcTap(Action<string> sink) { _sink = sink; }
 
     /// <summary>Records the hook-loaded marker, lets the suspended process run, then polls until the interface can be resolved and wrapped once. Never returns; the process ending ends the thread.</summary>
     public void Run()
@@ -115,14 +115,7 @@ internal sealed class GcTap
         }
         if (note != null) sb.Append(",\"note\":\"").Append(note.Replace("\\", "\\\\").Replace("\"", "'")).Append('"');
         sb.Append("}\n");
-        lock (_lock)
-        {
-            using (var fs = new FileStream(_logPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
-            {
-                var b = Encoding.UTF8.GetBytes(sb.ToString());
-                fs.Write(b, 0, b.Length);
-            }
-        }
+        _sink(sb.ToString());
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GetUserDelegate();

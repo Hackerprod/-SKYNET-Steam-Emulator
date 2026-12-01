@@ -16,8 +16,9 @@ public static class IniWriter
 
     public static string IniPath(GameEntry game) => Path.Combine(SkynetDir(game), "steam_api.ini");
 
-    /// <param name="networkCaptureDir">Folder the hook records the game's network traffic into, or null for no recording.</param>
-    public static void Write(GameEntry game, AppConfig app, WebUser? user, string? networkCaptureDir = null)
+    /// <param name="captureSession">Capture session on the server the hook sends the game's network records to (api/captures/&lt;session&gt;/net), or null for no recording.</param>
+    /// <param name="relayPort">TCP port of the server's net relay the hook redirects outgoing connections to; 0 = no relay.</param>
+    public static void Write(GameEntry game, AppConfig app, WebUser? user, string? captureSession = null, int relayPort = 0)
     {
         var s = game.Ini;
         var serverUrl = ResolveServerUrl(s, app);
@@ -45,10 +46,11 @@ public static class IniWriter
         sb.AppendLine($"UseActiveWebUser = {B(s.UseActiveWebUser)}");
         sb.AppendLine();
 
-        if (networkCaptureDir != null)
+        if (captureSession != null)
         {
             sb.AppendLine("[Capture]");
-            sb.AppendLine($"NetworkDir = {networkCaptureDir}");
+            sb.AppendLine($"Session = {captureSession}");
+            if (relayPort > 0) sb.AppendLine($"RelayPort = {relayPort}");
             sb.AppendLine();
         }
 
@@ -56,7 +58,8 @@ public static class IniWriter
         File.WriteAllText(IniPath(game), sb.ToString(), new UTF8Encoding(false));
     }
 
-    private static string ResolveServerUrl(GameIniSettings settings, AppConfig app)
+    /// <summary>The server URL the hook will be told (the game's own when set, else the launcher's).</summary>
+    public static string ResolveServerUrl(GameIniSettings settings, AppConfig app)
     {
         var appUrl = NormalizeUrl(app.ServerUrl);
         var gameUrl = NormalizeUrl(settings.ServerUrl);

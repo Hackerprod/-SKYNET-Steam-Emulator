@@ -42,7 +42,7 @@ internal static class GcTapSelfTest
             Marshal.WriteIntPtr(obj, vtable);
             Marshal.Copy(body, 0, buf, body.Length);
 
-            var tap = new GcTap(path);
+            var tap = new GcTap(line => File.AppendAllText(path, line));
             tap.Bind(obj);
             Check("send passes the result through", tap.SendDetour(obj, 0x80000000 | 4004, buf, (uint)body.Length) == 7);
             uint t = 0, s = 0;

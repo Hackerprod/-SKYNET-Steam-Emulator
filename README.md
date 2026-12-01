@@ -129,6 +129,7 @@ Useful logs: `<game exe folder>\SKYNET\steam_api[.<suffix>].log` (hook), `SKYNET
 | `Urls` | HTTP bind address, default `http://0.0.0.0:27080`. |
 | `Server:AdvertisedIp`, `Server:HttpPort` | Address and port advertised to clients when the server publishes an endpoint (relay list, game servers). Empty (default): the server picks the local address the client reached it on (a host interface on the client's subnet for game servers). |
 | `Discovery:Enabled`, `Discovery:Port` | UDP discovery (`SKYNET_DISCOVER` / `SKYNET_SERVER <url>`), default port `27081`. |
+| `NetRelay:Port` | Net relay, always running with the server (TCP, default `27082`): the hook redirects the game's outgoing connections here; the relay terminates TLS with a certificate signed by its own CA (`<Data root>\NetRelay\ca.pfx`, generated once, valid 100 years), opens a new connection to the real destination (its certificate is not validated) and records the flows in `<Data root>\Captures\<session>\flows.jsonl`, every body in full under `bodies\`. `GET /api/netrelay/info` and `GET /api/netrelay/ca` expose the status and the CA certificate. |
 | `Data:Root` | Folder of the databases and `sdr-relays.ini`; empty = `SKYNET server/Data`. |
 | `Session:TimeoutMinutes` | Session lifetime. |
 | `Presence:TimeoutSeconds`, `Presence:SweepIntervalMs` | Online/offline sweep. |
@@ -146,6 +147,7 @@ Useful logs: `<game exe folder>\SKYNET\steam_api[.<suffix>].log` (hook), `SKYNET
 | `Game Settings` | `CompatibilityAppId` | Optional AppID reported to the game (`ISteamUtils::GetAppID`, presence); `0`/absent = `AppId`. |
 | `Game Settings` | `Languaje` | Game language (spelling kept). |
 | `Network Settings` | `ServerUrl` | Server base URL. The launcher writes it from its own setting (default `http://127.0.0.1:27080/`); the hook falls back to `http://127.0.0.1:27080/` (`HookConfig.DefaultServer`) only when the ini has no value. |
+| `Capture` | `Session`, `RelayPort` | Capture session name (the folder under the server's `Captures`) and the server's net relay port (`0`/absent = no relay). Written only while network capture is on. |
 | `Network Settings` | `UseActiveWebUser` | `true` (default): the user is the web user logged in from the caller's IP. |
 
 Access and refresh tokens are runtime session state and are never written to the ini. The per-game values come from the launcher's library (`%AppData%\SKYNET\client\config.json`, game settings window).
@@ -160,6 +162,7 @@ Access and refresh tokens are runtime session state and are never written to the
 | --- | --- | --- | --- |
 | `27080` | TCP | server | HTTP API and Razor UI. |
 | `27081` | UDP | server | Autodiscovery. |
+| `27082` | TCP | server | Net relay (`NetRelay:Port`). |
 | `28009` | UDP | server | SDR relay. |
 | per game | UDP/TCP | dedicated game servers | Ports reserved by the server for a dedicated game server (the Game Coordinator that starts it defines them). |
 
@@ -175,12 +178,12 @@ Groups under `/api`: `auth/steam/session`, `users`, `friends`, `presence`, `stat
 
 ## Admin captures
 
-Admin accounts get two recording tools in the client's Admin tab. Both write local files under `Captures` beside the launcher and upload nothing.
+Admin accounts get two recording tools in the client's Admin tab. Captures are stored only on the SKYNET server, in `Captures\<session>\` under the server's data folder, one folder per capture session (`yyyyMMdd-HHmmss-<game>`; `...-gc-<game>` for a game coordinator capture). The launcher and the game's PC keep no capture file; the card shows the session name and the status the server reports for it (`GET /api/captures/<session>/info`, `GET /api/captures`).
 
-- **Game coordinator capture:** starts the game through the real Steam with a recorder attached and writes the coordinator messages to `Captures\gc\<timestamp>\gc.jsonl`.
-- **Network capture:** a toggle. While on, every game started from this client records its traffic into `Captures
-etwork\<timestamp>-<game>
-et-<pid>.jsonl`: Winsock sends and receives (with the peer address) and TLS plaintext taken from SChannel before encryption and after decryption. Traffic to the SKYNET server is skipped. Overlapped socket I/O is only visible at the TLS layer, and a game with its own TLS library is not decrypted.
+- **Game coordinator capture:** starts the game through the real Steam with a recorder attached. Every coordinator message is sent to the server and appended to `gc.jsonl` of the session.
+- **Network capture:** a toggle. While on, every game started from this client records its traffic: Winsock sends and receives (with the peer address) and TLS plaintext taken from SChannel before encryption and after decryption, sent to the server as `net.jsonl` of the session. Traffic to the SKYNET server is skipped. When the server's net relay is listening, the hook also redirects the game's outgoing TCP connections to the public internet through it (the relay learns the real destination from a one-line preamble the hook writes first) and the relay's own recording of the HTTP requests and responses goes to `flows.jsonl` and `bodies\` of the same session. Enabling the toggle installs the relay's certificate authority in this Windows user's trusted roots (Windows asks to confirm; the toggle's disable asks to remove it); a game that runs as another or an elevated user, or one with its own trust store, does not trust it.
+
+Records leave the game process through a queue that is never bounded and never discards: each one is kept in memory until the server acknowledged it and is retried while the server is unreachable, so a game that ends while the server is down loses what was still queued. Large transfers are recorded whole, base64 encoded. A game that is started while the server does not answer `api/netrelay/info` is not recorded.
 
 ## Game Coordinator
 

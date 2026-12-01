@@ -1,5 +1,5 @@
+using SKYNET.Client.Models;
 using System.Diagnostics;
-using System.Text;
 using System.Text.RegularExpressions;
 using EasyHook;
 using Microsoft.Win32;
@@ -7,9 +7,10 @@ using Microsoft.Win32;
 namespace SKYNET.Client.Services;
 
 /// <summary>
-/// Records the game coordinator traffic of the game while it runs against the REAL Steam client (admin tool, local files only).
+/// Records the game coordinator traffic of the game while it runs against the REAL Steam client (admin tool).
 /// Starts the game itself with SKYNET.Hook.dll injected in the "capture" role: that role arms none of the emulator, it only wraps the real
-/// interface and appends every message to gc.jsonl in a new timestamped folder under Captures\gc beside the launcher.
+/// interface and sends every message to the SKYNET server, which stores it under the capture session (api/captures/&lt;session&gt;/gc). Nothing is written on this PC.
+/// The injection arguments of this role: outDir = the server base URL, logSuffix = the session name (see HookEntryPoint).
 /// The emulated launch path (GameLauncher / HookInjector) is not involved: no ini is written, nothing is added to the game folder.
 /// One instance lives for the whole client session (App.GcCapture), so a running capture survives tab switches and a window hidden to the tray.
 /// Everything here is called on the UI thread; a start sets the "starting" flag before any blocking call, so a second start cannot overlap.
@@ -19,26 +20,20 @@ public sealed class GcCaptureService
     private const string AppId = "570";
     private const string GameProcessName = "dota2";
     private const string GameName = "Dota 2";
-    private const string LogFileName = "gc.jsonl";
     private const string CaptureRole = "capture";
-
-    private static readonly Regex DirType = new("\"dir\":\"(send|recv|meta)\",\"type\":(\\d+)", RegexOptions.Compiled);
 
     private readonly object _gate = new();
     private Process? _process;
     private bool _starting;
     private CancellationTokenSource? _cancel;
     private string _failure = "";
-    private string? _folder;
+    private string? _session;
+    private string _serverUrl = "";
     private bool _everStarted;
 
-    // Incremental reader of gc.jsonl: only complete lines are counted, only the head of a line is kept (the body is base64).
-    private long _readPos;
-    private readonly StringBuilder _lineHead = new();
-    private bool _lineHeadFull;
-    private int _messages;
-    private bool _hooked;
-    private string _last = "";
+    // What the server reports of the session (api/captures/<session>/info), refreshed in the background by Status().
+    private CaptureInfo? _info;
+    private int _infoBusy;
 
     /// <summary>Raised (on a thread-pool thread) when the captured game exits.</summary>
     public event Action? Exited;
@@ -50,10 +45,8 @@ public sealed class GcCaptureService
     /// <summary>Path of the game's executable, or null when it is not installed (used to show the game's own icon).</summary>
     public string? GameExecutable => LocateGameExe();
 
-    /// <summary>Folder of the current or last capture of this session, else the newest one on disk, else null.</summary>
-    public string? Folder => _folder ?? NewestFolder();
-
-    private static string RootFolder => CaptureFolders.GcRoot;
+    /// <summary>Name of the current or last capture session (the folder name on the server), or null before the first capture.</summary>
+    public string? Session => _session;
 
     /// <summary>Refusal text, or null when a capture may start.</summary>
     public string? Preflight()
@@ -102,8 +95,10 @@ public sealed class GcCaptureService
             var refusal = CheckEnvironment();
             if (refusal != null) { lock (_gate) _starting = false; return refusal; }
 
-            var folder = Path.Combine(RootFolder, DateTime.Now.ToString("yyyyMMdd-HHmmss"));
-            Directory.CreateDirectory(folder);
+            var serverUrl = App.Server.BaseUrl;
+            if (!Task.Run(() => App.Server.IsReachableAsync(serverUrl)).GetAwaiter().GetResult())
+            { lock (_gate) _starting = false; return "The SKYNET server at " + serverUrl + " is not reachable: the capture is stored on the server."; }
+            var session = CaptureSessions.New(GameName, "gc-");
 
             // Same preparation as an emulated launch: EasyHook finds its helpers through DependencyPath, the hook runs from a per-build shadow copy.
             var baseDir = LongPath.Normalize(AppContext.BaseDirectory);
@@ -113,15 +108,16 @@ public sealed class GcCaptureService
             if (!File.Exists(hookDll)) { lock (_gate) _starting = false; return "SKYNET.Hook.dll is missing beside the launcher."; }
             var hook = LongPath.Normalize(HookShadow.Prepare(hookDll, Path.Combine(baseDir, "EasyHook.dll")));
 
-            _folder = folder;
+            _session = session;
+            _serverUrl = serverUrl;
             _everStarted = true;
             _failure = "";
-            _readPos = 0; _lineHead.Clear(); _lineHeadFull = false; _messages = 0; _hooked = false; _last = "";
+            _info = null;
             var cts = new CancellationTokenSource();
             _cancel = cts;
 
             Process.Start(new ProcessStartInfo("steam://run/" + AppId) { UseShellExecute = true });
-            _ = Task.Run(() => WatchAndInject(hook, folder, cts.Token));
+            _ = Task.Run(() => WatchAndInject(hook, serverUrl, session, cts.Token));
             return null;
         }
         catch (Exception ex)
@@ -132,7 +128,7 @@ public sealed class GcCaptureService
     }
 
     // Waits for the game process Steam creates and injects as early as possible: the recorder only has to be in place before the game talks to its coordinator.
-    private void WatchAndInject(string hook, string folder, CancellationToken token)
+    private void WatchAndInject(string hook, string serverUrl, string session, CancellationToken token)
     {
         try
         {
@@ -150,7 +146,7 @@ public sealed class GcCaptureService
                 return;
             }
 
-            RemoteHooking.Inject(proc.Id, InjectionOptions.Default, hook, hook, LongPath.NormalizeFolder(folder), CaptureRole, "", 0);
+            RemoteHooking.Inject(proc.Id, InjectionOptions.Default, hook, hook, serverUrl, CaptureRole, session, 0);
             proc.EnableRaisingEvents = true;
             proc.Exited += (_, _) =>
             {
@@ -186,7 +182,7 @@ public sealed class GcCaptureService
         });
     }
 
-    /// <summary>Reads what the recorder appended since the last call and returns the status line.</summary>
+    /// <summary>The status line, from what the server has stored of the session so far (it asks the server in the background; the next call shows the answer).</summary>
     public string Status()
     {
         Process? proc;
@@ -195,74 +191,36 @@ public sealed class GcCaptureService
         if (proc == null && _failure.Length > 0) return _failure;
         if (proc == null)
         {
-            if (_everStarted && _folder != null)
+            if (_everStarted && _session != null)
             {
-                ReadNew();
-                return _hooked
-                    ? "Capture finished: " + _messages + " messages."
-                    : "Capture ended without attaching to the game coordinator interface (" + _messages + " messages). See the folder.";
+                RefreshInfo();
+                var n = _info?.Records("gc") ?? 0;
+                if (_info == null) return "Capture ended; the server has not answered yet.";
+                return n >= 2
+                    ? "Capture finished: " + (n - 2) + " messages stored on the server."
+                    : "Capture ended without attaching to the game coordinator interface (" + n + " records on the server).";
             }
             if (Process.GetProcessesByName(GameProcessName).Length > 0)
                 return GameName + " is running, not started by this client. Close it before starting a capture.";
             return "No capture running.";
         }
-        ReadNew();
-        if (!_hooked) return "Capturing: waiting for the game coordinator interface (pid " + proc.Id + ").";
-        return "Capturing: " + _messages + " messages, pid " + proc.Id + (_last.Length > 0 ? ", last: " + _last : "");
+        RefreshInfo();
+        var records = _info?.Records("gc") ?? 0;
+        if (_info == null) return "Capturing (pid " + proc.Id + "): the server has not received anything yet.";
+        if (records < 2) return "Capturing: waiting for the game coordinator interface (pid " + proc.Id + ").";
+        return "Capturing: " + (records - 2) + " messages received by the server, pid " + proc.Id;
     }
 
-    private void ReadNew()
+    // records = the hook-loaded and gc-interface-hooked markers + one per message
+    private void RefreshInfo()
     {
-        var path = _folder == null ? null : Path.Combine(_folder, LogFileName);
-        if (path == null || !File.Exists(path)) return;
-        try
+        var session = _session; var url = _serverUrl;
+        if (session == null || Interlocked.CompareExchange(ref _infoBusy, 1, 0) != 0) return;
+        _ = Task.Run(async () =>
         {
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            fs.Seek(_readPos, SeekOrigin.Begin);
-            var buf = new byte[64 * 1024];
-            int n;
-            while ((n = fs.Read(buf, 0, buf.Length)) > 0)
-            {
-                _readPos += n;
-                for (var i = 0; i < n; i++)
-                {
-                    var b = buf[i];
-                    if (b == (byte)'\n') { EndLine(); continue; }
-                    if (!_lineHeadFull)
-                    {
-                        _lineHead.Append((char)b);
-                        if (_lineHead.Length >= 200) _lineHeadFull = true;
-                    }
-                }
-            }
-        }
-        catch { }
-    }
-
-    private void EndLine()
-    {
-        var head = _lineHead.ToString();
-        _lineHead.Clear(); _lineHeadFull = false;
-        var m = DirType.Match(head);
-        if (!m.Success) return;
-        if (m.Groups[1].Value == "meta")
-        {
-            if (head.Contains("gc-interface-hooked")) _hooked = true;
-            return;
-        }
-        _messages++;
-        _last = m.Groups[1].Value + " " + m.Groups[2].Value;
-    }
-
-    private static string? NewestFolder()
-    {
-        try
-        {
-            return Directory.Exists(RootFolder)
-                ? Directory.GetDirectories(RootFolder).OrderByDescending(Path.GetFileName).FirstOrDefault()
-                : null;
-        }
-        catch { return null; }
+            try { var info = await App.Server.GetCaptureInfoAsync(url, session).ConfigureAwait(false); if (info != null && _session == session) _info = info; }
+            finally { Volatile.Write(ref _infoBusy, 0); }
+        });
     }
 
     /// <summary>Path of the game's executable (found through Steam's library list), or null.</summary>

@@ -13,7 +13,10 @@ namespace SKYNET.Hook;
 /// where no copy was found beforehand, LoadLibraryExW (LibraryWatch, arms a steam_api64.dll that loads later). Writes steam_api[.suffix].log and
 /// steam_api[.suffix].hits.tsv (the slots the game called) into the SKYNET folder beside the game executable; a child process writes them only once it armed a steam_api64.dll.
 /// The role "capture" is a different mode of the same entry point: it arms none of the above and only records the game coordinator traffic of a process running against the real Steam
-/// client (GcTap) into gc.jsonl in the folder given as outDir.
+/// client (GcTap) and sends every record to the SKYNET server (CaptureUploader, POST api/captures/&lt;session&gt;/gc); nothing is written on this machine. In that role the injection
+/// arguments carry: outDir = the server base URL (http://host:port/), logSuffix = the capture session name (the folder name on the server), parentPid = 0.
+/// An emulator launch with the admin network capture on gets its capture settings from the ini ([Capture] Session, RelayPort): NetRelay (redirect of outgoing TCP connections to the
+/// server's net relay, installed first) and NetTap (records, sent to api/captures/&lt;Session&gt;/net).
 /// </summary>
 public sealed class HookEntryPoint : IEntryPoint
 {
@@ -21,30 +24,34 @@ public sealed class HookEntryPoint : IEntryPoint
     private bool _child;
 
     // Injection arguments (all primitives, set by the launcher or by the parent hook): outDir = log folder, role = client|dedicated, logSuffix = steam_api.<suffix>.log,
-    // parentPid = the process that created this one (0 = started by the launcher).
+    // parentPid = the process that created this one (0 = started by the launcher). Role "capture": outDir = server base URL, logSuffix = capture session (see the class comment).
     public HookEntryPoint(RemoteHooking.IContext ctx, string outDir, string role, string logSuffix, int parentPid)
     {
     }
 
     public void Run(RemoteHooking.IContext ctx, string outDir, string role, string logSuffix, int parentPid)
     {
-        if (role == "capture") RunCapture(outDir);
+        if (role == "capture") RunCapture(outDir, logSuffix);
         else RunEmulator(outDir, role, logSuffix, parentPid);
     }
 
     // Never returns (the recorder polls until the process ends). It touches none of the emulator's types, so none of their static state is initialised in a capture.
-    private static void RunCapture(string outDir)
+    private static void RunCapture(string serverUrl, string session)
     {
+        CaptureUploader? uploader = null;
         try
         {
-            var tap = new GcTap(Path.Combine(outDir, "gc.jsonl"));
+            uploader = new CaptureUploader((serverUrl.EndsWith("/") ? serverUrl : serverUrl + "/") + "api/captures/" + session + "/gc");
+            var tap = new GcTap(uploader.Enqueue);
             tap.Run();
             GC.KeepAlive(tap);
         }
         catch (Exception ex)
         {
-            try { File.AppendAllText(Path.Combine(outDir, "gc-hook-error.txt"), ex + Environment.NewLine); } catch { }
+            // the error text goes to the server as a meta record of the same file
+            try { uploader?.Enqueue("{\"t\":0,\"dir\":\"meta\",\"type\":0,\"proto\":false,\"size\":0,\"note\":\"hook-error: " + ex.ToString().Replace("\\", "/").Replace("\"", "'").Replace("\r", " ").Replace("\n", " ") + "\"}"); } catch { }
             try { RemoteHooking.WakeUpProcess(); } catch { }
+            try { uploader?.Flush(5000); } catch { }
         }
     }
 
@@ -96,9 +103,23 @@ public sealed class HookEntryPoint : IEntryPoint
             }
             try { ChildProcessHook.Install(outDir, role, logSuffix); }
             catch (Exception ex) { Log.Activate(); Log.W("SHIM-WARN child processes are not followed (CreateProcessInternalW hook): " + ex.Message); }
-            if (cfg.NetworkCaptureDir.Length > 0)
+            // The relay goes first: the later of two hooks on one function is the outer one, so NetTap sees the destination the game asked for and never the relay preamble.
+            if (cfg.RelayPort > 0)
             {
-                try { NetTap.Install(cfg.NetworkCaptureDir, cfg.ServerUrl); Log.W("network recorder installed in " + cfg.NetworkCaptureDir); }
+                try
+                {
+                    NetRelay.Install(cfg.ServerUrl, cfg.RelayPort, cfg.CaptureSession);
+                    Log.W("net relay armed: port " + cfg.RelayPort + ", session " + (cfg.CaptureSession.Length > 0 ? cfg.CaptureSession : "-") + (NetRelay.Failures.Count > 0 ? ", hooks missing: " + string.Join("; ", NetRelay.Failures) : "") + (NetRelay.ConnectExPointersMatch ? "" : ", ConnectEx pointers of the families differ"));
+                }
+                catch (Exception ex) { Log.Activate(); Log.W("NET-WARN net relay not installed (connections stay direct): " + ex.Message); }
+            }
+            if (cfg.CaptureSession.Length > 0)
+            {
+                try
+                {
+                    NetTap.Install((cfg.ServerUrl.EndsWith("/") ? cfg.ServerUrl : cfg.ServerUrl + "/") + "api/captures/" + cfg.CaptureSession + "/net", cfg.ServerUrl);
+                    Log.W("network recorder installed, session " + cfg.CaptureSession);
+                }
                 catch (Exception ex) { Log.Activate(); Log.W("NET-WARN network recorder not installed: " + ex.Message); }
             }
             SignalReady();

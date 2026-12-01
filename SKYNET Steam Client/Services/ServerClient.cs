@@ -270,6 +270,45 @@ public sealed class ServerClient
         }
     }
 
+    /// <summary>GET api/netrelay/info of the given server; null when it is unreachable or answers anything but 2xx within 1 s.</summary>
+    public async Task<NetRelayInfo?> GetNetRelayInfoAsync(string baseUrl)
+    {
+        try
+        {
+            using var cts = new System.Threading.CancellationTokenSource(1000);
+            using var resp = await _http.GetAsync(Slash(baseUrl) + "api/netrelay/info", cts.Token).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode) return null;
+            return await resp.Content.ReadFromJsonAsync<NetRelayInfo>(Json).ConfigureAwait(false);
+        }
+        catch { return null; }
+    }
+
+    /// <summary>GET api/netrelay/ca: the DER certificate of the relay CA; null on any failure.</summary>
+    public async Task<byte[]?> GetNetRelayCaAsync(string baseUrl)
+    {
+        try
+        {
+            using var resp = await _http.GetAsync(Slash(baseUrl) + "api/netrelay/ca").ConfigureAwait(false);
+            return resp.IsSuccessStatusCode ? await resp.Content.ReadAsByteArrayAsync().ConfigureAwait(false) : null;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>GET api/captures/&lt;session&gt;/info: what the server has stored of a capture session so far; null when it is unreachable or the session is unknown.</summary>
+    public async Task<CaptureInfo?> GetCaptureInfoAsync(string baseUrl, string session)
+    {
+        try
+        {
+            using var cts = new System.Threading.CancellationTokenSource(2000);
+            using var resp = await _http.GetAsync(Slash(baseUrl) + "api/captures/" + Uri.EscapeDataString(session) + "/info", cts.Token).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode) return null;
+            return await resp.Content.ReadFromJsonAsync<CaptureInfo>(Json).ConfigureAwait(false);
+        }
+        catch { return null; }
+    }
+
+    private static string Slash(string url) => url.EndsWith("/") ? url : url + "/";
+
     public async Task<byte[]?> FetchAvatarAsync(uint accountId)
     {
         if (_avatarCache.TryGetValue(accountId, out var cached) && DateTime.UtcNow - cached.FetchedUtc < AvatarCacheTtl)

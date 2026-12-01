@@ -218,7 +218,7 @@ public partial class MainWindow : Window
     {
         var svc = App.GcCapture;
         CaptureStatus.Text = svc.Status();
-        CaptureFolderText.Text = svc.Folder is { } folder ? "Folder: " + folder : "";
+        CaptureFolderText.Text = svc.Session is { } session ? "Saved on the server: " + session : "";
         CaptureToggleBtn.Content = svc.IsBusy ? "STOP CAPTURE" : "START CAPTURE";
         CaptureToggleBtn.IsEnabled = true;
         RefreshNetworkUi();
@@ -243,7 +243,7 @@ public partial class MainWindow : Window
         var message = "This starts the game with the REAL Steam and attaches a recording component to the game process. " +
                       "Launching a game with an injected component can be detected by Valve Anti-Cheat and may get this Steam account banned: use an account you accept that risk for.\n\n" +
                       "The capture records the game coordinator messages of this account (account id, friends, party and lobby data, inventory and similar). " +
-                      "It stays in a local folder; share it only with the developer.\n\nContinue?";
+                      "It is sent to the SKYNET server and stored there; share it only with the developer.\n\nContinue?";
         if (GcCaptureService.SteamLooksSignedOut()) message += "\n\nSteam does not appear to be signed in.";
         if (!Views.Dialog.Confirm(this, "Start GC capture", message, "START CAPTURE", cancelIsDefault: true)) return;
 
@@ -253,44 +253,83 @@ public partial class MainWindow : Window
         RefreshCaptureUi();
     }
 
+    // State of the server's net relay as last asked (refreshed in the background every 10 s while the network capture is on).
+    private NetRelayInfo? _relayInfo;
+    private bool _relayAsked;
+    private DateTime _relayAskedUtc = DateTime.MinValue;
+    private int _relayBusy;
+
     private void RefreshNetworkUi()
     {
         var on = App.Store.Config.NetworkCapture;
         NetworkToggleBtn.Content = on ? "DISABLE NETWORK CAPTURE" : "ENABLE NETWORK CAPTURE";
-        NetworkStatus.Text = on ? "On: games started from this client record their traffic under " + CaptureFolders.NetworkRoot : "Off.";
+        if (!on) { NetworkStatus.Text = "Off."; return; }
+
+        if (DateTime.UtcNow - _relayAskedUtc > TimeSpan.FromSeconds(10) && System.Threading.Interlocked.CompareExchange(ref _relayBusy, 1, 0) == 0)
+        {
+            _relayAskedUtc = DateTime.UtcNow;
+            var url = App.Server.BaseUrl;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var info = await App.Server.GetNetRelayInfoAsync(url).ConfigureAwait(false);
+                    _ = Dispatcher.BeginInvoke(new Action(() => { _relayInfo = info; _relayAsked = true; RefreshNetworkUi(); }));
+                }
+                finally { System.Threading.Volatile.Write(ref _relayBusy, 0); }
+            });
+        }
+
+        var text = "On: games started from this client send their traffic to the SKYNET server (one session per game start).";
+        if (_relayAsked && _relayInfo == null) text = "On, but the SKYNET server did not answer: a game started now is not recorded.";
+        else if (_relayInfo is { Listening: true })
+        {
+            text += " Net relay listening on port " + _relayInfo.Port;
+            text += NetRelayCa.IsInstalled(_relayInfo.CaThumbprint) ? " (its certificate is trusted by this Windows user)." : " (its certificate is not installed for this Windows user).";
+        }
+        else if (_relayAsked) text += " The server's net relay is not listening.";
+        NetworkStatus.Text = text;
     }
 
-    private void NetworkToggle_Click(object sender, RoutedEventArgs e)
+    private async void NetworkToggle_Click(object sender, RoutedEventArgs e)
     {
         if (!CaptureAllowed) return;
+        var url = App.Server.BaseUrl;
         if (!App.Store.Config.NetworkCapture)
         {
-            var message = "Every game you start from this client records what it sends and receives, including TLS traffic after decryption: " +
-                          "tokens, tickets, account and chat data can be in it. It stays in a local folder under Captures; share it only with the developer.\n\n" +
+            var message = "Every game you start from this client sends a record of what it sends and receives, including TLS traffic after decryption, to the SKYNET server: " +
+                          "tokens, tickets, account and chat data can be in it. It is stored on the server only; share it only with the developer.\n\n" +
+                          "The server can also route the game's outgoing connections through its net relay. To read the encrypted ones, this also installs the SKYNET relay certificate " +
+                          "as a trusted root for your Windows user (Windows asks you to confirm). A game that runs as another or an elevated user looks at a different store and does not trust it.\n\n" +
                           "It slows the game down a little. It applies to the next game you start.\n\nContinue?";
             if (!Views.Dialog.Confirm(this, "Network capture", message, "ENABLE", cancelIsDefault: true)) return;
+
+            var problem = "";
+            var info = await App.Server.GetNetRelayInfoAsync(url);
+            if (info == null) problem = "The SKYNET server did not answer, so no relay certificate was installed.";
+            else if (info.CaThumbprint.Length > 0 && !NetRelayCa.IsInstalled(info.CaThumbprint))
+            {
+                var der = await App.Server.GetNetRelayCaAsync(url);
+                if (der == null) problem = "The relay certificate could not be downloaded from the server.";
+                else if (!string.Equals(NetRelayCa.Thumbprint(der), info.CaThumbprint, StringComparison.OrdinalIgnoreCase)) problem = "The relay certificate does not match the thumbprint the server reports; it was not installed.";
+                else
+                {
+                    try { NetRelayCa.Install(der); }
+                    catch (Exception ex) { problem = "The relay certificate was not installed: " + ex.Message; }
+                }
+            }
+            if (problem.Length > 0) Views.Dialog.Info(this, "Network capture", problem + "\n\nThe capture is on; encrypted connections that need the relay certificate will not be readable.");
+        }
+        else if (NetRelayCa.AnyInstalled() &&
+                 Views.Dialog.Confirm(this, "Network capture", "Remove the SKYNET relay certificate from this Windows user's trusted roots?", "REMOVE", cancelIsDefault: true))
+        {
+            try { NetRelayCa.RemoveAll(); }
+            catch (Exception ex) { Views.Dialog.Info(this, "Network capture", "The relay certificate was not removed: " + ex.Message); }
         }
         App.Store.Config.NetworkCapture = !App.Store.Config.NetworkCapture;
         App.Store.Save();
+        _relayAskedUtc = DateTime.MinValue;
         RefreshNetworkUi();
-    }
-
-    private void NetworkOpenFolder_Click(object sender, RoutedEventArgs e)
-    {
-        if (!CaptureAllowed) return;
-        var folder = CaptureFolders.NetworkRoot;
-        if (!Directory.Exists(folder)) { Views.Dialog.Info(this, "Network capture", "No network capture yet."); return; }
-        try { Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true }); }
-        catch (Exception ex) { Views.Dialog.Info(this, "Network capture", ex.Message); }
-    }
-
-    private void CaptureOpenFolder_Click(object sender, RoutedEventArgs e)
-    {
-        if (!CaptureAllowed) return;
-        var folder = App.GcCapture.Folder;
-        if (folder == null || !Directory.Exists(folder)) { Views.Dialog.Info(this, "GC capture", "No capture folder yet."); return; }
-        try { Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true }); }
-        catch (Exception ex) { Views.Dialog.Info(this, "GC capture", ex.Message); }
     }
 
     // ================= data =================

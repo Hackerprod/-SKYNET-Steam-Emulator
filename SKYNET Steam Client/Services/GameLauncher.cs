@@ -55,14 +55,20 @@ public sealed class GameLauncher
 
         try
         {
-            // Network recording is an admin tool: it needs the toggle and an admin account.
-            string? networkDir = null;
+            // Network recording is an admin tool: it needs the toggle, an admin account and a server that answers api/netrelay/info.
+            // Records are stored on the server under the session name; the relay port is only given when the server has the relay listening.
+            string? captureSession = null; var relayPort = 0;
             if (app.NetworkCapture && user?.IsAdmin == true)
             {
-                networkDir = CaptureFolders.NewNetworkFolder(game.Name);
-                Directory.CreateDirectory(networkDir);
+                var serverUrl = IniWriter.ResolveServerUrl(game.Ini, app);
+                var info = Task.Run(() => App.Server.GetNetRelayInfoAsync(serverUrl)).GetAwaiter().GetResult();
+                if (info != null)
+                {
+                    captureSession = CaptureSessions.New(game.Name);
+                    if (info.Listening && info.Port > 0) relayPort = info.Port;
+                }
             }
-            IniWriter.Write(game, app, user, networkDir);
+            IniWriter.Write(game, app, user, captureSession, relayPort);
         }
         catch (Exception ex)
         {

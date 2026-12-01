@@ -6,6 +6,7 @@ using SKYNET_server.Persistence;
 using SKYNET_server.Services;
 using SKYNET_server.Services.Diagnostics;
 using SKYNET_server.Services.Mcp;
+using SKYNET_server.Services.Networking;
 
 // One-shot split migration: app.db/api-state.json/older feature DBs are copied
 // into steam.db and dota.db, then archived so only the split stores remain live.
@@ -85,6 +86,14 @@ if (args.Contains("--verify-friends"))
     return;
 }
 
+// Self-check of the net relay: CA and leaf certificates, TLS termination, HTTP recording (full bodies, raw flows),
+// refusals, and the capture ingest/info logic, against in-process fake upstreams.
+if (args.Contains("--verify-netrelay"))
+{
+    Environment.ExitCode = NetRelaySelfCheck.Run(Console.WriteLine) ? 0 : 1;
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorPages()
@@ -128,6 +137,11 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<DotaDedicatedServe
 builder.Services.AddHostedService<GameCoordinatorTickService>();
 builder.Services.AddHostedService<PresenceSweepService>();
 builder.Services.AddHostedService<SKYNET_server.Services.Networking.SdrRelayService>();
+builder.Services.AddSingleton(new CaptureStore(Path.Combine(dataRoot, "Captures")));
+builder.Services.AddSingleton(_ => new NetRelayCa(Path.Combine(dataRoot, "NetRelay")));
+builder.Services.AddSingleton<NetRelayRecorder>();
+builder.Services.AddSingleton<NetRelayService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<NetRelayService>());
 
 var app = builder.Build();
 
@@ -210,6 +224,45 @@ app.UseRouting();
 app.UseAuthorization();
 
 var api = app.MapGroup("/api");
+
+api.MapGet("/netrelay/info", (NetRelayService relay, NetRelayCa ca) => Results.Json(new Dictionary<string, object?>
+{
+    ["listening"] = relay.Listening,
+    ["port"] = relay.Port,
+    ["caThumbprint"] = ca.Thumbprint,
+    ["caSubject"] = NetRelayCa.Subject,
+}));
+
+api.MapGet("/netrelay/ca", (NetRelayCa ca) => Results.File(ca.CaDer, "application/x-x509-ca-cert", "skynet-net-relay-ca.cer"));
+
+api.MapPost("/captures/{session}/{file}", async (HttpRequest request, string session, string file, CaptureStore captures) =>
+{
+    if (request.ContentLength > CaptureStore.MaxIngestBytes)
+    {
+        return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+    }
+
+    using var body = new MemoryStream();
+    var buffer = new byte[64 * 1024];
+    int read;
+    while ((read = await request.Body.ReadAsync(buffer)) > 0)
+    {
+        if (body.Length + read > CaptureStore.MaxIngestBytes)
+        {
+            return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+        }
+
+        body.Write(buffer, 0, read);
+    }
+
+    var status = captures.Ingest(session, file, body.GetBuffer().AsSpan(0, (int)body.Length));
+    return status == StatusCodes.Status204NoContent ? Results.NoContent() : Results.StatusCode(status);
+});
+
+api.MapGet("/captures/{session}/info", (string session, CaptureStore captures) =>
+    CaptureStore.IsValidSession(session) ? Results.Json(captures.Info(session)) : Results.BadRequest());
+
+api.MapGet("/captures", (CaptureStore captures) => Results.Json(captures.List()));
 
 api.MapPost("/auth/steam/session", (HttpRequest request, ApiSessionRequest payload, SteamApiStateService state) =>
 {

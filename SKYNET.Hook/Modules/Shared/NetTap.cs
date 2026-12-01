@@ -4,19 +4,20 @@ using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
 using EasyHook;
+using SKYNET.Capture;
 
 namespace SKYNET.Hook;
 
 /// <summary>
 /// Opt-in network traffic recorder of a hooked process: ws2_32 socket calls (connect, WSAConnect, send, recv, sendto, recvfrom, WSASend, WSARecv, WSASendTo, WSARecvFrom,
 /// closesocket) and the SChannel plaintext (sspicli!EncryptMessage / DecryptMessage, the TLS layer under WinHTTP, WinInet and SslStream) are hooked and every transfer is
-/// written as a JSON line to net-&lt;pid&gt;.jsonl in the capture folder. Fields: t (ms since install), pid, tid, layer (socket|tls), api, dir (send|recv|meta), sock or ctx
-/// (the SSPI context handle), peer (ip:port, when connect/WSAConnect or the datagram address told it), size (bytes transferred), trunc (data cut at 64 KiB), b64 (the data).
+/// sent as a JSON line to the SKYNET server (POST api/captures/&lt;session&gt;/net; nothing is written on this machine). Fields: t (ms since install), pid, tid, layer (socket|tls), api,
+/// dir (send|recv|meta), sock or ctx (the SSPI context handle), peer (ip:port, when connect/WSAConnect or the datagram address told it), size (bytes transferred), b64 (all the bytes).
 /// Limits: the WSA* functions are recorded only when they are called without an OVERLAPPED and complete synchronously (the byte counts come from the out parameters);
 /// overlapped/IOCP traffic and accepted sockets (accept is not hooked, so their peer is unknown) are not attributed. EncryptMessage is recorded before the real call
 /// (the plaintext is only there then), DecryptMessage after it succeeded.
 /// The SKYNET server endpoint is never recorded at the socket layer (the recorder would otherwise capture its own traffic), and a thread inside the recorder is never recorded.
-/// Records go through a bounded queue drained by one background thread; when it is full records are dropped and a meta record with the count is written.
+/// Records go to a CaptureUploader: an unbounded in-memory queue drained by one background thread that keeps every record until the server acknowledged it. Nothing is dropped or cut.
 /// A detour never throws into the process and never changes the result or the last error of the call it wraps.
 /// </summary>
 internal static class NetTap
@@ -38,14 +39,13 @@ internal static class NetTap
     [DllImport("ws2_32.dll")] private static extern int WSAGetLastError();
     [DllImport("ws2_32.dll")] private static extern void WSASetLastError(int e);
 
-    private const int MaxData = 64 * 1024, MaxQueued = 8192, WouldBlock = 10035;
-    private const long MaxQueuedBytes = 64L * 1024 * 1024;
+    private const int WouldBlock = 10035;
     private const uint SecBufferData = 1, SecBufferTypeMask = 0xFFFFFF;
 
     private sealed class Rec
     {
         public long T; public int Tid; public string Layer = "", Api = "", Dir = "", Note = "", Detail = "";
-        public long Sock = -1; public string? Ctx, Peer; public int Size; public bool Trunc; public byte[]? Data; public long Dropped;
+        public long Sock = -1; public string? Ctx, Peer; public int Size; public byte[]? Data;
     }
 
     private sealed class Peer { public string Text = ""; public bool Server; }
@@ -53,37 +53,31 @@ internal static class NetTap
     private static readonly List<LocalHook> Hooks = new List<LocalHook>();      // kept for the process lifetime
     private static readonly List<Delegate> Detours = new List<Delegate>();
     private static readonly ConcurrentDictionary<long, Peer> Peers = new ConcurrentDictionary<long, Peer>();
-    private static readonly ConcurrentQueue<Rec> Queue = new ConcurrentQueue<Rec>();
-    private static readonly ManualResetEventSlim Signal = new ManualResetEventSlim(false);
     private static readonly HashSet<string> ServerEndpoints = new HashSet<string>(StringComparer.Ordinal);
     private static readonly Stopwatch Clock = new Stopwatch();
     private static readonly object InstallLock = new object();
     [ThreadStatic] private static bool _inside;
 
-    private static int _queued, _pid;
-    private static long _queuedBytes, _dropped, _written;
+    private static int _pid;
     private static bool _installed;
-    private static FileStream? _file;
+    private static CaptureUploader? _uploader;
 
     private static ConnectD? _connect; private static WsaConnectD? _wsaConnect; private static SendD? _send, _recv; private static SendToD? _sendTo; private static RecvFromD? _recvFrom;
     private static WsaSendD? _wsaSend; private static WsaRecvD? _wsaRecv; private static WsaSendToD? _wsaSendTo; private static WsaRecvFromD? _wsaRecvFrom;
     private static CloseD? _close; private static EncryptD? _encrypt; private static DecryptD? _decrypt;
 
-    /// <summary>Installs the hooks (once per process). Throws only when the capture file cannot be created; a hook that cannot be installed is noted in the file and the others stay.</summary>
-    public static void Install(string captureDir, string serverUrl)
+    /// <summary>Installs the hooks (once per process). <paramref name="ingestUrl"/> is the server URL that receives the records; a hook that cannot be installed is noted as a record and the others stay.</summary>
+    public static void Install(string ingestUrl, string serverUrl)
     {
         lock (InstallLock)
         {
             if (_installed) return;
-            Directory.CreateDirectory(captureDir);
             _pid = Process.GetCurrentProcess().Id;
-            _file = new FileStream(Path.Combine(captureDir, "net-" + _pid + ".jsonl"), FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+            _uploader = new CaptureUploader(ingestUrl, () => { _inside = true; NetRelay.MarkThread(); });   // the uploader's own HTTP traffic is never recorded
             Clock.Start();
             var exe = "";
             try { exe = Path.GetFileName(Process.GetCurrentProcess().MainModule!.FileName); } catch { }
             Enqueue(new Rec { Dir = "meta", Note = "net-tap-installed", Detail = exe });
-            var t = new Thread(WriterLoop) { IsBackground = true, Name = "skynet-net-tap" };
-            t.Start();
 
             // the process is suspended: both libraries may not be loaded yet, and the server name is resolved before any hook is armed
             LoadLibraryW("ws2_32.dll"); LoadLibraryW("sspicli.dll");
@@ -137,55 +131,23 @@ internal static class NetTap
         return (a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? "[" + a + "]" : a.ToString()) + ":" + port;
     }
 
-    /// <summary>Test hook: waits until everything queued so far is on disk.</summary>
-    internal static bool Drain(int timeoutMs)
-    {
-        var sw = Stopwatch.StartNew();
-        while (sw.ElapsedMilliseconds < timeoutMs) { if (Volatile.Read(ref _queued) == 0) { try { lock (InstallLock) _file?.Flush(); } catch { } return true; } Thread.Sleep(5); }
-        return false;
-    }
+    /// <summary>Marks the calling thread as the recorder's own: its calls are never recorded.</summary>
+    internal static void MarkThread() { _inside = true; }
 
-    // ------------------------------------------------------------------ queue + writer
+    /// <summary>Test hook: waits until the server acknowledged everything recorded so far.</summary>
+    internal static bool Drain(int timeoutMs) => _uploader!.Flush(timeoutMs);
+
+    // ------------------------------------------------------------------ record -> uploader
 
     private static void Enqueue(Rec r)
     {
         r.T = Clock.ElapsedMilliseconds; r.Tid = Environment.CurrentManagedThreadId;
-        var bytes = r.Data?.Length ?? 0;
-        if (Volatile.Read(ref _queued) >= MaxQueued || Interlocked.Read(ref _queuedBytes) + bytes > MaxQueuedBytes) { Interlocked.Increment(ref _dropped); return; }
-        Interlocked.Increment(ref _queued); Interlocked.Add(ref _queuedBytes, bytes);
-        Queue.Enqueue(r);
-        if (!Signal.IsSet) Signal.Set();
+        _uploader!.Enqueue(Format(r));
     }
 
-    private static void WriterLoop()
+    private static string Format(Rec r)
     {
-        _inside = true;
-        var sb = new StringBuilder();
-        var reported = 0L;
-        while (true)
-        {
-            Signal.Wait(500); Signal.Reset();
-            try
-            {
-                var dropped = Interlocked.Read(ref _dropped);
-                if (dropped != reported)
-                {
-                    var d = new Rec { T = Clock.ElapsedMilliseconds, Tid = Environment.CurrentManagedThreadId, Dir = "meta", Note = "dropped", Dropped = dropped };
-                    reported = dropped; Write(sb, d);
-                }
-                while (Queue.TryDequeue(out var r))
-                {
-                    Write(sb, r);
-                    Interlocked.Decrement(ref _queued); Interlocked.Add(ref _queuedBytes, -(r.Data?.Length ?? 0));
-                }
-            }
-            catch { }
-        }
-    }
-
-    private static void Write(StringBuilder sb, Rec r)
-    {
-        sb.Clear();
+        var sb = new StringBuilder(160 + (r.Data == null ? 0 : r.Data.Length * 4 / 3 + 8));
         sb.Append("{\"t\":").Append(r.T).Append(",\"pid\":").Append(_pid).Append(",\"tid\":").Append(r.Tid);
         if (r.Layer.Length > 0) sb.Append(",\"layer\":\"").Append(r.Layer).Append('"');
         if (r.Api.Length > 0) sb.Append(",\"api\":\"").Append(r.Api).Append('"');
@@ -197,14 +159,11 @@ internal static class NetTap
         {
             if (r.Note.Length > 0) sb.Append(",\"note\":\"").Append(Esc(r.Note)).Append('"');
             if (r.Detail.Length > 0) sb.Append(",\"detail\":\"").Append(Esc(r.Detail)).Append('"');
-            if (r.Note == "dropped") sb.Append(",\"count\":").Append(r.Dropped);
         }
-        sb.Append(",\"size\":").Append(r.Size).Append(",\"trunc\":").Append(r.Trunc ? "true" : "false");
+        sb.Append(",\"size\":").Append(r.Size);
         if (r.Data != null) sb.Append(",\"b64\":\"").Append(Convert.ToBase64String(r.Data)).Append('"');
         sb.Append("}\n");
-        var b = Encoding.UTF8.GetBytes(sb.ToString());
-        lock (InstallLock) { _file!.Write(b, 0, b.Length); _file.Flush(); }
-        _written++;
+        return sb.ToString();
     }
 
     private static string Esc(string s)
@@ -231,19 +190,17 @@ internal static class NetTap
         return null;
     }
 
-    private static byte[] Copy(IntPtr p, int n, out bool trunc)
+    private static byte[] Copy(IntPtr p, int n)
     {
-        trunc = n > MaxData;
-        var b = new byte[Math.Min(n, MaxData)];
-        Marshal.Copy(p, b, 0, b.Length);
+        var b = new byte[n];
+        Marshal.Copy(p, b, 0, n);
         return b;
     }
 
     /// <summary>Concatenates the first <paramref name="total"/> bytes of a WSABUF array (x64: ULONG len; PVOID buf at +8, 16 bytes each).</summary>
-    private static byte[] Gather(IntPtr bufs, uint count, int total, out bool trunc)
+    private static byte[] Gather(IntPtr bufs, uint count, int total)
     {
-        trunc = total > MaxData;
-        var b = new byte[Math.Min(total, MaxData)];
+        var b = new byte[total];
         var at = 0;
         for (var i = 0; i < count && at < b.Length; i++)
         {
@@ -256,12 +213,12 @@ internal static class NetTap
 
     private static bool IsServer(string? peer) => peer != null && ServerEndpoints.Contains(peer);
 
-    private static void RecordSocket(string api, string dir, IntPtr s, string? addr, byte[] data, int size, bool trunc)
+    private static void RecordSocket(string api, string dir, IntPtr s, string? addr, byte[] data, int size)
     {
         string? peer = addr;
         if (peer == null && Peers.TryGetValue((long)s, out var p)) { if (p.Server) return; peer = p.Text; }
         else if (IsServer(peer)) return;
-        Enqueue(new Rec { Layer = "socket", Api = api, Dir = dir, Sock = (long)s, Peer = peer, Size = size, Trunc = trunc, Data = data });
+        Enqueue(new Rec { Layer = "socket", Api = api, Dir = dir, Sock = (long)s, Peer = peer, Size = size, Data = data });
     }
 
     private static void Remember(IntPtr s, string? peer)
@@ -322,12 +279,12 @@ internal static class NetTap
 
     private static int Send(IntPtr s, IntPtr buf, int len, int flags)
     {
-        if (_inside) return _send!(s, buf, len, flags);
+        if (_inside || NetRelay.Emitting) return _send!(s, buf, len, flags);       // the relay's preamble is not the game's traffic
         _inside = true;
         try
         {
             var rc = _send!(s, buf, len, flags); var err = WSAGetLastError();
-            try { if (rc > 0) RecordSocket("send", "send", s, null, Copy(buf, rc, out var tr), rc, tr); } catch { }
+            try { if (rc > 0) RecordSocket("send", "send", s, null, Copy(buf, rc), rc); } catch { }
             WSASetLastError(err);
             return rc;
         }
@@ -341,7 +298,7 @@ internal static class NetTap
         try
         {
             var rc = _recv!(s, buf, len, flags); var err = WSAGetLastError();
-            try { if (rc > 0 && (flags & 2) == 0) RecordSocket("recv", "recv", s, null, Copy(buf, rc, out var tr), rc, tr); } catch { }   // MSG_PEEK (2) would record the same bytes twice
+            try { if (rc > 0 && (flags & 2) == 0) RecordSocket("recv", "recv", s, null, Copy(buf, rc), rc); } catch { }   // MSG_PEEK (2) would record the same bytes twice
             WSASetLastError(err);
             return rc;
         }
@@ -355,7 +312,7 @@ internal static class NetTap
         try
         {
             var rc = _sendTo!(s, buf, len, flags, to, toLen); var err = WSAGetLastError();
-            try { if (rc > 0) RecordSocket("sendto", "send", s, ParseSockaddr(to, toLen), Copy(buf, rc, out var tr), rc, tr); } catch { }
+            try { if (rc > 0) RecordSocket("sendto", "send", s, ParseSockaddr(to, toLen), Copy(buf, rc), rc); } catch { }
             WSASetLastError(err);
             return rc;
         }
@@ -369,7 +326,7 @@ internal static class NetTap
         try
         {
             var rc = _recvFrom!(s, buf, len, flags, from, fromLen); var err = WSAGetLastError();
-            try { if (rc > 0 && (flags & 2) == 0) RecordSocket("recvfrom", "recv", s, from != IntPtr.Zero && fromLen != IntPtr.Zero ? ParseSockaddr(from, Marshal.ReadInt32(fromLen)) : null, Copy(buf, rc, out var tr), rc, tr); } catch { }
+            try { if (rc > 0 && (flags & 2) == 0) RecordSocket("recvfrom", "recv", s, from != IntPtr.Zero && fromLen != IntPtr.Zero ? ParseSockaddr(from, Marshal.ReadInt32(fromLen)) : null, Copy(buf, rc), rc); } catch { }
             WSASetLastError(err);
             return rc;
         }
@@ -385,7 +342,7 @@ internal static class NetTap
         try
         {
             var rc = _wsaSend!(s, bufs, count, sent, flags, ov, completion); var err = WSAGetLastError();
-            try { if (rc == 0 && ov == IntPtr.Zero && sent != IntPtr.Zero) { var n = Marshal.ReadInt32(sent); if (n > 0) RecordSocket("send", "send", s, null, Gather(bufs, count, n, out var tr), n, tr); } } catch { }
+            try { if (rc == 0 && ov == IntPtr.Zero && sent != IntPtr.Zero) { var n = Marshal.ReadInt32(sent); if (n > 0) RecordSocket("send", "send", s, null, Gather(bufs, count, n), n); } } catch { }
             WSASetLastError(err);
             return rc;
         }
@@ -400,7 +357,7 @@ internal static class NetTap
         {
             var peek = flags != IntPtr.Zero && (Marshal.ReadInt32(flags) & 2) != 0;
             var rc = _wsaRecv!(s, bufs, count, recvd, flags, ov, completion); var err = WSAGetLastError();
-            try { if (rc == 0 && ov == IntPtr.Zero && !peek && recvd != IntPtr.Zero) { var n = Marshal.ReadInt32(recvd); if (n > 0) RecordSocket("recv", "recv", s, null, Gather(bufs, count, n, out var tr), n, tr); } } catch { }
+            try { if (rc == 0 && ov == IntPtr.Zero && !peek && recvd != IntPtr.Zero) { var n = Marshal.ReadInt32(recvd); if (n > 0) RecordSocket("recv", "recv", s, null, Gather(bufs, count, n), n); } } catch { }
             WSASetLastError(err);
             return rc;
         }
@@ -414,7 +371,7 @@ internal static class NetTap
         try
         {
             var rc = _wsaSendTo!(s, bufs, count, sent, flags, to, toLen, ov, completion); var err = WSAGetLastError();
-            try { if (rc == 0 && ov == IntPtr.Zero && sent != IntPtr.Zero) { var n = Marshal.ReadInt32(sent); if (n > 0) RecordSocket("sendto", "send", s, ParseSockaddr(to, toLen), Gather(bufs, count, n, out var tr), n, tr); } } catch { }
+            try { if (rc == 0 && ov == IntPtr.Zero && sent != IntPtr.Zero) { var n = Marshal.ReadInt32(sent); if (n > 0) RecordSocket("sendto", "send", s, ParseSockaddr(to, toLen), Gather(bufs, count, n), n); } } catch { }
             WSASetLastError(err);
             return rc;
         }
@@ -434,7 +391,7 @@ internal static class NetTap
                 if (rc == 0 && ov == IntPtr.Zero && !peek && recvd != IntPtr.Zero)
                 {
                     var n = Marshal.ReadInt32(recvd);
-                    if (n > 0) RecordSocket("recvfrom", "recv", s, from != IntPtr.Zero && fromLen != IntPtr.Zero ? ParseSockaddr(from, Marshal.ReadInt32(fromLen)) : null, Gather(bufs, count, n, out var tr), n, tr);
+                    if (n > 0) RecordSocket("recvfrom", "recv", s, from != IntPtr.Zero && fromLen != IntPtr.Zero ? ParseSockaddr(from, Marshal.ReadInt32(fromLen)) : null, Gather(bufs, count, n), n);
                 }
             }
             catch { }
@@ -447,9 +404,9 @@ internal static class NetTap
     // ------------------------------------------------------------------ detours: SChannel plaintext
 
     /// <summary>Concatenates the SECBUFFER_DATA buffers of a SecBufferDesc (x64: {ULONG ver; ULONG count; PSecBuffer}, SecBuffer {ULONG cb; ULONG type; PVOID pv}, 16 bytes).</summary>
-    private static byte[]? DataBuffers(IntPtr desc, out int size, out bool trunc)
+    private static byte[]? DataBuffers(IntPtr desc, out int size)
     {
-        size = 0; trunc = false;
+        size = 0;
         if (desc == IntPtr.Zero) return null;
         var count = Marshal.ReadInt32(desc, 4); var arr = Marshal.ReadIntPtr(desc, 8);
         if (arr == IntPtr.Zero || count <= 0 || count > 64) return null;
@@ -459,20 +416,16 @@ internal static class NetTap
             var cb = Marshal.ReadInt32(arr, i * 16); var type = (uint)Marshal.ReadInt32(arr, i * 16 + 4); var pv = Marshal.ReadIntPtr(arr, i * 16 + 8);
             if ((type & SecBufferTypeMask) != SecBufferData || pv == IntPtr.Zero || cb <= 0) continue;
             size += cb;
-            var room = MaxData - (int)ms.Length;
-            if (room <= 0) { trunc = true; continue; }
-            var n = Math.Min(cb, room);
-            if (n < cb) trunc = true;
-            var b = new byte[n]; Marshal.Copy(pv, b, 0, n); ms.Write(b, 0, n);
+            var b = new byte[cb]; Marshal.Copy(pv, b, 0, cb); ms.Write(b, 0, cb);
         }
         return size == 0 ? null : ms.ToArray();
     }
 
     private static void RecordTls(string api, string dir, IntPtr ctx, IntPtr desc)
     {
-        var data = DataBuffers(desc, out var size, out var trunc);
+        var data = DataBuffers(desc, out var size);
         if (data == null) return;
-        Enqueue(new Rec { Layer = "tls", Api = api, Dir = dir, Ctx = ctx == IntPtr.Zero ? "0x0" : "0x" + Marshal.ReadIntPtr(ctx).ToInt64().ToString("x"), Size = size, Trunc = trunc, Data = data });
+        Enqueue(new Rec { Layer = "tls", Api = api, Dir = dir, Ctx = ctx == IntPtr.Zero ? "0x0" : "0x" + Marshal.ReadIntPtr(ctx).ToInt64().ToString("x"), Size = size, Data = data });
     }
 
     private static int Encrypt(IntPtr ctx, uint qop, IntPtr desc, uint seq)
