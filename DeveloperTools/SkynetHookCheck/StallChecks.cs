@@ -38,6 +38,19 @@ internal static class StallChecks
         public override int Read(byte[] b, int o, int c) => 0; public override long Seek(long o, SeekOrigin r) => 0; public override void SetLength(long v) { }
     }
 
+    /// <summary>A seekable log device whose next write can tear (half of the bytes are appended, then it throws) and whose next flushes can fail.</summary>
+    private sealed class TearStream : MemoryStream
+    {
+        public int TearNext, FlushFails;
+        public override void Write(byte[] b, int o, int c)
+        {
+            if (TearNext > 0) { TearNext--; base.Write(b, o, c / 2 + 1); throw new IOException("scripted torn write"); }
+            base.Write(b, o, c);
+        }
+        public override void Flush() { if (FlushFails > 0) { FlushFails--; throw new IOException("scripted flush failure"); } }
+        public string Text() => System.Text.Encoding.UTF8.GetString(ToArray());
+    }
+
     private static double Pct(List<double> v, double p) { var s = v.OrderBy(x => x).ToList(); return s[Math.Min(s.Count - 1, (int)(s.Count * p))]; }
 
     public static int Run()
@@ -74,7 +87,17 @@ internal static class StallChecks
         // T1: a stalled device does not delay the caller
         var slow = new SlowStream(); slow.Gate.Reset(); Log.OpenStream(slow);
         var stall = Stopwatch.StartNew();
-        var (sl, sElapsed) = WriteLines("seq", 20000);
+        // on a worker thread with a guard: a log that waits for the device must FAIL this check, not hang it
+        (List<double>, double)? res = null;
+        var worker = new Thread(() => res = WriteLines("seq", 20000)) { IsBackground = true };
+        worker.Start();
+        if (!worker.Join(10000))
+        {
+            Check(false, "20000 Log.W calls did not return within 10 s while the device is stalled: the caller waits for the log device");
+            slow.Gate.Set(); worker.Join(10000);
+            return;
+        }
+        var (sl, sElapsed) = res!.Value;
         var finishedWhileStalled = !slow.Gate.IsSet;
         Check(finishedWhileStalled && sElapsed < 3 * bElapsed + 100, "20000 Log.W return while the device is stalled (" + sElapsed.ToString("F0") + " ms vs " + bElapsed.ToString("F0") + " ms on a fast device)");
         Check(Pct(sl, 0.99) <= 3 * bP99 + 0.2, "stalled p99 " + Pct(sl, 0.99).ToString("F4") + " ms vs baseline p99 " + bP99.ToString("F4") + " ms (max " + sl.Max().ToString("F2") + " ms, not asserted: scheduler noise)");
@@ -120,6 +143,18 @@ internal static class StallChecks
         var sw = Stopwatch.StartNew(); var r = Log.Flush(500); sw.Stop();
         Check(!r && sw.ElapsedMilliseconds < 500 + 500, "Flush(500) on a dead device returned false after " + sw.ElapsedMilliseconds + " ms");
         dead.Gate.Set(); Log.Flush(10000);
+
+        // T5: a write that tears (part of the bytes reach the device, then it fails) and a flush that fails are retried without duplicating or tearing a line
+        var tear = new TearStream(); Log.OpenStream(tear); tear.TearNext = 1;
+        for (var i = 0; i < 300; i++) Log.W("chk tear " + i + " \u00e9\u00e8\u4e2d");
+        Check(Log.Flush(10000), "torn write: flush completes after the retry");
+        var tt = Seq(tear.Text(), "chk tear ").ToList();
+        Check(tt.SequenceEqual(Enumerable.Range(0, 300)) && tear.Text().IndexOf('\ufffd') < 0, "torn write: every line once, in order, no broken UTF-8 (" + tt.Count + " of 300)");
+        tear.FlushFails = 2;
+        for (var i = 0; i < 300; i++) Log.W("chk flushfail " + i);
+        Check(Log.Flush(10000), "failing flush: flush completes after the retries");
+        var ff = Seq(tear.Text(), "chk flushfail ").ToList();
+        Check(ff.SequenceEqual(Enumerable.Range(0, 300)), "failing flush: only the flush is retried, every line once (" + ff.Count + " of 300)");
     }
 
     // ---- the handler timer ----
@@ -357,6 +392,26 @@ internal static class StallChecks
             RemoteStorage.Flush(10000);
             Check(CallResult(cf) == 2 && Rs("FileExists", (long)N.Str("bad.dat")) == 0, "a persist that fails completes the call with a failure and the file does not exist");
             fail = false;
+
+            // a write replaced by a newer one while the lane is busy finishes with the result of the newer one (never OK for data that did not reach the disk)
+            gate.Reset(); fail = true;
+            var blk = (ulong)Rs("FileWriteAsync", (long)N.Str("blk.dat"), (long)Bytes(one), one.Length);
+            Thread.Sleep(100);
+            var c1 = (ulong)Rs("FileWriteAsync", (long)N.Str("chain.dat"), (long)Bytes(one), one.Length);
+            var c2 = (ulong)Rs("FileWriteAsync", (long)N.Str("chain.dat"), (long)Bytes(two), two.Length);
+            gate.Set(); RemoteStorage.Flush(10000);
+            Check(CallResult(c1) == 2 && CallResult(c2) == 2 && CallResult(blk) == 2, "a replaced write reports the failure of the write that replaced it (results " + CallResult(c1) + "," + CallResult(c2) + ")");
+            fail = false;
+
+            // a delete whose persist fails stays staged (reads keep seeing it deleted), is retried, and the disk file is untouched
+            File.WriteAllBytes(Path.Combine(remote, "keep.dat"), one);
+            fail = true; int k0; lock (persisted) k0 = persisted.Count(x => x == "keep.dat");
+            Check(Rs("FileDelete", (long)N.Str("keep.dat")) == 1, "delete of a file on disk answers true");
+            RemoteStorage.Flush(10000); Thread.Sleep(1200);
+            int k1; lock (persisted) k1 = persisted.Count(x => x == "keep.dat") - k0;
+            Check(Rs("FileExists", (long)N.Str("keep.dat")) == 0 && File.Exists(Path.Combine(remote, "keep.dat")) && k1 == 3, "a failed delete stays deleted for reads, the file is still on disk, " + k1 + " attempts were made");
+            fail = false;
+            Check(Rs("FileWrite", (long)N.Str("keep.dat"), (long)Bytes(two), two.Length) == 1 && Rs("GetFileSize", (long)N.Str("keep.dat")) == 700, "a later write replaces the stuck tombstone");
 
             // the synchronous write stays synchronous
             var sync = Rs("FileWrite", (long)N.Str("sync.dat"), (long)Bytes(one), one.Length);
