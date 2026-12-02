@@ -113,9 +113,8 @@ export class HttpRequest implements BackendRequest {
     }
 
     text(): string | null {
-        const cached = this.textCache;
-        if (cached !== undefined) {
-            return cached;
+        if (this.textCache !== undefined) {
+            return this.textCache;
         }
         const text = beReqText();
         this.textCache = text;

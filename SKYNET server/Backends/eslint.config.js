@@ -14,16 +14,11 @@ const unsupported = [
     },
     {
         selector: "BinaryExpression[operator='instanceof']",
-        message: "instanceof works only on a direct new of a non-exported class; test a kind field."
+        message: "Failures are tagged objects (errors.ts, roadmap S-20 open): test the kind field, not instanceof."
     },
     {
         selector: "ClassDeclaration[superClass]",
-        message: "class inheritance is not supported (extends Error only for a non-exported class)."
-    },
-    {
-        selector: "MemberExpression[object.name='Object']",
-        message:
-            "Object.* is not used: Object.keys throws a TypeError on host-returned objects (use json.keys); entries, values and assign do not exist."
+        message: "Failures are tagged objects (errors.ts, roadmap S-20 open): do not add class inheritance."
     },
     { selector: "NewExpression[callee.name='TextDecoder']", message: "TextDecoder is not usable; use enc.utf8Text." },
     {
@@ -85,6 +80,16 @@ export default tseslint.config(
         files: ["tests/contracts.ts", "tests/test-globals.d.ts", "runtime-globals.d.ts"],
         rules: {
             "no-restricted-syntax": "off"
+        }
+    },
+    {
+        // The suite that locks the runtime's Error classes and cross-file instanceof (RT-12) has to use them.
+        files: ["tests/vm/errors/**/*.ts"],
+        rules: {
+            "no-restricted-syntax": [
+                "error",
+                ...unsupported.filter((rule) => !rule.message.startsWith("Failures are tagged objects"))
+            ]
         }
     }
 );

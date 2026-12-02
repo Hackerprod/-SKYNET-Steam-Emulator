@@ -167,8 +167,9 @@ pass wins over the default. `Date`, `Content-Length` and `Connection` are set by
 
 ### Errors
 
-`class extends Error` and `instanceof` do not work across files in the runtime. Use `throw failure(status, message)`: the dispatcher answers it
-with `res.status(status, message)`. Anything else that is thrown ends in the host's HTTP 500 path (recorded as
+`class extends Error` and `instanceof` work across files in the runtime (RT-12), but the framework keeps its own tagged object by decision
+(follow-up S-20 in `TS-RUNTIME-ROADMAP.md`, the lint rules keep the two constructs out of modules). Use `throw failure(status, message)`:
+the dispatcher answers it with `res.status(status, message)`. Anything else that is thrown ends in the host's HTTP 500 path (recorded as
 `error`). `isFailure(value)` tests a caught value.
 
 Invalid input data (malformed base64 or hex text, bytes that are not UTF-8, a key RSA cannot use, a request body
@@ -355,9 +356,10 @@ here. Everything below was observed with the pinned runtime and is covered by th
 
 Does not compile:
 
-- `enum` other than a simple numeric enum read as `Enum.Member`, inline `{ [k: string]: T }` (an interface with an index signature works), `instanceof` (only on a direct
-  `new X()` of a non-exported class), `class extends Error` (a non-exported subclass only, and the module can then
-  export only primitive functions), `declare`, `async function` declarations inside a function body
+- `enum` other than a simple numeric enum read as `Enum.Member`, inline `{ [k: string]: T }` (an interface with an index signature works), `declare`,
+  `async function` declarations inside a function body
+- `&&=` and `||=` on a value that is not a `boolean` (`let t = 1; t &&= 7`, `let e = ""; e ||= "x"`: "Cannot assign 'bool' to
+  variable of type 'number'"; `??=` works): write `t = t && 7`
 - getters, setters and generators in object literals (`{ get x() {} }`, `{ *g() {} }`; one diagnostic each), `this` inside an
   object-literal method or an arrow function in it (a compile error: the receiver is not passed yet, RT-08b; a class method
   is fine), `Record` with a number of type arguments other than two
@@ -370,11 +372,14 @@ Does not compile:
 - `import "./x"` (side effects only), `new m.Class()` and `m` as a value or assignment target with `import * as m`,
   and `export default <expression>` (only `export default name;` works)
 - an array literal mixing types (`[1, "a", null]`): declare it as `any[]` first
-- narrowing of `T | null` class fields: copy to a local or keep a separate boolean flag
-- a regular expression literal that starts with `=` (`/=+$/`): the lexer reads `/=` as an operator (RT-19)
-- `Object.keys` of a value that came from a host function (a `store` row, `beReq()`) throws a TypeError (RT-20): use
-  `json.keys`, which works on every object; the lint rule bans every `Object.*`
-- missing members: `Object.entries/values/assign/is`, `TextDecoder`, `btoa`, `substr`,
+- narrowing (RT-10) covers a local, a parameter, `this.x` and `a.b.c` paths tested with `!== null`, `!= null`, truthiness,
+  `typeof` and an early exit (`tests/vm/narrowing`), and stops where a write could change the value: these do not
+  narrow and the use is a compile error ("Cannot return 'number?' ..."): a write to the value inside a loop that reads
+  it, a closure that reads a narrowed `this.x` (even without a write) or a local that is reassigned later, a local that
+  shadows the tested name, `if (!this.x) { this.x = new X(); } this.x.m` (an assignment does not re-narrow), and
+  `!== undefined` alone on a type that also holds `null`. Copy to a local (`const x = this.x`) first
+- `Object.keys` of a `Map` throws a TypeError ("requires a supported ordinary value"); `Object.is` does not exist
+- missing members: `TextDecoder`, `btoa`, `substr`,
   `localeCompare`, `Number#toString/toFixed`, `Uint8Array#fill/indexOf/buffer`, `Uint8Array.from`,
   `hasOwnProperty`, `Symbol`, `globalThis`, `structuredClone`, `setTimeout`, the `Promise` global (async functions work;
   only a direct `await Promise.resolve(x)` exists)
@@ -409,8 +414,16 @@ Compiles but misbehaves:
   (`const b: number = 3000000000; b | 0` is -1294967296, `3e10 | 0` is -64771072). A literal or constant above 2^31 and
   an `any` operand keep 64 bits: `3000000000 | 0` is 3000000000, and `json.parse("3000000000") | 0` is 3000000000
   (`json.parse` returns `any`; JavaScript gives -1294967296): type the value `number` first when 32-bit wrapping matters.
-- a fractional array index reads the truncated element (`[10, 20, 30][1.5]` is 20; JavaScript gives `undefined`), so
-  `a[i / 2]` needs a whole `i / 2` (RT-32)
+- an array index that is not a non-negative whole number: a read gives `undefined` (`items[-1]`, `items[1.5]`,
+  `items[NaN]`), a write throws a `TypeError` ("Cannot set non-index property '-1' on an array", RT-45), so `a[i / 2]`
+  and `a[list.indexOf(x)]` with a miss throw on a write; `tests/vm/conversions`
+- a write to an inner row of a `Record` that does not exist is a silent no-op, with no error and no row
+  (`const n: Record<string, Record<string, number>> = {}; n["q"]["w"] = 1` leaves `n["q"]` `undefined`, RT-55 open):
+  create the row first, `n["q"] ??= {}` (or `const row = n["q"] ?? (n["q"] = {})`), then write `n["q"]["w"]`
+- a read of a member of `null` or `undefined` (`const o: any = null; o.x`) is `null`, no error, at this pin; the runtime
+  announces a `TypeError` for it, so test `== null` before reading a member of a value that can be absent
+- a `let` arrow function called before its initialiser ran (`const r = f(); let f = () => 1;`) ends the call with an
+  uncatchable `InvalidOperationException: Value 'null' is not callable`
 - a division of `bigint` by zero known at compile time (`7n / 0n` on two typed locals) is not catchable: it ends the
   call with `Division by zero` (RT-34); a `bigint` through `any` throws a catchable error
 - arithmetic on `any` follows JavaScript only for `any` operands that are not bigint: mixing a bigint with a number on
@@ -430,7 +443,7 @@ both 'a.ts' and 'b.ts'`; rename one (empty classes are exempt; per-module class 
   Functions, constants, interfaces and types may repeat.
 - `keys()`, `values()` and `entries()` of a `URLSearchParams` and `for..of` over it give snapshot arrays;
   `for (const [k, v] of params)` does not parse (use `e[0]`, `e[1]`), `JSON.stringify(params)` is `{}`.
-- `instanceof URIError` is unsupported. An uncaught `URIError` that leaves the function the host calls reaches C# as
+- An uncaught `URIError` that leaves the function the host calls reaches C# as
   `InvalidOperationException("URI malformed")` and the request answers 500 like any uncaught throw. A user
   `class URIError` or `class URLSearchParams` shares the global class namespace, and a user function named like a
   builtin (`parseFloat`, `parseInt`, `isNaN`) is ignored in favour of the builtin.
@@ -443,12 +456,22 @@ both 'a.ts' and 'b.ts'`; rename one (empty classes are exempt; per-module class 
 - a class instance is not assignable to an interface-typed parameter it only matches structurally.
 - an optional interface method (`open?(c: X): any`) that the object literal leaves out reads `undefined`: test it with
   `!= null` before the call (`!== null` is true for it and the call fails).
-- `f(undefined)` does not compile for a parameter with a default value (`function f(v: number = 5)`); omit the argument.
 - Inside the runtime a module's name is its folder path relative to the common root of all source files (`framework`,
   `<id>`, `tests/vm/<suite>`).
 
 Works (checked): `async`/`await` (async arrows and functions, `await` on sync values), try/catch/rethrow with thrown
-plain objects, closures, default and rest parameters, spread, optional chaining, `??`, template literals, classes at the
+plain objects, closures, default and rest parameters (`f(undefined)` takes the default, RT-40), spread, optional chaining
+(once a `?.` meets `null` or `undefined` the rest of the chain, calls and their arguments included, is not evaluated and
+the result is `undefined`: `lobby?.members.map(...) ?? []`, RT-11; `tests/vm/optionalchain`), `??`, `??=`, template literals,
+`Error` and `class X extends Error` with `instanceof` across files (RT-12: `new Error("m")` has `name` "Error", `String(e)`
+is "Error: m", `message` and the own fields of a subclass are readable, `JSON.stringify(e)` shows the own fields only;
+`JSON.parse` failures are a `SyntaxError` ("Invalid JSON document") or a `RangeError` ("JSON.parse exceeds supported
+limits"), `tests/vm/errors`), `Object.keys/values/entries/assign` on plain objects, parsed JSON and host-returned objects (a
+`store` row, a nested value, `req.json()`; RT-13, RT-20), destructuring defaults (applied to `undefined` only, not `null`,
+RT-39), regular expression literals that start with `=` or hold a double quote (`/=+$/`, `/"uid":\d+/`, RT-19, RT-41),
+nested `Record` writes to an existing row (RT-42), `Record` keys named `constructor` or `toString` (`tests/vm/lang`),
+per-iteration `let` bindings in `for` loops, `let` arrow functions that are reassigned or recursive and same-named local
+functions in one module (RT-48, RT-49, RT-44, runtime-tested, not used by the modules), classes at the
 top level (constructor-assigned fields, `implements`), generics, interfaces and type aliases, `Map`, `Set`,
 `for..in` over host objects, `for..of` over arrays and `Uint8Array`, tuple types (`[string, string][]`), optional arrow
 parameters, `+` on `any`, `Date.now()`/`Date.parse`, `JSON.parse` (a `SyntaxError` is catchable), `new TextEncoder().encode(string)`, `BigInt`, negative bigint literals (`-5n`), `Map`/`Set` with `bigint` keys, `Array#includes`, `Record<K, V>` (a function type value too: `Record<string, (req: R) => Resp | Promise<Resp>>`), method shorthand in object literals (`{ open(c) {} }`, `async`, computed names), `interface B extends A, C<T>`, `Promise<Promise<T>>` and `Map<number, Map<string, any>>`, `await` of `Response | Promise<Response>`, `export type { }` re-exports, integer literals up to 2^63-1 (larger ones do not compile: `f(9223372036854775808)` fails with "Value was either too large or too small for an Int64"; write `1e20` or use a bigint), modules that start in

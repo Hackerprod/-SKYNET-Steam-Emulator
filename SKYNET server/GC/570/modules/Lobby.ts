@@ -1008,7 +1008,7 @@ function createLobbyState(ctx: HandlerContext<CMsgPracticeLobbyCreate, CMsgGener
 function applyCreateRequest(lobby: LobbyState, request: CMsgPracticeLobbyCreate): void {
     lobby.passKey = request.passKey ?? lobby.passKey;
     const details = request.lobbyDetails;
-    if (details !== undefined) {
+    if (details != null) {
         applyDetails(lobby, details);
     } else {
         // Always guarantee 2 team_details entries even when the create
@@ -2144,25 +2144,16 @@ function buildInviteUnsubscribed(lobbyId: bigint): CMsgSOCacheUnsubscribed {
 }
 
 function buildInviteObject(invite: LobbyInviteState): CSODOTALobbyInvite {
-    const lobby = store.lobbies.get(invite.lobbyId) ?? null;
-    // Explicit checks, not `lobby?.members.map(...)`: the script runtime does not short-circuit that whole chain and
-    // calls map on null when the lobby is gone.
-    const members: { name: string; steamId: bigint }[] = [];
-    if (lobby !== null) {
-        for (let i = 0; i < lobby.members.length; i++) {
-            members.push({ name: lobby.members[i].personaName, steamId: lobby.members[i].steamId });
-        }
-    }
-
+    const lobby = store.lobbies.get(invite.lobbyId);
     return {
         groupId: invite.lobbyId,
         senderId: invite.senderSteamId,
         senderName: invite.senderName,
         inviteGid: invite.inviteId,
-        customGameId: lobby !== null ? lobby.customGameId : 0n,
-        customGameCrc: lobby !== null ? lobby.customGameCrc : 0n,
-        customGameTimestamp: lobby !== null ? lobby.customGameTimestamp : 0,
-        members
+        customGameId: lobby?.customGameId ?? 0n,
+        customGameCrc: lobby?.customGameCrc ?? 0n,
+        customGameTimestamp: lobby?.customGameTimestamp ?? 0,
+        members: lobby?.members.map((member) => ({ name: member.personaName, steamId: member.steamId })) ?? []
     };
 }
 

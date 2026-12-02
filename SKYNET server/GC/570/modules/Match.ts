@@ -119,7 +119,7 @@ export class Match {
     private realtimeStats(ctx: RawMessageContext): boolean {
         const request = ctx.decode(Proto.CMsgServerToGCRealtimeStats) as CMsgServerToGCRealtimeStats;
         const delayed = request.delayed;
-        if (delayed === undefined || delayed.match === undefined) {
+        if (delayed == null || delayed.match == null) {
             return true;
         }
 
@@ -266,12 +266,12 @@ function summarizeMatchStateHistory(
         const lastState = states[states.length - 1];
         lastGameTime = lastState.gameTime ?? 0;
         const radiantState = lastState.radiantState;
-        if (radiantState !== undefined) {
+        if (radiantState != null) {
             radiantKills = radiantState.kills ?? 0;
         }
 
         const direState = lastState.direState;
-        if (direState !== undefined) {
+        if (direState != null) {
             direKills = direState.kills ?? 0;
         }
     }

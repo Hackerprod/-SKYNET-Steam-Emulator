@@ -15,17 +15,8 @@ export const json = {
         }
     },
     stringify: (value: any): string => JSON.stringify(value),
-    // Own keys of an object (for..in also works on host objects).
-    keys: (value: any): string[] => {
-        const keys: string[] = [];
-        if (value == null || typeof value !== "object") {
-            return keys;
-        }
-        for (const key in value) {
-            keys.push(key);
-        }
-        return keys;
-    },
+    // Own keys of an object (also of a host-returned one, such as a store row); [] for anything that is not an object.
+    keys: (value: any): string[] => (value == null || typeof value !== "object" ? [] : Object.keys(value)),
     isObject: (value: any): boolean => value != null && typeof value === "object" && !Array.isArray(value),
     // Reads a dotted path ("a.b.0.c"); returns fallback when any step is missing.
     get: (value: any, path: string, fallback: any = null): any => {
