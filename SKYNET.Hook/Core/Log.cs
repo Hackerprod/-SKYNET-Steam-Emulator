@@ -44,7 +44,7 @@ internal static class Log
     public static void Open(string dir, string fileName = "steam_api.log")
     {
         Directory.CreateDirectory(dir);
-        OpenStream(new FileStream(Path.Combine(dir, fileName), FileMode.Append, FileAccess.Write, FileShare.ReadWrite));
+        OpenStream(new FileStream(Path.Combine(dir, fileName), FileMode.Append, FileAccess.Write, FileShare.ReadWrite, 1));
     }
 
     /// <summary>Test seam of <see cref="Open"/>: the log goes to any stream. An earlier stream is flushed (best effort) and replaced.</summary>
@@ -54,7 +54,7 @@ internal static class Log
         {
             if (_on) Flush(2000);
             Stream? old;
-            lock (WriteLock) { old = _s; _s = stream; }
+            lock (WriteLock) { old = _s; _s = stream; _pos0 = -1; }
             try { old?.Dispose(); } catch { }
             _on = true;
             if (_thread == null)
@@ -132,23 +132,41 @@ internal static class Log
 
     private const int BatchChars = 1 << 20;
 
+    // The batch being written lives in fields so that an unexpected exception in the loop (an out-of-memory while building a batch, say) restarts the loop without losing or repeating it.
+    private static byte[]? _pending; private static long _pendingLines, _pendingChars, _oldest, _pos0 = -1;
+    private static bool _wrote;   // the pending bytes were handed to the stream; only the flush is left to retry
+    private static int _pumpFaults;
+
     private static void Pump()
     {
-        byte[]? pending = null; long pendingLines = 0, pendingChars = 0, oldest = 0;
+        while (true)
+        {
+            try { PumpLoop(); }
+            catch (Exception ex)
+            {
+                Interlocked.Increment(ref _errors);
+                if (Interlocked.Increment(ref _pumpFaults) <= 5) W("LOG writer fault: " + ex.GetType().Name + ": " + ex.Message);
+                Thread.Sleep(250);
+            }
+        }
+    }
+
+    private static void PumpLoop()
+    {
         var enc = new UTF8Encoding(false);
         while (true)
         {
             Wake.Wait(); Wake.Reset();
             while (true)
             {
-                if (pending == null)
+                if (_pending == null)
                 {
                     var sb = new StringBuilder();
-                    pendingLines = 0; pendingChars = 0; oldest = 0;
+                    long lines = 0, chars = 0, oldest = 0;
                     while (sb.Length < BatchChars && Q.TryDequeue(out var it))
                     {
                         if (oldest == 0) oldest = it.Ts;
-                        sb.Append(it.Text); pendingLines++; pendingChars += it.Text.Length;
+                        sb.Append(it.Text); lines++; chars += it.Text.Length;
                     }
                     var d = Q.IsEmpty ? Interlocked.Exchange(ref _dropped, 0) : 0;
                     if (d > 0)
@@ -158,11 +176,24 @@ internal static class Log
                         sb.Append(now.ToString("F3") + " [" + Environment.CurrentManagedThreadId + "] LOG dropped " + d + " lines (queue full while the log device was stalled) t=" + a.ToString("F3") + ".." + b.ToString("F3") + "\r\n");
                     }
                     if (sb.Length == 0) break;
-                    pending = enc.GetBytes(sb.ToString());
+                    _pendingLines = lines; _pendingChars = chars; _oldest = oldest; _wrote = false; _pos0 = -1;
+                    _pending = enc.GetBytes(sb.ToString());
                 }
                 try
                 {
-                    lock (WriteLock) { var s = _s!; s.Write(pending, 0, pending.Length); s.Flush(); }
+                    lock (WriteLock)
+                    {
+                        var s = _s!;
+                        if (!_wrote)
+                        {
+                            // A failed write may have left a torn tail (disk full): cut back to where this batch started before writing it again.
+                            if (_pos0 >= 0 && s.CanSeek && s.Length != _pos0) s.SetLength(_pos0);
+                            else if (_pos0 < 0 && s.CanSeek) _pos0 = s.Length;
+                            s.Write(_pending, 0, _pending.Length);
+                            _wrote = true;
+                        }
+                        s.Flush();   // a failure here retries the flush only: the bytes are already in the stream
+                    }
                 }
                 catch (Exception)
                 {
@@ -170,15 +201,15 @@ internal static class Log
                     Thread.Sleep(250);
                     continue;
                 }
-                pending = null;
-                if (oldest != 0)
+                _pending = null;
+                if (_oldest != 0)
                 {
-                    var lag = Stopwatch.GetTimestamp() - oldest;
+                    var lag = Stopwatch.GetTimestamp() - _oldest;
                     long cur;
                     while (lag > (cur = Interlocked.Read(ref _lagMaxTicks)) && Interlocked.CompareExchange(ref _lagMaxTicks, lag, cur) != cur) { }
                 }
-                Interlocked.Add(ref _queuedChars, -pendingChars);
-                lock (Progress) { Interlocked.Add(ref _written, pendingLines); Monitor.PulseAll(Progress); }
+                Interlocked.Add(ref _queuedChars, -_pendingChars);
+                lock (Progress) { Interlocked.Add(ref _written, _pendingLines); Monitor.PulseAll(Progress); }
             }
         }
     }
