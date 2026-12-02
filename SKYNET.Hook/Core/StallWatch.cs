@@ -44,12 +44,15 @@ internal static unsafe class StallWatch
         public volatile string? Label;
         public long Start;
         public long Calls;
+        ~Flight() { Interlocked.Add(ref _deadCalls, Calls); }   // the thread is gone: its call count moves into the total
     }
 
     internal struct Tok { internal Flight F; internal string? PrevLabel; internal long PrevStart; internal long Start; }
 
     [ThreadStatic] private static Flight? _t;
-    private static Flight[] _all = new Flight[0];
+    private static readonly List<WeakReference<Flight>> _all = new List<WeakReference<Flight>>();   // weak: a record lives as long as its thread; dead ones are pruned
+    private static int _pruneAt = 64;
+    private static long _deadCalls;
     private static readonly object RegLock = new object();
     private static volatile Flight? _game;
 
@@ -60,7 +63,11 @@ internal static unsafe class StallWatch
     private static Flight Register()
     {
         var f = new Flight { OsTid = GetCurrentThreadId(), ManagedId = Environment.CurrentManagedThreadId };
-        lock (RegLock) { var n = new Flight[_all.Length + 1]; Array.Copy(_all, n, _all.Length); n[_all.Length] = f; _all = n; }
+        lock (RegLock)
+        {
+            if (_all.Count >= _pruneAt) { _all.RemoveAll(w => !w.TryGetTarget(out _)); _pruneAt = Math.Max(64, _all.Count * 2); }
+            _all.Add(new WeakReference<Flight>(f));
+        }
         _t = f;
         return f;
     }
@@ -87,8 +94,8 @@ internal static unsafe class StallWatch
         var label = f.Label;
         f.Label = t.PrevLabel; f.Start = t.PrevStart;
         var ms = took * 1000 / Stopwatch.Frequency;
-        if (ms < 10) return;
-        Interlocked.Increment(ref _n10);
+        if (ms < Math.Min(10, HandlerMs)) return;
+        if (ms >= 10) Interlocked.Increment(ref _n10);
         if (ms >= 50) Interlocked.Increment(ref _n50);
         if (ms >= 250) Interlocked.Increment(ref _n250);
         long cur;
@@ -129,8 +136,13 @@ internal static unsafe class StallWatch
     /// <summary>The counters for the `shim stats:` line; the maxima restart with every call.</summary>
     public static string Summary()
     {
-        long calls = 0;
-        foreach (var f in _all) calls += f.Calls;
+        long calls;
+        lock (RegLock)
+        {
+            _all.RemoveAll(w => !w.TryGetTarget(out _));
+            calls = Interlocked.Read(ref _deadCalls);
+            foreach (var w in _all) if (w.TryGetTarget(out var f)) calls += f.Calls;
+        }
         var maxMs = Interlocked.Exchange(ref _maxTicks, 0) * 1000 / Stopwatch.Frequency;
         return "hook_calls=" + calls + " hook_max_ms=" + maxMs + " hook_n10=" + Interlocked.Read(ref _n10) + " hook_n50=" + Interlocked.Read(ref _n50) + " hook_n250=" + Interlocked.Read(ref _n250)
             + " stall_suppressed=" + Interlocked.Read(ref _suppressed) + " gap_max_ms=" + Interlocked.Exchange(ref _gapMaxMs, 0)
@@ -140,6 +152,7 @@ internal static unsafe class StallWatch
     // ---- watchdog ----
     private static Thread? _thread;
     private static volatile bool _stop;
+    private static int _faults;
 
     public static void Start()
     {
@@ -179,39 +192,49 @@ internal static unsafe class StallWatch
         var good = Take(IntPtr.Zero); long prevCtx = -1;
         while (!_stop)
         {
-            Sleeper(TickMs);
-            if (_stop) break;
-            var now = clock.ElapsedMilliseconds;
-            var slept = now - prevWake; prevWake = now;
-            var g = _game;
-            if (g != null && (g != game || h == IntPtr.Zero)) { game = g; if (h != IntPtr.Zero) CloseHandle(h); h = OpenThread(0x840, false, (uint)g.OsTid); good = Take(h); }
-            if (Paused || game == null) { lastChange = now; lastPoll = Interlocked.Read(ref ShimStats.BGetPoll); stalled = false; continue; }
-            if (slept - TickMs >= LateMs)
+            try
             {
-                var c = Take(h);
-                Emit("STALL-PROCESS " + slept + " ms: the watchdog slept " + TickMs + " ms but woke after " + slept + " ms (managed threads or the CLR frozen, or the machine starved) gc=" + Gc(good, c));
-                lastChange = now;
-                if (!stalled) good = c;
-                continue;
-            }
-            var poll = Interlocked.Read(ref ShimStats.BGetPoll);
-            if (poll != lastPoll)
-            {
-                if (stalled)
+                Sleeper(TickMs);
+                if (_stop) break;
+                var now = clock.ElapsedMilliseconds;
+                var slept = now - prevWake; prevWake = now;
+                var g = _game;
+                if (g != null && (g != game || h == IntPtr.Zero)) { game = g; if (h != IntPtr.Zero) CloseHandle(h); h = OpenThread(0x840, false, (uint)g.OsTid); good = Take(h); }
+                if (Paused || game == null) { lastChange = now; lastPoll = Interlocked.Read(ref ShimStats.BGetPoll); stalled = false; continue; }
+                if (slept - TickMs >= LateMs)
                 {
-                    var total = now - lastChange;
-                    Interlocked.Exchange(ref _gapMaxMs, Math.Max(Interlocked.Read(ref _gapMaxMs), total));
-                    Emit("STALL-END " + total + " ms samples=" + samples);
+                    var c = Take(h);
+                    Emit("STALL-PROCESS " + slept + " ms: the watchdog slept " + TickMs + " ms but woke after " + slept + " ms (managed threads or the CLR frozen, or the machine starved) gc=" + Gc(good, c));
+                    lastChange = now;
+                    if (!stalled) good = c;
+                    continue;
                 }
-                stalled = false; lastPoll = poll; lastChange = now; good = Take(h); prevCtx = -1;
-                continue;
+                var poll = Interlocked.Read(ref ShimStats.BGetPoll);
+                if (poll != lastPoll)
+                {
+                    if (stalled)
+                    {
+                        var total = now - lastChange;
+                        Interlocked.Exchange(ref _gapMaxMs, Math.Max(Interlocked.Read(ref _gapMaxMs), total));
+                        Emit("STALL-END " + total + " ms samples=" + samples);
+                    }
+                    stalled = false; lastPoll = poll; lastChange = now; good = Take(h); prevCtx = -1;
+                    continue;
+                }
+                var gap = now - lastChange;
+                if (gap < GapMs || (stalled && (now < nextSample || samples >= MaxSamples))) continue;
+                if (!stalled) { stalled = true; samples = 0; prevCtx = -1; }
+                samples++; nextSample = now + RepeatMs;
+                Interlocked.Exchange(ref _gapMaxMs, Math.Max(Interlocked.Read(ref _gapMaxMs), gap));
+                Emit(Sample(game, h, gap, good, ref prevCtx, samples));
+        
             }
-            var gap = now - lastChange;
-            if (gap < GapMs || (stalled && (now < nextSample || samples >= MaxSamples))) continue;
-            if (!stalled) { stalled = true; samples = 0; prevCtx = -1; }
-            samples++; nextSample = now + RepeatMs;
-            Interlocked.Exchange(ref _gapMaxMs, Math.Max(Interlocked.Read(ref _gapMaxMs), gap));
-            Emit(Sample(game, h, gap, good, ref prevCtx, samples));
+            catch (Exception ex)
+            {
+                // An exception (an out-of-memory, say) must not end the watchdog or the process: count it, say so a few times, carry on.
+                if (Interlocked.Increment(ref _faults) <= 5) { try { Emit("STALL-WATCH fault: " + ex.GetType().Name + ": " + ex.Message); } catch { } }
+                try { Thread.Sleep(TickMs); } catch { }
+            }
         }
         if (h != IntPtr.Zero) CloseHandle(h);
     }
@@ -260,12 +283,12 @@ internal static unsafe class StallWatch
         ti = default;
         try
         {
-            if (_buf == IntPtr.Zero) _buf = Marshal.AllocHGlobal(_bufSize);
+            if (_buf == IntPtr.Zero) _buf = Marshal.AllocHGlobal(_bufSize);   // _buf is zeroed before every free, so a failed allocation leaves nothing dangling
             int need;
             var st = NtQuerySystemInformation(5, _buf, _bufSize, out need);
             for (var i = 0; i < 4 && (st == unchecked((int)0xC0000004) || st == unchecked((int)0xC0000023)); i++)
             {
-                Marshal.FreeHGlobal(_buf); _bufSize = Math.Max(need + (256 << 10), _bufSize * 2); _buf = Marshal.AllocHGlobal(_bufSize);
+                var old = _buf; _buf = IntPtr.Zero; Marshal.FreeHGlobal(old); _bufSize = Math.Max(need + (256 << 10), _bufSize * 2); _buf = Marshal.AllocHGlobal(_bufSize);
                 st = NtQuerySystemInformation(5, _buf, _bufSize, out need);
             }
             if (st < 0) return false;
