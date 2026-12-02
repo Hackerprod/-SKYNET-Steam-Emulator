@@ -13,12 +13,9 @@ const unsupported = [
         message: "enum: only a simple numeric enum read as Enum.Member works (no enum object); use constants."
     },
     {
-        selector: "BinaryExpression[operator='instanceof']",
-        message: "Failures are tagged objects (errors.ts, roadmap S-20 open): test the kind field, not instanceof."
-    },
-    {
-        selector: "ClassDeclaration[superClass]",
-        message: "Failures are tagged objects (errors.ts, roadmap S-20 open): do not add class inheritance."
+        selector: "CallExpression[callee.object.type='Super']",
+        message:
+            "super.method() does not compile yet (reported to the runtime, roadmap RT-69); call super(...) in the constructor only."
     },
     { selector: "NewExpression[callee.name='TextDecoder']", message: "TextDecoder is not usable; use enc.utf8Text." },
     {
@@ -80,16 +77,6 @@ export default tseslint.config(
         files: ["tests/contracts.ts", "tests/test-globals.d.ts", "runtime-globals.d.ts"],
         rules: {
             "no-restricted-syntax": "off"
-        }
-    },
-    {
-        // The suites that lock the runtime's Error classes and cross-file instanceof (RT-12) and the TypeError of null access (RT-55) have to use them.
-        files: ["tests/vm/errors/**/*.ts", "tests/vm/nullish/**/*.ts", "tests/vm/iterables/**/*.ts"],
-        rules: {
-            "no-restricted-syntax": [
-                "error",
-                ...unsupported.filter((rule) => !rule.message.startsWith("Failures are tagged objects"))
-            ]
         }
     }
 );

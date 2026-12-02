@@ -1,5 +1,5 @@
 // Route registration and dispatch. Matching works on path segments only (split("/")), no regular expressions.
-import { failure, isFailure } from "./errors";
+import { Failure, failure } from "./errors";
 import { Guard, Handler, HttpRequest, fallthrough, res } from "./http";
 import { WsHandlers, wsAttach, wsDeliver, wsDetach } from "./ws";
 
@@ -146,9 +146,8 @@ export class App {
             }
             return applyResult(fallthrough());
         } catch (e) {
-            if (isFailure(e)) {
-                const f: any = e;
-                return applyResult(res.status(f.status, f.message));
+            if (e instanceof Failure) {
+                return applyResult(res.status(e.status, e.message));
             }
             throw e;
         }
@@ -194,9 +193,8 @@ export class App {
             }
             return applyResult(fallthrough());
         } catch (e) {
-            if (isFailure(e)) {
-                const f: any = e;
-                return applyResult(res.status(f.status, f.message));
+            if (e instanceof Failure) {
+                return applyResult(res.status(e.status, e.message));
             }
             throw e;
         }

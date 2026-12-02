@@ -1,7 +1,6 @@
 // Public surface of the backend framework. Modules import from here only.
 export { enc, crypto } from "./crypto";
-export { failure, isFailure } from "./errors";
-export type { Failure } from "./errors";
+export { Failure, failure, isFailure } from "./errors";
 export { fixtures, fixture } from "./fixtures";
 export { res, fallthrough } from "./http";
 export type { BackendRequest, BackendResponse, Fallthrough, Guard, Handler, HandlerResult, HeaderPairs } from "./http";

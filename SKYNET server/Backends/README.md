@@ -167,10 +167,10 @@ pass wins over the default. `Date`, `Content-Length` and `Connection` are set by
 
 ### Errors
 
-`class extends Error` and `instanceof` work across files in the runtime (RT-12), but the framework keeps its own tagged object by decision
-(follow-up S-20 in `TS-RUNTIME-ROADMAP.md`, the lint rules keep the two constructs out of modules). Use `throw failure(status, message)`:
-the dispatcher answers it with `res.status(status, message)`. Anything else that is thrown ends in the host's HTTP 500 path (recorded as
-`error`). `isFailure(value)` tests a caught value.
+`Failure` is a class that extends `Error` (RT-12 and RT-62; S-20 in `TS-RUNTIME-ROADMAP.md`) with a `status` field. Use
+`throw failure(status, message)` (the same as `throw new Failure(status, message)`): the dispatcher tests it with
+`instanceof Failure` and answers it with `res.status(status, message)`. Anything else that is thrown ends in the host's HTTP 500
+path (recorded as `error`). `isFailure(value)` is `value instanceof Failure`; a module may use `instanceof` itself.
 
 Invalid input data (malformed base64 or hex text, bytes that are not UTF-8, a key RSA cannot use, a request body
 with a corrupt or unsupported `Content-Encoding`) makes the helper return `null` and nothing else: the request is not
@@ -395,8 +395,17 @@ Does not compile:
 - getters, setters and generators in object literals (`{ get x() {} }`, `{ *g() {} }`; one diagnostic each), `this` inside an
   object-literal method or an arrow function in it (a compile error: the receiver is not passed yet, RT-08b; a class method
   is fine), `Record` with a number of type arguments other than two
-- destructuring outside declarations (`for (const [k, v] of map)`, `([k, v]) => ...`) and an elision in an array
-  pattern (`const [, b] = list`, RT-67); `for (const x of generator)` compiles and throws at run time (see above, RT-64)
+- a rest element that is itself a pattern (`const [a, ...[b, c]] = list`: "Invalid destructuring binding target"), and
+  several array-pattern declarators in one statement (`const [a] = x, [b] = y;`: "Unexpected token: Comma"); write one
+  `const` per pattern. A nested pattern with its own rest (`const [a, [b, ...r]] = rows`) works.
+  `for (const x of generator)` compiles and throws at run time (see above, RT-64)
+- inheritance beyond a plain base: a derived class of a generic base (`class IntBox extends Box<number> {}`: the base
+  members are not found, `super(...)` in it is rejected), a class that extends `Map` or `Array` (their members are not found),
+  and `super.method()` (TS2001, "'super' can only be used in a derived class constructor"); the lint rule rejects
+  `super.method()`. A derived class without a constructor of its own forwards its arguments to the base constructor
+  (RT-62), but a base constructor with a rest parameter needs an explicit constructor in the derived class ("Class 'D'
+  needs an explicit constructor: the base constructor has a rest parameter"), and two derived classes of the same name
+  without a constructor in different modules are rejected when the modules are linked (RT-30b)
 - `readonly` class fields assigned in the constructor, assigning `array.length`
 - assigning anything that is not an `int32` to an integer member or element of an object or array literal: the integer
   literal widens to `int32` (RT-60), not to `number`, so `const o = { n: 9 }; o.n = 2.5`, `o.n = Date.now()`,
@@ -462,9 +471,6 @@ Compiles but misbehaves:
 - a write to an inner row of a `Record` that does not exist throws a `TypeError` ("Cannot set properties of undefined
   (setting 'w')", RT-55): create the row first, `n["q"] ??= {}` (or `const row = n["q"] ?? (n["q"] = {})`), then write
   `n["q"]["w"]`; see "Null and undefined" below
-- a `let` arrow function called before its initialiser ran (`const r = f(); let f = () => 1;`) ends the call with an
-  uncatchable `InvalidOperationException: Value 'null' is not callable` (RT-58 open: it should be a catchable
-  `ReferenceError`)
 - a division of `bigint` by zero known at compile time (`7n / 0n` on two typed locals) is not catchable: it ends the
   call with `Division by zero` (RT-34); a `bigint` through `any` throws a catchable error
 - arithmetic on `any` follows JavaScript only for `any` operands that are not bigint: mixing a bigint with a number on
@@ -480,7 +486,7 @@ Compiles but misbehaves:
   256 MB per call); recursion depth is limited to 256 frames. A TypeScript `throw` is catchable by TypeScript; a
   host function throws only `Error("Host function failed")` (see Errors).
 - two source files that declare a class with the same name and members fail to build with `Class 'X' is declared in
-both 'a.ts' and 'b.ts'`; rename one (empty classes are exempt; per-module class identity is still open, RT-30b).
+both 'a.ts' and 'b.ts'`; rename one (empty classes are exempt, but not a derived class without a constructor; per-module class identity is still open, RT-30b).
   Functions, constants, interfaces and types may repeat.
 - `keys()`, `values()` and `entries()` of a `URLSearchParams` and `for..of` over it give snapshot arrays;
   `for (const [k, v] of params)` does not parse (use `e[0]`, `e[1]`), `JSON.stringify(params)` is `{}`.
@@ -520,7 +526,7 @@ is "Error: m", `message` and the own fields of a subclass are readable, `JSON.st
 `JSON.parse` failures are a `SyntaxError` ("Invalid JSON document") or a `RangeError` ("JSON.parse exceeds supported
 limits"), `tests/vm/errors`), `Object.keys/values/entries/assign` on plain objects, parsed JSON and host-returned objects (a
 `store` row, a nested value, `req.json()`; RT-13, RT-20), destructuring defaults (applied to `undefined` only, not `null`,
-RT-39), regular expression literals that start with `=` or hold a double quote (`/=+$/`, `/"uid":\d+/`, RT-19, RT-41),
+RT-39), elision in array patterns (`const [, b] = list`, `[a, , c]`, RT-67; `tests/vm/patterns`), a derived class without a constructor of its own that forwards its arguments to the base constructor, also across files (RT-62; `tests/vm/classes`), a `let` arrow function used before its initialiser is a catchable `ReferenceError` "Cannot access 'f' before initialization" (RT-58; `tests/vm/tdz`), regular expression literals that start with `=` or hold a double quote (`/=+$/`, `/"uid":\d+/`, RT-19, RT-41),
 nested `Record` writes to an existing row (RT-42), `Record` keys named `constructor` or `toString` (`tests/vm/lang`),
 per-iteration `let` bindings in `for` loops, `let` arrow functions that are reassigned or recursive and same-named local
 functions in one module (RT-48, RT-49, RT-50, RT-44: delivered, adopted, no module uses it), classes at the
