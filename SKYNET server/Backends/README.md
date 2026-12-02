@@ -126,7 +126,9 @@ function of the file that declares it. Exported class names must be unique acros
 - `app.route(method, pattern, handler)`, plus `get`, `post`, `put`, `del`, `head`, `any` (`"*"` matches every method).
 - Patterns match the path only (not the query). Segments: literal (exact, case-sensitive), `:name` (one segment),
   `*name` or `*` (the rest of the path, may be empty, must be last). `req.param("name")` returns the percent-decoded
-  value, `""` when absent. A trailing `/` is ignored.
+  value, `""` when absent. A trailing `/` is ignored. A path segment with a malformed escape (a `%` not followed by two
+  hex digits, bytes that are not UTF-8) answers `400 {"error":"malformed percent-encoding in the path"}`; `use()` guards
+  run before this check.
 - The first matching route in registration order wins. No match means forward to the real server.
 - `app.use(fn)` runs before routing; a returned response or `fallthrough()` ends dispatch, `null`/`undefined`
   continues.
@@ -137,7 +139,7 @@ function of the file that declares it. Exported class names must be unique acros
 
 `method`, `host`, `path` (still percent-encoded), `query` (without `?`), `session`, `clientIp`, `pid`, `tls`,
 `body` (`Uint8Array`, as sent: still content-encoded, de-chunked), `header(name)` (case-insensitive, first value or
-`null`), `headers()` (`[string, string][]`), `queryParam(name)` (decoded or `null`), `param(name)`, `text()` (body decoded per
+`null`), `headers()` (`[string, string][]`), `queryParam(name)` (first value, decoded as a form: `+` is a space, a malformed `%` escape stays literal, bytes that are not UTF-8 become U+FFFD; `null` when absent), `param(name)`, `text()` (body decoded per
 `Content-Encoding` gzip/deflate/br as UTF-8; `null` when the encoding is unsupported or the data is corrupt),
 `json()` (parsed body, `null` when the body is not valid JSON) and `jsonOrFail()`.
 
@@ -170,7 +172,9 @@ with `res.status(status, message)`. Anything else that is thrown ends in the hos
 
 Invalid input data (malformed base64 or hex text, bytes that are not UTF-8, a key RSA cannot use, a request body
 with a corrupt or unsupported `Content-Encoding`) makes the helper return `null` and nothing else: the request is not
-marked failed, so the module can answer 400 itself. `json.parse` of text that is not JSON is `null` too.
+marked failed, so the module can answer 400 itself. `json.parse` of text that is not JSON is `null` too. A malformed
+escape in a request path is the framework's own 400; a module that calls `decodeURIComponent` on its own data must
+catch the `URIError` itself (see "The TypeScript subset").
 
 A failure of the environment (an I/O error such as a missing fixture file, a database error) is thrown to the script as
 `Error("Host function failed")`: a `try/catch` can handle it, and uncaught it ends the handler in the host's HTTP 500
@@ -367,7 +371,7 @@ Does not compile:
 - a regular expression literal that starts with `=` (`/=+$/`): the lexer reads `/=` as an operator (RT-19)
 - `Object.keys` of a value that came from a host function (a `store` row, `beReq()`) throws a TypeError (RT-20): use
   `json.keys`, which works on every object; the lint rule bans every `Object.*`
-- missing members: `Object.entries/values/assign/is`, `TextDecoder`, `btoa`, `encodeURIComponent`, `substr`,
+- missing members: `Object.entries/values/assign/is`, `TextDecoder`, `btoa`, `substr`,
   `localeCompare`, `Number#toString/toFixed`, `Uint8Array#fill/indexOf/buffer`, `Uint8Array.from`,
   `hasOwnProperty`, `Symbol`, `globalThis`, `structuredClone`, `setTimeout`, the `Promise` global (async functions work;
   only a direct `await Promise.resolve(x)` exists)
@@ -397,8 +401,6 @@ Compiles but misbehaves:
   (`json.parse` returns `any`; JavaScript gives -1294967296): type the value `number` first when 32-bit wrapping matters.
 - a fractional array index reads the truncated element (`[10, 20, 30][1.5]` is 20; JavaScript gives `undefined`), so
   `a[i / 2]` needs a whole `i / 2` (RT-32)
-- a number turned into text with `+` or a template follows the host culture (`"" + 3.5` is "3,5" under a comma culture)
-  and prints Infinity as the infinity sign (U+221E); `String(x)` and `JSON.stringify` do not (RT-33)
 - a division of `bigint` by zero known at compile time (`7n / 0n` on two typed locals) is not catchable: it ends the
   call with `Division by zero` (RT-34); a `bigint` through `any` throws a catchable error
 - arithmetic on `any` follows JavaScript only for `any` operands that are not bigint: mixing a bigint with a number on
@@ -412,13 +414,21 @@ Compiles but misbehaves:
 - the instruction budget, time limit and memory limit are set by the host (currently 100 million instructions, 10 s,
   256 MB per call); recursion depth is limited to 256 frames. A TypeScript `throw` is catchable by TypeScript; a
   host function throws only `Error("Host function failed")` (see Errors).
-- two source files that export a class with the same name: `new X()` reads its fields as `null` in both; methods work only inside the
-  declaring file and fail with "Function 'X::get' not found" when called from another file. Keep exported class names unique; functions, constants, interfaces and types may repeat.
+- two source files that declare a class with the same name and members fail to build with `Class 'X' is declared in
+both 'a.ts' and 'b.ts'`; rename one (empty classes are exempt; per-module class identity is still open, RT-30b).
+  Functions, constants, interfaces and types may repeat.
+- `keys()`, `values()` and `entries()` of a `URLSearchParams` and `for..of` over it give snapshot arrays;
+  `for (const [k, v] of params)` does not parse (use `e[0]`, `e[1]`), `JSON.stringify(params)` is `{}`.
+- `instanceof URIError` is unsupported. An uncaught `URIError` that leaves the function the host calls reaches C# as
+  `InvalidOperationException("URI malformed")` and the request answers 500 like any uncaught throw. A user
+  `class URIError` or `class URLSearchParams` shares the global class namespace, and a user function named like a
+  builtin (`parseFloat`, `parseInt`, `isNaN`) is ignored in favour of the builtin.
 - Compile errors are reported for several files at once and cascade: when a library file fails to compile, every file
   importing it reports "Cannot return 'void'" style errors. Fix the first error in the list, usually a file other than
   the one you were editing.
-- statements other than declarations, `const`/`let` initialisers and calls are dropped at the top level of a file
-  (`if`, `for`, `while`, `try` or a bare block outside any function never runs); put them in a function
+- top-level statements (`if`, `for`, `while`, `try`, `switch`, blocks) run in order at module load; declarations inside
+  a block are local to it; `export let a = 1, b = 2` and destructuring declarations work; `return` at the top level is
+  a compile error
 - a class instance is not assignable to an interface-typed parameter it only matches structurally.
 - an interface member declared as a method (`open?(c: X): any`) does not accept an object literal; declare the
   property as a function type (`open?: (c: X) => any`). `Map<number, Map<string, any>>` fails on the `>>` token; write
@@ -436,7 +446,13 @@ initialised; a cycle is a compile error), functions passed as values across file
 `import * as m` with `m.f(1)`, `m.f` and `m.value`, `export default name;`, `export { x } from`, string
 `split/slice/substring/indexOf/includes/startsWith/endsWith/charCodeAt/padStart/repeat/replaceAll(string)`, array
 `map/filter/reduce/sort/find/some/every/concat/slice/splice/join/forEach`, `new Uint8Array(number[])`, `Math.*`,
-`parseInt`, `Number()`, `/` and `%` with JavaScript results, division by zero as a value.
+`parseInt`, `Number()`, `/` and `%` with JavaScript results, division by zero as a value, number to text as
+ECMAScript `Number::toString` whatever the host culture (`"" + 3.5` is "3.5", `Infinity`, `1e+21`, `1e-7`, `-0` is
+"0"), `decodeURIComponent`, `decodeURI`, `encodeURIComponent`, `encodeURI` (ECMAScript; a malformed or lone-surrogate
+input throws a `URIError` with `e.name === "URIError"` and `e.message === "URI malformed"`, readable only through
+`catch (e: any)`, which the lint allows in `framework/` and tests only) and `URLSearchParams` (WHATWG: a string with or
+without `?`, an array of pairs, another instance; `get`, `getAll`, `has`, `set`, `append`, `delete`, `sort`,
+`toString`, `size`; parsing never throws).
 
 ## Host functions
 
