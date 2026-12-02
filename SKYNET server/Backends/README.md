@@ -131,9 +131,10 @@ function of the file that declares it. Exported class names must be unique acros
   run before this check.
 - The first matching route in registration order wins. No match means forward to the real server.
 - `app.use(fn)` runs before routing; a returned response or `fallthrough()` ends dispatch, `null`/`undefined`
-  continues.
-- A handler may be a plain function or `async`. It returns a response from `res`, `fallthrough()`, or nothing (which
-  forwards). Any other return value answers 500 with a clear message.
+  continues (type `Guard`).
+- A handler (type `Handler`) may be a plain function or `async` and returns a response from `res` or `fallthrough()`.
+  The type does not admit `null`, `undefined` or any other value; one that arrives anyway (an untyped handler) forwards
+  for `null`/`undefined` and answers 500 with a clear message otherwise.
 
 ### Request
 
@@ -215,14 +216,14 @@ import { backend, log, res } from "../framework/backend";
 const app = backend();
 
 app.ws("/room/:name", {
-    open: (c) => {
+    open(c) {
         if (c.req.queryParam("token") == null) {
             return res.status(401, "token required"); // answers the upgrade request with this HTTP response
         }
         c.data.room = c.req.param("name"); // per-connection state, starts as {}
         c.send("welcome");
     },
-    message: (c, m) => {
+    message(c, m) {
         if (m.text === "bye") {
             c.close(1000, "bye");
         } else if (m.isText) {
@@ -231,7 +232,9 @@ app.ws("/room/:name", {
             c.sendBinary(m.bytes);
         }
     },
-    close: (c, info) => log.info(`closed ${c.id} code ${info.code} clean ${info.clean}`)
+    close(c, info) {
+        log.info(`closed ${c.id} code ${info.code} clean ${info.clean}`);
+    }
 });
 
 export async function handleWs(): Promise<boolean> {
@@ -352,14 +355,14 @@ here. Everything below was observed with the pinned runtime and is covered by th
 
 Does not compile:
 
-- `enum` other than a simple numeric enum read as `Enum.Member`, `Record<>` other than `Record<string, number>`,
-  inline `{ [k: string]: T }` (an interface with an index signature works), `instanceof` (only on a direct
+- `enum` other than a simple numeric enum read as `Enum.Member`, inline `{ [k: string]: T }` (an interface with an index signature works), `instanceof` (only on a direct
   `new X()` of a non-exported class), `class extends Error` (a non-exported subclass only, and the module can then
   export only primitive functions), `declare`, `async function` declarations inside a function body
-- getters/setters in object literals, object-literal method shorthand (`{ f() {} }`): use `f: () => ...`
+- getters, setters and generators in object literals (`{ get x() {} }`, `{ *g() {} }`; one diagnostic each), `this` inside an
+  object-literal method or an arrow function in it (a compile error: the receiver is not passed yet, RT-08b; a class method
+  is fine), `Record` with a number of type arguments other than two
 - destructuring outside declarations (`for (const [k, v] of map)`, `([k, v]) => ...`), iterating generators
 - `readonly` class fields assigned in the constructor, assigning `array.length`
-- a union of `Promise` and plain return types for handlers: the framework types handlers as `(req) => any`
 - assigning a quotient to an inferred integer member or element: `const o = { n: 9 }; o.n = o.n / 2`, `o.n /= 2`,
   `const a = [9]; a[0] %= 4` (declare `{ n: number }` or `number[]`)
 - `const a: uint32 = 7` and `const a: float32 = 1` (an integer literal is only assignable to `int32`/`int64`, RT-35)
@@ -380,8 +383,15 @@ Compiles but misbehaves:
 
 - `i++` on a module-level `let`, class field initialisers (`class A { v = 3 }`) and `indexOf(x, fromIndex)` work in the
   pinned runtime (they were broken in the previous pin); `tests/vm/core` covers them.
-- a missing property is `null` (`=== undefined` is false); a `Map.get` miss is `undefined`. Test with `== null`, which
-  matches both.
+- a property, key or element that was never written reads `undefined` (an object literal, a `JSON.parse` or `json.parse`
+  result, a `store` row, a class field declared without an initialiser, an optional member, an array index out of range,
+  a `Map.get` miss, `Array#find` without a match); an explicit `null` stays `null`. `== null` is true for both and is the
+  test the modules use; `=== null` on a member that can be absent is false. `typeof` of an absent member is
+  `"undefined"`, `"" + absent` is `"undefined"`, `JSON.stringify` leaves an `undefined` member out of an object and
+  writes `null` for an array element. A class field with no initialiser is not on the instance (`"f" in obj` is false);
+  tsc requires `f: T | undefined` or `f!: T` for it. A decoded Game Coordinator protobuf message has every field: an unset scalar is
+  its default and an unset sub-message is `null` (`=== undefined` on it is false: test `== null`). Locked by
+  `tests/vm/absent`.
 - all integers and fractions are one class (`typeof` is `"number"`): Int32, Int64 and Float64 compare by value with
   `===`, `indexOf`, `includes`, `switch` and as `Map`/`Set` keys. A `ulong`/`BigInt` is a `bigint`, a different class:
   `5n === 5` is false (`==` is true), so compare ids as `BigInt(x) === id`. Host integers arrive as Int32 (Int64 when
@@ -407,7 +417,8 @@ Compiles but misbehaves:
   `any` returns a bigint (`7n + 5` gives `12n`; JavaScript would throw).
 - `JSON.parse` accepts at most 1 Mi characters and 64 nesting levels and throws a `RangeError` above that;
   `json.parse` answers `null` for it like for malformed text (RT-24: larger or configurable limit).
-- `JSON.stringify` is compact (the indent argument is ignored). `undefined` becomes `null`.
+- `JSON.stringify` is compact (the indent argument is ignored). An `undefined` object member is left out, an `undefined`
+  array element is `null`.
 - `s += x` is O(n^2); build large strings with `Array#join`. Per-byte loops over bodies are slow (about 3 us per
   `Uint8Array` access): use the host helpers (`enc`, `crypto`).
 - `Uint8Array#subarray` aliases, `slice` copies; a byte array from the host aliases the host buffer.
@@ -430,9 +441,9 @@ both 'a.ts' and 'b.ts'`; rename one (empty classes are exempt; per-module class 
   a block are local to it; `export let a = 1, b = 2` and destructuring declarations work; `return` at the top level is
   a compile error
 - a class instance is not assignable to an interface-typed parameter it only matches structurally.
-- an interface member declared as a method (`open?(c: X): any`) does not accept an object literal; declare the
-  property as a function type (`open?: (c: X) => any`). `Map<number, Map<string, any>>` fails on the `>>` token; write
-  `> >` or use a type alias.
+- an optional interface method (`open?(c: X): any`) that the object literal leaves out reads `undefined`: test it with
+  `!= null` before the call (`!== null` is true for it and the call fails).
+- `f(undefined)` does not compile for a parameter with a default value (`function f(v: number = 5)`); omit the argument.
 - Inside the runtime a module's name is its folder path relative to the common root of all source files (`framework`,
   `<id>`, `tests/vm/<suite>`).
 
@@ -440,7 +451,7 @@ Works (checked): `async`/`await` (async arrows and functions, `await` on sync va
 plain objects, closures, default and rest parameters, spread, optional chaining, `??`, template literals, classes at the
 top level (constructor-assigned fields, `implements`), generics, interfaces and type aliases, `Map`, `Set`,
 `for..in` over host objects, `for..of` over arrays and `Uint8Array`, tuple types (`[string, string][]`), optional arrow
-parameters, `+` on `any`, `Date.now()`/`Date.parse`, `JSON.parse` (a `SyntaxError` is catchable), `new TextEncoder().encode(string)`, `BigInt`, negative bigint literals (`-5n`), `Map`/`Set` with `bigint` keys, `Array#includes`, `Record<string, number>`, `export type { }` re-exports, integer literals up to 2^63-1 (larger ones do not compile: `f(9223372036854775808)` fails with "Value was either too large or too small for an Int64"; write `1e20` or use a bigint), modules that start in
+parameters, `+` on `any`, `Date.now()`/`Date.parse`, `JSON.parse` (a `SyntaxError` is catchable), `new TextEncoder().encode(string)`, `BigInt`, negative bigint literals (`-5n`), `Map`/`Set` with `bigint` keys, `Array#includes`, `Record<K, V>` (a function type value too: `Record<string, (req: R) => Resp | Promise<Resp>>`), method shorthand in object literals (`{ open(c) {} }`, `async`, computed names), `interface B extends A, C<T>`, `Promise<Promise<T>>` and `Map<number, Map<string, any>>`, `await` of `Response | Promise<Response>`, `export type { }` re-exports, integer literals up to 2^63-1 (larger ones do not compile: `f(9223372036854775808)` fails with "Value was either too large or too small for an Int64"; write `1e20` or use a bigint), modules that start in
 dependency order (a file after every file it imports, so a module-level `const` read from another file at load is
 initialised; a cycle is a compile error), functions passed as values across files (`app.post(path, handle)`),
 `import * as m` with `m.f(1)`, `m.f` and `m.value`, `export default name;`, `export { x } from`, string
@@ -457,7 +468,7 @@ without `?`, an array of pairs, another instance; `get`, `getAll`, `has`, `set`,
 ## Host functions
 
 Declared in `runtime-globals.d.ts`, implemented by the server host, called only by `framework/`. `be*` values
-cross the boundary as: integers Int32 (Int64 when larger), fractions Float64, absent values `null`, byte arrays as
+cross the boundary as: integers Int32 (Int64 when larger), fractions Float64, a missing value `null` (a host function returns an explicit `null`), byte arrays as
 `Uint8Array`, nested arrays and objects as native values.
 
 | Group     | Functions                                                                                                                                                                                                                                                         |
