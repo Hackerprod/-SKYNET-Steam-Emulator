@@ -375,7 +375,7 @@ object (`{}`) or a bigint throw a catchable `TypeError` as well, and `"x" in v` 
 `undefined`, a number, a boolean and a string (`tests/vm/iterables`, RT-61). Iteration: strings, `Set`, `Map` and
 generators work in an array spread, a call spread, a rest (`const [a, ...r] = new Set([1, 2, 3])`) and `Array.from`
 (`Array.from(gen)`, `[...gen]`). Still different from JavaScript: `for (const x of gen)` over a generator throws a clear
-catchable error (use `[...gen]` or `Array.from(gen)`), a destructuring without a rest from a `Set` or a generator gives
+catchable error (use `[...gen]` or `Array.from(gen)`, RT-64), a destructuring without a rest from a `Set` or a generator gives
 `undefined` (RT-65), and `push`, `splice` and `unshift` with a spread iterable are a host error (RT-66). No module
 uses these forms: test `== null` first. What does not throw: `?.`, `??`, `== null` (true for `null` and `undefined`), `{ ...n }` (empty)
 and the read of an absent member of a present object (`undefined`). Typed getters and calls on a possibly null receiver cost
@@ -396,7 +396,7 @@ Does not compile:
   object-literal method or an arrow function in it (a compile error: the receiver is not passed yet, RT-08b; a class method
   is fine), `Record` with a number of type arguments other than two
 - destructuring outside declarations (`for (const [k, v] of map)`, `([k, v]) => ...`) and an elision in an array
-  pattern (`const [, b] = list`); `for (const x of generator)` compiles and throws at run time (see above)
+  pattern (`const [, b] = list`, RT-67); `for (const x of generator)` compiles and throws at run time (see above, RT-64)
 - `readonly` class fields assigned in the constructor, assigning `array.length`
 - assigning anything that is not an `int32` to an integer member or element of an object or array literal: the integer
   literal widens to `int32` (RT-60), not to `number`, so `const o = { n: 9 }; o.n = 2.5`, `o.n = Date.now()`,
