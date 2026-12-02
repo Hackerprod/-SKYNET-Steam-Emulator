@@ -14,10 +14,16 @@ app.get("/users/:id", (req) => res.json({ id: req.param("id") }));
 app.get("/users/:id/items/:item", (req) => res.json({ id: req.param("id"), item: req.param("item") }));
 app.get("/files/*rest", (req) => res.text(req.param("rest")));
 app.post("/echo", (req) => res.json({ got: req.json(), len: req.body.length, ct: req.header("CONTENT-type") }));
+app.post("/twice", (req) => {
+    const first = req.text();
+    const second = req.text();
+    return res.json({ same: first === second, text: first, parsed: req.json() });
+});
+app.get("/guarded-async", async () => res.text("async ok"));
 app.post("/maybe", (req) => res.json({ parsed: req.json() == null ? "none" : "some" }));
 app.post("/need", (req) => res.json({ x: req.jsonOrFail().x }));
 app.get("/pass", () => fallthrough());
-app.get("/nothing", () => undefined);
+app.get("/nothing", () => undefined as any);
 app.get("/boom", () => {
     throw failure(409, "conflict here");
 });
@@ -28,7 +34,7 @@ app.get("/throw", () => {
 app.get("/asyncfail", async () => {
     throw failure(422, "late");
 });
-app.get("/bad", () => ({ nonsense: true }));
+app.get("/bad", () => ({ nonsense: true }) as any);
 app.any("/any", (req) => res.text(req.method));
 app.put("/bytes", () => res.bytes(new TextEncoder().encode("raw"), "application/octet-stream", 201, [["X-A", "1"]]));
 app.get("/empty", () => res.empty());
@@ -65,6 +71,13 @@ export async function run(): Promise<string> {
     eq("json body", bodyText(d), '{"got":{"x":[1,2,{"y":"z"}]},"len":21,"ct":"application/json"}');
     d = await call(app, "GET", "/echo");
     eq("method mismatch falls through", d.kind, "fallthrough");
+
+    d = await call(app, "POST", "/twice", "", [], '{"a":1}');
+    eq("text() is read once and json() uses it", bodyText(d), '{"same":true,"text":"{\\"a\\":1}","parsed":{"a":1}}');
+    d = await call(app, "POST", "/twice", "", [], "");
+    eq("text() of an empty body is the empty string", bodyText(d), '{"same":true,"text":"","parsed":null}');
+    d = await call(app, "GET", "/guarded-async");
+    eq("an async handler typed as a response", bodyText(d), "async ok");
 
     d = await call(app, "POST", "/maybe", "", [], "{broken");
     eq("req.json() of invalid JSON is null, the handler answers", bodyText(d), '{"parsed":"none"}');

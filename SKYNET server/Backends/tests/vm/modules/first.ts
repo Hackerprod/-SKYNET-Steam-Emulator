@@ -1,9 +1,9 @@
-import { res } from "../../../framework/backend";
+import { BackendResponse, res } from "../../../framework/backend";
 import { BASE } from "./limits";
 
 export const FIRST_LIMIT = BASE + 1;
 
-export function handle(): unknown {
+export function handle(): BackendResponse {
     return res.text("first");
 }
 
