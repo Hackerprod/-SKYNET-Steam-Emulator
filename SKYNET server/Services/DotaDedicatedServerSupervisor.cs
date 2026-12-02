@@ -47,10 +47,10 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
         logger.LogInformation("Dedicated launcher: {Launcher}, ShowWindow={ShowWindow}", _launcherPath, _showWindow);
     }
 
-    // Default launcher location: ..\Client\SKYNET Steam Client.exe (published layout, Server and Client side by side), else the repository build output.
+    // Default launcher location: ..\SKYNET Client\SKYNET Steam Client.exe (published layout, SKYNET Server and SKYNET Client side by side), else the repository build output.
     private static string ResolveLauncher(string contentRoot)
     {
-        var published = Path.GetFullPath(Path.Combine(contentRoot, "..", "Client", "SKYNET Steam Client.exe"));
+        var published = Path.GetFullPath(Path.Combine(contentRoot, "..", "SKYNET Client", "SKYNET Steam Client.exe"));
         if (File.Exists(published))
         {
             return published;

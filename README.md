@@ -63,7 +63,7 @@ SKYNET.Hook/            The hook
 DeveloperTools/         SkynetHookCheck, SkynetGc, SkynetIfaceHook, SkynetMcp, InterfaceLayoutGen, SteamClientVtableProbe
 Shared/                 P2P transport wire contract shared with the server
 external/Ts.NET-Runtime Git submodule: the TypeScript host that runs the GC modules
-build-publish.cmd       Publishes server and launcher to Publish\Server and Publish\Client
+build-publish.cmd       Publishes the self-contained server and the launcher to Publish\SKYNET\SKYNET Server and Publish\SKYNET\SKYNET Client, and packs Publish\SKYNET.zip
 ```
 
 ## Requirements
@@ -90,7 +90,7 @@ dotnet build "SKYNET server\SKYNET server.csproj" -c Debug
 dotnet build "SKYNET Steam Client\SKYNET Steam Client.csproj" -c Release   # also builds SKYNET.Hook and copies it beside the launcher
 dotnet build "SKYNET.Hook\SKYNET.Hook.csproj" -c Release                   # the hook alone
 dotnet build "DeveloperTools\SkynetHookCheck\SkynetHookCheck.csproj" -c Release
-.\build-publish.cmd                                                          # Publish\Server and Publish\Client
+.\build-publish.cmd                                                          # Publish\SKYNET (SKYNET Server, SKYNET Client) and Publish\SKYNET.zip
 ```
 
 The web UI CSS is committed; rebuild it only when changing Tailwind classes:
