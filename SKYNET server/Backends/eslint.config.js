@@ -15,7 +15,7 @@ const unsupported = [
     {
         selector: "CallExpression[callee.object.type='Super']",
         message:
-            "super.method() does not compile yet (reported to the runtime, roadmap RT-69); call super(...) in the constructor only."
+            "super.method() does not compile yet (reported to the runtime, roadmap RT-68); call super(...) in the constructor only."
     },
     { selector: "NewExpression[callee.name='TextDecoder']", message: "TextDecoder is not usable; use enc.utf8Text." },
     {
