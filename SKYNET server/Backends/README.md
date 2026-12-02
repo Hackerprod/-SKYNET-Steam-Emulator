@@ -358,8 +358,10 @@ Does not compile:
 
 - `enum` other than a simple numeric enum read as `Enum.Member`, inline `{ [k: string]: T }` (an interface with an index signature works), `declare`,
   `async function` declarations inside a function body
-- `&&=` and `||=` on a value that is not a `boolean` (`let t = 1; t &&= 7`, `let e = ""; e ||= "x"`: "Cannot assign 'bool' to
-  variable of type 'number'"; `??=` works): write `t = t && 7`
+- `const ok: boolean = s && s.length > 0` (the result of `a && b` is a union of the operands, here `"" | boolean`, as in
+  tsc: write `s.length > 0` or `s !== "" && s.length > 0`) and `if (both)` after `const both = u && v` over `int32`/`float64`
+  operands ("Condition has type 'int32', expected 'bool'", TS2016; `if (u && v)` itself is accepted). Two function bodies
+  with one name in one scope (TS2393), and an overload signature without an implementation in the scope (TS2391)
 - getters, setters and generators in object literals (`{ get x() {} }`, `{ *g() {} }`; one diagnostic each), `this` inside an
   object-literal method or an arrow function in it (a compile error: the receiver is not passed yet, RT-08b; a class method
   is fine), `Record` with a number of type arguments other than two
@@ -423,7 +425,8 @@ Compiles but misbehaves:
 - a read of a member of `null` or `undefined` (`const o: any = null; o.x`) is `null`, no error, at this pin; the runtime
   announces a `TypeError` for it, so test `== null` before reading a member of a value that can be absent
 - a `let` arrow function called before its initialiser ran (`const r = f(); let f = () => 1;`) ends the call with an
-  uncatchable `InvalidOperationException: Value 'null' is not callable`
+  uncatchable `InvalidOperationException: Value 'null' is not callable` (RT-58 open: it should be a catchable
+  `ReferenceError`)
 - a division of `bigint` by zero known at compile time (`7n / 0n` on two typed locals) is not catchable: it ends the
   call with `Division by zero` (RT-34); a `bigint` through `any` throws a catchable error
 - arithmetic on `any` follows JavaScript only for `any` operands that are not bigint: mixing a bigint with a number on
@@ -459,7 +462,11 @@ both 'a.ts' and 'b.ts'`; rename one (empty classes are exempt; per-module class 
 - Inside the runtime a module's name is its folder path relative to the common root of all source files (`framework`,
   `<id>`, `tests/vm/<suite>`).
 
-Works (checked): `async`/`await` (async arrows and functions, `await` on sync values), try/catch/rethrow with thrown
+Works (checked): `||` and `&&` typed as their operands (`a || 5` with `a: number` is `number`, `s && s + "!"` is `string`, `x || []` keeps the
+array type, `c && 1 || 2` is `number`; RT-53), `||=` and `&&=` on numbers, strings, members and indexes (`let t = 1; t &&= 7`;
+they do not narrow `let x: number | null` afterwards), a function with local overload signatures (the signatures only type
+the call, one implementation runs, RT-57), module folders and functions named with `-`, `/` or `.` (`sub-dir`, `sub/dir`
+link separately from `sub_dir`, RT-47; `tests/vm/logical`), `async`/`await` (async arrows and functions, `await` on sync values), try/catch/rethrow with thrown
 plain objects, closures, default and rest parameters (`f(undefined)` takes the default, RT-40), spread, optional chaining
 (once a `?.` meets `null` or `undefined` the rest of the chain, calls and their arguments included, is not evaluated and
 the result is `undefined`: `lobby?.members.map(...) ?? []`, RT-11; `tests/vm/optionalchain`), `??`, `??=`, template literals,
@@ -471,7 +478,7 @@ limits"), `tests/vm/errors`), `Object.keys/values/entries/assign` on plain objec
 RT-39), regular expression literals that start with `=` or hold a double quote (`/=+$/`, `/"uid":\d+/`, RT-19, RT-41),
 nested `Record` writes to an existing row (RT-42), `Record` keys named `constructor` or `toString` (`tests/vm/lang`),
 per-iteration `let` bindings in `for` loops, `let` arrow functions that are reassigned or recursive and same-named local
-functions in one module (RT-48, RT-49, RT-44, runtime-tested, not used by the modules), classes at the
+functions in one module (RT-48, RT-49, RT-44: delivered, adopted, no module uses it), classes at the
 top level (constructor-assigned fields, `implements`), generics, interfaces and type aliases, `Map`, `Set`,
 `for..in` over host objects, `for..of` over arrays and `Uint8Array`, tuple types (`[string, string][]`), optional arrow
 parameters, `+` on `any`, `Date.now()`/`Date.parse`, `JSON.parse` (a `SyntaxError` is catchable), `new TextEncoder().encode(string)`, `BigInt`, negative bigint literals (`-5n`), `Map`/`Set` with `bigint` keys, `Array#includes`, `Record<K, V>` (a function type value too: `Record<string, (req: R) => Resp | Promise<Resp>>`), method shorthand in object literals (`{ open(c) {} }`, `async`, computed names), `interface B extends A, C<T>`, `Promise<Promise<T>>` and `Map<number, Map<string, any>>`, `await` of `Response | Promise<Response>`, `export type { }` re-exports, integer literals up to 2^63-1 (larger ones do not compile: `f(9223372036854775808)` fails with "Value was either too large or too small for an Int64"; write `1e20` or use a bigint), modules that start in
