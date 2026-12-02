@@ -121,6 +121,7 @@ public static class GcScriptSelfCheck
         ok &= ExpectEquipVisibleCatalogItemFlow(plugin, context, serverContext.SteamId, queuedMessages, write);
         ok &= ExpectConnectedPlayersFlow(plugin, context, serverContext, queuedMessages, write);
         ok &= ExpectHelloAfterInvitedLobbyGoneFlow(plugin, context, friendContext, queuedMessages, write);
+        ok &= ExpectLeaveWithoutSessionFlow(plugin, write);
         ok &= ExpectResponse(plugin, context, 7026, 7546, 1, write);
         ok &= ExpectResponse(plugin, context, 7072, 7087, 1, write);
         ok &= ExpectResponse(plugin, context, 7078, 7079, 1, write);
@@ -428,6 +429,43 @@ public static class GcScriptSelfCheck
                 && Deserialize<CMsgSOCacheSubscribed>(message.PayloadBase64).Objects.Any(item => item.TypeId == 2011));
         ok &= hello.Handled && hello.Messages.Any(message => message.MessageType == 4004) && !staleInvite;
         write($"hello after invited lobby gone -> handled={hello.Handled}, messages={hello.Messages.Count}, staleInvite={staleInvite}, ok={ok}");
+        return ok;
+    }
+
+    // Regression: a client that kept its lobby while the server restarted has no GC session here. Its leave and abandon
+    // requests used to be answered with nothing, so the client stayed in a lobby the server no longer knew. The GC now
+    // answers "no session" (the client then drops its state and says hello again); with a session they stay silent.
+    private static bool ExpectLeaveWithoutSessionFlow(GameCoordinatorScriptPlugin plugin, Action<string> write)
+    {
+        var stranger = new GameCoordinatorContext
+        {
+            AppId = DotaAppId,
+            SteamId = 76561197960299999UL,
+            AccountId = 15899999,
+            PersonaName = "GcScriptStranger",
+            ClientIp = "192.168.212.254"
+        };
+
+        var ok = true;
+        foreach (var requestType in new uint[] { 7035, 7040 })
+        {
+            var response = plugin.Exchange(stranger, RequestFor(stranger, requestType));
+            var status = response.Messages.Where(message => message.MessageType == 4009).Select(message => Deserialize<CMsgConnectionStatus>(message.PayloadBase64)).ToArray();
+            var noSession = response.Handled && response.Messages.Count == 1 && status.Length == 1 && status[0].Status == GCConnectionStatus.GCConnectionStatusNOSESSION;
+            write($"request {requestType} without a session -> handled={response.Handled}, messages={response.Messages.Count}, noSession={noSession}");
+            ok &= noSession;
+        }
+
+        plugin.Exchange(stranger, RequestFor(stranger, 4006, Serialize(new CMsgClientHello())));
+        foreach (var requestType in new uint[] { 7035, 7040 })
+        {
+            var response = plugin.Exchange(stranger, RequestFor(stranger, requestType));
+            var silent = response.Handled && !response.Messages.Any(message => message.MessageType == 4009);
+            write($"request {requestType} with a session -> handled={response.Handled}, messages={response.Messages.Count}, silent={silent}");
+            ok &= silent;
+        }
+
+        write($"leave without a session flow -> ok={ok}");
         return ok;
     }
 

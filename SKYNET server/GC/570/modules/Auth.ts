@@ -3,6 +3,7 @@ import { GCConnectionStatus, Msg, Proto } from "../generated/dota";
 import { buildDotaGameAccount, buildEconSoCacheSubscribed } from "./InventorySos";
 import { emitCurrentLobby } from "./Lobby";
 import { emitCurrentParty } from "./Party";
+import { openSession } from "./shared/sessions";
 
 const Welcome = {
     Version: 20,
@@ -28,6 +29,7 @@ export class Auth {
     handleClientHello(ctx: RawMessageContext): void {
         const version = ctx.services.build.clientVersion();
         const sessionNeed: number = 0;
+        openSession(ctx.steamId);
 
         // ClientHello opens the GC session in three packets: first we tell the
         // client it is out of the logon queue, then we send the welcome payload

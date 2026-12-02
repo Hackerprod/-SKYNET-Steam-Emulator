@@ -89,6 +89,7 @@ import {
     SO_OWNER_INVITE,
     SO_OWNER_LOBBY_GROUP
 } from "./shared/soIds";
+import { requireSession } from "./shared/sessions";
 
 const LOBBY_OBJECT_TYPE_ID = DOTA_SO_LOBBY;
 // Empty bucket inside the lobby cache bundle (captured from a real client).
@@ -326,12 +327,20 @@ export class Lobby {
     }
 
     private abandonCurrentGame(ctx: RawMessageContext): boolean {
+        if (currentLobby(ctx.steamId) === null && !requireSession(ctx)) {
+            return true;
+        }
+
         leaveCurrent(ctx, 0n);
         return true;
     }
 
     private leaveLobby(ctx: RawMessageContext): boolean {
         if (currentLobby(ctx.steamId) === null) {
+            if (!requireSession(ctx)) {
+                return true;
+            }
+
             leavePublishedLobbyState(ctx);
         } else {
             leaveCurrent(ctx, 0n);
