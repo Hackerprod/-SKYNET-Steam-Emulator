@@ -53,7 +53,7 @@ function handleEvent(c: WsConn, text: string): void {
 }
 
 export const notificationHandlers: WsHandlers = {
-    open: (c: WsConn) => {
+    open(c: WsConn) {
         if (c.req.queryParam("EIO") !== "3" || c.req.queryParam("transport") !== "websocket") {
             return res.status(400, "unsupported transport");
         }
@@ -64,7 +64,7 @@ export const notificationHandlers: WsHandlers = {
         c.send('42["connection"]');
         return null;
     },
-    message: (c: WsConn, m: WsMessage) => {
+    message(c: WsConn, m: WsMessage) {
         const text = m.text;
         if (text == null) {
             log.warn(`notification: ignored binary frame of ${m.size} bytes`);
@@ -84,7 +84,7 @@ export const notificationHandlers: WsHandlers = {
             log.warn(`notification: ignored frame ${text.length > 40 ? text.substring(0, 40) : text}`);
         }
     },
-    close: (c: WsConn, info) => {
+    close(c: WsConn, info) {
         log.info(`notification: closed ${c.data.sid} code ${info.code}`);
     }
 };

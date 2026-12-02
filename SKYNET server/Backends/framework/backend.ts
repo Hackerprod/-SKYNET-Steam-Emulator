@@ -4,7 +4,7 @@ export { failure, isFailure } from "./errors";
 export type { Failure } from "./errors";
 export { fixtures, fixture } from "./fixtures";
 export { res, fallthrough } from "./http";
-export type { BackendRequest, BackendResponse, Fallthrough, Handler, HeaderPairs } from "./http";
+export type { BackendRequest, BackendResponse, Fallthrough, Guard, Handler, HandlerResult, HeaderPairs } from "./http";
 export { jwt } from "./jwt";
 export { json } from "./json";
 export { log } from "./log";

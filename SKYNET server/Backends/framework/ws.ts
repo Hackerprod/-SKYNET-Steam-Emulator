@@ -21,15 +21,15 @@ export interface WsClose {
     readonly clean: boolean;
 }
 
-// Handlers are properties holding functions (not methods) so that the runtime compiles object literals of this type.
+// Handlers are optional methods; a handler that is absent is skipped.
 //   open     return nothing to accept the connection; return res.* to answer the upgrade request with that HTTP response
 //            (a thrown failure does the same); return fallthrough() to hand the connection to the real server
 //   message  one call per complete message; the return value is ignored (async is allowed)
 //   close    the connection ended (by either side); frames sent here are dropped
 export interface WsHandlers {
-    open?: (c: WsConn) => any;
-    message?: (c: WsConn, m: WsMessage) => any;
-    close?: (c: WsConn, info: WsClose) => any;
+    open?(c: WsConn): any;
+    message?(c: WsConn, m: WsMessage): any;
+    close?(c: WsConn, info: WsClose): any;
 }
 
 export class WsConn {

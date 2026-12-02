@@ -1,6 +1,6 @@
 // Route registration and dispatch. Matching works on path segments only (split("/")), no regular expressions.
 import { failure, isFailure } from "./errors";
-import { BackendRequest, Handler, HttpRequest, fallthrough, res } from "./http";
+import { Guard, Handler, HttpRequest, fallthrough, res } from "./http";
 import { WsHandlers, wsAttach, wsDeliver, wsDetach } from "./ws";
 
 interface Route {
@@ -13,8 +13,6 @@ interface WsRoute {
     segments: string[];
     handlers: WsHandlers;
 }
-
-type Before = (req: BackendRequest) => any;
 
 function trimTrailingSlash(path: string): string {
     return path.length > 1 && path.endsWith("/") ? path.substring(0, path.length - 1) : path;
@@ -78,7 +76,7 @@ function applyResult(result: any): boolean {
 export class App {
     private routes: Route[] = [];
     private wsRoutes: WsRoute[] = [];
-    private before: Before[] = [];
+    private before: Guard[] = [];
 
     // method "*" matches any method; pattern "/a/:id/b" or "/files/*rest".
     route(method: string, pattern: string, handler: Handler): App {
@@ -117,7 +115,7 @@ export class App {
     }
 
     // Runs before routing. A returned response (or fallthrough) ends dispatch; null/undefined continues.
-    use(before: Before): App {
+    use(before: Guard): App {
         this.before.push(before);
         return this;
     }
@@ -127,7 +125,7 @@ export class App {
         const req = new HttpRequest();
         try {
             for (const guard of this.before) {
-                const early: any = await guard(req);
+                const early = await guard(req);
                 if (early != null) {
                     return applyResult(early);
                 }
@@ -143,7 +141,7 @@ export class App {
                     continue;
                 }
                 req.setParams(params);
-                const result: any = await route.handler(req);
+                const result = await route.handler(req);
                 return applyResult(result);
             }
             return applyResult(fallthrough());
@@ -167,7 +165,7 @@ export class App {
         const req = new HttpRequest();
         try {
             for (const guard of this.before) {
-                const early: any = await guard(req);
+                const early = await guard(req);
                 if (early != null) {
                     return applyResult(early);
                 }

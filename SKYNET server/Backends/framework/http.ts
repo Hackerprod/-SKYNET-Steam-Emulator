@@ -44,8 +44,15 @@ export interface Fallthrough {
     kind: string; // "fallthrough"
 }
 
-// Sync or async arrow/function returning BackendResponse | Fallthrough | undefined.
-export type Handler = (req: BackendRequest) => any;
+export type HandlerResult = BackendResponse | Fallthrough;
+
+// Sync or async: a response, or fallthrough() to hand the request to the real server.
+export type Handler = (req: BackendRequest) => HandlerResult | Promise<HandlerResult>;
+
+// A guard runs before routing: a response or fallthrough() ends dispatch, null or undefined continues.
+export type Guard = (
+    req: BackendRequest
+) => HandlerResult | null | undefined | Promise<HandlerResult | null | undefined>;
 
 export class HttpRequest implements BackendRequest {
     method: string;
@@ -59,8 +66,8 @@ export class HttpRequest implements BackendRequest {
     body: Uint8Array;
     private headerList: HeaderPairs;
     private routeParams: Map<string, string> = new Map<string, string>();
-    private textCache: string | null = "";
-    private textLoaded: boolean = false;
+    // Absent until text() reads the body; null when the body cannot be decoded.
+    private textCache: string | null | undefined;
     private params: URLSearchParams;
 
     constructor() {
@@ -106,11 +113,13 @@ export class HttpRequest implements BackendRequest {
     }
 
     text(): string | null {
-        if (!this.textLoaded) {
-            this.textCache = beReqText();
-            this.textLoaded = true;
+        const cached = this.textCache;
+        if (cached !== undefined) {
+            return cached;
         }
-        return this.textCache;
+        const text = beReqText();
+        this.textCache = text;
+        return text;
     }
 
     json(): any {

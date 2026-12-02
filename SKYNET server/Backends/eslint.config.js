@@ -27,18 +27,17 @@ const unsupported = [
     },
     { selector: "NewExpression[callee.name='TextDecoder']", message: "TextDecoder is not usable; use enc.utf8Text." },
     {
-        selector:
-            "TSTypeReference[typeName.name='Record']:not([typeArguments.params.0.type='TSStringKeyword'][typeArguments.params.1.type='TSNumberKeyword'])",
-        message: "Record<> works only as Record<string, number>; use an interface with an index signature."
-    },
-    {
         selector: "PropertyDefinition[readonly=true]",
         message: "readonly class fields cannot be assigned in the constructor."
     },
-    { selector: "Property[kind='get']", message: "getters in object literals are not supported." },
     {
-        selector: "Property[method=true]",
-        message: "method shorthand in object literals is not supported; use name: () => ..."
+        selector: "Property[kind='get'], Property[kind='set']",
+        message: "getters and setters in object literals are not supported."
+    },
+    {
+        selector: "Property[method=true] ThisExpression",
+        message:
+            "this inside an object-literal method (or an arrow function in it) does not compile: the receiver is not passed yet."
     },
     { selector: "MemberExpression[property.name='substr']", message: "String#substr does not exist; use substring." },
     { selector: "Identifier[name='globalThis']", message: "globalThis does not exist." },

@@ -166,7 +166,7 @@ export function mainSource({ id, routes, hosts, skipped, opaque, stats, framewor
         types.push("BackendResponse", "HeaderPairs");
     }
     if (multiHost) {
-        types.push("Handler");
+        types.push("Guard");
     }
 
     const head = [];
@@ -203,7 +203,7 @@ export function mainSource({ id, routes, hosts, skipped, opaque, stats, framewor
     if (multiHost) {
         lines.push(
             "// Routes match the path only; this guard keeps each route group on the host it was recorded on.",
-            "function forHost(host: string): Handler {",
+            "function forHost(host: string): Guard {",
             "    return (req) => {",
             "        const name = req.host.toLowerCase();",
             "        return name === host || name.startsWith(`${host}:`) ? null : fallthrough();",
