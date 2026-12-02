@@ -112,5 +112,22 @@ export async function run(): Promise<string> {
     eq("ip from a small integer", ipText(16909060), "1.2.3.4");
     eq("ip from a negative 32-bit integer", ipText(-1062731519), "192.168.1.1");
 
+    // Number to text is ECMAScript Number::toString whatever the host culture (RT-33): "." as the separator, the words
+    // Infinity and NaN, the exponent form from 1e21 and below 1e-6, and no sign for -0.
+    const half = json.parse("3.5");
+    const zeroValue = json.parse("0");
+    eq("fraction in a concatenation", "" + half, "3.5");
+    eq("fraction in a template", `${half}`, "3.5");
+    eq("Infinity in a concatenation", "" + 1 / zeroValue, "Infinity");
+    eq("-Infinity in a template", `${-1 / zeroValue}`, "-Infinity");
+    eq("NaN in a concatenation", "" + 0 / zeroValue, "NaN");
+    eq("1e21 is written with an exponent", "" + json.parse("1e21"), "1e+21");
+    eq("1e-7 is written with an exponent", "" + json.parse("1e-7"), "1e-7");
+    eq("-0 has no sign", "" + json.parse("-0"), "0");
+    const keyed: any = {};
+    keyed[1e21] = 1;
+    keyed[1.5] = 2;
+    eq("numeric object keys", JSON.stringify(keyed), '{"1e+21":1,"1.5":2}');
+
     return summarize();
 }
