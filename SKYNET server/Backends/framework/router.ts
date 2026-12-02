@@ -1,6 +1,6 @@
 // Route registration and dispatch. Matching works on path segments only (split("/")), no regular expressions.
 import { failure, isFailure } from "./errors";
-import { BackendRequest, Handler, HttpRequest, fallthrough, percentDecode, res } from "./http";
+import { BackendRequest, Handler, HttpRequest, fallthrough, res } from "./http";
 import { WsHandlers, wsAttach, wsDeliver, wsDetach } from "./ws";
 
 interface Route {
@@ -45,10 +45,19 @@ export function matchSegments(pattern: string[], path: string[]): Map<string, st
     return pattern.length === path.length ? params : null;
 }
 
+// A malformed escape (a lone or truncated %, bytes that are not UTF-8) cannot be decoded: the request is a 400.
+function decodeSegment(part: string): string {
+    try {
+        return decodeURIComponent(part);
+    } catch (_e) {
+        throw failure(400, "malformed percent-encoding in the path");
+    }
+}
+
 function splitPath(path: string): string[] {
     const decoded: string[] = [];
     for (const part of trimTrailingSlash(path).split("/")) {
-        decoded.push(percentDecode(part, false));
+        decoded.push(decodeSegment(part));
     }
     return decoded;
 }

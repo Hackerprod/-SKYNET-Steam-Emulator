@@ -17,6 +17,26 @@ declare global {
         encode(text?: string): Uint8Array;
     }
 
+    // WHATWG URLSearchParams (query parsing). keys/values/entries return snapshot arrays, not live iterators.
+    interface URLSearchParams {
+        readonly size: number;
+        append(name: string, value: string): void;
+        delete(name: string, value?: string): void;
+        get(name: string): string | null;
+        getAll(name: string): string[];
+        has(name: string, value?: string): boolean;
+        set(name: string, value: string): void;
+        sort(): void;
+        toString(): string;
+        forEach(callback: (value: string, key: string, parent: URLSearchParams) => void): void;
+        keys(): string[];
+        values(): string[];
+        entries(): [string, string][];
+    }
+    const URLSearchParams: {
+        new (init?: string | readonly (readonly [string, string])[] | URLSearchParams): URLSearchParams;
+    };
+
     interface BeRequestInfo {
         method: string;
         host: string;

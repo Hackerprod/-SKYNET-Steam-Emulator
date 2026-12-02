@@ -20,7 +20,8 @@ export interface BackendRequest {
     // Case-insensitive lookup, first value, null when absent.
     header(name: string): string | null;
     headers(): HeaderPairs;
-    // Percent-decoded value of a query parameter, null when absent.
+    // First value of a query parameter, decoded as application/x-www-form-urlencoded ('+' is a space, a malformed
+    // escape stays literal, bytes that are not UTF-8 become U+FFFD); null when absent.
     queryParam(name: string): string | null;
     // Route parameter (":name" or "*name"), "" when absent.
     param(name: string): string;
@@ -46,48 +47,6 @@ export interface Fallthrough {
 // Sync or async arrow/function returning BackendResponse | Fallthrough | undefined.
 export type Handler = (req: BackendRequest) => any;
 
-const HEX_DIGITS = "0123456789abcdef";
-
-function hexValue(c: string): number {
-    return HEX_DIGITS.indexOf(c.toLowerCase());
-}
-
-// Percent-decoding without regular expressions or decodeURIComponent; malformed escapes stay literal.
-export function percentDecode(text: string, plusAsSpace: boolean): string {
-    if (!text.includes("%") && !(plusAsSpace && text.includes("+"))) {
-        return text;
-    }
-    const bytes: number[] = [];
-    let i = 0;
-    while (i < text.length) {
-        const c = text.charAt(i);
-        if (
-            c === "%" &&
-            i + 2 < text.length &&
-            hexValue(text.charAt(i + 1)) >= 0 &&
-            hexValue(text.charAt(i + 2)) >= 0
-        ) {
-            bytes.push(hexValue(text.charAt(i + 1)) * 16 + hexValue(text.charAt(i + 2)));
-            i = i + 3;
-        } else if (c === "+" && plusAsSpace) {
-            bytes.push(32);
-            i++;
-        } else {
-            const code = text.charCodeAt(i);
-            if (code < 128) {
-                bytes.push(code);
-            } else {
-                for (const b of enc.utf8(c)) {
-                    bytes.push(b);
-                }
-            }
-            i++;
-        }
-    }
-    const decoded = beUtf8Decode(new Uint8Array(bytes));
-    return decoded == null ? text : decoded;
-}
-
 export class HttpRequest implements BackendRequest {
     method: string;
     host: string;
@@ -102,8 +61,7 @@ export class HttpRequest implements BackendRequest {
     private routeParams: Map<string, string> = new Map<string, string>();
     private textCache: string | null = "";
     private textLoaded: boolean = false;
-    private queryList: string[][] = [];
-    private queryParsed: boolean = false;
+    private params: URLSearchParams;
 
     constructor() {
         const info = beReq();
@@ -111,6 +69,7 @@ export class HttpRequest implements BackendRequest {
         this.host = info.host;
         this.path = info.path;
         this.query = info.query;
+        this.params = new URLSearchParams(info.query);
         this.session = info.session;
         this.clientIp = info.clientIp;
         this.pid = info.pid;
@@ -134,33 +93,7 @@ export class HttpRequest implements BackendRequest {
     }
 
     queryParam(name: string): string | null {
-        if (!this.queryParsed) {
-            const list: string[][] = [];
-            if (this.query.length > 0) {
-                for (const part of this.query.split("&")) {
-                    if (part.length === 0) {
-                        continue;
-                    }
-                    const eq = part.indexOf("=");
-                    if (eq < 0) {
-                        list.push([percentDecode(part, true), ""]);
-                    } else {
-                        list.push([
-                            percentDecode(part.substring(0, eq), true),
-                            percentDecode(part.substring(eq + 1), true)
-                        ]);
-                    }
-                }
-            }
-            this.queryList = list;
-            this.queryParsed = true;
-        }
-        for (const pair of this.queryList) {
-            if (pair[0] === name) {
-                return pair[1];
-            }
-        }
-        return null;
+        return this.params.get(name);
     }
 
     param(name: string): string {
