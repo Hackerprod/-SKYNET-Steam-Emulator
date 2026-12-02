@@ -213,7 +213,7 @@ public partial class App : Application
         return result.ToString();
     }
 
-    private static void HeadlessLog(string msg)
+    internal static void LogToFile(string msg)
     {
         try
         {
@@ -228,35 +228,35 @@ public partial class App : Application
     {
         try
         {
-            HeadlessLog($"--launch target: {request.Target}");
+            LogToFile($"--launch target: {request.Target}");
             var game = ResolveGame(request.Target);
             if (game == null)
             {
-                HeadlessLog("game not found");
+                LogToFile("game not found");
                 Shutdown(2);
                 return;
             }
-            HeadlessLog($"resolved game: {game.Name} appId={game.AppId} role={request.Options.Role} exe={game.ExecutablePath}");
+            LogToFile($"resolved game: {game.Name} appId={game.AppId} role={request.Options.Role} exe={game.ExecutablePath}");
 
             WebUser? user = null;
             try
             {
                 var session = await Server.ResolveSessionAsync(Store.Config, presence: false);
                 user = session.User;
-                HeadlessLog($"session: {session.Status} user={user?.DisplayName ?? "(none)"}");
+                LogToFile($"session: {session.Status} user={user?.DisplayName ?? "(none)"}");
             }
-            catch (Exception ex) { HeadlessLog($"session error: {ex.Message}"); }
+            catch (Exception ex) { LogToFile($"session error: {ex.Message}"); }
 
             var result = Launcher.Launch(game, Store.Config, user, request.ExtraArguments, request.Options);
             Store.Save();
             if (!result.Success)
             {
-                HeadlessLog($"launch FAILED: {result.Error}");
+                LogToFile($"launch FAILED: {result.Error}");
                 Shutdown(1);
                 return;
             }
 
-            HeadlessLog($"launched pid={result.Process!.Id}");
+            LogToFile($"launched pid={result.Process!.Id}");
 
             // A caller that supervises the game itself (the server's dedicated launcher) passes --pid-file: the pid is
             // written there and the launcher exits at once; the game keeps running.
@@ -267,14 +267,14 @@ public partial class App : Application
                 return;
             }
 
-            HeadlessLog("waiting for exit...");
+            LogToFile("waiting for exit...");
             await Task.Run(() => result.Process.WaitForExit());
-            HeadlessLog("game exited.");
+            LogToFile("game exited.");
             Shutdown(0);
         }
         catch (Exception ex)
         {
-            HeadlessLog($"UNHANDLED: {ex}");
+            LogToFile($"UNHANDLED: {ex}");
             Shutdown(3);
         }
     }

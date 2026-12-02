@@ -122,6 +122,7 @@ public sealed class GameLauncher
         }
         catch (Exception ex)
         {
+            App.LogToFile($"injection into {game.Name} (appId={appId}, {game.ExecutablePath}) failed: {ex}");
             return LaunchResult.Fail($"Failed to inject into the game:\n{ex.Message}");
         }
 
