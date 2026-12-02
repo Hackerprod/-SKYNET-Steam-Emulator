@@ -117,7 +117,14 @@ internal static class RemoteStorage
     // ---- pending overlay: writes and deletes the game was told about, not necessarily on disk yet ----
 
     /// <summary>One staged write (Bytes) or delete (Bytes null) of a file; replaced by the next write of the same file, removed once persisted.</summary>
-    private sealed class Pend { public string Rel = ""; public byte[]? Bytes; public DateTime Utc; }
+    private sealed class Pend
+    {
+        public string Rel = ""; public byte[]? Bytes; public DateTime Utc;
+        public Pend? Next;                 // the entry that replaced this one in the overlay
+        public bool Done, Ok;              // persisted (or failed for good)
+        public List<Action<bool>>? Waiters;
+        public int Tries;                  // failed attempts of a delete
+    }
     private static readonly Dictionary<string, Pend> Overlay = new Dictionary<string, Pend>(StringComparer.OrdinalIgnoreCase);   // full path -> latest staged entry
     private static readonly object DiskLock = new object();   // one disk write at a time (the lane and the synchronous writers)
     private static readonly Lane StoreLane = new Lane("skynet-rs-store");
@@ -125,7 +132,7 @@ internal static class RemoteStorage
     private static Pend Stage(string p, byte[]? bytes)
     {
         var e = new Pend { Rel = p.Substring(_remote.TrimEnd('\\').Length + 1).Replace('\\', '/'), Bytes = bytes, Utc = DateTime.UtcNow };
-        lock (L) Overlay[p] = e;
+        lock (L) { if (Overlay.TryGetValue(p, out var old)) old.Next = e; Overlay[p] = e; }
         return e;
     }
 
@@ -149,17 +156,61 @@ internal static class RemoteStorage
         }
     };
 
-    /// <summary>Puts a staged entry on disk and retires it from the overlay. An entry that a newer write replaced (or that already went to disk) is skipped: the newer one carries the file.</summary>
-    private static bool Persist(string p, Pend e)
+    /// <summary>Runs the callback with the final result of an entry (at once when it is known already).</summary>
+    private static void Await(Pend e, Action<bool> cb)
+    {
+        bool ok;
+        lock (L) { if (!e.Done) { (e.Waiters ??= new List<Action<bool>>()).Add(cb); return; } ok = e.Ok; }
+        cb(ok);
+    }
+
+    private static void Complete(Pend e, bool ok)
+    {
+        List<Action<bool>>? w;
+        lock (L) { e.Done = true; e.Ok = ok; w = e.Waiters; e.Waiters = null; }
+        if (w != null) foreach (var cb in w) { try { cb(ok); } catch (Exception ex) { Log.W("RemoteStorage completion failed: " + ex.Message); } }
+    }
+
+    /// <summary>
+    /// Puts a staged entry on disk and finishes it (<see cref="Complete"/>). An entry that a newer write replaced is not written: it finishes with the result of the entry that replaced it, so the game is
+    /// never told OK for data that did not reach the disk. A failed write leaves the overlay (reads show the disk again); a failed delete stays staged (the file stays deleted for reads) and is retried
+    /// up to three times before it is reported.
+    /// </summary>
+    private static void Persist(string p, Pend e)
     {
         lock (DiskLock)
         {
-            lock (L) { if (!Overlay.TryGetValue(p, out var cur) || cur != e) return true; }
+            Pend? next;
+            lock (L) next = e.Next;
+            if (next != null) { Await(next, ok => Complete(e, ok)); return; }
             var ok = DiskPersist(p, e.Bytes);
-            if (ok) Log.W(e.Bytes == null ? "RemoteStorage delete " + e.Rel : "RemoteStorage write " + e.Rel + " " + e.Bytes.Length + " bytes");
-            lock (L) { if (Overlay.TryGetValue(p, out var cur) && cur == e) Overlay.Remove(p); }
-            return ok;
+            if (ok)
+            {
+                Log.W(e.Bytes == null ? "RemoteStorage delete " + e.Rel : "RemoteStorage write " + e.Rel + " " + e.Bytes.Length + " bytes");
+                lock (L) { if (Overlay.TryGetValue(p, out var cur) && cur == e) Overlay.Remove(p); }
+                Complete(e, true);
+            }
+            else if (e.Bytes == null)
+            {
+                if (++e.Tries < 3) { StoreLane.Enqueue(() => { Thread.Sleep(250); Persist(p, e); }); return; }
+                Log.W("RemoteStorage delete " + e.Rel + " failed " + e.Tries + " times: the file stays deleted for the game and is still on disk");
+                Complete(e, false);
+            }
+            else
+            {
+                lock (L) { if (Overlay.TryGetValue(p, out var cur) && cur == e) Overlay.Remove(p); }
+                Complete(e, false);
+            }
         }
+    }
+
+    /// <summary>Persists on the calling thread and returns the result (waits for the entry that replaced it, if any).</summary>
+    private static bool PersistNow(string p, Pend e)
+    {
+        var ok = false; var done = new ManualResetEventSlim(false);
+        Await(e, r => { ok = r; done.Set(); });
+        Persist(p, e);
+        return done.Wait(30000) && ok;
     }
 
     /// <summary>Size of a file as the game must see it (staged entry first, else disk); -1 when it does not exist.</summary>
@@ -230,7 +281,7 @@ internal static class RemoteStorage
         if (bytes == null) return false;
         var p = Resolve(_remote, name);
         if (p == null) { Log.W("RemoteStorage write rejected: '" + name + "' cub=" + bytes.Length); return false; }
-        return Persist(p, Stage(p, bytes));
+        return PersistNow(p, Stage(p, bytes));
     }
 
     public static long FileWrite(long[] r) { var name = N.ReadStr(r[1]); return Write(name, Copy(name, (IntPtr)r[2], (int)r[3])) ? 1 : 0; }
@@ -244,7 +295,8 @@ internal static class RemoteStorage
         var call = Hub.NewCall();
         if (p == null) { if (bytes != null) Log.W("RemoteStorage write rejected: '" + name + "' cub=" + bytes.Length); Hub.CompleteCall(call, 1331, BitConverter.GetBytes(2)); return (long)call; }
         var e = Stage(p, bytes);
-        StoreLane.Enqueue(() => Hub.CompleteCall(call, 1331, BitConverter.GetBytes(Persist(p, e) ? 1 : 2)));
+        Await(e, ok => Hub.CompleteCall(call, 1331, BitConverter.GetBytes(ok ? 1 : 2)));
+        StoreLane.Enqueue(() => Persist(p, e));
         return (long)call;
     }
 
