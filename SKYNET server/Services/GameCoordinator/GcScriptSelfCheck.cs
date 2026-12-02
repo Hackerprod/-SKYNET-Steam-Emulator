@@ -454,6 +454,7 @@ public static class GcScriptSelfCheck
             return false;
         }
 
+        // limit: a TypeError that a handler catches itself never reaches the trace as an error, so this sweep cannot see it
         // the trace keeps the last 1000 entries only: read it after every exchange
         var lastSeq = trace.GetSince(0).LastOrDefault()?.Seq ?? 0;
         var errors = new List<(string Sender, GameCoordinatorTraceService.TraceEntry Entry)>();
