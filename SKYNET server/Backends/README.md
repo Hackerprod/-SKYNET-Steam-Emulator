@@ -354,13 +354,38 @@ The runtime compiles its own subset of TypeScript, not tsc. Several constructs f
 the wrong thing silently. `eslint` rejects most of them (`no-restricted-syntax` in `eslint.config.js`); the rest is
 here. Everything below was observed with the pinned runtime and is covered by the VM tests where it matters.
 
+### Null and undefined
+
+The host keeps the runtime option `ThrowOnNullishMemberRead` on (the default; the builder call is not changed), so access
+through `null` or `undefined` behaves as in JavaScript. Every one of these is an ordinary `TypeError` that a
+`try/catch` catches (`e instanceof TypeError`, `e.name === "TypeError"`); the text is what `tests/vm/nullish` locks:
+
+- a read: `null.y`, `undefined.y`, `o.a.b` with `a` absent, `n[k]`, a row that is absent (`table["none"]["r"]`):
+  "Cannot read properties of null (reading 'y')" (or `undefined`); also a compound write (`o.a.b += 1`, `o.a.b++`,
+  `o.a.b ??= 1`), which reads first
+- a write: `n.x = 1`, `n[k] = 1`, `o.a.b = 1`: "Cannot set properties of null (setting 'x')"
+- a call: `n.f()` and `o.a.f()` give the read text for `f`, `o.f()` with `f` absent is "f is not a function", `n()` is
+  "null is not a function"; a typed receiver `c!.m()` and `a!.map(...)` behave the same
+- `delete n.x`: "Cannot convert undefined or null to object"
+- destructuring `const { a } = n`: "Cannot read properties of null (reading 'a')"; `const [a] = n` reads `'0'`; a rest
+  (`const { ...r } = n`, `const [...r] = u`) is a `TypeError` too
+
+Not the same as JavaScript: `[...n]`, `Math.max(...u)` and `for (const x of u)` over `null`/`undefined` end the call with an
+uncatchable host exception ("Cannot spread null or undefined"), and `"x" in null` is `true` (roadmap G10). No module
+uses them: test `== null` first. What does not throw: `?.`, `??`, `== null` (true for `null` and `undefined`), `{ ...n }` (empty)
+and the read of an absent member of a present object (`undefined`). Typed getters and calls on a possibly null receiver cost
+about 7% with the option on; the option stays on and the TypeScript is fixed instead (a read that can meet `null` is
+guarded with `== null`, `?.` or `??`). A decoded protobuf sub-message that was not sent is `null`, so a read through it needs
+`== null`, not `=== undefined` (see below).
+
 Does not compile:
 
 - `enum` other than a simple numeric enum read as `Enum.Member`, inline `{ [k: string]: T }` (an interface with an index signature works), `declare`,
   `async function` declarations inside a function body
 - `const ok: boolean = s && s.length > 0` (the result of `a && b` is a union of the operands, here `"" | boolean`, as in
   tsc: write `s.length > 0` or `s !== "" && s.length > 0`) and `if (both)` after `const both = u && v` over `int32`/`float64`
-  operands ("Condition has type 'int32', expected 'bool'", TS2016; `if (u && v)` itself is accepted). Two function bodies
+  operands ("Condition has type 'int32', expected 'bool'"; the runtime reports it under its own code TS2016, a generic code its binder also
+  uses for `break` outside a loop, not a tsc error number; `if (u && v)` itself is accepted). Two function bodies
   with one name in one scope (TS2393), and an overload signature without an implementation in the scope (TS2391)
 - getters, setters and generators in object literals (`{ get x() {} }`, `{ *g() {} }`; one diagnostic each), `this` inside an
   object-literal method or an arrow function in it (a compile error: the receiver is not passed yet, RT-08b; a class method
@@ -374,6 +399,11 @@ Does not compile:
 - `import "./x"` (side effects only), `new m.Class()` and `m` as a value or assignment target with `import * as m`,
   and `export default <expression>` (only `export default name;` works)
 - an array literal mixing types (`[1, "a", null]`): declare it as `any[]` first
+- an array literal where the expected type is `T[] | null` (`function f(list: number[] | null) {} f([9])`: "Array element 1
+  has type '9', expected 'number[] | null'", RT-59 open): pass a typed local, `const list: number[] = [9]; f(list)`
+- an object literal member that is inferred from an integer literal and then assigned another value
+  (`const box = { n: 0 }; box.n = 4`, also `box.n ||= 4`: "Cannot assign '4' to variable of type '0'", RT-60 open):
+  declare the type, `const box: { n: number } = { n: 0 }`
 - narrowing (RT-10) covers a local, a parameter, `this.x` and `a.b.c` paths tested with `!== null`, `!= null`, truthiness,
   `typeof` and an early exit (`tests/vm/narrowing`), and stops where a write could change the value: these do not
   narrow and the use is a compile error ("Cannot return 'number?' ..."): a write to the value inside a loop that reads
@@ -419,11 +449,9 @@ Compiles but misbehaves:
 - an array index that is not a non-negative whole number: a read gives `undefined` (`items[-1]`, `items[1.5]`,
   `items[NaN]`), a write throws a `TypeError` ("Cannot set non-index property '-1' on an array", RT-45), so `a[i / 2]`
   and `a[list.indexOf(x)]` with a miss throw on a write; `tests/vm/conversions`
-- a write to an inner row of a `Record` that does not exist is a silent no-op, with no error and no row
-  (`const n: Record<string, Record<string, number>> = {}; n["q"]["w"] = 1` leaves `n["q"]` `undefined`, RT-55 open):
-  create the row first, `n["q"] ??= {}` (or `const row = n["q"] ?? (n["q"] = {})`), then write `n["q"]["w"]`
-- a read of a member of `null` or `undefined` (`const o: any = null; o.x`) is `null`, no error, at this pin; the runtime
-  announces a `TypeError` for it, so test `== null` before reading a member of a value that can be absent
+- a write to an inner row of a `Record` that does not exist throws a `TypeError` ("Cannot set properties of undefined
+  (setting 'w')", RT-55): create the row first, `n["q"] ??= {}` (or `const row = n["q"] ?? (n["q"] = {})`), then write
+  `n["q"]["w"]`; see "Null and undefined" below
 - a `let` arrow function called before its initialiser ran (`const r = f(); let f = () => 1;`) ends the call with an
   uncatchable `InvalidOperationException: Value 'null' is not callable` (RT-58 open: it should be a catchable
   `ReferenceError`)
@@ -478,7 +506,7 @@ limits"), `tests/vm/errors`), `Object.keys/values/entries/assign` on plain objec
 RT-39), regular expression literals that start with `=` or hold a double quote (`/=+$/`, `/"uid":\d+/`, RT-19, RT-41),
 nested `Record` writes to an existing row (RT-42), `Record` keys named `constructor` or `toString` (`tests/vm/lang`),
 per-iteration `let` bindings in `for` loops, `let` arrow functions that are reassigned or recursive and same-named local
-functions in one module (RT-48, RT-49, RT-44: delivered, adopted, no module uses it), classes at the
+functions in one module (RT-48, RT-49, RT-50, RT-44: delivered, adopted, no module uses it), classes at the
 top level (constructor-assigned fields, `implements`), generics, interfaces and type aliases, `Map`, `Set`,
 `for..in` over host objects, `for..of` over arrays and `Uint8Array`, tuple types (`[string, string][]`), optional arrow
 parameters, `+` on `any`, `Date.now()`/`Date.parse`, `JSON.parse` (a `SyntaxError` is catchable), `new TextEncoder().encode(string)`, `BigInt`, negative bigint literals (`-5n`), `Map`/`Set` with `bigint` keys, `Array#includes`, `Record<K, V>` (a function type value too: `Record<string, (req: R) => Resp | Promise<Resp>>`), method shorthand in object literals (`{ open(c) {} }`, `async`, computed names), `interface B extends A, C<T>`, `Promise<Promise<T>>` and `Map<number, Map<string, any>>`, `await` of `Response | Promise<Response>`, `export type { }` re-exports, integer literals up to 2^63-1 (larger ones do not compile: `f(9223372036854775808)` fails with "Value was either too large or too small for an Int64"; write `1e20` or use a bigint), modules that start in

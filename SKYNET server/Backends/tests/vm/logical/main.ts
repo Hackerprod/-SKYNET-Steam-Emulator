@@ -5,6 +5,7 @@ import { eq, summarize } from "../lib/check";
 import { handle as handleDash } from "./sub-dir/lib";
 import { handle as handleUnderscore } from "./sub_dir/lib";
 import { handle as handleNested } from "./sub/dir/lib";
+import { handle as handleDot } from "./sub.dir/lib";
 
 function orNumber(a: number): number {
     return a || 5;
@@ -24,6 +25,10 @@ function andString(s: string): string {
 
 function firstOrDefault(list: number[] | null): number[] {
     return list || [1, 2];
+}
+
+function ternaryShape(c: boolean): number {
+    return (c && 1) || 2;
 }
 
 function localOverloads(): string {
@@ -68,10 +73,30 @@ export async function run(): Promise<string> {
     count ||= 3;
     eq("||= on a nullable number", count, 3);
 
+    eq("c && 1 || 2 is a number, c true", ternaryShape(true), 1);
+    eq("c && 1 || 2 is a number, c false", ternaryShape(false), 2);
+
+    const box: { n: number; s: string; list: number[] } = { n: 0, s: "", list: [0, 5] };
+    box.n ||= 4;
+    eq("||= on a member", box.n, 4);
+    box.n &&= 9;
+    eq("&&= on a member", box.n, 9);
+    box.s ||= "m";
+    eq("||= on a string member", box.s, "m");
+    box.list[0] ||= 6;
+    eq("||= on an element", box.list[0], 6);
+    box.list[1] &&= 8;
+    eq("&&= on an element", box.list[1], 8);
+    const byKey: Record<string, number> = { a: 0, b: 2 };
+    byKey["a"] ||= 3;
+    byKey["b"] &&= 5;
+    eq("||= and &&= on Record elements", byKey, { a: 3, b: 5 });
+
     eq("local overload signatures call the implementation", localOverloads(), "n1sa");
 
     eq("module folder with a dash", handleDash(), "dash");
     eq("module folder with an underscore", handleUnderscore(), "underscore");
     eq("module folder nested under another folder", handleNested(), "nested");
+    eq("module folder with a dot", handleDot(), "dot");
     return summarize();
 }

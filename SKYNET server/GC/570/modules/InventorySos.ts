@@ -173,7 +173,7 @@ export function buildEconItem(
 
 function econItemsForCache(inventory: DotaRuntimeInventory, onlyEquipped: boolean): DotaCatalogItem[] {
     const allItems =
-        inventory.catalogItems !== undefined && inventory.catalogItems.length > 0
+        inventory.catalogItems != null && inventory.catalogItems.length > 0
             ? inventory.catalogItems
             : inventory.ownedItems;
     if (!onlyEquipped) {
@@ -244,7 +244,7 @@ export function buildDotaGameAccount(ctx: GcContextBase, accountId = ctx.account
 
 function inventoryPosition(inventory: DotaRuntimeInventory, defIndex: number): number {
     const items =
-        inventory.catalogItems !== undefined && inventory.catalogItems.length > 0
+        inventory.catalogItems != null && inventory.catalogItems.length > 0
             ? inventory.catalogItems
             : inventory.ownedItems;
     let position = DEFAULT_INVENTORY_POSITION;

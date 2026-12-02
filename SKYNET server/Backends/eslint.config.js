@@ -83,8 +83,8 @@ export default tseslint.config(
         }
     },
     {
-        // The suite that locks the runtime's Error classes and cross-file instanceof (RT-12) has to use them.
-        files: ["tests/vm/errors/**/*.ts"],
+        // The suites that lock the runtime's Error classes and cross-file instanceof (RT-12) and the TypeError of null access (RT-55) have to use them.
+        files: ["tests/vm/errors/**/*.ts", "tests/vm/nullish/**/*.ts"],
         rules: {
             "no-restricted-syntax": [
                 "error",

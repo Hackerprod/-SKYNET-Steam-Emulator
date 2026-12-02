@@ -200,6 +200,9 @@ public static class GcScriptSelfCheck
             write($"trace {entry.Kind} app={entry.AppId} msg={entry.MessageType} size={entry.Size} {entry.Detail}");
         }
 
+        // after the trace listing: the sweep fills the trace buffer with its own traffic
+        ok &= ExpectEmptyBodySweep(plugin, context, serverContext, trace, contentRoot, write);
+
         write(ok ? "PASS" : "FAIL");
         return ok;
     }
@@ -430,6 +433,103 @@ public static class GcScriptSelfCheck
         ok &= hello.Handled && hello.Messages.Any(message => message.MessageType == 4004) && !staleInvite;
         write($"hello after invited lobby gone -> handled={hello.Handled}, messages={hello.Messages.Count}, staleInvite={staleInvite}, ok={ok}");
         return ok;
+    }
+
+    // Every message id of the generated table (GC/570/generated/dota.ts, Msg) and of extra-message-ids.json is sent with an empty body, as a client and as a game server. An empty body decodes
+    // to a message whose sub-messages are all null, so a read through one that a handler did not guard (a TypeError since
+    // RT-55 stage 3) ends the script call: the exchange answers "not handled" and the trace records an "error" entry whose
+    // text is a TypeError. Only those fail the check. Other script errors (an encode failure, a zero account id: the game
+    // server context has none) come from the made-up sender and are listed as notes.
+    private static bool ExpectEmptyBodySweep(
+        GameCoordinatorScriptPlugin plugin,
+        GameCoordinatorContext context,
+        GameCoordinatorContext serverContext,
+        GameCoordinatorTraceService trace,
+        string contentRoot,
+        Action<string> write)
+    {
+        if (!plugin.TryGetApp(DotaAppId, out _))
+        {
+            write("empty body sweep -> app 570 missing");
+            return false;
+        }
+
+        // the trace keeps the last 1000 entries only: read it after every exchange
+        var lastSeq = trace.GetSince(0).LastOrDefault()?.Seq ?? 0;
+        var errors = new List<(string Sender, GameCoordinatorTraceService.TraceEntry Entry)>();
+        var sent = 0;
+        var messageIds = ReadGeneratedMessageIds(contentRoot);
+        foreach (var messageType in messageIds)
+        {
+            foreach (var gameServer in new[] { false, true })
+            {
+                var sender = gameServer ? serverContext : context;
+                plugin.Exchange(sender, RequestFor(sender, messageType, gameServer));
+                sent++;
+                var fresh = trace.GetSince(lastSeq);
+                lastSeq = fresh.LastOrDefault()?.Seq ?? lastSeq;
+                errors.AddRange(fresh.Where(entry => entry.Kind == "error").Select(entry => (gameServer ? "server" : "client", entry)));
+            }
+        }
+
+        var nullish = errors.Where(error => error.Entry.Detail.Contains("TypeError", StringComparison.Ordinal)
+            || error.Entry.Detail.Contains("Cannot read properties", StringComparison.Ordinal)
+            || error.Entry.Detail.Contains("Cannot set properties", StringComparison.Ordinal)).ToArray();
+        foreach (var error in errors.Take(20))
+        {
+            write($"empty body sweep {(nullish.Contains(error) ? "FAILED" : "note")} {error.Sender} msg={error.Entry.MessageType}: {error.Entry.Detail.Split('\n')[0]}");
+        }
+
+        var ok = nullish.Length == 0;
+        write($"empty body sweep -> ids={messageIds.Count}, sent={sent}, scriptErrors={errors.Count}, nullishErrors={nullish.Length}, ok={ok}");
+        return ok;
+    }
+
+    private static List<uint> ReadGeneratedMessageIds(string contentRoot)
+    {
+        var ids = new SortedSet<uint>();
+        var lines = File.ReadAllLines(Path.Combine(contentRoot, "GC", "570", "generated", "dota.ts"));
+        var inTable = false;
+        foreach (var line in lines)
+        {
+            if (line.StartsWith("export const Msg: {", StringComparison.Ordinal))
+            {
+                inTable = false;
+            }
+            else if (line.StartsWith("} = {", StringComparison.Ordinal) && !inTable)
+            {
+                inTable = true;
+                continue;
+            }
+            else if (inTable && line.StartsWith("};", StringComparison.Ordinal))
+            {
+                break;
+            }
+
+            if (!inTable)
+            {
+                continue;
+            }
+
+            var colon = line.IndexOf(':');
+            var comma = line.LastIndexOf(',');
+            if (colon > 0 && comma > colon && uint.TryParse(line[(colon + 1)..comma].Trim(), out var id))
+            {
+                ids.Add(id);
+            }
+        }
+
+        var extra = Path.Combine(contentRoot, "GC", "570", "contracts", "extra-message-ids.json");
+        if (File.Exists(extra))
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(extra));
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                ids.Add(property.Value.GetUInt32());
+            }
+        }
+
+        return ids.ToList();
     }
 
     // Regression: a client that kept its lobby while the server restarted has no GC session here. Its leave and abandon

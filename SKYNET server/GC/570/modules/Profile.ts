@@ -739,7 +739,7 @@ function buildFeaturedHeroes<TRequest, TResponse>(
 
 function inventoryItemByDefIndex(inventory: DotaRuntimeInventory, defIndex: number): DotaCatalogItem | null {
     const catalogItems =
-        inventory.catalogItems !== undefined && inventory.catalogItems.length > 0
+        inventory.catalogItems != null && inventory.catalogItems.length > 0
             ? inventory.catalogItems
             : inventory.ownedItems;
     for (let i = 0; i < catalogItems.length; i++) {

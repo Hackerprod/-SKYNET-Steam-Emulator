@@ -20,7 +20,7 @@ export default tseslint.config(
             }
         },
         rules: {
-            eqeqeq: ["error", "always"],
+            eqeqeq: ["error", "always", { null: "ignore" }],
             "@typescript-eslint/no-explicit-any": "error",
             "@typescript-eslint/no-unused-vars": [
                 "error",
