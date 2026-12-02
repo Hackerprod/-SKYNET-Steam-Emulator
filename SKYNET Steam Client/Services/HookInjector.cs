@@ -15,6 +15,7 @@ internal static class HookInjector
     public static int Start(GameEntry game, string gameArgs, string win64, LaunchOptions options)
     {
         var baseDir = LongPath.Normalize(AppContext.BaseDirectory);
+        FileUnblocker.UnblockFolder(baseDir);
         // EasyHook resolves its native helpers (EasyHook32/64.dll, EasyHook*Svc.exe) from DependencyPath, which defaults to the folder the
         // launcher was started from; when that folder is reached through a short path the injection fails with Code 15.
         Config.DependencyPath = baseDir;
