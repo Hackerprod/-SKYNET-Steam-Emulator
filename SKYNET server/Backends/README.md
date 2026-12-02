@@ -370,9 +370,14 @@ through `null` or `undefined` behaves as in JavaScript. Every one of these is an
 - destructuring `const { a } = n`: "Cannot read properties of null (reading 'a')"; `const [a] = n` reads `'0'`; a rest
   (`const { ...r } = n`, `const [...r] = u`) is a `TypeError` too
 
-Not the same as JavaScript: `[...n]`, `Math.max(...u)` and `for (const x of u)` over `null`/`undefined` end the call with an
-uncatchable host exception ("Cannot spread null or undefined"), and `"x" in null` is `true` (roadmap G10). No module
-uses them: test `== null` first. What does not throw: `?.`, `??`, `== null` (true for `null` and `undefined`), `{ ...n }` (empty)
+An array or call spread, a rest in a destructuring and `for (const x of ...)` over `null`, `undefined`, a number, `true`, an
+object (`{}`) or a bigint throw a catchable `TypeError` as well, and `"x" in v` throws a `TypeError` for `null`,
+`undefined`, a number, a boolean and a string (`tests/vm/iterables`, RT-61). Iteration: strings, `Set`, `Map` and
+generators work in an array spread, a call spread, a rest (`const [a, ...r] = new Set([1, 2, 3])`) and `Array.from`
+(`Array.from(gen)`, `[...gen]`). Still different from JavaScript: `for (const x of gen)` over a generator throws a clear
+catchable error (use `[...gen]` or `Array.from(gen)`), a destructuring without a rest from a `Set` or a generator gives
+`undefined` (RT-65), and `push`, `splice` and `unshift` with a spread iterable are a host error (RT-66). No module
+uses these forms: test `== null` first. What does not throw: `?.`, `??`, `== null` (true for `null` and `undefined`), `{ ...n }` (empty)
 and the read of an absent member of a present object (`undefined`). Typed getters and calls on a possibly null receiver cost
 about 7% with the option on; the option stays on and the TypeScript is fixed instead (a read that can meet `null` is
 guarded with `== null`, `?.` or `??`). A decoded protobuf sub-message that was not sent is `null`, so a read through it needs
@@ -390,20 +395,25 @@ Does not compile:
 - getters, setters and generators in object literals (`{ get x() {} }`, `{ *g() {} }`; one diagnostic each), `this` inside an
   object-literal method or an arrow function in it (a compile error: the receiver is not passed yet, RT-08b; a class method
   is fine), `Record` with a number of type arguments other than two
-- destructuring outside declarations (`for (const [k, v] of map)`, `([k, v]) => ...`), iterating generators
+- destructuring outside declarations (`for (const [k, v] of map)`, `([k, v]) => ...`) and an elision in an array
+  pattern (`const [, b] = list`); `for (const x of generator)` compiles and throws at run time (see above)
 - `readonly` class fields assigned in the constructor, assigning `array.length`
-- assigning a quotient to an inferred integer member or element: `const o = { n: 9 }; o.n = o.n / 2`, `o.n /= 2`,
-  `const a = [9]; a[0] %= 4` (declare `{ n: number }` or `number[]`)
+- assigning anything that is not an `int32` to an integer member or element of an object or array literal: the integer
+  literal widens to `int32` (RT-60), not to `number`, so `const o = { n: 9 }; o.n = 2.5`, `o.n = Date.now()`,
+  `o.n = Math.floor(x)`, `o.n = parseInt(s)`, `o.n /= 2`, `o.n = o.n / 2`, `let a = 3; o.n = a * 2` and
+  `const a = [9]; a[0] %= 4` are errors ("Cannot assign 'number' to variable of type 'int32'") and a sum that leaves
+  the Int32 range wraps (`{ n: 2147483647 }`, `o.n + 1` is -2147483648). Declare the type: `const o: { n: number } = { n: 9 }`,
+  `const a: number[] = [9]`, or truncate with `| 0`. Strings, booleans, bigints and fractions widen to their base type
+  (`{ s: "a" }` then `s = "b"`); `as const` keeps the literals and makes the members readonly (`tests/vm/widening`)
 - `const a: uint32 = 7` and `const a: float32 = 1` (an integer literal is only assignable to `int32`/`int64`, RT-35)
 - an integer literal of 2^63 or more (`f(9223372036854775808)`, RT-31): write `1e20` or use a bigint
 - `import "./x"` (side effects only), `new m.Class()` and `m` as a value or assignment target with `import * as m`,
   and `export default <expression>` (only `export default name;` works)
 - an array literal mixing types (`[1, "a", null]`): declare it as `any[]` first
-- an array literal where the expected type is `T[] | null` (`function f(list: number[] | null) {} f([9])`: "Array element 1
-  has type '9', expected 'number[] | null'", RT-59 open): pass a typed local, `const list: number[] = [9]; f(list)`
-- an object literal member that is inferred from an integer literal and then assigned another value
-  (`const box = { n: 0 }; box.n = 4`, also `box.n ||= 4`: "Cannot assign '4' to variable of type '0'", RT-60 open):
-  declare the type, `const box: { n: number } = { n: 0 }`
+- a literal of the wrong shape against a union or a constructor parameter, which are errors as they should be: an extra
+  property in an object literal (`f({ a: 1, extra: 2 })`, `new C({ a: 1, extra: 2 })`), a lambda that returns the wrong
+  type or array element type in a constructor call, `f(["a"])` against `number[] | null`, `{ kind: "a", y: "q" }`
+  against a discriminated union (RT-59 only added the correct forms below, see "Works")
 - narrowing (RT-10) covers a local, a parameter, `this.x` and `a.b.c` paths tested with `!== null`, `!= null`, truthiness,
   `typeof` and an early exit (`tests/vm/narrowing`), and stops where a write could change the value: these do not
   narrow and the use is a compile error ("Cannot return 'number?' ..."): a write to the value inside a loop that reads
@@ -490,7 +500,14 @@ both 'a.ts' and 'b.ts'`; rename one (empty classes are exempt; per-module class 
 - Inside the runtime a module's name is its folder path relative to the common root of all source files (`framework`,
   `<id>`, `tests/vm/<suite>`).
 
-Works (checked): `||` and `&&` typed as their operands (`a || 5` with `a: number` is `number`, `s && s + "!"` is `string`, `x || []` keeps the
+Works (checked): an array or object literal passed where the type is a union (`f([9])` and `f({ x: 1, y: 2 })` against
+`number[] | null`, `Point | null`, `T[] | null | undefined`), a narrowed ternary (`const p: Point | null = flag ? { x: 1, y: 1 } : null`),
+literals in constructor arguments (`new Stack([1, 2], null)`, a lambda argument), discriminated unions picked by `kind`
+(`area({ kind: "circle", radius: 2 })`) and tuple unions (`[number, number] | [string]`), RT-59, `tests/vm/unions`; fresh
+literals in object and array literals widen (`const box = { n: 0 }; box.n = 4; box.n += 3; box.n ||= 9`, `{ s: "a" }`,
+`{ ok: false }`, `[9]` then `list[0] = 4`; integers are `int32`, see the int32 limit above, RT-60, `tests/vm/widening`),
+iterable spread, rest and `Array.from`, the `TypeError` of a spread, rest, `for..of` and `in` over a non-iterable or
+nullish value (RT-61, `tests/vm/iterables`), `||` and `&&` typed as their operands (`a || 5` with `a: number` is `number`, `s && s + "!"` is `string`, `x || []` keeps the
 array type, `c && 1 || 2` is `number`; RT-53), `||=` and `&&=` on numbers, strings, members and indexes (`let t = 1; t &&= 7`;
 they do not narrow `let x: number | null` afterwards), a function with local overload signatures (the signatures only type
 the call, one implementation runs, RT-57), module folders and functions named with `-`, `/` or `.` (`sub-dir`, `sub/dir`

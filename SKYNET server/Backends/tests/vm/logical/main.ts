@@ -41,7 +41,6 @@ function localOverloads(): string {
 }
 
 export async function run(): Promise<string> {
-    const nine: number[] = [9];
     eq("number || fallback, falsy", orNumber(0), 5);
     eq("number || fallback, truthy", orNumber(3), 3);
     eq("number && value, falsy", andNumber(0), 0);
@@ -52,7 +51,7 @@ export async function run(): Promise<string> {
     eq("string && value, empty", andString(""), "");
     eq("string && value, set", andString("x"), "x!");
     eq("array | null || literal array", firstOrDefault(null), [1, 2]);
-    eq("array | null || literal array, set", firstOrDefault(nine), [9]);
+    eq("array | null || literal array, set", firstOrDefault([9]), [9]);
 
     const flag: boolean = orNumber(0) > 0 && andString("a").length > 0;
     eq("boolean from comparisons joined by &&", flag, true);
