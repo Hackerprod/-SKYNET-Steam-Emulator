@@ -423,7 +423,7 @@ internal static partial class ContentChecks
             fake.Items.Clear(); fake.Order.Clear(); fake.Add(Hosted(1, "c"));
             var first = IdsQuery(o, 1); Send(o, first);
             long last = 0;
-            for (var i = 0; i < 300; i++) { last = IdsQuery(o, 1); Call(o, "SendQueryUGCRequest", last); }
+            for (var i = 0; i < 300; i++) { last = IdsQuery(o, 1); Call(o, "SendQueryUGCRequest", last); if (i % 40 == 39) SteamUGC.Drain(); }   // batches below the worker queue size: a full queue would complete the newest query with a failure
             SteamUGC.Drain();
             Check(SteamUGC.LiveQueries <= 256, "live handles capped at 256 (" + SteamUGC.LiveQueries + ")");
             Check(Call(o, "GetQueryUGCResult", first, 0, (long)Buf(9800)) == 0 && Call(o, "SendQueryUGCRequest", first) == 0, "the oldest handle was evicted");

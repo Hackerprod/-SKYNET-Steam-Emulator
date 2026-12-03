@@ -88,7 +88,7 @@ internal static partial class ContentChecks
         _bad = 0; _checks = 0;
         var oldCfg = Srv.C; var oldSelf = Srv.SelfId; var oldDir = N.DataDir;
         var tmp = Path.Combine(Path.GetTempPath(), "skynet-content-" + Guid.NewGuid().ToString("N").Substring(0, 8));
-        Directory.CreateDirectory(tmp);
+        Directory.CreateDirectory(tmp); tmp = SteamUGC.LongPath(tmp);   // the install root is compared in its long form (8.3 aliases expanded)
         try
         {
             Srv.C = new Cfg { AppId = 480, ReportedAppId = 480, AccountId = 1000, Language = "english", Server = "http://127.0.0.1:9/" };   // a closed port: a check that forgets its own server never reaches a real one
@@ -196,7 +196,7 @@ internal static partial class ContentChecks
         UgcTrace.FullCallsUgc = 2000;
         UgcTrace.MaxFileBytes = 20000;
         for (var i = 0; i < 400; i++) Call(u, "SetSearchText", 1, (long)Str("filler line number " + i));
-        var len = File.Exists(file) ? new FileInfo(file).Length : 0;
+        UgcTrace.Flush(5000); var len = File.Exists(file) ? new FileInfo(file).Length : 0;   // measured once the async writer is idle
         Check(len > 0 && len <= 20000 + 4096 && Lines().Any(l => l.Contains("oldest half dropped")), "caps: the file stays near its cap (" + len + " bytes) and drops its oldest half");
         UgcTrace.MaxFileBytes = 5L << 20;
         UgcTrace.Stop();

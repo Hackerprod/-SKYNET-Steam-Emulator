@@ -9,6 +9,8 @@ namespace SKYNET.Hook;
 /// Safe extraction of a hosted Workshop package (a zip the server packaged). The server validated it already, but nothing from the server is trusted here: every entry name is validated again with the
 /// same rules, only regular files are accepted (no symlink/reparse entries), limits are counted on the bytes really inflated, files are created with CreateNew inside a fresh temp directory
 /// and the full destination path must stay under MAX_PATH. On any problem the temp directory is removed and nothing else is touched.
+/// Integrity: the net472 ZipArchive verifies neither the CRC-32 of an entry nor the encryption flag, so integrity rests on the SHA-256 of the whole package, which the caller verifies BEFORE extracting.
+/// ZipArchive loads the whole central directory when it opens, so the entry count is read from the end-of-central-directory record first and a package over the limit is refused unopened.
 /// </summary>
 internal static class WorkshopPackage
 {
@@ -111,6 +113,17 @@ internal static class WorkshopPackage
         }
     }
 
+    /// <summary>Entry count from the end-of-central-directory record (0xFFFF = zip64: refused as too many). Not a valid zip -> InvalidDataException.</summary>
+    internal static int EocdEntries(FileStream fs)
+    {
+        var len = fs.Length; var n = (int)Math.Min(len, 22 + 65535);
+        if (n < 22) throw new InvalidDataException("not a zip");
+        var b = new byte[n]; fs.Position = len - n; var got = 0; while (got < n) { var r = fs.Read(b, got, n - got); if (r <= 0) break; got += r; }
+        for (var i = n - 22; i >= 0; i--)
+            if (b[i] == 0x50 && b[i + 1] == 0x4B && b[i + 2] == 5 && b[i + 3] == 6) { var c = b[i + 10] | (b[i + 11] << 8); fs.Position = 0; return c == 0xFFFF ? int.MaxValue : c; }
+        throw new InvalidDataException("no end-of-central-directory record");
+    }
+
     /// <summary>
     /// Extracts zipFile into the NEW directory tmpDir (it must not exist). finalDir is only used to check that the destination paths of the final location stay short enough.
     /// Returns the number of bytes written. On any failure tmpDir is removed and the exception (PackageException, InvalidDataException, IOException, OperationCanceledException) propagates.
@@ -126,6 +139,8 @@ internal static class WorkshopPackage
             var finalFull = Path.GetFullPath(finalDir).TrimEnd('\\') + "\\";
             long total = 0, totalCompressed = 0;
             using (var fs = new FileStream(zipFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+            if (EocdEntries(fs) > lim.MaxEntries) throw new PackageException("too many entries");
             using (var zip = new ZipArchive(fs, ZipArchiveMode.Read, false, Encoding.UTF8))
             {
                 // pass 1: names, kinds, counts (nothing is written yet)
@@ -182,6 +197,7 @@ internal static class WorkshopPackage
                     }
                     if (written != kv.Value.Length) throw new PackageException("an entry does not match its declared size");
                 }
+            }
             }
             return total;
         }

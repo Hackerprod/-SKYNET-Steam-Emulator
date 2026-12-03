@@ -380,7 +380,7 @@ internal static partial class SteamUGC
             var m = J.Parse(File.ReadAllText(file));
             if (!(m is IDictionary<string, object>) || J.S(m, "source") != "skynet") return false;
             var folder = Path.Combine(root!, "Content", Srv.C.AppId.ToString(CultureInfo.InvariantCulture), id.ToString(CultureInfo.InvariantCulture));   // derived, never read from the marker
-            if (!Directory.Exists(folder) || WorkshopPackage.IsReparse(folder)) return false;
+            if (!Directory.Exists(folder) || WorkshopPackage.IsReparse(folder) || WorkshopPackage.IsReparse(root!) || WorkshopPackage.IsReparse(Path.Combine(root!, "Content")) || WorkshopPackage.IsReparse(Path.GetDirectoryName(folder)!) || WorkshopPackage.IsReparse(Path.GetDirectoryName(file)!)) return false;
             rev = J.I(m, "revision");
             info = (Path.GetFullPath(folder), J.U64(m, "size"), (uint)Math.Min(J.U64(m, "installedAt"), uint.MaxValue));
             return true;

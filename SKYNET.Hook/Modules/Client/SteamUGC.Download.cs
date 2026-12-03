@@ -13,6 +13,7 @@ namespace SKYNET.Hook;
 /// place; only then the ownership marker is written (outside the content folder) and the callbacks are posted. A failed attempt is not retried by itself: the game's next
 /// DownloadItem starts the next attempt, but not earlier than RetryMinMs after the failure, and after MaxAttempts failures not before CooldownMs.
 ///   state (hosted): 1 subscribed | (marker current: 4 installed | marker older than the server revision: 4|8 | no marker: 8) | 32 queued | 16 running.
+/// Decision (owner): with no launcher key the root stays GameDir\SKYNET\Workshop, so downloads are never disabled for lack of a key.
 /// Layout under the install root R = SKYNET_WORKSHOP_ROOT, else the explicit WorkshopRoot, else GameDir\SKYNET\Workshop (never a Steam workshop folder):
 ///   R\Content\app\id (content), R\Content\app\.tmp-xxxxxxxx / .old-xxxxxxxx (staging, same volume), R\_skynet-dl\id.part, R\_skynet-state\id.json (marker).
 /// </summary>
@@ -26,7 +27,7 @@ internal static partial class SteamUGC
     internal static WorkshopPackage.Limits PackageLimits = new WorkshopPackage.Limits();
     private const int EAccessDenied = 15, EDiskFull = 27, MaxQueuedDownloads = 64;
 
-    private sealed class Job { public ulong Id; public volatile bool Running; public long Done, Total; public readonly CancellationTokenSource Cts = new CancellationTokenSource(); }
+    private sealed class Job { public ulong Id; public bool Gs; public volatile bool Running; public long Done, Total; public readonly CancellationTokenSource Cts = new CancellationTokenSource(); }
     private sealed class FailInfo { public int Attempts; public long LastMs; public bool GaveUp; }
     private static readonly object DlLock = new object();
     private static readonly Dictionary<ulong, Job> Jobs = new Dictionary<ulong, Job>();
@@ -48,14 +49,49 @@ internal static partial class SteamUGC
         if (string.IsNullOrEmpty(r)) { try { r = Environment.GetEnvironmentVariable("SKYNET_WORKSHOP_ROOT"); } catch { } }
         if (string.IsNullOrWhiteSpace(r)) { var g = SteamApps.GameDir; r = string.IsNullOrEmpty(g) ? null : Path.Combine(g, "SKYNET", "Workshop"); }
         if (string.IsNullOrWhiteSpace(r)) return null;
+        // absolute with a drive letter, no '..' (a relative path would depend on the current directory of the game)
+        if (r!.Length < 4 || !((r[0] >= 'A' && r[0] <= 'Z') || (r[0] >= 'a' && r[0] <= 'z')) || r[1] != ':' || (r[2] != '\\' && r[2] != '/')) { if (Interlocked.Exchange(ref _rootLogged, 1) == 0) Log.W("[UGC] workshop root refused: it must be an absolute path with a drive letter"); return null; }
+        foreach (var seg0 in r.Split('\\', '/')) if (seg0 == "..") { if (Interlocked.Exchange(ref _rootLogged, 1) == 0) Log.W("[UGC] workshop root refused: '..' in the path"); return null; }
         string full;
-        try { full = Path.GetFullPath(r!).TrimEnd('\\'); } catch { return null; }
+        try { full = LongPath(Path.GetFullPath(r).TrimEnd('\\')); } catch { return null; }
         if (full.StartsWith(@"\\", StringComparison.Ordinal) || full.Length < 4) return null;
         var segs = full.Split('\\');
         for (var i = 0; i + 1 < segs.Length; i++)
             if (string.Equals(segs[i], "steamapps", StringComparison.OrdinalIgnoreCase) && string.Equals(segs[i + 1], "workshop", StringComparison.OrdinalIgnoreCase))
             { if (Interlocked.Exchange(ref _rootLogged, 1) == 0) Log.W("[UGC] workshop root refused: it is inside a Steam workshop folder"); return null; }
         return full;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetLongPathNameW(string shortPath, StringBuilder longPath, uint cch);
+
+    /// <summary>Expands 8.3 aliases (STEAMA~1) of the part of the path that exists, so the steamapps\workshop rule cannot be evaded; the missing tail is kept as written.</summary>
+    internal static string LongPath(string full)
+    {
+        var tail = new List<string>(); var cur = full;
+        while (cur.Length > 3 && !Directory.Exists(cur) && !File.Exists(cur)) { tail.Insert(0, Path.GetFileName(cur)); cur = Path.GetDirectoryName(cur) ?? ""; }
+        if (cur.Length == 0) return full;
+        var sb = new StringBuilder(1024);
+        var n = GetLongPathNameW(cur, sb, (uint)sb.Capacity);
+        var lp = n > 0 && n < sb.Capacity ? sb.ToString() : cur;
+        foreach (var t in tail) lp = Path.Combine(lp, t);
+        return lp;
+    }
+
+    /// <summary>Creates dir (under root) one component at a time, refusing a link in any existing component, so nothing is created behind a junction. root itself is checked, its ancestors are the user's.</summary>
+    private static bool EnsureSafeDir(string root, string dir)
+    {
+        if (!dir.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return false;
+        if (Directory.Exists(root) ? WorkshopPackage.IsReparse(root) : false) return false;
+        if (!Directory.Exists(root)) Directory.CreateDirectory(root);
+        var cur = root;
+        foreach (var seg in dir.Substring(root.Length).Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            cur = Path.Combine(cur, seg);
+            if (Directory.Exists(cur)) { if (WorkshopPackage.IsReparse(cur)) return false; }
+            else { if (File.Exists(cur)) return false; Directory.CreateDirectory(cur); if (WorkshopPackage.IsReparse(cur)) return false; }
+        }
+        return true;
     }
 
     private static string ContentDir(string root) => Path.Combine(root, "Content", Srv.C.AppId.ToString(CultureInfo.InvariantCulture));
@@ -75,16 +111,16 @@ internal static partial class SteamUGC
     private static int DlFlags(ulong id) { lock (DlLock) return Jobs.TryGetValue(id, out var j) ? (j.Running ? 16 : 32) : 0; }
 
     /// <summary>DownloadItem for a subscribed hosted item: true when a job runs/was queued (or the item is current, or the attempt is only postponed), false when the call cannot be served.</summary>
-    internal static bool StartDownload(ulong id)
+    internal static bool StartDownload(ulong id, bool gs = false)
     {
         Sub? s; lock (L) _subs.TryGetValue(id, out s);
         if (s == null || s.Disabled || !IsHosted(id, s)) return false;
         var root = Root();
         if (root == null) return false;
-        int curRev = 0; var current = Marker(id, out curRev, out _) && (s.Item.Revision <= 0 || curRev >= s.Item.Revision);
         var postCurrent = false; var now = NowMs();
         lock (DlLock)
         {
+            var current = Marker(id, out var curRev, out _) && (s.Item.Revision <= 0 || curRev >= s.Item.Revision);
             if (Jobs.ContainsKey(id)) return true;                                   // dedupe: the game asks every 100 ms
             if (current)
             {
@@ -98,7 +134,7 @@ internal static partial class SteamUGC
                     if (f.GaveUp) Fails.Remove(id);
                     else if (now - f.LastMs < RetryMinMs) return true;                // backoff: the state stays NeedsUpdate, the server is not hit
                 }
-                var j = new Job { Id = id, Total = Math.Max(0, s.Item.PackageSize) };
+                var j = new Job { Id = id, Gs = gs, Total = Math.Max(0, s.Item.PackageSize) };
                 Jobs[id] = j;
                 if (!DlQueue.TryAdd(id)) { Jobs.Remove(id); return false; }
                 if (Interlocked.Exchange(ref _dlStarted, 1) == 0)
@@ -106,15 +142,15 @@ internal static partial class SteamUGC
                 return true;
             }
         }
-        if (postCurrent) PostDownloadResult(id, EOk);
+        if (postCurrent) PostDownloadResult(id, EOk, gs);
         return true;
     }
 
-    private static void PostDownloadResult(ulong id, int result) =>
-        Hub.Post(3406, N.Struct(24, b => { N.W32(b, 0, (int)Srv.C.ReportedAppId); N.W64(b, 8, id); N.W32(b, 16, result); }));   // DownloadItemResult_t { AppId_t; PublishedFileId_t; EResult } pack 8
+    private static void PostDownloadResult(ulong id, int result, bool gs = false) =>
+        Hub.Post(3406, N.Struct(24, b => { N.W32(b, 0, (int)Srv.C.ReportedAppId); N.W64(b, 8, id); N.W32(b, 16, result); }), gs);   // DownloadItemResult_t { AppId_t; PublishedFileId_t; EResult } pack 8
 
-    private static void PostInstalled(ulong id) =>
-        Hub.Post(3405, N.Struct(32, b => { N.W32(b, 0, (int)Srv.C.ReportedAppId); N.W64(b, 8, id); }));                          // ItemInstalled_t { AppId_t; PublishedFileId_t } (+ zeroed legacy handle/manifest of newer SDKs)
+    private static void PostInstalled(ulong id, bool gs = false) =>
+        Hub.Post(3405, N.Struct(32, b => { N.W32(b, 0, (int)Srv.C.ReportedAppId); N.W64(b, 8, id); }), gs);                          // ItemInstalled_t { AppId_t; PublishedFileId_t } (+ zeroed legacy handle/manifest of newer SDKs)
 
     /// <summary>Cancels a running or queued job of this item and forgets its failures (unsubscribe, shutdown).</summary>
     internal static void CancelDownload(ulong id) { lock (DlLock) { if (Jobs.TryGetValue(id, out var j)) j.Cts.Cancel(); Fails.Remove(id); CurrentPosted.Remove(id); } }
@@ -137,6 +173,7 @@ internal static partial class SteamUGC
 
     private static void DlLoop()
     {
+        try { AppDomain.CurrentDomain.ProcessExit += (s, e) => { CancelAllDownloads(); WaitDownloads(1500); }; } catch { }   // closing the game cancels the transfer and removes its .part / .tmp- files
         foreach (var id in DlQueue.GetConsumingEnumerable())
         {
             Job? j; lock (DlLock) Jobs.TryGetValue(id, out j);
@@ -148,17 +185,17 @@ internal static partial class SteamUGC
             lock (DlLock)
             {
                 Jobs.Remove(id);
-                if (res == EOk) Fails.Remove(id);
+                if (res == EOk) { Fails.Remove(id); CurrentPosted[id] = NowMs(); }   // the next poll of an installed item must not post a second 3406
                 else if (res > 0) { if (!Fails.TryGetValue(id, out var f)) Fails[id] = f = new FailInfo(); f.Attempts++; f.LastMs = NowMs(); f.GaveUp = f.Attempts >= MaxAttempts; }
             }
-            if (res == EOk) { PostDownloadResult(id, EOk); PostInstalled(id); }
-            else if (res > 0) PostDownloadResult(id, res);
+            if (res == EOk) { PostDownloadResult(id, EOk, j.Gs); PostInstalled(id, j.Gs); }
+            else if (res > 0) PostDownloadResult(id, res, j.Gs);
             else Log.W("[UGC] download " + id + " canceled");
         }
     }
 
     private static int MapStatus(int status, string err) =>
-        status == 401 || status == 403 ? EAccessDenied : status == 404 ? EFileNotFound : status == 429 || err == "Timeout" ? ETimeout : status == 0 ? ENoConnection : EFail;
+        err == "DiskFull" ? EDiskFull : status == 401 || status == 403 ? EAccessDenied : status == 404 ? EFileNotFound : status == 429 || err == "Timeout" ? ETimeout : status == 0 ? ENoConnection : EFail;
 
     private static bool IsHex64(string s) { if (s.Length != 64) return false; foreach (var c in s) if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F')) return false; return true; }
 
@@ -184,8 +221,7 @@ internal static partial class SteamUGC
         if (budget < 60) { Log.W("[UGC] download " + id + ": the workshop root path is too long"); return EFail; }
         try
         {
-            Directory.CreateDirectory(contentDir); Directory.CreateDirectory(dlDir); Directory.CreateDirectory(stateDir);
-            if (WorkshopPackage.IsReparse(root) || WorkshopPackage.IsReparse(contentDir) || WorkshopPackage.IsReparse(dlDir) || WorkshopPackage.IsReparse(stateDir)) { Log.W("[UGC] download " + id + ": the workshop root contains a reparse point, refused"); return EFail; }
+            if (!EnsureSafeDir(root, contentDir) || !EnsureSafeDir(root, dlDir) || !EnsureSafeDir(root, stateDir)) { Log.W("[UGC] download " + id + ": a folder of the workshop root is a link or a file, refused"); return EFail; }
         }
         catch (Exception ex) { Log.W("[UGC] download " + id + ": cannot prepare the workshop root: " + ex.GetType().Name); return EAccessDenied; }
         try
@@ -194,7 +230,7 @@ internal static partial class SteamUGC
             if (!string.IsNullOrEmpty(pr) && !pr!.StartsWith(@"\\", StringComparison.Ordinal) && new DriveInfo(pr).AvailableFreeSpace < size * 2 + 64L * 1024 * 1024) { Log.W("[UGC] download " + id + ": not enough free disk space"); return EDiskFull; }
         }
         catch { }
-        CleanStale(contentDir);
+        CleanStale(contentDir, dlDir);
         var part = Path.Combine(dlDir, IdText(id) + ".part");
         try
         {
@@ -224,7 +260,7 @@ internal static partial class SteamUGC
                     {
                         result = MapStatus(st, err);
                         Log.W("[UGC] download " + id + ": transfer failed status=" + st + " " + err);
-                        if (st == 401 || st == 403 || st == 404 || st == 410 || st == 429 || err == "TooLarge") break;
+                        if (st == 401 || st == 403 || st == 404 || st == 410 || st == 429 || err == "TooLarge" || err == "DiskFull") break;
                         if (st == 416) { try { File.Delete(part); } catch { } }
                         if (t + 1 < TransferTries && ct.WaitHandle.WaitOne(TransferRetryMs * (t + 1))) ct.ThrowIfCancellationRequested();
                         continue;
@@ -245,7 +281,7 @@ internal static partial class SteamUGC
             catch (WorkshopPackage.PackageException ex) { Log.W("[UGC] download " + id + ": package rejected: " + ex.Message); return EFail; }
             catch (InvalidDataException) { Log.W("[UGC] download " + id + ": the package is not a valid zip"); return EFail; }
             catch (IOException ex) { Log.W("[UGC] download " + id + ": extraction failed: " + ex.GetType().Name); return IsDiskFull(ex) ? EDiskFull : EFail; }
-            try { return Install(id, root, contentDir, tmp, final, rev, sha, bytes, ct) ? EOk : EFail; }
+            try { return Install(id, root, contentDir, tmp, final, rev, sha, bytes, ct); }
             finally { try { if (Directory.Exists(tmp)) WorkshopPackage.SafeDelete(tmp); } catch { } }
         }
         finally { try { if (File.Exists(part)) File.Delete(part); } catch { } }
@@ -253,8 +289,8 @@ internal static partial class SteamUGC
 
     private static bool IsDiskFull(IOException ex) { var h = ex.HResult & 0xFFFF; return h == 0x70 || h == 0x27; }
 
-    /// <summary>Removes the leftovers of an interrupted job (the worker runs one job at a time, so nothing of a live job is touched).</summary>
-    private static void CleanStale(string contentDir)
+    /// <summary>Removes the leftovers of an interrupted job or a closed game: every .tmp-/.old- folder and every .part file (the worker runs one job at a time, so nothing of a live job is touched).</summary>
+    private static void CleanStale(string contentDir, string dlDir)
     {
         try
         {
@@ -263,25 +299,58 @@ internal static partial class SteamUGC
                 var n = Path.GetFileName(d);
                 if (n.StartsWith(".tmp-", StringComparison.Ordinal) || n.StartsWith(".old-", StringComparison.Ordinal)) { try { WorkshopPackage.SafeDelete(d); } catch { } }
             }
+            foreach (var f in Directory.GetFiles(dlDir)) { var n = Path.GetFileName(f); if (n.EndsWith(".part", StringComparison.Ordinal)) { try { File.Delete(f); } catch { } } }
         }
         catch { }
     }
 
-    /// <summary>Swaps the extracted folder in (the old one is renamed away first and deleted after) and writes the ownership marker last. All under the item lock.</summary>
-    private static bool Install(ulong id, string root, string contentDir, string tmp, string final, int rev, string sha, long bytes, CancellationToken ct)
+    /// <summary>Self-test seam: called before every directory rename of an install; may throw to simulate a locked folder.</summary>
+    internal static Action<string, string>? MoveHook;
+    private static void MoveDir(string from, string to) { MoveHook?.Invoke(from, to); Directory.Move(from, to); }
+
+    /// <summary>True when R\_skynet-state\id.json exists, is a plain small file and says it is ours (source "skynet"; id and app match when present).</summary>
+    private static bool MarkerIsOurs(string root, ulong id, out string why)
+    {
+        why = "";
+        try
+        {
+            var markerFile = MarkerFile(root, id);
+            if (!File.Exists(markerFile) || WorkshopPackage.IsReparse(markerFile)) { why = "no marker"; return false; }
+            if (new FileInfo(markerFile).Length > 65536) { why = "the marker is too big"; return false; }
+            var m = J.Parse(File.ReadAllText(markerFile));
+            if (!(m is IDictionary<string, object>) || J.S(m, "source") != "skynet") { why = "the marker is not ours"; return false; }
+            if (J.Get(m, "id") != null && J.U64(m, "id") != id) { why = "the marker names another item"; return false; }
+            if (J.Get(m, "appId") != null && J.U64(m, "appId") != Srv.C.AppId) { why = "the marker names another app"; return false; }
+            return true;
+        }
+        catch (Exception ex) { why = "the marker cannot be read (" + ex.GetType().Name + ")"; return false; }
+    }
+
+    /// <summary>
+    /// Swaps the extracted folder in and writes the ownership marker. An existing content folder is replaced only when a SKYNET marker proves it is ours (else the install is refused and the folder stays);
+    /// the old marker stays in place until the new one replaces it, so every failure path (rename refused by an antivirus or an open handle, marker write) leaves the previous install and marker as they were.
+    /// Returns an EResult. All under the item lock.
+    /// </summary>
+    private static int Install(ulong id, string root, string contentDir, string tmp, string final, int rev, string sha, long bytes, CancellationToken ct)
     {
         lock (IdLock(id))
         {
             ct.ThrowIfCancellationRequested();
-            lock (L) if (!_subs.ContainsKey(id)) return false;                       // unsubscribed meanwhile
-            if (Directory.Exists(final) && WorkshopPackage.IsReparse(final)) { Log.W("[UGC] install " + id + ": the content folder is a reparse point, left alone"); return false; }
+            lock (L) if (!_subs.ContainsKey(id)) return -1;                         // unsubscribed meanwhile
+            if (WorkshopPackage.IsReparse(Path.Combine(root, "_skynet-state"))) return EFail;
             var marker = MarkerFile(root, id);
-            try { if (File.Exists(marker)) File.Delete(marker); } catch { }
-            InvalidateMarker(id);                                                    // no marker = not installed while the folders change
             string? old = null;
-            if (Directory.Exists(final)) { old = Path.Combine(contentDir, ".old-" + Guid.NewGuid().ToString("N").Substring(0, 8)); Directory.Move(final, old); }
-            try { Directory.Move(tmp, final); }
-            catch (Exception ex) { Log.W("[UGC] install " + id + ": rename failed: " + ex.GetType().Name); if (old != null) { try { Directory.Move(old, final); } catch { } } return false; }
+            if (File.Exists(final)) { Log.W("[UGC] install " + id + ": a file is in the way of the content folder, refused"); return EFail; }
+            if (Directory.Exists(final))
+            {
+                if (WorkshopPackage.IsReparse(final)) { Log.W("[UGC] install " + id + ": the content folder is a reparse point, left alone"); return EFail; }
+                if (!MarkerIsOurs(root, id, out var why)) { Log.W("[UGC] install " + id + ": the folder " + final + " exists and is not SKYNET's (" + why + "): refused, nothing replaced or deleted"); return EAccessDenied; }
+                old = Path.Combine(contentDir, ".old-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                try { MoveDir(final, old); }
+                catch (Exception ex) { Log.W("[UGC] install " + id + ": the installed folder cannot be renamed (" + ex.GetType().Name + "), keeping the installed revision"); return EFail; }
+            }
+            try { MoveDir(tmp, final); }
+            catch (Exception ex) { Log.W("[UGC] install " + id + ": rename failed: " + ex.GetType().Name); if (old != null) { try { Directory.Move(old, final); } catch { } } return EFail; }
             try
             {
                 var m = new Dictionary<string, object>
@@ -291,20 +360,19 @@ internal static partial class SteamUGC
                 };
                 var tmpMarker = marker + ".tmp";
                 File.WriteAllText(tmpMarker, J.Dump(m), new UTF8Encoding(false));
-                if (File.Exists(marker)) File.Delete(marker);
-                File.Move(tmpMarker, marker);
+                if (File.Exists(marker)) File.Replace(tmpMarker, marker, null); else File.Move(tmpMarker, marker);
             }
             catch (Exception ex)
             {
                 Log.W("[UGC] install " + id + ": marker write failed: " + ex.GetType().Name);
                 try { WorkshopPackage.SafeDelete(final); } catch { }
                 if (old != null) { try { Directory.Move(old, final); old = null; } catch { } }
-                InvalidateMarker(id); return false;
+                InvalidateMarker(id); return EFail;
             }
             InvalidateMarker(id);
             lock (L) Installs.Remove(id);
             if (old != null) { try { WorkshopPackage.SafeDelete(old); } catch (Exception ex) { Log.W("[UGC] install " + id + ": the replaced folder was not removed: " + ex.GetType().Name); } }
-            return true;
+            return EOk;
         }
     }
 
@@ -323,16 +391,11 @@ internal static partial class SteamUGC
             try
             {
                 var markerFile = MarkerFile(root, id);
-                if (!File.Exists(markerFile) || WorkshopPackage.IsReparse(markerFile)) { Log.W("[UGC] unsubscribe " + id + ": no marker, content left untouched"); return false; }
-                if (new FileInfo(markerFile).Length > 65536) return false;
-                var m = J.Parse(File.ReadAllText(markerFile));
-                if (!(m is IDictionary<string, object>) || J.S(m, "source") != "skynet") { Log.W("[UGC] unsubscribe " + id + ": the marker is not ours, content left untouched"); return false; }
-                if (J.Get(m, "id") != null && J.U64(m, "id") != id) { Log.W("[UGC] unsubscribe " + id + ": the marker names another item, left untouched"); return false; }
-                if (J.Get(m, "appId") != null && J.U64(m, "appId") != Srv.C.AppId) { Log.W("[UGC] unsubscribe " + id + ": the marker names another app, left untouched"); return false; }
+                if (!MarkerIsOurs(root, id, out var why)) { Log.W("[UGC] unsubscribe " + id + ": " + why + ", content left untouched"); return false; }
                 var contentDir = Path.GetFullPath(ContentDir(root));
                 var folder = Path.GetFullPath(Path.Combine(contentDir, IdText(id)));
                 if (!string.Equals(Path.GetDirectoryName(folder), contentDir, StringComparison.OrdinalIgnoreCase) || !contentDir.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase)) { Log.W("[UGC] unsubscribe " + id + ": the folder is not under the install root, left untouched"); return false; }
-                if (WorkshopPackage.IsReparse(root) || WorkshopPackage.IsReparse(contentDir) || (Directory.Exists(folder) && WorkshopPackage.IsReparse(folder))) { Log.W("[UGC] unsubscribe " + id + ": a reparse point is in the way, left untouched"); return false; }
+                if (WorkshopPackage.IsReparse(root) || WorkshopPackage.IsReparse(Path.Combine(root, "Content")) || WorkshopPackage.IsReparse(contentDir) || WorkshopPackage.IsReparse(Path.Combine(root, "_skynet-state")) || (Directory.Exists(folder) && WorkshopPackage.IsReparse(folder))) { Log.W("[UGC] unsubscribe " + id + ": a reparse point is in the way, left untouched"); return false; }
                 if (Directory.Exists(folder)) WorkshopPackage.SafeDelete(folder);
                 File.Delete(markerFile);
                 return true;

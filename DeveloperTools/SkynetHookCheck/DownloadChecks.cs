@@ -440,6 +440,102 @@ internal static partial class ContentChecks
                 finally { Environment.SetEnvironmentVariable("SKYNET_WORKSHOP_ROOT", envOld); SteamUGC.WorkshopRoot = root; }
             }
 
+            // ---- J: review fixes: failed swaps keep the install, foreign folders are never replaced, links in the root, root rules, one 3406, disk full, stale sweep, entry count ----
+            {
+                var v1 = new List<ZEntry> { ZE("hero_selection.lua", "v1"), ZE("keep.txt", "k1") }; var v2 = new List<ZEntry> { ZE("hero_selection.lua", "v2"), ZE("new_only.lua", "n") };
+                hid++; var P = hid; Publish(P, BuildZip(v1), 1); Subscribe(P); Call(o, "DownloadItem", (long)P, 1);
+                Check(WaitFor(() => St(P) == 5) && SameTree(Content(P), v1), "J: revision 1 installed");
+                Settle(); Pump(); cbs.Clear();
+                void Bump(int rev, List<ZEntry> files) { var z = BuildZip(files); Publish(P, z, rev); Subscribe(P); }
+                // (1) the rename of the installed folder is refused (antivirus): marker and install stay, state 13 and install info still true
+                Bump(2, v2);
+                SteamUGC.MoveHook = (from, to) => { if (from == Content(P)) throw new IOException("injected: folder locked"); };
+                Call(o, "DownloadItem", (long)P, 1);
+                Check(WaitFor(() => Results(P, 2) == 1) && St(P) == 13 && SameTree(Content(P), v1) && File.Exists(MarkerOf(P)) && J.I(J.Parse(File.ReadAllText(MarkerOf(P))), "revision") == 1 && Call(o, "GetItemInstallInfo", (long)P, (long)sizeBuf, (long)folderBuf, 512, (long)stampBuf) == 1 && NoLeftovers(), "rename of the old folder fails: old install, marker and install info stay (state 13)");
+                Settle();
+                // the second rename (new folder into place) fails: the old folder is put back
+                SteamUGC.MoveHook = (from, to) => { if (to == Content(P) && from != Content(P)) { if (Directory.Exists(from) && Path.GetFileName(from).StartsWith(".tmp-")) throw new IOException("injected: second rename"); } };
+                Call(o, "DownloadItem", (long)P, 1);
+                Check(WaitFor(() => Results(P, 2) == 2) && St(P) == 13 && SameTree(Content(P), v1) && J.I(J.Parse(File.ReadAllText(MarkerOf(P))), "revision") == 1 && NoLeftovers(), "rename of the new folder fails: the old folder is restored, marker intact");
+                SteamUGC.MoveHook = null; Settle();
+                // a real open handle inside the folder
+                using (var hold = new FileStream(Path.Combine(Content(P), "hero_selection.lua"), FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    Call(o, "DownloadItem", (long)P, 1);
+                    Check(WaitFor(() => Results(P, 2) == 3) && St(P) == 13 && SameTree(Content(P), v1) && File.Exists(MarkerOf(P)) && NoLeftovers(), "an open handle in the installed folder blocks the swap: install and marker stay");
+                }
+                Settle();
+                Call(o, "DownloadItem", (long)P, 1);
+                Check(WaitFor(() => St(P) == 5) && SameTree(Content(P), v2), "after the handle is released the update installs");
+                Settle();
+                // (2) a folder that exists without a marker, or with a foreign marker, is never replaced
+                hid++; var F1 = hid; Publish(F1, BuildZip(GoodFiles("f1")), 1); Subscribe(F1); Directory.CreateDirectory(Content(F1)); File.WriteAllText(Path.Combine(Content(F1), "users_own.txt"), "mine");
+                Call(o, "DownloadItem", (long)F1, 1);
+                Check(WaitFor(() => Results(F1, 15) == 1) && File.ReadAllText(Path.Combine(Content(F1), "users_own.txt")) == "mine" && Directory.GetFileSystemEntries(Content(F1)).Length == 1 && !File.Exists(MarkerOf(F1)) && NoLeftovers() && St(F1) == 9, "an existing folder without marker is not replaced: AccessDenied (15), file intact, no leftovers");
+                Settle();
+                hid++; var F2 = hid; Publish(F2, BuildZip(GoodFiles("f2")), 1); Subscribe(F2); Directory.CreateDirectory(Content(F2)); File.WriteAllText(Path.Combine(Content(F2), "users_own.txt"), "mine"); Directory.CreateDirectory(Path.GetDirectoryName(MarkerOf(F2))!); File.WriteAllText(MarkerOf(F2), "{\"source\":\"other\",\"revision\":1}");
+                Call(o, "DownloadItem", (long)F2, 1);
+                Check(WaitFor(() => Results(F2, 15) == 1) && File.Exists(Path.Combine(Content(F2), "users_own.txt")) && NoLeftovers(), "a folder with a foreign marker is not replaced either");
+                Settle();
+                // (4) links in the path: nothing is created behind a junction
+                var tgt = Path.Combine(work, "jtarget"); Directory.CreateDirectory(tgt);
+                var jr = Path.Combine(work, "jroot");
+                if (Junction(jr, tgt))
+                {
+                    SteamUGC.WorkshopRoot = jr; hid++; Publish(hid, BuildZip(GoodFiles("jr")), 1); Subscribe(hid); Call(o, "DownloadItem", (long)hid, 1);
+                    Check(WaitFor(() => Results(hid, 2) == 1) && Directory.GetFileSystemEntries(tgt).Length == 0, "the root itself is a junction: refused, the target stays empty (no folders created behind it)");
+                    Settle();
+                    var r2 = Path.Combine(work, "root2"); Directory.CreateDirectory(r2); var t2 = Path.Combine(work, "jtarget2"); Directory.CreateDirectory(t2);
+                    Junction(Path.Combine(r2, "Content"), t2); SteamUGC.WorkshopRoot = r2; hid++; Publish(hid, BuildZip(GoodFiles("jc")), 1); Subscribe(hid); Call(o, "DownloadItem", (long)hid, 1);
+                    Check(WaitFor(() => Results(hid, 2) == 1) && Directory.GetFileSystemEntries(t2).Length == 0 && !Directory.Exists(Path.Combine(r2, "_skynet-dl")) , "<root>\\Content is a junction: refused, nothing created behind it");
+                    Settle();
+                    // removal: marker present, but Content is a junction -> nothing deleted
+                    var vict = Path.Combine(t2, "570", hid.ToString()); Directory.CreateDirectory(vict); File.WriteAllText(Path.Combine(vict, "precious.txt"), "p");
+                    Directory.CreateDirectory(Path.Combine(r2, "_skynet-state")); File.WriteAllText(Path.Combine(r2, "_skynet-state", hid + ".json"), "{\"source\":\"skynet\",\"id\":" + hid + ",\"revision\":1}");
+                    fake.Items[hid] = Hosted(hid, "u", 1); fake.Items[hid]["ConsumerAppId"] = 570; Subscribe(hid); Call(o, "UnsubscribeItem", (long)hid); SteamUGC.Drain();
+                    Check(File.Exists(Path.Combine(vict, "precious.txt")), "unsubscribe with a junction at <root>\\Content deletes nothing");
+                    SteamUGC.WorkshopRoot = jr; Subscribe(hid); Call(o, "UnsubscribeItem", (long)hid); SteamUGC.Drain();
+                    Check(Directory.Exists(tgt), "unsubscribe with a junction as the root deletes nothing");
+                    SteamUGC.WorkshopRoot = root;
+                }
+                else Check(true, "junction creation unavailable (skipped)");
+                // (5) root rules: relative / '..' / 8.3 alias of steamapps\workshop
+                var envOld = Environment.GetEnvironmentVariable("SKYNET_WORKSHOP_ROOT"); SteamUGC.WorkshopRoot = null;
+                try
+                {
+                    string R(string v) { Environment.SetEnvironmentVariable("SKYNET_WORKSHOP_ROOT", v); return SteamUGC.Root() ?? "null"; }
+                    var rel1 = R("relative\\dir"); var dots = R(Path.Combine(work, "a", "..", "b")); var drive = R("D:foo"); var slash = R("\\only\\rooted");
+                    Check(rel1 == "null" && dots == "null" && drive == "null" && slash == "null", "root rules: relative, '..', drive-relative and rootless paths are refused");
+                    var sw = Path.Combine(work, "SteamLibrary3", "steamapps", "workshop", "content"); Directory.CreateDirectory(sw);
+                    var shortP = new StringBuilder(300); var okShort = GetShortPathName(Path.Combine(work, "SteamLibrary3", "steamapps"), shortP, 300) > 0 && !shortP.ToString().EndsWith("steamapps", StringComparison.OrdinalIgnoreCase);
+                    if (okShort) Check(R(Path.Combine(shortP.ToString(), "workshop", "content")) == "null", "an 8.3 alias (" + Path.GetFileName(shortP.ToString()) + ") of steamapps\\workshop does not evade the refusal");
+                    else Check(R(sw) == "null", "steamapps\\workshop refused (8.3 names are off on this volume, alias not testable)");
+                }
+                finally { Environment.SetEnvironmentVariable("SKYNET_WORKSHOP_ROOT", envOld); SteamUGC.WorkshopRoot = root; }
+                // (6) one DownloadItemResult over a subscribe -> install cycle with a hot 100 ms poll
+                SteamUGC.AutoStartOnSubscribe = true; hid++; var D6 = hid; Publish(D6, BuildZip(GoodFiles("d6")), 1);
+                Call(o, "SubscribeItem", (long)D6); SteamUGC.Drain();
+                var until = Environment.TickCount + 2500; while (Environment.TickCount < until) { Call(o, "DownloadItem", (long)D6, 1); St(D6); Call(o, "GetItemInstallInfo", (long)D6, (long)sizeBuf, (long)folderBuf, 512, (long)stampBuf); Thread.Sleep(100); }
+                Check(St(D6) == 5 && Results(D6, 1) == 1 && cbs.Count(p => p.Id == 3406 && BitConverter.ToUInt64(p.Data, 8) == D6) == 1 && Installed(D6) == 1, "subscribe -> install with a 100 ms poll: exactly one DownloadItemResult and one ItemInstalled");
+                SteamUGC.AutoStartOnSubscribe = false; Settle();
+                // (9) disk full while streaming: result 27, no retry
+                hid++; var D9 = hid; Publish(D9, BuildZip(GoodFiles("d9")), 1); Subscribe(D9); var r9 = srv.PackageRequests;
+                Srv.DownloadFault = pos => { if (pos > 1000) throw new IOException("disk full", unchecked((int)0x80070070)); };
+                Call(o, "DownloadItem", (long)D9, 1);
+                Check(WaitFor(() => Results(D9, 27) == 1) && srv.PackageRequests - r9 == 1 && St(D9) == 9 && NoParts(), "disk full while streaming: DiskFull (27), one request, part removed");
+                Srv.DownloadFault = null; Settle();
+                // (10) stale .part / .tmp- / .old- of an earlier run are swept when the next job starts
+                Directory.CreateDirectory(Path.Combine(root, "_skynet-dl")); File.WriteAllText(Path.Combine(root, "_skynet-dl", "424242.part"), "stale");
+                Directory.CreateDirectory(Path.Combine(root, "Content", "570", ".tmp-deadbeef")); File.WriteAllText(Path.Combine(root, "Content", "570", ".tmp-deadbeef", "x.lua"), "x"); Directory.CreateDirectory(Path.Combine(root, "Content", "570", ".old-cafebabe"));
+                hid++; Publish(hid, BuildZip(GoodFiles("sweep")), 1); Subscribe(hid); Call(o, "DownloadItem", (long)hid, 1);
+                Check(WaitFor(() => St(hid) == 5) && !File.Exists(Path.Combine(root, "_skynet-dl", "424242.part")) && NoLeftovers() && NoParts(), "stale .part, .tmp- and .old- of an earlier run are removed by the next job");
+                Settle();
+                // (12) more entries than the limit: refused from the end-of-central-directory count
+                hid++; Publish(hid, BuildZip(Enumerable.Range(0, 5200).Select(i => ZE("f" + i + ".txt", "x"))), 1); Subscribe(hid); Call(o, "DownloadItem", (long)hid, 1);
+                Check(WaitFor(() => Results(hid, 2) == 1) && !Directory.Exists(Content(hid)) && NoLeftovers(), "5200 entries: refused (limit 5000) before the archive is opened");
+                Settle();
+            }
+
             // ---- I: Subscribe starts the download by itself ----
             {
                 SteamUGC.AutoStartOnSubscribe = true; SteamApps.GameDir = oldGame;
@@ -460,6 +556,8 @@ internal static partial class ContentChecks
             SteamUGC.ResetDownloadState();
         }
     }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern uint GetShortPathName(string longPath, StringBuilder shortPath, uint cch);
 
     private static IntPtr MakeIds(ulong id) { var b = Buf(8, 0); Marshal.WriteInt64(b, 0, (long)id); return b; }
 

@@ -113,6 +113,9 @@ internal static class Srv
     /// No redirects are followed (the bearer token never leaves the server); 401 logs in again and retries once. Returns the HTTP status (200/206 = file written, anything else the server's status,
     /// 0 = no answer: error holds the exception type, "Timeout" for a timeout). More than maxBytes in the file aborts with error "TooLarge". Cancelling the token aborts the transfer.
     /// </summary>
+    /// <summary>Self-test seam: called with the file position before each write of a download; may throw an IOException (disk full).</summary>
+    internal static Action<long>? DownloadFault;
+
     public static int Download(string path, string destFile, long offset, string? ifRange, long maxBytes, int timeoutMs, CancellationToken ct, Action<long> progress, out string etag, out string error)
     {
         etag = ""; error = "";
@@ -164,7 +167,7 @@ internal static class Srv
                                     if (ct.IsCancellationRequested) { error = "Canceled"; return 0; }
                                     pos += n;
                                     if (pos > maxBytes) { error = "TooLarge"; return 0; }
-                                    fs.Write(buf, 0, n); progress(pos);
+                                    DownloadFault?.Invoke(pos); fs.Write(buf, 0, n); progress(pos);
                                 }
                             }
                         }
@@ -174,7 +177,7 @@ internal static class Srv
             }
             catch (Exception ex)
             {
-                error = ct.IsCancellationRequested ? "Canceled" : ex is WebException w && w.Status == WebExceptionStatus.Timeout || ex is TimeoutException || ex is IOException && ex.InnerException is TimeoutException ? "Timeout" : ex.GetType().Name;
+                error = ct.IsCancellationRequested ? "Canceled" : ex is IOException dio && ((dio.HResult & 0xFFFF) == 0x70 || (dio.HResult & 0xFFFF) == 0x27) ? "DiskFull" : ex is WebException w && w.Status == WebExceptionStatus.Timeout || ex is TimeoutException || ex is IOException && ex.InnerException is TimeoutException ? "Timeout" : ex.GetType().Name;
                 Log.W("GET " + EndpointOnly(path) + " failed: " + error);
                 return 0;
             }

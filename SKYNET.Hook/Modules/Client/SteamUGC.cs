@@ -168,7 +168,7 @@ internal static partial class SteamUGC
             case "GetSubscribedItems": { var f = row.ParamNames.Length == 3; return (o, r) => GetSubscribed((IntPtr)r[1], (uint)r[2], f && (r[3] & 0xFF) != 0); }
             case "GetItemState": return (o, r) => ItemState((ulong)r[1]);
             case "GetItemInstallInfo": { var legacy = Array.IndexOf(row.ParamNames, "pbLegacyItem") >= 0; var stamp = Array.IndexOf(row.ParamNames, "punTimeStamp") >= 0; return (o, r) => InstallInfo((ulong)r[1], (IntPtr)r[2], (IntPtr)r[3], (uint)r[4], row.ParamNames.Length > 4 ? (IntPtr)r[5] : IntPtr.Zero, stamp, legacy); }
-            case "DownloadItem": return (o, r) => StartDownload((ulong)r[1]) ? 1 : 0;
+            case "DownloadItem": return (o, r) => StartDownload((ulong)r[1], o.Gs) ? 1 : 0;
             case "GetItemDownloadInfo": return (o, r) => DownloadInfo((ulong)r[1], (IntPtr)r[2], (IntPtr)r[3]);
             case "StartPlaytimeTracking": return (o, r) => Immediate(o, 3410);
             case "StopPlaytimeTracking": case "StopPlaytimeTrackingForAllItems": return (o, r) => Immediate(o, 3411);
@@ -400,7 +400,7 @@ internal static partial class SteamUGC
             lock (L) Installs.Remove(id);
             if (TryInstall(id, out _)) Hub.Post(3405, N.Struct(32, b => { N.W32(b, 0, (int)Srv.C.ReportedAppId); N.W64(b, 8, id); }), gs);   // ItemInstalled_t
             Hub.CompleteCall(c, 1313, Done(EOk));
-            if (AutoStartOnSubscribe && IsHosted(id, null)) StartDownload(id);                               // like Steam: a new subscription starts its download (the game also calls DownloadItem)
+            if (AutoStartOnSubscribe && IsHosted(id, null)) StartDownload(id, gs);                               // like Steam: a new subscription starts its download (the game also calls DownloadItem)
         });
         return (long)c;
     }
