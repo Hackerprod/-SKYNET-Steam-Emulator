@@ -64,8 +64,8 @@ export async function run(): Promise<string> {
     eq("non-rest pattern from a Set", [setFirst, setSecond], [7, 8]);
     const [[mapKey, mapValue]] = new Map([["k", 5]]);
     eq("entry pattern from a Map", [mapKey, mapValue], ["k", 5]);
-    const [ch0, ch1] = "ab";
-    eq("pattern from a string", [ch0, ch1], ["a", "b"]);
+    const [cp0, cp1] = "\u{1F600}x";
+    eq("pattern from a string reads code points", [cp0 === "\u{1F600}", cp1], [true, "x"]);
     let fromSetA = 0;
     let fromSetB = 0;
     [fromSetA, fromSetB] = new Set([1, 2]);
