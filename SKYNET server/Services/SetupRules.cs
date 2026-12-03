@@ -1,0 +1,59 @@
+using System.Text.RegularExpressions;
+
+namespace SKYNET_server.Services;
+
+/// <summary>Input rules of the first-run wizard. They apply only there; the regular registration and the admin pages keep accepting any non-empty password.</summary>
+public static class SetupRules
+{
+    public const int MinPasswordLength = 10;
+    public const int MaxPasswordLength = 128;
+    public const int MinUsernameLength = 3;
+    public const int MaxUsernameLength = 32;
+
+    private static readonly Regex UsernamePattern = new("^[A-Za-z0-9._-]{3,32}$", RegexOptions.CultureInvariant);
+
+    private static readonly HashSet<string> DeniedPasswords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Steam2026", "Steam2025", "Steam2024", "password", "password1", "password123", "passw0rd123", "12345678", "123456789",
+        "1234567890", "0123456789", "qwertyuiop", "qwerty12345", "1q2w3e4r5t", "abcdefghij", "letmein123", "changeme123",
+        "administrator", "adminadmin", "admin12345", "skynet", "skynetemu", "skynet123", "skynet2026", "hackerprod"
+    };
+
+    /// <summary>Null when the (already trimmed) username is acceptable, otherwise the message to show.</summary>
+    public static string? ValidateUsername(string? username)
+    {
+        var value = (username ?? string.Empty).Trim();
+        if (value.Length < MinUsernameLength || value.Length > MaxUsernameLength)
+        {
+            return $"Use {MinUsernameLength} to {MaxUsernameLength} characters for the username.";
+        }
+
+        return UsernamePattern.IsMatch(value) ? null : "The username can only contain letters, digits, dot, underscore and dash.";
+    }
+
+    /// <summary>Null when the password is acceptable, otherwise the message to show. No composition rules; only length, not the username, and not a well-known password.</summary>
+    public static string? ValidatePassword(string? password, string? username)
+    {
+        if (string.IsNullOrEmpty(password) || password.Length < MinPasswordLength)
+        {
+            return $"Use at least {MinPasswordLength} characters for the password.";
+        }
+
+        if (password.Length > MaxPasswordLength)
+        {
+            return $"Use at most {MaxPasswordLength} characters for the password.";
+        }
+
+        if (string.Equals(password, (username ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return "The password cannot be the same as the username.";
+        }
+
+        if (DeniedPasswords.Contains(password))
+        {
+            return "That password is too common. Choose another one.";
+        }
+
+        return null;
+    }
+}

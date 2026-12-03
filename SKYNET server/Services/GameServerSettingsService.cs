@@ -100,6 +100,54 @@ public sealed class GameServerSettingsService
         return (true, "Game server settings saved.", normalized);
     }
 
+    /// <summary>
+    /// Same as <see cref="Apply"/> but the file is written FIRST and a write failure is reported (nothing is applied then), instead of
+    /// being swallowed. Used by the first-run wizard, which must not report success for a setting that would be lost on restart.
+    /// </summary>
+    public (bool Success, string Message, GameServerSettings Settings) ApplyStrict(GameServerSettings incoming)
+    {
+        var advertised = (incoming.AdvertisedServerIp ?? string.Empty).Trim();
+        if (!IsValidAdvertisedIp(advertised))
+        {
+            return (false, $"'{advertised}' is not a valid IPv4 address.", _current);
+        }
+
+        var bind = (incoming.DedicatedBindIp ?? string.Empty).Trim();
+        if (bind.Length == 0)
+        {
+            bind = "0.0.0.0";
+        }
+        else if (!IsIPv4(bind))
+        {
+            return (false, $"Bind IP '{bind}' is not a valid IPv4 address.", _current);
+        }
+
+        var normalized = Normalize(incoming with { AdvertisedServerIp = advertised, DedicatedBindIp = bind });
+        lock (_sync)
+        {
+            try
+            {
+                PersistCore(normalized);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not persist game server settings to {Path}", _appSettingsPath);
+                return (false, "Could not write appsettings.json. Check the folder permissions and try again.", _current);
+            }
+
+            _current = normalized;
+        }
+
+        return (true, "Game server settings saved.", normalized);
+    }
+
+    /// <summary>Empty, "auto" or a dotted IPv4 address.</summary>
+    public static bool IsValidAdvertisedIp(string? value)
+    {
+        var advertised = (value ?? string.Empty).Trim();
+        return advertised.Length == 0 || string.Equals(advertised, "auto", StringComparison.OrdinalIgnoreCase) || IsIPv4(advertised);
+    }
+
     private static GameServerSettings Normalize(GameServerSettings settings) => settings with
     {
         AdvertisedServerIp = (settings.AdvertisedServerIp ?? string.Empty).Trim(),
@@ -110,6 +158,19 @@ public sealed class GameServerSettingsService
     private void Persist(GameServerSettings settings)
     {
         try
+        {
+            PersistCore(settings);
+        }
+        catch (Exception ex)
+        {
+            // The hot copy is already updated, so the running server honors the edit;
+            // only persistence across a restart is lost. Surface it, don't crash.
+            _logger.LogWarning(ex, "Could not persist game server settings to {Path}", _appSettingsPath);
+        }
+    }
+
+    private void PersistCore(GameServerSettings settings)
+    {
         {
             JsonObject root = File.Exists(_appSettingsPath)
                 ? JsonNode.Parse(File.ReadAllText(_appSettingsPath)) as JsonObject ?? new JsonObject()
@@ -129,12 +190,6 @@ public sealed class GameServerSettingsService
             File.WriteAllText(tempPath, json);
             // Atomic replace so a concurrent config reload never reads a half-written file.
             File.Move(tempPath, _appSettingsPath, overwrite: true);
-        }
-        catch (Exception ex)
-        {
-            // The hot copy is already updated, so the running server honors the edit;
-            // only persistence across a restart is lost. Surface it, don't crash.
-            _logger.LogWarning(ex, "Could not persist game server settings to {Path}", _appSettingsPath);
         }
     }
 

@@ -68,7 +68,7 @@ public sealed partial class SteamApiStateService
         var bob = web.RegisterWeb("bob", "pw", "10.0.0.2");
         Check(alice != null && alice.User.AccountId == 1000 && alice.User.SteamId == Individual(1000), "first registration => 1000");
         Check(bob != null && bob.User.AccountId == 1001, "second registration => 1001");
-        Check(alice != null && alice.IsAdmin, "the first account on an empty database becomes admin");
+        Check(alice != null && !alice.IsAdmin && bob != null && !bob.IsAdmin, "registering never creates an admin, not even on an empty database");
 
         var captured = new CapturingLogger();
         var stray = NewService(captured);
@@ -87,15 +87,26 @@ public sealed partial class SteamApiStateService
         var again = reuse.RegisterWeb("three", "pw", "10.0.0.3");
         Check(again != null && again.User.AccountId == two.User.AccountId, "documented: the highest ID is reused after its user is deleted");
 
+        // The first administrator comes only from the first-run setup path, which takes the next free ID like any account.
         var emptyAdmin = NewService();
-        emptyAdmin.EnsureDefaultAdminAccount();
-        Check(emptyAdmin._state.Users.Values.Count == 1 && emptyAdmin._state.Users.Values.First().AccountId == 1000, "initial admin on an empty database => 1000");
-        emptyAdmin.EnsureDefaultAdminAccount();
-        Check(emptyAdmin._state.Users.Count == 1, "initial admin is not created twice");
-        var withAdmin = NewService();
-        withAdmin.RegisterWeb("root", "pw", "10.0.0.1");
-        withAdmin.EnsureDefaultAdminAccount();
-        Check(withAdmin._state.Users.Count == 1, "no extra admin when one already exists");
+        emptyAdmin.SetupFlushOverride = () => { };
+        var firstAdmin = emptyAdmin.CompleteFirstRunSetup("owner", "a long password 1", "10.0.0.1");
+        Check(firstAdmin.Status == FirstRunSetupStatus.Success && firstAdmin.User != null && firstAdmin.User.AccountId == 1000
+              && emptyAdmin._state.WebAccounts["owner"].IsAdmin && emptyAdmin.IsWebAdmin(firstAdmin.AccessToken), "first administrator on an empty database => 1000, admin, logged in");
+        var secondAdmin = emptyAdmin.CompleteFirstRunSetup("other", "a long password 2", "10.0.0.1");
+        Check(secondAdmin.Status == FirstRunSetupStatus.NotPending && emptyAdmin._state.Users.Count == 1, "the first-run path creates nothing once an administrator exists");
+        var afterAdmin = emptyAdmin.RegisterWeb("regular", "pw", "10.0.0.2");
+        Check(afterAdmin != null && !afterAdmin.IsAdmin && afterAdmin.User.AccountId == 1001, "with an administrator present a registration is a normal account (next ID)");
+
+        var pendingScratch = SetupSelfCheck.NewScratch("identity");
+        var pendingService = NewService();
+        var pendingGate = new SetupGate(pendingScratch);
+        pendingGate.Evaluate(() => false);
+        pendingService._setupGate = pendingGate;
+        Check(pendingGate.Pending && pendingService.RegisterWeb("early", "pw", "10.0.0.1") == null && pendingService._state.Users.Count == 0,
+            "while the first-run setup is pending nobody can register");
+        pendingGate.Close();
+        Check(pendingService.RegisterWeb("late", "pw", "10.0.0.1") is { IsAdmin: false }, "after it closes registration works and never makes an admin");
 
         var recreate = NewService();
         var dora = recreate.RegisterWeb("dora", "pw", "10.0.0.1")!;

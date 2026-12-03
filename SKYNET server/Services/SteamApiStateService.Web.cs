@@ -7,8 +7,6 @@ public sealed partial class SteamApiStateService
 {
     public const string WebSessionCookieName = "skynet_web_token";
 
-    private const string DefaultAdminUsername = "Hackerprod";
-    private const string DefaultAdminPassword = "Steam2026";
     private const uint WebAccountAppId = 0;
     private const int PasswordIterations = 100_000;
     private static readonly TimeSpan WebSessionLifetime = TimeSpan.FromHours(12);
@@ -51,6 +49,12 @@ public sealed partial class SteamApiStateService
     {
         lock (_sync)
         {
+            // While the first-run wizard is pending nobody registers: the wizard is the only way to create the first administrator.
+            if (_setupGate is { Pending: true })
+            {
+                return null;
+            }
+
             var key = NormalizeUsername(username);
             if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(password))
             {
@@ -66,19 +70,12 @@ public sealed partial class SteamApiStateService
             var user = CreateIndividualUserLocked(initialPersonaName, WebAccountAppId);
             var steamId = user.SteamId;
 
-            // Bootstrap recovery: if the database currently has no admin account (fresh
-            // install, reset, migration, or the last admin being lost), the next person
-            // to register becomes admin instead of landing in a state nobody can manage.
-            // Checked against current state, not "first user since startup", so a
-            // restart can never accidentally promote someone once an admin exists.
-            var bootstrapAdmin = !_state.WebAccounts.Values.Any(a => a.IsAdmin);
-
             var account = new ApiWebAccount
             {
                 Username = initialPersonaName,
                 PasswordHash = HashPassword(password),
                 SteamId = steamId,
-                IsAdmin = bootstrapAdmin,
+                IsAdmin = false,
                 CreatedAt = DateTime.UtcNow,
                 LastLoginAt = DateTime.UtcNow
             };
@@ -601,32 +598,6 @@ public sealed partial class SteamApiStateService
             _state.WebAccounts[key] = account;
             SaveState();
             return CloneWebAccountView(account);
-        }
-    }
-
-    private void EnsureDefaultAdminAccount()
-    {
-        lock (_sync)
-        {
-            if (_state.WebAccounts.Values.Any(a => a.IsAdmin))
-            {
-                return;
-            }
-
-            var user = CreateIndividualUserLocked(DefaultAdminUsername, WebAccountAppId);
-            var steamId = user.SteamId;
-            user.HasFriend = false;
-            _state.WebAccounts[NormalizeUsername(DefaultAdminUsername)] = new ApiWebAccount
-            {
-                Username = DefaultAdminUsername,
-                PasswordHash = HashPassword(DefaultAdminPassword),
-                SteamId = steamId,
-                IsAdmin = true,
-                CreatedAt = DateTime.UtcNow,
-                LastLoginAt = DateTime.MinValue
-            };
-
-            SaveState();
         }
     }
 
