@@ -374,8 +374,8 @@ An array or call spread, a rest in a destructuring and `for (const x of ...)` ov
 object (`{}`) or a bigint throw a catchable `TypeError` as well, and `"x" in v` throws a `TypeError` for `null`,
 `undefined`, a number, a boolean and a string (`tests/vm/iterables`, RT-61). Iteration: strings, `Set`, `Map` and
 generators work in an array spread, a call spread, a rest (`const [a, ...r] = new Set([1, 2, 3])`) and `Array.from`
-(`Array.from(gen)`, `[...gen]`). Still different from JavaScript: `for (const x of gen)` over a generator throws a clear
-catchable error (use `[...gen]` or `Array.from(gen)`, RT-64), a destructuring without a rest from a `Set` or a generator gives
+(`Array.from(gen)`, `[...gen]`), and `for (const x of generator)` runs lazily and closes the generator on `break`, `return`
+and `throw`. Still different from JavaScript: a destructuring without a rest from a `Set` or a generator gives
 `undefined` (RT-65), and `push`, `splice` and `unshift` with a spread iterable are a host error (RT-66). No module
 uses these forms: test `== null` first. What does not throw: `?.`, `??`, `== null` (true for `null` and `undefined`), `{ ...n }` (empty)
 and the read of an absent member of a present object (`undefined`). Typed getters and calls on a possibly null receiver cost
@@ -398,7 +398,9 @@ Does not compile:
 - a rest element that is itself a pattern (`const [a, ...[b, c]] = list`: "Invalid destructuring binding target"), and
   several array-pattern declarators in one statement (`const [a] = x, [b] = y;`: "Unexpected token: Comma"); write one
   `const` per pattern. A nested pattern with its own rest (`const [a, [b, ...r]] = rows`) works.
-  `for (const x of generator)` compiles and throws at run time (see above, RT-64)
+- `for (const v of list)` with `list: any[]`, a string literal or a tuple is a compile error ("for...of requires an iterable
+  value"); type the array (`string[]`) or use an index loop. `Float32Array` and `Float64Array` are not iterable
+- `Error.captureStackTrace` and the members of `AggregateError` do not exist, and `return a, b` and `throw a, b` do not parse
 - inheritance beyond a plain base: a derived class of a generic base (`class IntBox extends Box<number> {}`: the base
   members are not found, `super(...)` in it is rejected), a class that extends `Map` or `Array` (their members are not found),
   and `super.method()` (TS2001, "'super' can only be used in a derived class constructor"); the lint rule rejects
@@ -483,10 +485,12 @@ Compiles but misbehaves:
   `Uint8Array` access): use the host helpers (`enc`, `crypto`).
 - `Uint8Array#subarray` aliases, `slice` copies; a byte array from the host aliases the host buffer.
 - the instruction budget, time limit and memory limit are set by the host (currently 100 million instructions, 10 s,
-  256 MB per call); recursion depth is limited to 256 frames. A TypeScript `throw` is catchable by TypeScript; a
-  host function throws only `Error("Host function failed")` (see Errors).
+  256 MB per call). A recursion deeper than the host limit (10 000 frames) throws a catchable `RangeError` ("Maximum call
+  stack size exceeded"); recursion through callbacks, constructors and generators is limited more tightly, by the
+  thread stack. A TypeScript `throw` is catchable by TypeScript; a host function throws only `Error("Host function
+failed")` (see Errors).
 - two source files that declare a class with the same name and members fail to build with `Class 'X' is declared in
-both 'a.ts' and 'b.ts'`; rename one (empty classes are exempt, but not a derived class without a constructor; per-module class identity is still open, RT-30b).
+both 'a.ts' and 'b.ts'`; rename one (classes of the same name with different base classes fail to build as well; empty classes are exempt, but not a derived class without a constructor; per-module class identity is still open, RT-30b).
   Functions, constants, interfaces and types may repeat.
 - `keys()`, `values()` and `entries()` of a `URLSearchParams` and `for..of` over it give snapshot arrays;
   `for (const [k, v] of params)` does not parse (use `e[0]`, `e[1]`), `JSON.stringify(params)` is `{}`.
@@ -518,7 +522,7 @@ array type, `c && 1 || 2` is `number`; RT-53), `||=` and `&&=` on numbers, strin
 they do not narrow `let x: number | null` afterwards), a function with local overload signatures (the signatures only type
 the call, one implementation runs, RT-57), module folders and functions named with `-`, `/` or `.` (`sub-dir`, `sub/dir`
 link separately from `sub_dir`, RT-47; `tests/vm/logical`), `async`/`await` (async arrows and functions, `await` on sync values), try/catch/rethrow with thrown
-plain objects, closures, default and rest parameters (`f(undefined)` takes the default, RT-40), spread, optional chaining
+plain objects, `finally` that runs on `return`, `break` and `continue` (a break or continue leaves no handler behind, a throw in `catch` still runs it), `Error#toString`, closures, default and rest parameters (`f(undefined)` takes the default, RT-40), spread, optional chaining
 (once a `?.` meets `null` or `undefined` the rest of the chain, calls and their arguments included, is not evaluated and
 the result is `undefined`: `lobby?.members.map(...) ?? []`, RT-11; `tests/vm/optionalchain`), `??`, `??=`, template literals,
 `Error` and `class X extends Error` with `instanceof` across files (RT-12: `new Error("m")` has `name` "Error", `String(e)`
