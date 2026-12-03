@@ -23,6 +23,8 @@ internal static partial class SteamUGC
     internal static int RetryMinMs = 5000, MaxAttempts = 4, CooldownMs = 60000, TransferTimeoutMs = 20000, TransferTries = 3, TransferRetryMs = 1000, TransferTotalMs = 15 * 60 * 1000;
     /// <summary>A new hosted subscription starts its download by itself (self-tests of other features switch it off).</summary>
     internal static bool AutoStartOnSubscribe = true;
+    /// <summary>Subscribed hosted items that are not installed (or outdated) start their download once per revision per process, when the session snapshot, a query or GetSubscribedItems shows them (like Steam's background download).</summary>
+    internal static bool AutoStartSubscribed = true;
     internal static long MaxPackageBytes = 256L * 1024 * 1024;
     internal static WorkshopPackage.Limits PackageLimits = new WorkshopPackage.Limits();
     private const int EAccessDenied = 15, EDiskFull = 27, MaxQueuedDownloads = 64;
@@ -35,7 +37,8 @@ internal static partial class SteamUGC
     private static readonly Dictionary<ulong, long> CurrentPosted = new Dictionary<ulong, long>();
     private static readonly BlockingCollection<ulong> DlQueue = new BlockingCollection<ulong>(MaxQueuedDownloads);
     private static readonly ConcurrentDictionary<ulong, object> IdLocks = new ConcurrentDictionary<ulong, object>();
-    private static int _dlStarted;
+    private static readonly Dictionary<ulong, int> AutoSeen = new Dictionary<ulong, int>();   // item -> the revision the automatic start was decided for (under DlLock)
+    private static int _dlStarted, _autoRun, _autoDirty;
     private static int _rootLogged;
 
     private static object IdLock(ulong id) => IdLocks.GetOrAdd(id, _ => new object());
@@ -146,6 +149,43 @@ internal static partial class SteamUGC
         return true;
     }
 
+    /// <summary>Asks for an automatic pass over the subscriptions, off the caller's thread; cheap when every subscribed hosted item was already decided at its revision.</summary>
+    internal static void AutoSyncSoon()
+    {
+        if (!AutoStartSubscribed || !AutoPending()) return;
+        if (Interlocked.Exchange(ref _autoRun, 1) != 0) { Volatile.Write(ref _autoDirty, 1); return; }
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            while (true)
+            {
+                try { AutoSyncNow(); } catch (Exception ex) { Log.W("[UGC] auto download pass failed: " + ex.GetType().Name); }
+                Volatile.Write(ref _autoRun, 0);
+                if (Interlocked.Exchange(ref _autoDirty, 0) == 0 || Interlocked.Exchange(ref _autoRun, 1) != 0) break;
+            }
+        });
+    }
+
+    private static List<(ulong Id, int Rev)> AutoCandidates()
+    {
+        var l = new List<(ulong, int)>();
+        lock (L) foreach (var s in _subs.Values) if (!s.Disabled && s.Item != null && !s.Item.Banned && IsHosted(s.Id, s)) l.Add((s.Id, s.Item.Revision));
+        return l;
+    }
+
+    private static bool AutoPending() { var c = AutoCandidates(); lock (DlLock) return c.Any(x => !AutoSeen.TryGetValue(x.Id, out var r) || r != x.Rev); }
+
+    /// <summary>One pass: each enabled hosted subscription that is not installed at its current revision gets the normal download job (dedupe, backoff, cooldown, queue bound and the serial worker are StartDownload's). Never posts a result for an item that is already current.</summary>
+    internal static void AutoSyncNow()
+    {
+        if (!AutoStartSubscribed) return;
+        foreach (var (id, rev) in AutoCandidates())
+        {
+            lock (DlLock) { if (AutoSeen.TryGetValue(id, out var r) && r == rev) continue; if (Jobs.ContainsKey(id)) { AutoSeen[id] = rev; continue; } }
+            if (Marker(id, out var cur, out _) && (rev <= 0 || cur >= rev)) { lock (DlLock) AutoSeen[id] = rev; continue; }
+            if (StartDownload(id)) lock (DlLock) AutoSeen[id] = rev;   // false (no root, queue full, cooldown) = decided again at the next trigger, without any server call
+        }
+    }
+
     private static void PostDownloadResult(ulong id, int result, bool gs = false) =>
         Hub.Post(3406, N.Struct(24, b => { N.W32(b, 0, (int)Srv.C.ReportedAppId); N.W64(b, 8, id); N.W32(b, 16, result); }), gs);   // DownloadItemResult_t { AppId_t; PublishedFileId_t; EResult } pack 8
 
@@ -153,7 +193,7 @@ internal static partial class SteamUGC
         Hub.Post(3405, N.Struct(32, b => { N.W32(b, 0, (int)Srv.C.ReportedAppId); N.W64(b, 8, id); }), gs);                          // ItemInstalled_t { AppId_t; PublishedFileId_t } (+ zeroed legacy handle/manifest of newer SDKs)
 
     /// <summary>Cancels a running or queued job of this item and forgets its failures (unsubscribe, shutdown).</summary>
-    internal static void CancelDownload(ulong id) { lock (DlLock) { if (Jobs.TryGetValue(id, out var j)) j.Cts.Cancel(); Fails.Remove(id); CurrentPosted.Remove(id); } }
+    internal static void CancelDownload(ulong id) { lock (DlLock) { if (Jobs.TryGetValue(id, out var j)) j.Cts.Cancel(); Fails.Remove(id); CurrentPosted.Remove(id); AutoSeen.Remove(id); } }
 
     internal static void CancelAllDownloads() { lock (DlLock) foreach (var j in Jobs.Values) j.Cts.Cancel(); }
 
@@ -166,7 +206,7 @@ internal static partial class SteamUGC
     }
 
     /// <summary>Self-test: forgets failure/backoff bookkeeping.</summary>
-    internal static void ResetDownloadState() { lock (DlLock) { Fails.Clear(); CurrentPosted.Clear(); } }
+    internal static void ResetDownloadState() { lock (DlLock) { Fails.Clear(); CurrentPosted.Clear(); AutoSeen.Clear(); } }
     internal static int FailedAttempts(ulong id) { lock (DlLock) return Fails.TryGetValue(id, out var f) ? f.Attempts : 0; }
 
     // ---- the worker ----

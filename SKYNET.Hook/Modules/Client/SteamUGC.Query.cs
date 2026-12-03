@@ -267,6 +267,7 @@ internal static partial class SteamUGC
             foreach (var id in q.Ids) rows.Add(new Row { Id = id, It = byId.TryGetValue(id, out var f) ? f : null });
             total = (uint)rows.Count;
         }
+        AutoSyncSoon();   // the rows may have shown a newer revision or the subscriptions of the account: start what is missing
         return new Data { Rows = rows.ToArray(), Total = total, Next = next, Chars = chars };
     }
 

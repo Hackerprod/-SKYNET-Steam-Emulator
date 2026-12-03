@@ -108,7 +108,7 @@ internal static partial class ContentChecks
     private static void DownloadChecks(string tmp)
     {
         var oldC = Srv.C; var oldTok = Srv.Token; var oldHas = Srv.HasSession; var oldSelf = Srv.SelfId; var oldGame = SteamApps.GameDir;
-        var oldAuto = SteamUGC.AutoStartOnSubscribe; var oldLim = SteamUGC.PackageLimits;
+        var oldAuto = SteamUGC.AutoStartOnSubscribe; var oldAutoSub = SteamUGC.AutoStartSubscribed; SteamUGC.AutoStartSubscribed = false; var oldLim = SteamUGC.PackageLimits;
         var work = Path.Combine(tmp, "dl"); Directory.CreateDirectory(work);
         var root = Path.Combine(work, "root");
         PkgServer? srv = null;
@@ -563,13 +563,63 @@ internal static partial class ContentChecks
                 Check(WaitFor(() => St(Q) == 5) && SameTree(Content(Q), files), "SubscribeItem of a hosted item starts the download and installs it");
                 SteamUGC.AutoStartOnSubscribe = false;
             }
+
+            // ---- J: subscribed hosted items start their download by themselves (session snapshot, list=subscribed query, GetNumSubscribedItems) ----
+            {
+                SteamUGC.AutoStartOnSubscribe = false;
+                void ListQ() { var hq = Call(o, "CreateQueryUserUGCRequest", 0, 6, 0, 0, 570, 570, 1); Send(o, hq); Call(o, "ReleaseQueryUGCRequest", hq); }
+                int ItemGets(ulong id) { lock (fake.Log) return fake.Log.Count(x => x == "GET api/workshop/items/" + id); }
+                void Mark(ulong id) { if (!fake.Subscribed.Contains(id)) fake.Subscribed.Add(id); }
+                // J1: subscribed in an earlier session, not installed: the list query starts exactly one job; repeated queries and polls add none
+                hid++; var J1 = hid; var filesJ1 = GoodFiles("j1"); Publish(J1, BuildZip(filesJ1), 1); Mark(J1);
+                var req0 = srv.PackageRequests;
+                Subscribe(J1); Thread.Sleep(300);
+                Check(srv.PackageRequests == req0 && St(J1) == 9, "J1: with the automatic start off nothing downloads");
+                SteamUGC.AutoStartSubscribed = true;
+                ListQ();
+                Check(WaitFor(() => St(J1) == 5) && SameTree(Content(J1), filesJ1) && srv.PackageRequests == req0 + 1, "J1: subscribed + not installed: the list query starts one download and installs it (" + (srv.PackageRequests - req0) + " package request)");
+                for (var i = 0; i < 6; i++) { ListQ(); Call(o, "GetNumSubscribedItems", 0); }
+                Thread.Sleep(300);
+                Check(srv.PackageRequests == req0 + 1 && ItemGets(J1) == 1 && Results(J1, 1) == 1 && Installed(J1) == 1, "J1: repeated list queries and polls: still one job, one result, one ItemInstalled");
+                // J2: installed and current: no job, no server call, no result posted
+                var jreq = srv.PackageRequests; var jget = ItemGets(J1); Subscribe(J1); Thread.Sleep(300); ListQ(); Thread.Sleep(300);
+                Check(srv.PackageRequests == jreq && ItemGets(J1) == jget && Results(J1, 1) == 1 && St(J1) == 5, "J2: installed at the current revision: no job, no request, no second DownloadItemResult");
+                // J3: outdated (the server has revision 2): one re-download
+                var filesJ3 = GoodFiles("j3"); Publish(J1, BuildZip(filesJ3), 2);
+                ListQ();
+                Check(WaitFor(() => SameTree(Content(J1), filesJ3) && St(J1) == 5) && srv.PackageRequests == jreq + 1 && File.ReadAllText(MarkerOf(J1)).Contains("\"revision\":2"), "J3: outdated: one re-download to revision 2 (" + (srv.PackageRequests - jreq) + " request)");
+                for (var i = 0; i < 4; i++) ListQ();
+                Thread.Sleep(300);
+                Check(srv.PackageRequests == jreq + 1 && Results(J1, 1) == 2, "J3: further queries at the same revision start nothing");
+                Settle();
+                // J4: a failing download is attempted once automatically; the backoff and the once-per-revision rule keep the server quiet
+                SteamUGC.RetryMinMs = 60000;
+                hid++; var J4 = hid; Publish(J4, BuildZip(GoodFiles("j4")), 1); Mark(J4); Subscribe(J4, J1); srv.StatusOverride = 500; var r4 = srv.PackageRequests;
+                ListQ();
+                Check(WaitFor(() => Results(J4, 2) >= 1) && srv.PackageRequests > r4, "J4: the failing package makes one automatic attempt and a failure result");
+                var after4 = srv.PackageRequests;
+                for (var i = 0; i < 6; i++) { ListQ(); Call(o, "DownloadItem", (long)J4, 1); Call(o, "GetNumSubscribedItems", 0); }
+                Thread.Sleep(400);
+                Check(srv.PackageRequests == after4 && St(J4) == 9, "J4: queries, polls and DownloadItem inside the backoff do not hit the server again (" + (srv.PackageRequests - after4) + " extra)");
+                srv.StatusOverride = 0; SteamUGC.RetryMinMs = 0; Settle();
+                // J5: not hosted / not ours: nothing starts
+                hid++; var J5 = hid; var plain = Mk(J5, "plain"); plain["ConsumerAppId"] = 570; plain["CreatorAppId"] = 570; fake.Items[J5] = plain; fake.Order.Add(J5); Mark(J5);
+                var g5 = ItemGets(J5); var r5 = srv.PackageRequests; Subscribe(J5); ListQ(); Call(o, "GetNumSubscribedItems", 0); Thread.Sleep(400);
+                Check(srv.PackageRequests == r5 && ItemGets(J5) == g5 && St(J5) != 5, "J5: a non-hosted subscription starts no download");
+                // J6: GetNumSubscribedItems / GetSubscribedItems alone also start a missing item, off the calling thread
+                hid++; var J6 = hid; var filesJ6 = GoodFiles("j6"); Publish(J6, BuildZip(filesJ6), 1); SteamUGC.AutoStartSubscribed = false; Subscribe(J6); Thread.Sleep(100);
+                SteamUGC.AutoStartSubscribed = true; var sw6 = System.Diagnostics.Stopwatch.StartNew(); var n6 = Call(o, "GetNumSubscribedItems", 0); sw6.Stop();
+                Check(n6 == 1 && sw6.ElapsedMilliseconds < 200, "J6: GetNumSubscribedItems returns at once (" + sw6.ElapsedMilliseconds + " ms)");
+                Check(WaitFor(() => St(J6) == 5) && SameTree(Content(J6), filesJ6), "J6: GetNumSubscribedItems started the missing download");
+                SteamUGC.AutoStartSubscribed = false; Settle();
+            }
         }
         catch (Exception ex) { Check(false, "download checks crashed: " + ex); }
         finally
         {
             try { SteamUGC.CancelAllDownloads(); SteamUGC.WaitDownloads(5000); } catch { }
             srv?.Dispose();
-            SteamUGC.Server = (m, p, b) => null; SteamUGC.WorkshopRoot = null; SteamUGC.AutoStartOnSubscribe = oldAuto; SteamUGC.PackageLimits = oldLim; SteamUGC.MarkerTtlMs = 2000;
+            SteamUGC.Server = (m, p, b) => null; SteamUGC.WorkshopRoot = null; SteamUGC.AutoStartOnSubscribe = oldAuto; SteamUGC.AutoStartSubscribed = oldAutoSub; SteamUGC.PackageLimits = oldLim; SteamUGC.MarkerTtlMs = 2000;
             SteamUGC.RetryMinMs = 5000; SteamUGC.MaxAttempts = 4; SteamUGC.CooldownMs = 60000; SteamUGC.TransferTries = 3; SteamUGC.TransferRetryMs = 1000; SteamUGC.TransferTimeoutMs = 20000;
             SteamApps.GameDir = oldGame; Srv.C = oldC; Srv.Token = oldTok; Srv.HasSession = oldHas; Srv.SelfId = oldSelf;
             SteamUGC.ResetDownloadState();
