@@ -181,6 +181,7 @@ builder.Services.AddSingleton(sp => new SteamCmdService(
     new WorkshopProcessRunner(),
     sp.GetRequiredService<ILogger<SteamCmdService>>()));
 builder.Services.AddSingleton<WorkshopMetadataClient>();
+builder.Services.AddSingleton<WorkshopRateLimiter>();
 builder.Services.AddSingleton(sp => new WorkshopAdminService(
     sp.GetRequiredService<IDbContextFactory<SteamDbContext>>(),
     sp.GetRequiredService<WorkshopImportService>(),
@@ -609,11 +610,13 @@ api.MapGet("/workshop/items/{publishedFileId}", (
     ulong publishedFileId,
     SteamApiStateService state) =>
 {
-    var result = state.GetWorkshopItem(
+    var result = state.GetWorkshopItemForClient(
         SteamApiStateService.GetBearerToken(request) ?? string.Empty,
         publishedFileId);
     return result == null ? Results.NotFound() : Results.Ok(result);
 });
+
+WorkshopClientApi.Map(api, app);
 
 api.MapPut("/workshop/items/{publishedFileId}", (
     HttpRequest request,
