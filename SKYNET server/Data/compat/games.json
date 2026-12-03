@@ -1,7 +1,5 @@
 {
   "3224770": {
-    "injectAfterModules": ["GameAssembly.dll"],
-    "injectSettleMs": 2500,
-    "note": "Umamusume Pretty Derby (IL2CPP). Experimental, not validated: injecting at process start crashes clr.dll in the game; injecting about 3 s after start was seen to work. The game never loads the CLR by itself (clr.dll only appears after our injection), so clr.dll cannot be the trigger; GameAssembly.dll loads about 0.8 s after start."
+    "note": "Umamusume Pretty Derby (IL2CPP). Not supported. Hook injected at process start: clr.dll crashes 1-3 s after start (3/3 with Steam closed). Delayed injection (after GameAssembly.dll plus 2-4 s) does not work either: the game quits within about 1-3 s without the hook (it restarts itself through Steam) and is gone before the injection, 0/3 in every configuration. No injectAfterModules entry is set because it would not help."
   }
 }

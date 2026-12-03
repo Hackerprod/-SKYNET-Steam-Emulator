@@ -184,7 +184,7 @@ Some games need the hook injected later than process start. `SKYNET server/Data/
 
 For a game with `injectAfterModules` the launcher starts the game normally (not suspended), polls its module list every 50 ms until all the listed modules are loaded, waits the settle time and then injects (30 s timeout, then it injects anyway); the launcher log shows `inject: waited for <modules> (N ms) + <settle> ms settle`. A game without a hint is started suspended and injected at process start, as always. The environment variables `SKYNET_INJECT_WAIT_MODULE` (one module) and `SKYNET_INJECT_DELAY_MS` (settle) override the hint for experiments.
 
-Umamusume Pretty Derby (AppID 3224770) has an entry (wait for `GameAssembly.dll`, settle 2500 ms) because a hook injected at process start crashes `clr.dll` in that game, while one injected a few seconds after the start was seen to work. The entry is experimental and not validated: the game never loads the CLR by itself (`clr.dll` only appears after the hook's own injection), so `clr.dll` is not a usable trigger, and the game is not yet listed as supported. `--verify-compat` checks the table.
+Umamusume Pretty Derby (AppID 3224770) is not supported and its entry carries only a note: a hook injected at process start crashes `clr.dll` in the game about 1-3 s after the start (3 of 3 runs, also with the Steam client closed), and a delayed injection (after `GameAssembly.dll` plus 2 to 4 s) never happens because the game quits by itself within about 1-3 s without the hook (it restarts itself through Steam). No configuration reached 3 of 3 runs with hook hits, so no `injectAfterModules` is set. `--verify-compat` checks the table.
 
 ## Server data
 
