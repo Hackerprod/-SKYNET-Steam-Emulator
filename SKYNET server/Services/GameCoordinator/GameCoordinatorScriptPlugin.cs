@@ -3475,7 +3475,9 @@ internal sealed class ScriptExchangeHost
             value.SetField("isPlusSubscriber", TsValue.FromBool(member.IsPlusSubscriber));
             value.SetField("regionCodes", ToTsUInt32Array(member.RegionCodes));
             value.SetField("regionPings", ToTsUInt32Array(member.RegionPings));
-            value.SetField("regionPingFailedBitmask", TsValue.FromInt32(unchecked((int)member.RegionPingFailedBitmask)));
+            // The proto field is uint64 and the script widens it with BigInt(), so the host must hand the
+            // value unwrapped (Int64 above Int32.MaxValue), not as a wrapped Int32 that turns 0xFFFFFFFF into -1.
+            value.SetField("regionPingFailedBitmask", ToTsUInt32(member.RegionPingFailedBitmask));
             value.SetField("readyStatus", TsValue.FromInt32(unchecked((int)member.ReadyStatus)));
             array.Add(new TsObjectValue(value));
         }

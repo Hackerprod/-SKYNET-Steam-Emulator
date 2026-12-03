@@ -533,7 +533,12 @@ public sealed class GameCoordinatorProtoCodec
 
         if (targetType == typeof(ulong))
         {
-            result = ConvertInteger(ReadInteger(value), targetType);
+            // A uint32 handed to a script as a wrapped Int32 (bitmasks, ids) that fills
+            // a uint64 field is that bit pattern zero-extended, not sign-extended.
+            // Every other numeric type stays strictly range-checked.
+            result = value is TsInt32Value wrapped
+                ? (ulong)unchecked((uint)wrapped.Value)
+                : ConvertInteger(ReadInteger(value), targetType);
             return true;
         }
 
