@@ -31,7 +31,7 @@ internal static partial class SteamUGC
 
     public sealed class Item
     {
-        public ulong Id, Owner; public uint Creator, Consumer, Created, Updated, Up, Down; public int FileType, Visibility; public long FileSize, TotalFilesSize;
+        public ulong Id, Owner; public long PreviewSize; public uint Creator, Consumer, Created, Updated, Up, Down; public int FileType, Visibility; public long FileSize, TotalFilesSize;
         public string Title = "", Description = "", Tags = "", FileName = "", Metadata = "", PreviewUrl = ""; public bool Banned, Accepted = true; public float Score;
         /// <summary>Hosted by the server (carries a Package or says Hosted); Revision = the package revision; the counters are the server's read-only snapshot (0 when absent).</summary>
         public bool Hosted; public int Revision; public ulong Subscriptions, Favorited, Views;
@@ -45,7 +45,7 @@ internal static partial class SteamUGC
             {
                 Id = J.U64(o, "PublishedFileId"), Creator = (uint)J.U64(o, "CreatorAppId"), Consumer = (uint)J.U64(o, "ConsumerAppId"), Owner = J.U64(o, "OwnerSteamId"),
                 FileType = J.I(o, "FileType"), Title = J.S(o, "Title"), Description = J.S(o, "Description"), Tags = J.S(o, "Tags"), FileName = J.S(o, "FileName"),
-                Metadata = J.S(o, "Metadata"), PreviewUrl = J.S(o, "PreviewUrl"), Visibility = J.I(o, "Visibility"), Banned = J.B(o, "Banned"),
+                Metadata = J.S(o, "Metadata"), PreviewUrl = J.S(o, "PreviewUrl"), Visibility = J.I(o, "Visibility"), Banned = J.B(o, "Banned"), PreviewSize = (long)Math.Min(J.U64(o, "PreviewSize"), int.MaxValue),
                 Created = U32(J.U64(o, "TimeCreated")), Updated = U32(J.U64(o, "TimeUpdated")), Up = U32(J.U64(o, "VotesUp")), Down = U32(J.U64(o, "VotesDown")),
             };
             it.Title = Cap(it.Title, 256); it.Description = Cap(it.Description, 8000); it.Tags = Cap(it.Tags, 1100); it.FileName = Cap(it.FileName, 300); it.Metadata = Cap(it.Metadata, 4096); it.PreviewUrl = UrlOk(Cap(it.PreviewUrl, 512));
@@ -101,7 +101,7 @@ internal static partial class SteamUGC
         {
             ["PublishedFileId"] = Id, ["CreatorAppId"] = Creator, ["ConsumerAppId"] = Consumer, ["OwnerSteamId"] = Owner, ["FileType"] = FileType, ["Title"] = Title,
             ["Description"] = Description, ["Tags"] = Tags, ["FileName"] = FileName, ["Metadata"] = Metadata, ["PreviewUrl"] = PreviewUrl, ["Visibility"] = Visibility,
-            ["Banned"] = Banned, ["AcceptedForUse"] = Accepted, ["TimeCreated"] = Created, ["TimeUpdated"] = Updated, ["FileSize"] = FileSize, ["TotalFilesSize"] = TotalFilesSize,
+            ["Banned"] = Banned, ["PreviewSize"] = PreviewSize, ["AcceptedForUse"] = Accepted, ["TimeCreated"] = Created, ["TimeUpdated"] = Updated, ["FileSize"] = FileSize, ["TotalFilesSize"] = TotalFilesSize,
             ["VotesUp"] = Up, ["VotesDown"] = Down, ["Score"] = Score,
         };
     }
@@ -152,7 +152,7 @@ internal static partial class SteamUGC
             case "ReleaseQueryUGCRequest": return (o, r) => { lock (L) return Queries.Remove((ulong)r[1]) ? 1 : 0; };
             case "GetQueryUGCNumTags": return (o, r) => TagsOf(ItemAt((ulong)r[1], (uint)r[2])).Count;
             case "GetQueryUGCTag": case "GetQueryUGCTagDisplayName": return (o, r) => { var t = TagsOf(ItemAt((ulong)r[1], (uint)r[2])); var i = (uint)r[3]; return i < (uint)t.Count && PutStr((IntPtr)r[4], (uint)r[5], t[(int)i]) ? 1 : 0; };
-            case "GetQueryUGCPreviewURL": return (o, r) => { var it = ItemAt((ulong)r[1], (uint)r[2]); var u = it == null ? "" : AbsoluteUrl(it.PreviewUrl); return u.Length > 0 && PutStr((IntPtr)r[3], (uint)r[4], u) ? 1 : 0; };
+            case "GetQueryUGCPreviewURL": return (o, r) => { var it = ItemAt((ulong)r[1], (uint)r[2]); var u = it == null ? "" : AbsoluteUrl(it.PreviewUrl); var ok = u.Length > 0 && PutStr((IntPtr)r[3], (uint)r[4], u); if (UgcTrace.On) UgcTrace.Note("PreviewURL index=" + (uint)r[2] + " len=" + u.Length + " cch=" + (uint)r[4] + " -> " + ok); return ok ? 1 : 0; };
             case "GetQueryUGCMetadata": return (o, r) => { var it = ItemAt((ulong)r[1], (uint)r[2]); return it != null && it.Metadata.Length > 0 && PutStr((IntPtr)r[3], (uint)r[4], it.Metadata) ? 1 : 0; };
             case "GetQueryUGCChildren": return (o, r) => 0;   // the server has no collections
             case "GetQueryUGCStatistic": { var w = row.ParamTypes.Length > 3 && row.ParamTypes[3].Replace(" ", "").StartsWith("uint32", StringComparison.Ordinal) ? 4 : 8; return (o, r) => Statistic((ulong)r[1], (uint)r[2], (uint)r[3], (IntPtr)r[4], w); }
@@ -308,6 +308,17 @@ internal static partial class SteamUGC
     /// <summary>sizeof(SteamUGCDetails_t) of the version (the 8-byte aligned end of the prefix; the call-result struct puts its flag right after it).</summary>
     internal static int DetailsSize(int end) => end >= 9784 ? 9784 : end >= 9772 ? 9776 : 9760;
 
+    /// <summary>A stable nonzero UGCHandle_t derived from the item id, its revision and what it names (1 file, 2 preview); never 0 and never the invalid handle (all ones).</summary>
+    internal static ulong UgcHandle(ulong id, int rev, int kind)
+    {
+        unchecked
+        {
+            var h = (id ^ 0x9E3779B97F4A7C15UL) * 0xBF58476D1CE4E5B9UL;
+            h ^= (ulong)(uint)rev * 0x94D049BB133111EBUL + (ulong)kind; h ^= h >> 31; h *= 0xD6E8FEB86659FD93UL; h ^= h >> 32;
+            return (h & 0x7FFFFFFFFFFFFFFFUL) | 0x0100000000000000UL;
+        }
+    }
+
     private static void Str(byte[] b, int at, int size, string s)
     {
         var u = Encoding.UTF8.GetBytes(s ?? "");
@@ -330,6 +341,8 @@ internal static partial class SteamUGC
         N.W32(b, 8180, it.Visibility >= 0 && it.Visibility <= 3 ? it.Visibility : 0);
         b[8184] = (byte)(it.Banned ? 1 : 0); b[8185] = (byte)(it.Accepted ? 1 : 0);
         Str(b, 8187, 1025, it.Tags); b[8186] = (byte)(Encoding.UTF8.GetByteCount(it.Tags ?? "") > 1024 ? 1 : 0); Str(b, 9232, 260, it.FileName);
+        N.W64(b, 9216, UgcHandle(id, it.Revision, 1));                                   // m_hFile: nonzero for every real item
+        if (it.PreviewUrl.Length > 0) { N.W64(b, 9224, UgcHandle(id, it.Revision, 2)); N.W32(b, 9496, (int)(it.PreviewSize > 0 ? it.PreviewSize : 4096)); }   // m_hPreviewFile, m_nPreviewFileSize
         N.W32(b, 9492, (int)Math.Max(0, Math.Min(it.FileSize, int.MaxValue)));
         Str(b, 9500, 256, AbsoluteUrl(it.PreviewUrl));
         N.W32(b, 9756, (int)it.Up); N.W32(b, 9760, (int)it.Down); BitConverter.GetBytes(it.Score).CopyTo(b, 9764);

@@ -205,6 +205,28 @@ internal static partial class ContentChecks
             var det = Buf(9784 + 16);
             Call(o, "GetQueryUGCResult", h, 0, (long)det);
             Check(Marshal.ReadInt32(det, 9756) == 11 && Marshal.ReadInt32(det, 9760) == 2 && BitConverter.ToSingle(BitConverter.GetBytes(Marshal.ReadInt32(det, 9764)), 0) == 0.5f && Marshal.ReadInt64(det, 9776) == 5000, "votes/score come from the DTO snapshot (votesUp, votesDown, score)");
+            {   // the whole details struct of a hosted row, byte by byte (offsets of the SDK header, written here independently of the writer)
+                var exp = new byte[9784]; void P(int at, byte[] x) => Array.Copy(x, 0, exp, at, x.Length);
+                P(0, BitConverter.GetBytes(855965029UL)); P(8, BitConverter.GetBytes(1)); P(16, BitConverter.GetBytes(480)); P(20, BitConverter.GetBytes(480));
+                P(24, Encoding.UTF8.GetBytes(Ansi(det + 24))); P(153, Encoding.UTF8.GetBytes("desc")); P(8160, BitConverter.GetBytes(76561198000000000UL)); P(8168, BitConverter.GetBytes(100)); P(8172, BitConverter.GetBytes(200));
+                exp[8185] = 1; P(8187, Encoding.UTF8.GetBytes("Bot Script,Dota")); P(9232, Encoding.UTF8.GetBytes("f.bin")); P(9492, BitConverter.GetBytes(1000)); P(9496, BitConverter.GetBytes(4096));
+                P(9500, Encoding.UTF8.GetBytes(Srv.C.Server.TrimEnd('/') + "/workshop/preview/855965029/1")); P(9756, BitConverter.GetBytes(11)); P(9760, BitConverter.GetBytes(2)); P(9764, BitConverter.GetBytes(0.5f)); P(9776, BitConverter.GetBytes(5000L));
+                var hf = SteamUGC.UgcHandle(855965029UL, 1, 1); var hp = SteamUGC.UgcHandle(855965029UL, 1, 2);
+                P(9216, BitConverter.GetBytes(hf)); P(9224, BitConverter.GetBytes(hp));
+                var got = new byte[9784]; Marshal.Copy(det, got, 0, 9784);
+                var diff = Enumerable.Range(0, 9784).Where(i => got[i] != exp[i]).Take(6).ToList();
+                Check(diff.Count == 0 && hf != 0 && hp != 0 && hf != hp && hf != ulong.MaxValue && hf == SteamUGC.UgcHandle(855965029UL, 1, 1) && hf != SteamUGC.UgcHandle(855965029UL, 2, 1) && Untouched(det, 9784, 9800),
+                    "hosted row: the whole SteamUGCDetails_t matches byte by byte (acceptedForUse, hFile/hPreviewFile stable nonzero, preview size, no trailing write)" + (diff.Count == 0 ? "" : " (first diffs at " + string.Join(",", diff) + ")"));
+                var nv = 0; var vbad = new List<string>();
+                foreach (var name in SpecStore.Names().Where(x => System.Text.RegularExpressions.Regex.IsMatch(x, @"^STEAMUGC_INTERFACE_VERSION\d+$")))
+                {
+                    var ov = Obj(name); if (!ov.Slots.Any(sl => sl != null && sl.Row.Name == "GetQueryUGCResult")) continue;
+                    var d2 = Buf(9784 + 16); var e2 = SteamUGC.DetailsEnd(name, false);
+                    Call(ov, "GetQueryUGCResult", h, 0, (long)d2); var g2 = new byte[9784]; Marshal.Copy(d2, g2, 0, 9784); nv++;
+                    if (!(Enumerable.Range(0, e2).All(i => g2[i] == exp[i]) && Untouched(d2, e2, 9784 + 16))) vbad.Add(name + "/" + e2);
+                }
+                Check(nv >= 3 && vbad.Count == 0, "every interface version with GetQueryUGCResult (" + nv + "): the same bytes up to its prefix, nothing written past it" + (vbad.Count == 0 ? "" : " (bad: " + string.Join(",", vbad) + ")"));
+            }
             var st = Buf(16);
             var v = new List<long>(); foreach (var k in new[] { 0, 1, 3, 4, 6, 2, 7, 12 }) { Marshal.WriteInt64(st, 0, -1); v.Add(Call(o, "GetQueryUGCStatistic", h, 0, k, (long)st) == 1 ? Marshal.ReadInt64(st) : -9); }
             Check(string.Join(",", v) == "7,5,7,5,99,0,0,0" && Call(o, "GetQueryUGCStatistic", h, 0, 13, (long)st) == 0 && Call(o, "GetQueryUGCStatistic", h, 1, 0, (long)st) == 0 && Call(o, "GetQueryUGCStatistic", h, 0, 0, 0) == 0, "stats: subscriptions, favorited, views, others 0 (" + string.Join(",", v) + "), 13 / bad index / null false");
@@ -478,6 +500,20 @@ internal static partial class ContentChecks
             UgcTrace.Flush(3000); UgcTrace.Stop();
             var text = File.Exists(file) ? File.ReadAllText(file) : "";
             Check(text.Contains("CreateQueryAllUGCRequestCursor") && text.Contains("GetQueryUGCStatistic") && !text.Contains("SECRETSEARCH") && !text.Contains("access_token=ABC") && text.Split('\n').All(l => l.Length < 700), "trace of the new query calls: present, secrets redacted, lines capped");
+        }
+
+        {   // the row diagnostics: what GetQueryUGCResult wrote and what PreviewURL returned, no game memory read, redacted
+            var file = Path.Combine(tmp, "trace3", "ugc-trace.log");
+            fake.Items.Clear(); fake.Order.Clear(); fake.Add(Hosted(855965029, "Ranked"));
+            UgcTrace.Start(file);
+            var tu = Obj("STEAMUGC_INTERFACE_VERSION021");
+            var h = Call(tu, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1); Send(tu, h);
+            var det = Buf(9800); var url = Buf(300);
+            Call(tu, "GetQueryUGCResult", h, 0, (long)det); Call(tu, "GetQueryUGCPreviewURL", h, 0, (long)url, 260);
+            UgcTrace.Flush(3000); UgcTrace.Stop();
+            var text = File.Exists(file) ? File.ReadAllText(file) : "";
+            Check(text.Contains("details index=0") && text.Contains("eResult=1") && text.Contains("acceptedForUse=True") && text.Contains("hFile=True") && text.Contains("hPreview=True") && text.Contains("tags=Bot Script/Dota ") && text.Contains("note PreviewURL index=0 len=")
+                && !text.Contains("76561198000000000") && text.Split((char)10).All(l => l.Length < 700), "trace: the written row flags and the preview URL length are logged (no ids, no text beyond the tags)");
         }
 
         SteamUGC.Server = (m, p, b) => null;
