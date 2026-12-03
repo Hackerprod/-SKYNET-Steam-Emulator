@@ -569,6 +569,59 @@ public sealed partial class SteamApiStateService
         }
     }
 
+    public ApiDotaCosmeticSummary? GetDotaCosmeticSummary(string token)
+    {
+        lock (_sync)
+        {
+            return IsWebAdmin(token) ? BuildDotaCosmeticSummaryLocked() : null;
+        }
+    }
+
+    /// <summary>
+    /// Saves the Dota folder from a dota2.exe picked in the admin page. The root is derived here from the exe path
+    /// (never taken from the client) and steam.inf of that install is re-read as the source of the ClientVersion.
+    /// </summary>
+    public ApiDotaPathResult SetDotaPath(string token, string? exePath)
+    {
+        lock (_sync)
+        {
+            if (!IsWebAdmin(token))
+            {
+                return new ApiDotaPathResult { Message = "Not authorized." };
+            }
+        }
+
+        if (!AdminFileBrowser.ValidateDotaExe(exePath, out var root, out var error))
+        {
+            return new ApiDotaPathResult { Message = error };
+        }
+
+        var versionRead = DotaSteamInfReader.TryReadClientVersion(root, out var clientVersion, out var steamInfPath, out var versionError);
+        uint effectiveVersion;
+        lock (_sync)
+        {
+            _state.DotaCosmetics.DotaPath = root;
+            if (versionRead)
+            {
+                _state.DotaCosmetics.ClientVersion = clientVersion;
+            }
+
+            effectiveVersion = _state.DotaCosmetics.ClientVersion;
+            SaveState();
+        }
+
+        return new ApiDotaPathResult
+        {
+            Success = true,
+            DotaExePath = Path.Combine(root, "game", "bin", "win64", "dota2.exe"),
+            SteamInfPath = steamInfPath,
+            ClientVersion = effectiveVersion,
+            Message = versionRead
+                ? $"Dota folder saved. ClientVersion {clientVersion} read from steam.inf. Press Update items to refresh the catalog."
+                : $"Dota folder saved. ClientVersion not changed ({versionError}). Press Update items to refresh the catalog."
+        };
+    }
+
     private uint GetConfiguredDotaClientVersion()
     {
         lock (_sync)

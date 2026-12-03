@@ -937,6 +937,15 @@ public sealed class ApiDotaImportRequest
     public string DotaPath { get; set; } = string.Empty;
 }
 
+public sealed class ApiDotaPathResult
+{
+    public bool Success { get; set; }
+    public string DotaExePath { get; set; } = string.Empty;
+    public string SteamInfPath { get; set; } = string.Empty;
+    public uint ClientVersion { get; set; }
+    public string Message { get; set; } = string.Empty;
+}
+
 public sealed class ApiDotaClientVersionResult
 {
     public bool Success { get; set; }
