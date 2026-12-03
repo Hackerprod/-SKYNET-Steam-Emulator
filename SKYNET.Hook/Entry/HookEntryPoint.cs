@@ -68,8 +68,9 @@ public sealed class HookEntryPoint : IEntryPoint
             // unmodified except for its import slots. A copy that is not there yet (a child process loads it as the dependency of an addon, from a folder nobody scanned) is
             // armed by LibraryWatch when it loads, before its LoadLibrary returns; the launcher's process installs that hook only when its scan found nothing.
             int armed;
-            try { ShimImports.Install(); armed = ShimImports.Arm(exeDir, cfg.AppId, !_child); }
+            try { ShimImports.Install(); armed = ShimImports.Arm(exeDir, cfg.AppId, !_child && !cfg.LazyShim); }
             catch (Exception ex) { Log.Activate(); Log.W("ERROR SHIM-FATAL install/arm failed, the launch is aborted: " + ex); Log.Flush(2000); Process.GetCurrentProcess().Kill(); return; }
+            if (cfg.LazyShim && !_child) Log.W("lazy shim: no pre-wake LoadLibrary / IAT patch");
             var watching = false;
             if (_child || armed == 0)
             {

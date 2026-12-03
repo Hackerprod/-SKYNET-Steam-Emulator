@@ -102,6 +102,9 @@ internal sealed class HookConfig
     /// <summary>[Capture] Hosts = comma separated host patterns (exact names or *.suffix): the relay redirects only the connections to those names; empty = every connection.</summary>
     public string[] RelayHosts = Array.Empty<string>();
 
+    /// <summary>[Game Settings] LazyShim = true or env SKYNET_LAZY_SHIM=1: no pre-wake LoadLibrary / IAT patch; the shim is armed by LibraryWatch when the game loads its own steam_api64.</summary>
+    public bool LazyShim;
+
     public const string DefaultServer = "http://127.0.0.1:27080/";
     public bool Dedicated => Role == "dedicated";
 
@@ -115,6 +118,8 @@ internal sealed class HookConfig
         var ini = IniFile.Load(iniPath);
 
         if (ini.Last("Game Settings", "AppId") is { } a && uint.TryParse(a, out var appId)) c.AppId = appId;
+        if (ini.Last("Game Settings", "LazyShim") is { } lz && bool.TryParse(lz.Trim(), out var lzb)) c.LazyShim = lzb;
+        if (Environment.GetEnvironmentVariable("SKYNET_LAZY_SHIM") is { } lze && (lze.Trim() == "1" || lze.Trim().Equals("true", StringComparison.OrdinalIgnoreCase))) c.LazyShim = true;
         c.CompatibilityAppId = ini.GetUInt("Game Settings", "CompatibilityAppId", 0);
         c.ReportedAppId = c.CompatibilityAppId != 0 ? c.CompatibilityAppId : c.AppId;
         if (ini.Get("Game Settings", "Languaje") is { Length: > 0 } lang) c.Language = lang;
@@ -152,5 +157,5 @@ internal sealed class HookConfig
         "Role=" + Role + " ini=" + IniPath + " ClientInstanceId=" + ClientInstanceId + " AppId=" + AppId +
         (CompatibilityAppId != 0 ? " CompatibilityAppId=" + CompatibilityAppId : "") + " ReportedAppId=" + ReportedAppId + " lang=" + Language +
         " account=" + AccountId + " persona=" + PersonaName + " server=" + ServerUrl + " logSuffix=" + LogSuffix +
-        (CaptureSession.Length > 0 ? " captureSession=" + CaptureSession : "") + (CaptureGc ? " captureGc" : "") + (CaptureNet ? " captureNet" : "") + (RelayPort > 0 ? " relayPort=" + RelayPort : "") + (RelayHosts.Length > 0 ? " relayHosts=" + string.Join(",", RelayHosts) : "");
+        (CaptureSession.Length > 0 ? " captureSession=" + CaptureSession : "") + (LazyShim ? " lazyShim" : "") + (CaptureGc ? " captureGc" : "") + (CaptureNet ? " captureNet" : "") + (RelayPort > 0 ? " relayPort=" + RelayPort : "") + (RelayHosts.Length > 0 ? " relayHosts=" + string.Join(",", RelayHosts) : "");
 }
