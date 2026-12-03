@@ -7,16 +7,16 @@ using SKYNET.Iface;
 namespace SKYNET.Hook;
 
 /// <summary>
-/// ISteamUGC (STEAMUGC_INTERFACE_VERSION001..021), a read-mostly Workshop client following the legacy steam_api SteamUGC + WorkshopManager (tag legacy-steam-api).
-///  - State: the subscriptions the session response carries (WorkshopSubscriptions; only items of this app), ordered by subscription time then id. Queries only ever
-///    return those items (the user's lists) or the ids a caller asks for; a query for everything returns no results. The server has no search/vote/favorite model.
-///  - Query handles start at 1 (invalid = 0xFFFFFFFFFFFFFFFF); every query setter answers true, nothing filters the results. SendQueryUGCRequest completes
-///    SteamUGCQueryCompleted_t (3401) at once; GetQueryUGCResult writes a SteamUGCDetails_t, RequestUGCDetails completes 3402 on the worker (cached item or GET api/workshop/items/{id}).
-///  - SubscribeItem registers a locally installed item (workshop-item.json) with PUT api/workshop/items/{id}, subscribes with POST .../subscribe and completes
-///    RemoteStorageSubscribePublishedFileResult_t (1313), posting ItemInstalled_t (3405) when the content folder exists; UnsubscribeItem completes 1315.
-///    Start/StopPlaytimeTracking complete 3410/3411. GetItemState / GetItemInstallInfo resolve the content folder on disk.
-///  - Publishing, voting, favorites, dependencies, downloads and the result accessors (tags, metadata, children, previews, statistics) stay default slots: the legacy
-///    refused them and a default slot answers the same 0 / false / invalid call.
+/// ISteamUGC (STEAMUGC_INTERFACE_VERSION001..021), a Workshop client following the legacy steam_api SteamUGC + WorkshopManager (tag legacy-steam-api).
+///  - State: the subscriptions the session response carries (WorkshopSubscriptions; only items of this app), ordered by subscription time then id (GetSubscribedItems, item state).
+///  - Queries (SteamUGC.Query.cs): handles start at 1 (invalid = 0xFFFFFFFFFFFFFFFF); the setters keep their state per live handle; SendQueryUGCRequest asks the server (GET api/workshop/query)
+///    on a pool thread and completes SteamUGCQueryCompleted_t (3401) after the rows are stored in the handle; GetQueryUGCResult writes a SteamUGCDetails_t and the tag, key/value tag, preview,
+///    metadata, statistic accessors read the stored rows. A failure completes with no rows and an EResult. Votes, subscriptions, favorites and views are the server's read-only snapshot.
+///    RequestUGCDetails completes 3402 on the worker (cached item or GET api/workshop/items/{id}).
+///  - SubscribeItem: for an item the server reports as hosted only POST .../subscribe; otherwise it registers a locally installed item (workshop-item.json) with PUT api/workshop/items/{id} first.
+///    It completes RemoteStorageSubscribePublishedFileResult_t (1313), posting ItemInstalled_t (3405) when the content folder exists; UnsubscribeItem completes 1315.
+///    Start/StopPlaytimeTracking complete 3410/3411. GetItemState / GetItemInstallInfo resolve the content folder on disk, except for hosted items, which count as installed only with the SKYNET marker.
+///  - Publishing, voting, favorites, dependencies and downloads stay default slots: the legacy refused them and a default slot answers the same 0 / false / invalid call.
 /// SteamUGCDetails_t grew over the SDK releases and a caller of an OLD interface version allocated the OLD size, so the writer never writes past a prefix that is
 /// valid for the version (rule, verified against the SDK 1.65 header for the full struct): the full 9784 bytes only for version 021 (through m_ulTotalFilesSize);
 /// versions 009..020 stop after m_unNumChildren (9772, the struct is at least 9776 bytes: votes, score and children exist since the voting/collection releases and
@@ -24,7 +24,7 @@ namespace SKYNET.Hook;
 /// verifiable the smaller prefix is used; a field beyond the prefix reads as zero because the caller zeroes nothing for it and the callback buffer is zero filled.
 /// r[0] = this; handles are the full register; bool results are the low byte.
 /// </summary>
-internal static class SteamUGC
+internal static partial class SteamUGC
 {
     private const ulong InvalidQuery = ulong.MaxValue;
     private const int EOk = 1, ENoConnection = 3, EFail = 2, EFileNotFound = 9;
@@ -33,6 +33,10 @@ internal static class SteamUGC
     {
         public ulong Id, Owner; public uint Creator, Consumer, Created, Updated, Up, Down; public int FileType, Visibility; public long FileSize, TotalFilesSize;
         public string Title = "", Description = "", Tags = "", FileName = "", Metadata = "", PreviewUrl = ""; public bool Banned, Accepted = true; public float Score;
+        /// <summary>Hosted by the server (carries a Package or says Hosted); Revision = the package revision; the counters are the server's read-only snapshot (0 when absent).</summary>
+        public bool Hosted; public int Revision; public ulong Subscriptions, Favorited, Views;
+        public List<string>? TagList; public List<KeyValuePair<string, string>> Kv = new List<KeyValuePair<string, string>>(); public List<string> Previews = new List<string>();
+        public Dictionary<int, ulong> Stats = new Dictionary<int, ulong>();
 
         public static Item? From(object? o)
         {
@@ -42,15 +46,58 @@ internal static class SteamUGC
                 Id = J.U64(o, "PublishedFileId"), Creator = (uint)J.U64(o, "CreatorAppId"), Consumer = (uint)J.U64(o, "ConsumerAppId"), Owner = J.U64(o, "OwnerSteamId"),
                 FileType = J.I(o, "FileType"), Title = J.S(o, "Title"), Description = J.S(o, "Description"), Tags = J.S(o, "Tags"), FileName = J.S(o, "FileName"),
                 Metadata = J.S(o, "Metadata"), PreviewUrl = J.S(o, "PreviewUrl"), Visibility = J.I(o, "Visibility"), Banned = J.B(o, "Banned"),
-                Created = (uint)J.U64(o, "TimeCreated"), Updated = (uint)J.U64(o, "TimeUpdated"), Up = (uint)J.U64(o, "VotesUp"), Down = (uint)J.U64(o, "VotesDown"),
+                Created = U32(J.U64(o, "TimeCreated")), Updated = U32(J.U64(o, "TimeUpdated")), Up = U32(J.U64(o, "VotesUp")), Down = U32(J.U64(o, "VotesDown")),
             };
+            it.Title = Cap(it.Title, 256); it.Description = Cap(it.Description, 8000); it.Tags = Cap(it.Tags, 1100); it.FileName = Cap(it.FileName, 300); it.Metadata = Cap(it.Metadata, 4096); it.PreviewUrl = UrlOk(Cap(it.PreviewUrl, 512));
+            var pkg = J.Get(o, "Package");
+            it.Hosted = J.B(o, "Hosted") || pkg is IDictionary<string, object>;
+            it.Revision = J.I(pkg, "Revision");
+            it.Subscriptions = J.U64(o, "Subscriptions"); if (it.Subscriptions == 0) it.Subscriptions = J.U64(o, "Subscribers");
+            it.Favorited = J.U64(o, "Favorited"); it.Views = J.U64(o, "Views");
+            if (J.Get(o, "Stats") is IDictionary<string, object> st)
+                foreach (var kv in st) if (it.Stats.Count < 32 && int.TryParse(kv.Key, NumberStyles.None, CultureInfo.InvariantCulture, out var k)) { try { var v = Convert.ToDecimal(kv.Value, CultureInfo.InvariantCulture); if (v >= 0 && v <= ulong.MaxValue) it.Stats[k] = (ulong)v; } catch { } }
+            if (J.Get(o, "TagList") is System.Collections.IEnumerable tl && !(J.Get(o, "TagList") is string))
+            {
+                it.TagList = new List<string>();
+                foreach (var t in tl) { if (it.TagList.Count >= 32) break; var ts = Cap(t?.ToString() ?? "", 128); if (ts.Length > 0) it.TagList.Add(ts); }
+                if (it.Tags.Length == 0) it.Tags = Cap(string.Join(",", it.TagList), 1100);
+            }
+            foreach (var kv in J.L(o, "KeyValueTags"))
+            {
+                if (it.Kv.Count >= 16) break;
+                var k = Cap(J.S(kv, "k").Length > 0 ? J.S(kv, "k") : J.S(kv, "Key"), 128); var v = Cap(J.Get(kv, "v") != null ? J.S(kv, "v") : J.S(kv, "Value"), 512);
+                if (k.Length > 0) it.Kv.Add(new KeyValuePair<string, string>(k, v));
+            }
+            foreach (var pv in J.L(o, "Previews"))
+            {
+                if (it.Previews.Count >= 8) break;
+                var u = UrlOk(Cap(pv is string ps ? ps : J.S(pv, "Url"), 512)); if (u.Length > 0) it.Previews.Add(u);
+            }
             if (J.Get(o, "AcceptedForUse") is bool b) it.Accepted = b;
             try { it.FileSize = Convert.ToInt64(J.Get(o, "FileSize") ?? 0, CultureInfo.InvariantCulture); it.TotalFilesSize = Convert.ToInt64(J.Get(o, "TotalFilesSize") ?? 0, CultureInfo.InvariantCulture); } catch { }
             try { it.Score = Convert.ToSingle(J.Get(o, "Score") ?? 0, CultureInfo.InvariantCulture); } catch { }
+            if (J.Get(o, "Score") == null && it.Up + (ulong)it.Down > 0) it.Score = (float)((double)it.Up / ((double)it.Up + it.Down));   // P1c sends the votes but no score
             return it;
         }
 
-        public Dictionary<string, object> ToDict() => new Dictionary<string, object>
+        /// <summary>Characters of text this row keeps (memory accounting of a query).</summary>
+        internal long Weight() => Title.Length + Description.Length + Tags.Length + FileName.Length + Metadata.Length + PreviewUrl.Length + 64
+            + (TagList?.Sum(x => x.Length + 8) ?? 0) + Kv.Sum(x => x.Key.Length + x.Value.Length + 16) + Previews.Sum(x => x.Length + 8);
+
+        /// <summary>A preview address is kept only when it is server-relative ("/...") or an absolute http(s) URL; anything else is dropped.</summary>
+        internal static string UrlOk(string u) => u.StartsWith("/", StringComparison.Ordinal) && !u.StartsWith("//", StringComparison.Ordinal) || u.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? u : "";
+
+        internal static uint U32(ulong v) => v > uint.MaxValue ? uint.MaxValue : (uint)v;
+        internal static string Cap(string s, int n) => s.Length > n ? s.Substring(0, n) : s;
+
+        public Dictionary<string, object> ToDict()
+        {
+            var d = ToDict0();
+            if (Hosted) { d["Hosted"] = true; d["Package"] = new Dictionary<string, object> { ["Revision"] = Revision }; d["Subscriptions"] = Subscriptions; d["Favorited"] = Favorited; d["Views"] = Views; }
+            return d;
+        }
+
+        private Dictionary<string, object> ToDict0() => new Dictionary<string, object>
         {
             ["PublishedFileId"] = Id, ["CreatorAppId"] = Creator, ["ConsumerAppId"] = Consumer, ["OwnerSteamId"] = Owner, ["FileType"] = FileType, ["Title"] = Title,
             ["Description"] = Description, ["Tags"] = Tags, ["FileName"] = FileName, ["Metadata"] = Metadata, ["PreviewUrl"] = PreviewUrl, ["Visibility"] = Visibility,
@@ -60,23 +107,31 @@ internal static class SteamUGC
     }
 
     private sealed class Sub { public ulong Id; public DateTime At; public bool Disabled; public Item Item = null!; }
-    private sealed class Query { public bool ReturnAll; public List<ulong> Only = new List<ulong>(); public List<ulong> Results = new List<ulong>(); }
 
     private static readonly object L = new object();
     private static Dictionary<ulong, Sub> _subs = new Dictionary<ulong, Sub>();
-    private static readonly Dictionary<ulong, Query> Queries = new Dictionary<ulong, Query>();
     private static readonly Dictionary<ulong, (string Folder, ulong Size, uint Time)> Installs = new Dictionary<ulong, (string, ulong, uint)>();
-    private static ulong _nextQuery;
     private static readonly BlockingCollection<Action> Work = new BlockingCollection<Action>();
     private static int _started;
 
     /// <summary>The server round trip (method, path, body -> parsed JSON or null); a self-test replaces it.</summary>
-    internal static Func<string, string, object?, object?> Server = (method, path, body) =>
+    /// <summary>Always calls DefaultServer through a lambda: a plain `= DefaultServer` would capture null (static initializers run in text order, DefaultServer is declared below).</summary>
+    internal static Func<string, string, object?, object?> Server = (method, path, body) => DefaultServer(method, path, body);
+
+    internal static readonly Func<string, string, object?, object?> DefaultServer = (method, path, body) =>
     {
-        var t = Srv.Call(method, path, body, 8000, out var st);
-        if (t == null || st / 100 != 2) { Log.W("[UGC] " + method + " " + path + " -> HTTP " + st); return null; }
+        LastStatus = 0; LastRetryAfter = 0;
+        var query = path.StartsWith("api/workshop/query", StringComparison.Ordinal);
+        string? t; int st;
+        try { Srv.ReadLimit = query ? MaxAnswerChars : 0; t = Srv.Call(method, path, body, 8000, out st); }
+        finally { Srv.ReadLimit = 0; }
+        LastStatus = Srv.Oversize ? 413 : st; LastRetryAfter = Srv.RetryAfterSec;
+        if (t == null || st / 100 != 2) { Log.W("[UGC] " + method + " " + (path.IndexOf('?') < 0 ? path : path.Substring(0, path.IndexOf('?'))) + " -> HTTP " + LastStatus); return null; }   // endpoint only: the query carries the user's search text
         return J.Parse(t) ?? new Dictionary<string, object>();
     };
+
+    /// <summary>HTTP status / Retry-After seconds of the last Server call on this thread (0 when the server could not be reached; a self-test fake may set them).</summary>
+    [ThreadStatic] internal static int LastStatus, LastRetryAfter;
 
     public static Func<IfaceObj, long[], long>? Find(SpecRow row, bool gs)
     {
@@ -85,12 +140,27 @@ internal static class SteamUGC
         var m = old ? row.Name.Substring(0, row.Name.Length - 4) : row.Name;
         switch (m)
         {
-            case "CreateQueryUserUGCRequest": return (o, r) => NewQuery((int)r[2] == 6 || (int)r[2] == 0, null);   // the user's subscribed or published list = the subscriptions
-            case "CreateQueryAllUGCRequest": case "CreateQueryAllUGCRequestPage": case "CreateQueryAllUGCRequestCursor": return (o, r) => NewQuery(false, null);   // page or cursor: no global search
-            case "CreateQueryUGCDetailsRequest": return (o, r) => r[1] == 0 || (uint)r[2] == 0 ? unchecked((long)InvalidQuery) : NewQuery(false, Ids(r[1], (uint)r[2]));
+            case "CreateQueryUserUGCRequest": return (o, r) => NewUserQuery((uint)r[1], (int)r[2], (int)r[3], (int)r[4], (uint)r[5], (uint)r[6], (uint)r[7]);
+            case "CreateQueryAllUGCRequest": case "CreateQueryAllUGCRequestPage": case "CreateQueryAllUGCRequestCursor":
+            {
+                var cursor = row.ParamTypes.Length > 4 && row.ParamTypes[4].Contains("char");   // the 012+ specs have both overloads under one name: the last parameter tells
+                return (o, r) => NewAllQuery((int)r[1], (int)r[2], (uint)r[3], (uint)r[4], cursor ? N.ReadStr(r[5]) : null, cursor ? 0 : (uint)r[5]);
+            }
+            case "CreateQueryUGCDetailsRequest": return (o, r) => r[1] == 0 || (uint)r[2] == 0 ? unchecked((long)InvalidQuery) : NewIdsQuery(Ids(r[1], (uint)r[2]));
             case "SendQueryUGCRequest": return (o, r) => SendQuery(o, (ulong)r[1]);
             case "GetQueryUGCResult": return (o, r) => GetResult((ulong)r[1], (uint)r[2], (IntPtr)r[3], DetailsEnd(o.Spec, old));
             case "ReleaseQueryUGCRequest": return (o, r) => { lock (L) return Queries.Remove((ulong)r[1]) ? 1 : 0; };
+            case "GetQueryUGCNumTags": return (o, r) => TagsOf(ItemAt((ulong)r[1], (uint)r[2])).Count;
+            case "GetQueryUGCTag": case "GetQueryUGCTagDisplayName": return (o, r) => { var t = TagsOf(ItemAt((ulong)r[1], (uint)r[2])); var i = (uint)r[3]; return i < (uint)t.Count && PutStr((IntPtr)r[4], (uint)r[5], t[(int)i]) ? 1 : 0; };
+            case "GetQueryUGCPreviewURL": return (o, r) => { var it = ItemAt((ulong)r[1], (uint)r[2]); var u = it == null ? "" : AbsoluteUrl(it.PreviewUrl); return u.Length > 0 && PutStr((IntPtr)r[3], (uint)r[4], u) ? 1 : 0; };
+            case "GetQueryUGCMetadata": return (o, r) => { var it = ItemAt((ulong)r[1], (uint)r[2]); return it != null && it.Metadata.Length > 0 && PutStr((IntPtr)r[3], (uint)r[4], it.Metadata) ? 1 : 0; };
+            case "GetQueryUGCChildren": return (o, r) => 0;   // the server has no collections
+            case "GetQueryUGCStatistic": { var w = row.ParamTypes.Length > 3 && row.ParamTypes[3].Replace(" ", "").StartsWith("uint32", StringComparison.Ordinal) ? 4 : 8; return (o, r) => Statistic((ulong)r[1], (uint)r[2], (uint)r[3], (IntPtr)r[4], w); }
+            case "GetQueryUGCNumAdditionalPreviews": return (o, r) => ItemAt((ulong)r[1], (uint)r[2])?.Previews.Count ?? 0;
+            case "GetQueryUGCAdditionalPreview": return (o, r) => AdditionalPreview((ulong)r[1], (uint)r[2], (uint)r[3], (IntPtr)r[4], (uint)r[5], (IntPtr)r[6], (uint)r[7], (IntPtr)r[8]) ? 1 : 0;
+            case "GetQueryUGCNumKeyValueTags": return (o, r) => KvOf((ulong)r[1], (uint)r[2])?.Count ?? 0;
+            case "GetQueryFirstUGCKeyValueTag": return (o, r) => { var kv = KvOf((ulong)r[1], (uint)r[2]); var k = N.ReadStr(r[3]); if (kv == null) return 0; foreach (var p in kv) if (p.Key == k) return PutStr((IntPtr)r[4], (uint)r[5], p.Value) ? 1 : 0; return 0; };
+            case "GetQueryUGCKeyValueTag": return (o, r) => { var kv = KvOf((ulong)r[1], (uint)r[2]); var i = (uint)r[3]; return kv != null && i < (uint)kv.Count && PutStr((IntPtr)r[4], (uint)r[5], kv[(int)i].Key) & PutStr((IntPtr)r[6], (uint)r[7], kv[(int)i].Value) ? 1 : 0; };
             case "RequestUGCDetails": return (o, r) => RequestDetails(o, (ulong)r[1], DetailsEnd(o.Spec, old));
             case "SubscribeItem": return (o, r) => Subscribe(o, (ulong)r[1]);
             case "UnsubscribeItem": return (o, r) => Unsubscribe(o, (ulong)r[1]);
@@ -100,12 +170,25 @@ internal static class SteamUGC
             case "GetItemInstallInfo": { var legacy = Array.IndexOf(row.ParamNames, "pbLegacyItem") >= 0; var stamp = Array.IndexOf(row.ParamNames, "punTimeStamp") >= 0; return (o, r) => InstallInfo((ulong)r[1], (IntPtr)r[2], (IntPtr)r[3], (uint)r[4], row.ParamNames.Length > 4 ? (IntPtr)r[5] : IntPtr.Zero, stamp, legacy); }
             case "StartPlaytimeTracking": return (o, r) => Immediate(o, 3410);
             case "StopPlaytimeTracking": case "StopPlaytimeTrackingForAllItems": return (o, r) => Immediate(o, 3411);
-            // query setters: true for any handle, as the legacy (nothing is filtered)
-            case "AddRequiredTag": case "AddRequiredTagGroup": case "AddExcludedTag": case "AddRequiredKeyValueTag": case "SetReturnOnlyIDs": case "SetReturnKeyValueTags":
-            case "SetReturnLongDescription": case "SetReturnMetadata": case "SetReturnChildren": case "SetReturnAdditionalPreviews": case "SetReturnTotalOnly": case "SetReturnPlaytimeStats":
-            case "SetLanguage": case "SetAllowCachedResponse": case "SetAdminQuery": case "SetCloudFileNameFilter": case "SetMatchAnyTag": case "SetSearchText": case "SetRankedByTrendDays":
-            case "SetTimeCreatedDateRange": case "SetTimeUpdatedDateRange":
-                return (o, r) => 1;
+            // query setters: true for any handle (as the legacy); the state of a live, unsent query is kept for the server request
+            case "AddRequiredTag": return (o, r) => Mut(r[1], q => { var t = N.ReadStr(r[2]); if (t.Length > 0 && q.Required.Count < 64) q.Required.Add(t); });
+            case "AddExcludedTag": return (o, r) => Mut(r[1], q => { var t = N.ReadStr(r[2]); if (t.Length > 0 && q.Excluded.Count < 64) q.Excluded.Add(t); });
+            case "AddRequiredTagGroup": return (o, r) => Mut(r[1], q => { var g = ReadStringArray(r[2]); if (g.Count > 0 && q.Groups.Count < 16) q.Groups.Add(g); });
+            case "AddRequiredKeyValueTag": return (o, r) => Mut(r[1], q => { if (q.KvFilters < 64) q.KvFilters++; });
+            case "SetReturnOnlyIDs": return (o, r) => Mut(r[1], q => q.OnlyIds = (r[2] & 0xFF) != 0);
+            case "SetReturnKeyValueTags": return (o, r) => Mut(r[1], q => q.KvTags = (r[2] & 0xFF) != 0);
+            case "SetReturnLongDescription": return (o, r) => Mut(r[1], q => q.LongDesc = (r[2] & 0xFF) != 0);
+            case "SetReturnMetadata": return (o, r) => Mut(r[1], q => q.Metadata = (r[2] & 0xFF) != 0);
+            case "SetReturnChildren": return (o, r) => Mut(r[1], q => q.Children = (r[2] & 0xFF) != 0);
+            case "SetReturnAdditionalPreviews": return (o, r) => Mut(r[1], q => q.Previews = (r[2] & 0xFF) != 0);
+            case "SetReturnTotalOnly": return (o, r) => Mut(r[1], q => q.TotalOnly = (r[2] & 0xFF) != 0);
+            case "SetMatchAnyTag": return (o, r) => Mut(r[1], q => q.MatchAny = (r[2] & 0xFF) != 0);
+            case "SetSearchText": return (o, r) => Mut(r[1], q => q.Search = CleanSearch(N.ReadStr(r[2])));
+            case "SetLanguage": return (o, r) => Mut(r[1], q => q.Language = Item.Cap(N.ReadStr(r[2]), 32));
+            case "SetRankedByTrendDays": return (o, r) => Mut(r[1], q => q.TrendDays = (uint)r[2]);
+            case "SetTimeCreatedDateRange": return (o, r) => Mut(r[1], q => { q.CreatedFrom = (uint)r[2]; q.CreatedTo = (uint)r[3]; });
+            case "SetTimeUpdatedDateRange": return (o, r) => Mut(r[1], q => { q.UpdatedFrom = (uint)r[2]; q.UpdatedTo = (uint)r[3]; });
+            case "SetReturnPlaytimeStats": case "SetAllowCachedResponse": case "SetAdminQuery": case "SetCloudFileNameFilter": return (o, r) => 1;
         }
         return null;
     }
@@ -118,10 +201,11 @@ internal static class SteamUGC
         var subs = new Dictionary<ulong, Sub>();
         foreach (var s in J.L(session, "WorkshopSubscriptions"))
         {
-            var id = J.U64(s, "PublishedFileId"); var item = Item.From(J.Get(s, "Item"));
+            var id = J.U64(s, "PublishedFileId"); var item = Item.From(J.Get(s, "Hosted") is IDictionary<string, object> hd ? hd : J.Get(s, "Item"));   // P1c: a hosted item's fields come in "hosted" (the old "item" DTO has no Package/tags/previews)
             if (id == 0 || item == null || item.Id != id || item.Consumer != Srv.C.AppId) continue;
             DateTime.TryParse(J.S(s, "SubscribedAtUtc"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var at);
             subs[id] = new Sub { Id = id, At = at, Disabled = J.B(s, "DisabledLocally"), Item = item };
+            if (item.Hosted) NoteHosted(id);
         }
         lock (L) { _subs = subs; Installs.Clear(); }
         Log.W("[UGC] subscriptions: " + subs.Count);
@@ -146,6 +230,7 @@ internal static class SteamUGC
         Sub? s; lock (L) _subs.TryGetValue(id, out s);
         if (s == null) return 0;
         if (s.Disabled) return 1;                       // Subscribed
+        if (IsHosted(id, s)) return HostedState(id, s);   // marker only, never the folder probe (a real Steam folder of the same id is not our install)
         return TryInstall(id, out _) ? 1 | 4 : 1 | 8;   // + Installed, or + NeedsUpdate
     }
 
@@ -170,9 +255,10 @@ internal static class SteamUGC
 
     private static bool TryInstall(ulong id, out (string Folder, ulong Size, uint Time) info)
     {
-        Sub? s; lock (L) { _subs.TryGetValue(id, out s); if (Installs.TryGetValue(id, out info) && Directory.Exists(info.Folder)) return true; }
+        Sub? s; lock (L) { _subs.TryGetValue(id, out s); if (s != null && !IsHosted(id, s) && Installs.TryGetValue(id, out info) && Directory.Exists(info.Folder)) return true; }
         info = default;
         if (s == null || s.Disabled) return false;
+        if (IsHosted(id, s)) return HostedInstall(id, out info);
         var folder = ResolveFolder(id);
         if (folder.Length == 0) return false;
         uint t; try { t = (uint)new DateTimeOffset(Directory.GetLastWriteTimeUtc(folder)).ToUnixTimeSeconds(); } catch { t = 0; }
@@ -200,34 +286,6 @@ internal static class SteamUGC
         var l = new List<ulong>();
         for (var i = 0; i < Math.Min(n, 4096u); i++) l.Add((ulong)Marshal.ReadInt64((IntPtr)p, i * 8));
         return l;
-    }
-
-    private static long NewQuery(bool all, List<ulong>? only)
-    {
-        lock (L) { var h = ++_nextQuery; Queries[h] = new Query { ReturnAll = all, Only = only ?? new List<ulong>() }; return (long)h; }
-    }
-
-    private static long SendQuery(IfaceObj o, ulong handle)
-    {
-        Query? q;
-        lock (L)
-        {
-            if (!Queries.TryGetValue(handle, out q)) return 0;
-            q.Results = (q.ReturnAll ? Subscribed(false).Select(s => s.Id) : Enumerable.Empty<ulong>()).Concat(q.Only).ToList();
-        }
-        var n = (uint)q.Results.Count;
-        var d = N.Struct(280, b => { N.W64(b, 0, handle); N.W32(b, 8, EOk); N.W32(b, 12, (int)n); N.W32(b, 16, (int)n); });   // SteamUGCQueryCompleted_t
-        var c = Hub.NewCall(o.Gs); Hub.CompleteCall(c, 3401, d);
-        return (long)c;
-    }
-
-    private static long GetResult(ulong handle, uint index, IntPtr dest, int end)
-    {
-        ulong id;
-        lock (L) { if (!Queries.TryGetValue(handle, out var q) || index >= (uint)q.Results.Count || dest == IntPtr.Zero) return 0; id = q.Results[(int)index]; }
-        Sub? s; lock (L) _subs.TryGetValue(id, out s);
-        Marshal.Copy(Details(id, s?.Item), 0, dest, end);
-        return 1;
     }
 
     private static long Immediate(IfaceObj o, int id)
@@ -259,7 +317,7 @@ internal static class SteamUGC
     }
 
     /// <summary>The full 9784-byte SteamUGCDetails_t of an item (not found = eResult 9 and the id only), pack 8 offsets of the SDK 1.65 header.</summary>
-    internal static byte[] Details(ulong id, Item? it)
+    internal static byte[] Details(ulong id, Item? it, bool descLong = true)
     {
         var b = new byte[9784];
         N.W64(b, 0, id);
@@ -267,13 +325,13 @@ internal static class SteamUGC
         N.W32(b, 8, EOk);
         N.W32(b, 12, it.FileType >= 0 && it.FileType <= 15 ? it.FileType : 0);
         N.W32(b, 16, (int)(it.Creator != 0 ? it.Creator : Srv.C.ReportedAppId)); N.W32(b, 20, (int)(it.Consumer != 0 ? it.Consumer : Srv.C.ReportedAppId));
-        Str(b, 24, 129, it.Title); Str(b, 153, 8000, it.Description);
+        Str(b, 24, 129, it.Title); Str(b, 153, 8000, descLong ? it.Description : Item.Cap(it.Description ?? "", 255));
         N.W64(b, 8160, it.Owner); N.W32(b, 8168, (int)it.Created); N.W32(b, 8172, (int)it.Updated);
         N.W32(b, 8180, it.Visibility >= 0 && it.Visibility <= 3 ? it.Visibility : 0);
         b[8184] = (byte)(it.Banned ? 1 : 0); b[8185] = (byte)(it.Accepted ? 1 : 0);
-        Str(b, 8187, 1025, it.Tags); Str(b, 9232, 260, it.FileName);
+        Str(b, 8187, 1025, it.Tags); b[8186] = (byte)(Encoding.UTF8.GetByteCount(it.Tags ?? "") > 1024 ? 1 : 0); Str(b, 9232, 260, it.FileName);
         N.W32(b, 9492, (int)Math.Max(0, Math.Min(it.FileSize, int.MaxValue)));
-        Str(b, 9500, 256, it.PreviewUrl);
+        Str(b, 9500, 256, AbsoluteUrl(it.PreviewUrl));
         N.W32(b, 9756, (int)it.Up); N.W32(b, 9760, (int)it.Down); BitConverter.GetBytes(it.Score).CopyTo(b, 9764);
         N.W64(b, 9776, (ulong)Math.Max(0, it.TotalFilesSize));
         return b;
@@ -289,7 +347,7 @@ internal static class SteamUGC
     }
 
     /// <summary>Blocks until everything queued so far ran (self-test).</summary>
-    internal static void Drain() { var done = new ManualResetEventSlim(false); Enqueue(done.Set); done.Wait(5000); }
+    internal static void Drain() { var done = new ManualResetEventSlim(false); Enqueue(done.Set); done.Wait(5000); DrainQueries(); }
 
     private static long RequestDetails(IfaceObj o, ulong id, int end)
     {
@@ -314,11 +372,14 @@ internal static class SteamUGC
         byte[] Done(int result) => N.Struct(16, b => { N.W32(b, 0, result); N.W64(b, 8, id); });   // RemoteStorageSubscribePublishedFileResult_t
         Enqueue(() =>
         {
-            var local = ReadInstalledItem(id);
+            var pre = Item.From(Server("GET", "api/workshop/items/" + id, null));   // a hosted item is never registered from this PC: no local file, no PUT
+            if (pre != null && pre.Hosted && pre.Id == id) NoteHosted(id);
+            var local = pre != null && pre.Hosted ? null : ReadInstalledItem(id);
             if (local != null && Server("PUT", "api/workshop/items/" + id, local.ToDict()) == null) { Hub.CompleteCall(c, 1313, Done(ENoConnection)); return; }
+            LastStatus = 0;
             var res = Server("POST", "api/workshop/items/" + id + "/subscribe", null);
             var sub = J.Get(res, "Subscription");
-            if (res == null) { Hub.CompleteCall(c, 1313, Done(ENoConnection)); return; }
+            if (res == null) { Hub.CompleteCall(c, 1313, Done(LastStatus >= 400 && LastStatus < 500 ? EFileNotFound : ENoConnection)); return; }   // 4xx: the server refused this item (hidden / not served)
             if (!J.B(res, "Success") || sub == null) { Hub.CompleteCall(c, 1313, Done(EFileNotFound)); return; }
             Snapshot(new Dictionary<string, object> { ["WorkshopSubscriptions"] = Merged(sub) });
             lock (L) Installs.Remove(id);

@@ -13,7 +13,7 @@ namespace SKYNET.Hook.Check;
 ///  - the gap ports of SteamUser, SteamUtils, SteamApps, SteamFriends, SteamRemoteStorage, SteamInventory, SteamUserStats and SteamGameServer: bind coverage in every version of the family
 ///    plus the behaviours that can run without a server.
 /// </summary>
-internal static class ContentChecks
+internal static partial class ContentChecks
 {
     private delegate long Native12(IntPtr fn, long a0, long a1, long a2, long a3, long a4, long a5, long a6, long a7, long a8, long a9, long a10, long a11);
     private static readonly Native12 Calli12 = MakeCalli();
@@ -95,8 +95,11 @@ internal static class ContentChecks
             Srv.SelfId = 76561197960266728UL;
             N.DataDir = tmp;
             Drain(false); Drain(true);
+            UgcRealPath(tmp);   // first: before any check installs a fake server
             Ugc(tmp);
+            UgcQueries(tmp);
             UgcTraceChecks(tmp);
+            UgcQueryTrace(tmp);
             GameServerStats();
             Gaps(tmp);
         }
@@ -349,6 +352,8 @@ internal static class ContentChecks
             && SteamUGC.DetailsEnd("STEAMUGC_INTERFACE_VERSION008", false) == 9756 && SteamUGC.DetailsEnd("STEAMUGC_INTERFACE_VERSION003", false) == 9756 && SteamUGC.DetailsEnd("STEAMUGC_INTERFACE_VERSION011", true) == 9756, "DetailsEnd per version");
         Check(SteamUGC.DetailsSize(9784) == 9784 && SteamUGC.DetailsSize(9772) == 9776 && SteamUGC.DetailsSize(9756) == 9760, "DetailsSize");
 
+        var fake0 = new FakeUgc(); fake0.Add(Mk(111, title, 3, 1, 0.75f)); fake0.Add(Mk(222, "item222")); fake0.Subscribed.AddRange(new ulong[] { 111, 222 });
+        SteamUGC.Server = fake0.Handle;
         foreach (var name in SpecStore.Names().Where(x => Regex.IsMatch(x, @"^STEAMUGC_INTERFACE_VERSION\d+$")))
         {
             var o = Obj(name);
@@ -386,6 +391,7 @@ internal static class ContentChecks
                 Check(h != 0 && h != ulong.MaxValue, name + " query handle " + h);
                 Drain(false);
                 var c = (ulong)Call(o, "SendQueryUGCRequest", (long)h);
+                SteamUGC.Drain();
                 var q = Result(c, 3401);
                 Check(q != null && BitConverter.ToUInt64(q, 0) == h && BitConverter.ToInt32(q, 8) == 1 && BitConverter.ToUInt32(q, 12) == 2 && BitConverter.ToUInt32(q, 16) == 2, name + " SendQueryUGCRequest result");
                 Check(Drain(false).Any(p => p.Id == 703 && BitConverter.ToUInt32(p.Data, 12) == 280), name + " 3401 callback size");
@@ -405,7 +411,9 @@ internal static class ContentChecks
                 Check(Call(o, "CreateQueryUGCDetailsRequest", 0, 0) == -1, name + " CreateQueryUGCDetailsRequest(NULL, 0)");
                 var ids = Buf(16); Marshal.WriteInt64(ids, 0, 999); Marshal.WriteInt64(ids, 8, 111);
                 var h = (ulong)Call(o, "CreateQueryUGCDetailsRequest", (long)ids, 2);
-                var q = Result((ulong)Call(o, "SendQueryUGCRequest", (long)h), 3401);
+                var sc0 = (ulong)Call(o, "SendQueryUGCRequest", (long)h);
+                SteamUGC.Drain();
+                var q = Result(sc0, 3401);
                 var det = Buf(9784 + 8);
                 Call(o, "GetQueryUGCResult", (long)h, 0, (long)det);
                 Check(q != null && BitConverter.ToUInt32(q, 12) == 2 && Marshal.ReadInt64(det) == 999 && Marshal.ReadInt32(det, 8) == 9, name + " query by ids: an unknown id reads as not found (9)");
