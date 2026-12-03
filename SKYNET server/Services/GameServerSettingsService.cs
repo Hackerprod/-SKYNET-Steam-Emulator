@@ -68,7 +68,8 @@ public sealed class GameServerSettingsService
     public (bool Success, string Message, GameServerSettings Settings) Apply(GameServerSettings incoming)
     {
         var advertised = (incoming.AdvertisedServerIp ?? string.Empty).Trim();
-        if (!TryCanonicalAdvertisedIp(advertised, out advertised))
+        // A value already stored (even a legacy invalid one) can be kept as it is while other settings change.
+        if (!string.Equals(advertised, _current.AdvertisedServerIp, StringComparison.Ordinal) && !TryCanonicalAdvertisedIp(advertised, out advertised))
         {
             return (false, $"'{incoming.AdvertisedServerIp?.Trim()}' is not a valid IP address.", _current);
         }
@@ -105,7 +106,8 @@ public sealed class GameServerSettingsService
     public (bool Success, string Message, GameServerSettings Settings) ApplyStrict(GameServerSettings incoming)
     {
         var advertised = (incoming.AdvertisedServerIp ?? string.Empty).Trim();
-        if (!TryCanonicalAdvertisedIp(advertised, out advertised))
+        // A value already stored (even a legacy invalid one) can be kept as it is while other settings change.
+        if (!string.Equals(advertised, _current.AdvertisedServerIp, StringComparison.Ordinal) && !TryCanonicalAdvertisedIp(advertised, out advertised))
         {
             return (false, $"'{incoming.AdvertisedServerIp?.Trim()}' is not a valid IP address.", _current);
         }
@@ -165,7 +167,9 @@ public sealed class GameServerSettingsService
             return true;
         }
 
-        if (canonical.Contains(':') && !canonical.Contains('%') && IPAddress.TryParse(canonical, out var v6) && v6.AddressFamily == AddressFamily.InterNetworkV6)
+        // ASCII only (digits of other scripts are not addresses); "::" and IPv4-mapped forms name nothing a client can use.
+        if (canonical.All(c => c < 128) && canonical.Contains(':') && !canonical.Contains('%') && IPAddress.TryParse(canonical, out var v6)
+            && v6.AddressFamily == AddressFamily.InterNetworkV6 && !v6.Equals(IPAddress.IPv6Any) && !v6.IsIPv4MappedToIPv6)
         {
             canonical = v6.ToString();
             return true;
@@ -175,7 +179,7 @@ public sealed class GameServerSettingsService
     }
 
     private static bool IsStrictIPv4(string value) =>
-        System.Text.RegularExpressions.Regex.IsMatch(value, @"^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        System.Text.RegularExpressions.Regex.IsMatch(value, @"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>The settings file as it is on disk, taken before a write, so a rollback can put back the exact bytes.</summary>
     public readonly record struct FileSnapshot(bool Existed, byte[]? Bytes);
@@ -281,8 +285,7 @@ public sealed class GameServerSettingsService
         return created;
     }
 
-    private static bool IsIPv4(string value) =>
-        IPAddress.TryParse(value, out var parsed) && parsed.AddressFamily == AddressFamily.InterNetwork;
+    private static bool IsIPv4(string value) => IsStrictIPv4(value);
 
     /// <summary>
     /// Usable IPv4 addresses of the host's up interfaces (skips loopback/APIPA), so

@@ -268,6 +268,22 @@ public sealed partial class SteamApiStateService
         Check(GameServerSettingsService.TryCanonicalAdvertisedIp(" 10.0.0.1 ", out var canonV4) && canonV4 == "10.0.0.1" && GameServerSettingsService.TryCanonicalAdvertisedIp("2001:DB8:0::1", out var canonV6) && canonV6 == "2001:db8::1"
               && GameServerSettingsService.TryCanonicalAdvertisedIp("AUTO", out var canonAuto) && canonAuto == "auto" && GameServerSettingsService.TryCanonicalAdvertisedIp("", out var canonEmpty) && canonEmpty == "", "advertised IP: valid forms are accepted in canonical text");
 
+        Check(new[] { new string('\u200B', 10), new string('\uFEFF', 10), "steam2026\u200B", "\u200Bsteam2026\u00A0", "\u3000\u3000\u3000\u3000\u3000\u2028\u2028\u2028\u2028\u2028" }.All(x => SetupRules.ValidatePassword(x, "owner") != null),
+            "passwords: only invisible characters, or the old default with invisible characters, are refused");
+        Check(SetupRules.ValidatePassword("ow\u200Bner" + new string('\u200B', 6), "owner") != null && SetupRules.ValidatePassword("correct\u200B horse", "owner") == null, "passwords: the username hidden behind zero-width characters is refused; a normal phrase is accepted");
+        var digitSets = new[] { "\u0661.\u0662.\u0663.\u0664", "\uFF11.\uFF12.\uFF13.\uFF14", "\u0967.\u0968.\u0969.\u096A", "1.2.3.\u0664", "\u09E7\u09E7.0.0.1" };
+        Check(digitSets.All(x => !GameServerSettingsService.IsValidAdvertisedIp(x)), "advertised IP: Arabic-Indic, full-width, Devanagari and other Unicode digits are refused in IPv4");
+        Check(new[] { "\u0662001:db8::1", "2001:db8::\uFF11", "\u0661::\u0661" }.All(x => !GameServerSettingsService.IsValidAdvertisedIp(x)), "advertised IP: Unicode digits are refused in IPv6");
+        Check(new[] { "::", "::ffff:1.2.3.4", "::FFFF:10.0.0.1", "0:0:0:0:0:ffff:a00:1" }.All(x => !GameServerSettingsService.IsValidAdvertisedIp(x)) && GameServerSettingsService.IsValidAdvertisedIp("::1"), "advertised IP: the unspecified and IPv4-mapped IPv6 addresses are refused");
+        var legacyScratch = SetupSelfCheck.NewScratch("legacy-ip");
+        var legacySettings = NewSettings(legacyScratch, new Dictionary<string, string?> { ["Server:AdvertisedIp"] = "1.2.3" });
+        var keepLegacy = legacySettings.Apply(legacySettings.Current with { DedicatedEnabled = false });
+        var changeLegacy = legacySettings.Apply(legacySettings.Current with { AdvertisedServerIp = "1.2" });
+        var fixLegacy = legacySettings.Apply(legacySettings.Current with { AdvertisedServerIp = "10.0.0.9" });
+        Check(keepLegacy.Success && keepLegacy.Settings.AdvertisedServerIp == "1.2.3" && !keepLegacy.Settings.DedicatedEnabled, "an invalid legacy advertised IP can be kept unchanged while another setting is saved");
+        Check(!changeLegacy.Success && fixLegacy.Success && fixLegacy.Settings.AdvertisedServerIp == "10.0.0.9", "...but a changed value is validated again, and a valid one replaces it");
+        Check(!legacySettings.Apply(legacySettings.Current with { DedicatedBindIp = "\u0661.\u0662.\u0663.\u0664" }).Success, "the dedicated bind IP also refuses Unicode digits");
+
         // ---- 5. atomic apply -----------------------------------------------------------------------------------------
         (SteamApiStateService Service, SetupGate Gate, GameServerSettingsService Settings, string Folder, string Session) Pending(string name, IDictionary<string, string?>? config = null)
         {

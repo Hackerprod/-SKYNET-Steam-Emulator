@@ -20,6 +20,14 @@ public static class SetupRules
         "letmein123", "changeme123", "administrator", "adminadmin", "admin12345", "skynet2026", "skynetemu1", "iloveyou12", "welcome123"
     };
 
+    /// <summary>The text without invisible characters: control, format (zero-width, BOM), spaces and line/paragraph separators.</summary>
+    internal static string VisibleCharacters(string value) => new(value.Where(c =>
+    {
+        var category = char.GetUnicodeCategory(c);
+        return category is not (System.Globalization.UnicodeCategory.Control or System.Globalization.UnicodeCategory.Format or System.Globalization.UnicodeCategory.SpaceSeparator
+            or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator);
+    }).ToArray());
+
     /// <summary>Null when the (already trimmed) username is acceptable, otherwise the message to show.</summary>
     public static string? ValidateUsername(string? username)
     {
@@ -45,17 +53,18 @@ public static class SetupRules
             return $"Use at most {MaxPasswordLength} characters for the password.";
         }
 
-        if (string.IsNullOrWhiteSpace(password))
+        var visible = VisibleCharacters(password);
+        if (visible.Length == 0)
         {
-            return "The password needs at least one character that is not a space.";
+            return "The password needs at least one visible character.";
         }
 
-        if (string.Equals(password.Trim(), (username ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(visible, VisibleCharacters(username ?? string.Empty), StringComparison.OrdinalIgnoreCase) || string.Equals(password.Trim(), (username ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase))
         {
             return "The password cannot be the same as the username.";
         }
 
-        if (DeniedPasswords.Contains(password.Trim().ToLowerInvariant()))
+        if (DeniedPasswords.Contains(visible.ToLowerInvariant()))
         {
             return "That password is too common. Choose another one.";
         }
