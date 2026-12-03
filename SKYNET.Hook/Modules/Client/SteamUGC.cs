@@ -48,7 +48,7 @@ internal static partial class SteamUGC
                 Metadata = J.S(o, "Metadata"), PreviewUrl = J.S(o, "PreviewUrl"), Visibility = J.I(o, "Visibility"), Banned = J.B(o, "Banned"),
                 Created = U32(J.U64(o, "TimeCreated")), Updated = U32(J.U64(o, "TimeUpdated")), Up = U32(J.U64(o, "VotesUp")), Down = U32(J.U64(o, "VotesDown")),
             };
-            it.Title = Cap(it.Title, 256); it.Description = Cap(it.Description, 8000); it.Tags = Cap(it.Tags, 1100); it.FileName = Cap(it.FileName, 300); it.Metadata = Cap(it.Metadata, 4096); it.PreviewUrl = Cap(it.PreviewUrl, 512);
+            it.Title = Cap(it.Title, 256); it.Description = Cap(it.Description, 8000); it.Tags = Cap(it.Tags, 1100); it.FileName = Cap(it.FileName, 300); it.Metadata = Cap(it.Metadata, 4096); it.PreviewUrl = UrlOk(Cap(it.PreviewUrl, 512));
             var pkg = J.Get(o, "Package");
             it.Hosted = J.B(o, "Hosted") || pkg is IDictionary<string, object>;
             it.Revision = J.I(pkg, "Revision");
@@ -71,7 +71,7 @@ internal static partial class SteamUGC
             foreach (var pv in J.L(o, "Previews"))
             {
                 if (it.Previews.Count >= 8) break;
-                var u = Cap(pv is string ps ? ps : J.S(pv, "Url"), 512); if (u.Length > 0) it.Previews.Add(u);
+                var u = UrlOk(Cap(pv is string ps ? ps : J.S(pv, "Url"), 512)); if (u.Length > 0) it.Previews.Add(u);
             }
             if (J.Get(o, "AcceptedForUse") is bool b) it.Accepted = b;
             try { it.FileSize = Convert.ToInt64(J.Get(o, "FileSize") ?? 0, CultureInfo.InvariantCulture); it.TotalFilesSize = Convert.ToInt64(J.Get(o, "TotalFilesSize") ?? 0, CultureInfo.InvariantCulture); } catch { }
@@ -83,6 +83,9 @@ internal static partial class SteamUGC
         /// <summary>Characters of text this row keeps (memory accounting of a query).</summary>
         internal long Weight() => Title.Length + Description.Length + Tags.Length + FileName.Length + Metadata.Length + PreviewUrl.Length + 64
             + (TagList?.Sum(x => x.Length + 8) ?? 0) + Kv.Sum(x => x.Key.Length + x.Value.Length + 16) + Previews.Sum(x => x.Length + 8);
+
+        /// <summary>A preview address is kept only when it is server-relative ("/...") or an absolute http(s) URL; anything else is dropped.</summary>
+        internal static string UrlOk(string u) => u.StartsWith("/", StringComparison.Ordinal) && !u.StartsWith("//", StringComparison.Ordinal) || u.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? u : "";
 
         internal static uint U32(ulong v) => v > uint.MaxValue ? uint.MaxValue : (uint)v;
         internal static string Cap(string s, int n) => s.Length > n ? s.Substring(0, n) : s;
@@ -197,7 +200,7 @@ internal static partial class SteamUGC
         var subs = new Dictionary<ulong, Sub>();
         foreach (var s in J.L(session, "WorkshopSubscriptions"))
         {
-            var id = J.U64(s, "PublishedFileId"); var item = Item.From(J.Get(s, "Item"));
+            var id = J.U64(s, "PublishedFileId"); var item = Item.From(J.Get(s, "Hosted") is IDictionary<string, object> hd ? hd : J.Get(s, "Item"));   // P1c: a hosted item's fields come in "hosted" (the old "item" DTO has no Package/tags/previews)
             if (id == 0 || item == null || item.Id != id || item.Consumer != Srv.C.AppId) continue;
             DateTime.TryParse(J.S(s, "SubscribedAtUtc"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var at);
             subs[id] = new Sub { Id = id, At = at, Disabled = J.B(s, "DisabledLocally"), Item = item };
@@ -327,7 +330,7 @@ internal static partial class SteamUGC
         b[8184] = (byte)(it.Banned ? 1 : 0); b[8185] = (byte)(it.Accepted ? 1 : 0);
         Str(b, 8187, 1025, it.Tags); b[8186] = (byte)(Encoding.UTF8.GetByteCount(it.Tags ?? "") > 1024 ? 1 : 0); Str(b, 9232, 260, it.FileName);
         N.W32(b, 9492, (int)Math.Max(0, Math.Min(it.FileSize, int.MaxValue)));
-        Str(b, 9500, 256, it.PreviewUrl);
+        Str(b, 9500, 256, AbsoluteUrl(it.PreviewUrl));
         N.W32(b, 9756, (int)it.Up); N.W32(b, 9760, (int)it.Down); BitConverter.GetBytes(it.Score).CopyTo(b, 9764);
         N.W64(b, 9776, (ulong)Math.Max(0, it.TotalFilesSize));
         return b;

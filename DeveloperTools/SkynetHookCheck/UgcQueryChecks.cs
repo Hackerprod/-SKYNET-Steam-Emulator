@@ -625,6 +625,87 @@ internal static partial class ContentChecks
             Check(a == 5 && b2 == 5 && c2 == 9 && d2 == 5, "marker cache: reused inside the TTL, dropped by InvalidateMarker and after the TTL (" + a + "," + b2 + "," + c2 + "," + d2 + ")");
             SteamUGC.MarkerTtlMs = 0; SteamUGC.WorkshopRoot = null;
         }
+        // session snapshot / subscribe answer: a hosted item's fields come in "hosted" (P1c), the old "item" DTO has none of them
+        {
+            var game = Path.Combine(tmp, "game4"); var real = Path.Combine(game, "workshop", "content", "480", "61"); Directory.CreateDirectory(real); SteamApps.GameDir = game;
+            var hosted = Hosted(61, "hosted via hosted"); var oldItem = Mk(61, "old dto");
+            string Sub2(string props) => "{\"PublishedFileId\":61,\"SubscribedAtUtc\":\"2024-01-01T00:00:00Z\",\"DisabledLocally\":false," + props + "}";
+            var size = Buf(16); var folder = Buf(520);
+            SteamUGC.WorkshopRoot = null;
+            SteamUGC.Snapshot(J.Parse("{\"WorkshopSubscriptions\":[" + Sub2("\"Item\":" + J.Dump(oldItem) + ",\"Hosted\":" + J.Dump(hosted)) + "]}"));
+            Check(Call(o, "GetItemState", 61) == 9 && Call(o, "GetItemInstallInfo", 61, (long)size, (long)folder, 512, 0) == 0, "snapshot with both item and hosted: hosted wins, the real Steam folder does not count");
+            SteamUGC.Snapshot(J.Parse("{\"WorkshopSubscriptions\":[" + Sub2("\"hosted\":" + J.Dump(hosted) + ",\"item\":" + J.Dump(oldItem)) + "]}"));
+            Check(Call(o, "GetItemState", 61) == 9, "camelCase hosted/item properties are read the same");
+            SteamUGC.Snapshot(J.Parse("{\"WorkshopSubscriptions\":[" + Sub2("\"Item\":" + J.Dump(hosted)) + "]}"));
+            Check(Call(o, "GetItemState", 61) == 9, "snapshot with the hosted fields in Item: hosted too");
+            lock (fake.Log) fake.Log.Clear();
+            // a non-hosted subscription (old shape) keeps the folder probe
+            Directory.CreateDirectory(Path.Combine(game, "workshop", "content", "480", "62"));
+            var old62 = Mk(62, "old62"); SteamUGC.Snapshot(J.Parse("{\"WorkshopSubscriptions\":[{\"PublishedFileId\":62,\"SubscribedAtUtc\":\"2024-01-01T00:00:00Z\",\"DisabledLocally\":false,\"Item\":" + J.Dump(old62) + "}]}"));
+            Check(Call(o, "GetItemState", 62) == 5, "old item shape without hosted: the folder probe still applies");
+            // subscribe answer with "hosted"
+            var f2 = new FakeUgc(); f2.Add(hosted);
+            SteamUGC.Server = (m, p, b) =>
+            {
+                if (m == "POST" && p.EndsWith("/subscribe")) return J.Parse("{\"Success\":true,\"Subscription\":" + Sub2("\"item\":" + J.Dump(oldItem) + ",\"hosted\":" + J.Dump(hosted)) + "}");
+                return f2.Handle(m, p, b);
+            };
+            SteamUGC.Snapshot(J.Parse("{\"WorkshopSubscriptions\":[]}"));
+            Drain(false);
+            var c = (ulong)Call(o, "SubscribeItem", 61); SteamUGC.Drain(); var r = Result(c, 1313, 16);
+            Check(r != null && BitConverter.ToInt32(r, 0) == 1 && Call(o, "GetItemState", 61) == 9 && !Drain(false).Any(p => p.Id == 3405), "subscribe answer with hosted: marker-only state, no ItemInstalled_t from the Steam folder");
+            SteamUGC.Server = saved;
+        }
+
+        // 60 queued queries do not delay the shared thread pool; a full queue fails fast
+        {
+            fake.Items.Clear(); fake.Order.Clear(); fake.Add(Hosted(5, "g"));
+            using var gate = new ManualResetEventSlim(false);
+            SteamUGC.Server = (m, p, b) => { gate.Wait(8000); return fake.Handle(m, p, b); };
+            var hs = new List<long>(); var cs = new List<ulong>();
+            for (var i = 0; i < 60; i++) { var h = Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1); hs.Add(h); cs.Add((ulong)Call(o, "SendQueryUGCRequest", h)); }
+            var sw = System.Diagnostics.Stopwatch.StartNew(); var ran = new ManualResetEventSlim(false);
+            ThreadPool.QueueUserWorkItem(_ => ran.Set());
+            Check(ran.Wait(1000) && sw.ElapsedMilliseconds < 500, "60 queries waiting on the server: a pool work item runs at once (" + sw.ElapsedMilliseconds + " ms)");
+            gate.Set(); SteamUGC.Drain();
+            Check(cs.All(c => { var r = Result(c, 3401, 280); return r != null && BitConverter.ToInt32(r, 8) == 1; }), "the 60 queued queries all complete");
+            foreach (var h in hs) Call(o, "ReleaseQueryUGCRequest", h);
+            // overflow: workers busy, queue full -> the rest fail at once with 16
+            using var gate2 = new ManualResetEventSlim(false);
+            SteamUGC.Server = (m, p, b) => { gate2.Wait(8000); return fake.Handle(m, p, b); };
+            hs.Clear(); cs.Clear();
+            for (var i = 0; i < 150; i++) { var h = Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1); hs.Add(h); cs.Add((ulong)Call(o, "SendQueryUGCRequest", h)); }
+            Thread.Sleep(200);
+            var failedNow = cs.Count(c => { var r = Result(c, 3401, 280); return r != null && BitConverter.ToInt32(r, 8) == 16; });
+            Check(failedNow >= 150 - SteamUGC.MaxQueuedQueries - SteamUGC.MaxConcurrentQueries - 1 && failedNow < 150, "a full queue fails the surplus queries at once with eResult 16 (" + failedNow + " of 150)");
+            gate2.Set(); SteamUGC.Drain();
+            foreach (var h in hs) Call(o, "ReleaseQueryUGCRequest", h);
+        }
+
+        // tag counts, list filters, preview address hygiene
+        {
+            SteamUGC.Server = fake.Handle; fake.Log.Clear();
+            string Run(Action<long> setup, Func<long> make) { fake.Log.Clear(); var h = make(); setup(h); Send(o, h); var r = fake.Log.Count == 0 ? "NONE" : lastPath(); Call(o, "ReleaseQueryUGCRequest", h); return r; }
+            Func<long> mk = () => Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1);
+            Check(Run(h => { for (var i = 0; i < 33; i++) Call(o, "AddRequiredTag", h, (long)Str("t" + i)); }, mk) == "NONE", "33 required tags: empty answer, no request");
+            Check(Run(h => { for (var i = 0; i < 32; i++) Call(o, "AddRequiredTag", h, (long)Str("t" + i)); }, mk).Contains("&tags=t0%2Ct1%2C"), "32 required tags are sent");
+            Check(Run(h => { for (var i = 0; i < 33; i++) Call(o, "AddExcludedTag", h, (long)Str("x" + i)); }, mk) == "NONE", "33 excluded tags: empty answer, no request");
+            var lp = Run(h => { Call(o, "AddRequiredTag", h, (long)Str("Bot Script")); Call(o, "SetSearchText", h, (long)Str("ai")); Call(o, "SetTimeUpdatedDateRange", h, 5, 9); }, () => Call(o, "CreateQueryUserUGCRequest", 0, 6, 10, 4, 570, 570, 1));
+            Check(lp == "GET api/workshop/query?list=subscribed&userSort=4&accountId=1000&page=1&pageSize=50&tags=Bot%20Script&q=ai&updatedFrom=5&updatedTo=9", "user lists carry tags, search text and date range (" + lp + ")");
+            Check(Run(h => Call(o, "AddRequiredTag", h, (long)Str("a,b")), () => Call(o, "CreateQueryUserUGCRequest", 0, 6, 10, 4, 570, 570, 1)) == "NONE", "user list with a comma tag: empty, no request");
+            fake.Items.Clear(); fake.Order.Clear();
+            var bad = Mk(71, "np"); bad["PreviewUrl"] = "C:\\evil\\x.png"; fake.Add(bad);
+            var rel = Mk(72, "rel"); rel["PreviewUrl"] = "/p/1"; fake.Add(rel);
+            var js = Mk(73, "js"); js["PreviewUrl"] = "javascript:alert(1)"; fake.Add(js);
+            var pr = Mk(74, "proto"); pr["PreviewUrl"] = "//evil.example/x"; fake.Add(pr);
+            var ab = Mk(75, "abs"); ab["PreviewUrl"] = "https://cdn.example/x.png"; fake.Add(ab);
+            var h2 = Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1); Send(o, h2);
+            var buf = Buf(400); var det = Buf(9800); var res = new List<string>();
+            for (uint i = 0; i < 5; i++) { res.Add(Call(o, "GetQueryUGCPreviewURL", h2, i, (long)buf, 400) == 1 ? Ansi(buf) : "-"); }
+            Call(o, "GetQueryUGCResult", h2, 1, (long)det);
+            Check(res[0] == "-" && res[1].EndsWith("/p/1") && res[2] == "-" && res[3] == "-" && res[4] == "https://cdn.example/x.png" && Ansi(det + 9500) == res[1], "preview addresses: only server-relative or http(s) are kept (" + string.Join(" | ", res) + ")");
+            Call(o, "ReleaseQueryUGCRequest", h2);
+        }
         SteamUGC.Server = saved;
     }
 

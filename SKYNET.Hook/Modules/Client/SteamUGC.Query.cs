@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -17,13 +18,26 @@ internal static partial class SteamUGC
     private const int MaxTagChars = 64, MaxCursorChars = 64, MaxSearchChars = 128;
     /// <summary>Memory kept by finished queries, in characters of row text (a hostile server could otherwise fill 256 handles): per handle and in total; the oldest handles are dropped first.</summary>
     internal static int MaxHandleChars = 2_000_000, MaxTotalChars = 24_000_000;
-    private static readonly SemaphoreSlim QuerySlots = new SemaphoreSlim(MaxConcurrentQueries);
+    /// <summary>The server takes at most 32 tags per list (required and excluded each).</summary>
+    private const int MaxTags = 32;
+    /// <summary>Queued queries wait here for the dedicated workers (the shared thread pool is never blocked); a full queue fails the query at once.</summary>
+    internal const int MaxQueuedQueries = 64;
+    private static readonly BlockingCollection<Action> QueryWork = new BlockingCollection<Action>(MaxQueuedQueries);
+    private static int _workersStarted;
+
+    private static bool QueueQuery(Action work)
+    {
+        if (Interlocked.Exchange(ref _workersStarted, 1) == 0)
+            for (var i = 0; i < MaxConcurrentQueries; i++)
+                new Thread(() => { foreach (var w in QueryWork.GetConsumingEnumerable()) { try { w(); } catch (Exception ex) { Log.W("[UGC] query worker: " + ex.GetType().Name); } } }) { IsBackground = true, Name = "skynet-ugc-q" + i }.Start();
+        return QueryWork.TryAdd(work);
+    }
     private const int ETimeout = 16;
 
     /// <summary>Upper bound for one whole query (all requests of it), in ms; a self-test lowers it.</summary>
     internal static int QueryDeadlineMs = 12000;
-    /// <summary>Longest server answer taken as data (characters).</summary>
-    internal const int MaxAnswerChars = 8 * 1024 * 1024;
+    /// <summary>Longest server answer taken as data (characters; at most MaxConcurrentQueries are parsed at once).</summary>
+    internal const int MaxAnswerChars = 4 * 1024 * 1024;
 
     private enum Kind { All, User, Ids }
 
@@ -102,20 +116,24 @@ internal static partial class SteamUGC
             return l;
         }
         if (!ItemsType(q.Matching)) return null;
+        var reqTags = q.Required.Concat(q.Groups.Where(g => g.Count == 1).Select(g => g[0])).Distinct().ToList();   // a one-tag group is a required tag; wider groups are not sent (the contract has no field)
+        if (reqTags.Count > MaxTags || q.Excluded.Count > MaxTags || reqTags.Concat(q.Excluded).Any(t => t.IndexOf(',') >= 0 || !Clean(t, MaxTagChars))) return null;   // a comma cannot be carried by the list parameter and the server refuses long / control-character / too many tags: such a query matches nothing
+        if (q.Cursor.Length > 0 && !Clean(q.Cursor, MaxCursorChars)) return null;
+        var sb = new StringBuilder("api/workshop/query?");
         if (q.Kind == Kind.User)
         {
             string list;
             switch (q.ListType) { case 6: list = "subscribed"; break; case 5: list = "favorited"; break; case 0: list = "published"; break; default: return null; }
-            l.Add("api/workshop/query?list=" + list + "&userSort=" + q.SortOrder + "&accountId=" + q.Account + "&page=" + q.Page + "&pageSize=" + PageSize);
-            return l;
+            sb.Append("list=").Append(list).Append("&userSort=").Append(q.SortOrder).Append("&accountId=").Append(q.Account).Append("&page=").Append(q.Page).Append("&pageSize=").Append(PageSize);
         }
-        if (q.Required.Concat(q.Excluded).Concat(q.Groups.Where(g => g.Count == 1).Select(g => g[0])).Any(t => t.IndexOf(',') >= 0 || !Clean(t, MaxTagChars))) return null;   // a comma cannot be carried by the list parameter and the server refuses long / control-character tags: such a query matches nothing
-        if (q.Cursor.Length > 0 && !Clean(q.Cursor, MaxCursorChars)) return null;
-        var sb = new StringBuilder("api/workshop/query?kind=botscript&sort=" + q.QueryType);
-        if (q.Cursor.Length > 0) sb.Append("&cursor=").Append(Esc(q.Cursor)); else sb.Append("&page=").Append(q.Page);
-        sb.Append("&pageSize=").Append(PageSize);
-        var tags = q.Required.Concat(q.Groups.Where(g => g.Count == 1).Select(g => g[0])).Distinct().ToList();   // a one-tag group is a required tag; wider groups are not sent (the contract has no field)
-        if (tags.Count > 0) sb.Append("&tags=").Append(Esc(string.Join(",", tags)));
+        else
+        {
+            sb.Append("kind=botscript&sort=").Append(q.QueryType);
+            if (q.Cursor.Length > 0) sb.Append("&cursor=").Append(Esc(q.Cursor)); else sb.Append("&page=").Append(q.Page);
+            sb.Append("&pageSize=").Append(PageSize);
+        }
+        // filters (the server applies them to the all-items query and to user lists)
+        if (reqTags.Count > 0) sb.Append("&tags=").Append(Esc(string.Join(",", reqTags)));
         if (q.MatchAny) sb.Append("&tagsAny=1");
         if (q.Excluded.Count > 0) sb.Append("&exclude=").Append(Esc(string.Join(",", q.Excluded)));
         if (q.Search.Length > 0) sb.Append("&q=").Append(Esc(q.Search));
@@ -161,19 +179,15 @@ internal static partial class SteamUGC
         if (paths == null) { Finish(new Data()); return (long)call; }
         var until = Environment.TickCount + QueryDeadlineMs;
         timer = new Timer(_ => { Log.W("[UGC] query timed out"); Finish(new Data { Result = ETimeout }); }, null, QueryDeadlineMs, Timeout.Infinite);
-        ThreadPool.QueueUserWorkItem(_ =>
+        var queued = QueueQuery(() =>
         {
-            Data d; var got = false;
-            try
-            {
-                got = QuerySlots.Wait(Math.Max(0, until - Environment.TickCount));   // at most a few queries talk to the server at once; waiting counts against the deadline
-                d = got && Volatile.Read(ref gate) == 0 ? Fetch(q, paths, until, () => Volatile.Read(ref gate) != 0) : new Data { Result = ETimeout };
-            }
+            Data d;
+            try { d = Volatile.Read(ref gate) == 0 ? Fetch(q, paths, until, () => Volatile.Read(ref gate) != 0) : new Data { Result = ETimeout }; }   // a query that waited past its deadline is skipped
             catch (TimeoutException) { d = new Data { Result = ETimeout }; }
             catch (Exception ex) { Log.W("[UGC] query failed: " + ex.GetType().Name); d = new Data { Result = EFail }; }
-            finally { if (got) QuerySlots.Release(); }
             Finish(d);
         });
+        if (!queued) { Log.W("[UGC] query queue full"); Finish(new Data { Result = ETimeout }); }   // overloaded: fail fast, never block the game or the pool
         return (long)call;
     }
 
