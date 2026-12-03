@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SKYNET_server.Models;
 using SKYNET_server.Persistence.Entities;
+using SKYNET_server.Services.Workshop;
 
 namespace SKYNET_server.Services;
 
@@ -35,8 +36,16 @@ public sealed partial class SteamApiStateService
         var item = db.WorkshopItems.AsNoTracking().SingleOrDefault(record =>
             record.PublishedFileId == publishedFileId &&
             record.ConsumerAppId == appId);
-        return item == null ? null : MapWorkshopItem(item);
+        return item == null || !IsServable(item, appId) ? null : MapWorkshopItem(item);
     }
+
+    /// <summary>
+    /// The one visibility rule for what a client may see of a workshop row. Rows a client registered keep the old rule
+    /// (same app); hosted rows are born hidden and are served only while public and not banned.
+    /// </summary>
+    internal static bool IsServable(WorkshopItemRecord record, uint appId) =>
+        record.ConsumerAppId == appId &&
+        (!record.Hosted || (record.Visibility == WorkshopConstants.VisibilityPublic && !record.Banned));
 
     public ApiWorkshopItem? PutWorkshopItem(string token, ulong publishedFileId, ApiWorkshopItem payload)
     {
@@ -48,9 +57,17 @@ public sealed partial class SteamApiStateService
         }
 
         using var db = _steamDbFactory.CreateDbContext();
+        // Ids the server hands out itself (local range, an import in progress) can never be created or taken by a client.
+        if (WorkshopConstants.IsLocalId(publishedFileId) || WorkshopImportGuard.IsImporting(publishedFileId) ||
+            IsWorkshopPseudoOwner(steamId))
+        {
+            return null;
+        }
+
         var record = db.WorkshopItems.SingleOrDefault(item => item.PublishedFileId == publishedFileId);
+        // Hosted rows are never touched by a client, whoever owns them (defence in depth next to the owner rule).
         if (record != null &&
-            (record.OwnerSteamId != steamId || record.ConsumerAppId != appId))
+            (record.Hosted || record.OwnerSteamId != steamId || record.ConsumerAppId != appId))
         {
             return null;
         }
@@ -103,7 +120,7 @@ public sealed partial class SteamApiStateService
         var item = db.WorkshopItems.SingleOrDefault(record =>
             record.PublishedFileId == publishedFileId &&
             record.ConsumerAppId == appId);
-        if (item == null || item.Banned)
+        if (item == null || item.Banned || !IsServable(item, appId))
         {
             return new ApiWorkshopMutationResult();
         }
@@ -169,6 +186,7 @@ public sealed partial class SteamApiStateService
 
         return query
             .AsEnumerable()
+            .Where(row => IsServable(row.Item, appId))
             .Select(row => MapWorkshopSubscription(row.Subscription, row.Item))
             .ToList();
     }
@@ -212,5 +230,32 @@ public sealed partial class SteamApiStateService
     {
         var normalized = (value ?? string.Empty).Replace("\0", string.Empty).Trim();
         return normalized.Length <= maxLength ? normalized : normalized[..maxLength];
+    }
+}
+
+public sealed partial class SteamApiStateService
+{
+    internal static bool IsWorkshopPseudoOwner(ulong steamId) => steamId == WorkshopConstants.PseudoOwnerSteamId;
+
+    /// <summary>
+    /// Makes sure the hidden owner of hosted items exists as a user (so persona lookups of the item owner resolve) and returns its id.
+    /// It has no web account, cannot open a session and is left out of every social list.
+    /// </summary>
+    public ulong EnsureWorkshopPseudoOwner()
+    {
+        lock (_sync)
+        {
+            if (!_state.Users.ContainsKey(WorkshopConstants.PseudoOwnerSteamId))
+            {
+                var user = CreateUserLocked(
+                    WorkshopConstants.PseudoOwnerSteamId,
+                    WorkshopConstants.PseudoOwnerAccountId,
+                    WorkshopConstants.AllowedApp,
+                    WorkshopConstants.PseudoOwnerName);
+                user.PersonaState = 0;
+            }
+
+            return WorkshopConstants.PseudoOwnerSteamId;
+        }
     }
 }

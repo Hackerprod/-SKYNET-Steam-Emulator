@@ -1,0 +1,364 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using SKYNET_server.Persistence;
+using SKYNET_server.Persistence.Entities;
+
+namespace SKYNET_server.Services.Workshop;
+
+public sealed class WorkshopImportRequest
+{
+    public uint AppId { get; set; } = WorkshopConstants.AllowedApp;
+    /// <summary>The original Steam id, or 0 to allocate one in the local range.</summary>
+    public ulong PublishedFileId { get; set; }
+    public string Kind { get; set; } = WorkshopConstants.KindBotScript;
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string Tags { get; set; } = string.Empty;
+    public string License { get; set; } = string.Empty;
+    public string SourceNote { get; set; } = string.Empty;
+    public uint TimeUpdated { get; set; }
+    /// <summary>Optional preview image bytes (png or jpeg, validated by magic bytes and size).</summary>
+    public byte[]? Preview { get; set; }
+}
+
+public enum WorkshopImportStatus { Imported, Conflict, Invalid, NotAllowed }
+
+public sealed class WorkshopImportResult
+{
+    public WorkshopImportStatus Status { get; init; }
+    public string Message { get; init; } = string.Empty;
+    public ulong PublishedFileId { get; init; }
+    public int Revision { get; init; }
+    public WorkshopPackageResult? Package { get; init; }
+    public bool Success => Status == WorkshopImportStatus.Imported;
+}
+
+/// <summary>
+/// One import path for folder, zip and steamcmd output: stage, validate and package, then commit the files and the
+/// database row together. A failed import leaves the previous revision serving.
+/// </summary>
+public sealed class WorkshopImportService
+{
+    private readonly IDbContextFactory<SteamDbContext> _db;
+    private readonly WorkshopStorage _storage;
+    private readonly Func<ulong> _ownerProvider;
+    private readonly WorkshopLimits _limits;
+    private readonly ILogger _logger;
+    private readonly object _gate = new();
+
+    public WorkshopImportService(
+        IDbContextFactory<SteamDbContext> db,
+        WorkshopStorage storage,
+        Func<ulong> ownerProvider,
+        WorkshopLimits? limits = null,
+        ILogger? logger = null)
+    {
+        _db = db;
+        _storage = storage;
+        _ownerProvider = ownerProvider;
+        _limits = limits ?? WorkshopLimits.Default;
+        _logger = logger ?? NullLogger.Instance;
+    }
+
+    public WorkshopStorage Storage => _storage;
+
+    public WorkshopImportResult ImportFolder(string folderPath, WorkshopImportRequest request, string source = "folder")
+    {
+        try
+        {
+            using var src = new WorkshopFolderSource(folderPath);
+            return Import(src, request, source);
+        }
+        catch (WorkshopImportException ex)
+        {
+            return Refused(ex.Message, request.PublishedFileId);
+        }
+    }
+
+    public WorkshopImportResult ImportZip(string zipPath, WorkshopImportRequest request)
+    {
+        try
+        {
+            using var src = new WorkshopZipSource(zipPath, _limits);
+            return Import(src, request, "zip");
+        }
+        catch (WorkshopImportException ex)
+        {
+            return Refused(ex.Message, request.PublishedFileId);
+        }
+    }
+
+    public WorkshopImportResult Import(IWorkshopSource source, WorkshopImportRequest request, string sourceName)
+    {
+        if (request.AppId != WorkshopConstants.AllowedApp)
+        {
+            return new WorkshopImportResult { Status = WorkshopImportStatus.NotAllowed, Message = "only app 570 is supported", PublishedFileId = request.PublishedFileId };
+        }
+
+        if (!string.Equals(request.Kind, WorkshopConstants.KindBotScript, StringComparison.Ordinal))
+        {
+            return Refused("only the bot script kind is supported", request.PublishedFileId);
+        }
+
+        lock (_gate)
+        {
+            ulong id;
+            try
+            {
+                id = request.PublishedFileId != 0 ? request.PublishedFileId : AllocateLocalId();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Refused(ex.Message, 0);
+            }
+
+            if (!WorkshopImportGuard.TryBegin(id))
+            {
+                return Refused("an import of this id is already running", id);
+            }
+
+            string? staging = null;
+            try
+            {
+                int expectedRevision;
+                using (var db = _db.CreateDbContext())
+                {
+                    var existing = db.WorkshopItems.AsNoTracking().SingleOrDefault(r => r.PublishedFileId == id);
+                    if (existing != null && !existing.Hosted)
+                    {
+                        return Conflict(id);
+                    }
+
+                    expectedRevision = (existing?.Revision ?? 0) + 1;
+                }
+
+                staging = _storage.NewStagingDirectory();
+                var package = WorkshopPackager.Build(source, request.Kind, staging, expectedRevision, _limits);
+                var previewFile = WritePreview(request, staging);
+                var committed = Commit(id, request, sourceName, package, previewFile, staging, expectedRevision);
+                if (committed != null)
+                {
+                    return committed;
+                }
+
+                staging = null; // moved into place
+                var finalDirectory = _storage.RevisionDirectory(WorkshopConstants.AllowedApp, id, expectedRevision);
+                package.PackagePath = Path.Combine(finalDirectory, "package.zip");
+                package.ManifestPath = Path.Combine(finalDirectory, "manifest.json");
+                _logger.LogInformation("Workshop item {Id} imported as revision {Revision} ({Files} files, {Bytes} bytes, source {Source})",
+                    id, expectedRevision, package.FileCount, package.PackageSize, sourceName);
+                return new WorkshopImportResult
+                {
+                    Status = WorkshopImportStatus.Imported,
+                    Message = "imported",
+                    PublishedFileId = id,
+                    Revision = expectedRevision,
+                    Package = package
+                };
+            }
+            catch (WorkshopImportException ex)
+            {
+                return Refused(ex.Message, id);
+            }
+            finally
+            {
+                if (staging != null)
+                {
+                    WorkshopStorage.TryDelete(staging);
+                }
+
+                WorkshopImportGuard.End(id);
+            }
+        }
+    }
+
+    // Returns a refusal result, or null when committed (the staging folder was moved into its revision folder).
+    private WorkshopImportResult? Commit(ulong id, WorkshopImportRequest request, string sourceName, WorkshopPackageResult package, string previewFile, string staging, int expectedRevision)
+    {
+        var owner = _ownerProvider();
+        var revisionDirectory = _storage.RevisionDirectory(WorkshopConstants.AllowedApp, id, expectedRevision);
+        using var db = _db.CreateDbContext();
+        using var transaction = db.Database.BeginTransaction();
+        var row = db.WorkshopItems.SingleOrDefault(r => r.PublishedFileId == id);
+        if (row != null && !row.Hosted)
+        {
+            return Conflict(id);
+        }
+
+        if ((row?.Revision ?? 0) + 1 != expectedRevision)
+        {
+            throw new WorkshopImportException("the item changed during the import, try again");
+        }
+
+        var now = checked((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        if (row == null)
+        {
+            row = new WorkshopItemRecord
+            {
+                PublishedFileId = id,
+                CreatorAppId = WorkshopConstants.AllowedApp,
+                ConsumerAppId = WorkshopConstants.AllowedApp,
+                OwnerSteamId = owner,
+                FileType = 0,
+                Visibility = WorkshopConstants.VisibilityPrivate, // born hidden (licence gate)
+                AcceptedForUse = true,
+                TimeCreated = now,
+                Hosted = true
+            };
+            db.WorkshopItems.Add(row);
+        }
+
+        row.Kind = request.Kind;
+        row.Revision = expectedRevision;
+        row.ContentSha256 = package.PackageSha256;
+        row.FileCount = package.FileCount;
+        row.FileSize = package.PackageSize;
+        row.TotalFilesSize = package.TotalSize;
+        row.FileName = "package.zip";
+        row.PreviewFile = previewFile;
+        row.Source = sourceName;
+        row.TimeUpdated = request.TimeUpdated != 0 ? request.TimeUpdated : now;
+        row.OwnerSteamId = owner;
+        row.VotesUp = 0;
+        row.VotesDown = 0;
+        row.Score = 0;
+        if (request.Title.Length > 0 || row.Title.Length == 0)
+        {
+            row.Title = Limit(request.Title.Length > 0 ? request.Title : "Workshop item " + WorkshopConstants.FormatId(id), 128);
+        }
+
+        if (request.Description.Length > 0) row.Description = Limit(request.Description, 7999);
+        if (request.Tags.Length > 0 || row.Tags.Length == 0) row.Tags = Limit(request.Tags.Length > 0 ? request.Tags : WorkshopConstants.KindBotScript, 1024);
+        if (request.License.Length > 0) row.License = Limit(request.License, 512);
+        if (request.SourceNote.Length > 0) row.SourceNote = Limit(request.SourceNote, 2000);
+
+        var itemDirectory = Path.GetDirectoryName(revisionDirectory)!;
+        Directory.CreateDirectory(itemDirectory);
+        WorkshopStorage.TryDelete(revisionDirectory); // leftover of a crashed import (the database never referenced it)
+        Directory.Move(staging, revisionDirectory);
+        try
+        {
+            db.SaveChanges();
+            transaction.Commit();
+        }
+        catch
+        {
+            WorkshopStorage.TryDelete(revisionDirectory);
+            throw;
+        }
+
+        // Only the latest revision is kept.
+        foreach (var other in Directory.EnumerateDirectories(itemDirectory, "r*"))
+        {
+            if (!string.Equals(Path.GetFullPath(other), revisionDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                WorkshopStorage.TryDelete(other);
+            }
+        }
+
+        return null;
+    }
+
+    private string WritePreview(WorkshopImportRequest request, string staging)
+    {
+        var preview = request.Preview;
+        if (preview == null || preview.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (preview.Length > _limits.MaxPreviewBytes)
+        {
+            throw new WorkshopImportException("preview image too large");
+        }
+
+        string extension;
+        if (preview.Length > 8 && preview[0] == 0x89 && preview[1] == 0x50 && preview[2] == 0x4E && preview[3] == 0x47)
+        {
+            extension = "png";
+        }
+        else if (preview.Length > 3 && preview[0] == 0xFF && preview[1] == 0xD8 && preview[2] == 0xFF)
+        {
+            extension = "jpg";
+        }
+        else
+        {
+            throw new WorkshopImportException("preview image is neither png nor jpeg");
+        }
+
+        var name = "preview." + extension;
+        File.WriteAllBytes(Path.Combine(staging, name), preview);
+        return name;
+    }
+
+    private ulong AllocateLocalId()
+    {
+        using var db = _db.CreateDbContext();
+        var highest = db.WorkshopItems.AsNoTracking()
+            .Where(r => r.PublishedFileId >= WorkshopConstants.LocalIdBase && r.PublishedFileId < WorkshopConstants.LocalIdBase + WorkshopConstants.LocalIdSpan)
+            .Select(r => r.PublishedFileId)
+            .AsEnumerable()
+            .DefaultIfEmpty(WorkshopConstants.LocalIdBase)
+            .Max();
+        if (highest + 1 >= WorkshopConstants.LocalIdBase + WorkshopConstants.LocalIdSpan)
+        {
+            throw new InvalidOperationException("the local id range is exhausted");
+        }
+
+        return highest + 1;
+    }
+
+    /// <summary>Admin action: delete a row a client registered at this id (and its subscriptions) so an import can use the id.</summary>
+    public bool DeleteForeignRow(ulong id)
+    {
+        using var db = _db.CreateDbContext();
+        var row = db.WorkshopItems.SingleOrDefault(r => r.PublishedFileId == id);
+        if (row == null || row.Hosted)
+        {
+            return false;
+        }
+
+        db.WorkshopSubscriptions.RemoveRange(db.WorkshopSubscriptions.Where(s => s.PublishedFileId == id));
+        db.WorkshopItems.Remove(row);
+        db.SaveChanges();
+        return true;
+    }
+
+    /// <summary>Admin action: the client-registered row becomes hosted, owned by the pseudo user and hidden; subscriptions stay.</summary>
+    public bool AdoptForeignRow(ulong id)
+    {
+        using var db = _db.CreateDbContext();
+        var row = db.WorkshopItems.SingleOrDefault(r => r.PublishedFileId == id);
+        if (row == null || row.Hosted || row.ConsumerAppId != WorkshopConstants.AllowedApp)
+        {
+            return false;
+        }
+
+        row.Hosted = true;
+        row.Kind = WorkshopConstants.KindBotScript;
+        row.Revision = 0;
+        row.OwnerSteamId = _ownerProvider();
+        row.Visibility = WorkshopConstants.VisibilityPrivate;
+        row.VotesUp = 0;
+        row.VotesDown = 0;
+        row.Score = 0;
+        db.SaveChanges();
+        return true;
+    }
+
+    private static WorkshopImportResult Conflict(ulong id) => new()
+    {
+        Status = WorkshopImportStatus.Conflict,
+        PublishedFileId = id,
+        Message = "a row registered by a client already exists at this id; delete it or adopt it first (nothing was changed)"
+    };
+
+    private static WorkshopImportResult Refused(string message, ulong id) =>
+        new() { Status = WorkshopImportStatus.Invalid, Message = message, PublishedFileId = id };
+
+    private static string Limit(string value, int max)
+    {
+        var clean = value.Replace("\0", string.Empty).Trim();
+        return clean.Length <= max ? clean : clean[..max];
+    }
+}

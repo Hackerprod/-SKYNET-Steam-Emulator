@@ -111,6 +111,18 @@ public class WorkshopItemRecord
     public uint VotesUp { get; set; }
     public uint VotesDown { get; set; }
     public float Score { get; set; }
+
+    // Hosted items (steam-core v6): bot-script packages imported by the admin and served by this server.
+    // Votes stay 0 for them. Subscribers are derived from WorkshopSubscriptions, not stored.
+    public bool Hosted { get; set; }
+    public string Kind { get; set; } = string.Empty;
+    public int Revision { get; set; }
+    public string ContentSha256 { get; set; } = string.Empty;
+    public int FileCount { get; set; }
+    public string PreviewFile { get; set; } = string.Empty;
+    public string License { get; set; } = string.Empty;
+    public string SourceNote { get; set; } = string.Empty;
+    public string Source { get; set; } = string.Empty;
 }
 
 public class WorkshopSubscriptionRecord

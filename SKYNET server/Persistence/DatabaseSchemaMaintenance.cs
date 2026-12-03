@@ -7,7 +7,7 @@ internal static class DatabaseSchemaMaintenance
 {
     private const string SteamComponent = "steam-core";
     private const string DotaComponent = "dota-core";
-    private const int SteamVersion = 5;
+    private const int SteamVersion = 6;
     private const int DotaVersion = 3;
     private const string BackendsComponent = "backends-core";
     private const int BackendsVersion = 1;
@@ -21,12 +21,19 @@ internal static class DatabaseSchemaMaintenance
     public static void EnsureSteamCurrent(SteamDbContext context)
     {
         EnsureSchemaVersionTable(context);
-        if (GetVersion(context, SteamComponent) < SteamVersion)
+        var current = GetVersion(context, SteamComponent);
+        if (current < SteamVersion)
         {
-            EnsureSteamLeaderboards(context);
-            EnsureSteamWorkshop(context);
-            EnsureSteamInventory(context);
-            EnsureSteamAppState(context);
+            if (current < 5)
+            {
+                EnsureSteamLeaderboards(context);
+                EnsureSteamWorkshop(context);
+                EnsureSteamInventory(context);
+                EnsureSteamAppState(context);
+            }
+
+            // v6: hosted workshop items. Always idempotent (columns are only added when missing).
+            EnsureSteamWorkshopHosted(context);
             SetVersion(context, SteamComponent, SteamVersion);
         }
     }
@@ -260,6 +267,44 @@ internal static class DatabaseSchemaMaintenance
             CREATE INDEX IF NOT EXISTS IX_WorkshopSubscriptions_PublishedFileId
             ON WorkshopSubscriptions (PublishedFileId);
             """);
+    }
+
+    private static void EnsureSteamWorkshopHosted(SteamDbContext context)
+    {
+        var connection = (SqliteConnection)context.Database.GetDbConnection();
+        var closeWhenDone = connection.State == System.Data.ConnectionState.Closed;
+        if (closeWhenDone) connection.Open();
+        try
+        {
+            if (!TableExists(connection, "WorkshopItems"))
+            {
+                return;
+            }
+
+            (string Name, string Definition)[] columns =
+            {
+                ("Hosted", "INTEGER NOT NULL DEFAULT 0"),
+                ("Kind", "TEXT NOT NULL DEFAULT ''"),
+                ("Revision", "INTEGER NOT NULL DEFAULT 0"),
+                ("ContentSha256", "TEXT NOT NULL DEFAULT ''"),
+                ("FileCount", "INTEGER NOT NULL DEFAULT 0"),
+                ("PreviewFile", "TEXT NOT NULL DEFAULT ''"),
+                ("License", "TEXT NOT NULL DEFAULT ''"),
+                ("SourceNote", "TEXT NOT NULL DEFAULT ''"),
+                ("Source", "TEXT NOT NULL DEFAULT ''"),
+            };
+            foreach (var (name, definition) in columns)
+            {
+                if (!ColumnExists(connection, "WorkshopItems", name))
+                {
+                    Execute(connection, null, $"ALTER TABLE WorkshopItems ADD COLUMN {name} {definition};");
+                }
+            }
+        }
+        finally
+        {
+            if (closeWhenDone) connection.Close();
+        }
     }
 
     private static void EnsureSteamInventory(SteamDbContext context)

@@ -22,6 +22,7 @@ public sealed partial class SteamApiStateService
             }
 
             return _state.Users.Values
+                .Where(u => !IsWorkshopPseudoOwner(u.SteamId))
                 .OrderBy(u => u.PersonaName)
                 .Select(user =>
                 {
@@ -230,7 +231,7 @@ public sealed partial class SteamApiStateService
             var result = new Dictionary<string, int>();
             foreach (var steamId in _state.Users.Keys)
             {
-                if (steamId != session!.SteamId)
+                if (steamId != session!.SteamId && !IsWorkshopPseudoOwner(steamId))
                 {
                     result[steamId.ToString()] = GetRelationshipLocked(session.SteamId, steamId);
                 }
@@ -287,7 +288,7 @@ public sealed partial class SteamApiStateService
 
     private bool SendFriendRequestLocked(ulong fromSteamId, ulong targetSteamId)
     {
-        if (fromSteamId == targetSteamId || !_state.Users.ContainsKey(fromSteamId) || !_state.Users.ContainsKey(targetSteamId))
+        if (fromSteamId == targetSteamId || IsWorkshopPseudoOwner(fromSteamId) || IsWorkshopPseudoOwner(targetSteamId) || !_state.Users.ContainsKey(fromSteamId) || !_state.Users.ContainsKey(targetSteamId))
         {
             return false;
         }
@@ -397,7 +398,7 @@ public sealed partial class SteamApiStateService
 
         if (_state.FriendLinks.TryGetValue(steamId, out var friendLinks))
         {
-            foreach (var friendSteamId in friendLinks.Where(id => id != steamId && _state.Users.ContainsKey(id)))
+            foreach (var friendSteamId in friendLinks.Where(id => id != steamId && !IsWorkshopPseudoOwner(id) && _state.Users.ContainsKey(id)))
             {
                 result[friendSteamId] = CloneUserForViewerLocked(_state.Users[friendSteamId], steamId);
             }
@@ -416,7 +417,7 @@ public sealed partial class SteamApiStateService
             var other = request.FromSteamId == steamId ? request.ToSteamId
                 : request.ToSteamId == steamId ? request.FromSteamId
                 : 0UL;
-            if (other == 0 || other == steamId || result.ContainsKey(other) || !_state.Users.TryGetValue(other, out var otherUser))
+            if (other == 0 || other == steamId || IsWorkshopPseudoOwner(other) || result.ContainsKey(other) || !_state.Users.TryGetValue(other, out var otherUser))
             {
                 continue;
             }
