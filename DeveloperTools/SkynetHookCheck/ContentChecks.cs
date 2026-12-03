@@ -96,12 +96,105 @@ internal static class ContentChecks
             N.DataDir = tmp;
             Drain(false); Drain(true);
             Ugc(tmp);
+            UgcTraceChecks(tmp);
             GameServerStats();
             Gaps(tmp);
         }
         finally { Srv.C = oldCfg; Srv.SelfId = oldSelf; N.DataDir = oldDir; try { Directory.Delete(tmp, true); } catch { } }
         Console.WriteLine("selftest content: UGC, game server stats and the gap ports, " + _checks + " checks" + (_bad == 0 ? " ok" : " FAIL"));
         return _bad;
+    }
+
+    // ---------------------------------------------------------------- UgcTrace ----------------------------------------------------------------
+
+    private static void UgcTraceChecks(string tmp)
+    {
+        var file = Path.Combine(tmp, "trace", "ugc-trace.log");
+        string[] Lines() { UgcTrace.Flush(3000); return File.Exists(file) ? File.ReadAllLines(file) : new string[0]; }
+        SteamUGC.Server = (method, path, body) => null;
+        var u = Obj("STEAMUGC_INTERFACE_VERSION021");
+        var fr = Obj("SteamFriends017");
+        var http = Obj("STEAMHTTP_INTERFACE_VERSION003");
+        var apps = Obj("STEAMAPPS_INTERFACE_VERSION008");
+        var badBefore = _bad;
+        var secretUrl = "https://steamcommunity.com/sharedfiles/filedetails/?id=855965029&access_token=SECRETTOKEN123&sessionid=ABCDEF&l=english";
+        var userPath = @"C:\Users\SomeoneReal\AppData\x.txt";
+
+        void Drive(int times)
+        {
+            for (var i = 0; i < times; i++)
+            {
+                var q = Call(u, "CreateQueryAllUGCRequestPage", 0, 0, 570, 570, 1);
+                Call(u, "SetSearchText", q, (long)Str("bots " + new string('x', 400)));
+                var tags = Marshal.AllocHGlobal(16); var arr = Marshal.AllocHGlobal(8 * 20);
+                for (var k = 0; k < 20; k++) Marshal.WriteIntPtr(arr, k * 8, Str("tag" + k));
+                Marshal.WriteIntPtr(tags, 0, arr); Marshal.WriteInt32(tags, 8, 20);
+                Call(u, "AddRequiredTagGroup", q, (long)tags);
+                Call(u, "SendQueryUGCRequest", q);
+                var stat = Buf(8, 0);
+                Call(u, "GetQueryUGCStatistic", q, 0, 4, (long)stat);
+                Call(u, "GetItemState", 855965029);
+                Call(u, "GetNumSubscribedItems", 0);
+                Call(u, "ReleaseQueryUGCRequest", q);
+                Marshal.FreeHGlobal(stat);
+            }
+        }
+
+        // OFF: nothing is written and nothing is created
+        Check(!UgcTrace.On && !File.Exists(file), "ugc trace is off by default");
+        Drive(3);
+        Call(fr, "ActivateGameOverlayToWebPage", (long)Str(secretUrl), 0);
+        var offState = new[] { Call(u, "GetItemState", 855965029), Call(u, "GetNumSubscribedItems", 0), Call(u, "CreateQueryAllUGCRequestPage", 0, 0, 570, 570, 1) };
+        Check(Lines().Length == 0 && !File.Exists(file), "trace off: no file, no lines");
+
+        // ON: calls are logged with decoded arguments, the answers do not change
+        UgcTrace.Start(file);
+        Drive(1);
+        var onState = new[] { Call(u, "GetItemState", 855965029), Call(u, "GetNumSubscribedItems", 0), Call(u, "CreateQueryAllUGCRequestPage", 0, 0, 570, 570, 1) };
+        Check(onState[0] == offState[0] && onState[1] == offState[1], "trace on: return values of the UGC calls are unchanged");
+        Call(fr, "ActivateGameOverlayToWebPage", (long)Str(secretUrl), 0);
+        Call(fr, "ActivateGameOverlay", (long)Str("friends"));
+        Call(fr, "ActivateGameOverlayToUser", (long)Str("chat"), 76561198012345678);
+        var hreq = Call(http, "CreateHTTPRequest", 1, (long)Str("https://api.steampowered.com/IPublishedFileService/QueryFiles/v1/?key=APIKEYSECRET&query_type=1"));
+        Call(http, "SetHTTPRequestHeaderValue", hreq, (long)Str("Authorization"), (long)Str("Bearer SECRETBEARER"));
+        var other = Call(http, "CreateHTTPRequest", 1, (long)Str("https://example.com/other?x=1"));
+        Call(http, "SetHTTPRequestHeaderValue", other, (long)Str("X-Unrelated"), (long)Str("v"));
+        Call(apps, "GetAppInstallDir", 570, (long)Buf(64), 64);
+        Call(fr, "ActivateGameOverlayToWebPage", (long)Str("file:///" + userPath), 0);
+        Hub.Post(3405, new byte[32]); Hub.Post(2000, new byte[8]);
+        Hub.CompleteCall(Hub.NewCall(), 3401, new byte[280]);
+        Drain(false);
+        var all = Lines(); var text = string.Join("\n", all);
+        Check(all.Any(l => l.Contains("UGC021.CreateQueryAllUGCRequestPage(") && l.Contains("eQueryType=")), "trace on: query creation logged with its arguments");
+        Check(all.Any(l => l.Contains("SetSearchText(") && l.Contains("pSearchText=\"bots ")), "trace on: search text logged");
+        Check(all.Any(l => l.Contains("SendQueryUGCRequest(")) && all.Any(l => l.Contains("GetQueryUGCStatistic(") && l.Contains("eStatType=4") && l.Contains("pStatValue=ptr")) && all.Any(l => l.Contains("GetItemState(") && l.Contains("nPublishedFileID=855965029") && l.Contains("-> ")), "trace on: send, statistic (out pointer not read), item state with return");
+        Check(all.Any(l => l.Contains("ActivateGameOverlayToWebPage(") && l.Contains("id=855965029") && l.Contains("l=english")), "trace on: page-link URL logged with the item id");
+        Check(!text.Contains("SECRETTOKEN123") && !text.Contains("ABCDEF") && !text.Contains("SECRETBEARER") && !text.Contains("APIKEYSECRET") && !text.Contains("SomeoneReal"), "trace on: tokens, session ids, keys, bearer values and the user name are redacted");
+        Check(text.Contains("access_token=<redacted>") && text.Contains("%USERPROFILE%") && text.Contains("pchHeaderValue=<redacted>"), "trace on: redaction markers present");
+        Check(text.Contains("steamID=sid*5678") && !text.Contains("76561198012345678"), "trace on: SteamID shortened to 4 digits");
+        Check(text.Contains("HTTP003.CreateHTTPRequest(") && text.Contains("IPublishedFileService") && !text.Contains("example.com") && !text.Contains("X-Unrelated"), "trace on: only Workshop-looking HTTP requests are followed");
+        Check(text.Contains("APPS008.GetAppInstallDir(") && !text.Contains("pchFolder=\""), "trace on: ISteamApps calls logged, out buffer not read");
+        Check(text.Contains("callback id=3405") && text.Contains("call result id=3401") && !text.Contains("id=2000"), "trace on: Workshop callbacks and call results (13xx/34xx) only");
+
+        if (_bad > badBefore) foreach (var l in all.Take(60)) Console.WriteLine("  trace: " + l);
+        // caps: strings, arrays, per-slot repetition, file size
+        Check(all.Any(l => l.Contains("pSearchText=\"bots ") && l.Contains("...(+")) && !all.Any(l => l.Contains(new string('x', 200))), "caps: a long string is cut at 120 characters");
+        Check(all.Any(l => l.Contains("pTagGroups=[") && l.Contains("tag7") && !l.Contains("tag8") && l.Contains("+12 more")), "caps: a string array shows 8 elements and a count");
+        UgcTrace.FullCallsUgc = 5;
+        var before = Lines().Length;
+        for (var i = 0; i < 300; i++) Call(u, "GetNumSubscribedItems", 0);
+        var added = Lines().Length - before;
+        Check(added > 0 && added < 15, "caps: a slot called 300 times adds " + added + " lines (full then powers of two)");
+        UgcTrace.FullCallsUgc = 2000;
+        UgcTrace.MaxFileBytes = 20000;
+        for (var i = 0; i < 400; i++) Call(u, "SetSearchText", 1, (long)Str("filler line number " + i));
+        var len = File.Exists(file) ? new FileInfo(file).Length : 0;
+        Check(len > 0 && len <= 20000 + 4096 && Lines().Any(l => l.Contains("oldest half dropped")), "caps: the file stays near its cap (" + len + " bytes) and drops its oldest half");
+        UgcTrace.MaxFileBytes = 5L << 20;
+        UgcTrace.Stop();
+        var n1 = Lines().Length;
+        Call(u, "GetItemState", 1); Call(fr, "ActivateGameOverlayToWebPage", (long)Str("https://x/"), 0);
+        Check(Lines().Length == n1, "trace stopped: no further lines");
     }
 
     // ---------------------------------------------------------------- ISteamUGC ----------------------------------------------------------------

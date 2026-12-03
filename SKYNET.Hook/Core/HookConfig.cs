@@ -105,6 +105,9 @@ internal sealed class HookConfig
     /// <summary>[Game Settings] LazyShim = true or env SKYNET_LAZY_SHIM=1: no pre-wake LoadLibrary / IAT patch; the shim is armed by LibraryWatch when the game loads its own steam_api64.</summary>
     public bool LazyShim;
 
+    /// <summary>[Debug] UgcTrace = true or env SKYNET_UGC_TRACE=1: the redacted ISteamUGC / Workshop-dialog trace (ugc-trace.log), off by default.</summary>
+    public bool UgcTrace;
+
     public const string DefaultServer = "http://127.0.0.1:27080/";
     public bool Dedicated => Role == "dedicated";
 
@@ -120,6 +123,8 @@ internal sealed class HookConfig
         if (ini.Last("Game Settings", "AppId") is { } a && uint.TryParse(a, out var appId)) c.AppId = appId;
         if (ini.Last("Game Settings", "LazyShim") is { } lz && bool.TryParse(lz.Trim(), out var lzb)) c.LazyShim = lzb;
         if (Environment.GetEnvironmentVariable("SKYNET_LAZY_SHIM") is { } lze && (lze.Trim() == "1" || lze.Trim().Equals("true", StringComparison.OrdinalIgnoreCase))) c.LazyShim = true;
+        if (ini.Last("Debug", "UgcTrace") is { } ut && bool.TryParse(ut.Trim(), out var utb)) c.UgcTrace = utb;
+        if (Environment.GetEnvironmentVariable("SKYNET_UGC_TRACE") is { } ute && (ute.Trim() == "1" || ute.Trim().Equals("true", StringComparison.OrdinalIgnoreCase))) c.UgcTrace = true;
         c.CompatibilityAppId = ini.GetUInt("Game Settings", "CompatibilityAppId", 0);
         c.ReportedAppId = c.CompatibilityAppId != 0 ? c.CompatibilityAppId : c.AppId;
         if (ini.Get("Game Settings", "Languaje") is { Length: > 0 } lang) c.Language = lang;
@@ -151,11 +156,12 @@ internal sealed class HookConfig
 
     /// <summary>steam_api.log or steam_api.&lt;suffix&gt;.log, and the hits table next to it (a client and several dedicated servers share the game's SKYNET folder).</summary>
     public string LogFileName => LogSuffix.Length > 0 ? "steam_api." + LogSuffix + ".log" : "steam_api.log";
+    public string UgcTraceFileName => LogSuffix.Length > 0 ? "ugc-trace." + LogSuffix + ".log" : "ugc-trace.log";
     public string HitsFileName => LogSuffix.Length > 0 ? "steam_api." + LogSuffix + ".hits.tsv" : "steam_api.hits.tsv";
 
     public override string ToString() =>
         "Role=" + Role + " ini=" + IniPath + " ClientInstanceId=" + ClientInstanceId + " AppId=" + AppId +
         (CompatibilityAppId != 0 ? " CompatibilityAppId=" + CompatibilityAppId : "") + " ReportedAppId=" + ReportedAppId + " lang=" + Language +
         " account=" + AccountId + " persona=" + PersonaName + " server=" + ServerUrl + " logSuffix=" + LogSuffix +
-        (CaptureSession.Length > 0 ? " captureSession=" + CaptureSession : "") + (LazyShim ? " lazyShim" : "") + (CaptureGc ? " captureGc" : "") + (CaptureNet ? " captureNet" : "") + (RelayPort > 0 ? " relayPort=" + RelayPort : "") + (RelayHosts.Length > 0 ? " relayHosts=" + string.Join(",", RelayHosts) : "");
+        (CaptureSession.Length > 0 ? " captureSession=" + CaptureSession : "") + (LazyShim ? " lazyShim" : "") + (UgcTrace ? " ugcTrace" : "") + (CaptureGc ? " captureGc" : "") + (CaptureNet ? " captureNet" : "") + (RelayPort > 0 ? " relayPort=" + RelayPort : "") + (RelayHosts.Length > 0 ? " relayHosts=" + string.Join(",", RelayHosts) : "");
 }

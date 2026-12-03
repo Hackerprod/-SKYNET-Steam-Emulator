@@ -48,6 +48,7 @@ public sealed class HookEntryPoint : IEntryPoint
             var up = "hook up in pid " + Process.GetCurrentProcess().Id + (_child ? " (child of pid " + parentPid + ")" : "") + " config: " + cfg;
             if (_child) Log.OpenLazy(outDir, cfg.LogFileName, up); else Log.Open(outDir, cfg.LogFileName);
             N.DataDir = outDir;
+            if (cfg.UgcTrace) UgcTrace.Start(Path.Combine(outDir, cfg.UgcTraceFileName));
             // Many calls wait on a web request from a pool thread; a larger minimum lets a burst start at once instead of one thread per half second.
             try
             {
