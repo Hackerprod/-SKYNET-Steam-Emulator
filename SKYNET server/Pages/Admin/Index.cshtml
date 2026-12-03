@@ -15,38 +15,41 @@
         <div class="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
                 <h1 class="text-3xl font-black text-white">Local Control Panel</h1>
-                <p class="mt-2 max-w-2xl text-sm text-skynet-muted">Manage web accounts, names, friends, lobbies and servers registered on this server.</p>
+                <p class="mt-2 max-w-2xl text-sm text-skynet-muted">Manage users, lobbies, servers and the Dota setup of this server.</p>
             </div>
-            <div class="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
-                <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
-                    <p class="text-2xl font-black text-white">@Model.Overview.Users.Count</p>
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Users</p>
+            @{
+                var uptime = DateTime.UtcNow - Model.Overview.ServerStartTime;
+                var uptimeStr = uptime.TotalDays >= 1
+                    ? $"{(int)uptime.TotalDays}d {uptime.Hours}h {uptime.Minutes}m"
+                    : uptime.TotalHours >= 1
+                        ? $"{(int)uptime.TotalHours}h {uptime.Minutes}m"
+                        : $"{uptime.Minutes}m {uptime.Seconds}s";
+            }
+            <div class="flex flex-col gap-3 lg:items-end">
+                <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
+                    <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
+                        <p class="text-2xl font-black text-white">@Model.Overview.Users.Count</p>
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Users</p>
+                    </div>
+                    <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
+                        <p class="text-2xl font-black text-white">@Model.Overview.Lobbies.Count</p>
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Lobbies</p>
+                    </div>
+                    <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
+                        <p class="text-2xl font-black text-white">@Model.Overview.GameServers.Count</p>
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Servers</p>
+                    </div>
+                    <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
+                        <p class="text-2xl font-black text-white">@uptimeStr</p>
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Uptime</p>
+                    </div>
                 </div>
-                <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
-                    <p class="text-2xl font-black text-white">@Model.Overview.Accounts.Count</p>
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Accounts</p>
-                </div>
-                <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
-                    <p class="text-2xl font-black text-white">@Model.Overview.FriendLinks</p>
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Friend Links</p>
-                </div>
-                <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
-                    <p class="text-2xl font-black text-white">@Model.Overview.PendingFriendRequests</p>
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Pending</p>
-                </div>
-                <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
-                    <p class="text-2xl font-black text-white">@Model.Overview.Lobbies.Count</p>
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Lobbies</p>
-                </div>
-                <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
-                    <p class="text-2xl font-black text-white">@Model.Overview.GameServers.Count</p>
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Servers</p>
-                </div>
+                <a asp-page="/Admin/GcConsole" class="rounded-lg bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/20 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest hover:bg-skynet-accent hover:text-white transition-all">GC Console</a>
             </div>
         </div>
     </section>
 
-    <section class="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+    <section>
         <div class="rounded-2xl border border-skynet-border bg-skynet-card">
             <div class="flex items-center justify-between gap-3 border-b border-skynet-border px-5 py-4">
                 <h2 class="text-sm font-black uppercase tracking-widest text-white">Users</h2>
@@ -122,47 +125,6 @@
                     </tbody>
                 </table>
             </div>
-        </div>
-
-        <div class="space-y-5">
-            <section class="rounded-2xl border border-skynet-border bg-skynet-card">
-                <div class="border-b border-skynet-border px-5 py-4">
-                    <h2 class="text-sm font-black uppercase tracking-widest text-white">Web accounts</h2>
-                </div>
-                <div class="divide-y divide-skynet-border">
-                    @foreach (var account in Model.Overview.Accounts)
-                    {
-                        <div class="px-5 py-4" data-account-steamid="@account.SteamId">
-                            <div class="flex items-center justify-between gap-3">
-                                <p class="font-bold text-white">@account.Username</p>
-                                <span class="rounded border border-skynet-border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest @(account.IsAdmin ? "text-skynet-accent" : "text-skynet-muted")">@(account.IsAdmin ? "admin" : "user")</span>
-                            </div>
-                            <p class="mt-1 text-xs text-skynet-muted">@account.PersonaName | @account.SteamId</p>
-                            <p class="mt-1 text-xs text-skynet-muted/60">Last login: @(account.LastLoginAt == DateTime.MinValue ? "never" : account.LastLoginAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</p>
-                        </div>
-                    }
-                </div>
-            </section>
-
-            <section class="rounded-2xl border border-skynet-border bg-skynet-card p-5">
-                <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-sm font-black uppercase tracking-widest text-white">Runtime</h2>
-                    <a asp-page="/Admin/GcConsole" class="rounded-lg bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/20 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest hover:bg-skynet-accent hover:text-white transition-all">GC Console</a>
-                </div>
-                <div class="mt-4 space-y-3 text-sm text-skynet-muted">
-                    @{
-                        var uptime = DateTime.UtcNow - Model.Overview.ServerStartTime;
-                        var uptimeStr = uptime.TotalDays >= 1
-                            ? $"{(int)uptime.TotalDays}d {uptime.Hours}h {uptime.Minutes}m"
-                            : uptime.TotalHours >= 1
-                                ? $"{(int)uptime.TotalHours}h {uptime.Minutes}m"
-                                : $"{uptime.Minutes}m {uptime.Seconds}s";
-                    }
-                    <p>Uptime: <span class="text-white font-bold">@uptimeStr</span></p>
-                    <p>Profiles with stats: <span class="text-white font-bold">@Model.Overview.StatsProfiles</span></p>
-                    <p>Dota matches: <span class="text-white font-bold">@Model.Overview.DotaMatches.Count</span></p>
-                </div>
-            </section>
         </div>
     </section>
 
@@ -590,17 +552,10 @@
             showToast(data.message, 'success');
             var row = form.closest('tr');
             if (row) {
-                var steamId = form.querySelector('input[name="DeleteSteamId"]').value;
                 row.style.transition = 'opacity 0.3s, transform 0.3s';
                 row.style.opacity = '0';
                 row.style.transform = 'translateX(20px)';
                 setTimeout(function() { row.remove(); }, 300);
-                var accountEntry = document.querySelector('[data-account-steamid="' + steamId + '"]');
-                if (accountEntry) {
-                    accountEntry.style.transition = 'opacity 0.3s';
-                    accountEntry.style.opacity = '0';
-                    setTimeout(function() { accountEntry.remove(); }, 300);
-                }
             }
         } else {
             showToast(data && data.message ? data.message : 'Could not delete user.', 'error');
