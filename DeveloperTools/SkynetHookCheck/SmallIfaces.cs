@@ -387,16 +387,97 @@ internal static unsafe class SmallIfaces
         finally { Srv.C.Server = oldServer; Srv.Token = oldToken; stop = true; try { lst.Abort(); } catch { } }
     }
 
+    // ---- 11. ISteamHTTP API fidelity per interface version: request state, refused values, cookie containers, binding by slot name, the log description ----
+    private static readonly string[] HttpOnlyV2 = { "SendHTTPRequestAndStreamResponse", "GetHTTPStreamingResponseBodyData", "CreateCookieContainer", "ReleaseCookieContainer", "SetCookie",
+        "SetHTTPRequestCookieContainer", "SetHTTPRequestUserAgentInfo", "SetHTTPRequestRequiresVerifiedCertificate", "SetHTTPRequestAbsoluteTimeoutMS", "GetHTTPRequestWasTimedOut" };
+
+    private static void HttpApi()
+    {
+        foreach (var spec in SpecStore.Names().Where(n => Regex.IsMatch(n, @"^STEAMHTTP_INTERFACE_VERSION\d+$")).OrderBy(n => n))
+        {
+            var o = Obj(spec); var v = spec.Substring(spec.Length - 3); var v1 = v == "001"; var t = "HTTP " + v + ": ";
+            var names = o.Slots.Where(x => x != null).Select(x => x.Row.Name).ToList();
+            bool Has(string n) => names.Contains(n);
+            Check(names.Count == (v1 ? 15 : 25), t + "slot count (" + names.Count + ")");
+            Check(HttpOnlyV2.All(n => Has(n) == !v1), t + "the names that only v002/v003 list are " + (v1 ? "absent" : "present"));
+            Check(names.All(n => Http.Handled.Contains(n)), t + "every slot name has a handler (by name, never by slot number)");
+            Check(!Has("CreateCookieContainer") || o.Slots.First(x => x != null && x.Row.Name == "CreateCookieContainer").Impl != null, t + "CreateCookieContainer is bound");
+
+            var buf = Marshal.AllocHGlobal(64);
+            try
+            {
+                Check(C(o, "CreateHTTPRequest", 0, S("https://a.example/x")) == 0 && C(o, "CreateHTTPRequest", 8, S("https://a.example/x")) == 0, t + "invalid method gives the invalid handle");
+                Check(C(o, "CreateHTTPRequest", 1, S("ftp://a.example/x")) == 0 && C(o, "CreateHTTPRequest", 1, S("/relative")) == 0 && C(o, "CreateHTTPRequest", 1, S("https://u:p@a.example/")) == 0, t + "non-http, relative and userinfo URLs give the invalid handle");
+
+                var g = (uint)C(o, "CreateHTTPRequest", 1, S("https://a.example/x?k=1"));
+                Check(g != 0 && Http.TryGet(g, out _), t + "GET request created");
+                Check(C(o, "SetHTTPRequestHeaderValue", g, S("Accept"), S("text/json")) == 1 && C(o, "SetHTTPRequestHeaderValue", g, S("Authorization"), S("SECRET-VALUE")) == 1 && C(o, "SetHTTPRequestHeaderValue", g, S("accept"), S("*/*")) == 1, t + "headers accepted");
+                Check(C(o, "SetHTTPRequestHeaderValue", g, S("Content-Length"), S("1")) == 0 && C(o, "SetHTTPRequestHeaderValue", g, S("host"), S("x")) == 0 && C(o, "SetHTTPRequestHeaderValue", g, S("Connection"), S("x")) == 0 && C(o, "SetHTTPRequestHeaderValue", g, S("Transfer-Encoding"), S("x")) == 0 && C(o, "SetHTTPRequestHeaderValue", g, S(""), S("x")) == 0, t + "Content-Length, Host, Connection, Transfer-Encoding and empty names are refused");
+                Http.TryGet(g, out var gq);
+                Check(gq.Headers.Count == 2 && gq.Headers[0].Key == "accept" && gq.Headers[0].Value == "*/*", t + "header names are case-insensitive, the last write wins, order kept");
+                Check(C(o, "SetHTTPRequestGetOrPostParameter", g, S("a b"), S("c&d")) == 1 && C(o, "SetHTTPRequestGetOrPostParameter", g, S("z"), S("1")) == 1, t + "parameters accepted");
+                Check(C(o, "SetHTTPRequestRawPostBody", g, S("text/plain"), (long)buf, 4) == 0, t + "a raw body after parameters is refused");
+                Check(gq.FinalUrl == "https://a.example/x?k=1&a%20b=c%26d&z=1", t + "GET parameters are merged into the query (" + gq.FinalUrl + ")");
+                Check(C(o, "SetHTTPRequestNetworkActivityTimeout", g, 30) == 1 && gq.NetworkTimeoutSec == 30, t + "network activity timeout kept");
+                Check(C(o, "SetHTTPRequestContextValue", g, 77) == 1 && gq.Ctx == 77, t + "context value kept");
+                if (!v1)
+                {
+                    Check(C(o, "SetHTTPRequestAbsoluteTimeoutMS", g, 5000) == 1 && gq.AbsoluteTimeoutMs == 5000 && C(o, "SetHTTPRequestUserAgentInfo", g, S("ua/1")) == 1 && gq.UserAgentInfo == "ua/1"
+                        && C(o, "SetHTTPRequestRequiresVerifiedCertificate", g, 0x100) == 1 && !gq.VerifiedCertificate, t + "absolute timeout, user agent info and certificate flag kept (flag read from the low byte only)");
+                    Marshal.WriteByte(buf, 0xCC); Check(C(o, "GetHTTPRequestWasTimedOut", g, (long)buf) == 1 && Marshal.ReadByte(buf) == 0 && C(o, "GetHTTPRequestWasTimedOut", 99999, (long)buf) == 0, t + "WasTimedOut false for a known request, call false for an unknown one");
+                    var ck = C(o, "CreateCookieContainer", 1);
+                    Check(ck != 0 && C(o, "SetCookie", ck, S("a.example"), S("/"), S("n=v")) == 1 && C(o, "SetHTTPRequestCookieContainer", g, ck) == 1 && gq.CookieContainer == (uint)ck, t + "cookie container: valid handle " + ck + ", SetCookie and request binding accepted");
+                    Check(C(o, "SetHTTPRequestCookieContainer", g, 424242) == 0 && C(o, "SetCookie", 424242, S("h"), S("/"), S("c")) == 0, t + "unknown cookie container refused");
+                    Check(C(o, "ReleaseCookieContainer", ck) == 1 && C(o, "ReleaseCookieContainer", ck) == 0 && C(o, "SetCookie", ck, S("h"), S("/"), S("c")) == 0, t + "cookie container released once");
+                }
+
+                var p = (uint)C(o, "CreateHTTPRequest", 3, S("https://a.example/post"));
+                Check(C(o, "SetHTTPRequestRawPostBody", p, S("text/plain"), (long)buf, 4) == 1 && C(o, "SetHTTPRequestGetOrPostParameter", p, S("a"), S("b")) == 0, t + "raw body, then a parameter is refused");
+                Http.TryGet(p, out var pq);
+                Check(pq.SendBody!.Length == 4 && pq.SendBodyType == "text/plain", t + "raw body and content type kept");
+                var f = (uint)C(o, "CreateHTTPRequest", 3, S("https://a.example/form"));
+                C(o, "SetHTTPRequestGetOrPostParameter", f, S("a"), S("b c")); C(o, "SetHTTPRequestGetOrPostParameter", f, S("d"), S("e"));
+                Http.TryGet(f, out var fq);
+                Check(System.Text.Encoding.UTF8.GetString(fq.SendBody!) == "a=b%20c&d=e" && fq.SendBodyType == "application/x-www-form-urlencoded" && fq.FinalUrl == "https://a.example/form", t + "POST parameters become a form body");
+
+                // the log description: names, sizes and API calls, never header values
+                C(o, "SetHTTPRequestHeaderValue", p, S("Cookie"), S("COOKIE-SECRET"));
+                var d = Http.Describe(p, pq);
+                Check(d.Contains(" POST https://a.example/post") && d.Contains("headers=[Cookie]") && d.Contains("params=[]") && d.Contains("body=4B type=text/plain") && d.Contains("SetHTTPRequestRawPostBody") && !d.Contains("COOKIE-SECRET"), t + "log description: " + d);
+                var dg = Http.Describe(g, gq);
+                Check(dg.Contains("headers=[accept,Authorization]") && dg.Contains("params=[a b,z]") && !dg.Contains("SECRET-VALUE"), t + "log description lists header and parameter names only");
+
+                // send, completion, progress, release
+                Drain();
+                var call = Marshal.AllocHGlobal(8);
+                try
+                {
+                    Marshal.WriteInt32(buf, 0xCC);
+                    Check(C(o, "GetHTTPDownloadProgressPct", g, (long)buf) == 1 && Marshal.ReadInt32(buf) == 0, t + "progress is 0 before the response");
+                    Check(C(o, "SendHTTPRequest", g, (long)call) == 1 && C(o, "SendHTTPRequest", 99999, (long)call) == 0, t + "send of an unknown request is false");
+                    var id = (ulong)Marshal.ReadInt64(call); byte[]? res = null; var t0 = Environment.TickCount;
+                    while (Environment.TickCount - t0 < 3000 && (res = Result(id, 32, 2101)) == null) Thread.Sleep(5);
+                    Check(res != null && BitConverter.ToUInt32(res, 0) == g && BitConverter.ToUInt64(res, 8) == 77 && BitConverter.ToInt32(res, 20) == 200, t + "completion carries handle, context and status 200");
+                    Check(C(o, "GetHTTPDownloadProgressPct", g, (long)buf) == 1 && Marshal.ReadInt32(buf) == BitConverter.ToInt32(BitConverter.GetBytes(100f), 0), t + "progress is 100 after the response");
+                    Check(Http.Describe(g, gq).Contains("SendHTTPRequest"), t + "the API calls used include the send");
+                }
+                finally { Marshal.FreeHGlobal(call); }
+                Check(C(o, "ReleaseHTTPRequest", g) == 1 && C(o, "ReleaseHTTPRequest", g) == 0 && C(o, "SetHTTPRequestHeaderValue", g, S("A"), S("b")) == 0, t + "release once; a released request is unknown");
+            }
+            finally { Marshal.FreeHGlobal(buf); }
+        }
+    }
+
     public static int Run()
     {
         _bad = 0;
         var oldDir = N.DataDir; var oldApp = Srv.C.AppId; var oldRep = Srv.C.ReportedAppId;
         var tmp = Path.Combine(Path.GetTempPath(), "skynet-smallifaces-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         N.DataDir = tmp; Srv.C.AppId = 4242; Srv.C.ReportedAppId = 4242;
-        try { Binding(); Controller(); Screenshots(); Timeline(); Music(); VideoAndRemotePlay(); Html(); DefaultsAndAppList(); HttpAsync(); }
+        try { Binding(); Controller(); Screenshots(); Timeline(); Music(); VideoAndRemotePlay(); Html(); DefaultsAndAppList(); HttpAsync(); HttpApi(); }
         catch (Exception ex) { _bad++; Console.WriteLine("smallifaces FAIL: exception " + ex); }
         finally { N.DataDir = oldDir; Srv.C.AppId = oldApp; Srv.C.ReportedAppId = oldRep; }
-        Console.WriteLine("selftest smallifaces: controller, timeline, screenshots, music, music remote, video, remote play, HTML surface, app list, default-slot interfaces, HTTP completion" + (_bad == 0 ? " ok" : " FAIL"));
+        Console.WriteLine("selftest smallifaces: controller, timeline, screenshots, music, music remote, video, remote play, HTML surface, app list, default-slot interfaces, HTTP completion, HTTP API per version" + (_bad == 0 ? " ok" : " FAIL"));
         return _bad;
     }
 }
