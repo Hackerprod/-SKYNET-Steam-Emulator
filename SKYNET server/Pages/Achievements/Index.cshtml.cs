@@ -10,6 +10,7 @@ public class IndexModel : PageModel
     private readonly SteamApiStateService _state;
 
     public IReadOnlyList<SteamAchievement> Achievements { get; private set; } = Array.Empty<SteamAchievement>();
+    public ApiStatsEnvelope Stats { get; private set; } = new();
 
     public IndexModel(SteamApiStateService state)
     {
@@ -20,11 +21,13 @@ public class IndexModel : PageModel
     {
         ViewData["Title"] = "Stats";
         var token = Request.Cookies[SteamApiStateService.WebSessionCookieName] ?? string.Empty;
-        if (_state.GetWebUser(token) == null)
+        var user = _state.GetWebUser(token);
+        if (user == null)
         {
             return RedirectToPage("/Auth/Login");
         }
 
+        Stats = _state.GetStats(token, 0, true) ?? new ApiStatsEnvelope { SteamId = user.SteamId };
         Achievements = _state.GetWebSnapshot(token).Achievements;
         return Page();
     }

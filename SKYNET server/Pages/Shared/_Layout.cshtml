@@ -175,8 +175,8 @@
         </header>
 
         <!-- Main -->
-        <main class="flex-1 overflow-y-auto p-8">
-            <div class="max-w-7xl mx-auto space-y-8">
+        <main class="flex-1 min-w-0 overflow-y-auto p-4 md:p-8">
+            <div class="max-w-7xl mx-auto min-w-0 w-full space-y-8">
                 @RenderBody()
             </div>
         </main>
@@ -242,7 +242,7 @@
     @await RenderSectionAsync("Scripts", required: false)
 
     <!-- Global Toast + Confirm -->
-    <div id="snToast" class="fixed top-6 right-6 z-[100] hidden max-w-sm w-full pointer-events-none">
+    <div id="snToast" class="fixed top-4 right-4 left-4 sm:top-6 sm:right-6 sm:left-auto z-[100] hidden max-w-sm w-full pointer-events-none">
         <div class="rounded-xl border border-skynet-border bg-skynet-card shadow-2xl p-4 flex items-start gap-3 pointer-events-auto animate-sn-in">
             <div id="snToastIcon" class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-sm"></div>
             <p id="snToastMsg" class="text-sm font-semibold text-white flex-1 pt-1"></p>

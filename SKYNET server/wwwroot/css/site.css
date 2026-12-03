@@ -52,3 +52,9 @@ input::-webkit-inner-spin-button {
   background-position: right 12px center;
   padding-right: 36px !important;
 }
+
+/* Mobile safety: long headings wrap instead of widening the layout */
+@media (max-width: 767px) {
+  main h1, main h2, main h3 { overflow-wrap: anywhere; }
+  main img { max-width: 100%; }
+}
