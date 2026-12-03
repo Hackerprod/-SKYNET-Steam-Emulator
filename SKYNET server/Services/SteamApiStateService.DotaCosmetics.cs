@@ -99,7 +99,8 @@ public sealed partial class SteamApiStateService
             var heroesText = ReadHeroesText(pakPath);
             var heroIds = DotaItemsGameParser.ParseHeroIds(heroesText);
             var heroSlots = DotaItemsGameParser.ParseHeroSlots(heroesText);
-            var items = DotaItemsGameParser.ParseItems(itemsText, heroIds);
+            var parseDiagnostics = new DotaItemsGameParser.ParseDiagnostics();
+            var items = DotaItemsGameParser.ParseItems(itemsText, heroIds, parseDiagnostics);
             var versionDetected = DotaSteamInfReader.TryReadClientVersion(importPath, out var detectedClientVersion, out var steamInfPath, out var versionError);
 
             lock (_sync)
@@ -114,8 +115,8 @@ public sealed partial class SteamApiStateService
                 }
                 _state.DotaCosmetics.LastImportAt = DateTime.UtcNow;
                 _state.DotaCosmetics.LastImportStatus = versionDetected
-                    ? $"OK: {items.Count} items, {heroIds.Count} heroes from {pakPath}; ClientVersion={_state.DotaCosmetics.ClientVersion} ({steamInfPath})"
-                    : $"OK: {items.Count} items, {heroIds.Count} heroes from {pakPath}; ClientVersion not configured ({versionError})";
+                    ? $"OK: {items.Count} items, {heroIds.Count} heroes from {pakPath}; {parseDiagnostics.SlotlessHeroItems.Count} hero items without slot excluded; ClientVersion={_state.DotaCosmetics.ClientVersion} ({steamInfPath})"
+                    : $"OK: {items.Count} items, {heroIds.Count} heroes from {pakPath}; {parseDiagnostics.SlotlessHeroItems.Count} hero items without slot excluded; ClientVersion not configured ({versionError})";
                 TouchDotaEquipmentVersionLocked();
                 // The item catalog changed: persist it (routine flushes skip it).
                 RequestCatalogFlush();
@@ -853,7 +854,7 @@ public sealed partial class SteamApiStateService
     {
         foreach (var item in _state.DotaItems.Values)
         {
-            item.Slot = DotaItemsGameParser.InferItemSlot(item.Slot, item.Name, item.Prefab, item.ImageInventory);
+            item.Slot = DotaItemsGameParser.InferItemSlot(item.Slot, item.Prefab);
         }
 
         foreach (var pair in _state.DotaEquipment.ToList())
@@ -865,7 +866,7 @@ public sealed partial class SteamApiStateService
                 if (equipped.DefIndex != 0 && _state.DotaItems.TryGetValue(equipped.DefIndex, out var foundCatalogItem))
                 {
                     catalogItem = foundCatalogItem;
-                    catalogItem.Slot = DotaItemsGameParser.InferItemSlot(catalogItem.Slot, catalogItem.Name, catalogItem.Prefab, catalogItem.ImageInventory);
+                    catalogItem.Slot = DotaItemsGameParser.InferItemSlot(catalogItem.Slot, catalogItem.Prefab);
                     if (!string.IsNullOrWhiteSpace(catalogItem.Slot) &&
                         (string.IsNullOrWhiteSpace(equipped.Slot) || equipped.Slot.StartsWith("slot_", StringComparison.OrdinalIgnoreCase)))
                     {
@@ -1230,8 +1231,118 @@ public sealed partial class SteamApiStateService
         }
 
         const string itemsText = """
+            "prefabs"
+            {
+                "wearable" { "item_slot" "weapon" }
+                "bundle" { "item_slot" "weapon" }
+                "cycle_a" { "prefab" "cycle_b" }
+                "cycle_b" { "prefab" "cycle_a" }
+                "nested_head" { "prefab" "base_head" }
+                "base_head" { "item_slot" "head" }
+                "lvl1" { "prefab" "lvl2" "item_rarity" "rare" }
+                "lvl2" { "prefab" "lvl3" }
+                "lvl3" { "item_slot" "belt" "item_rarity" "common" "used_by_heroes" { "npc_dota_hero_phantom_assassin" "1" } }
+                "slot_a" { "item_slot" "back" }
+                "slot_b" { "item_slot" "arms" }
+                "noslot" { "item_class" "dota_item_wearable" }
+                "hidden_none" { "item_slot" "none" }
+            }
             "items"
             {
+                "10011"
+                {
+                    "name" "Self Check Inherited Arcana"
+                    "prefab" "wearable"
+                    "item_rarity" "arcana"
+                    "used_by_heroes"
+                    {
+                        "npc_dota_hero_phantom_assassin" "1"
+                    }
+                }
+                "10012"
+                {
+                    "name" "Back Hook"
+                    "prefab" "wearable"
+                    "used_by_heroes"
+                    {
+                        "npc_dota_hero_phantom_assassin" "1"
+                    }
+                }
+                "10013"
+                {
+                    "name" "Self Check Cyclic Prefab"
+                    "prefab" "cycle_a"
+                    "used_by_heroes"
+                    {
+                        "npc_dota_hero_phantom_assassin" "1"
+                    }
+                }
+                "10014"
+                {
+                    "name" "Self Check Nested Head"
+                    "prefab" "wearable nested_head"
+                    "used_by_heroes"
+                    {
+                        "npc_dota_hero_phantom_assassin" "1"
+                    }
+                }
+                "10015"
+                {
+                    "name" "Self Check Inherited Bundle"
+                    "prefab" "bundle"
+                    "used_by_heroes"
+                    {
+                        "npc_dota_hero_phantom_assassin" "1"
+                    }
+                }
+                "10020"
+                {
+                    "name" "Self Check Three Levels"
+                    "prefab" "lvl1"
+                }
+                "10021"
+                {
+                    "name" "Self Check Two Prefabs"
+                    "prefab" "slot_a slot_b"
+                    "used_by_heroes"
+                    {
+                        "npc_dota_hero_phantom_assassin" "1"
+                    }
+                }
+                "10022"
+                {
+                    "name" "Self Check Own Rarity Overrides"
+                    "prefab" "lvl1"
+                    "item_rarity" "mythical"
+                }
+                "10023"
+                {
+                    "name" "Self Check No Slot Anywhere"
+                    "prefab" "noslot"
+                    "used_by_heroes"
+                    {
+                        "npc_dota_hero_phantom_assassin" "1"
+                    }
+                }
+                "10024"
+                {
+                    "name" "Self Check Slot None"
+                    "prefab" "hidden_none"
+                    "used_by_heroes"
+                    {
+                        "npc_dota_hero_phantom_assassin" "1"
+                    }
+                }
+                "10016"
+                {
+                    "name" "Self Check Own Slot Wins"
+                    "prefab" "wearable"
+                    "item_slot" "shoulder"
+                    "used_by_heroes"
+                    {
+                        "npc_dota_hero_phantom_assassin" "1"
+                    }
+                }
                 "10001"
                 {
                     "name" "Self Check Hero Weapon"
@@ -1295,21 +1406,77 @@ public sealed partial class SteamApiStateService
             }
             """;
 
-        var parsed = DotaItemsGameParser.ParseItems(itemsText, heroIds).ToDictionary(item => item.DefIndex);
+        var diagnostics = new DotaItemsGameParser.ParseDiagnostics();
+        var parsed = DotaItemsGameParser.ParseItems(itemsText, heroIds, diagnostics).ToDictionary(item => item.DefIndex);
         var ok = Expect(parsed.ContainsKey(10001) && parsed[10001].HeroIds.SequenceEqual(new uint[] { 44 }) && parsed[10001].Slot == "weapon", "hero wearable imported with slot and hero id", write)
                  & Expect(parsed.ContainsKey(10002) && parsed[10002].HeroIds.Count == 0 && parsed[10002].Slot == "courier", "global courier imported without hero binding", write)
                  & Expect(parsed.ContainsKey(10003) && parsed[10003].Slot == "terrain", "global terrain imported from prefab", write)
                  & Expect(parsed.ContainsKey(10004) && parsed[10004].Slot == "teleport_effect", "global effect imported from prefab", write)
                  & Expect(parsed.ContainsKey(10010) && parsed[10010].Slot == "loading_screen", "global prefab overrides misleading hero slot", write)
                  & Expect(!ShouldResolveDotaSlotId(new ApiDotaEquipment { HeroId = DotaGlobalLoadoutClass, SlotId = 14, Slot = "terrain", DefIndex = 10003 }, parsed[10003]), "global equipped_state slot preserved on reload", write)
+                 & Expect(parsed.ContainsKey(10011) && parsed[10011].Slot == "weapon" && parsed[10011].HeroIds.SequenceEqual(new uint[] { 44 }), "slot inherited from the wearable prefab", write)
+                 & Expect(parsed.ContainsKey(10012) && parsed[10012].Slot == "weapon", "prefab slot wins over the name heuristic", write)
+                 & Expect(!parsed.ContainsKey(10013), "cyclic prefab terminates without a slot", write)
+                 & Expect(parsed.ContainsKey(10014) && parsed[10014].Slot == "head", "nested multi-prefab chain resolved", write)
+                 & Expect(!parsed.ContainsKey(10015), "bundle prefab stays excluded", write)
+                 & Expect(parsed.ContainsKey(10016) && parsed[10016].Slot == "shoulder", "explicit item_slot unchanged", write)
+                 & Expect(parsed.ContainsKey(10020) && parsed[10020].Slot == "belt" && parsed[10020].Rarity == "rare" && parsed[10020].HeroIds.SequenceEqual(new uint[] { 44 }), "three-level inheritance: slot, heroes from the root, nearest rarity wins", write)
+                 & Expect(parsed.ContainsKey(10021) && parsed[10021].Slot == "arms", "several prefabs: the later one overrides", write)
+                 & Expect(parsed.ContainsKey(10022) && parsed[10022].Rarity == "mythical", "own field overrides the inherited one", write)
+                 & Expect(!parsed.ContainsKey(10023) && !parsed.ContainsKey(10024) && diagnostics.SlotlessHeroItems.Count(entry => entry.StartsWith("10023 ") || entry.StartsWith("10024 ")) == 2, "hero item without a slot in the whole chain is excluded and counted, never guessed", write)
+                 & Expect(parsed.ContainsKey(10012) && parsed[10012].Slot == "weapon", "no name heuristic: 'Back Hook' takes the prefab slot", write)
                  & Expect(!parsed.ContainsKey(10005), "tools excluded", write)
                  & Expect(!parsed.ContainsKey(10006), "bundles excluded", write)
                  & Expect(!parsed.ContainsKey(10007), "socket gems excluded", write)
                  & Expect(!parsed.ContainsKey(10008), "league entries excluded", write)
                  & Expect(!parsed.ContainsKey(10009), "default global cosmetics excluded", write);
 
+        ok &= RunRealItemsGameInvariants(detectedDota, write);
+
         write?.Invoke(ok ? "Dota cosmetic parser self-check passed." : "Dota cosmetic parser self-check failed.");
         return ok;
+    }
+
+    // Invariants over the real items_game.txt of the installed Dota (skipped when there is none).
+    private static bool RunRealItemsGameInvariants(string? dotaFolder, Action<string>? write)
+    {
+        if (dotaFolder == null)
+        {
+            write?.Invoke("real items_game invariants skipped: no Dota folder");
+            return true;
+        }
+
+        try
+        {
+            var pak = ResolvePakPath(ResolveDotaContentPath(dotaFolder));
+            var heroesText = ReadHeroesText(pak);
+            var heroIds = DotaItemsGameParser.ParseHeroIds(heroesText);
+            var diagnostics = new DotaItemsGameParser.ParseDiagnostics();
+            var items = DotaItemsGameParser.ParseItems(VpkTextReader.ReadText(pak, "scripts/items/items_game.txt"), heroIds, diagnostics);
+
+            // Hero wearables without a slot anywhere in their chain: an explicit, justified list only.
+            // 34012 (Battleforged Brute_v2) inherits item_slot "none" from the misc prefab.
+            var allowedSlotless = new HashSet<string> { "34012" };
+            var unexpected = diagnostics.SlotlessHeroItems.Where(entry => !allowedSlotless.Contains(entry.Split(' ')[0])).ToList();
+            var perHero = heroIds.Values
+                .Select(id => items.Count(item => item.HeroIds.Contains(id)))
+                .OrderBy(count => count)
+                .ToList();
+            var median = perHero.Count == 0 ? 0 : perHero[perHero.Count / 2];
+            var heroesWithItems = perHero.Count(count => count > 0);
+            write?.Invoke($"real items_game: {items.Count} items, {heroIds.Count} heroes, slotless hero items {diagnostics.SlotlessHeroItems.Count}, per-hero median {median}, max {perHero.LastOrDefault()}");
+
+            return Expect(unexpected.Count == 0, $"real items_game: no unexplained hero item without slot ({string.Join("; ", unexpected.Take(5))})", write)
+                   & Expect(diagnostics.UnresolvedPrefabs.Count == 0, $"real items_game: every prefab reference resolves ({string.Join(",", diagnostics.UnresolvedPrefabs.Take(5))})", write)
+                   & Expect(items.All(item => !string.IsNullOrWhiteSpace(item.Slot)), "real items_game: every imported item has a slot", write)
+                   & Expect(heroIds.Count == 0 || heroesWithItems * 100 >= heroIds.Count * 90, "real items_game: at least 90% of heroes have cosmetics", write)
+                   & Expect(median >= 40, "real items_game: per-hero median of cosmetics is reasonable", write);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            write?.Invoke($"real items_game invariants skipped: {ex.Message}");
+            return true;
+        }
     }
 
     private static bool Expect(bool condition, string message, Action<string>? write)
@@ -1429,8 +1596,6 @@ public sealed partial class SteamApiStateService
 
     private static class DotaItemsGameParser
     {
-        private static readonly Regex UsedByHeroesRegex = new("\"used_by_heroes\"\\s*\\{(?<body>.*?)\\}", RegexOptions.Singleline | RegexOptions.Compiled);
-        private static readonly Regex HeroNameRegex = new("\"(?<hero>npc_dota_hero_[^\"]+)\"\\s+\"?1\"?", RegexOptions.Compiled);
 
         private static readonly Dictionary<string, uint> QualityIds = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -1471,6 +1636,247 @@ public sealed partial class SteamApiStateService
             ["seasonal"] = 9
         };
 
+        // ---------------------------------------------------------------------
+        // KeyValues reading. items_game.txt is Valve KeyValues: quoted tokens,
+        // // comments, nested blocks, case-insensitive keys, and when a key is
+        // repeated inside one block the FIRST occurrence wins (KeyValues::FindKey).
+        // Nothing below reads the file with text patterns.
+        // ---------------------------------------------------------------------
+        private sealed class KvNode
+        {
+            public KvNode(string key) { Key = key; }
+            public string Key { get; }
+            public string Value { get; set; } = string.Empty;
+            public List<KvNode>? Children { get; set; }
+            public bool IsObject => Children != null;
+
+            public KvNode? Find(string key)
+            {
+                if (Children == null)
+                {
+                    return null;
+                }
+
+                foreach (var child in Children)
+                {
+                    if (string.Equals(child.Key, key, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return child;
+                    }
+                }
+
+                return null;
+            }
+
+            public string Str(string key)
+            {
+                var node = Find(key);
+                return node != null && !node.IsObject ? node.Value : string.Empty;
+            }
+        }
+
+        // Parses one "{ ... }" block (text starting at the opening brace).
+        private static KvNode ParseKvBlock(string key, string blockText)
+        {
+            var index = 0;
+            SkipTrivia(blockText, ref index);
+            if (index < blockText.Length && blockText[index] == '{')
+            {
+                index++;
+            }
+
+            return ParseKvBody(key, blockText, ref index);
+        }
+
+        private static KvNode ParseKvBody(string key, string text, ref int index)
+        {
+            var node = new KvNode(key) { Children = new List<KvNode>() };
+            while (true)
+            {
+                SkipTrivia(text, ref index);
+                if (index >= text.Length)
+                {
+                    return node;
+                }
+
+                if (text[index] == '}')
+                {
+                    index++;
+                    return node;
+                }
+
+                var childKey = ReadToken(text, ref index);
+                SkipTrivia(text, ref index);
+                if (index >= text.Length)
+                {
+                    return node;
+                }
+
+                if (text[index] == '{')
+                {
+                    index++;
+                    node.Children.Add(ParseKvBody(childKey, text, ref index));
+                }
+                else
+                {
+                    node.Children.Add(new KvNode(childKey) { Value = ReadToken(text, ref index) });
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // Prefab inheritance, as the game applies it: an item's effective
+        // definition is the merge of every prefab in its "prefab" field (space
+        // separated, each prefab inheriting from its own "prefab" field), and the
+        // item's own fields override whatever it inherits. Sub-blocks merge
+        // key by key. Cycles and runaway depth are cut.
+        // ---------------------------------------------------------------------
+        private const int MaxPrefabDepth = 16;
+
+        // When an item lists several prefabs, the later ones override the earlier ones.
+        public static bool LaterPrefabOverrides = true;
+
+        private sealed class EffectiveItem
+        {
+            public KvNode Fields { get; set; } = new KvNode(string.Empty) { Children = new List<KvNode>() };
+            // Every prefab name visited while resolving (resolved or not), item first.
+            public HashSet<string> Chain { get; } = new(StringComparer.OrdinalIgnoreCase);
+            public List<string> UnresolvedPrefabs { get; } = new();
+        }
+
+        private static Dictionary<string, KvNode> ParsePrefabs(string text)
+        {
+            var prefabs = new Dictionary<string, KvNode>(StringComparer.OrdinalIgnoreCase);
+            var section = FindTopLevelBlock(text, "prefabs");
+            if (section == null)
+            {
+                return prefabs;
+            }
+
+            foreach (var child in EnumerateObjectChildren(section, 1))
+            {
+                prefabs.TryAdd(child.Key, ParseKvBlock(child.Key, child.Value));
+            }
+
+            return prefabs;
+        }
+
+        private static EffectiveItem ResolveItem(KvNode definition, Dictionary<string, KvNode> prefabs)
+        {
+            var result = new EffectiveItem();
+            result.Fields = ResolveFields(definition, prefabs, result, new HashSet<string>(StringComparer.OrdinalIgnoreCase), 0);
+            return result;
+        }
+
+        private static KvNode ResolveFields(KvNode definition, Dictionary<string, KvNode> prefabs, EffectiveItem diagnostics, HashSet<string> visiting, int depth)
+        {
+            var effective = new KvNode(definition.Key) { Children = new List<KvNode>() };
+            var names = definition.Str("prefab").Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            if (!LaterPrefabOverrides)
+            {
+                Array.Reverse(names);
+            }
+
+            foreach (var name in names)
+            {
+                diagnostics.Chain.Add(name);
+                if (!prefabs.TryGetValue(name, out var prefab))
+                {
+                    diagnostics.UnresolvedPrefabs.Add(name);
+                    continue;
+                }
+
+                if (depth >= MaxPrefabDepth || !visiting.Add(name))
+                {
+                    continue; // cycle or too deep: keep what was merged so far
+                }
+
+                MergeKv(effective, ResolveFields(prefab, prefabs, diagnostics, visiting, depth + 1));
+                visiting.Remove(name);
+            }
+
+            MergeKv(effective, definition);
+            return effective;
+        }
+
+        // Copies src over target: scalars replace, blocks merge recursively.
+        // Only the first occurrence of a repeated key inside src counts.
+        private static void MergeKv(KvNode target, KvNode src)
+        {
+            if (src.Children == null)
+            {
+                return;
+            }
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var child in src.Children)
+            {
+                if (!seen.Add(child.Key))
+                {
+                    continue;
+                }
+
+                var existing = target.Find(child.Key);
+                if (child.IsObject)
+                {
+                    if (existing == null || !existing.IsObject)
+                    {
+                        if (existing != null)
+                        {
+                            target.Children!.Remove(existing);
+                        }
+
+                        existing = new KvNode(child.Key) { Children = new List<KvNode>() };
+                        target.Children!.Add(existing);
+                    }
+
+                    MergeKv(existing, child);
+                }
+                else if (existing != null && !existing.IsObject)
+                {
+                    existing.Value = child.Value;
+                }
+                else
+                {
+                    if (existing != null)
+                    {
+                        target.Children!.Remove(existing);
+                    }
+
+                    target.Children!.Add(new KvNode(child.Key) { Value = child.Value });
+                }
+            }
+        }
+
+        // Returns the text of a direct child block of the file's root ("items_game"
+        // when present, otherwise the file itself), or null.
+        private static string? FindTopLevelBlock(string text, string name)
+        {
+            var rootBody = GetRootBodyStart(text);
+            foreach (var child in EnumerateObjectChildren(text, rootBody))
+            {
+                if (string.Equals(child.Key, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return child.Value;
+                }
+            }
+
+            return null;
+        }
+
+        private static int GetRootBodyStart(string text)
+        {
+            var index = 0;
+            var first = ReadToken(text, ref index);
+            SkipTrivia(text, ref index);
+            if (string.Equals(first, "items_game", StringComparison.OrdinalIgnoreCase) && index < text.Length && text[index] == '{')
+            {
+                return index + 1;
+            }
+
+            return 0;
+        }
+
         public static Dictionary<string, uint> ParseHeroIds(string text)
         {
             var heroes = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
@@ -1487,7 +1893,7 @@ public sealed partial class SteamApiStateService
                     continue;
                 }
 
-                var idText = FindField(child.Value, "HeroID");
+                var idText = ParseKvBlock(child.Key, child.Value).Str("HeroID");
                 if (uint.TryParse(idText, out var heroId) && heroId != 0)
                 {
                     heroes[child.Key] = heroId;
@@ -1513,19 +1919,18 @@ public sealed partial class SteamApiStateService
                     continue;
                 }
 
-                var slotsStart = FindSectionBodyStart(hero.Value, "ItemSlots");
-                if (slotsStart < 0)
+                var slotsNode = ParseKvBlock(hero.Key, hero.Value).Find("ItemSlots");
+                if (slotsNode?.Children == null)
                 {
                     continue;
                 }
 
                 var slots = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
-                foreach (var slotBlock in EnumerateObjectChildren(hero.Value, slotsStart))
+                foreach (var slotBlock in slotsNode.Children.Where(child => child.IsObject))
                 {
-                    var slotName = FindField(slotBlock.Value, "SlotName");
-                    var slotIndexText = FindField(slotBlock.Value, "SlotIndex");
+                    var slotName = slotBlock.Str("SlotName");
                     if (!string.IsNullOrWhiteSpace(slotName) &&
-                        uint.TryParse(slotIndexText, out var slotIndex))
+                        uint.TryParse(slotBlock.Str("SlotIndex"), out var slotIndex))
                     {
                         slots[slotName.Trim().ToLowerInvariant()] = slotIndex;
                     }
@@ -1540,30 +1945,52 @@ public sealed partial class SteamApiStateService
             return heroes;
         }
 
-        public static List<ApiDotaItem> ParseItems(string text, Dictionary<string, uint> heroIds)
+        // What the last ParseItems call found that the caller may want to report.
+        public sealed class ParseDiagnostics
         {
+            // Hero items (used_by_heroes set) whose whole prefab chain defines no
+            // item_slot/loadout_slot. They are excluded and never given a guessed slot.
+            public List<string> SlotlessHeroItems { get; } = new();
+            public HashSet<string> UnresolvedPrefabs { get; } = new(StringComparer.OrdinalIgnoreCase);
+            public int ExcludedDefault { get; set; }
+            public int ExcludedBundle { get; set; }
+            public int ExcludedTool { get; set; }
+            public int ExcludedOther { get; set; }
+        }
+
+        public static List<ApiDotaItem> ParseItems(string text, Dictionary<string, uint> heroIds, ParseDiagnostics? diagnostics = null)
+        {
+            diagnostics ??= new ParseDiagnostics();
             var items = new List<ApiDotaItem>();
-            var bodyStart = FindSectionBodyStart(text, "items");
-            if (bodyStart < 0)
+            var itemsBlock = FindTopLevelBlock(text, "items");
+            if (itemsBlock == null)
             {
                 throw new InvalidDataException("items_game.txt does not contain the items section.");
             }
 
-            foreach (var child in EnumerateObjectChildren(text, bodyStart))
+            var prefabs = ParsePrefabs(text);
+            foreach (var child in EnumerateObjectChildren(itemsBlock, 1))
             {
                 if (!uint.TryParse(child.Key, out var defIndex) || defIndex == 0)
                 {
                     continue;
                 }
 
-                var block = child.Value;
-                var name = FirstNonEmpty(FindField(block, "name"), child.Key);
-                var prefab = FindField(block, "prefab");
-                var imageInventory = FindField(block, "image_inventory");
-                var slot = InferItemSlot(FirstNonEmpty(FindField(block, "item_slot"), FindField(block, "loadout_slot")), name, prefab, imageInventory);
-                var quality = FirstNonEmpty(FindField(block, "item_quality"), "unique");
-                var rarity = FindField(block, "item_rarity");
-                var heroNames = ParseUsedByHeroes(block);
+                var effective = ResolveItem(ParseKvBlock(child.Key, child.Value), prefabs);
+                foreach (var unresolved in effective.UnresolvedPrefabs)
+                {
+                    diagnostics.UnresolvedPrefabs.Add(unresolved);
+                }
+
+                // Everything below comes from the effective (inherited) definition.
+                var fields = effective.Fields;
+                var name = FirstNonEmpty(fields.Str("name"), child.Key);
+                var prefab = fields.Str("prefab");
+                var imageInventory = fields.Str("image_inventory");
+                var rawSlot = FirstNonEmpty(fields.Str("item_slot"), fields.Str("loadout_slot"));
+                var quality = FirstNonEmpty(fields.Str("item_quality"), "unique");
+                var rarity = fields.Str("item_rarity");
+                var heroNames = ReadUsedByHeroes(fields);
                 var heroIdList = heroNames
                     .Select(hero => heroIds.TryGetValue(hero, out var heroId) ? heroId : 0)
                     .Where(heroId => heroId != 0)
@@ -1571,22 +1998,44 @@ public sealed partial class SteamApiStateService
                     .OrderBy(heroId => heroId)
                     .ToList();
 
+                var normalizedPrefab = NormalizeImportedSlot(prefab);
+                var globalPrefab = GlobalPrefabOf(normalizedPrefab, effective.Chain);
+                var slot = ResolveSlot(rawSlot, globalPrefab);
+
+                // Exclusion rules (single place): items that are never loadout cosmetics.
+                //  - default items (name / prefab contains "default"): the stock look.
+                //  - bundles: any prefab in the chain whose name contains "bundle".
+                //  - tools: any prefab in the chain listed in BlockedPrefabs, or a blocked slot
+                //    (tool, socket_gem): chests, keys, gems, stickers, leagues, recipes...
                 var isDefault = name.Contains("default", StringComparison.OrdinalIgnoreCase) ||
                                 prefab.Contains("default_item", StringComparison.OrdinalIgnoreCase);
-                var normalizedPrefab = NormalizeImportedSlot(prefab);
-                var isBundle = IsBundlePrefab(normalizedPrefab);
-                var isTool = IsBlockedPrefab(normalizedPrefab) || IsBlockedSlot(slot);
+                var isBundle = effective.Chain.Any(IsBundlePrefab);
+                var isTool = effective.Chain.Any(IsBlockedPrefab) || IsBlockedSlot(slot);
+                if (isDefault || isBundle || isTool)
+                {
+                    if (isDefault) diagnostics.ExcludedDefault++;
+                    else if (isBundle) diagnostics.ExcludedBundle++;
+                    else diagnostics.ExcludedTool++;
+                    continue;
+                }
 
                 // Dota has two catalog families that both become type 1
                 // CSOEconItem objects. Hero cosmetics declare used_by_heroes
-                // and a hero slot. Account/global loadout cosmetics such as
-                // couriers, terrains, HUDs, announcers, and effects do not
-                // declare used_by_heroes; their equipable slot is identified by
-                // prefab/item_slot instead. Keep both families in the owned
-                // catalog so the TS GC can send the complete SO cache to the
-                // client and to the dedicated server.
-                if (isDefault || isTool || isBundle || !IsEquipableCosmetic(normalizedPrefab, slot, heroIdList))
+                // and a slot. Account/global loadout cosmetics (couriers,
+                // terrains, HUDs, announcers, effects) do not declare
+                // used_by_heroes; their slot comes from the prefab. Both stay in
+                // the owned catalog so the TS GC can send the complete SO cache.
+                if (!IsEquipableCosmetic(globalPrefab, slot, heroIdList))
                 {
+                    if (heroIdList.Count > 0 && string.IsNullOrWhiteSpace(slot))
+                    {
+                        diagnostics.SlotlessHeroItems.Add($"{defIndex} {name} [{prefab}]");
+                    }
+                    else
+                    {
+                        diagnostics.ExcludedOther++;
+                    }
+
                     continue;
                 }
 
@@ -1601,9 +2050,9 @@ public sealed partial class SteamApiStateService
                     Rarity = rarity,
                     RarityId = RarityIds.TryGetValue(rarity, out var rarityId) ? rarityId : 0,
                     ImageInventory = imageInventory,
-                    IsBundle = isBundle,
-                    IsDefault = isDefault,
-                    IsTool = isTool,
+                    IsBundle = false,
+                    IsDefault = false,
+                    IsTool = false,
                     HeroNames = heroNames,
                     HeroIds = heroIdList
                 });
@@ -1616,61 +2065,65 @@ public sealed partial class SteamApiStateService
                 .ToList();
         }
 
-        public static string InferItemSlot(string slot, string name, string prefab, string imageInventory)
+        // The item's own prefab name decides first (as before); otherwise the
+        // first inherited prefab that is a global loadout prefab.
+        private static string GlobalPrefabOf(string normalizedPrefab, HashSet<string> chain)
         {
-            var normalizedPrefab = NormalizeImportedSlot(prefab ?? string.Empty);
-            if (GlobalLoadoutPrefabSlots.TryGetValue(normalizedPrefab, out var globalSlot))
+            if (GlobalLoadoutPrefabSlots.ContainsKey(normalizedPrefab))
             {
-                var normalizedSlot = NormalizeImportedSlot(slot);
+                return normalizedPrefab;
+            }
+
+            foreach (var name in chain)
+            {
+                var normalized = NormalizeImportedSlot(name);
+                if (GlobalLoadoutPrefabSlots.ContainsKey(normalized))
+                {
+                    return normalized;
+                }
+            }
+
+            return normalizedPrefab;
+        }
+
+        private static string ResolveSlot(string slot, string normalizedGlobalPrefab)
+        {
+            if (GlobalLoadoutPrefabSlots.TryGetValue(normalizedGlobalPrefab, out var globalSlot))
+            {
+                var normalizedSlot = NormalizeImportedSlot(slot ?? string.Empty);
                 return !string.IsNullOrWhiteSpace(normalizedSlot) && GlobalLoadoutSlots.Contains(normalizedSlot)
                     ? normalizedSlot
                     : globalSlot;
             }
 
-            if (!string.IsNullOrWhiteSpace(slot))
-            {
-                return NormalizeImportedSlot(slot);
-            }
-
-            var fromName = InferItemSlotFromName(name);
-            if (!string.IsNullOrWhiteSpace(fromName))
-            {
-                return fromName;
-            }
-
-            var source = $"{prefab ?? string.Empty} {imageInventory ?? string.Empty}".ToLowerInvariant();
-            foreach (var candidate in KnownSlotNames)
-            {
-                if (source.Contains($"_{candidate}", StringComparison.OrdinalIgnoreCase) ||
-                    source.Contains($"{candidate}_", StringComparison.OrdinalIgnoreCase) ||
-                    source.Contains($"/{candidate}", StringComparison.OrdinalIgnoreCase))
-                {
-                    return candidate;
-                }
-            }
-
-            return string.Empty;
+            // "none" is the explicit "does not go in any slot" marker (the misc prefab default).
+            var normalized = string.IsNullOrWhiteSpace(slot) ? string.Empty : NormalizeImportedSlot(slot);
+            return normalized == "none" ? string.Empty : normalized;
         }
 
-        private static string InferItemSlotFromName(string name)
+        // Used when a stored catalog is reloaded: only normalises the stored slot
+        // (and applies the global prefab slot); it never guesses from names.
+        public static string InferItemSlot(string slot, string prefab)
         {
-            if (string.IsNullOrWhiteSpace(name))
+            return ResolveSlot(slot, NormalizeImportedSlot(prefab ?? string.Empty));
+        }
+
+        private static List<string> ReadUsedByHeroes(KvNode fields)
+        {
+            var node = fields.Find("used_by_heroes");
+            if (node?.Children == null)
             {
-                return string.Empty;
+                return new List<string>();
             }
 
-            if (name.TrimStart().StartsWith("Taunt:", StringComparison.OrdinalIgnoreCase))
-            {
-                return "taunt";
-            }
-
-            var match = Regex.Match(name, @"(?:^|[-:])\s*(?<slot>offhand weapon|ambient effects|ability effects \d+|weapon|head|shoulder|arms|back|belt|misc|taunt|summon|ability2?|armor|neck|legs|tail|costume|voice)\b", RegexOptions.IgnoreCase);
-            if (!match.Success)
-            {
-                return string.Empty;
-            }
-
-            return NormalizeImportedSlot(match.Groups["slot"].Value);
+            return node.Children
+                .Where(child => !child.IsObject &&
+                                child.Key.StartsWith("npc_dota_hero_", StringComparison.OrdinalIgnoreCase) &&
+                                child.Value == "1")
+                .Select(child => child.Key)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(hero => hero)
+                .ToList();
         }
 
         private static string NormalizeImportedSlot(string slot)
@@ -1843,28 +2296,6 @@ public sealed partial class SteamApiStateService
         private static bool IsBlockedSlot(string slot)
         {
             return BlockedSlots.Contains(slot);
-        }
-
-        private static List<string> ParseUsedByHeroes(string block)
-        {
-            var match = UsedByHeroesRegex.Match(block);
-            if (!match.Success)
-            {
-                return new List<string>();
-            }
-
-            return HeroNameRegex.Matches(match.Groups["body"].Value)
-                .Select(m => m.Groups["hero"].Value)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(hero => hero)
-                .ToList();
-        }
-
-        private static string FindField(string block, string field)
-        {
-            var regex = new Regex($"\"{Regex.Escape(field)}\"\\s+\"(?<value>[^\"]*)\"", RegexOptions.Singleline);
-            var match = regex.Match(block);
-            return match.Success ? match.Groups["value"].Value : string.Empty;
         }
 
         private static string FirstNonEmpty(params string[] values)
