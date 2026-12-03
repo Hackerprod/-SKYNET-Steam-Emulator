@@ -143,6 +143,7 @@
                 <nav class="hidden md:flex space-x-1 h-16">
                     <a asp-page="/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Index")">Dashboard</a>
                     <a asp-page="/Users/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Users")">Users</a>
+                    <a asp-page="/Friends/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Friends")">Friends</a>
                     <a asp-page="/Games/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Games")">Games</a>
                     <a asp-page="/Achievements/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Achievements")">Stats</a>
                     @if (isAdmin)
@@ -192,15 +193,16 @@
                     </button>
                 </div>
                 <nav class="flex-1 overflow-y-auto p-3 space-y-1">
-                    <a asp-page="/Index" onclick="closeMobileNav()" class="flex items-center px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Index")">Dashboard</a>
-                    <a asp-page="/Users/Index" onclick="closeMobileNav()" class="flex items-center px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Users")">Users</a>
-                    <a asp-page="/Games/Index" onclick="closeMobileNav()" class="flex items-center px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Games")">Games</a>
-                    <a asp-page="/Achievements/Index" onclick="closeMobileNav()" class="flex items-center px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Achievements")">Stats</a>
+                    <a asp-page="/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Index")">Dashboard</a>
+                    <a asp-page="/Users/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Users")">Users</a>
+                    <a asp-page="/Friends/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Friends")">Friends</a>
+                    <a asp-page="/Games/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Games")">Games</a>
+                    <a asp-page="/Achievements/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Achievements")">Stats</a>
                     @if (isAdmin)
                     {
-                        <a asp-page="/Admin/Index" onclick="closeMobileNav()" class="flex items-center px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin")">Admin</a>
-                        <a asp-page="/Backends/Index" onclick="closeMobileNav()" class="flex items-center px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Backends")">Backends</a>
-                        <a asp-page="/Captures/Index" onclick="closeMobileNav()" class="flex items-center px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Captures")">Captures</a>
+                        <a asp-page="/Admin/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin")">Admin</a>
+                        <a asp-page="/Backends/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Backends")">Backends</a>
+                        <a asp-page="/Captures/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Captures")">Captures</a>
                     }
                 </nav>
                 <div class="p-3 border-t border-skynet-border shrink-0">

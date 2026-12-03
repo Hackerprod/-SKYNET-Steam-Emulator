@@ -56,8 +56,8 @@
                 <button type="button" onclick="openUserModal('create')" class="h-10 shrink-0 rounded-lg bg-skynet-accent px-4 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all"><i class="fas fa-plus mr-1"></i> New user</button>
             </div>
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-skynet-border text-sm">
-                    <thead class="bg-skynet-black text-[10px] uppercase tracking-widest text-skynet-muted">
+                <table class="min-w-full divide-y divide-skynet-border text-sm max-sm:block">
+                    <thead class="max-sm:hidden bg-skynet-black text-[10px] uppercase tracking-widest text-skynet-muted">
                         <tr>
                             <th class="px-4 py-3 text-left">User</th>
                             <th class="hidden sm:table-cell px-4 py-3 text-left">SteamID</th>
@@ -66,26 +66,27 @@
                             <th class="px-4 py-3 text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-skynet-border">
+                    <tbody class="divide-y divide-skynet-border max-sm:block">
                         @foreach (var user in Model.Overview.Users)
                         {
                             var userAccount = Model.Overview.Accounts.FirstOrDefault(a => a.SteamId == user.SteamId);
                             var isAdminUser = userAccount?.IsAdmin == true;
                             var adminCount = Model.Overview.Accounts.Count(a => a.IsAdmin);
 
-                            <tr class="text-zinc-300 hover:bg-skynet-dark/50 transition">
-                                <td class="px-4 py-3">
+                            <tr class="text-zinc-300 hover:bg-skynet-dark/50 transition max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-y-2 max-sm:px-4 max-sm:py-3">
+                                <td class="px-4 py-3 max-sm:w-full max-sm:p-0">
                                     <div class="flex items-center gap-3">
                                         <img src="/api/users/@user.SteamId/avatar" alt="" class="w-9 h-9 rounded-lg border border-skynet-border object-cover bg-skynet-black" />
                                         <div class="min-w-0">
-                                            <span class="block truncate font-bold text-white">@user.PersonaName</span>
+                                            <span class="block break-words font-bold text-white sm:truncate">@user.PersonaName</span>
                                             <span class="block font-mono text-[10px] text-skynet-muted sm:hidden">@user.SteamId</span>
+                                            <span class="block text-[10px] text-skynet-muted sm:hidden">AccountID @user.AccountId</span>
                                         </div>
                                     </div>
                                 </td>
                                 <td class="hidden sm:table-cell px-4 py-3 font-mono text-xs">@user.SteamId</td>
-                                <td class="px-4 py-3">@user.AccountId</td>
-                                <td class="px-4 py-3">
+                                <td class="px-4 py-3 max-sm:hidden">@user.AccountId</td>
+                                <td class="px-4 py-3 max-sm:p-0">
                                     @if (isAdminUser)
                                     {
                                         <span class="rounded bg-skynet-accent/10 border border-skynet-accent/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-accent">Admin</span>
@@ -95,8 +96,8 @@
                                         <span class="rounded border border-skynet-border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-muted">User</span>
                                     }
                                 </td>
-                                <td class="px-4 py-3">
-                                    <div class="flex flex-wrap items-center justify-end gap-2 min-w-[11rem]">
+                                <td class="px-4 py-3 max-sm:ml-auto max-sm:p-0">
+                                    <div class="flex flex-wrap items-center justify-end gap-2 sm:min-w-[11rem]">
                                         <button type="button" data-steamid="@user.SteamId" data-name="@user.PersonaName" onclick="openUserModal('edit', this)" class="w-10 h-10 sm:w-8 sm:h-8 rounded-lg border border-skynet-border text-skynet-muted hover:border-skynet-accent hover:text-skynet-accent flex items-center justify-center transition" title="Rename" aria-label="Rename @user.PersonaName">
                                             <i class="fas fa-pen text-[11px]"></i>
                                         </button>
@@ -236,7 +237,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-6">
                 <label class="flex items-center gap-2 text-sm text-skynet-muted cursor-pointer">
-                    <input asp-for="GsDedicatedEnabled" class="h-4 w-4 rounded border-skynet-border bg-skynet-black text-skynet-accent focus:ring-skynet-accent" />
+                    <input asp-for="GsDedicatedEnabled" class="h-5 w-5 sm:h-4 sm:w-4 rounded border-skynet-border bg-skynet-black text-skynet-accent focus:ring-skynet-accent" />
                     <span>Dedicated enabled</span>
                 </label>
                 <span class="text-xs text-skynet-muted/60">Dedicated always runs <span class="font-mono">-insecure</span> (VAC disabled) — SKYNET has no valid VAC session.</span>

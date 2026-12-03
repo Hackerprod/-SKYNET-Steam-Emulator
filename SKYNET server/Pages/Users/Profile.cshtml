@@ -7,8 +7,6 @@
 }
 
 <div class="space-y-6">
-@* One antiforgery token for the buttons FriendActions.js draws (CallHelper.js sends it as a header). *@
-@Html.AntiForgeryToken()
 @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
 {
     var isError = Model.StatusMessage.StartsWith("Could not") || Model.StatusMessage.StartsWith("Invalid");
@@ -17,6 +15,9 @@
 
     <!-- Profile Hero -->
     <section class="relative overflow-hidden rounded-2xl border border-skynet-border bg-skynet-card">
+        @* One antiforgery token for the buttons FriendActions.js draws (CallHelper.js sends it as a header).
+           Inside the section so the hidden input is not a space-y sibling that adds a gap above the card. *@
+        @Html.AntiForgeryToken()
         <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(59,130,246,0.06),transparent_70%)]"></div>
         <div class="relative z-10 p-4 sm:p-6 md:p-8 flex flex-col md:flex-row items-center gap-4 md:gap-8">
             <div class="relative">
