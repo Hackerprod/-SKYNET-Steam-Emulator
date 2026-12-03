@@ -135,7 +135,7 @@ public sealed class SteamCmdOptions
     }
 }
 
-public enum SteamCmdOutcome { Imported, NotAllowed, InvalidId, Busy, NotConfigured, Failed, TimedOut, TooLarge, Rejected, Conflict }
+public enum SteamCmdOutcome { Imported, NotAllowed, InvalidId, Busy, NotConfigured, Failed, TimedOut, TooLarge, DiskSpace, Rejected, Conflict }
 
 public sealed class SteamCmdFetchResult
 {
@@ -233,6 +233,7 @@ public sealed class SteamCmdService
         {
             jobDirectory = _import.Storage.NewSteamCmdJobDirectory();
             var tooLarge = false;
+            var diskLow = false;
             var freeAtStart = FreeSpace(jobDirectory);
             var request = new WorkshopProcessRequest(
                 _options.ExePath,
@@ -241,22 +242,29 @@ public sealed class SteamCmdService
                 _options.Timeout,
                 () =>
                 {
-                    // Two signals: the sizes of the files in the job folder, and the drop in free space of the volume.
-                    // The second one still works when the writer keeps its file open exclusively (FileShare.None): the
-                    // listing size and a handle cannot see it, but NTFS allocates clusters as the file grows.
-                    // Other processes writing to the same volume can raise a false positive; the job then simply
-                    // fails cleanly with TooLarge and the admin retries it. The timeout stays the last resort.
-                    if (DirectoryBytes(jobDirectory) > _options.MaxJobBytes ||
-                        (freeAtStart >= 0 && FreeSpace(jobDirectory) >= 0 && freeAtStart - FreeSpace(jobDirectory) > _options.MaxJobBytes))
+                    // Signal 1: the sum of the file lengths, each read through a handle. Trusted whenever every file could be measured.
+                    // Signal 2, only when some file could NOT be opened for measuring (a writer holding it exclusively with
+                    // FileShare.None: the listing size and a handle cannot see it, but NTFS allocates clusters as it grows):
+                    // the drop in free space of the volume. Other processes writing to the same volume can raise a false
+                    // positive there, so it is never used when everything was measurable; the job then fails cleanly with
+                    // DiskSpace and the admin retries it. The timeout stays the last resort.
+                    var (bytes, unmeasured) = MeasureDirectory(jobDirectory);
+                    if (bytes > _options.MaxJobBytes)
                     {
                         tooLarge = true;
+                        return true;
+                    }
+
+                    if (unmeasured > 0 && freeAtStart >= 0 && FreeSpace(jobDirectory) >= 0 && freeAtStart - FreeSpace(jobDirectory) > _options.MaxJobBytes)
+                    {
+                        diskLow = true;
                         return true;
                     }
 
                     return false;
                 });
             var run = _runner.Run(request);
-            var bytes = DirectoryBytes(jobDirectory);
+            var bytes = MeasureDirectory(jobDirectory).Bytes;
             var content = ExpectedContentDirectory(jobDirectory, id);
             var hasFile = !run.TimedOut && !run.Aborted && Directory.Exists(content) && HasAnyFile(content);
             _logger.LogInformation(
@@ -266,6 +274,11 @@ public sealed class SteamCmdService
             if (run.TimedOut)
             {
                 return Fail(SteamCmdOutcome.TimedOut, "steamcmd took too long and was stopped", id);
+            }
+
+            if (diskLow)
+            {
+                return Fail(SteamCmdOutcome.DiskSpace, "the job stopped because the free space of the volume dropped by more than the limit (a file could not be measured directly; another process writing to the same volume can also cause this, retry)", id);
             }
 
             if (run.Aborted || tooLarge)
@@ -337,7 +350,7 @@ public sealed class SteamCmdService
     }
 
     // NTFS updates the directory listing size of a file that is still open for writing late, so ask the file itself
-    // through a handle (shared with the writer); fall back to the listing size when the file cannot be opened.
+    // through a handle (shared with the writer). Returns -1 when the file cannot be opened.
     private static long OpenLength(FileInfo file)
     {
         try
@@ -347,7 +360,7 @@ public sealed class SteamCmdService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return file.Length;
+            return -1;
         }
     }
 
@@ -363,15 +376,24 @@ public sealed class SteamCmdService
         }
     }
 
-    private static long DirectoryBytes(string directory)
+    /// <summary>Sum of the file lengths in the job folder and how many files could not be measured by handle (they count for 0 there).</summary>
+    private static (long Bytes, int Unmeasured) MeasureDirectory(string directory)
     {
         long total = 0;
+        var unmeasured = 0;
         try
         {
             var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
             foreach (var file in new DirectoryInfo(directory).EnumerateFiles("*", options))
             {
-                total += OpenLength(file);
+                var length = OpenLength(file);
+                if (length < 0)
+                {
+                    unmeasured++;
+                    continue;
+                }
+
+                total += length;
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -379,6 +401,6 @@ public sealed class SteamCmdService
             // a file vanished while counting
         }
 
-        return total;
+        return (total, unmeasured);
     }
 }

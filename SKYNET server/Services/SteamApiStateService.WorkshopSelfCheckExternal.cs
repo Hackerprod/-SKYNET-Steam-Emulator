@@ -176,8 +176,54 @@ public sealed partial class SteamApiStateService
             return new WorkshopProcessResult(null, false, aborted, string.Empty);
         };
         var exclusiveResult = service.Fetch(true, 570, "4100010", Meta());
-        check(exclusiveResult.Outcome == SteamCmdOutcome.TooLarge && exclusiveStopwatch.Elapsed < TimeSpan.FromSeconds(10),
+        check(exclusiveResult.Outcome == SteamCmdOutcome.DiskSpace && exclusiveStopwatch.Elapsed < TimeSpan.FromSeconds(10),
             $"steamcmd: a file held with FileShare.None that grows past the cap stops the job by the cap, not by the timeout ({exclusiveChunks} MB, {exclusiveStopwatch.ElapsedMilliseconds} ms)");
+
+        var sizeResult = growing2;
+        check(sizeResult.Outcome == SteamCmdOutcome.TooLarge && exclusiveResult.Outcome == SteamCmdOutcome.DiskSpace && sizeResult.Message != exclusiveResult.Message &&
+              exclusiveResult.Message.Contains("free space") && sizeResult.Message.Contains("size limit"), "steamcmd: the result tells 'file size limit' and 'volume free space' apart");
+
+        // Heavy parallel writing by ANOTHER process on the same volume must not stop a job whose files are all measurable.
+        var parallelDirectory = Path.Combine(storage.Root, "_parallel");
+        Directory.CreateDirectory(parallelDirectory);
+        var stopParallel = false;
+        var parallel = new Thread(() =>
+        {
+            using var noise = new FileStream(Path.Combine(parallelDirectory, "noise.bin"), FileMode.Create, FileAccess.Write, FileShare.None);
+            var block = new byte[1024 * 1024];
+            while (!stopParallel)
+            {
+                noise.Write(block, 0, block.Length);
+                noise.Flush(true);
+                Thread.Sleep(10);
+            }
+        });
+        parallel.Start();
+        var polls = 0;
+        var falseStop = false;
+        runner.Behavior = request =>
+        {
+            WriteTree(request.WorkingDirectory, 4100011, ("hero_selection.lua", "small"));
+            var until = Stopwatch.StartNew();
+            while (until.Elapsed < TimeSpan.FromSeconds(2))
+            {
+                polls++;
+                if (request.ShouldAbort != null && request.ShouldAbort())
+                {
+                    falseStop = true;
+                    break;
+                }
+
+                Thread.Sleep(25);
+            }
+
+            return new WorkshopProcessResult(0, false, falseStop, string.Empty);
+        };
+        var parallelResult = service.Fetch(true, 570, "4100011", Meta());
+        stopParallel = true;
+        parallel.Join();
+        WorkshopStorage.TryDelete(parallelDirectory);
+        check(!falseStop && parallelResult.Success && polls > 10, $"steamcmd: heavy parallel writes on the same volume do not stop a job whose files are all measurable ({polls} polls)");
 
         // One job at a time.
         SteamCmdFetchResult? nested = null;
