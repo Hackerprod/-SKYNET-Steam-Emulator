@@ -58,7 +58,7 @@ internal static partial class SteamUGC
     internal static int LiveQueries { get { lock (L) return Queries.Count; } }
     private static int _qPending;
     private static readonly HashSet<ulong> HostedIds = new HashSet<ulong>();
-    /// <summary>The SKYNET workshop root the launcher provides (P3 sets it); null = no marker can exist, so no hosted item is ever installed.</summary>
+    /// <summary>Explicit install root (a self-test or the launcher); null = Root() decides: SKYNET_WORKSHOP_ROOT, else GameDir\\SKYNET\\Workshop.</summary>
     internal static string? WorkshopRoot;
 
     // ---- handles ----
@@ -255,7 +255,7 @@ internal static partial class SteamUGC
                 if (got++ >= PageSize) break;
                 var it = Item.From(x);
                 if (it == null || it.Id == 0) continue;
-                if (it.Hosted) NoteHosted(it.Id);
+                if (it.Hosted) { NoteHosted(it.Id); NoteRevision(it); }
                 if (chars > MaxHandleChars) continue;   // enough kept for one handle
                 chars += it.Weight();
                 if (q.Kind == Kind.Ids) byId[it.Id] = it; else if (!q.TotalOnly && rows.Count < PageSize) rows.Add(new Row { Id = it.Id, It = it });
@@ -344,6 +344,12 @@ internal static partial class SteamUGC
 
     // ---- hosted items: installed only with the ownership marker ----
 
+    /// <summary>A newer revision seen in a listing makes a subscribed item NeedsUpdate (the marker revision is compared with it).</summary>
+    private static void NoteRevision(Item it)
+    {
+        lock (L) if (_subs.TryGetValue(it.Id, out var s) && s.Item != null && it.Revision > s.Item.Revision) { s.Item.Revision = it.Revision; if (it.PackageSha.Length > 0) s.Item.PackageSha = it.PackageSha; if (it.PackageSize > 0) s.Item.PackageSize = it.PackageSize; }
+    }
+
     private static void NoteHosted(ulong id) { lock (HostedIds) { if (HostedIds.Count < 8192) HostedIds.Add(id); } }
 
     private static bool IsHosted(ulong id, Sub? s) { if (s != null && s.Item != null && s.Item.Hosted) return true; lock (HostedIds) return HostedIds.Contains(id); }
@@ -365,7 +371,7 @@ internal static partial class SteamUGC
     private static bool ReadMarker(ulong id, out int rev, out (string Folder, ulong Size, uint Time) info)
     {
         rev = 0; info = default;
-        var root = WorkshopRoot;
+        var root = Root();
         if (string.IsNullOrEmpty(root)) return false;
         try
         {
@@ -374,7 +380,7 @@ internal static partial class SteamUGC
             var m = J.Parse(File.ReadAllText(file));
             if (!(m is IDictionary<string, object>) || J.S(m, "source") != "skynet") return false;
             var folder = Path.Combine(root!, "Content", Srv.C.AppId.ToString(CultureInfo.InvariantCulture), id.ToString(CultureInfo.InvariantCulture));   // derived, never read from the marker
-            if (!Directory.Exists(folder)) return false;
+            if (!Directory.Exists(folder) || WorkshopPackage.IsReparse(folder)) return false;
             rev = J.I(m, "revision");
             info = (Path.GetFullPath(folder), J.U64(m, "size"), (uint)Math.Min(J.U64(m, "installedAt"), uint.MaxValue));
             return true;
@@ -384,8 +390,9 @@ internal static partial class SteamUGC
 
     private static long HostedState(ulong id, Sub s)
     {
-        if (!Marker(id, out var rev, out _)) return 1 | 8;
-        return s.Item.Revision > 0 && rev < s.Item.Revision ? 1 | 4 | 8 : 1 | 4;
+        var dl = DlFlags(id);                                                     // 32 queued, 16 running
+        if (!Marker(id, out var rev, out _)) return 1 | 8 | dl;
+        return (s.Item.Revision > 0 && rev < s.Item.Revision ? 1 | 4 | 8 : 1 | 4) | dl;
     }
 
     private static bool HostedInstall(ulong id, out (string Folder, ulong Size, uint Time) info) => Marker(id, out _, out info);

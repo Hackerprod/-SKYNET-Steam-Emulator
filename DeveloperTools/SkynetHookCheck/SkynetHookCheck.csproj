@@ -21,6 +21,7 @@
   <ItemGroup>
     <PackageReference Include="EasyHook" Version="2.7.7097" />
     <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.IO.Compression" />
     <ProjectReference Include="..\..\SKYNET.Hook\SKYNET.Hook.csproj" />
   </ItemGroup>
 </Project>

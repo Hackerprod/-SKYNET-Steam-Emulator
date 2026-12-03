@@ -108,6 +108,80 @@ internal static class Srv
         return t;
     }
 
+    /// <summary>
+    /// Streams a binary answer (GET path) into destFile, never into memory: 200 writes the file from scratch, 206 (a Range request from offset, with If-Range = ifRange) appends at offset.
+    /// No redirects are followed (the bearer token never leaves the server); 401 logs in again and retries once. Returns the HTTP status (200/206 = file written, anything else the server's status,
+    /// 0 = no answer: error holds the exception type, "Timeout" for a timeout). More than maxBytes in the file aborts with error "TooLarge". Cancelling the token aborts the transfer.
+    /// </summary>
+    public static int Download(string path, string destFile, long offset, string? ifRange, long maxBytes, int timeoutMs, CancellationToken ct, Action<long> progress, out string etag, out string error)
+    {
+        etag = ""; error = "";
+        EnsureSession(3000);
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var tok = Token;
+            HttpWebRequest? req = null;
+            try
+            {
+                var url = C.Server.TrimEnd('/') + "/" + path.TrimStart('/');
+                req = (HttpWebRequest)WebRequest.Create(url);
+                req.Method = "GET"; req.Proxy = null; req.AllowAutoRedirect = false; req.Accept = "application/zip, application/octet-stream";
+                req.Timeout = timeoutMs; req.ReadWriteTimeout = timeoutMs;
+                if (tok.Length > 0) req.Headers[HttpRequestHeader.Authorization] = "Bearer " + tok;
+                if (offset > 0) { req.AddRange(offset, Math.Max(offset, maxBytes - 1)); if (!string.IsNullOrEmpty(ifRange)) req.Headers["If-Range"] = ifRange; }
+                if (ct.IsCancellationRequested) { error = "Canceled"; return 0; }
+                HttpWebResponse resp;
+                using (ct.Register(() => { try { req.Abort(); } catch { } }))
+                {
+                    try { resp = (HttpWebResponse)req.GetResponse(); }
+                    catch (WebException wex) when (wex.Response is HttpWebResponse er)
+                    {
+                        using (er) { var st = (int)er.StatusCode; if (st == 401 && pass == 0) { Log.W("GET " + EndpointOnly(path) + " -> 401, session reset"); Invalidate(tok); EnsureSession(3000); continue; } return st; }
+                    }
+                    using (resp)
+                    {
+                        var status = (int)resp.StatusCode;
+                        etag = resp.Headers["ETag"] ?? "";
+                        if (status != 200 && status != 206) return status;
+                        long start = 0;
+                        if (status == 206)
+                        {
+                            var cr = resp.Headers["Content-Range"] ?? "";   // "bytes a-b/total"
+                            var m = System.Text.RegularExpressions.Regex.Match(cr, @"^bytes (\d+)-(\d+)/(\d+)$");
+                            if (!m.Success || long.Parse(m.Groups[1].Value) != offset) { error = "BadRange"; return 0; }
+                            start = offset;
+                        }
+                        if (resp.ContentLength >= 0 && start + resp.ContentLength > maxBytes) { error = "TooLarge"; return 0; }
+                        using (var fs = new FileStream(destFile, start == 0 ? FileMode.Create : FileMode.Open, FileAccess.Write, FileShare.Read))
+                        {
+                            if (start > 0) { if (fs.Length < start) { error = "ShortPart"; return 0; } fs.SetLength(start); fs.Position = start; }
+                            var pos = start; progress(pos);
+                            using (var rs = resp.GetResponseStream())
+                            {
+                                var buf = new byte[65536]; int n;
+                                while ((n = rs.Read(buf, 0, buf.Length)) > 0)
+                                {
+                                    if (ct.IsCancellationRequested) { error = "Canceled"; return 0; }
+                                    pos += n;
+                                    if (pos > maxBytes) { error = "TooLarge"; return 0; }
+                                    fs.Write(buf, 0, n); progress(pos);
+                                }
+                            }
+                        }
+                        return status;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                error = ct.IsCancellationRequested ? "Canceled" : ex is WebException w && w.Status == WebExceptionStatus.Timeout || ex is TimeoutException || ex is IOException && ex.InnerException is TimeoutException ? "Timeout" : ex.GetType().Name;
+                Log.W("GET " + EndpointOnly(path) + " failed: " + error);
+                return 0;
+            }
+        }
+        return 401;
+    }
+
     public static bool EnsureSession(int timeoutMs = 6000)
     {
         lock (SessLock)

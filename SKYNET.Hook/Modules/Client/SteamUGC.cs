@@ -16,7 +16,7 @@ namespace SKYNET.Hook;
 ///  - SubscribeItem: for an item the server reports as hosted only POST .../subscribe; otherwise it registers a locally installed item (workshop-item.json) with PUT api/workshop/items/{id} first.
 ///    It completes RemoteStorageSubscribePublishedFileResult_t (1313), posting ItemInstalled_t (3405) when the content folder exists; UnsubscribeItem completes 1315.
 ///    Start/StopPlaytimeTracking complete 3410/3411. GetItemState / GetItemInstallInfo resolve the content folder on disk, except for hosted items, which count as installed only with the SKYNET marker.
-///  - Publishing, voting, favorites, dependencies and downloads stay default slots: the legacy refused them and a default slot answers the same 0 / false / invalid call.
+///  - Hosted items download and install through SteamUGC.Download.cs (DownloadItem, GetItemDownloadInfo); publishing, voting, favorites and dependencies stay default slots: the legacy refused them and a default slot answers the same 0 / false / invalid call.
 /// SteamUGCDetails_t grew over the SDK releases and a caller of an OLD interface version allocated the OLD size, so the writer never writes past a prefix that is
 /// valid for the version (rule, verified against the SDK 1.65 header for the full struct): the full 9784 bytes only for version 021 (through m_ulTotalFilesSize);
 /// versions 009..020 stop after m_unNumChildren (9772, the struct is at least 9776 bytes: votes, score and children exist since the voting/collection releases and
@@ -34,7 +34,7 @@ internal static partial class SteamUGC
         public ulong Id, Owner; public long PreviewSize; public uint Creator, Consumer, Created, Updated, Up, Down; public int FileType, Visibility; public long FileSize, TotalFilesSize;
         public string Title = "", Description = "", Tags = "", FileName = "", Metadata = "", PreviewUrl = ""; public bool Banned, Accepted = true; public float Score;
         /// <summary>Hosted by the server (carries a Package or says Hosted); Revision = the package revision; the counters are the server's read-only snapshot (0 when absent).</summary>
-        public bool Hosted; public int Revision; public ulong Subscriptions, Favorited, Views;
+        public bool Hosted; public int Revision; public ulong Subscriptions, Favorited, Views; public string PackageSha = ""; public long PackageSize;
         public List<string>? TagList; public List<KeyValuePair<string, string>> Kv = new List<KeyValuePair<string, string>>(); public List<string> Previews = new List<string>();
         public Dictionary<int, ulong> Stats = new Dictionary<int, ulong>();
 
@@ -51,7 +51,7 @@ internal static partial class SteamUGC
             it.Title = Cap(it.Title, 256); it.Description = Cap(it.Description, 8000); it.Tags = Cap(it.Tags, 1100); it.FileName = Cap(it.FileName, 300); it.Metadata = Cap(it.Metadata, 4096); it.PreviewUrl = UrlOk(Cap(it.PreviewUrl, 512));
             var pkg = J.Get(o, "Package");
             it.Hosted = J.B(o, "Hosted") || pkg is IDictionary<string, object>;
-            it.Revision = J.I(pkg, "Revision");
+            it.Revision = J.I(pkg, "Revision"); it.PackageSha = Cap(J.S(pkg, "Sha256"), 64); it.PackageSize = (long)Math.Min(J.U64(pkg, "Size"), long.MaxValue);
             it.Subscriptions = J.U64(o, "Subscriptions"); if (it.Subscriptions == 0) it.Subscriptions = J.U64(o, "Subscribers");
             it.Favorited = J.U64(o, "Favorited"); it.Views = J.U64(o, "Views");
             if (J.Get(o, "Stats") is IDictionary<string, object> st)
@@ -93,7 +93,7 @@ internal static partial class SteamUGC
         public Dictionary<string, object> ToDict()
         {
             var d = ToDict0();
-            if (Hosted) { d["Hosted"] = true; d["Package"] = new Dictionary<string, object> { ["Revision"] = Revision }; d["Subscriptions"] = Subscriptions; d["Favorited"] = Favorited; d["Views"] = Views; }
+            if (Hosted) { d["Hosted"] = true; d["Package"] = new Dictionary<string, object> { ["Revision"] = Revision, ["Sha256"] = PackageSha, ["Size"] = PackageSize }; d["Subscriptions"] = Subscriptions; d["Favorited"] = Favorited; d["Views"] = Views; }
             return d;
         }
 
@@ -168,6 +168,8 @@ internal static partial class SteamUGC
             case "GetSubscribedItems": { var f = row.ParamNames.Length == 3; return (o, r) => GetSubscribed((IntPtr)r[1], (uint)r[2], f && (r[3] & 0xFF) != 0); }
             case "GetItemState": return (o, r) => ItemState((ulong)r[1]);
             case "GetItemInstallInfo": { var legacy = Array.IndexOf(row.ParamNames, "pbLegacyItem") >= 0; var stamp = Array.IndexOf(row.ParamNames, "punTimeStamp") >= 0; return (o, r) => InstallInfo((ulong)r[1], (IntPtr)r[2], (IntPtr)r[3], (uint)r[4], row.ParamNames.Length > 4 ? (IntPtr)r[5] : IntPtr.Zero, stamp, legacy); }
+            case "DownloadItem": return (o, r) => StartDownload((ulong)r[1]) ? 1 : 0;
+            case "GetItemDownloadInfo": return (o, r) => DownloadInfo((ulong)r[1], (IntPtr)r[2], (IntPtr)r[3]);
             case "StartPlaytimeTracking": return (o, r) => Immediate(o, 3410);
             case "StopPlaytimeTracking": case "StopPlaytimeTrackingForAllItems": return (o, r) => Immediate(o, 3411);
             // query setters: true for any handle (as the legacy); the state of a live, unsent query is kept for the server request
@@ -398,6 +400,7 @@ internal static partial class SteamUGC
             lock (L) Installs.Remove(id);
             if (TryInstall(id, out _)) Hub.Post(3405, N.Struct(32, b => { N.W32(b, 0, (int)Srv.C.ReportedAppId); N.W64(b, 8, id); }), gs);   // ItemInstalled_t
             Hub.CompleteCall(c, 1313, Done(EOk));
+            if (AutoStartOnSubscribe && IsHosted(id, null)) StartDownload(id);                               // like Steam: a new subscription starts its download (the game also calls DownloadItem)
         });
         return (long)c;
     }
@@ -419,7 +422,7 @@ internal static partial class SteamUGC
         {
             var res = Server("DELETE", "api/workshop/items/" + id + "/subscription", null);
             var result = res == null ? ENoConnection : !J.B(res, "Success") ? EFail : EOk;
-            if (result == EOk) lock (L) { _subs.Remove(id); Installs.Remove(id); }
+            if (result == EOk) { var hosted = IsHosted(id, null); lock (L) { hosted |= _subs.TryGetValue(id, out var ss) && ss.Item.Hosted; _subs.Remove(id); Installs.Remove(id); } if (hosted) { CancelDownload(id); RemoveInstall(id); } }
             Hub.CompleteCall(c, 1315, N.Struct(16, b => { N.W32(b, 0, result); N.W64(b, 8, id); }));   // RemoteStorageUnsubscribePublishedFileResult_t
         });
         return (long)c;
