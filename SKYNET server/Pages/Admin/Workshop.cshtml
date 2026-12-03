@@ -73,6 +73,10 @@
                     </div>
                 </div>
                 <input type="hidden" name="sourceNote" value="" />
+<label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-skynet-border px-3 py-2 text-xs text-gray-200">
+                    <input type="checkbox" name="skipDisallowed" value="true" class="mt-0.5 h-5 w-5 shrink-0 accent-blue-500" />
+                    <span>Skip files of types that are not allowed <span class="text-skynet-muted">(.bat, .exe, .ps1, images... are left out instead of refusing the whole import)</span></span>
+                </label>
                 <button type="submit" id="wsFetchBtn" class="@primaryBtn">Fetch with steamcmd</button>
                 <p class="text-[11px] text-skynet-muted">Anonymous steamcmd, Dota 2 items only, one job at a time. Items that need a licence or login fail: import those from a folder.</p>
             </form>
@@ -122,6 +126,10 @@
                                 }
                             </div>
                             <p class="mt-2 break-words text-xs text-skynet-muted"><span class="font-bold">Licence:</span> @(item.License.Length == 0 ? "not confirmed" : item.License)</p>
+                            @if (item.DroppedCount > 0)
+                            {
+                                <p class="mt-1 break-words text-xs text-yellow-500"><span class="font-bold">Skipped @item.DroppedCount file@(item.DroppedCount == 1 ? "" : "s") (type not allowed):</span> @string.Join(", ", item.DroppedFiles)@(item.DroppedCount > item.DroppedFiles.Count ? " and " + (item.DroppedCount - item.DroppedFiles.Count) + " more" : "")</p>
+                            }
                             @if (item.SourceNote.Length > 0)
                             {
                                 <p class="mt-1 break-words text-xs text-skynet-muted"><span class="font-bold">Source:</span> @item.SourceNote</p>

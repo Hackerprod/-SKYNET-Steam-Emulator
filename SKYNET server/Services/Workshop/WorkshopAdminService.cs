@@ -23,6 +23,9 @@ public sealed class WorkshopAdminItem
     public uint TimeUpdated { get; init; }
     public int Subscribers { get; init; }
     public bool PackagePresent { get; init; }
+    /// <summary>Files dropped at import because their type is not allowed (from the manifest; the names are bounded).</summary>
+    public int DroppedCount { get; init; }
+    public IReadOnlyList<string> DroppedFiles { get; init; } = Array.Empty<string>();
 }
 
 /// <summary>A row a client registered at an id in app 570 (not hosted). The admin can delete it or adopt it.</summary>
@@ -120,7 +123,9 @@ public sealed class WorkshopAdminService
             FileCount = r.FileCount,
             TimeUpdated = r.TimeUpdated,
             Subscribers = counts.GetValueOrDefault(r.PublishedFileId),
-            PackagePresent = PackageExists(r)
+            PackagePresent = PackageExists(r),
+            DroppedCount = ReadDropped(r).Count,
+            DroppedFiles = ReadDropped(r).Names
         }).ToList();
     }
 
@@ -156,6 +161,41 @@ public sealed class WorkshopAdminService
                 .GroupBy(s => s.PublishedFileId)
                 .Select(g => new { Id = g.Key, Count = g.Count() })
                 .ToDictionary(x => x.Id, x => x.Count);
+
+    /// <summary>The dropped-file record of the current revision's manifest (empty when absent or unreadable).</summary>
+    private (int Count, IReadOnlyList<string> Names) ReadDropped(WorkshopItemRecord row)
+    {
+        if (row.Revision <= 0)
+        {
+            return (0, Array.Empty<string>());
+        }
+
+        try
+        {
+            var path = Path.Combine(_import.Storage.RevisionDirectory(WorkshopConstants.AllowedApp, row.PublishedFileId, row.Revision), "manifest.json");
+            if (!File.Exists(path) || new FileInfo(path).Length > 4 * 1024 * 1024)
+            {
+                return (0, Array.Empty<string>());
+            }
+
+            using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(path));
+            var count = document.RootElement.TryGetProperty("droppedCount", out var c) && c.TryGetInt32(out var n) ? n : 0;
+            var names = new List<string>();
+            if (document.RootElement.TryGetProperty("dropped", out var list) && list.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var entry in list.EnumerateArray().Take(WorkshopPackager.MaxDroppedListed))
+                {
+                    names.Add(WorkshopPathRules.Printable(entry.GetString() ?? string.Empty));
+                }
+            }
+
+            return (count, names);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return (0, Array.Empty<string>());
+        }
+    }
 
     private bool PackageExists(WorkshopItemRecord row)
     {
@@ -215,7 +255,7 @@ public sealed class WorkshopAdminService
     }
 
     // ---- imports (folder and zip; the fetch path is below) -----------------------------------------------
-    public WorkshopAdminResult ImportFolder(string? folder, string? idText, string? title, string? license, string? sourceNote)
+    public WorkshopAdminResult ImportFolder(string? folder, string? idText, string? title, string? license, string? sourceNote, bool skipDisallowed = false)
     {
         if (string.IsNullOrWhiteSpace(folder) || folder.Length > 400)
         {
@@ -227,23 +267,24 @@ public sealed class WorkshopAdminService
             return new WorkshopAdminResult(false, "The item id must be a number (leave it empty for a local id).");
         }
 
-        var result = _import.ImportFolder(folder.Trim(), BuildRequest(id, title, license, sourceNote));
+        var result = _import.ImportFolder(folder.Trim(), BuildRequest(id, title, license, sourceNote, skipDisallowed));
         return Describe(result);
     }
 
     /// <summary>The zip is a file already written to a server-chosen path; the uploaded file name never reaches the file system.</summary>
-    public WorkshopAdminResult ImportZip(string zipPath, string? idText, string? title, string? license, string? sourceNote)
+    public WorkshopAdminResult ImportZip(string zipPath, string? idText, string? title, string? license, string? sourceNote, bool skipDisallowed = false)
     {
         if (!TryParseOptionalId(idText, out var id))
         {
             return new WorkshopAdminResult(false, "The item id must be a number (leave it empty for a local id).");
         }
 
-        return Describe(_import.ImportZip(zipPath, BuildRequest(id, title, license, sourceNote)));
+        return Describe(_import.ImportZip(zipPath, BuildRequest(id, title, license, sourceNote, skipDisallowed)));
     }
 
-    private static WorkshopImportRequest BuildRequest(ulong id, string? title, string? license, string? sourceNote) => new()
+    private static WorkshopImportRequest BuildRequest(ulong id, string? title, string? license, string? sourceNote, bool skipDisallowed = false) => new()
     {
+        SkipDisallowedFiles = skipDisallowed,
         PublishedFileId = id,
         Title = CleanText(title, MaxTitle, false),
         License = CleanText(license, MaxLicense, false),
@@ -253,11 +294,24 @@ public sealed class WorkshopAdminService
     private static WorkshopAdminResult Describe(WorkshopImportResult result) => result.Status switch
     {
         WorkshopImportStatus.Imported => new WorkshopAdminResult(true,
-            $"Imported item {result.PublishedFileId} as revision {result.Revision} ({result.Package?.FileCount ?? 0} files). It is hidden until you show it.", result.PublishedFileId),
+            $"Imported item {result.PublishedFileId} as revision {result.Revision} ({result.Package?.FileCount ?? 0} files{DescribeDropped(result.Package)}). It is hidden until you show it.", result.PublishedFileId),
         WorkshopImportStatus.Conflict => new WorkshopAdminResult(false,
             $"Item {result.PublishedFileId}: a row a client registered already uses this id. Delete it or adopt it in the list below; nothing was changed.", result.PublishedFileId),
         _ => new WorkshopAdminResult(false, "Import refused: " + result.Message, result.PublishedFileId)
     };
+
+    /// <summary>", N skipped: a, b, c" (first names only), or empty when nothing was dropped.</summary>
+    private static string DescribeDropped(WorkshopPackageResult? package)
+    {
+        if (package == null || package.DroppedCount == 0)
+        {
+            return string.Empty;
+        }
+
+        var shown = package.DroppedFiles.Take(10).ToList();
+        var more = package.DroppedCount - shown.Count;
+        return $"; {package.DroppedCount} skipped (type not allowed): " + string.Join(", ", shown) + (more > 0 ? $" and {more} more" : string.Empty);
+    }
 
     // ---- edit / visibility / delete ---------------------------------------------------------------------------
     public WorkshopAdminResult Update(ulong id, string? title, string? description, string? license, string? sourceNote)
@@ -420,7 +474,7 @@ public sealed class WorkshopAdminService
     }
 
     /// <summary>Starts a fetch. Returns at once: the id is validated here, a second job answers "busy", the rest runs in the background.</summary>
-    public WorkshopAdminResult StartFetch(string? idText, string? license, string? sourceNote)
+    public WorkshopAdminResult StartFetch(string? idText, string? license, string? sourceNote, bool skipDisallowed = false)
     {
         var text = idText?.Trim();
         if (!SteamCmdService.TryParseItemId(text, out var id))
@@ -450,7 +504,7 @@ public sealed class WorkshopAdminService
                 WorkshopFetchStatus done;
                 try
                 {
-                    var request = await BuildFetchRequestAsync(id, cleanLicense, cleanNote).ConfigureAwait(false);
+                    var request = await BuildFetchRequestAsync(id, cleanLicense, cleanNote, skipDisallowed).ConfigureAwait(false);
                     var result = _steamCmd.Fetch(true, WorkshopConstants.AllowedApp, WorkshopConstants.FormatId(id), request, _stopping);
                     done = new WorkshopFetchStatus
                     {
@@ -488,9 +542,9 @@ public sealed class WorkshopAdminService
     }
 
     // The details call is optional (failure means the admin fills the fields by hand later); the preview needs the allowlist.
-    private async Task<WorkshopImportRequest> BuildFetchRequestAsync(ulong id, string license, string note)
+    private async Task<WorkshopImportRequest> BuildFetchRequestAsync(ulong id, string license, string note, bool skipDisallowed)
     {
-        var request = new WorkshopImportRequest { PublishedFileId = id, License = license, SourceNote = note };
+        var request = new WorkshopImportRequest { PublishedFileId = id, License = license, SourceNote = note, SkipDisallowedFiles = skipDisallowed };
         if (_metadata == null)
         {
             return request;
@@ -518,7 +572,7 @@ public sealed class WorkshopAdminService
 
     private static string DescribeFetch(SteamCmdFetchResult result) => result.Outcome switch
     {
-        SteamCmdOutcome.Imported => $"Fetched item {result.PublishedFileId} as revision {result.Import?.Revision}. It is hidden until you show it.",
+        SteamCmdOutcome.Imported => $"Fetched item {result.PublishedFileId} as revision {result.Import?.Revision} ({result.Import?.Package?.FileCount ?? 0} files{DescribeDropped(result.Import?.Package)}). It is hidden until you show it.",
         SteamCmdOutcome.Busy => "Busy: another steamcmd job is running.",
         SteamCmdOutcome.DiskSpace => "Disk space: " + result.Message,
         SteamCmdOutcome.TooLarge => "Too large: " + result.Message,

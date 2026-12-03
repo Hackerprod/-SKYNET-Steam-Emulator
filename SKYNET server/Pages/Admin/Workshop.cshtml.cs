@@ -83,16 +83,16 @@ public class WorkshopModel : PageModel
         return new JsonResult(FetchJson(_workshop.FetchStatus));
     }
 
-    public IActionResult OnPostImportFolder(string? folderPath, string? itemId, string? title, string? license, string? sourceNote)
+    public IActionResult OnPostImportFolder(string? folderPath, string? itemId, string? title, string? license, string? sourceNote, bool skipDisallowed = false)
     {
         if (!IsAdmin()) return Denied();
-        return Respond(_workshop.ImportFolder(folderPath, itemId, title, license, sourceNote));
+        return Respond(_workshop.ImportFolder(folderPath, itemId, title, license, sourceNote, skipDisallowed));
     }
 
-    public IActionResult OnPostFetch(string? itemId, string? license, string? sourceNote)
+    public IActionResult OnPostFetch(string? itemId, string? license, string? sourceNote, bool skipDisallowed = false)
     {
         if (!IsAdmin()) return Denied();
-        var result = _workshop.StartFetch(itemId, license, sourceNote);
+        var result = _workshop.StartFetch(itemId, license, sourceNote, skipDisallowed);
         if (IsAjax())
         {
             return new JsonResult(new { success = result.Success, message = result.Message, started = result.Success });

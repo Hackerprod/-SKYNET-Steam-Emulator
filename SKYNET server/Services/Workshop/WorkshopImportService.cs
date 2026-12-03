@@ -19,6 +19,8 @@ public sealed class WorkshopImportRequest
     public uint TimeUpdated { get; set; }
     /// <summary>Optional preview image bytes (png or jpeg, validated by magic bytes and size).</summary>
     public byte[]? Preview { get; set; }
+    /// <summary>Admin option, default off: drop entries whose file type is not allowed instead of refusing the whole import.</summary>
+    public bool SkipDisallowedFiles { get; set; }
 }
 
 public enum WorkshopImportStatus { Imported, Conflict, Invalid, NotAllowed }
@@ -139,7 +141,7 @@ public sealed class WorkshopImportService
                 }
 
                 staging = _storage.NewStagingDirectory();
-                var package = WorkshopPackager.Build(source, request.Kind, staging, expectedRevision, _limits);
+                var package = WorkshopPackager.Build(source, request.Kind, staging, expectedRevision, _limits, request.SkipDisallowedFiles);
                 var previewFile = WritePreview(request, staging);
                 var committed = Commit(id, request, sourceName, package, previewFile, staging, expectedRevision);
                 if (committed != null)

@@ -22,3 +22,7 @@
         <input id="@(p)Source" name="sourceNote" maxlength="2000" autocomplete="off" class="@inputClass" placeholder="where it came from" />
     </div>
 </div>
+<label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-skynet-border px-3 py-2 text-xs text-gray-200">
+    <input type="checkbox" name="skipDisallowed" value="true" class="mt-0.5 h-5 w-5 shrink-0 accent-blue-500" />
+    <span>Skip files of types that are not allowed <span class="text-skynet-muted">(.bat, .exe, .ps1, images... are left out instead of refusing the whole import)</span></span>
+</label>

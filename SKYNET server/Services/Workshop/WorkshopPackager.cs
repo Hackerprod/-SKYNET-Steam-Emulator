@@ -40,6 +40,10 @@ public sealed class WorkshopPackageResult
     public List<string> Warnings { get; init; } = new();
     /// <summary>First bytes of a root LICENSE file, for the admin review screen.</summary>
     public string LicenseText { get; init; } = string.Empty;
+    /// <summary>Names of files dropped because their type is not allowed (only with the skip option); bounded to <see cref="WorkshopPackager.MaxDroppedListed"/>.</summary>
+    public List<string> DroppedFiles { get; init; } = new();
+    /// <summary>How many files were dropped in total (may exceed the listed names).</summary>
+    public int DroppedCount { get; init; }
 }
 
 /// <summary>
@@ -56,7 +60,13 @@ public static class WorkshopPackager
         "hero_selection.lua", "bot_generic.lua", "ability_item_usage_generic.lua", "item_purchase_generic.lua"
     };
 
-    public static WorkshopPackageResult Build(IWorkshopSource source, string kind, string outputDir, int revision, WorkshopLimits limits)
+    public const int MaxDroppedListed = 50;
+
+    /// <summary>
+    /// With <paramref name="skipDisallowed"/> an entry whose type is not allowed is dropped (never opened, never written) and
+    /// recorded in the manifest; every other rule (names, links, sizes, bombs, encryption) still refuses the whole import.
+    /// </summary>
+    public static WorkshopPackageResult Build(IWorkshopSource source, string kind, string outputDir, int revision, WorkshopLimits limits, bool skipDisallowed = false)
     {
         Directory.CreateDirectory(outputDir);
         var packagePath = Path.Combine(outputDir, "package.zip");
@@ -108,6 +118,7 @@ public static class WorkshopPackager
             throw new WorkshopImportException("the package has no files");
         }
 
+        var droppedAll = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (path, _) in files)
@@ -115,6 +126,12 @@ public static class WorkshopPackager
             if (path.Length > limits.MaxRelativePath)
             {
                 throw new WorkshopImportException($"path longer than {limits.MaxRelativePath} characters: '{WorkshopPathRules.Printable(path)}'");
+            }
+
+            if (skipDisallowed && !WorkshopPathRules.IsAllowedFile(path))
+            {
+                droppedAll.Add(WorkshopPathRules.Printable(path));
+                continue;
             }
 
             WorkshopPathRules.RequireAllowedFile(path);
@@ -129,6 +146,16 @@ public static class WorkshopPackager
             }
         }
 
+        if (droppedAll.Count > 0)
+        {
+            var droppedSet = new HashSet<string>(files.Where(f => !WorkshopPathRules.IsAllowedFile(f.Path)).Select(f => f.Path), StringComparer.Ordinal);
+            files = files.Where(f => !droppedSet.Contains(f.Path)).ToList();
+            if (files.Count == 0)
+            {
+                throw new WorkshopImportException($"nothing is left after skipping {droppedAll.Count} file(s) of types that are not allowed");
+            }
+        }
+
         foreach (var path in seen)
         {
             if (folders.Contains(path))
@@ -140,7 +167,8 @@ public static class WorkshopPackager
         if (string.Equals(kind, WorkshopConstants.KindBotScript, StringComparison.Ordinal) &&
             !files.Any(f => f.Path.IndexOf('/') < 0 && f.Path.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)))
         {
-            throw new WorkshopImportException("a bot script needs at least one .lua file in the root");
+            throw new WorkshopImportException("a bot script needs at least one .lua file in the root" +
+                (droppedAll.Count > 0 ? $" (after skipping {droppedAll.Count} file(s) of types that are not allowed)" : string.Empty));
         }
 
         var warnings = new List<string>();
@@ -273,7 +301,9 @@ public static class WorkshopPackager
             totalSize = totalInflated,
             packageSize,
             packageSha256 = packageSha,
-            files = infos.Select(f => new { path = f.Path, size = f.Size, sha256 = f.Sha256 }).ToArray()
+            files = infos.Select(f => new { path = f.Path, size = f.Size, sha256 = f.Sha256 }).ToArray(),
+            droppedCount = droppedAll.Count,
+            dropped = droppedAll.Take(MaxDroppedListed).ToArray()
         };
         File.WriteAllBytes(manifestPath, JsonSerializer.SerializeToUtf8Bytes(manifest, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
 
@@ -287,7 +317,9 @@ public static class WorkshopPackager
             FileCount = infos.Count,
             Files = infos,
             Warnings = warnings,
-            LicenseText = licenseText
+            LicenseText = licenseText,
+            DroppedFiles = droppedAll.Take(MaxDroppedListed).ToList(),
+            DroppedCount = droppedAll.Count
         };
     }
 

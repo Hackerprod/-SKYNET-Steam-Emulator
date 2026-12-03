@@ -164,6 +164,20 @@ public static class WorkshopPathRules
         }
     }
 
+    /// <summary>True when <see cref="RequireAllowedFile"/> accepts the path (the "file type not allowed" class only).</summary>
+    public static bool IsAllowedFile(string normalizedPath)
+    {
+        try
+        {
+            RequireAllowedFile(normalizedPath);
+            return true;
+        }
+        catch (WorkshopImportException)
+        {
+            return false;
+        }
+    }
+
     public static string Printable(string value)
     {
         var builder = new StringBuilder();

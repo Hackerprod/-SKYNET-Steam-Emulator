@@ -66,7 +66,7 @@ public class WorkshopUploadModel : PageModel
                 await input.CopyToAsync(output);
             }
 
-            return Respond(_workshop.ImportZip(target, form["itemId"], form["title"], form["license"], form["sourceNote"]));
+            return Respond(_workshop.ImportZip(target, form["itemId"], form["title"], form["license"], form["sourceNote"], string.Equals(form["skipDisallowed"].ToString(), "true", StringComparison.OrdinalIgnoreCase)));
         }
         finally
         {
