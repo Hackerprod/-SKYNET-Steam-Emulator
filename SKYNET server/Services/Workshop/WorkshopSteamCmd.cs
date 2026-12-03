@@ -329,6 +329,21 @@ public sealed class SteamCmdService
         }
     }
 
+    // NTFS updates the directory listing size of a file that is still open for writing late, so ask the file itself
+    // through a handle (shared with the writer); fall back to the listing size when the file cannot be opened.
+    private static long OpenLength(FileInfo file)
+    {
+        try
+        {
+            using var handle = File.OpenHandle(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return RandomAccess.GetLength(handle);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return file.Length;
+        }
+    }
+
     private static long DirectoryBytes(string directory)
     {
         long total = 0;
@@ -337,7 +352,7 @@ public sealed class SteamCmdService
             var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
             foreach (var file in new DirectoryInfo(directory).EnumerateFiles("*", options))
             {
-                total += file.Length;
+                total += OpenLength(file);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

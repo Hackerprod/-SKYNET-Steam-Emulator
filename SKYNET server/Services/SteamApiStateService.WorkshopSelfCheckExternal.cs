@@ -116,6 +116,37 @@ public sealed partial class SteamApiStateService
         };
         check(service.Fetch(true, 570, "4100006", Meta()).Outcome == SteamCmdOutcome.TooLarge && abortFired, "steamcmd: writing more than the byte cap into the job folder aborts the job");
 
+        // One single file that keeps growing past the cap must stop the job by the cap, long before the timeout.
+        var growStopwatch = Stopwatch.StartNew();
+        var chunksWritten = 0;
+        runner.Behavior = request =>
+        {
+            var content = SteamCmdService.ExpectedContentDirectory(request.WorkingDirectory, 4100009);
+            Directory.CreateDirectory(content);
+            var aborted = false;
+            using (var growing = new FileStream(Path.Combine(content, "hero_selection.lua"), FileMode.Create, FileAccess.Write, FileShare.Read))
+            {
+                var chunk = new byte[256 * 1024];
+                while (growStopwatch.Elapsed < TimeSpan.FromSeconds(20))
+                {
+                    growing.Write(chunk, 0, chunk.Length);
+                    growing.Flush(true);
+                    chunksWritten++;
+                    if (request.ShouldAbort != null && request.ShouldAbort())
+                    {
+                        aborted = true;
+                        break;
+                    }
+
+                    Thread.Sleep(20);
+                }
+            }
+
+            return new WorkshopProcessResult(null, false, aborted, string.Empty);
+        };
+        var growing2 = service.Fetch(true, 570, "4100009", Meta());
+        check(growing2.Outcome == SteamCmdOutcome.TooLarge && chunksWritten <= 12 && growStopwatch.Elapsed < TimeSpan.FromSeconds(10), $"steamcmd: a single file still being written past the byte cap stops the job by the cap ({chunksWritten} chunks, {growStopwatch.ElapsedMilliseconds} ms)");
+
         // One job at a time.
         SteamCmdFetchResult? nested = null;
         runner.Behavior = request =>
@@ -171,6 +202,10 @@ public sealed partial class SteamApiStateService
               !WorkshopOutbound.IsPublicAddress(IPAddress.Parse("::1")) && !WorkshopOutbound.IsPublicAddress(IPAddress.Parse("fe80::1")) && !WorkshopOutbound.IsPublicAddress(IPAddress.Parse("fd00::1")) &&
               !WorkshopOutbound.IsPublicAddress(IPAddress.Parse("::ffff:10.0.0.1")) && WorkshopOutbound.IsPublicAddress(IPAddress.Parse("8.8.8.8")) && WorkshopOutbound.IsPublicAddress(IPAddress.Parse("2606:4700::1111")),
             "outbound: private, loopback, link-local and unspecified addresses are not public");
+        var embedded = new[] { "64:ff9b::7f00:1", "64:ff9b::a00:1", "64:ff9b::c0a8:101", "2002:7f00:1::", "2002:a00:1::", "::7f00:1", "::a00:1", "64:ff9b:1::1", "2001:db8::1", "192.0.2.1", "198.51.100.7", "203.0.113.9" };
+        check(embedded.All(a => !WorkshopOutbound.IsPublicAddress(IPAddress.Parse(a))) &&
+              WorkshopOutbound.IsPublicAddress(IPAddress.Parse("64:ff9b::808:808")) && WorkshopOutbound.IsPublicAddress(IPAddress.Parse("2002:808:808::")),
+            "outbound: embedded IPv4 in 64:ff9b::/96, 2002::/16 and ::/96 follows the IPv4 rules; 64:ff9b:1::/48 and documentation ranges are refused");
 
         var stub = new StubHandler();
         var client = new WorkshopMetadataClient(stub);

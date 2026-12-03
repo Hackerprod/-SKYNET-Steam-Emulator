@@ -238,6 +238,7 @@ public sealed partial class SteamApiStateService
         static (string, byte[], int?) E(string name, string content = "x") => (name, Text(content), null);
         var baseEntry = E("hero_selection.lua", "function Think() end");
 
+        static byte[] RandomText(int bytes) { var data = new byte[bytes]; RandomNumberGenerator.Fill(data); return data; }
         ulong nextId = 5_000_000;
         WorkshopImportResult ImportZipFile(string zip, WorkshopImportService? with = null, ulong id = 0, uint app = 570) =>
             (with ?? import).ImportZip(zip, new WorkshopImportRequest { PublishedFileId = id != 0 ? id : ++nextId, AppId = app });
@@ -393,7 +394,19 @@ public sealed partial class SteamApiStateService
         var lyingPath = MakeZip(new[] { ("hero_selection.lua", Text(new string('a', 3000)), (int?)null) });
         PatchUncompressedSize(lyingPath, 100);
         var lying = ImportZipFile(lyingPath);
-        check(lying.Status == WorkshopImportStatus.Invalid || (lying.Success && lying.Package!.Files.Single().Size <= 100), "lying zip header: refused, or never more than the declared size is read" + (lying.Success ? string.Empty : $" ({lying.Message})"));
+        check(lying.Status == WorkshopImportStatus.Invalid, "lying zip header (declared 100 bytes, really 3000): refused, never imported truncated" + (lying.Success ? " (IMPORTED)" : $" ({lying.Message})"));
+        var bigLie = MakeZip(new[] { ("hero_selection.lua", new byte[0], (int?)null), ("big.txt", RandomText(30 * 1024 * 1024 / 8), (int?)null) });
+        PatchUncompressedSize(bigLie, 100);
+        var bigLying = ImportZipFile(bigLie);
+        check(bigLying.Status == WorkshopImportStatus.Invalid, "lying zip header on a large entry is refused" + (bigLying.Success ? " (IMPORTED)" : $" ({bigLying.Message})"));
+        var encryptedZip = MakeZip(new[] { baseEntry, E("a.lua", "secret") });
+        PatchEncryptedFlag(encryptedZip);
+        var encrypted = ImportZipFile(encryptedZip);
+        check(encrypted.Status == WorkshopImportStatus.Invalid && encrypted.Message.Contains("encrypted"), "encrypted zip entries (general purpose bit 0) are refused" + (encrypted.Success ? " (IMPORTED)" : $" ({encrypted.Message})"));
+        Refused("8.3 alias directory PROGRA~1", new[] { baseEntry, E("PROGRA~1/x.lua") }, "short-name");
+        Refused("8.3 alias file LONGNA~1.LUA", new[] { baseEntry, E("LONGNA~1.LUA") }, "short-name");
+        Refused("8.3 alias with a higher number a~12.lua", new[] { baseEntry, E("a~12.lua") }, "short-name");
+        Accepted("a tilde that is not an 8.3 alias (a~b.lua)", new[] { baseEntry, E("a~b.lua") });
         File.WriteAllBytes(Path.Combine(fixtures, "garbage.zip"), random[..4096]);
         check(ImportZipFile(Path.Combine(fixtures, "garbage.zip")).Status == WorkshopImportStatus.Invalid, "a file that is not a zip is refused");
         check(ImportZipFile(Path.Combine(fixtures, "missing.zip")).Status == WorkshopImportStatus.Invalid, "a missing zip is refused");
@@ -431,6 +444,13 @@ public sealed partial class SteamApiStateService
               service.GetWebUsers(sessionAlice.AccessToken).All(u => u.SteamId != ownerId), "the pseudo owner is absent from the user lists");
         check(service.GetFriends(sessionAlice.AccessToken)!.All(u => u.SteamId != ownerId) && service.GetWebFriends(sessionAlice.AccessToken).All(u => u.SteamId != ownerId), "the pseudo owner is absent from the friends lists (links and pending requests)");
         check(!service.GetWebRelationships(sessionAlice.AccessToken)!.ContainsKey(WorkshopConstants.FormatId(ownerId)), "the pseudo owner is absent from the relationship/presence map");
+        lock (service._sync)
+        {
+            service._state.WebAccounts.Clear();
+            var fallbackUser = service.GetDefaultWebUserLocked();
+            check(fallbackUser == null || fallbackUser.SteamId != ownerId, "the default web user never falls back to the pseudo owner");
+        }
+
         bool requested;
         lock (service._sync) { requested = service.SendFriendRequestLocked(alice.User.SteamId, ownerId); }
         check(!requested, "nobody can send a friend request to the pseudo owner");
@@ -486,7 +506,10 @@ public sealed partial class SteamApiStateService
             check(db.WorkshopSubscriptions.Any(s => s.PublishedFileId == 4_040_405), "adopt: the old subscriptions are kept");
         }
 
-        check(import.ImportFolder(folder, new WorkshopImportRequest { PublishedFileId = 4_040_405 }).Revision == 1, "after adopting, the import creates revision 1");
+        SetHostedRow(factory, 4_040_405, r => r.Visibility = WorkshopConstants.VisibilityPublic);
+        check(service.GetWorkshopItem(tokenAlice, 4_040_405) == null && !service.SubscribeWorkshopItem(tokenAlice, 4_040_405).Success && service.GetWorkshopSubscriptions(tokenAlice)!.All(x => x.PublishedFileId != 4_040_405),
+            "an adopted row without a package (revision 0) is not served even when public");
+        check(import.ImportFolder(folder, new WorkshopImportRequest { PublishedFileId = 4_040_405 }).Revision == 1 && service.GetWorkshopItem(tokenAlice, 4_040_405) != null, "after adopting, the import creates revision 1 and the public item is served");
         service.PutWorkshopItem(tokenAlice, 4_040_406, new ApiWorkshopItem { Title = "Foreign" });
         service.SubscribeWorkshopItem(tokenAlice, 4_040_406);
         check(import.DeleteForeignRow(4_040_406) && import.ImportFolder(folder, new WorkshopImportRequest { PublishedFileId = 4_040_406 }).Success, "delete: the foreign row (and subscriptions) go, then the import works");
@@ -552,6 +575,24 @@ public sealed partial class SteamApiStateService
             else if (bytes[i] == 0x50 && bytes[i + 1] == 0x4B && bytes[i + 2] == 0x01 && bytes[i + 3] == 0x02)
             {
                 BitConverter.GetBytes(size).CopyTo(bytes, i + 24);
+            }
+        }
+
+        File.WriteAllBytes(zipPath, bytes);
+    }
+
+    private static void PatchEncryptedFlag(string zipPath)
+    {
+        var bytes = File.ReadAllBytes(zipPath);
+        for (var i = 0; i + 46 <= bytes.Length; i++)
+        {
+            if (bytes[i] == 0x50 && bytes[i + 1] == 0x4B && bytes[i + 2] == 0x03 && bytes[i + 3] == 0x04)
+            {
+                bytes[i + 6] |= 1;
+            }
+            else if (bytes[i] == 0x50 && bytes[i + 1] == 0x4B && bytes[i + 2] == 0x01 && bytes[i + 3] == 0x02)
+            {
+                bytes[i + 8] |= 1;
             }
         }
 

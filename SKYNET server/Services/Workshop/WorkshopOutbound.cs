@@ -64,8 +64,42 @@ public static class WorkshopOutbound
                 return false;
             }
 
-            var bytes = address.GetAddressBytes();
-            return (bytes[0] & 0xFE) != 0xFC; // unique local fc00::/7
+            var v6 = address.GetAddressBytes();
+            if ((v6[0] & 0xFE) == 0xFC)
+            {
+                return false; // unique local fc00::/7
+            }
+
+            if (v6[0] == 0x20 && v6[1] == 0x01 && v6[2] == 0x0D && v6[3] == 0xB8)
+            {
+                return false; // documentation 2001:db8::/32
+            }
+
+            var zeros4to11 = v6.Skip(4).Take(8).All(x => x == 0);
+            // NAT64 64:ff9b::/96 (embedded IPv4 is checked) and the local-use 64:ff9b:1::/48 (refused).
+            if (v6[0] == 0x00 && v6[1] == 0x64 && v6[2] == 0xFF && v6[3] == 0x9B)
+            {
+                if (v6[4] == 0x00 && v6[5] == 0x01)
+                {
+                    return false;
+                }
+
+                return zeros4to11 ? IsPublicAddress(new IPAddress(v6[12..16])) : true;
+            }
+
+            // 6to4 2002::/16 carries the IPv4 in bytes 2..5.
+            if (v6[0] == 0x20 && v6[1] == 0x02)
+            {
+                return IsPublicAddress(new IPAddress(v6[2..6]));
+            }
+
+            // IPv4-compatible ::/96.
+            if (v6.Take(12).All(x => x == 0))
+            {
+                return IsPublicAddress(new IPAddress(v6[12..16]));
+            }
+
+            return true;
         }
 
         var b = address.GetAddressBytes();
@@ -74,8 +108,10 @@ public static class WorkshopOutbound
                  (b[0] == 169 && b[1] == 254) ||
                  (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
                  (b[0] == 192 && b[1] == 168) ||
-                 (b[0] == 192 && b[1] == 0 && b[2] == 0) ||
-                 (b[0] == 198 && (b[1] == 18 || b[1] == 19)));
+                 (b[0] == 192 && b[1] == 0 && (b[2] == 0 || b[2] == 2)) ||
+                 (b[0] == 198 && (b[1] == 18 || b[1] == 19)) ||
+                 (b[0] == 198 && b[1] == 51 && b[2] == 100) ||
+                 (b[0] == 203 && b[1] == 0 && b[2] == 113));
     }
 
     /// <summary>Handler that never follows redirects and refuses to connect to a non-public address (checked on the connected IP).</summary>

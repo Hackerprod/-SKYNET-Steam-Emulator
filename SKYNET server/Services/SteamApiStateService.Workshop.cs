@@ -45,7 +45,7 @@ public sealed partial class SteamApiStateService
     /// </summary>
     internal static bool IsServable(WorkshopItemRecord record, uint appId) =>
         record.ConsumerAppId == appId &&
-        (!record.Hosted || (record.Visibility == WorkshopConstants.VisibilityPublic && !record.Banned));
+        (!record.Hosted || (record.Visibility == WorkshopConstants.VisibilityPublic && !record.Banned && record.Revision > 0 && record.ContentSha256.Length > 0));
 
     public ApiWorkshopItem? PutWorkshopItem(string token, ulong publishedFileId, ApiWorkshopItem payload)
     {

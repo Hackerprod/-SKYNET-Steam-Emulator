@@ -15,6 +15,7 @@ public static class WorkshopPathRules
         "vpk", "cpl", "hta", "jar", "pif", "reg", "sys", "drv", "ocx", "url", "scf", "sh", "py", "so", "dylib", "html", "htm", "svg", "css"
     };
 
+    private static readonly System.Text.RegularExpressions.Regex ShortNameAlias = new("~[0-9]", System.Text.RegularExpressions.RegexOptions.Compiled);
     private static readonly string[] Reserved = BuildReserved();
 
     private static string[] BuildReserved()
@@ -113,6 +114,11 @@ public static class WorkshopPathRules
         if (segment == "." || segment == "..")
         {
             throw new WorkshopImportException($"'{segment}' path segment in '{Printable(whole)}' (zip-slip)");
+        }
+
+        if (ShortNameAlias.IsMatch(segment))
+        {
+            throw new WorkshopImportException($"8.3 short-name alias ('~<digit>') in '{Printable(whole)}'");
         }
 
         var last = segment[^1];

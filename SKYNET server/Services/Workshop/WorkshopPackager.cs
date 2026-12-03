@@ -14,6 +14,8 @@ public sealed class WorkshopSourceEntry
     public long DeclaredSize { get; init; } = -1;
     /// <summary>Compressed size from the zip header; -1 for plain files (no ratio rule).</summary>
     public long CompressedSize { get; init; } = -1;
+    /// <summary>CRC-32 the source recorded for the content; the inflated bytes must match it (catches a header that lies about the size).</summary>
+    public uint? ExpectedCrc32 { get; init; }
     public Func<Stream> Open { get; init; } = () => Stream.Null;
 }
 
@@ -174,6 +176,7 @@ public static class WorkshopPackager
 
                     var captureLicense = IsLicenseName(path);
                     using var capture = captureLicense ? new MemoryStream() : null;
+                    var crc = new WorkshopCrc32();
                     using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                     var target = zip.CreateEntry(path, CompressionLevel.Optimal);
                     target.LastWriteTime = FixedTime;
@@ -216,6 +219,7 @@ public static class WorkshopPackager
 
                             sink.Write(buffer, 0, read);
                             hash.AppendData(buffer, 0, read);
+                            crc.Append(buffer, 0, read);
                             if (capture != null && capture.Length < 16 * 1024)
                             {
                                 capture.Write(buffer, 0, (int)Math.Min(read, 16 * 1024 - capture.Length));
@@ -230,6 +234,11 @@ public static class WorkshopPackager
                     if (entry.DeclaredSize >= 0 && count != entry.DeclaredSize)
                     {
                         throw new WorkshopImportException($"entry '{WorkshopPathRules.Printable(path)}' does not match its declared size");
+                    }
+
+                    if (entry.ExpectedCrc32.HasValue && crc.Value != entry.ExpectedCrc32.Value)
+                    {
+                        throw new WorkshopImportException($"entry '{WorkshopPathRules.Printable(path)}' does not match its recorded CRC-32 (truncated or lying header)");
                     }
 
                     infos.Add(new WorkshopPackageFile(path, count, Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant()));

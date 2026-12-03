@@ -681,7 +681,7 @@ public sealed partial class SteamApiStateService
             return adminUser;
         }
 
-        return _state.Users.Values.OrderBy(u => u.PersonaName).FirstOrDefault();
+        return _state.Users.Values.Where(u => !IsWorkshopPseudoOwner(u.SteamId)).OrderBy(u => u.PersonaName).FirstOrDefault();
     }
 
     private uint ResolveDashboardAppIdLocked(ApiUser? user)

@@ -85,6 +85,7 @@ public sealed class WorkshopZipSource : IWorkshopSource
 {
     private readonly FileStream _stream;
     private readonly ZipArchive _archive;
+    private readonly List<WorkshopZipHeader> _headers;
 
     public WorkshopZipSource(string path, WorkshopLimits limits)
     {
@@ -96,8 +97,9 @@ public sealed class WorkshopZipSource : IWorkshopSource
         _stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         try
         {
+            _headers = WorkshopZipHeaders.Read(_stream, limits.MaxEntries);
             _archive = new ZipArchive(_stream, ZipArchiveMode.Read, leaveOpen: false, entryNameEncoding: Encoding.UTF8);
-            if (_archive.Entries.Count > limits.MaxEntries)
+            if (_archive.Entries.Count > limits.MaxEntries || _archive.Entries.Count != _headers.Count)
             {
                 throw new WorkshopImportException($"too many entries (limit {limits.MaxEntries})");
             }
@@ -118,8 +120,15 @@ public sealed class WorkshopZipSource : IWorkshopSource
 
     public IEnumerable<WorkshopSourceEntry> Enumerate()
     {
+        var index = -1;
         foreach (var entry in _archive.Entries)
         {
+            var header = _headers[++index];
+            if (header.Encrypted)
+            {
+                throw new WorkshopImportException($"encrypted entry refused: '{WorkshopPathRules.Printable(entry.FullName)}'");
+            }
+
             var unixType = (entry.ExternalAttributes >> 16) & 0xF000;
             if (unixType != 0 && unixType != 0x8000 && unixType != 0x4000)
             {
@@ -139,6 +148,7 @@ public sealed class WorkshopZipSource : IWorkshopSource
                 IsDirectory = isDirectory,
                 DeclaredSize = isDirectory ? -1 : entry.Length,
                 CompressedSize = isDirectory ? -1 : Math.Max(1, entry.CompressedLength),
+                ExpectedCrc32 = isDirectory ? null : header.Crc32,
                 Open = () =>
                 {
                     try
