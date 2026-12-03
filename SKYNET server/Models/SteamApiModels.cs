@@ -165,6 +165,9 @@ public sealed class ApiWorkshopSubscription
     public DateTime SubscribedAtUtc { get; set; }
     public bool DisabledLocally { get; set; }
     public ApiWorkshopItem Item { get; set; } = new();
+    /// <summary>Set for hosted items: the full item with its package (Item stays for compatibility).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ApiHostedWorkshopItem? Hosted { get; set; }
 }
 
 public sealed class ApiWorkshopMutationResult

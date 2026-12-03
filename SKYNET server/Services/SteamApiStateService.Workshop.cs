@@ -39,6 +39,24 @@ public sealed partial class SteamApiStateService
         return item == null || !IsServable(item, appId) ? null : MapWorkshopItem(item);
     }
 
+    /// <summary>Like <see cref="GetWorkshopItem"/>, but a hosted row answers with the vote-free DTO that carries its package.</summary>
+    public object? GetWorkshopItemForClient(string token, ulong publishedFileId)
+    {
+        if (publishedFileId == 0 || !TryResolveCurrentSessionIdentity(token, out _, out var appId))
+        {
+            return null;
+        }
+
+        using var db = _steamDbFactory.CreateDbContext();
+        var item = db.WorkshopItems.AsNoTracking().SingleOrDefault(record => record.PublishedFileId == publishedFileId && record.ConsumerAppId == appId);
+        if (item == null || !IsServable(item, appId))
+        {
+            return null;
+        }
+
+        return item.Hosted ? MapClientItem(item, LocalSubscriberCount(db, item.PublishedFileId)) : MapWorkshopItem(item);
+    }
+
     /// <summary>
     /// The one visibility rule for what a client may see of a workshop row. Rows a client registered keep the old rule
     /// (same app); hosted rows are born hidden and are served only while public and not banned.
@@ -145,7 +163,7 @@ public sealed partial class SteamApiStateService
         return new ApiWorkshopMutationResult
         {
             Success = true,
-            Subscription = MapWorkshopSubscription(subscription, item)
+            Subscription = MapWorkshopSubscription(subscription, item, item.Hosted ? MapClientItem(item, LocalSubscriberCount(db, item.PublishedFileId)) : null)
         };
     }
 
@@ -187,18 +205,20 @@ public sealed partial class SteamApiStateService
         return query
             .AsEnumerable()
             .Where(row => IsServable(row.Item, appId))
-            .Select(row => MapWorkshopSubscription(row.Subscription, row.Item))
+            .Select(row => MapWorkshopSubscription(row.Subscription, row.Item, row.Item.Hosted ? MapClientItem(row.Item, LocalSubscriberCount(db, row.Item.PublishedFileId)) : null))
             .ToList();
     }
 
     private static ApiWorkshopSubscription MapWorkshopSubscription(
         WorkshopSubscriptionRecord subscription,
-        WorkshopItemRecord item) => new()
+        WorkshopItemRecord item,
+        ApiHostedWorkshopItem? hosted = null) => new()
     {
         PublishedFileId = subscription.PublishedFileId,
         SubscribedAtUtc = subscription.SubscribedAtUtc,
         DisabledLocally = subscription.DisabledLocally,
-        Item = MapWorkshopItem(item)
+        Item = MapWorkshopItem(item),
+        Hosted = hosted
     };
 
     private static ApiWorkshopItem MapWorkshopItem(WorkshopItemRecord record) => new()

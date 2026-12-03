@@ -518,6 +518,7 @@ public sealed partial class SteamApiStateService
         // ---- steamcmd service with a fake runner, outbound rules, the real process runner ---------------
         RunSteamCmdChecks(factory, storage, service.EnsureWorkshopPseudoOwner, check);
         RunWorkshopAdminChecks(factory, storage, service, work, check);
+        RunWorkshopHttpChecks(factory, storage, service, import, work, check);
         RunOutboundChecks(check);
         RunProcessRunnerChecks(work, check);
     }
