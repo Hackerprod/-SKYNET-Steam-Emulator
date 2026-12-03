@@ -97,7 +97,7 @@ internal static partial class ContentChecks
 
     private static void UgcQueries(string tmp)
     {
-        var o = Obj("STEAMUGC_INTERFACE_VERSION021");
+        var o = Obj("STEAMUGC_INTERFACE_VERSION021"); SteamUGC.MarkerTtlMs = 0;
         var fake = new FakeUgc(); SteamUGC.Server = fake.Handle;
         Drain(false);
         int pathsWith(string s) { lock (fake.Log) return fake.Log.Count(x => x.Contains(s)); }
@@ -303,8 +303,8 @@ internal static partial class ContentChecks
             Check(tl == 128 && !text.Contains("\ufffd"), "title cut on a character boundary (" + tl + ")");
             Check(Marshal.ReadInt32(det, 8180) == 0 && Marshal.ReadInt32(det, 12) == 0 && Marshal.ReadInt32(det, 9492) == int.MaxValue && Marshal.ReadInt64(det, 8160) == 0, "out-of-range numbers are clamped / zero (no exception)");
             var big = Buf(64, 0x77);
-            Check(Call(o, "GetQueryUGCNumTags", h, 0) == 100 && Call(o, "GetQueryUGCNumKeyValueTags", h, 0) == 100 && Call(o, "GetQueryUGCNumAdditionalPreviews", h, 0) == 20, "counts are capped (100 tags, 100 KV, 20 previews)");
-            Check(Call(o, "GetQueryUGCKeyValueTag", h, 0, 99, (long)big, 8, (long)big + 32, 8) == 1 && Marshal.ReadByte(big, 7) == 0 && Marshal.ReadByte(big, 39) == 0 && Untouched2(big, 8, 32, 0x77) && Untouched2(big + 32, 8, 32, 0x77), "KV into tiny buffers");
+            Check(Call(o, "GetQueryUGCNumTags", h, 0) == 32 && Call(o, "GetQueryUGCNumKeyValueTags", h, 0) == 16 && Call(o, "GetQueryUGCNumAdditionalPreviews", h, 0) == 8, "counts are capped (32 tags, 16 KV, 8 previews)");
+            Check(Call(o, "GetQueryUGCKeyValueTag", h, 0, 15, (long)big, 8, (long)big + 32, 8) == 1 && Marshal.ReadByte(big, 7) == 0 && Marshal.ReadByte(big, 39) == 0 && Untouched2(big, 8, 32, 0x77) && Untouched2(big + 32, 8, 32, 0x77), "KV into tiny buffers");
             var st = Buf(16);
             Check(Call(o, "GetQueryUGCStatistic", h, 0, 0, (long)st) == 1 && Marshal.ReadInt64(st) == -1 && Call(o, "GetQueryUGCStatistic", h, 0, 6, (long)st) == 1 && Marshal.ReadInt64(st) == 0, "stat from a huge/garbage counter does not throw");
             Call(o, "ReleaseQueryUGCRequest", h);
@@ -325,6 +325,8 @@ internal static partial class ContentChecks
             h = Call(o, "CreateQueryAllUGCRequestCursor", 10, 10, 570, 570, (long)Str("AbC=/+")); Send(o, h); var l2 = lastPath(); Call(o, "ReleaseQueryUGCRequest", h);
             Check(l1 == "GET api/workshop/query?kind=botscript&sort=10&page=1&pageSize=50" && l2 == "GET api/workshop/query?kind=botscript&sort=10&cursor=AbC%3D%2F%2B&pageSize=50", "cursor query: " + l1 + " | " + l2);
         }
+
+        UgcQueryHardening(tmp, o, fake);
 
         // ---- GetQueryUGCStatistic width per spec with a canary after the buffer ----
         {
@@ -435,6 +437,195 @@ internal static partial class ContentChecks
         }
 
         SteamUGC.Server = (m, p, b) => null;
+    }
+
+    /// <summary>Server answers by status, response cap, 429, deadline between chunks, concurrency, memory budget, gated release, cursor NUL, score from votes, parameter limits.</summary>
+    private static void UgcQueryHardening(string tmp, IfaceObj o, FakeUgc fake)
+    {
+        string lastPath() { lock (fake.Log) return fake.Log.LastOrDefault() ?? ""; }
+        var saved = SteamUGC.Server;
+
+        // the real default seam against a loopback HTTP server: statuses, Retry-After, answer cap, no query text in the failure log
+        var oldC = Srv.C; var oldTok = Srv.Token; var oldHas = Srv.HasSession;
+        var port = 41000 + Environment.TickCount % 2000; System.Net.HttpListener? lis = null;
+        for (var i = 0; i < 20 && lis == null; i++)
+        {
+            try { var l = new System.Net.HttpListener(); l.Prefixes.Add("http://127.0.0.1:" + (port + i) + "/"); l.Start(); lis = l; port += i; } catch { }
+        }
+        if (lis == null) Check(false, "loopback listener could not start");
+        else
+        {
+            var cfg = new Cfg { AppId = 480, ReportedAppId = 480, AccountId = 1000, Language = "english", Server = "http://127.0.0.1:" + port };
+            Srv.C = cfg; Srv.Token = "t"; Srv.HasSession = true;
+            var stop = false; var seen = new List<string>();
+            var th = new Thread(() =>
+            {
+                while (!stop)
+                {
+                    System.Net.HttpListenerContext c; try { c = lis.GetContext(); } catch { return; }
+                    try
+                    {
+                        var u = c.Request.RawUrl; lock (seen) seen.Add(u);
+                        if (u.Contains("mode=ok")) { var b = Encoding.UTF8.GetBytes("{\"total\":0,\"items\":[]}"); c.Response.OutputStream.Write(b, 0, b.Length); }
+                        else if (u.Contains("mode=big")) { var chunk = Encoding.UTF8.GetBytes(new string('a', 1 << 20)); for (var i = 0; i < 12; i++) c.Response.OutputStream.Write(chunk, 0, chunk.Length); }
+                        else if (u.Contains("mode=400")) c.Response.StatusCode = 400;
+                        else if (u.Contains("mode=429")) { c.Response.StatusCode = 429; c.Response.Headers["Retry-After"] = "2"; }
+                        else if (u.Contains("mode=500")) c.Response.StatusCode = 500;
+                        c.Response.Close();
+                    }
+                    catch { }
+                }
+            }) { IsBackground = true };
+            th.Start();
+            var d = SteamUGC.DefaultServer;
+            SteamUGC.LastStatus = 0; var okr = d("GET", "api/workshop/query?mode=ok", null);
+            Check(okr != null && SteamUGC.LastStatus == 200, "default seam: 200 parsed");
+            var r2 = d("GET", "api/workshop/query?mode=big&q=SECRETSEARCH", null);
+            Check(r2 == null && SteamUGC.LastStatus == 413, "default seam: an answer over the cap is dropped (" + SteamUGC.LastStatus + ")");
+            r2 = d("GET", "api/workshop/query?mode=400", null); Check(r2 == null && SteamUGC.LastStatus == 400, "default seam: 400 kept as a status");
+            r2 = d("GET", "api/workshop/query?mode=429", null); Check(r2 == null && SteamUGC.LastStatus == 429 && SteamUGC.LastRetryAfter == 2, "default seam: 429 with Retry-After 2");
+            r2 = d("GET", "api/workshop/query?mode=500", null); Check(r2 == null && SteamUGC.LastStatus == 500, "default seam: 500");
+            stop = true; try { lis.Stop(); } catch { }
+            Srv.C = oldC; Srv.Token = oldTok; Srv.HasSession = oldHas;
+        }
+        SteamUGC.Server = saved;
+
+        // status mapping at the query level
+        fake.Items.Clear(); fake.Order.Clear(); fake.Add(Hosted(1, "x"));
+        (string, int, int, int)[] maps = { ("400", 400, 0, 2), ("403", 403, 0, 2), ("500", 500, 0, 3), ("0", 0, 0, 3), ("429 long", 429, 30, 16), ("429 twice", 429, 1, 16) };
+        foreach (var (name, st, ra, want) in maps)
+        {
+            var calls = 0;
+            SteamUGC.Server = (m, p, b) => { Interlocked.Increment(ref calls); SteamUGC.LastStatus = st; SteamUGC.LastRetryAfter = ra; return null; };
+            var h = Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1); var sw = System.Diagnostics.Stopwatch.StartNew(); var s = Send(o, h);
+            Check(ResOf(s) == want && NumOf(s) == 0 && (name == "429 twice" ? calls == 2 : name == "429 long" ? calls == 1 && sw.ElapsedMilliseconds < 1000 : calls == 1), "HTTP " + name + " -> eResult " + ResOf(s) + " (want " + want + "), calls " + calls);
+            Call(o, "ReleaseQueryUGCRequest", h);
+        }
+        { // 429 once then OK: one retry after the short wait
+            var calls = 0;
+            SteamUGC.Server = (m, p, b) => { if (Interlocked.Increment(ref calls) == 1) { SteamUGC.LastStatus = 429; SteamUGC.LastRetryAfter = 1; return null; } return fake.Handle(m, p, b); };
+            var h = Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1); var s = Send(o, h);
+            Check(ResOf(s) == 1 && NumOf(s) == 1 && calls == 2, "429 with a short Retry-After: one retry, then the rows");
+            Call(o, "ReleaseQueryUGCRequest", h);
+        }
+
+        // parameter limits of the server: 64-character tags / cursor, control characters, search 128
+        {
+            fake.Log.Clear(); SteamUGC.Server = fake.Handle;
+            string Run(Action<long> setup, Func<long> make) { fake.Log.Clear(); var h = make(); setup(h); Send(o, h); var r = fake.Log.Count == 0 ? "NONE" : lastPath(); Call(o, "ReleaseQueryUGCRequest", h); return r; }
+            Func<long> mk = () => Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1);
+            Check(Run(h => Call(o, "AddRequiredTag", h, (long)Str(new string('a', 65))), mk) == "NONE", "tag of 65 characters: empty answer, no request");
+            Check(Run(h => Call(o, "AddRequiredTag", h, (long)Str(new string('a', 64))), mk).Contains("tags=" + new string('a', 64)), "tag of 64 characters is sent");
+            Check(Run(h => Call(o, "AddExcludedTag", h, (long)Str("bad\ttag")), mk) == "NONE", "tag with a control character: empty answer, no request");
+            Check(Run(h => { }, () => Call(o, "CreateQueryAllUGCRequestCursor", 10, 10, 570, 570, (long)Str(new string('c', 65)))) == "NONE", "cursor of 65 characters: empty answer");
+            Check(Run(h => { }, () => Call(o, "CreateQueryAllUGCRequestCursor", 10, 10, 570, 570, (long)Str(new string('c', 64)))).Contains("cursor=" + new string('c', 64)), "cursor of 64 characters is sent");
+            var q = Run(h => Call(o, "SetSearchText", h, (long)Str(new string('s', 300) + "\r\n")), mk);
+            var qv = q.Substring(q.IndexOf("&q=") + 3).Split('&')[0];
+            Check(qv.Length == 128, "search text cut to 128 (" + qv.Length + ")");
+            q = Run(h => Call(o, "SetSearchText", h, (long)Str("a\r\nb\tc")), mk);
+            Check(q.Contains("&q=a%20%20b%20c"), "control characters of the search text become spaces (" + q + ")");
+        }
+
+        // nextCursor of 300 characters: 255 bytes + NUL inside the 256-byte field, nothing past it
+        {
+            fake.Items.Clear(); fake.Order.Clear(); fake.NextCursor = new string('n', 300);
+            var h = Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1); var s = Send(o, h);
+            Check(s.Res != null && s.Res[21 + 254] == (byte)'n' && s.Res[21 + 255] == 0 && s.Res[277] == 0 && s.Res[278] == 0 && s.Res[279] == 0, "long nextCursor: 255 characters, NUL at the end of the 256-byte field");
+            fake.NextCursor = new string('\u00e9', 300);
+            h = Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1); s = Send(o, h);
+            var n = 0; while (n < 256 && s.Res![21 + n] != 0) n++;
+            Check(n <= 255 && n % 2 == 0 && s.Res![21 + 255] == 0, "multi-byte nextCursor cut on a character (" + n + ")");
+            fake.NextCursor = "";
+        }
+
+        // score from the votes when the DTO has no score
+        {
+            fake.Items.Clear(); fake.Order.Clear(); var it = Hosted(900, "v"); it["votesUp"] = 3; it["votesDown"] = 1; it.Remove("score"); fake.Add(it);
+            var it2 = Hosted(901, "v0"); it2["votesUp"] = 0; it2["votesDown"] = 0; it2.Remove("score"); fake.Add(it2);
+            var it3 = Hosted(902, "vs"); it3["votesUp"] = 3; it3["votesDown"] = 1; it3["score"] = 0.25; fake.Add(it3);
+            var h = Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1); Send(o, h);
+            var det = Buf(9800); float Sc(uint i) { Call(o, "GetQueryUGCResult", h, i, (long)det); return BitConverter.ToSingle(BitConverter.GetBytes(Marshal.ReadInt32(det, 9764)), 0); }
+            Check(Sc(0) == 0.75f && Sc(1) == 0f && Sc(2) == 0.25f, "score = up/(up+down) when absent, 0 without votes, the DTO score when present");
+            Call(o, "ReleaseQueryUGCRequest", h);
+        }
+
+        // gated server: Send, then Release while the request is in flight, then the answer arrives
+        {
+            fake.Items.Clear(); fake.Order.Clear(); fake.Add(Hosted(5, "g"));
+            using var gate = new ManualResetEventSlim(false); using var inflight = new ManualResetEventSlim(false);
+            SteamUGC.Server = (m, p, b) => { inflight.Set(); gate.Wait(5000); return fake.Handle(m, p, b); };
+            var live = SteamUGC.LiveQueries;
+            var h = Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1);
+            var c = (ulong)Call(o, "SendQueryUGCRequest", h);
+            var flying = inflight.Wait(3000);
+            var rel = Call(o, "ReleaseQueryUGCRequest", h);
+            var during = Call(o, "GetQueryUGCResult", h, 0, (long)Buf(9800));
+            gate.Set(); SteamUGC.Drain();
+            var r = Result(c, 3401, 280);
+            Check(flying && rel == 1 && during == 0 && r != null && BitConverter.ToInt32(r, 8) == 1 && BitConverter.ToUInt32(r, 12) == 1 && SteamUGC.LiveQueries == live && Call(o, "GetQueryUGCResult", h, 0, (long)Buf(9800)) == 0, "release while the request is in flight: no leak, the call still completes, reads stay false");
+            // the same, evicted by the cap while in flight
+            using var gate2 = new ManualResetEventSlim(false);
+            SteamUGC.Server = (m, p, b) => { gate2.Wait(5000); return fake.Handle(m, p, b); };
+            h = Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1); c = (ulong)Call(o, "SendQueryUGCRequest", h);
+            for (var i = 0; i < 300; i++) IdsQuery(o, 1);
+            gate2.Set(); SteamUGC.Drain(); r = Result(c, 3401, 280);
+            Check(r != null && SteamUGC.LiveQueries <= 256 && Call(o, "GetQueryUGCResult", h, 0, (long)Buf(9800)) == 0, "a handle evicted while in flight is not resurrected");
+        }
+
+        // many queries at once: at most MaxConcurrentQueries talk to the server
+        {
+            fake.Items.Clear(); fake.Order.Clear(); fake.Add(Hosted(5, "g"));
+            var cur = 0; var max = 0;
+            SteamUGC.Server = (m, p, b) => { var n = Interlocked.Increment(ref cur); lock (fake) max = Math.Max(max, n); Thread.Sleep(60); Interlocked.Decrement(ref cur); return fake.Handle(m, p, b); };
+            var hs = Enumerable.Range(0, 16).Select(i => Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1)).ToArray();
+            var cs = hs.Select(h => (ulong)Call(o, "SendQueryUGCRequest", h)).ToArray(); SteamUGC.Drain();
+            Check(max <= SteamUGC.MaxConcurrentQueries && cs.All(c => { var r = Result(c, 3401, 280); return r != null && BitConverter.ToInt32(r, 8) == 1; }), "16 queries at once: at most " + SteamUGC.MaxConcurrentQueries + " in the server (saw " + max + "), all complete");
+            foreach (var h in hs) Call(o, "ReleaseQueryUGCRequest", h);
+        }
+
+        // after the deadline no further id chunks are requested
+        {
+            fake.Items.Clear(); fake.Order.Clear();
+            var calls = 0; SteamUGC.QueryDeadlineMs = 400;
+            SteamUGC.Server = (m, p, b) => { Interlocked.Increment(ref calls); Thread.Sleep(250); return new Dictionary<string, object> { ["total"] = 0, ["items"] = new object[0] }; };
+            var h = IdsQuery(o, Enumerable.Range(0, 4096).Select(i => (ulong)(10000 + i)).ToArray());
+            var s = Send(o, h); Thread.Sleep(1500);
+            Check(ResOf(s) == 16 && calls <= 4, "4096 ids with an expired deadline stop after " + calls + " of 82 requests");
+            SteamUGC.QueryDeadlineMs = 12000; Call(o, "ReleaseQueryUGCRequest", h);
+        }
+
+        // memory budget: hostile big rows cannot fill 256 handles
+        {
+            fake.Items.Clear(); fake.Order.Clear();
+            var oldH = SteamUGC.MaxHandleChars; var oldT = SteamUGC.MaxTotalChars;
+            SteamUGC.MaxHandleChars = 100000; SteamUGC.MaxTotalChars = 500000;
+            var rows = Enumerable.Range(1, 50).Select(i => { var d = Hosted((ulong)(7000 + i), "m"); d["Description"] = new string('d', 8000); d["Metadata"] = new string('m', 4000); return (object)d; }).ToArray();
+            var ans = new Dictionary<string, object> { ["total"] = 50, ["items"] = rows };
+            SteamUGC.Server = (m, p, b) => ans;
+            var hs = new List<long>();
+            for (var i = 0; i < 20; i++) { var h = Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1); hs.Add(h); Send(o, h); }
+            var det = Buf(9800);
+            var kept = hs.Count(h => Call(o, "GetQueryUGCResult", h, 0, (long)det) == 1);
+            var rowsKept = Call(o, "GetQueryUGCResult", hs.Last(), 40, (long)det);
+            Check(kept < 20 && kept >= 1 && Call(o, "GetQueryUGCResult", hs.Last(), 0, (long)det) == 1 && rowsKept == 0, "memory budget: oldest handles dropped (" + kept + " of 20 kept), rows per handle cut, newest readable");
+            foreach (var h in hs) Call(o, "ReleaseQueryUGCRequest", h);
+            SteamUGC.MaxHandleChars = oldH; SteamUGC.MaxTotalChars = oldT;
+        }
+
+        // marker reads are cached for a short time
+        {
+            var root = Path.Combine(tmp, "wsroot2"); Directory.CreateDirectory(Path.Combine(root, "_skynet-state")); Directory.CreateDirectory(Path.Combine(root, "Content", "480", "3"));
+            var game = Path.Combine(tmp, "game3"); Directory.CreateDirectory(game); SteamApps.GameDir = game;
+            SteamUGC.Snapshot(J.Parse("{\"WorkshopSubscriptions\":[{\"PublishedFileId\":3,\"SubscribedAtUtc\":\"2024-01-01T00:00:00Z\",\"DisabledLocally\":false,\"Item\":" + J.Dump(Hosted(3, "t")) + "}]}"));
+            SteamUGC.WorkshopRoot = root; SteamUGC.MarkerTtlMs = 300;
+            var mf = Path.Combine(root, "_skynet-state", "3.json");
+            File.WriteAllText(mf, "{\"revision\":1,\"source\":\"skynet\"}");
+            var a = Call(o, "GetItemState", 3); File.Delete(mf); var b2 = Call(o, "GetItemState", 3); SteamUGC.InvalidateMarker(3); var c2 = Call(o, "GetItemState", 3);
+            Thread.Sleep(350); File.WriteAllText(mf, "{\"revision\":1,\"source\":\"skynet\"}"); var d2 = Call(o, "GetItemState", 3);
+            Check(a == 5 && b2 == 5 && c2 == 9 && d2 == 5, "marker cache: reused inside the TTL, dropped by InvalidateMarker and after the TTL (" + a + "," + b2 + "," + c2 + "," + d2 + ")");
+            SteamUGC.MarkerTtlMs = 0; SteamUGC.WorkshopRoot = null;
+        }
+        SteamUGC.Server = saved;
     }
 
     private static bool Untouched2(IntPtr p, int from, int to, byte fill) { for (var i = from; i < to; i++) if (Marshal.ReadByte(p, i) != fill) return false; return true; }

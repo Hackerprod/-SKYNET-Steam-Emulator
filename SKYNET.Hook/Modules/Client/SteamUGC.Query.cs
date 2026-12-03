@@ -12,7 +12,12 @@ namespace SKYNET.Hook;
 /// </summary>
 internal static partial class SteamUGC
 {
-    internal const int MaxLiveQueries = 256, PageSize = 50, MaxIds = 4096, IdsPerRequest = 50;
+    internal const int MaxLiveQueries = 256, PageSize = 50, MaxIds = 4096, IdsPerRequest = 50, MaxConcurrentQueries = 4;
+    /// <summary>Limits the server enforces (a violation is a 400): tags and cursor 64 characters without control characters, search text 128.</summary>
+    private const int MaxTagChars = 64, MaxCursorChars = 64, MaxSearchChars = 128;
+    /// <summary>Memory kept by finished queries, in characters of row text (a hostile server could otherwise fill 256 handles): per handle and in total; the oldest handles are dropped first.</summary>
+    internal static int MaxHandleChars = 2_000_000, MaxTotalChars = 24_000_000;
+    private static readonly SemaphoreSlim QuerySlots = new SemaphoreSlim(MaxConcurrentQueries);
     private const int ETimeout = 16;
 
     /// <summary>Upper bound for one whole query (all requests of it), in ms; a self-test lowers it.</summary>
@@ -23,7 +28,7 @@ internal static partial class SteamUGC
     private enum Kind { All, User, Ids }
 
     private sealed class Row { public ulong Id; public Item? It; }   // It == null: the id the server did not return (eResult 9 details)
-    private sealed class Data { public int Result = EOk; public Row[] Rows = new Row[0]; public uint Total; public string Next = ""; }
+    private sealed class Data { public int Result = EOk; public Row[] Rows = new Row[0]; public uint Total; public string Next = ""; public long Chars; }
 
     private sealed class Query
     {
@@ -82,6 +87,9 @@ internal static partial class SteamUGC
     private static bool ItemsType(int m) => m == -1 || m == 0 || m == 1 || m == 2 || m == 10;   // everything else (collections, art, videos, guides...) has no rows
 
     private static string Esc(string s) => Uri.EscapeDataString(s);
+    private static bool Clean(string s, int max) => s.Length <= max && !s.Any(char.IsControl);
+    /// <summary>Search text as the server accepts it: control characters become spaces, at most 128 characters.</summary>
+    internal static string CleanSearch(string s) { var b = new StringBuilder(); foreach (var c in s) { if (b.Length >= MaxSearchChars) break; b.Append(char.IsControl(c) ? ' ' : c); } return b.ToString(); }
 
     /// <summary>The GET paths of a query (several only for by-id queries, IdsPerRequest ids each); null = nothing to ask (empty answer).</summary>
     private static List<string>? BuildPaths(Query q)
@@ -101,7 +109,8 @@ internal static partial class SteamUGC
             l.Add("api/workshop/query?list=" + list + "&userSort=" + q.SortOrder + "&accountId=" + q.Account + "&page=" + q.Page + "&pageSize=" + PageSize);
             return l;
         }
-        if (q.Required.Any(t => t.IndexOf(',') >= 0) || q.Excluded.Any(t => t.IndexOf(',') >= 0)) return null;   // a comma cannot be carried by the list parameter: such a tag matches nothing
+        if (q.Required.Concat(q.Excluded).Concat(q.Groups.Where(g => g.Count == 1).Select(g => g[0])).Any(t => t.IndexOf(',') >= 0 || !Clean(t, MaxTagChars))) return null;   // a comma cannot be carried by the list parameter and the server refuses long / control-character tags: such a query matches nothing
+        if (q.Cursor.Length > 0 && !Clean(q.Cursor, MaxCursorChars)) return null;
         var sb = new StringBuilder("api/workshop/query?kind=botscript&sort=" + q.QueryType);
         if (q.Cursor.Length > 0) sb.Append("&cursor=").Append(Esc(q.Cursor)); else sb.Append("&page=").Append(q.Page);
         sb.Append("&pageSize=").Append(PageSize);
@@ -135,7 +144,11 @@ internal static partial class SteamUGC
             try
             {
                 timer?.Dispose();
-                lock (L) { if (Queries.TryGetValue(handle, out var live)) live.Done = d; }   // BEFORE the call result: a read in the callback sees the rows; a released handle is simply gone
+                lock (L)
+                {
+                    if (Queries.TryGetValue(handle, out var live)) live.Done = d;   // BEFORE the call result: a read in the callback sees the rows; a released handle is simply gone
+                    while (Queries.Count > 1 && Queries.Values.Sum(x => x.Done?.Chars ?? 0) > MaxTotalChars) { var old = Queries.Keys.Min(); if (old == handle) break; Queries.Remove(old); }   // memory budget: oldest handles go first
+                }
                 var n = (uint)d.Rows.Length; var total = Math.Max(d.Total, n);
                 var nb = Encoding.UTF8.GetBytes(d.Next); var nl = Math.Min(nb.Length, 255);
                 while (nl > 0 && nl < nb.Length && (nb[nl] & 0xC0) == 0x80) nl--;
@@ -146,13 +159,19 @@ internal static partial class SteamUGC
             finally { Interlocked.Decrement(ref _qPending); }
         }
         if (paths == null) { Finish(new Data()); return (long)call; }
+        var until = Environment.TickCount + QueryDeadlineMs;
         timer = new Timer(_ => { Log.W("[UGC] query timed out"); Finish(new Data { Result = ETimeout }); }, null, QueryDeadlineMs, Timeout.Infinite);
         ThreadPool.QueueUserWorkItem(_ =>
         {
-            Data d;
-            try { d = Fetch(q, paths); }
+            Data d; var got = false;
+            try
+            {
+                got = QuerySlots.Wait(Math.Max(0, until - Environment.TickCount));   // at most a few queries talk to the server at once; waiting counts against the deadline
+                d = got && Volatile.Read(ref gate) == 0 ? Fetch(q, paths, until, () => Volatile.Read(ref gate) != 0) : new Data { Result = ETimeout };
+            }
             catch (TimeoutException) { d = new Data { Result = ETimeout }; }
             catch (Exception ex) { Log.W("[UGC] query failed: " + ex.GetType().Name); d = new Data { Result = EFail }; }
+            finally { if (got) QuerySlots.Release(); }
             Finish(d);
         });
         return (long)call;
@@ -160,13 +179,34 @@ internal static partial class SteamUGC
 
     private static Data Fail(int r) => new Data { Result = r };
 
-    private static Data Fetch(Query q, List<string> paths)
+    /// <summary>One server call with the HTTP outcome mapped: unreachable / 5xx = null (no connection), other 4xx = exception (fail), 429 = one short wait then Timeout.</summary>
+    private static object? Ask(string path, int until, Func<bool> cancelled)
     {
-        var rows = new List<Row>(); uint total = 0; var next = "";
+        for (var attempt = 0; ; attempt++)
+        {
+            if (cancelled() || Environment.TickCount - until >= 0) throw new TimeoutException();
+            LastStatus = 0; LastRetryAfter = 0;
+            var o = Server("GET", path, null);
+            if (o != null) return o;
+            var st = LastStatus;
+            if (st == 429)
+            {
+                var wait = Math.Max(1, LastRetryAfter);
+                if (attempt > 0 || wait > 3 || Environment.TickCount + wait * 1000 - until >= 0) throw new TimeoutException();   // never hammer: one retry, only after a short Retry-After
+                Thread.Sleep(wait * 1000); continue;
+            }
+            if (st >= 400 && st < 500) throw new InvalidOperationException("HTTP " + st);   // the server refused the request: a failure, not a lost connection
+            return null;
+        }
+    }
+
+    private static Data Fetch(Query q, List<string> paths, int until, Func<bool> cancelled)
+    {
+        var rows = new List<Row>(); uint total = 0; var next = ""; long chars = 0;
         var byId = new Dictionary<ulong, Item>();
         foreach (var path in paths)
         {
-            var o = Server("GET", path, null);
+            var o = Ask(path, until, cancelled);
             if (o == null) return Fail(ENoConnection);
             var items = J.Get(o, "items");
             if (!(o is IDictionary<string, object>) || !(items is System.Collections.IEnumerable) || items is string || items is IDictionary<string, object>) return Fail(EFail);   // malformed
@@ -177,6 +217,8 @@ internal static partial class SteamUGC
                 var it = Item.From(x);
                 if (it == null || it.Id == 0) continue;
                 if (it.Hosted) NoteHosted(it.Id);
+                if (chars > MaxHandleChars) continue;   // enough kept for one handle
+                chars += it.Weight();
                 if (q.Kind == Kind.Ids) byId[it.Id] = it; else if (!q.TotalOnly && rows.Count < PageSize) rows.Add(new Row { Id = it.Id, It = it });
             }
             if (q.Kind != Kind.Ids) { total = Item.U32(J.U64(o, "total")); next = Item.Cap(J.S(o, "nextCursor"), 255); }
@@ -186,7 +228,7 @@ internal static partial class SteamUGC
             foreach (var id in q.Ids) rows.Add(new Row { Id = id, It = byId.TryGetValue(id, out var f) ? f : null });
             total = (uint)rows.Count;
         }
-        return new Data { Rows = rows.ToArray(), Total = total, Next = next };
+        return new Data { Rows = rows.ToArray(), Total = total, Next = next, Chars = chars };
     }
 
     /// <summary>Blocks until every sent query completed (self-test).</summary>
@@ -265,7 +307,21 @@ internal static partial class SteamUGC
 
     private static bool IsHosted(ulong id, Sub? s) { if (s != null && s.Item != null && s.Item.Hosted) return true; lock (HostedIds) return HostedIds.Contains(id); }
 
+    /// <summary>How long a marker read is reused (ms). P3 writes the marker: it must call InvalidateMarker(id) after writing or removing one.</summary>
+    internal static int MarkerTtlMs = 2000;
+    private static readonly Dictionary<ulong, (int Tick, bool Ok, int Rev, (string Folder, ulong Size, uint Time) Info)> MarkerCache = new Dictionary<ulong, (int, bool, int, (string, ulong, uint))>();
+    internal static void InvalidateMarker(ulong id) { lock (MarkerCache) MarkerCache.Remove(id); }
+
     private static bool Marker(ulong id, out int rev, out (string Folder, ulong Size, uint Time) info)
+    {
+        lock (MarkerCache)
+            if (MarkerTtlMs > 0 && MarkerCache.TryGetValue(id, out var c) && Environment.TickCount - c.Tick < MarkerTtlMs) { rev = c.Rev; info = c.Info; return c.Ok; }
+        var ok = ReadMarker(id, out rev, out info);
+        lock (MarkerCache) { if (MarkerCache.Count > 1024) MarkerCache.Clear(); MarkerCache[id] = (Environment.TickCount, ok, rev, info); }
+        return ok;
+    }
+
+    private static bool ReadMarker(ulong id, out int rev, out (string Folder, ulong Size, uint Time) info)
     {
         rev = 0; info = default;
         var root = WorkshopRoot;

@@ -35,9 +35,16 @@ internal static class Srv
     /// <summary>The event long poll, lobby worker, P2P sender and avatar downloads share one host: the default limit of 2 connections would queue them behind each other; Nagle/Expect-100 add latency to small POSTs.</summary>
     static Srv() { ServicePointManager.DefaultConnectionLimit = 32; ServicePointManager.UseNagleAlgorithm = false; ServicePointManager.Expect100Continue = false; }
 
+    /// <summary>Per-thread options of the next Send/Call: longest answer read in characters (0 = no limit; beyond it the answer is dropped and Oversize set) and the Retry-After seconds of the last 429.</summary>
+    [ThreadStatic] internal static int ReadLimit;
+    [ThreadStatic] internal static bool Oversize;
+    [ThreadStatic] internal static int RetryAfterSec;
+
+    private static string EndpointOnly(string path) { var i = path.IndexOf('?'); return i < 0 ? path : path.Substring(0, i); }   // the query may carry the user's search text
+
     public static string? Send(string method, string path, object? body, int timeoutMs, out int status)
     {
-        status = 0;
+        status = 0; Oversize = false; RetryAfterSec = 0;
         try
         {
             var url = C.Server.TrimEnd('/') + "/" + path.TrimStart('/');
@@ -58,15 +65,26 @@ internal static class Srv
             }
             catch (WebException wex) when (wex.Response is HttpWebResponse er)
             {
-                using (er) { status = (int)er.StatusCode; return Read(er); }
+                using (er) { status = (int)er.StatusCode; if (status == 429) int.TryParse(er.Headers["Retry-After"], out RetryAfterSec); return Read(er); }
             }
         }
-        catch (Exception ex) { Log.W("HTTP " + method + " " + path + " failed: " + ex.Message); return null; }
+        catch (Exception ex) { Log.W("HTTP " + method + " " + EndpointOnly(path) + " failed: " + ex.GetType().Name); return null; }
     }
 
     private static string Read(HttpWebResponse r)
     {
-        using (var s = r.GetResponseStream()) using (var sr = new StreamReader(s, Encoding.UTF8)) return sr.ReadToEnd();
+        var limit = ReadLimit;
+        using (var s = r.GetResponseStream()) using (var sr = new StreamReader(s, Encoding.UTF8))
+        {
+            if (limit <= 0) return sr.ReadToEnd();
+            var sb = new StringBuilder(); var buf = new char[8192]; int n;
+            while ((n = sr.Read(buf, 0, buf.Length)) > 0)
+            {
+                if (sb.Length + n > limit) { Oversize = true; return null!; }   // a hostile or broken server: stop reading, nothing is kept
+                sb.Append(buf, 0, n);
+            }
+            return sb.ToString();
+        }
     }
 
     /// <summary>Drops the session after a 401, but only if it still is the one that failed: another thread may already have renewed it.</summary>
@@ -83,7 +101,7 @@ internal static class Srv
         var t = Send(method, path, body, timeoutMs, out status);
         if (status == 401)
         {
-            Log.W(method + " " + path + " -> 401, session reset");
+            Log.W(method + " " + EndpointOnly(path) + " -> 401, session reset");
             Invalidate(tok);
             if (EnsureSession(3000)) t = Send(method, path, body, timeoutMs, out status);
         }
