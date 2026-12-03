@@ -141,6 +141,32 @@ internal static class UgcTrace
         try { if (On && WantsSpec(version)) Add("interface requested " + (gs ? "GS " : "") + version); } catch { }
     }
 
+    /// <summary>A free-form diagnostic line (own text only, never game memory).</summary>
+    internal static void Note(string text) { try { if (On) Add("  note " + text); } catch { } }
+
+    /// <summary>The non-sensitive flags GetQueryUGCResult wrote, read from our own details buffer (never the game's memory): shows exactly what a row looked like to the game.</summary>
+    internal static void Details(uint index, byte[] b, int end)
+    {
+        try
+        {
+            if (!On) return;
+            int I(int o) => BitConverter.ToInt32(b, o);
+            ulong U(int o) => BitConverter.ToUInt64(b, o);
+            int Z(int o, int max) { var n = 0; while (n < max && b[o + n] != 0) n++; return n; }
+            var tags = Encoding.UTF8.GetString(b, 8187, Z(8187, 1024));
+            var sb = new StringBuilder("  details index=" + index + " end=" + end);
+            sb.Append(" eResult=").Append(I(8)).Append(" fileType=").Append(I(12)).Append(" creatorApp=").Append(I(16)).Append(" consumerApp=").Append(I(20));
+            sb.Append(" titleLen=").Append(Z(24, 128)).Append(" descLen=").Append(Z(153, 7999));
+            sb.Append(" ownerValid=").Append((U(8160) >> 32 == 0x01100001UL && (uint)U(8160) != 0) ? "yes" : "no").Append(" created=").Append(I(8168) != 0).Append(" updated=").Append(I(8172) != 0).Append(" addedToList=").Append(I(8176) != 0);
+            sb.Append(" visibility=").Append(I(8180)).Append(" banned=").Append(b[8184] != 0).Append(" acceptedForUse=").Append(b[8185] != 0).Append(" tagsTruncated=").Append(b[8186] != 0);
+            sb.Append(" tags=").Append(Redact((tags.Length > 80 ? tags.Substring(0, 80) : tags).Replace(',', '/')));
+            sb.Append(" hFile=").Append(U(9216) != 0).Append(" hPreview=").Append(U(9224) != 0).Append(" fileNameLen=").Append(Z(9232, 259)).Append(" fileSize=").Append(I(9492)).Append(" previewSize=").Append(I(9496)).Append(" urlLen=").Append(Z(9500, 255));
+            sb.Append(" up=").Append(I(9756)).Append(" down=").Append(I(9760)).Append(" children=").Append(I(9768));
+            Add(sb.ToString());
+        }
+        catch { }
+    }
+
     // ---- one call ----
 
     /// <summary>Logs a finished call. Never throws, never reads an out buffer.</summary>

@@ -288,7 +288,9 @@ internal static partial class SteamUGC
             if (!Queries.TryGetValue(handle, out var q) || q.Done == null || index >= (uint)q.Done.Rows.Length || dest == IntPtr.Zero) return 0;
             row = q.Done.Rows[index]; longDesc = q.LongDesc;
         }
-        Marshal.Copy(Details(row.Id, row.It, longDesc), 0, dest, end);
+        var det = Details(row.Id, row.It, longDesc);
+        Marshal.Copy(det, 0, dest, end);
+        if (UgcTrace.On) UgcTrace.Details(index, det, end);
         return 1;
     }
 
