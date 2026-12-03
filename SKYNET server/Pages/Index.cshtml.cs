@@ -12,7 +12,6 @@ public class IndexModel : PageModel
 
     public SteamUiSnapshot Snapshot { get; private set; } = new();
     public ApiUser CurrentUser { get; private set; } = new();
-    public ApiStatsEnvelope Stats { get; private set; } = new();
     public IReadOnlyList<ApiFriendRequestView> IncomingFriendRequests { get; private set; } = Array.Empty<ApiFriendRequestView>();
     public IReadOnlyList<ApiFriendRequestView> OutgoingFriendRequests { get; private set; } = Array.Empty<ApiFriendRequestView>();
 
@@ -131,7 +130,6 @@ public class IndexModel : PageModel
         CurrentUser = user;
         PersonaName = user.PersonaName;
         Snapshot = _state.GetWebSnapshot(token);
-        Stats = _state.GetStats(token, 0, true) ?? new ApiStatsEnvelope { SteamId = user.SteamId };
         IncomingFriendRequests = _state.GetIncomingFriendRequests(token);
         OutgoingFriendRequests = _state.GetOutgoingFriendRequests(token);
         return Page();
