@@ -118,7 +118,7 @@ internal static class ContentChecks
         var apps = Obj("STEAMAPPS_INTERFACE_VERSION008");
         var badBefore = _bad;
         var secretUrl = "https://steamcommunity.com/sharedfiles/filedetails/?id=855965029&access_token=SECRETTOKEN123&sessionid=ABCDEF&l=english";
-        var userPath = @"C:\Users\SomeoneReal\AppData\x.txt";
+        var userPath = "C:/Users/SomeoneReal/AppData/x.txt";
 
         void Drive(int times)
         {
@@ -126,6 +126,7 @@ internal static class ContentChecks
             {
                 var q = Call(u, "CreateQueryAllUGCRequestPage", 0, 0, 570, 570, 1);
                 Call(u, "SetSearchText", q, (long)Str("bots " + new string('x', 400)));
+                Call(u, "SetSearchText", q, (long)Str("bots dota"));
                 var tags = Marshal.AllocHGlobal(16); var arr = Marshal.AllocHGlobal(8 * 20);
                 for (var k = 0; k < 20; k++) Marshal.WriteIntPtr(arr, k * 8, Str("tag" + k));
                 Marshal.WriteIntPtr(tags, 0, arr); Marshal.WriteInt32(tags, 8, 20);
@@ -168,19 +169,19 @@ internal static class ContentChecks
         Drain(false);
         var all = Lines(); var text = string.Join("\n", all);
         Check(all.Any(l => l.Contains("UGC021.CreateQueryAllUGCRequestPage(") && l.Contains("eQueryType=")), "trace on: query creation logged with its arguments");
-        Check(all.Any(l => l.Contains("SetSearchText(") && l.Contains("pSearchText=\"bots ")), "trace on: search text logged");
+        Check(all.Any(l => l.Contains("SetSearchText(") && l.Contains("pSearchText=\"bots dota\"")), "trace on: search text logged");
         Check(all.Any(l => l.Contains("SendQueryUGCRequest(")) && all.Any(l => l.Contains("GetQueryUGCStatistic(") && l.Contains("eStatType=4") && l.Contains("pStatValue=ptr")) && all.Any(l => l.Contains("GetItemState(") && l.Contains("nPublishedFileID=855965029") && l.Contains("-> ")), "trace on: send, statistic (out pointer not read), item state with return");
         Check(all.Any(l => l.Contains("ActivateGameOverlayToWebPage(") && l.Contains("id=855965029") && l.Contains("l=english")), "trace on: page-link URL logged with the item id");
         Check(!text.Contains("SECRETTOKEN123") && !text.Contains("ABCDEF") && !text.Contains("SECRETBEARER") && !text.Contains("APIKEYSECRET") && !text.Contains("SomeoneReal"), "trace on: tokens, session ids, keys, bearer values and the user name are redacted");
-        Check(text.Contains("access_token=<redacted>") && text.Contains("%USERPROFILE%") && text.Contains("pchHeaderValue=<redacted>"), "trace on: redaction markers present");
-        Check(text.Contains("steamID=sid*5678") && !text.Contains("76561198012345678"), "trace on: SteamID shortened to 4 digits");
+        Check(text.Contains("access_token") && text.Contains("%USERPROFILE%") && text.Contains("pchHeaderValue=<redacted>"), "trace on: redaction markers present");
+        Check(text.Contains("steamID=sid*5678") && !text.Contains("76561198012345678"), "trace on: SteamID argument shortened to 4 digits");
         Check(text.Contains("HTTP003.CreateHTTPRequest(") && text.Contains("IPublishedFileService") && !text.Contains("example.com") && !text.Contains("X-Unrelated"), "trace on: only Workshop-looking HTTP requests are followed");
         Check(text.Contains("APPS008.GetAppInstallDir(") && !text.Contains("pchFolder=\""), "trace on: ISteamApps calls logged, out buffer not read");
         Check(text.Contains("callback id=3405") && text.Contains("call result id=3401") && !text.Contains("id=2000"), "trace on: Workshop callbacks and call results (13xx/34xx) only");
 
         if (_bad > badBefore) foreach (var l in all.Take(60)) Console.WriteLine("  trace: " + l);
         // caps: strings, arrays, per-slot repetition, file size
-        Check(all.Any(l => l.Contains("pSearchText=\"bots ") && l.Contains("...(+")) && !all.Any(l => l.Contains(new string('x', 200))), "caps: a long string is cut at 120 characters");
+        Check(all.Any(l => l.Contains("pSearchText=\"<str len=405>\"")) && !all.Any(l => l.Contains(new string('x', 50))), "caps: a string over 120 characters is shown only as its length");
         Check(all.Any(l => l.Contains("pTagGroups=[") && l.Contains("tag7") && !l.Contains("tag8") && l.Contains("+12 more")), "caps: a string array shows 8 elements and a count");
         UgcTrace.FullCallsUgc = 5;
         var before = Lines().Length;
@@ -199,47 +200,72 @@ internal static class ContentChecks
         Check(Lines().Length == n1, "trace stopped: no further lines");
     }
 
-    /// <summary>Hostile strings: none of the secrets may survive (each case lists what must be absent and what must stay).</summary>
+    /// <summary>Hostile strings: none of the secrets may survive (each case lists what must be absent and what must stay); the output is always one safe line.</summary>
     private static void HostileRedaction()
     {
         var jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJTRUNSRVQifQ.sigsigsig";
-        var cases = new (string In, string[] Gone, string[] Kept)[]
+        string[] none = new string[0];
+        var cases = new List<(string In, string[] Gone, string[] Kept)>
         {
             ("https://h/p?TOKEN=SECRET1", new[] { "SECRET1" }, new[] { "https://h/p" }),
-            ("https://h/p?%74oken=SECRET2", new[] { "SECRET2" }, new string[0]),
-            ("https://h/p?a=1;token=SECRET3", new[] { "SECRET3" }, new string[0]),
-            ("https://h/p?TOKEN%3DSECRET36", new[] { "SECRET36" }, new string[0]),
-            ("https://h/p?a=1&Access%5FToken=SECRET4", new[] { "SECRET4" }, new string[0]),
-            ("https://h/p?sid=SECRET6&sessid=SECRET5&pwd=SECRET7&pass=SECRET8&jwt=SECRET9&code=SECRET10&hmac=SECRET40&apikey=SECRET11", new[] { "SECRET" }, new string[0]),
-            ("https://h/p?x=Bearer%20SECRET15", new[] { "SECRET15" }, new string[0]),
-            ("https://h/p?x=" + jwt, new[] { "eyJhbGciOiJIUzI1NiJ9", "sigsigsig" }, new string[0]),
-            ("https://h/p?x=" + new string('B', 200), new[] { new string('B', 41) }, new string[0]),
+            ("https://h/p?%74oken=SECRET2", new[] { "SECRET2" }, none),
+            ("https://h/p?a=1;token=SECRET3", new[] { "SECRET3" }, none),
+            ("https://h/p?TOKEN%3DSECRET36", new[] { "SECRET36" }, none),
+            ("https://h/p?a=1&Access%5FToken=SECRET4", new[] { "SECRET4" }, none),
+            ("https://h/p?sid=SECRET6&sessid=SECRET5&pwd=SECRET7&pass=SECRET8&jwt=SECRET9&code=SECRET10&hmac=SECRET40&apikey=SECRET11", new[] { "SECRET" }, none),
+            ("https://h/p?x=Bearer%20SECRET15", new[] { "SECRET15" }, none),
+            ("https://h/p?x=" + jwt, new[] { "eyJhbGciOiJIUzI1NiJ9", "sigsigsig" }, none),
+            ("https://h/p?x=" + new string('B', 200), new[] { new string('B', 41) }, none),
             ("https://user:pa?ss@host/x", new[] { "pa?ss", "user" }, new[] { "host/x" }),
             ("https://user:p#ss@host/x", new[] { "p#ss", "user" }, new[] { "host/x" }),
             ("https://us%65r:SECRET12@host/x", new[] { "SECRET12" }, new[] { "host/x" }),
             ("//u:SECRET34@h/x", new[] { "SECRET34" }, new[] { "h/x" }),
-            ("ftp://u:SECRET33@h", new[] { "SECRET33" }, new string[0]),
-            ("https://h/p#token=SECRET30", new[] { "SECRET30" }, new string[0]),
-            ("https://h/token/SECRET17/x", new[] { "SECRET17" }, new string[0]),
-            ("Bearer SECRET18", new[] { "SECRET18" }, new string[0]),
-            ("Authorization: SECRET21", new[] { "SECRET21" }, new string[0]),
-            ("x Cookie: SECRET23", new[] { "SECRET23" }, new string[0]),
-            ("sessionid=SECRET24; steamLoginSecure=76561198012345678%7C%7CSECRET25", new[] { "SECRET24", "SECRET25", "76561198012345678" }, new string[0]),
-            ("steamLoginSecure=76561198012345678||" + jwt, new[] { "76561198012345678", "eyJ" }, new string[0]),
-            ("https://h/p?steamid=76561198012345678", new[] { "76561198012345678" }, new[] { "sid*5678" }),
-            ("https://steamcommunity.com/profiles/76561198012345678", new[] { "76561198012345678" }, new[] { "sid*5678" }),
-            ("who 76561198012345678 here", new[] { "76561198012345678" }, new[] { "sid*5678" }),
+            ("ftp://u:SECRET33@h", new[] { "SECRET33" }, none),
+            ("http://a:b@c@h/x", new[] { "a:b", "@" }, new[] { "h/x" }),
+            ("https://h/p#token=SECRET30", new[] { "SECRET30" }, none),
+            ("https://h/token/SECRET17/x", new[] { "SECRET17" }, none),
+            ("https://h/api/Token/SECRETA10", new[] { "SECRETA10" }, none),
+            ("Bearer SECRET18", new[] { "SECRET18" }, none),
+            ("BEARER:SECRETA18", new[] { "SECRETA18" }, none),
+            ("bEaReR SECRETA17", new[] { "SECRETA17" }, none),
+            ("Authorization: SECRET21", new[] { "SECRET21" }, none),
+            ("Authorization:Basic SECRETA19", new[] { "SECRETA19" }, none),
+            ("x Cookie: SECRET23", new[] { "SECRET23" }, none),
+            ("X-Api-Key: SECRETA22", new[] { "SECRETA22" }, none),
+            ("webapi_key=SECRETA32", new[] { "SECRETA32" }, none),
+            ("key=SECRETA33", new[] { "SECRETA33" }, none),
+            ("sessionid = SECRETA30", new[] { "SECRETA30" }, none),
+            ("sessionid=SECRET24; steamLoginSecure=76561198012345678%7C%7CSECRET25", new[] { "SECRET24", "SECRET25", "76561198012345678" }, none),
+            ("steamLoginSecure=76561198012345678||" + jwt, new[] { "76561198012345678", "eyJ" }, none),
+            ("https://h/?id=1%26token%3DSECRETA8", new[] { "SECRETA8" }, none),
+            ("https://h/a;jsessionid=SECRETA12/x", new[] { "SECRETA12" }, none),
+            ("  data:x,SECRETA15", new[] { "SECRETA15" }, none),
+            ("data:text/plain;SECRET35", new[] { "SECRET35" }, none),
+            ("https://h/p?steamid=76561198012345678", new[] { "76561198012345678" }, none),
+            ("https://steamcommunity.com/profiles/76561198012345678", new[] { "76561198012345678" }, none),
+            ("who 76561198012345678 here", new[] { "76561198012345678" }, none),
+            ("steamid 0x0110000100000001", new[] { "0x0110000100000001" }, none),
+            ("STEAM_0:1:SECRETA23", new[] { "SECRETA23" }, none),
+            ("STEAM_0:1:12345", new[] { "12345" }, none),
+            ("steam id [U:1:12345]", new[] { "12345" }, none),
+            ("7656119 8012345678", new[] { "8012345678" }, none),
+            ("1234567890123456", new[] { "1234567890123456" }, none),
             ("D:/Users/Bob/x", new[] { "Bob" }, new[] { "%USERPROFILE%" }),
             ("file:///C:/Users/Bob/x", new[] { "Bob" }, new[] { "%USERPROFILE%" }),
-            (@"C:\Users\Bob Smith\Documents", new[] { "Bob" }, new[] { "%USERPROFILE%" }),
-            (@"\\?\E:\Users\Bob\x", new[] { "Bob" }, new[] { "%USERPROFILE%" }),
-            ("https://h/p?" + new string('k', 5000) + "=1", new[] { new string('k', 60) }, new string[0]),
-            ("https://h/p?Ａccess_token=SECRET31", new[] { "SECRET31" }, new string[0]),
-            ("https://h/p?tоken=SECRET32", new[] { "SECRET32" }, new string[0]),
-            ("https://h/sharedfiles/filedetails/?id=855965029&l=english", new string[0], new[] { "id=855965029", "l=english" }),
-            (@"\\server\share\Users\Bob", new[] { "Bob" }, new[] { "%USERPROFILE%" }),
-            ("data:text/plain;SECRET35", new[] { "SECRET35" }, new string[0]),
-            ("bots", new string[0], new[] { "bots" }),
+            ("file://srv/share/Users/X/z", new[] { "srv", "Users/X" }, new[] { "%USERPROFILE%" }),
+            (@"C:\Users\Bob Smith\Documents", new[] { "Bob" }, none),
+            (@"\\?\E:\Users\Bob\x", new[] { "Bob" }, none),
+            (@"\\?\UNC\srv\share\Users\X", new[] { "srv", "Users" }, none),
+            (@"\\server\share\Users\Bob", new[] { "Bob" }, none),
+            ("https://h/p?" + new string('k', 5000) + "=1", new[] { new string('k', 60) }, none),
+            ("https://h/p?\uFF21ccess_token=SECRET31", new[] { "SECRET31" }, none),
+            ("https://h/p?t\u043eken=SECRET32", new[] { "SECRET32" }, none),
+            ("https://h/p?key%0Aname=SECRETA34&t\tab=SECRETA35", new[] { "SECRETA34", "SECRETA35" }, none),
+            ("line1\nline2 SECRETA36", new[] { "SECRETA36", "\n" }, none),
+            ("tab\there SECRETA37", new[] { "SECRETA37", "\t" }, none),
+            ("https://h/?%2574oken=SECRETA1&%27token%27=SECRETA4&id=1%26token%3DSECRETA8", new[] { "SECRETA" }, none),
+            ("https://h/sharedfiles/filedetails/?id=855965029&l=english", none, new[] { "id=855965029", "l=english" }),
+            ("bots", none, new[] { "bots" }),
         };
         var bad = 0;
         foreach (var c in cases)
@@ -247,9 +273,20 @@ internal static class ContentChecks
             string r;
             try { r = UgcTrace.Redact(c.In); } catch (Exception ex) { r = "EXC " + ex.Message; bad++; Console.WriteLine("content FAIL: Redact threw on " + c.In + ": " + ex.Message); }
             var leaked = c.Gone.FirstOrDefault(g => r.Contains(g)); var lost = c.Kept.FirstOrDefault(k => !r.Contains(k));
-            if (leaked != null || lost != null || r.Length > 200) { bad++; Console.WriteLine("content FAIL: Redact(" + (c.In.Length > 80 ? c.In.Substring(0, 80) + ".." : c.In) + ") => " + r + (leaked != null ? "  LEAKS " + (leaked.Length > 20 ? leaked.Substring(0, 20) : leaked) : "") + (lost != null ? "  LOST " + lost : "")); }
+            var dirty = r.Any(ch => ch < 32 || ch == 127);
+            if (leaked != null || lost != null || dirty || r.Length > 200) { bad++; Console.WriteLine("content FAIL: Redact(" + (c.In.Length > 80 ? c.In.Substring(0, 80) + ".." : c.In).Replace("\n", "\\n").Replace("\t", "\\t") + ") => " + r + (leaked != null ? "  LEAKS " + (leaked.Length > 20 ? leaked.Substring(0, 20) : leaked) : "") + (lost != null ? "  LOST " + lost : "") + (dirty ? "  CONTROL" : "")); }
         }
-        Check(bad == 0, "hostile redaction cases (" + cases.Length + ")");
+        // structural property: whatever the input, a printed (non-URL) string only holds the allowed characters
+        var rnd = new Random(7);
+        const string alphabet = "aZ09_.-/: %&=;?#@\\,[]<>\"'\t\n\u00e9\u4e2d@token Bearer 7656119";
+        for (var i = 0; i < 2000; i++)
+        {
+            var b = new char[rnd.Next(1, 60)];
+            for (var k = 0; k < b.Length; k++) b[k] = alphabet[rnd.Next(alphabet.Length)];
+            var inp = new string(b); var r = UgcTrace.Redact(inp);
+            if (r.Any(ch => ch < 32 || ch == 127 || ch > 126)) { bad++; Console.WriteLine("content FAIL: Redact fuzz produced a control or non-ASCII character for " + inp.Replace("\n", "\\n")); break; }
+        }
+        Check(bad == 0, "hostile redaction cases (" + cases.Count + " + fuzz)");
     }
 
     // ---------------------------------------------------------------- ISteamUGC ----------------------------------------------------------------

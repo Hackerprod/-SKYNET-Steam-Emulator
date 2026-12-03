@@ -50,12 +50,15 @@ internal static class UgcTrace
         public static readonly Regex SensitiveHttpName = new Regex(@"value|body", RegexOptions.IgnoreCase);
         // query keys whose value may be shown (everything else is dropped): a whitelist, so an unknown or disguised key never leaks
         public static readonly Regex SafeKey = new Regex(@"^(id|ids|appid|l|lang|language|page|pagesize|numperpage|cursor|query_type|querytype|type|sort|filetype|publishedfileid|publishedfileids(\[\d+\])?|childpublishedfileid|steamid|mode|count|days|tag|tags|requiredtags|excludedtags)$", RegexOptions.IgnoreCase);
-        public static readonly Regex Secretish = new Regex(@"bearer\s+\S|(authorization|cookie|set-cookie)\s*:|(access|refresh|api|auth|id)_?token|(sessionid|sessid|steamLoginSecure|steamLogin|steamMachineAuth\w*|steamRememberLogin|webcookie)\s*=|eyJ[A-Za-z0-9_\-]+\.", RegexOptions.IgnoreCase);
-        public static readonly Regex TokenLike = new Regex(@"^[A-Za-z0-9_\-\.=+]{40,}$");
-        public static readonly Regex ProfilePath = new Regex(@"(?:[A-Za-z]:|\\\\[^\\/\s]+\\[^\\/\s]+)[\\/](Users|Documents and Settings)[\\/][^\\/:*?""<>|]+", RegexOptions.IgnoreCase);
-        public static readonly Regex Userinfo = new Regex(@"//[^/\s]*@");
-        public static readonly Regex SteamId = new Regex(@"7656119\d{10}");
-        public static readonly Regex PathSecret = new Regex(@"/(token|key|auth|secret|session|sessionid|ticket|password)/[^/?#]+", RegexOptions.IgnoreCase);
+        public static readonly Regex Secretish = new Regex(@"bearer|authorization|cookie|api[_\-]?key|x-api|jsessionid|sessionid|sessid|steamlogin|steammachineauth|token|secret|passw|pwd|ticket|eyJ|basic ", RegexOptions.IgnoreCase);
+        public static readonly Regex TokenLike = new Regex(@"[A-Za-z0-9_\-\.=+]{40,}");
+        public static readonly Regex SteamIdAny = new Regex(@"7656119\d{10}|\d{16,}|0x0?11[0-9a-fA-F]{6,}|STEAM_\d:\d:\d+", RegexOptions.IgnoreCase);
+        public static readonly Regex Allow = new Regex(@"^[A-Za-z0-9_.\-/: ]{0,120}$");
+        public static readonly Regex SafeVal = new Regex(@"^[A-Za-z0-9_.\-]{1,40}$");
+        public static readonly Regex Name = new Regex(@"^[A-Za-z0-9_.\-]{1,32}$");
+        public static readonly Regex Scheme = new Regex(@"^([A-Za-z][A-Za-z0-9+.\-]*)://");
+        public static readonly Regex SecretWord = new Regex(@"^(token|key|auth|secret|session|sessionid|ticket|password|apikey|api_key|jsessionid)$", RegexOptions.IgnoreCase);
+        public static readonly Regex ProfilePath = new Regex(@"(?:[A-Za-z]:|//[^/]+/[^/]+)?/(?:Users|Documents and Settings)/[^/]+", RegexOptions.IgnoreCase);
     }
 
     /// <summary>Turns the trace on, writing to path (created at the first line). Safe to call once per process; a second call only changes the path.</summary>
@@ -234,50 +237,89 @@ internal static class UgcTrace
         return "[" + string.Join(",", l) + (count > MaxArray ? ",+" + (count - MaxArray) + " more" : "") + "]";
     }
 
-    /// <summary>Redaction of one string argument (see the class remarks); internal for the check.</summary>
+    /// <summary>
+    /// Redaction of one string argument. STRUCTURAL policy: a string is printed only when it is made of [A-Za-z0-9_.\-/: ] (at most 120 characters, trimmed);
+    /// anything else is shown as &lt;str len=N&gt; (so no %, &amp;, =, ;, ?, #, @, backslash, comma, bracket, quote, control or non-ASCII character can carry a secret or inject a line).
+    /// A string that passes but looks like a secret (bearer, cookie, key, token, JWT, SteamID in any form) is shown as &lt;redacted&gt;.
+    /// URLs print scheme, host, path segments (each one allowed or &lt;seg&gt;; ;params dropped) and the query parameter NAMES, with a value only for a few known-harmless keys.
+    /// </summary>
     internal static string Redact(string s)
     {
-        if (s.Length == 0) return "";
-        var sb = new StringBuilder(s.Length);
-        foreach (var c in s) sb.Append(c < 32 || c == 127 || char.IsSurrogate(c) ? '?' : c);
-        s = sb.ToString();
-        s = Rx.Userinfo.Replace(s, "//");   // user:password@ anywhere, before any split on ? or # (a password may hold them)
-        if (s.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return "data:<redacted:" + s.Length + ">";
-        var at = s.IndexOf("://", StringComparison.Ordinal);
-        if ((at > 0 && at < 12) || s.StartsWith("//", StringComparison.Ordinal)) s = Url(s);
-        else if (Secretish(s) || Rx.TokenLike.IsMatch(s)) return "<redacted:" + s.Length + ">";
-        s = Rx.ProfilePath.Replace(s, "%USERPROFILE%");
-        try { var up = Environment.GetEnvironmentVariable("USERPROFILE"); if (!string.IsNullOrEmpty(up)) s = s.Replace(up, "%USERPROFILE%").Replace(up.Replace('\\', '/'), "%USERPROFILE%"); } catch { }
-        s = Rx.SteamId.Replace(s, m => "sid*" + m.Value.Substring(m.Value.Length - 4));
-        return s.Length > MaxString ? s.Substring(0, MaxString) + "...(+" + (s.Length - MaxString) + ")" : s;
+        if (s == null) return "";
+        var t = s.Trim();
+        if (t.Length == 0) return "";
+        var m = Rx.Scheme.Match(t);
+        if ((m.Success && !m.Groups[1].Value.Equals("file", StringComparison.OrdinalIgnoreCase)) || t.StartsWith("//", StringComparison.Ordinal))
+            return Cap(Url(t, m.Success ? m.Length : 2));
+        return Cap(Plain(t));
     }
 
-    private static bool Secretish(string s) => Rx.Secretish.IsMatch(s) || Rx.TokenLike.IsMatch(s) || s.IndexOf("Cookie", StringComparison.OrdinalIgnoreCase) >= 0 && s.IndexOf(':') >= 0;
+    private static string Cap(string r) => r.Length > MaxString ? r.Substring(0, MaxString) + "..." : r;
+
+    private static bool Allowed(string x) => x.Length <= 120 && Rx.Allow.IsMatch(x);
+
+    /// <summary>True when the text looks like a credential or a SteamID in any spelling (checked on allowed text only).</summary>
+    private static bool Secretish(string x)
+    {
+        if (Rx.Secretish.IsMatch(x) || Rx.TokenLike.IsMatch(x)) return true;
+        var nospace = x.Replace(" ", "");
+        return Rx.SteamIdAny.IsMatch(nospace);
+    }
+
+    private static string Plain(string t)
+    {
+        if (!Allowed(t)) return "<str len=" + t.Length + ">";
+        if (Secretish(t)) return "<redacted>";
+        return Rx.ProfilePath.Replace(t, "%USERPROFILE%");
+    }
 
     private static string Dec(string x) { try { return Uri.UnescapeDataString(x.Replace('+', ' ')); } catch { return x; } }
 
-    private static string Url(string url)
+    private static string Url(string url, int afterScheme)
     {
-        var h = url.IndexOf('#'); if (h >= 0) url = url.Substring(0, h);
-        var q = url.IndexOf('?');
-        var head = q < 0 ? url : url.Substring(0, q);
-        head = Rx.PathSecret.Replace(head, m => m.Value.Substring(0, m.Value.LastIndexOf('/') + 1) + "<redacted>");
-        if (head.Split('/').Any(seg => Rx.TokenLike.IsMatch(Dec(seg)) || Secretish(Dec(seg)))) head = Regex.Replace(head, @"/[^/]{40,}", "/<redacted>");
-        if (q < 0) return head;
-        var all = url.Substring(q + 1).Split('&', ';').Where(x => x.Length != 0).ToList();
-        var parts = all.Take(MaxArray).Select(x =>
+        var scheme = afterScheme > 2 ? url.Substring(0, afterScheme - 3) : "";
+        var rest = url.Substring(afterScheme);
+        var slash = rest.IndexOf('/');
+        var auth = slash < 0 ? rest : rest.Substring(0, slash);
+        var tail = slash < 0 ? "" : rest.Substring(slash);
+        var at = auth.LastIndexOf('@');
+        if (at >= 0) { var after = auth.Substring(at + 1); var cut = after.IndexOfAny(new[] { '?', '#' }); if (cut >= 0) { tail = after.Substring(cut) + tail; after = after.Substring(0, cut); } auth = after; }   // userinfo, whatever it holds, is dropped
+        else { var cut = auth.IndexOfAny(new[] { '?', '#' }); if (cut >= 0) { tail = auth.Substring(cut) + tail; auth = auth.Substring(0, cut); } }
+        var host = Allowed(auth) && !Secretish(auth) ? auth : "<host>";
+        var f = tail.IndexOf('#'); if (f >= 0) tail = tail.Substring(0, f);
+        var q = tail.IndexOf('?');
+        var path = q < 0 ? tail : tail.Substring(0, q);
+        var query = q < 0 ? "" : tail.Substring(q + 1);
+        var segs = path.Split('/');
+        var sb = new StringBuilder();
+        var prevSecretWord = false;
+        for (var i = 0; i < segs.Length && i < 24; i++)
         {
-            var d = Dec(x);                       // percent-encoded keys and "key%3Dvalue" are decoded before the key is judged
+            var g = segs[i]; var sc = g.IndexOf(';'); if (sc >= 0) g = g.Substring(0, sc);
+            string o;
+            if (g.Length == 0) o = "";
+            else if (!Allowed(g) || Secretish(g) || prevSecretWord) o = "<seg>";
+            else o = g;
+            prevSecretWord = Rx.SecretWord.IsMatch(g);
+            if (i > 0) sb.Append('/');
+            sb.Append(o);
+        }
+        var r = (scheme.Length > 0 ? scheme + "://" : "//") + host + sb;
+        if (query.Length == 0) return r;
+        var all = query.Split('&', ';').Where(x => x.Length != 0).ToList();
+        var parts = new List<string>();
+        foreach (var raw in all.Take(MaxArray))
+        {
+            var d = Dec(raw);
             var e = d.IndexOf('=');
             var k = (e < 0 ? d : d.Substring(0, e)).Normalize(NormalizationForm.FormKC);
-            if (k.Length > 32) k = k.Substring(0, 32) + "..";
-            if (e < 0) return Rx.SafeKey.IsMatch(k) ? k : (k.Length > 0 ? "<redacted>" : "");
-            var val = d.Substring(e + 1);
-            var kk = k.TrimEnd('.');
-            if (!Rx.SafeKey.IsMatch(kk) || Secretish(val) || val.Length > 40) return k + "=<redacted>";
-            return k + "=" + val;
-        }).Where(x => x.Length != 0);
-        return head + "?" + string.Join("&", parts) + (all.Count > MaxArray ? "&+" + (all.Count - MaxArray) + " more" : "");
+            if (k.Length == 0) continue;
+            if (!Rx.Name.IsMatch(k) || k.StartsWith("eyJ", StringComparison.Ordinal)) { parts.Add("<key>"); continue; }
+            var v = e < 0 ? "" : d.Substring(e + 1);
+            if (e >= 0 && Rx.SafeKey.IsMatch(k) && Rx.SafeVal.IsMatch(v) && !Secretish(v)) parts.Add(k + "=" + v);
+            else parts.Add(k);
+        }
+        return r + "?[" + string.Join(",", parts) + (all.Count > MaxArray ? ",+" + (all.Count - MaxArray) + " more" : "") + "]";
     }
 
     // ---- file ----
