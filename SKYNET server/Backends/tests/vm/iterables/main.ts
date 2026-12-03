@@ -1,8 +1,8 @@
-// Iteration (RT-61): spread, rest and Array.from over strings, Set, Map and generators, and the TypeError that a spread,
-// a rest or for..of over null, undefined, a number, a boolean or an object throws in both modes; `in` over a primitive
-// or nullish value throws a TypeError. Gaps that are not locked as a pass: for..of over a generator throws a catchable
-// error (use `[...gen]`), a non-rest destructuring from a Set or a generator gives undefined (RT-65), and
-// `push/splice/unshift(...iterable)` is a host error (RT-66).
+// Iteration (RT-61, RT-52): spread, rest, Array.from and for..of over strings, Set, Map and generators, for..of over a
+// generator runs lazily and closes it on break, return and throw, and the TypeError that a spread, a rest or for..of
+// over null, undefined, a number, a boolean or an object throws in both modes; `in` over a primitive or nullish value
+// throws a TypeError. Gaps that are not locked as a pass: a non-rest destructuring from a Set or a generator gives
+// undefined (RT-65), and `push/splice/unshift(...iterable)` is a host error (RT-66).
 import { check, eq, summarize } from "../lib/check";
 
 function thrown(action: () => unknown): any {
@@ -25,6 +25,24 @@ function kind(action: () => unknown): string {
 function* count(n: number): Generator<number> {
     for (let i = 0; i < n; i++) {
         yield i;
+    }
+}
+
+function* traced(log: string[], n: number): Generator<number> {
+    try {
+        for (let i = 0; i < n; i++) {
+            log.push(`y${i}`);
+            yield i;
+        }
+    } finally {
+        log.push("close");
+    }
+}
+
+function* endless(): Generator<number> {
+    let i = 0;
+    while (true) {
+        yield i++;
     }
 }
 
@@ -155,15 +173,70 @@ export async function run(): Promise<string> {
         }),
         "TypeError"
     );
-    eq(
-        "for..of over a generator is an error",
-        kind(() => {
-            for (const x of count(2)) {
-                void x;
+    const seen: number[] = [];
+    for (const x of count(2)) {
+        seen.push(x);
+    }
+    eq("for..of over a generator", seen, [0, 1]);
+
+    const order: string[] = [];
+    for (const x of traced(order, 2)) {
+        order.push(`body${x}`);
+    }
+    eq("for..of pulls one value per iteration", order, ["y0", "body0", "y1", "body1", "close"]);
+
+    const onBreak: string[] = [];
+    for (const x of traced(onBreak, 5)) {
+        if (x === 1) {
+            break;
+        }
+    }
+    eq("break closes the generator once", onBreak, ["y0", "y1", "close"]);
+
+    const onReturn: string[] = [];
+    const firstAbove = (limit: number): number => {
+        for (const x of traced(onReturn, 5)) {
+            if (x > limit) {
+                return x;
             }
-        }) !== "none",
-        true
-    );
+        }
+        return -1;
+    };
+    eq("return from the loop", firstAbove(1), 2);
+    eq("return closes the generator", onReturn, ["y0", "y1", "y2", "close"]);
+
+    const onThrow: string[] = [];
+    let bodyError = "";
+    try {
+        for (const x of traced(onThrow, 5)) {
+            if (x === 1) {
+                throw new Error("body");
+            }
+        }
+    } catch (e: any) {
+        bodyError = e.message;
+    }
+    eq("a throw in the body reaches the caller", bodyError, "body");
+    eq("a throw in the body closes the generator", onThrow, ["y0", "y1", "close"]);
+
+    const labelled: string[] = [];
+    outer: for (let round = 0; round < 2; round++) {
+        for (const x of traced(labelled, 3)) {
+            if (x === 1) {
+                continue outer;
+            }
+        }
+    }
+    eq("a labelled continue closes the inner generator", labelled, ["y0", "y1", "close", "y0", "y1", "close"]);
+
+    let total = 0;
+    for (const x of endless()) {
+        if (x > 4) {
+            break;
+        }
+        total += x;
+    }
+    eq("break ends an endless generator", total, 10);
 
     eq(
         "in on null",
