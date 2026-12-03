@@ -8,7 +8,7 @@ internal static class DatabaseSchemaMaintenance
     private const string SteamComponent = "steam-core";
     private const string DotaComponent = "dota-core";
     private const int SteamVersion = 5;
-    private const int DotaVersion = 2;
+    private const int DotaVersion = 3;
     private const string BackendsComponent = "backends-core";
     private const int BackendsVersion = 1;
 
@@ -38,6 +38,7 @@ internal static class DatabaseSchemaMaintenance
         {
             EnsureDotaEquipmentKey(context);
             EnsureDotaCosmeticClientVersion(context);
+            EnsureDotaItemStyles(context);
             SetVersion(context, DotaComponent, DotaVersion);
         }
     }
@@ -299,6 +300,64 @@ internal static class DatabaseSchemaMaintenance
         finally
         {
             if (closeWhenDone) connection.Close();
+        }
+    }
+
+    // Item styles: per user and item selected style / unlock mask (independent of the
+    // equipment rows) plus the catalog columns for the declared styles. Idempotent:
+    // the table and columns are only added when missing, and the one-time seed copies
+    // the style of existing equipment rows without overwriting stored rows.
+    private static void EnsureDotaItemStyles(DotaDbContext context)
+    {
+        var connection = (SqliteConnection)context.Database.GetDbConnection();
+        var closeWhenDone = connection.State == System.Data.ConnectionState.Closed;
+        if (closeWhenDone)
+        {
+            connection.Open();
+        }
+
+        try
+        {
+            Execute(connection, null, """
+                CREATE TABLE IF NOT EXISTS DotaItemStyles (
+                    SteamId INTEGER NOT NULL,
+                    DefIndex INTEGER NOT NULL,
+                    Style INTEGER NOT NULL,
+                    UnlockMask INTEGER NOT NULL,
+                    CONSTRAINT PK_DotaItemStyles PRIMARY KEY (SteamId, DefIndex)
+                );
+                """);
+
+            if (TableExists(connection, "DotaItems"))
+            {
+                if (!ColumnExists(connection, "DotaItems", "StyleCount"))
+                {
+                    Execute(connection, null, "ALTER TABLE DotaItems ADD COLUMN StyleCount INTEGER NOT NULL DEFAULT 0;");
+                }
+
+                if (!ColumnExists(connection, "DotaItems", "UnlockableStylesMask"))
+                {
+                    Execute(connection, null, "ALTER TABLE DotaItems ADD COLUMN UnlockableStylesMask INTEGER NOT NULL DEFAULT 0;");
+                }
+            }
+
+            if (TableExists(connection, "DotaEquipment"))
+            {
+                Execute(connection, null, """
+                    INSERT OR IGNORE INTO DotaItemStyles (SteamId, DefIndex, Style, UnlockMask)
+                    SELECT SteamId, DefIndex, MAX(Style), 0
+                    FROM DotaEquipment
+                    WHERE DefIndex <> 0 AND Style <> 0
+                    GROUP BY SteamId, DefIndex;
+                    """);
+            }
+        }
+        finally
+        {
+            if (closeWhenDone)
+            {
+                connection.Close();
+            }
         }
     }
 

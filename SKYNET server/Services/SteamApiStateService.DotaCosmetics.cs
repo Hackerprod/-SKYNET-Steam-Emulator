@@ -216,6 +216,9 @@ public sealed partial class SteamApiStateService
                 Items = items,
                 OwnedItems = ownedItems,
                 Equipment = equipment,
+                ItemStyles = _state.DotaItemStyles.TryGetValue(steamId, out var itemStyles)
+                    ? itemStyles.Select(CloneDotaItemStyle).ToList()
+                    : new List<ApiDotaItemStyle>(),
                 Version = BuildDotaInventoryVersionLocked()
             };
         }
@@ -373,24 +376,67 @@ public sealed partial class SteamApiStateService
         }
     }
 
-    private List<ApiDotaEquipment> SetDotaItemStyleFromGameCoordinator(ulong steamId, ulong itemId, uint style)
+    private ApiDotaItemStyle? SetDotaItemStyleFromGameCoordinator(ulong steamId, ulong itemId, uint style) =>
+        ChangeDotaItemStyleFromGameCoordinator(steamId, itemId, style, DotaItemStyleRules.Select);
+
+    private ApiDotaItemStyle? UnlockDotaItemStyleFromGameCoordinator(ulong steamId, ulong itemId, uint style) =>
+        ChangeDotaItemStyleFromGameCoordinator(steamId, itemId, style, DotaItemStyleRules.Unlock);
+
+    // Selecting or unlocking a style works for any catalog item, equipped or not; it
+    // fails (null) only when the user, the item or the style index does not exist.
+    private ApiDotaItemStyle? ChangeDotaItemStyleFromGameCoordinator(
+        ulong steamId,
+        ulong itemId,
+        uint style,
+        Func<ApiDotaItem, List<ApiDotaItemStyle>, ulong, uint, ApiDotaItemStyle?> change)
     {
         lock (_sync)
         {
             var defIndex = ResolveDefIndexFromItemIdLocked(steamId, itemId);
-            var changed = SetDotaItemStyleLocked(steamId, defIndex, style);
-            if (changed == null)
+            if (defIndex == 0 || !_state.Users.ContainsKey(steamId) || !_state.DotaItems.TryGetValue(defIndex, out var item))
             {
-                return new List<ApiDotaEquipment>();
+                return null;
             }
 
-            if (changed.Count > 0)
+            if (!_state.DotaItemStyles.TryGetValue(steamId, out var styles))
+            {
+                styles = new List<ApiDotaItemStyle>();
+                _state.DotaItemStyles[steamId] = styles;
+            }
+
+            var before = DotaItemStyleRules.Find(styles, defIndex);
+            var beforeStyle = before?.Style ?? 0;
+            var beforeMask = before?.UnlockMask ?? 0;
+            var result = change(item, styles, steamId, style);
+            if (result == null)
+            {
+                return null;
+            }
+
+            SyncDotaEquipmentStyleLocked(steamId, defIndex, result.Style);
+            if (result.Style != beforeStyle || result.UnlockMask != beforeMask)
             {
                 TouchDotaEquipmentVersionLocked();
                 SaveState();
             }
 
-            return changed;
+            return result;
+        }
+    }
+
+    // The equipment rows keep a copy of the item style for compatibility.
+    private void SyncDotaEquipmentStyleLocked(ulong steamId, uint defIndex, uint style)
+    {
+        if (!_state.DotaEquipment.TryGetValue(steamId, out var equipment))
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        foreach (var equipped in equipment.Where(item => item.DefIndex == defIndex && item.Style != style))
+        {
+            equipped.Style = style;
+            equipped.UpdatedAt = now;
         }
     }
 
@@ -832,6 +878,20 @@ public sealed partial class SteamApiStateService
         }
 
         var now = DateTime.UtcNow;
+        // 255 keeps the stored style of the item; an explicit existing style replaces it.
+        var storedStyle = 0u;
+        if (_state.DotaItems.TryGetValue(defIndex, out var styledItem))
+        {
+            if (!_state.DotaItemStyles.TryGetValue(steamId, out var itemStyles))
+            {
+                itemStyles = new List<ApiDotaItemStyle>();
+                _state.DotaItemStyles[steamId] = itemStyles;
+            }
+
+            storedStyle = (DotaItemStyleRules.Select(styledItem, itemStyles, steamId, style)
+                ?? DotaItemStyleRules.Select(styledItem, itemStyles, steamId, DotaItemStyleRules.KeepStyle))!.Style;
+        }
+
         var equipped = new ApiDotaEquipment
         {
             SteamId = steamId,
@@ -841,7 +901,7 @@ public sealed partial class SteamApiStateService
             SlotId = slotId,
             DefIndex = defIndex,
             ItemId = itemInstanceId,
-            Style = style == 255 ? 0 : style,
+            Style = storedStyle,
             UpdatedAt = now
         };
 
@@ -892,30 +952,6 @@ public sealed partial class SteamApiStateService
 
             _state.DotaEquipment[pair.Key] = NormalizeDotaEquipmentList(normalized);
         }
-    }
-
-    private List<ApiDotaEquipment>? SetDotaItemStyleLocked(ulong steamId, uint defIndex, uint style)
-    {
-        if (!_state.Users.ContainsKey(steamId))
-        {
-            return null;
-        }
-
-        if (defIndex == 0 || !_state.DotaEquipment.TryGetValue(steamId, out var equipment))
-        {
-            return new List<ApiDotaEquipment>();
-        }
-
-        var now = DateTime.UtcNow;
-        var changed = new List<ApiDotaEquipment>();
-        foreach (var equipped in equipment.Where(item => item.DefIndex == defIndex))
-        {
-            equipped.Style = style == 255 ? 0 : style;
-            equipped.UpdatedAt = now;
-            changed.Add(CloneDotaEquipment(equipped));
-        }
-
-        return changed;
     }
 
     private uint ResolveDefIndexFromItemIdLocked(ulong steamId, ulong itemId)
@@ -1246,6 +1282,7 @@ public sealed partial class SteamApiStateService
                 "slot_b" { "item_slot" "arms" }
                 "noslot" { "item_class" "dota_item_wearable" }
                 "hidden_none" { "item_slot" "none" }
+                "styled" { "prefab" "wearable" "visuals" { "styles" { "0" { "name" "Base" } "1" { "name" "Gem" "unlock" { "gem" { "def_index" "3006" } } } } } }
             }
             "items"
             {
@@ -1398,6 +1435,26 @@ public sealed partial class SteamApiStateService
                     "name" "Self Check League"
                     "prefab" "league"
                 }
+                "10030"
+                {
+                    "name" "Self Check Styled Arcana"
+                    "prefab" "styled"
+                    "used_by_heroes" { "npc_dota_hero_phantom_assassin" "1" }
+                    "visuals"
+                    {
+                        "styles"
+                        {
+                            "2" { "name" "Own Gem Style" "unlock" { "gem" { "def_index" "3006" } } }
+                        }
+                    }
+                }
+                "10031"
+                {
+                    "name" "Self Check Styled Free"
+                    "prefab" "wearable"
+                    "used_by_heroes" { "npc_dota_hero_phantom_assassin" "1" }
+                    "visuals" { "styles" { "0" { "name" "A" } "1" { "name" "B" } } }
+                }
                 "10009"
                 {
                     "name" "Self Check Default Courier"
@@ -1425,6 +1482,9 @@ public sealed partial class SteamApiStateService
                  & Expect(parsed.ContainsKey(10022) && parsed[10022].Rarity == "mythical", "own field overrides the inherited one", write)
                  & Expect(!parsed.ContainsKey(10023) && !parsed.ContainsKey(10024) && diagnostics.SlotlessHeroItems.Count(entry => entry.StartsWith("10023 ") || entry.StartsWith("10024 ")) == 2, "hero item without a slot in the whole chain is excluded and counted, never guessed", write)
                  & Expect(parsed.ContainsKey(10012) && parsed[10012].Slot == "weapon", "no name heuristic: 'Back Hook' takes the prefab slot", write)
+                 & Expect(parsed.ContainsKey(10030) && parsed[10030].StyleCount == 3 && parsed[10030].UnlockableStylesMask == 6, "styles merged from the prefab and the item: count 3, gem-gated mask 6", write)
+                 & Expect(parsed.ContainsKey(10031) && parsed[10031].StyleCount == 2 && parsed[10031].UnlockableStylesMask == 0, "styles without unlock blocks are free", write)
+                 & Expect(parsed.ContainsKey(10001) && parsed[10001].StyleCount == 0 && parsed[10001].UnlockableStylesMask == 0, "item without visuals/styles has no styles", write)
                  & Expect(!parsed.ContainsKey(10005), "tools excluded", write)
                  & Expect(!parsed.ContainsKey(10006), "bundles excluded", write)
                  & Expect(!parsed.ContainsKey(10007), "socket gems excluded", write)
@@ -2039,6 +2099,7 @@ public sealed partial class SteamApiStateService
                     continue;
                 }
 
+                ReadStyles(fields, out var styleCount, out var unlockableStylesMask);
                 items.Add(new ApiDotaItem
                 {
                     DefIndex = defIndex,
@@ -2054,7 +2115,9 @@ public sealed partial class SteamApiStateService
                     IsDefault = false,
                     IsTool = false,
                     HeroNames = heroNames,
-                    HeroIds = heroIdList
+                    HeroIds = heroIdList,
+                    StyleCount = styleCount,
+                    UnlockableStylesMask = unlockableStylesMask
                 });
             }
 
@@ -2063,6 +2126,37 @@ public sealed partial class SteamApiStateService
                 .Select(group => group.First())
                 .OrderBy(item => item.DefIndex)
                 .ToList();
+        }
+
+        // The attribute 400 bitmask is a uint32 and bit 31 would not survive the signed
+        // host boundary, so only style indices below this limit are tracked.
+        public const uint MaxStyleIndex = 30;
+
+        // visuals/styles of the effective definition: StyleCount is the highest declared
+        // style index + 1, the mask holds the styles (other than 0) with an unlock block.
+        private static void ReadStyles(KvNode fields, out uint styleCount, out uint unlockableStylesMask)
+        {
+            styleCount = 0;
+            unlockableStylesMask = 0;
+            var styles = fields.Find("visuals")?.Find("styles");
+            if (styles?.Children == null)
+            {
+                return;
+            }
+
+            foreach (var style in styles.Children)
+            {
+                if (!style.IsObject || !uint.TryParse(style.Key, out var index) || index > MaxStyleIndex)
+                {
+                    continue;
+                }
+
+                styleCount = Math.Max(styleCount, index + 1);
+                if (index != 0 && style.Find("unlock") != null)
+                {
+                    unlockableStylesMask |= 1u << (int)index;
+                }
+            }
         }
 
         // The item's own prefab name decides first (as before); otherwise the

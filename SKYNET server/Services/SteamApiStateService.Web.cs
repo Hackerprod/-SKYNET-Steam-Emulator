@@ -509,6 +509,7 @@ public sealed partial class SteamApiStateService
         _state.Stats.Remove(steamId);
         _state.Avatars.Remove(steamId);
         _state.DotaEquipment.Remove(steamId);
+        _state.DotaItemStyles.Remove(steamId);
 
         if (account != null)
         {

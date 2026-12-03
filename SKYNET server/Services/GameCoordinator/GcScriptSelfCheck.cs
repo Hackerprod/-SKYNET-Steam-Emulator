@@ -93,6 +93,7 @@ public static class GcScriptSelfCheck
         DotaGcRuntimeServices.InventoryProvider = inventoryFixture.GetInventory;
         DotaGcRuntimeServices.EquipItemSink = inventoryFixture.EquipItem;
         DotaGcRuntimeServices.SetItemStyleSink = inventoryFixture.SetItemStyle;
+        DotaGcRuntimeServices.UnlockItemStyleSink = inventoryFixture.UnlockItemStyle;
         DotaGcRuntimeServices.ClientVersionProvider = () => 6860;
         SeedSocialMatchData(DotaGcRuntimeServices.StatsStore, context);
 
@@ -119,6 +120,7 @@ public static class GcScriptSelfCheck
         ok &= ExpectLaunchFlow(plugin, context, friendContext, queuedMessages, write);
         ok &= ExpectDedicatedAttachFlow(plugin, context, friendContext, serverContext, queuedMessages, write);
         ok &= ExpectEquipVisibleCatalogItemFlow(plugin, context, serverContext.SteamId, queuedMessages, write);
+        ok &= ExpectItemStyleFlow(plugin, context, write);
         ok &= ExpectConnectedPlayersFlow(plugin, context, serverContext, queuedMessages, write);
         ok &= ExpectHelloAfterInvitedLobbyGoneFlow(plugin, context, friendContext, queuedMessages, write);
         ok &= ExpectLeaveWithoutSessionFlow(plugin, write);
@@ -314,7 +316,8 @@ public static class GcScriptSelfCheck
             && econCache.OwnerSoid?.Id == context.SteamId
             && schemaType != null
             && schemaType.ObjectDatas.Count == 0
-            && items.Length == 3
+            && items.Length == 4
+            && items.Where(item => item.DefIndex != StyledDefIndex).All(item => item.Attributes.Count == 0 && item.Style == 0)
             && equippedItem != null
             && equippedItem.AccountId == expectedEconAccountId
             && equippedItem.EquippedStates.Count == 1
@@ -1295,6 +1298,110 @@ public static class GcScriptSelfCheck
         return ok;
     }
 
+    private const uint StyledDefIndex = 1004;
+    private const uint StyleUnlockAttributeDefIndex = 400;
+
+    // Style support for an item like Phantom Assassin's arcana 7247: three styles, 1 and 2 gem-gated.
+    private static bool ExpectItemStyleFlow(
+        GameCoordinatorScriptPlugin plugin,
+        GameCoordinatorContext context,
+        Action<string> write)
+    {
+        var itemId = BuildDotaItemInstanceId(context.SteamId, StyledDefIndex);
+        CSOEconItem? SubscribedItem()
+        {
+            var welcomeMessage = plugin.Exchange(context, Request(4006)).Messages.FirstOrDefault(message => message.MessageType == 4004);
+            var welcome = welcomeMessage == null ? null : Deserialize<CMsgClientWelcome>(welcomeMessage.PayloadBase64);
+            return welcome?.OutofdateSubscribedCaches.FirstOrDefault(cache => cache.ServiceId == 1)
+                ?.Objects.FirstOrDefault(item => item.TypeId == 1)
+                ?.ObjectDatas.Select(DeserializeBytes<CSOEconItem>)
+                .FirstOrDefault(item => item.DefIndex == StyledDefIndex);
+        }
+
+        uint MaskOf(CSOEconItem? item) => item == null
+            ? uint.MaxValue
+            : item.Attributes.Where(attribute => attribute.DefIndex == StyleUnlockAttributeDefIndex)
+                .Select(attribute => BitConverter.ToUInt32(attribute.ValueBytes, 0))
+                .DefaultIfEmpty(uint.MaxValue)
+                .First();
+
+        uint SetStyleResult(uint style)
+        {
+            var request = new CMsgClientToGCSetItemStyle { ItemId = itemId, StyleIndex = style };
+            var reply = plugin.Exchange(context, Request(2577, Serialize(request))).Messages.FirstOrDefault(message => message.MessageType == 2578);
+            return reply == null ? uint.MaxValue : (uint)Deserialize<CMsgClientToGCSetItemStyleResponse>(reply.PayloadBase64).Response;
+        }
+
+        uint UnlockResult(uint style)
+        {
+            var request = new CMsgClientToGCUnlockItemStyle { ItemToUnlock = itemId, StyleIndex = style };
+            var reply = plugin.Exchange(context, Request(2571, Serialize(request))).Messages.FirstOrDefault(message => message.MessageType == 2572);
+            return reply == null ? uint.MaxValue : (uint)Deserialize<CMsgClientToGCUnlockItemStyleResponse>(reply.PayloadBase64).Response;
+        }
+
+        void Equip(uint heroId, uint slotId, uint style) => plugin.Exchange(context, Request(2569, Serialize(
+            new CMsgClientToGCEquipItems
+            {
+                Equips =
+                {
+                    new CMsgAdjustItemEquippedState { ItemId = itemId, NewClass = heroId, NewSlot = slotId, StyleIndex = style }
+                }
+            })));
+
+        var initial = SubscribedItem();
+        var initialMask = MaskOf(initial);
+
+        // SetItemStyle on an unequipped item persists and is returned by a fresh subscribe.
+        var setUnequipped = SetStyleResult(1);
+        var afterUnequippedSet = SubscribedItem();
+
+        // Equip with 255 keeps the stored style.
+        Equip(2, 5, 255);
+        var afterKeepEquip = SubscribedItem();
+
+        // Equip with an explicit style replaces it; the same item on a second hero reports one style.
+        Equip(2, 5, 2);
+        Equip(3, 5, 255);
+        var afterTwoHeroes = SubscribedItem();
+        var setStyle = SetStyleResult(2);
+        var afterSetStyle = SubscribedItem();
+
+        // A style that does not exist for the item fails and changes nothing.
+        var setMissing = SetStyleResult(7);
+        var afterMissing = SubscribedItem();
+
+        // UnlockItemStyle ORs the bit into the stored mask, selects the style and keeps the static mask.
+        var unlock = UnlockResult(1);
+        var unlockMissing = UnlockResult(9);
+        var afterUnlock = SubscribedItem();
+
+        var ok = initial != null
+            && initialMask == 6
+            && initial.Style == 0
+            && setUnequipped == 0
+            && afterUnequippedSet?.Style == 1
+            && afterUnequippedSet.EquippedStates.Count == 0
+            && afterKeepEquip?.Style == 1
+            && afterKeepEquip.EquippedStates.Count == 1
+            && afterTwoHeroes?.Style == 2
+            && afterTwoHeroes.EquippedStates.Count == 2
+            && setStyle == 0
+            && afterSetStyle?.Style == 2
+            && setMissing == 1
+            && afterMissing?.Style == 2
+            && unlock == 0
+            && unlockMissing != 0
+            && afterUnlock?.Style == 1
+            && MaskOf(afterUnlock) == 6
+            && MaskOf(afterMissing) == 6;
+        write(
+            $"item style flow -> initialMask={initialMask}, unequippedSet={setUnequipped}/{afterUnequippedSet?.Style}, " +
+            $"keepEquip={afterKeepEquip?.Style}, twoHeroes={afterTwoHeroes?.Style}/{afterTwoHeroes?.EquippedStates.Count}, " +
+            $"setStyle={setStyle}/{afterSetStyle?.Style}, missing={setMissing}/{afterMissing?.Style}, " +
+            $"unlock={unlock}/{unlockMissing}/{afterUnlock?.Style}/{MaskOf(afterUnlock)}, ok={ok}");
+        return ok;
+    }
+
     private static bool ExpectProfileCardAndUpdateFlow(
         GameCoordinatorScriptPlugin plugin,
         GameCoordinatorContext context,
@@ -1774,7 +1881,52 @@ public static class GcScriptSelfCheck
             Slot = "terrain",
             QualityId = 6
         };
+        private readonly ApiDotaItem _styledItem = new()
+        {
+            DefIndex = StyledDefIndex,
+            Name = "Self-check styled arcana",
+            Slot = "weapon",
+            QualityId = 6,
+            HeroIds = new List<uint> { 2, 3 },
+            HeroNames = new List<string> { "npc_dota_hero_axe", "npc_dota_hero_bane" },
+            StyleCount = 3,
+            UnlockableStylesMask = 6
+        };
         private readonly Dictionary<ulong, List<ApiDotaEquipment>> _equipment = new();
+        private readonly Dictionary<ulong, List<ApiDotaItemStyle>> _itemStyles = new();
+
+        private List<ApiDotaItemStyle> GetItemStyles(ulong steamId)
+        {
+            if (!_itemStyles.TryGetValue(steamId, out var styles))
+            {
+                styles = new List<ApiDotaItemStyle>();
+                _itemStyles[steamId] = styles;
+            }
+
+            return styles;
+        }
+
+        public ApiDotaItemStyle? SetItemStyle(ulong steamId, ulong itemId, uint style) =>
+            ChangeItemStyle(steamId, itemId, style, DotaItemStyleRules.Select);
+
+        public ApiDotaItemStyle? UnlockItemStyle(ulong steamId, ulong itemId, uint style) =>
+            ChangeItemStyle(steamId, itemId, style, DotaItemStyleRules.Unlock);
+
+        private ApiDotaItemStyle? ChangeItemStyle(
+            ulong steamId,
+            ulong itemId,
+            uint style,
+            Func<ApiDotaItem, List<ApiDotaItemStyle>, ulong, uint, ApiDotaItemStyle?> change)
+        {
+            var item = ItemForDefIndex(ResolveDefIndex(steamId, itemId));
+            var result = item == null ? null : change(item, GetItemStyles(steamId), steamId, style);
+            if (result != null)
+            {
+                _version++;
+            }
+
+            return result;
+        }
 
         public ApiDotaRuntimeInventory GetInventory(ulong steamId)
         {
@@ -1782,9 +1934,10 @@ public static class GcScriptSelfCheck
             {
                 SteamId = steamId,
                 Version = _version,
-                Items = new List<ApiDotaItem> { CloneItem(_itemA), CloneItem(_itemB), CloneItem(_globalItem) },
+                Items = new List<ApiDotaItem> { CloneItem(_itemA), CloneItem(_itemB), CloneItem(_globalItem), CloneItem(_styledItem) },
                 OwnedItems = new List<ApiDotaItem> { CloneItem(_itemA), CloneItem(_globalItem) },
-                Equipment = GetEquipment(steamId).Select(CloneEquipment).ToList()
+                Equipment = GetEquipment(steamId).Select(CloneEquipment).ToList(),
+                ItemStyles = GetItemStyles(steamId).Select(DotaItemStyleRules.Clone).ToList()
             };
         }
 
@@ -1821,6 +1974,14 @@ public static class GcScriptSelfCheck
             }
 
             var catalogItem = ItemForDefIndex(defIndex);
+            var storedStyle = 0u;
+            if (catalogItem != null)
+            {
+                var styles = GetItemStyles(steamId);
+                storedStyle = (DotaItemStyleRules.Select(catalogItem, styles, steamId, style)
+                    ?? DotaItemStyleRules.Select(catalogItem, styles, steamId, DotaItemStyleRules.KeepStyle))!.Style;
+            }
+
             var equipped = new ApiDotaEquipment
             {
                 SteamId = steamId,
@@ -1830,32 +1991,13 @@ public static class GcScriptSelfCheck
                 SlotId = slotId,
                 DefIndex = defIndex,
                 ItemId = BuildDotaItemInstanceId(steamId, defIndex),
-                Style = style == 255 ? 0 : style,
+                Style = storedStyle,
                 UpdatedAt = DateTime.UtcNow
             };
             equipment.Add(equipped);
             removed.Add(CloneEquipment(equipped));
             _version++;
             return removed;
-        }
-
-        public List<ApiDotaEquipment> SetItemStyle(ulong steamId, ulong itemId, uint style)
-        {
-            var defIndex = ResolveDefIndex(steamId, itemId);
-            var changed = new List<ApiDotaEquipment>();
-            foreach (var equipped in GetEquipment(steamId).Where(item => item.DefIndex == defIndex))
-            {
-                equipped.Style = style == 255 ? 0 : style;
-                equipped.UpdatedAt = DateTime.UtcNow;
-                changed.Add(CloneEquipment(equipped));
-            }
-
-            if (changed.Count > 0)
-            {
-                _version++;
-            }
-
-            return changed;
         }
 
         private List<ApiDotaEquipment> GetEquipment(ulong steamId)
@@ -1903,7 +2045,7 @@ public static class GcScriptSelfCheck
                 return 0;
             }
 
-            foreach (var item in new[] { _itemA, _itemB, _globalItem })
+            foreach (var item in new[] { _itemA, _itemB, _globalItem, _styledItem })
             {
                 if (BuildDotaItemInstanceId(steamId, item.DefIndex) == itemId)
                 {
@@ -1931,6 +2073,11 @@ public static class GcScriptSelfCheck
                 return _globalItem;
             }
 
+            if (_styledItem.DefIndex == defIndex)
+            {
+                return _styledItem;
+            }
+
             return null;
         }
     }
@@ -1952,7 +2099,9 @@ public static class GcScriptSelfCheck
             IsTool = item.IsTool,
             IsBundle = item.IsBundle,
             HeroIds = item.HeroIds.ToList(),
-            HeroNames = item.HeroNames.ToList()
+            HeroNames = item.HeroNames.ToList(),
+            StyleCount = item.StyleCount,
+            UnlockableStylesMask = item.UnlockableStylesMask
         };
     }
 

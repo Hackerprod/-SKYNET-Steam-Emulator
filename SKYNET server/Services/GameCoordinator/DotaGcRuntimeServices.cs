@@ -15,7 +15,8 @@ public static class DotaGcRuntimeServices
     public static Action<ulong, ApiGCMessage>? PendingMessageQueued { get; set; }
     public static Func<ulong, ApiDotaRuntimeInventory>? InventoryProvider { get; set; }
     public static Func<ulong, ulong, uint, uint, uint, List<ApiDotaEquipment>>? EquipItemSink { get; set; }
-    public static Func<ulong, ulong, uint, List<ApiDotaEquipment>>? SetItemStyleSink { get; set; }
+    public static Func<ulong, ulong, uint, ApiDotaItemStyle?>? SetItemStyleSink { get; set; }
+    public static Func<ulong, ulong, uint, ApiDotaItemStyle?>? UnlockItemStyleSink { get; set; }
     public static Action<ApiDotaMatch>? MatchSnapshotSink { get; set; }
     public static Func<ulong, string>? MatchSnapshotJsonProvider { get; set; }
     public static Func<ulong, string>? MatchSnapshotByLobbyJsonProvider { get; set; }

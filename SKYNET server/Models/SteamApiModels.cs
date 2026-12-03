@@ -889,6 +889,20 @@ public sealed class ApiDotaItem
     public bool IsBundle { get; set; }
     public List<string> HeroNames { get; set; } = new();
     public List<uint> HeroIds { get; set; } = new();
+    // Declared visuals/styles: the number of style indices (highest index + 1)
+    // and the bitmask of the styles that carry an unlock block (gem-gated).
+    public uint StyleCount { get; set; }
+    public uint UnlockableStylesMask { get; set; }
+}
+
+// Per user and item: the selected style and the styles unlocked through
+// UnlockItemStyle. Independent of the equipment rows.
+public sealed class ApiDotaItemStyle
+{
+    public ulong SteamId { get; set; }
+    public uint DefIndex { get; set; }
+    public uint Style { get; set; }
+    public uint UnlockMask { get; set; }
 }
 
 public sealed class ApiDotaEquipment
@@ -980,6 +994,7 @@ public sealed class ApiDotaRuntimeInventory
     public List<ApiDotaItem> Items { get; set; } = new();
     public List<ApiDotaItem> OwnedItems { get; set; } = new();
     public List<ApiDotaEquipment> Equipment { get; set; } = new();
+    public List<ApiDotaItemStyle> ItemStyles { get; set; } = new();
     public ulong Version { get; set; }
 }
 
@@ -1027,6 +1042,7 @@ public sealed class ApiState
     public ulong ActiveWebSteamId { get; set; }
     public Dictionary<uint, ApiDotaItem> DotaItems { get; set; } = new();
     public Dictionary<ulong, List<ApiDotaEquipment>> DotaEquipment { get; set; } = new();
+    public Dictionary<ulong, List<ApiDotaItemStyle>> DotaItemStyles { get; set; } = new();
     public Dictionary<ulong, ApiDotaMatch> DotaMatches { get; set; } = new();
     public Dictionary<string, uint> DotaHeroIds { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, Dictionary<string, uint>> DotaHeroSlots { get; set; } = new(StringComparer.OrdinalIgnoreCase);

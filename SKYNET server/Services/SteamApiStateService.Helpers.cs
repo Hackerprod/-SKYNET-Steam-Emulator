@@ -446,6 +446,7 @@ public sealed partial class SteamApiStateService
         _state.WebSessions = new Dictionary<string, ApiSession>(_state.WebSessions ?? new Dictionary<string, ApiSession>(), StringComparer.Ordinal);
         _state.DotaItems ??= new Dictionary<uint, ApiDotaItem>();
         _state.DotaEquipment ??= new Dictionary<ulong, List<ApiDotaEquipment>>();
+        _state.DotaItemStyles ??= new Dictionary<ulong, List<ApiDotaItemStyle>>();
         _state.DotaMatches ??= new Dictionary<ulong, ApiDotaMatch>();
         _state.DotaHeroIds ??= new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
         _state.DotaHeroSlots = NormalizeDotaHeroSlots(_state.DotaHeroSlots);
@@ -667,7 +668,17 @@ public sealed partial class SteamApiStateService
         IsTool = item.IsTool,
         IsBundle = item.IsBundle,
         HeroNames = item.HeroNames.ToList(),
-        HeroIds = item.HeroIds.ToList()
+        HeroIds = item.HeroIds.ToList(),
+        StyleCount = item.StyleCount,
+        UnlockableStylesMask = item.UnlockableStylesMask
+    };
+
+    private static ApiDotaItemStyle CloneDotaItemStyle(ApiDotaItemStyle item) => new()
+    {
+        SteamId = item.SteamId,
+        DefIndex = item.DefIndex,
+        Style = item.Style,
+        UnlockMask = item.UnlockMask
     };
 
     private static ApiDotaEquipment CloneDotaEquipment(ApiDotaEquipment item) => new()

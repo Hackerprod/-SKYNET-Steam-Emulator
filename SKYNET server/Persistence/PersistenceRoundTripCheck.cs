@@ -145,7 +145,8 @@ public static class PersistenceRoundTripCheck
             state.FileShares[handle] = new ApiRemoteStorageShareRecord { Handle = handle, OwnerSteamId = a, AppId = sampleAppId, NormalizedName = snap };
         }
 
-        state.DotaItems[101] = new ApiDotaItem { DefIndex = 101, Name = "Blade", Slot = "weapon", HeroNames = { "npc_dota_hero_axe" }, HeroIds = { 2 } };
+        state.DotaItems[101] = new ApiDotaItem { DefIndex = 101, Name = "Blade", Slot = "weapon", HeroNames = { "npc_dota_hero_axe" }, HeroIds = { 2 }, StyleCount = 3, UnlockableStylesMask = 6 };
+        state.DotaItemStyles[a] = new List<ApiDotaItemStyle> { new() { SteamId = a, DefIndex = 101, Style = 2, UnlockMask = 4 } };
         state.DotaItems[102] = new ApiDotaItem { DefIndex = 102, Name = "Terrain", Slot = "terrain", Prefab = "terrain" };
         state.DotaItems[103] = new ApiDotaItem { DefIndex = 103, Name = "Map", Slot = "map", Prefab = "map" };
 
@@ -238,6 +239,9 @@ public static class PersistenceRoundTripCheck
         Check("SharedSnapshots", liveLogo?.Size == 3 && snap1?.Size == 2 && snap2?.Size == 4 && snap1?.FileName == "teams/logo.png" && snap2?.ContentBase64 == Convert.ToBase64String(new byte[] { 3, 3, 3, 3 }));
         Check("SharedSnapshots.reserved", SteamApiStateService.IsReservedRemotePath(".ugc/1") && SteamApiStateService.IsReservedRemotePath(".ugc") && !SteamApiStateService.IsReservedRemotePath("teams/.ugc/1") && !SteamApiStateService.IsReservedRemotePath("ugc/1"));
         Check("DotaItems", loaded.DotaItems.Count == 3 && loaded.DotaItems[101].HeroNames.Count == 1 && loaded.DotaItems[101].HeroIds.Contains(2u));
+        Check("DotaItems.Styles", loaded.DotaItems[101].StyleCount == 3 && loaded.DotaItems[101].UnlockableStylesMask == 6);
+        Check("DotaItemStyles", loaded.DotaItemStyles.TryGetValue(76561197960287930UL, out var itemStyles) &&
+                                itemStyles.Count == 1 && itemStyles[0].DefIndex == 101 && itemStyles[0].Style == 2 && itemStyles[0].UnlockMask == 4);
         Check("DotaEquipment", loaded.DotaEquipment.TryGetValue(76561197960287930UL, out var eq) &&
                                eq.Count == 3 &&
                                eq.Any(item => item.ItemId == 555 && item.HeroId == 2) &&
@@ -253,7 +257,7 @@ public static class PersistenceRoundTripCheck
 
         if (failures.Count == 0)
         {
-            log($"Persistence round-trip: PASS ({24} checks).");
+            log($"Persistence round-trip: PASS ({26} checks).");
             return true;
         }
 
@@ -278,9 +282,17 @@ public static class PersistenceRoundTripCheck
             dota.Database.EnsureCreated();
             RecreateOldDotaEquipmentSchema(dota);
             DatabaseSchemaMaintenance.EnsureCurrent(steam, dota);
+            // The migration must be idempotent: run it again from version 0.
+            dota.Database.ExecuteSqlRaw("DELETE FROM SchemaVersions;");
+            DatabaseSchemaMaintenance.EnsureDotaCurrent(dota);
 
             var ok = GetPrimaryKeyColumns(dota, "DotaEquipment")
                 .SequenceEqual(new[] { "SteamId", "HeroId", "SlotId", "DefIndex" }, StringComparer.OrdinalIgnoreCase);
+            // Item styles: the pre-style schema gains the table and catalog columns, and the style of
+            // the existing equipment row is seeded exactly once.
+            var seeded = dota.DotaItemStyles.AsNoTracking().ToList();
+            ok &= seeded.Count == 1 && seeded[0].DefIndex == 102 && seeded[0].Style == 2 && seeded[0].UnlockMask == 0;
+            ok &= dota.DotaItems.AsNoTracking().Count() == 0;
             log(ok ? "Schema maintenance: PASS." : "Schema maintenance: FAIL.");
             return ok;
         }
@@ -292,6 +304,10 @@ public static class PersistenceRoundTripCheck
 
     private static void RecreateOldDotaEquipmentSchema(DotaDbContext dota)
     {
+        // Pre-style schema: no DotaItemStyles table and no style columns on DotaItems.
+        dota.Database.ExecuteSqlRaw("DROP TABLE DotaItemStyles;");
+        dota.Database.ExecuteSqlRaw("ALTER TABLE DotaItems DROP COLUMN StyleCount;");
+        dota.Database.ExecuteSqlRaw("ALTER TABLE DotaItems DROP COLUMN UnlockableStylesMask;");
         dota.Database.ExecuteSqlRaw("DROP TABLE DotaEquipment;");
         dota.Database.ExecuteSqlRaw("""
             CREATE TABLE DotaEquipment (
@@ -309,7 +325,7 @@ public static class PersistenceRoundTripCheck
             """);
         dota.Database.ExecuteSqlRaw("""
             INSERT INTO DotaEquipment (SteamId, HeroId, SlotId, HeroName, Slot, DefIndex, ItemId, Style, UpdatedAt)
-            VALUES (76561197960287930, 0, 0, 'global', 'terrain', 102, 556, 0, '2026-01-01T00:00:00Z');
+            VALUES (76561197960287930, 0, 0, 'global', 'terrain', 102, 556, 2, '2026-01-01T00:00:00Z');
             """);
     }
 

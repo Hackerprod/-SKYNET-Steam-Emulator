@@ -140,6 +140,7 @@ public sealed partial class SteamApiStateService
         DotaGcRuntimeServices.InventoryProvider = GetDotaRuntimeInventory;
         DotaGcRuntimeServices.EquipItemSink = EquipDotaItemFromGameCoordinator;
         DotaGcRuntimeServices.SetItemStyleSink = SetDotaItemStyleFromGameCoordinator;
+        DotaGcRuntimeServices.UnlockItemStyleSink = UnlockDotaItemStyleFromGameCoordinator;
         DotaGcRuntimeServices.MatchSnapshotSink = UpsertDotaMatchSnapshot;
         DotaGcRuntimeServices.MatchSnapshotJsonProvider = GetDotaActiveMatchJson;
         DotaGcRuntimeServices.MatchSnapshotByLobbyJsonProvider = GetDotaMatchByLobbyJson;

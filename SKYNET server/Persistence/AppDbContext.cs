@@ -105,6 +105,7 @@ public sealed class DotaDbContext : DbContext
     public DbSet<LobbyRecord> Lobbies => Set<LobbyRecord>();
     public DbSet<DotaItemRecord> DotaItems => Set<DotaItemRecord>();
     public DbSet<DotaEquipmentRecord> DotaEquipment => Set<DotaEquipmentRecord>();
+    public DbSet<DotaItemStyleRecord> DotaItemStyles => Set<DotaItemStyleRecord>();
     public DbSet<DotaMatchRecord> DotaMatches => Set<DotaMatchRecord>();
     public DbSet<DotaMatchPlayerRecord> DotaMatchPlayers => Set<DotaMatchPlayerRecord>();
     public DbSet<CosmeticSettingsRecord> CosmeticSettings => Set<CosmeticSettingsRecord>();
@@ -120,6 +121,7 @@ public sealed class DotaDbContext : DbContext
     {
         modelBuilder.Entity<DotaItemRecord>().HasKey(x => x.DefIndex);
         modelBuilder.Entity<DotaEquipmentRecord>().HasKey(x => new { x.SteamId, x.HeroId, x.SlotId, x.DefIndex });
+        modelBuilder.Entity<DotaItemStyleRecord>().HasKey(x => new { x.SteamId, x.DefIndex });
         modelBuilder.Entity<CosmeticSettingsRecord>().HasKey(x => x.Id);
         modelBuilder.Entity<DotaHeroIdRecord>().HasKey(x => x.Name);
         modelBuilder.Entity<DotaHeroSlotRecord>().HasKey(x => new { x.HeroName, x.SlotName });

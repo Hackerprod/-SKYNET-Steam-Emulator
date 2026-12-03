@@ -261,6 +261,20 @@ public static class StatePersistence
             }
         }
 
+        foreach (var list in state.DotaItemStyles.Values)
+        {
+            foreach (var style in list.GroupBy(s => (s.SteamId, s.DefIndex)).Select(g => g.Last()))
+            {
+                snapshot.DotaItemStyles.Add(new DotaItemStyleRecord
+                {
+                    SteamId = style.SteamId,
+                    DefIndex = style.DefIndex,
+                    Style = style.Style,
+                    UnlockMask = style.UnlockMask,
+                });
+            }
+        }
+
         foreach (var (lobbyId, match) in state.DotaMatches)
         {
             var playerKeys = new HashSet<ulong>();
@@ -340,6 +354,8 @@ public static class StatePersistence
                     IsBundle = item.IsBundle,
                     HeroNames = new List<string>(item.HeroNames),
                     HeroIds = new List<uint>(item.HeroIds),
+                    StyleCount = item.StyleCount,
+                    UnlockableStylesMask = item.UnlockableStylesMask,
                 });
             }
         }
@@ -376,6 +392,7 @@ public static class StatePersistence
             new("dota.GameServers", snapshot.GameServers, () => dota.GameServers.ExecuteDelete(), () => dota.GameServers.AddRange(snapshot.GameServers)),
             new("dota.Lobbies", snapshot.Lobbies, () => dota.Lobbies.ExecuteDelete(), () => dota.Lobbies.AddRange(snapshot.Lobbies)),
             new("dota.DotaEquipment", snapshot.DotaEquipment, () => dota.DotaEquipment.ExecuteDelete(), () => dota.DotaEquipment.AddRange(snapshot.DotaEquipment)),
+            new("dota.DotaItemStyles", snapshot.DotaItemStyles, () => dota.DotaItemStyles.ExecuteDelete(), () => dota.DotaItemStyles.AddRange(snapshot.DotaItemStyles)),
             // DotaMatchPlayers are cascade-deleted with their match and inserted via the Players navigation.
             new("dota.DotaMatches", snapshot.DotaMatches, () => dota.DotaMatches.ExecuteDelete(), () => dota.DotaMatches.AddRange(snapshot.DotaMatches)),
             new("dota.DotaHeroIds", snapshot.DotaHeroIds, () => dota.DotaHeroIds.ExecuteDelete(), () => dota.DotaHeroIds.AddRange(snapshot.DotaHeroIds)),
@@ -646,6 +663,8 @@ public static class StatePersistence
                 IsBundle = i.IsBundle,
                 HeroNames = new List<string>(i.HeroNames),
                 HeroIds = new List<uint>(i.HeroIds),
+                StyleCount = i.StyleCount,
+                UnlockableStylesMask = i.UnlockableStylesMask,
             };
         }
 
@@ -668,6 +687,23 @@ public static class StatePersistence
                 ItemId = e.ItemId,
                 Style = e.Style,
                 UpdatedAt = e.UpdatedAt,
+            });
+        }
+
+        foreach (var s in dota.DotaItemStyles.AsNoTracking())
+        {
+            if (!state.DotaItemStyles.TryGetValue(s.SteamId, out var styles))
+            {
+                styles = new List<ApiDotaItemStyle>();
+                state.DotaItemStyles[s.SteamId] = styles;
+            }
+
+            styles.Add(new ApiDotaItemStyle
+            {
+                SteamId = s.SteamId,
+                DefIndex = s.DefIndex,
+                Style = s.Style,
+                UnlockMask = s.UnlockMask,
             });
         }
 
@@ -831,6 +867,7 @@ public sealed class StateSnapshot
     public List<RemoteFileRecord> RemoteFiles { get; } = new();
     public List<RemoteFileShareRecord> RemoteFileShares { get; } = new();
     public List<DotaEquipmentRecord> DotaEquipment { get; } = new();
+    public List<DotaItemStyleRecord> DotaItemStyles { get; } = new();
     public List<DotaMatchRecord> DotaMatches { get; } = new();
     public List<DotaHeroIdRecord> DotaHeroIds { get; } = new();
     public List<DotaHeroSlotRecord> DotaHeroSlots { get; } = new();

@@ -241,6 +241,16 @@ public class DotaItemRecord
     public bool IsBundle { get; set; }
     public List<string> HeroNames { get; set; } = new();
     public List<uint> HeroIds { get; set; } = new();
+    public uint StyleCount { get; set; }
+    public uint UnlockableStylesMask { get; set; }
+}
+
+public class DotaItemStyleRecord
+{
+    public ulong SteamId { get; set; }
+    public uint DefIndex { get; set; }
+    public uint Style { get; set; }
+    public uint UnlockMask { get; set; }
 }
 
 public class DotaEquipmentRecord

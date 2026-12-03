@@ -266,6 +266,7 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
             .RegisterHostFunction("gc", "dotaClientVersion", dispatcher.DotaClientVersion)
             .RegisterHostFunction("gc", "dotaEquipItem", dispatcher.DotaEquipItem)
             .RegisterHostFunction("gc", "dotaSetItemStyle", dispatcher.DotaSetItemStyle)
+            .RegisterHostFunction("gc", "dotaUnlockItemStyle", dispatcher.DotaUnlockItemStyle)
             .RegisterHostFunction("gc", "dotaProfile", dispatcher.DotaProfile)
             .RegisterHostFunction("gc", "dotaSaveProfileSlots", dispatcher.DotaSaveProfileSlots)
             .RegisterHostFunction("gc", "dotaSaveProfileUpdate", dispatcher.DotaSaveProfileUpdate)
@@ -485,6 +486,11 @@ internal sealed class ScriptHostDispatcher
     public TsValue? DotaSetItemStyle(TsValue[] args)
     {
         return RequireCurrent().DotaSetItemStyle(args);
+    }
+
+    public TsValue? DotaUnlockItemStyle(TsValue[] args)
+    {
+        return RequireCurrent().DotaUnlockItemStyle(args);
     }
 
     public TsValue? DotaProfile(TsValue[] args)
@@ -1633,9 +1639,21 @@ internal sealed class ScriptExchangeHost
 
         var itemId = Convert.ToUInt64(ToInteger(args[0], "dotaSetItemStyle.itemId").ToString());
         var style = Convert.ToUInt32(ToNumber(args[1], "dotaSetItemStyle.style"));
-        var changed = DotaGcRuntimeServices.SetItemStyleSink?.Invoke(_context.SteamId, itemId, style)
-            ?? new List<ApiDotaEquipment>();
-        return ToTsEquipmentList(changed);
+        var result = DotaGcRuntimeServices.SetItemStyleSink?.Invoke(_context.SteamId, itemId, style);
+        return result == null ? TsValue.Null : ToTsItemStyle(result);
+    }
+
+    public TsValue DotaUnlockItemStyle(TsValue[] args)
+    {
+        if (args.Length < 2)
+        {
+            throw new InvalidOperationException("dotaUnlockItemStyle(itemId, style) requires two arguments");
+        }
+
+        var itemId = Convert.ToUInt64(ToInteger(args[0], "dotaUnlockItemStyle.itemId").ToString());
+        var style = Convert.ToUInt32(ToNumber(args[1], "dotaUnlockItemStyle.style"));
+        var result = DotaGcRuntimeServices.UnlockItemStyleSink?.Invoke(_context.SteamId, itemId, style);
+        return result == null ? TsValue.Null : ToTsItemStyle(result);
     }
 
     public TsValue DotaProfile(TsValue[] args)
@@ -4286,6 +4304,22 @@ internal sealed class ScriptExchangeHost
         value.SetField("catalogItems", ToTsCatalogItems(inventory.Items));
         value.SetField("ownedItems", ToTsCatalogItems(inventory.OwnedItems));
         value.SetField("equipment", ToTsEquipmentList(inventory.Equipment));
+        var itemStyles = new TsArray();
+        foreach (var itemStyle in inventory.ItemStyles)
+        {
+            itemStyles.Add(ToTsItemStyle(itemStyle));
+        }
+
+        value.SetField("itemStyles", new TsArrayValue(itemStyles));
+        return new TsObjectValue(value);
+    }
+
+    private static TsObjectValue ToTsItemStyle(ApiDotaItemStyle itemStyle)
+    {
+        var value = new TsObject("DotaItemStyle");
+        value.SetField("defIndex", TsValue.FromInt32(unchecked((int)itemStyle.DefIndex)));
+        value.SetField("style", TsValue.FromInt32(unchecked((int)itemStyle.Style)));
+        value.SetField("unlockMask", TsValue.FromInt32(unchecked((int)itemStyle.UnlockMask)));
         return new TsObjectValue(value);
     }
 
@@ -4306,6 +4340,8 @@ internal sealed class ScriptExchangeHost
         value.SetField("defIndex", TsValue.FromInt32(unchecked((int)item.DefIndex)));
         value.SetField("name", TsValue.FromString(item.Name ?? string.Empty));
         value.SetField("qualityId", TsValue.FromInt32(unchecked((int)item.QualityId)));
+        value.SetField("styleCount", TsValue.FromInt32(unchecked((int)item.StyleCount)));
+        value.SetField("unlockableStylesMask", TsValue.FromInt32(unchecked((int)item.UnlockableStylesMask)));
         return new TsObjectValue(value);
     }
 
