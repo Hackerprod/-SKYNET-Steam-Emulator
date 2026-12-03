@@ -189,7 +189,7 @@ IDs are allocated by the server only: web accounts are "highest account id + 1" 
 
 Groups under `/api`: `auth/steam/session`, `users`, `friends`, `presence`, `stats`, `events`, `lobbies`, `storage`, `auth/tickets`, `gameservers`, `networking/sdr`, `network/p2p`, `gamecoordinator`, `workshop`, `leaderboards`, `apps`, `admin/overview`. The API is stateful: session tokens, active users, lobby ownership, pending events and game server claims affect responses.
 
-Hosted Workshop (Dota 2 bot scripts only, local network only): the server stores packages an admin imports from a folder or zip, or fetches with steamcmd (one public item id, anonymous login). Every source goes through one validator that repackages it into `Data\Workshop\570\<id>\r<rev>\package.zip`; hosted items start hidden and are served only while public and not banned, and clients cannot create or change them. There are no votes. The admin Workshop page (`/admin/workshop`) lists, imports, fetches, edits, shows/hides and deletes items and resolves ids already registered by a client; showing an item needs a package and a licence note.
+Hosted Workshop (Dota 2 bot scripts only, local network only): the server stores packages an admin imports from a folder or zip, or fetches with steamcmd (one public item id, anonymous login). Every source goes through one validator that repackages it into `Data\Workshop\570\<id>\r<rev>\package.zip`; hosted items start hidden and are served only while public and not banned, and clients cannot create or change them. There are no votes. The admin Workshop page (`/admin/workshop`) lists, imports, fetches, edits, shows/hides and deletes items and resolves ids already registered by a client; showing an item needs a package and a licence note. Game clients (not dedicated servers) list them with `GET /api/workshop/query` and download the package with `GET /api/workshop/items/{id}/package` (Range, ETag = package hash); the preview image is the only unauthenticated route and is readable by the whole local network. Users cannot vote; vote and subscriber figures are a read-only snapshot taken from Steam.
 
 ## Admin captures
 
@@ -242,6 +242,7 @@ Implemented: Dota 2 (`GC/570`).
 | `GameCoordinator:Dota:Dedicated:BindIp`, `PortStart`, `TvPortOffset` | Bind address, first game port (`27025`), SourceTV port offset (`10000`); the TV ports start at `PortStart` + `TvPortOffset` (`37025`). |
 | `GameCoordinator:Dota:Dedicated:StartupTimeoutSeconds` | Time a reservation may stay in `Starting`. |
 | `GameCoordinator:Dota:Dedicated:ShowWindow` | `true` (default) shows the dedicated server window; `false` starts it hidden (`--hidden`). |
+| `GameCoordinator:Dota:ComputeConductFromReports` | `false` (default): every account has maximum conduct (reports and abandons are only counted); `true` computes it from them. |
 
 - **Self-checks:** `--verify-gc-ts` and `--verify-dota-cosmetics` (same command form as the server self-checks above).
 - **Client log:** launching the client with `-condebug` writes `<dota>\game\dota\console.log`.

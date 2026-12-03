@@ -53,6 +53,14 @@ public sealed class DotaStatsStore
         "monster_hunter_state"
     };
 
+    /// <summary>
+    /// Opt-in (GameCoordinator:Dota:ComputeConductFromReports, default off). Off: every account has the maximum
+    /// conduct whatever its recorded reports and abandons; the counters are still recorded and reported.
+    /// </summary>
+    public bool ComputeConductFromReports { get; init; }
+
+    public const uint MaxConductScore = 10000;
+
     public DotaStatsStore(string dbPath, Func<uint, DotaStatsAccountIdentity?> identityResolver)
     {
         _identityResolver = identityResolver ?? (_ => null);
@@ -1281,7 +1289,9 @@ public sealed class DotaStatsStore
             var abandoned = (uint)ScalarLong(connection, null, "SELECT COUNT(*) FROM match_players WHERE account_id = $account_id AND leaver_status <> 0", ("$account_id", accountId));
             var matchCount = (uint)ScalarLong(connection, null, "SELECT COUNT(*) FROM match_players WHERE account_id = $account_id", ("$account_id", accountId));
             var latestMatchId = (ulong)ScalarLong(connection, null, "SELECT COALESCE(MAX(match_id), 0) FROM match_players WHERE account_id = $account_id", ("$account_id", accountId));
-            var rawScore = Math.Max(0, 10000 - (int)reports * 500 - (int)abandoned * 1000 + (int)commendCount * 100);
+            var rawScore = ComputeConductFromReports
+                ? Math.Clamp((int)MaxConductScore - (int)reports * 500 - (int)abandoned * 1000 + (int)commendCount * 100, 0, (int)MaxConductScore)
+                : (int)MaxConductScore;
 
             return new DotaStatsConduct
             {
@@ -1295,8 +1305,8 @@ public sealed class DotaStatsStore
                 MatchesClean = matchCount > reports ? matchCount - reports : 0,
                 MatchesReported = reports,
                 ReportsParties = reports,
-                RawBehaviorScore = (uint)Math.Clamp(rawScore, 0, 10000),
-                OldRawBehaviorScore = 10000,
+                RawBehaviorScore = (uint)rawScore,
+                OldRawBehaviorScore = MaxConductScore,
                 Date = Now(),
                 BehaviorRating = rawScore >= 7000 ? 0u : rawScore >= 4000 ? 1u : 2u
             };
@@ -3892,8 +3902,8 @@ public sealed class DotaStatsConduct
     public uint MatchesClean { get; init; }
     public uint MatchesReported { get; init; }
     public uint ReportsParties { get; init; }
-    public uint RawBehaviorScore { get; init; }
-    public uint OldRawBehaviorScore { get; init; }
+    public uint RawBehaviorScore { get; init; } = DotaStatsStore.MaxConductScore;
+    public uint OldRawBehaviorScore { get; init; } = DotaStatsStore.MaxConductScore;
     public uint Date { get; init; }
     public uint BehaviorRating { get; init; }
 }

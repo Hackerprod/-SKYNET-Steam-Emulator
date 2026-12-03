@@ -3538,7 +3538,7 @@ internal sealed class ScriptExchangeHost
         value.SetField("accountId", ToTsUInt32(conduct.AccountId));
         value.SetField("matchId", TsValue.FromBigInt(conduct.MatchId));
         value.SetField("seqNum", TsValue.FromInt32(0));
-        value.SetField("reasons", ToTsUInt32(conduct.ReportsCount == 0 ? 0u : 1u));
+        value.SetField("reasons", ToTsUInt32(conduct.RawBehaviorScore >= DotaStatsStore.MaxConductScore || conduct.ReportsCount == 0 ? 0u : 1u));
         value.SetField("matchesInReport", ToTsUInt32(conduct.MatchesInReport));
         value.SetField("matchesClean", ToTsUInt32(conduct.MatchesClean));
         value.SetField("matchesReported", ToTsUInt32(conduct.MatchesReported));
