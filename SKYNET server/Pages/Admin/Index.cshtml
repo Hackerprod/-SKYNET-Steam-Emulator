@@ -12,7 +12,7 @@
 
     <section class="rounded-2xl border border-skynet-border bg-skynet-card p-6">
         <p class="text-[10px] font-black uppercase tracking-[0.22em] text-skynet-accent">Admin</p>
-        <div class="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div class="mt-3 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
                 <h1 class="text-3xl font-black text-white">Local Control Panel</h1>
                 <p class="mt-2 max-w-2xl text-sm text-skynet-muted">Manage users, lobbies, servers and the Dota setup of this server.</p>
@@ -25,7 +25,6 @@
                         ? $"{(int)uptime.TotalHours}h {uptime.Minutes}m"
                         : $"{uptime.Minutes}m {uptime.Seconds}s";
             }
-            <div class="flex flex-col gap-3 lg:items-end">
                 <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
                     <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
                         <p class="text-2xl font-black text-white">@Model.Overview.Users.Count</p>
@@ -44,8 +43,6 @@
                         <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Uptime</p>
                     </div>
                 </div>
-                <a asp-page="/Admin/GcConsole" class="rounded-lg bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/20 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest hover:bg-skynet-accent hover:text-white transition-all">GC Console</a>
-            </div>
         </div>
     </section>
 
@@ -129,8 +126,9 @@
     </section>
 
     <section class="rounded-2xl border border-skynet-border bg-skynet-card">
-        <div class="border-b border-skynet-border px-5 py-4">
+        <div class="flex items-center justify-between gap-3 border-b border-skynet-border px-5 py-4">
             <h2 class="text-sm font-black uppercase tracking-widest text-white">Dota</h2>
+            <a asp-page="/Admin/GcConsole" class="h-10 inline-flex items-center rounded-lg border border-skynet-accent/20 bg-skynet-accent/10 px-4 text-xs font-black uppercase tracking-widest text-skynet-accent transition-all hover:bg-skynet-accent hover:text-white">GC Console</a>
         </div>
 
         <div class="p-5 space-y-6">
