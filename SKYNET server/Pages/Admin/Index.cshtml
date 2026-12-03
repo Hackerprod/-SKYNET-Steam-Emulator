@@ -58,7 +58,7 @@
                         <tr>
                             <th class="px-4 py-3 text-left">User</th>
                             <th class="hidden sm:table-cell px-4 py-3 text-left">SteamID</th>
-                            <th class="hidden sm:table-cell px-4 py-3 text-left">AccountID</th>
+                            <th class="px-4 py-3 text-left">AccountID</th>
                             <th class="px-4 py-3 text-left">Role</th>
                             <th class="px-4 py-3 text-right">Actions</th>
                         </tr>
@@ -74,11 +74,14 @@
                                 <td class="px-4 py-3">
                                     <div class="flex items-center gap-3">
                                         <img src="/api/users/@user.SteamId/avatar" alt="" class="w-9 h-9 rounded-lg border border-skynet-border object-cover bg-skynet-black" />
-                                        <span class="font-bold text-white">@user.PersonaName</span>
+                                        <div class="min-w-0">
+                                            <span class="block truncate font-bold text-white">@user.PersonaName</span>
+                                            <span class="block font-mono text-[10px] text-skynet-muted sm:hidden">@user.SteamId</span>
+                                        </div>
                                     </div>
                                 </td>
                                 <td class="hidden sm:table-cell px-4 py-3 font-mono text-xs">@user.SteamId</td>
-                                <td class="hidden sm:table-cell px-4 py-3">@user.AccountId</td>
+                                <td class="px-4 py-3">@user.AccountId</td>
                                 <td class="px-4 py-3">
                                     @if (isAdminUser)
                                     {
@@ -334,7 +337,7 @@
                 <p id="dotaPickedText" class="break-all font-mono text-[11px] text-skynet-muted">No dota2.exe selected.</p>
                 <div class="flex gap-3">
                     <button type="button" onclick="closeDotaBrowse()" class="h-11 flex-1 rounded-lg border border-skynet-border text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">Cancel</button>
-                    <button type="submit" id="dotaPickedBtn" disabled class="h-11 flex-[2] rounded-lg bg-skynet-accent px-4 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-40">Use this dota2.exe</button>
+                    <button type="submit" id="dotaPickedBtn" disabled class="h-11 flex-1 rounded-lg bg-skynet-accent px-4 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-40">Use this</button>
                 </div>
             </form>
         </div>
