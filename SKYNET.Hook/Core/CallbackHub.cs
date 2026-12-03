@@ -28,7 +28,7 @@ internal static class Hub
     private const int CallCompleted = 703;
 
     /// <summary>Queues a plain callback for the game (client queue, or the game-server queue with gs = true).</summary>
-    public static void Post(int id, byte[] data, bool gs = false) { if (UgcTrace.On) UgcTrace.Callback("callback", id, data.Length); Enqueue(id, data, gs, false); }
+    public static void Post(int id, byte[] data, bool gs = false) { if (UgcTrace.On) UgcTrace.Callback("callback", id, data?.Length ?? 0); Enqueue(id, data, gs, false); }
 
     private static void Enqueue(int id, byte[] data, bool gs, bool force)
     {
@@ -69,7 +69,7 @@ internal static class Hub
     /// <summary>Complete an async call: its result becomes fetchable and SteamAPICallCompleted_t is queued; the original dispatcher matches it to the game's CCallResult and calls Steam_GetAPICallResult.</summary>
     public static void CompleteCall(ulong call, int id, byte[] data)
     {
-        if (UgcTrace.On) UgcTrace.Callback("call result", id, data.Length, call);
+        if (UgcTrace.On) UgcTrace.Callback("call result", id, data?.Length ?? 0, call);
         lock (L)
         {
             Completed[call] = new Done { Id = id, Data = data };

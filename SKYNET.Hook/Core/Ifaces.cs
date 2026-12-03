@@ -12,7 +12,7 @@ internal sealed class ObjSlot
     public string Name = "";
     public long Hits;
     public string? Caller;
-    public bool Traced;   // UgcTrace follows this slot (set when the slot is built)
+    public byte Traced;   // UgcTrace: 0 = not decided yet (decided at the first call while the trace is on), 1 = followed, 2 = not
     public Func<IfaceObj, long[], long>? Impl;
     public Delegate Del = null!;
 }
@@ -92,7 +92,6 @@ internal static class Factory
         {
             var s = new ObjSlot { Owner = obj, Row = row, Plan = generic ? new Plan { Iface = specName, Row = row } : Spec.Build(specName, row), Name = specName + "." + row.Name };
             s.Impl = generic ? null : Overrides.Find(specName, row, gs);
-            s.Traced = !generic && UgcTrace.Wants(specName, row.Name);
             s.Del = Shape(s) ?? Plain(s);
             Keep.Add(s);
             obj.Slots[row.Index] = s;
@@ -153,7 +152,7 @@ internal static class Factory
 
     private static long Invoke(ObjSlot s, long[] r)
     {
-        if (!UgcTrace.On || !s.Traced) return Invoke0(s, r);
+        if (!UgcTrace.On) return Invoke0(s, r);
         var v = Invoke0(s, r);
         UgcTrace.Call(s, r, v);   // after the call, never throws, never changes the answer
         return v;

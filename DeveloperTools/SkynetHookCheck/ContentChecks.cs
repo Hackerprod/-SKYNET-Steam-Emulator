@@ -140,6 +140,8 @@ internal static class ContentChecks
             }
         }
 
+        Check(!UgcTrace.RxInit, "trace off: no regex was built while the interfaces were created and called");
+        HostileRedaction();
         // OFF: nothing is written and nothing is created
         Check(!UgcTrace.On && !File.Exists(file), "ugc trace is off by default");
         Drive(3);
@@ -195,6 +197,59 @@ internal static class ContentChecks
         var n1 = Lines().Length;
         Call(u, "GetItemState", 1); Call(fr, "ActivateGameOverlayToWebPage", (long)Str("https://x/"), 0);
         Check(Lines().Length == n1, "trace stopped: no further lines");
+    }
+
+    /// <summary>Hostile strings: none of the secrets may survive (each case lists what must be absent and what must stay).</summary>
+    private static void HostileRedaction()
+    {
+        var jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJTRUNSRVQifQ.sigsigsig";
+        var cases = new (string In, string[] Gone, string[] Kept)[]
+        {
+            ("https://h/p?TOKEN=SECRET1", new[] { "SECRET1" }, new[] { "https://h/p" }),
+            ("https://h/p?%74oken=SECRET2", new[] { "SECRET2" }, new string[0]),
+            ("https://h/p?a=1;token=SECRET3", new[] { "SECRET3" }, new string[0]),
+            ("https://h/p?TOKEN%3DSECRET36", new[] { "SECRET36" }, new string[0]),
+            ("https://h/p?a=1&Access%5FToken=SECRET4", new[] { "SECRET4" }, new string[0]),
+            ("https://h/p?sid=SECRET6&sessid=SECRET5&pwd=SECRET7&pass=SECRET8&jwt=SECRET9&code=SECRET10&hmac=SECRET40&apikey=SECRET11", new[] { "SECRET" }, new string[0]),
+            ("https://h/p?x=Bearer%20SECRET15", new[] { "SECRET15" }, new string[0]),
+            ("https://h/p?x=" + jwt, new[] { "eyJhbGciOiJIUzI1NiJ9", "sigsigsig" }, new string[0]),
+            ("https://h/p?x=" + new string('B', 200), new[] { new string('B', 41) }, new string[0]),
+            ("https://user:pa?ss@host/x", new[] { "pa?ss", "user" }, new[] { "host/x" }),
+            ("https://user:p#ss@host/x", new[] { "p#ss", "user" }, new[] { "host/x" }),
+            ("https://us%65r:SECRET12@host/x", new[] { "SECRET12" }, new[] { "host/x" }),
+            ("//u:SECRET34@h/x", new[] { "SECRET34" }, new[] { "h/x" }),
+            ("ftp://u:SECRET33@h", new[] { "SECRET33" }, new string[0]),
+            ("https://h/p#token=SECRET30", new[] { "SECRET30" }, new string[0]),
+            ("https://h/token/SECRET17/x", new[] { "SECRET17" }, new string[0]),
+            ("Bearer SECRET18", new[] { "SECRET18" }, new string[0]),
+            ("Authorization: SECRET21", new[] { "SECRET21" }, new string[0]),
+            ("x Cookie: SECRET23", new[] { "SECRET23" }, new string[0]),
+            ("sessionid=SECRET24; steamLoginSecure=76561198012345678%7C%7CSECRET25", new[] { "SECRET24", "SECRET25", "76561198012345678" }, new string[0]),
+            ("steamLoginSecure=76561198012345678||" + jwt, new[] { "76561198012345678", "eyJ" }, new string[0]),
+            ("https://h/p?steamid=76561198012345678", new[] { "76561198012345678" }, new[] { "sid*5678" }),
+            ("https://steamcommunity.com/profiles/76561198012345678", new[] { "76561198012345678" }, new[] { "sid*5678" }),
+            ("who 76561198012345678 here", new[] { "76561198012345678" }, new[] { "sid*5678" }),
+            ("D:/Users/Bob/x", new[] { "Bob" }, new[] { "%USERPROFILE%" }),
+            ("file:///C:/Users/Bob/x", new[] { "Bob" }, new[] { "%USERPROFILE%" }),
+            (@"C:\Users\Bob Smith\Documents", new[] { "Bob" }, new[] { "%USERPROFILE%" }),
+            (@"\\?\E:\Users\Bob\x", new[] { "Bob" }, new[] { "%USERPROFILE%" }),
+            ("https://h/p?" + new string('k', 5000) + "=1", new[] { new string('k', 60) }, new string[0]),
+            ("https://h/p?Ａccess_token=SECRET31", new[] { "SECRET31" }, new string[0]),
+            ("https://h/p?tоken=SECRET32", new[] { "SECRET32" }, new string[0]),
+            ("https://h/sharedfiles/filedetails/?id=855965029&l=english", new string[0], new[] { "id=855965029", "l=english" }),
+            (@"\\server\share\Users\Bob", new[] { "Bob" }, new[] { "%USERPROFILE%" }),
+            ("data:text/plain;SECRET35", new[] { "SECRET35" }, new string[0]),
+            ("bots", new string[0], new[] { "bots" }),
+        };
+        var bad = 0;
+        foreach (var c in cases)
+        {
+            string r;
+            try { r = UgcTrace.Redact(c.In); } catch (Exception ex) { r = "EXC " + ex.Message; bad++; Console.WriteLine("content FAIL: Redact threw on " + c.In + ": " + ex.Message); }
+            var leaked = c.Gone.FirstOrDefault(g => r.Contains(g)); var lost = c.Kept.FirstOrDefault(k => !r.Contains(k));
+            if (leaked != null || lost != null || r.Length > 200) { bad++; Console.WriteLine("content FAIL: Redact(" + (c.In.Length > 80 ? c.In.Substring(0, 80) + ".." : c.In) + ") => " + r + (leaked != null ? "  LEAKS " + (leaked.Length > 20 ? leaked.Substring(0, 20) : leaked) : "") + (lost != null ? "  LOST " + lost : "")); }
+        }
+        Check(bad == 0, "hostile redaction cases (" + cases.Length + ")");
     }
 
     // ---------------------------------------------------------------- ISteamUGC ----------------------------------------------------------------

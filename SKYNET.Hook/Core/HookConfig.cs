@@ -105,7 +105,7 @@ internal sealed class HookConfig
     /// <summary>[Game Settings] LazyShim = true or env SKYNET_LAZY_SHIM=1: no pre-wake LoadLibrary / IAT patch; the shim is armed by LibraryWatch when the game loads its own steam_api64.</summary>
     public bool LazyShim;
 
-    /// <summary>[Debug] UgcTrace = true or env SKYNET_UGC_TRACE=1: the redacted ISteamUGC / Workshop-dialog trace (ugc-trace.log), off by default.</summary>
+    /// <summary>env SKYNET_UGC_TRACE=1 (the launcher environment reaches the children): the redacted ISteamUGC / Workshop-dialog trace (ugc-trace.log), off by default. Not an ini key: the launcher rewrites the ini on every launch.</summary>
     public bool UgcTrace;
 
     public const string DefaultServer = "http://127.0.0.1:27080/";
@@ -123,7 +123,6 @@ internal sealed class HookConfig
         if (ini.Last("Game Settings", "AppId") is { } a && uint.TryParse(a, out var appId)) c.AppId = appId;
         if (ini.Last("Game Settings", "LazyShim") is { } lz && bool.TryParse(lz.Trim(), out var lzb)) c.LazyShim = lzb;
         if (Environment.GetEnvironmentVariable("SKYNET_LAZY_SHIM") is { } lze && (lze.Trim() == "1" || lze.Trim().Equals("true", StringComparison.OrdinalIgnoreCase))) c.LazyShim = true;
-        if (ini.Last("Debug", "UgcTrace") is { } ut && bool.TryParse(ut.Trim(), out var utb)) c.UgcTrace = utb;
         if (Environment.GetEnvironmentVariable("SKYNET_UGC_TRACE") is { } ute && (ute.Trim() == "1" || ute.Trim().Equals("true", StringComparison.OrdinalIgnoreCase))) c.UgcTrace = true;
         c.CompatibilityAppId = ini.GetUInt("Game Settings", "CompatibilityAppId", 0);
         c.ReportedAppId = c.CompatibilityAppId != 0 ? c.CompatibilityAppId : c.AppId;
