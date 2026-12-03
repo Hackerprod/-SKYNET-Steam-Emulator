@@ -1,9 +1,10 @@
-import { DotaCatalogItem, DotaEquipment, DotaRuntimeInventory, GcContextBase } from "../framework/gc";
+import { DotaCatalogItem, DotaEquipment, DotaItemStyle, DotaRuntimeInventory, GcContextBase } from "../framework/gc";
 import {
     CMsgSOCacheSubscribed,
     CSODOTAGameAccountClient,
     CSOEconGameAccountClient,
     CSOEconItem,
+    CSOEconItemAttribute,
     CSOEconItemEquipped,
     Proto
 } from "../generated/dota";
@@ -32,6 +33,8 @@ const DEFAULT_QUALITY = 6;
 const DEFAULT_FLAGS = 0;
 const DEFAULT_ORIGIN = 2;
 const STYLE_NONE = 0;
+// Attribute 400 of a CSOEconItem is the bitmask of the unlocked styles (uint32 LE).
+const STYLE_UNLOCK_ATTRIBUTE_DEF_INDEX = 400;
 const WELCOME_VERSION = 20n;
 
 interface EconSoCacheOptions {
@@ -138,16 +141,26 @@ export function buildEconItem(
     position?: number
 ): CSOEconItem {
     const equippedState: CSOEconItemEquipped[] = [];
-    let selectedStyle = STYLE_NONE;
     for (let i = 0; i < equipment.length; i++) {
         const equipped = equipment[i];
-        selectedStyle = equipped.style;
         // newClass/newSlot is the loadout binding. If this array is missing or
         // points at the wrong hero/slot, Dota still sees the item in inventory
         // but does not render it on the hero in-game.
         equippedState.push({
             newClass: equipped.heroId,
             newSlot: equipped.slotId
+        });
+    }
+
+    const itemStyle = itemStyleForDefIndex(inventory, item.defIndex);
+    const attribute: CSOEconItemAttribute[] = [];
+    if (item.styleCount > 0) {
+        // The client treats the styles missing from this mask as locked. The
+        // catalog is open, so every declared style is unlocked, plus whatever
+        // UnlockItemStyle stored for the item.
+        attribute.push({
+            defIndex: STYLE_UNLOCK_ATTRIBUTE_DEF_INDEX,
+            valueBytes: uint32LittleEndian(item.unlockableStylesMask | (itemStyle?.unlockMask ?? 0))
         });
     }
 
@@ -164,11 +177,21 @@ export function buildEconItem(
         quality: item.qualityId === 0 ? DEFAULT_QUALITY : item.qualityId,
         flags: DEFAULT_FLAGS,
         origin: DEFAULT_ORIGIN,
-        // style is duplicated at item level because Dota reads it separately
-        // from equippedState when applying cosmetic variants.
-        style: selectedStyle,
-        equippedState
+        // style is the per-item selection (not per hero/slot binding): Dota reads
+        // it from the item when applying cosmetic variants, so an item equipped
+        // on two heroes reports one consistent style.
+        style: itemStyle?.style ?? STYLE_NONE,
+        equippedState,
+        attribute
     };
+}
+
+function itemStyleForDefIndex(inventory: DotaRuntimeInventory, defIndex: number): DotaItemStyle | undefined {
+    return inventory.itemStyles.find((entry) => entry.defIndex === defIndex);
+}
+
+function uint32LittleEndian(value: number): Uint8Array {
+    return new Uint8Array([value & 0xff, (value >>> 8) & 0xff, (value >>> 16) & 0xff, (value >>> 24) & 0xff]);
 }
 
 function econItemsForCache(inventory: DotaRuntimeInventory, onlyEquipped: boolean): DotaCatalogItem[] {

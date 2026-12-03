@@ -260,8 +260,8 @@ export function emitCurrentLobby(ctx: GcContextBase): void {
     emitCurrentLobbyInvites(ctx);
 }
 
-export function queueCurrentLobbyServer<TRequest, TResponse>(
-    ctx: HandlerContext<TRequest, TResponse>,
+export function queueCurrentLobbyServer(
+    ctx: GcContextBase,
     messageType: number,
     payload: Uint8Array
 ): boolean {

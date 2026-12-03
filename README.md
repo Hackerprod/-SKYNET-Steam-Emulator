@@ -229,7 +229,7 @@ Implemented: Dota 2 (`GC/570`).
 
 ### Dota 2
 
-- **State:** `SKYNET server/Data/dota.db` holds lobbies, game servers, profiles and presence, items and equipment, matches, parties, guilds, teams, reports and GC support tables. The `/api/dota` group exposes part of it.
+- **State:** `SKYNET server/Data/dota.db` holds lobbies, game servers, profiles and presence, items and equipment (including the selected and unlocked style of each item), matches, parties, guilds, teams, reports and GC support tables. The `/api/dota` group exposes part of it.
 - **Dedicated servers:** `DotaDedicatedServerSupervisor` reserves a port, builds the `dota2.exe -dedicated -ip ... -port ... +tv_port ... +map ...` arguments and runs the launcher headless as described in How dedicated servers are started. The GC matches the registration and the `GCGameServerInfo` message to the reservation by port, and the lobby launches. Launch logs: `.tmp\dota_dedicated_*`.
 - **Configuration (`SKYNET server/appsettings.json`):**
 

@@ -1,4 +1,12 @@
-import { DotaEquipment, DotaRuntimeInventory, HandlerContext, RawMessageContext, gc } from "../framework/gc";
+import {
+    DotaEquipment,
+    DotaItemStyle,
+    GcContextBase,
+    DotaRuntimeInventory,
+    HandlerContext,
+    RawMessageContext,
+    gc
+} from "../framework/gc";
 import {
     CMsgClientToGCEquipItems,
     CMsgClientToGCEquipItemsResponse,
@@ -38,8 +46,8 @@ import {
 } from "./InventorySos";
 import { queueCurrentLobbyServer as queueCurrentLobbyServerMessage } from "./Lobby";
 
-const STYLE_NONE = 0;
-const STYLE_DEFAULT_SENTINEL = 255;
+// CMsgAdjustItemEquippedState.style_index / SetItemStyle: 255 means "no change".
+const STYLE_KEEP = 255;
 // DeleteItem's old GC reply is the legacy generic-result envelope, not the
 // newer GCGenericResult alias exposed in the generated Msg table.
 const LEGACY_GENERIC_RESULT_MESSAGE_ID = 7001;
@@ -72,7 +80,7 @@ export class Items {
             const itemId = equip.itemId ?? 0n;
             const heroId = equip.newClass ?? 0;
             const slotId = equip.newSlot ?? 0;
-            const style = normalizeStyle(equip.styleIndex ?? STYLE_NONE);
+            const style = equip.styleIndex ?? STYLE_KEEP;
             const itemChanges = ctx.services.items.equipItem(itemId, heroId, slotId, style);
             changed = appendEquipment(changed, itemChanges);
         }
@@ -82,11 +90,12 @@ export class Items {
             // Equipping is not complete after persistence. The local client must
             // receive an econ SO delta so its armory/loadout cache reflects the
             // new CSOEconItem.equippedState immediately.
-            this.sendClientItemChanges(ctx, inventory, changed);
+            const changedDefIndexes = distinctChangedDefIndexes(changed);
+            this.sendClientItemChanges(ctx, inventory, changedDefIndexes);
             // If the player is already tied to a lobby game server, the same
             // item objects must be queued to that server SteamID. The dedicated
             // server uses this cache to render cosmetics once heroes spawn.
-            this.queueServerItemChanges(ctx, inventory, changed);
+            this.queueServerItemChanges(ctx, inventory, changedDefIndexes);
         }
 
         ctx.reply({ soCacheVersionId: inventory.version });
@@ -95,25 +104,31 @@ export class Items {
 
     private setItemStyle(ctx: HandlerContext<CMsgClientToGCSetItemStyle, CMsgClientToGCSetItemStyleResponse>): boolean {
         const itemId = ctx.request.itemId ?? 0n;
-        const style = normalizeStyle(ctx.request.styleIndex ?? STYLE_NONE);
+        const style = ctx.request.styleIndex ?? STYLE_KEEP;
         const changed = ctx.services.items.setItemStyle(itemId, style);
-        const inventory = ctx.services.items.getInventory();
-
-        if (changed.length > 0) {
-            // Style changes affect the same CSOEconItem object as equip changes.
-            // Send one update to the owner client and one to the current game
-            // server so both caches agree on the selected variant.
-            this.sendClientItemChanges(ctx, inventory, changed);
-            this.queueServerItemChanges(ctx, inventory, changed);
+        if (changed !== null) {
+            this.sendStyleChange(ctx, changed);
         }
 
         ctx.reply({
             response:
-                changed.length > 0
+                changed !== null
                     ? CMsgClientToGCSetItemStyleResponse_ESetStyle.KSetStyleSucceeded
                     : CMsgClientToGCSetItemStyleResponse_ESetStyle.KSetStyleFailed
         });
         return true;
+    }
+
+    private sendStyleChange(ctx: GcContextBase, changed: DotaItemStyle): void {
+        const inventory = ctx.services.items.getInventory();
+        const defIndexes = [changed.defIndex];
+        // Style changes affect the same CSOEconItem object as equip changes. Send
+        // one update to the owner client, and to the current game server when the
+        // item is equipped, so both caches agree on the selected variant.
+        this.sendClientItemChanges(ctx, inventory, defIndexes);
+        if (equipmentForDefIndex(inventory, changed.defIndex).length > 0) {
+            this.queueServerItemChanges(ctx, inventory, defIndexes);
+        }
     }
 
     private cacheSubscriptionRefresh(ctx: RawMessageContext): boolean {
@@ -148,13 +163,23 @@ export class Items {
 
     private unlockItemStyle(ctx: RawMessageContext): boolean {
         const request = ctx.decode(Proto.CMsgClientToGCUnlockItemStyle) as CMsgClientToGCUnlockItemStyle;
+        const itemId = request.itemToUnlock ?? 0n;
+        const style = request.styleIndex ?? STYLE_KEEP;
+        const changed = ctx.services.items.unlockItemStyle(itemId, style);
+        if (changed !== null) {
+            this.sendStyleChange(ctx, changed);
+        }
+
         ctx.reply<CMsgClientToGCUnlockItemStyleResponse>(
             Msg.ClientToGCUnlockItemStyleResponse,
             Proto.CMsgClientToGCUnlockItemStyleResponse,
             {
-                itemId: request.itemToUnlock ?? 0n,
-                styleIndex: normalizeStyle(request.styleIndex ?? STYLE_NONE),
-                response: CMsgClientToGCUnlockItemStyleResponse_EUnlockStyle.KUnlockStyleSucceeded
+                itemId,
+                styleIndex: style,
+                response:
+                    changed !== null
+                        ? CMsgClientToGCUnlockItemStyleResponse_EUnlockStyle.KUnlockStyleSucceeded
+                        : CMsgClientToGCUnlockItemStyleResponse_EUnlockStyle.KUnlockStyleFailedPreReq
             }
         );
         return true;
@@ -206,12 +231,8 @@ export class Items {
         return true;
     }
 
-    private sendClientItemChanges<TRequest, TResponse>(
-        ctx: HandlerContext<TRequest, TResponse>,
-        inventory: DotaRuntimeInventory,
-        changed: DotaEquipment[]
-    ): void {
-        const objectsModified = this.buildChangedObjects(ctx, inventory, changed);
+    private sendClientItemChanges(ctx: GcContextBase, inventory: DotaRuntimeInventory, defIndexes: number[]): void {
+        const objectsModified = this.buildChangedObjects(ctx, inventory, defIndexes);
         if (objectsModified.length === 0) {
             return;
         }
@@ -230,12 +251,7 @@ export class Items {
         });
     }
 
-    private queueServerItemChanges<TRequest, TResponse>(
-        ctx: HandlerContext<TRequest, TResponse>,
-        inventory: DotaRuntimeInventory,
-        changed: DotaEquipment[]
-    ): void {
-        const defIndexes = distinctChangedDefIndexes(changed);
+    private queueServerItemChanges(ctx: GcContextBase, inventory: DotaRuntimeInventory, defIndexes: number[]): void {
         for (let i = 0; i < defIndexes.length; i++) {
             const defIndex = defIndexes[i];
             const item = ctx.services.items.getCatalogItem(defIndex);
@@ -268,13 +284,12 @@ export class Items {
         }
     }
 
-    private buildChangedObjects<TRequest, TResponse>(
-        ctx: HandlerContext<TRequest, TResponse>,
+    private buildChangedObjects(
+        ctx: GcContextBase,
         inventory: DotaRuntimeInventory,
-        changed: DotaEquipment[]
+        defIndexes: number[]
     ): CMsgSOMultipleObjects_SingleObject[] {
         const result: CMsgSOMultipleObjects_SingleObject[] = [];
-        const defIndexes = distinctChangedDefIndexes(changed);
         for (let i = 0; i < defIndexes.length; i++) {
             const defIndex = defIndexes[i];
             const item = ctx.services.items.getCatalogItem(defIndex);
@@ -292,8 +307,8 @@ export class Items {
         return result;
     }
 
-    private buildSingleObject<TRequest, TResponse>(
-        ctx: HandlerContext<TRequest, TResponse>,
+    private buildSingleObject(
+        ctx: GcContextBase,
         inventory: DotaRuntimeInventory,
         objectData: CSOEconItem
     ): CMsgSOSingleObject {
@@ -316,10 +331,6 @@ function appendEquipment(left: DotaEquipment[], right: DotaEquipment[]): DotaEqu
     }
 
     return left;
-}
-
-function normalizeStyle(style: number): number {
-    return style === STYLE_DEFAULT_SENTINEL ? STYLE_NONE : style;
 }
 
 function distinctChangedDefIndexes(changed: DotaEquipment[]): number[] {

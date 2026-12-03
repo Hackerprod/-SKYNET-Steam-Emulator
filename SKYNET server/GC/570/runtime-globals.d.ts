@@ -26,6 +26,7 @@ declare global {
     function dotaClientVersion(): number;
     function dotaEquipItem(itemId: bigint, heroId: number, slotId: number, style: number): unknown;
     function dotaSetItemStyle(itemId: bigint, style: number): unknown;
+    function dotaUnlockItemStyle(itemId: bigint, style: number): unknown;
     function dotaPublishMatchSnapshot(snapshot: unknown): boolean;
     function dotaListMatchSnapshots(): unknown;
     function dotaRemoveMatchSnapshot(lobbyId: bigint): boolean;

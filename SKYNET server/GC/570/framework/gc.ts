@@ -124,8 +124,12 @@ export interface DotaShowcaseLayoutItem {
 export interface DotaItemService {
     getInventory(steamId?: bigint): DotaRuntimeInventory;
     getCatalogItem(defIndex: number): DotaCatalogItem | null;
+    /** A style of 255 keeps the stored style of the item. */
     equipItem(itemId: bigint, heroId: number, slotId: number, style: number): DotaEquipment[];
-    setItemStyle(itemId: bigint, style: number): DotaEquipment[];
+    /** Null when the item or the style index does not exist. 255 keeps the stored style. */
+    setItemStyle(itemId: bigint, style: number): DotaItemStyle | null;
+    /** ORs the style into the stored unlock mask and selects it. Null when the item or the style does not exist. */
+    unlockItemStyle(itemId: bigint, style: number): DotaItemStyle | null;
 }
 
 export interface DotaLobbyService {
@@ -254,12 +258,24 @@ export interface DotaRuntimeInventory {
     readonly catalogItems?: DotaCatalogItem[];
     readonly ownedItems: DotaCatalogItem[];
     readonly equipment: DotaEquipment[];
+    readonly itemStyles: DotaItemStyle[];
 }
 
 export interface DotaCatalogItem {
     readonly defIndex: number;
     readonly name: string;
     readonly qualityId: number;
+    /** Highest declared style index + 1 (0 when the item declares no styles). */
+    readonly styleCount: number;
+    /** Bitmask of the declared styles that carry an unlock block. */
+    readonly unlockableStylesMask: number;
+}
+
+/** Selected style and unlocked styles of one item, independent of where it is equipped. */
+export interface DotaItemStyle {
+    readonly defIndex: number;
+    readonly style: number;
+    readonly unlockMask: number;
 }
 
 export interface DotaEquipment {
@@ -1078,8 +1094,12 @@ class GcDotaItemService implements DotaItemService {
         return dotaEquipItem(itemId, heroId, slotId, style) as DotaEquipment[];
     }
 
-    setItemStyle(itemId: bigint, style: number): DotaEquipment[] {
-        return dotaSetItemStyle(itemId, style) as DotaEquipment[];
+    setItemStyle(itemId: bigint, style: number): DotaItemStyle | null {
+        return dotaSetItemStyle(itemId, style) as DotaItemStyle | null;
+    }
+
+    unlockItemStyle(itemId: bigint, style: number): DotaItemStyle | null {
+        return dotaUnlockItemStyle(itemId, style) as DotaItemStyle | null;
     }
 }
 
