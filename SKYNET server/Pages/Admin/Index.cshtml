@@ -108,7 +108,7 @@
                                         }
                                         <form method="post" asp-page-handler="DeleteUser" OnComplete="onAdminDeleteUser">
                                             <input type="hidden" name="DeleteSteamId" value="@user.SteamId" />
-                                            <button type="button" onclick="showConfirm('Delete User','Delete @user.PersonaName? This action cannot be undone.','Delete','bg-red-500 text-white hover:bg-red-600',function(){this.closest('form').requestSubmit()}.bind(this))" aria-label="Delete @user.PersonaName" class="w-10 h-10 sm:w-8 sm:h-8 rounded-lg bg-red-500/10 text-red-500 border border-red-500/20 flex items-center justify-center hover:bg-red-500 hover:text-white transition text-xs" title="Delete user" @(isAdminUser && adminCount <= 1 ? "disabled" : "")>
+                                            <button type="button" data-name="@user.PersonaName" onclick="showConfirm('Delete User','Delete '+this.dataset.name+'? This action cannot be undone.','Delete','bg-red-500 text-white hover:bg-red-600',function(){this.closest('form').requestSubmit()}.bind(this))" aria-label="Delete @user.PersonaName" class="w-10 h-10 sm:w-8 sm:h-8 rounded-lg bg-red-500/10 text-red-500 border border-red-500/20 flex items-center justify-center hover:bg-red-500 hover:text-white transition text-xs" title="Delete user" @(isAdminUser && adminCount <= 1 ? "disabled" : "")>
                                                 <i class="fas fa-trash text-[10px]"></i>
                                             </button>
                                         </form>
