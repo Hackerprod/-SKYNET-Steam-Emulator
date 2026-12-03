@@ -206,7 +206,7 @@ Measured with the old build (pin `de76331`) captured first in a worktree, then t
 | R7 | RT-65 stage 1: the five new checks in `tests/vm/patterns` (non-rest pattern from a `Set`, entry pattern from a `Map`, string by code point, assignment, parameter pattern) were each run as a separate suite: all five fail at the old pin (the `Map` one crashes the suite) and pass at the new one; `tests/vm/literals` does not compile at the old pin | DONE |
 | R8 | RT-82: 36 `push`/`unshift` sites with a literal (32 in `GC/570/modules`, `Backends/framework/router.ts:83,113`, `tests/vm/optionalchain/main.ts:34,35`) compile unchanged; new suite `tests/vm/literals` locks the object and tuple forms; the compile-error half is not assertable from the VM harness | DONE |
 | R9 | gap, input `const s: Set<number> = new Set([4, 5, 6]);` (also `f(new Set([4, 5, 6]))` with `f(s: Set<number>)`), expected compiles (tsc accepts), actual "Type mismatch: cannot assign Set<any> to Set<number>"; same at the old and the new pin, 0 SKYNET sites (`new Set<number>([..])` works) | OPEN (runtime) |
-| R10 | live-server restart on the new pin | PENDING (after landing) |
+| R10 | live-server restart on the new pin | DONE: live server restarted on the new pin, 0 errors, no flush failures, ports 27080/27082 and UDP 27081/28009 listening |
 
 Scans (grep over `GC/570`, `Backends`; no type-checker scanner needed):
 
@@ -561,7 +561,7 @@ Pin `2e7e8bc` (runtime `origin/main`): RT-58, RT-62, RT-67 DONE; RT-60b, RT-63..
 
 Pin `de76331` (runtime `origin/main`): RT-51, RT-52, RT-54, RT-73, RT-76 DONE (RT-64 closed by RT-52); RT-74, RT-75, RT-77 to RT-83 open. Deploy order held: baseline of the old build first, server stopped, pin committed, built, checks with the old TypeScript, live server restarted, then the tests and documents. TypeScript: `tests/vm/iterables`, new `tests/vm/finally`. README "The TypeScript subset" updated, audit G13.
 
-### Cycle 14 (landing pending): adopt RT-63, RT-65 stage 1, RT-82
+### Cycle 14 (landed): adopt RT-63, RT-65 stage 1, RT-82
 
 Pin `346296e` (runtime `origin/main`): RT-63 and RT-82 DONE, RT-65 stage 1 DONE (stage 2 open), RT-66 open. Baseline of the old build first, then the pin alone with the old TypeScript, then the tests and documents. TypeScript: new `tests/vm/literals`, `tests/vm/patterns`. README "The TypeScript subset" updated, audit G14.
 
