@@ -103,6 +103,13 @@ if (args.Contains("--verify-backends"))
     return;
 }
 
+// Self-check of the per-game compatibility table (Data/compat/games.json).
+if (args.Contains("--verify-compat"))
+{
+    Environment.ExitCode = GameCompatSelfCheck.Run(Console.WriteLine) ? 0 : 1;
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorPages()
@@ -114,6 +121,7 @@ builder.Services.AddSingleton<GameCoordinatorProtoCodec>();
 builder.Services.AddSingleton<GameCoordinatorMessageDecoder>();
 builder.Services.AddSingleton<GameServerSettingsService>();
 builder.Services.AddSingleton<GameCatalogService>();
+builder.Services.AddSingleton(sp => new GameCompatTable(GameCompatTable.ResolveDataRoot(builder.Environment.ContentRootPath)));
 builder.Services.AddSingleton<GameAchievementCatalogService>();
 builder.Services.AddSingleton<GameStatCatalogService>();
 builder.Services.AddSingleton<GameInventoryCatalogService>();
@@ -269,6 +277,9 @@ api.MapGet("/backends/for-app/{appId}", (uint appId, BackendCatalog catalog) => 
     ["appId"] = appId,
     ["modules"] = catalog.ForApp(appId).Select(d => new Dictionary<string, object?> { ["id"] = d.Id, ["name"] = d.Name, ["hosts"] = d.Hosts }).ToList(),
 }));
+
+// Launcher hints for a game (no login, like backends/for-app): {} when the game has none.
+api.MapGet("/games/{appId}/compat", (uint appId, GameCompatTable compat) => Results.Json(compat.Get(appId)));
 
 api.MapBackendAdmin();
 

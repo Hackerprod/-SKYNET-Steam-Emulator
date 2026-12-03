@@ -121,7 +121,7 @@ The launcher log is `%AppData%\SKYNET\client\launcher.log`.
 
 | Check | Command |
 | --- | --- |
-| Server self-checks (no port is bound; each exits non-zero on failure) | `dotnet "SKYNET server\bin\Debug\net8.0\SKYNET server.dll" --verify-persistence` / `--verify-presence` / `--verify-identity` / `--verify-friends` (the Game Coordinator checks are listed under Game Coordinator) |
+| Server self-checks (no port is bound; each exits non-zero on failure) | `dotnet "SKYNET server\bin\Debug\net8.0\SKYNET server.dll" --verify-persistence` / `--verify-presence` / `--verify-identity` / `--verify-friends` / `--verify-compat` (the Game Coordinator checks are listed under Game Coordinator) |
 | Hook self-test: builds every embedded interface spec offline, expects `247 interface objects, 7374 slots built, 0 problems` (it also exercises the small interfaces through their native vtables: `smallifaces`) | `DeveloperTools\SkynetHookCheck\bin\Release\net472\SkynetHookCheck.exe selftest` |
 | Slots gate: after a client run, the same client connected to a dedicated server for a minute, and that dedicated server's own run, every slot of the baseline must be hit again (union of the `--hits` files) and the overrides must still be active; the baseline (re-recorded from real runs of the in-memory steamclient) includes the game-server authentication slots, which only a played match reaches, so slots the run did not reach are listed as `MISSING`. Each `slots*.txt` file in `DeveloperTools\SkynetHookCheck\baseline` belongs to the runs of one game | `SkynetHookCheck.exe slots --baseline DeveloperTools\SkynetHookCheck\baseline\slots.txt --hits <client hits.tsv> --hits <client-vs-dedicated hits.tsv> --hits <dedicated hits.tsv>` |
 | GC TypeScript typecheck, lint, format | in the Game Coordinator folder (`SKYNET server\GC\<AppID>`): `npm run` scripts (see `SKYNET server/GC/README.md`) |
@@ -177,6 +177,14 @@ Access and refresh tokens are runtime session state and are never written to the
 | `27082` | TCP | server | Net relay (`NetRelay:Port`). |
 | `28009` | UDP | server | SDR relay. |
 | per game | UDP/TCP | dedicated game servers | Ports reserved by the server for a dedicated game server (the Game Coordinator that starts it defines them). |
+
+### Compatibility hints
+
+Some games need the hook injected later than process start. `SKYNET server/Data/compat/games.json` is a small table keyed by AppID; each entry may hold `injectAfterModules` (module names), `injectSettleMs` (default 300) and a `note`. The server serves an entry at `GET /api/games/{appId}/compat` (no login; `{}` when the game has none). Right before a launch the launcher asks for it (1 s timeout) and keeps the last answer per AppID in `config.json`, so it behaves the same offline; with no answer and no cache the start is the default one.
+
+For a game with `injectAfterModules` the launcher starts the game normally (not suspended), polls its module list every 50 ms until all the listed modules are loaded, waits the settle time and then injects (30 s timeout, then it injects anyway); the launcher log shows `inject: waited for <modules> (N ms) + <settle> ms settle`. A game without a hint is started suspended and injected at process start, as always. The environment variables `SKYNET_INJECT_WAIT_MODULE` (one module) and `SKYNET_INJECT_DELAY_MS` (settle) override the hint for experiments.
+
+Umamusume Pretty Derby (AppID 3224770) has an entry (wait for `GameAssembly.dll`, settle 2500 ms) because a hook injected at process start crashes `clr.dll` in that game, while one injected a few seconds after the start was seen to work. The entry is experimental and not validated: the game never loads the CLR by itself (`clr.dll` only appears after the hook's own injection), so `clr.dll` is not a usable trigger, and the game is not yet listed as supported. `--verify-compat` checks the table.
 
 ## Server data
 

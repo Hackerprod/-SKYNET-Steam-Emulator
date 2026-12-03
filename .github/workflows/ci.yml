@@ -48,6 +48,9 @@ jobs:
       - name: Verify friend lists and events
         working-directory: SKYNET server
         run: dotnet "bin/Release/net8.0/SKYNET server.dll" --verify-friends
+      - name: Verify game compatibility hints
+        working-directory: SKYNET server
+        run: dotnet "bin/Release/net8.0/SKYNET server.dll" --verify-compat
 
   client:
     name: Build SKYNET Steam Client

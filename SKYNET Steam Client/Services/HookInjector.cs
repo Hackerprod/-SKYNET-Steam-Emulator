@@ -33,34 +33,19 @@ internal static class HookInjector
         Environment.SetEnvironmentVariable("SteamGameId", game.AppId.ToString());
 
         int pid;
-        var waitModule = Environment.GetEnvironmentVariable("SKYNET_INJECT_WAIT_MODULE");
-        if (!string.IsNullOrWhiteSpace(waitModule))
+        var (waitModules, settleMs, fromEnv) = ResolveWait(options.Compat);
+        if (waitModules.Count > 0)
         {
-            // Opt-in delayed injection: the game starts normally and the hook goes in once the module is loaded (plus an optional extra delay).
-            waitModule = waitModule.Trim();
-            int.TryParse(Environment.GetEnvironmentVariable("SKYNET_INJECT_DELAY_MS"), out var extraDelay);
+            // Delayed injection: the game starts normally and the hook goes in once the modules are loaded, plus a short settle.
             pid = HiddenStart.StartNormal(exePath, gameArgs, win64, options.Hidden, out var hThread0, out var hProcess0);
             try
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                var found = false;
-                while (sw.ElapsedMilliseconds < 30000)
-                {
-                    try
-                    {
-                        using var p = System.Diagnostics.Process.GetProcessById(pid);
-                        if (p.HasExited) throw new InvalidOperationException("the game exited before the hook was injected");
-                        foreach (System.Diagnostics.ProcessModule m in p.Modules)
-                            if (string.Equals(m.ModuleName, waitModule, StringComparison.OrdinalIgnoreCase)) { found = true; break; }
-                    }
-                    catch (InvalidOperationException) { throw; }
-                    catch { }
-                    if (found) break;
-                    System.Threading.Thread.Sleep(50);
-                }
+                var found = WaitForModules(pid, waitModules, 30000);
                 var waited = sw.ElapsedMilliseconds;
-                if (extraDelay > 0) System.Threading.Thread.Sleep(extraDelay);
-                App.LogToFile($"inject: waited for {waitModule} ({waited} ms){(found ? "" : " (timeout, injecting anyway)")}{(extraDelay > 0 ? $" + {extraDelay} ms delay" : "")}");
+                if (settleMs > 0) System.Threading.Thread.Sleep(settleMs);
+                var label = !fromEnv && waitModules.Any(m => string.Equals(m, "clr.dll", StringComparison.OrdinalIgnoreCase)) ? "CLR" : string.Join(",", waitModules);
+                App.LogToFile($"inject: waited for {label} ({waited} ms){(found ? "" : " (timeout, injecting anyway)")}{(settleMs > 0 ? (fromEnv ? $" + {settleMs} ms delay" : $" + {settleMs} ms settle") : "")}");
                 using var ready = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.ManualReset, @"Local\SKYNET_HOOK_READY_" + pid);
                 RemoteHooking.Inject(pid, InjectionOptions.Default, hook, hook, outDir, options.Role, options.LogSuffix, 0);
                 ready.WaitOne(10000);
@@ -88,5 +73,47 @@ internal static class HookInjector
             finally { HiddenStart.Close(hThread); HiddenStart.Close(hProcess); }
         }
         return pid;
+    }
+
+    /// <summary>Settle after the awaited modules are loaded when the hint does not say (the game's own runtime start-up must be done before the hook goes in).</summary>
+    public const int DefaultSettleMs = 300;
+
+    /// <summary>
+    /// What to wait for before injecting: the env overrides (SKYNET_INJECT_WAIT_MODULE one module, SKYNET_INJECT_DELAY_MS its extra delay) win over the server's hint;
+    /// no override and no hint = no wait (the hook goes in while the game is still suspended, as always).
+    /// </summary>
+    internal static (List<string> Modules, int SettleMs, bool FromEnv) ResolveWait(GameCompatHint? hint)
+    {
+        var env = Environment.GetEnvironmentVariable("SKYNET_INJECT_WAIT_MODULE");
+        if (!string.IsNullOrWhiteSpace(env))
+        {
+            int.TryParse(Environment.GetEnvironmentVariable("SKYNET_INJECT_DELAY_MS"), out var delay);
+            return (new List<string> { env.Trim() }, Math.Max(0, delay), true);
+        }
+        if (hint is { InjectAfterModules.Count: > 0 })
+            return (hint.InjectAfterModules.ToList(), hint.InjectSettleMs > 0 ? hint.InjectSettleMs : DefaultSettleMs, false);
+        return (new List<string>(), 0, false);
+    }
+
+    /// <summary>Polls the module list of the process every 50 ms until all the named modules are loaded; false on timeout. Throws when the process exits first.</summary>
+    internal static bool WaitForModules(int pid, IReadOnlyList<string> modules, int timeoutMs)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < timeoutMs)
+        {
+            try
+            {
+                using var p = System.Diagnostics.Process.GetProcessById(pid);
+                if (p.HasExited) throw new InvalidOperationException("the game exited before the hook was injected");
+                var loaded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (System.Diagnostics.ProcessModule m in p.Modules) loaded.Add(m.ModuleName);
+                if (modules.All(loaded.Contains)) return true;
+            }
+            catch (InvalidOperationException) { throw; }
+            catch (ArgumentException) { throw new InvalidOperationException("the game exited before the hook was injected"); }
+            catch { }
+            System.Threading.Thread.Sleep(50);
+        }
+        return false;
     }
 }

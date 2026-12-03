@@ -40,3 +40,15 @@ public sealed class CaptureInfo
 
     public long Records(string file) => Files.TryGetValue(file, out var f) ? f.Records : 0;
 }
+
+/// <summary>Answer of GET api/games/{appId}/compat: how the launcher must start a game that needs it ({} = no hint, the default start).</summary>
+public sealed class GameCompatHint
+{
+    /// <summary>Modules the game must have loaded before the hook is injected (the game is started normally, not suspended); empty = inject at process start.</summary>
+    public List<string> InjectAfterModules { get; set; } = new();
+
+    /// <summary>Wait after the modules are loaded, before injecting (0 = <see cref="Services.HookInjector.DefaultSettleMs"/>).</summary>
+    public int InjectSettleMs { get; set; }
+
+    public string? Note { get; set; }
+}

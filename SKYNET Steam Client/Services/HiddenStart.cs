@@ -23,7 +23,7 @@ internal static class HiddenStart
         return (int)pi.dwProcessId;
     }
 
-    /// <summary>Starts the game normally (not suspended), for the delayed injection (SKYNET_INJECT_WAIT_MODULE).</summary>
+    /// <summary>Starts the game normally (not suspended), for the delayed injection (server hint or SKYNET_INJECT_WAIT_MODULE).</summary>
     public static int StartNormal(string exe, string commandLineArgs, string workDir, bool hidden, out IntPtr hThread, out IntPtr hProcess)
     {
         var si = new STARTUPINFO { cb = Marshal.SizeOf<STARTUPINFO>(), dwFlags = hidden ? 1 : 0, wShowWindow = 0 };

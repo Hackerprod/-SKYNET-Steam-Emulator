@@ -24,6 +24,9 @@ public sealed class LaunchOptions
 
     /// <summary>Start the game with its windows hidden (dedicated servers).</summary>
     public bool Hidden { get; set; }
+
+    /// <summary>The server's compatibility hint for the game (see GameCompatHint); set by the launcher right before the start.</summary>
+    public GameCompatHint? Compat { get; set; }
 }
 
 /// <summary>
@@ -110,6 +113,7 @@ public sealed class GameLauncher
                 new[] { game.LaunchArguments, extraArgs }
                     .Where(a => !string.IsNullOrWhiteSpace(a)));
 
+            options.Compat = ResolveCompatHint(game, app, appId);
             using (SteamEnvironment.Apply())
             {
                 var pid = HookInjector.Start(game, args, workDir, options);
@@ -128,6 +132,35 @@ public sealed class GameLauncher
 
         game.LastPlayedUtc = DateTimeOffset.UtcNow;
         return LaunchResult.Ok(proc);
+    }
+
+    /// <summary>
+    /// The server's compatibility hint for the game, asked right before the start (1 s). The last answer is cached in the config (an empty hint is cached too),
+    /// so with the server unreachable or too old the cached answer is used, and without any answer the game starts the default way.
+    /// </summary>
+    private static GameCompatHint? ResolveCompatHint(GameEntry game, AppConfig app, uint appId)
+    {
+        var key = appId.ToString();
+        GameCompatHint? hint = null;
+        try
+        {
+            hint = Task.Run(() => App.Server.GetGameCompatAsync(IniWriter.ResolveServerUrl(game.Ini, app), appId)).GetAwaiter().GetResult();
+            if (hint != null)
+            {
+                hint.InjectAfterModules = hint.InjectAfterModules.Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m.Trim()).ToList();
+                app.CompatHints ??= new();
+                var changed = !app.CompatHints.TryGetValue(key, out var old)
+                    || !old.InjectAfterModules.SequenceEqual(hint.InjectAfterModules) || old.InjectSettleMs != hint.InjectSettleMs;
+                if (changed)
+                {
+                    if (hint.InjectAfterModules.Count == 0 && !app.CompatHints.ContainsKey(key)) { /* no entry and none cached: nothing to remember */ }
+                    else { app.CompatHints[key] = hint; App.Store.Save(); }
+                }
+            }
+            else if (app.CompatHints != null && app.CompatHints.TryGetValue(key, out var cached)) hint = cached;
+        }
+        catch { }
+        return hint is { InjectAfterModules.Count: > 0 } ? hint : null;
     }
 
     /// <summary>

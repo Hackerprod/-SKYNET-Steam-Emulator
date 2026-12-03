@@ -296,6 +296,19 @@ public sealed class ServerClient
         catch { return null; }
     }
 
+    /// <summary>GET api/games/&lt;appId&gt;/compat (no login needed): the launch hint of the game ({} = an entry with no modules); null when the server is unreachable, answers anything but 2xx within 1 s, or has no such endpoint.</summary>
+    public async Task<GameCompatHint?> GetGameCompatAsync(string baseUrl, uint appId)
+    {
+        try
+        {
+            using var cts = new System.Threading.CancellationTokenSource(1000);
+            using var resp = await _http.GetAsync(Slash(baseUrl) + "api/games/" + appId + "/compat", cts.Token).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode) return null;
+            return await resp.Content.ReadFromJsonAsync<GameCompatHint>(Json, cts.Token).ConfigureAwait(false);
+        }
+        catch { return null; }
+    }
+
     /// <summary>GET api/netrelay/ca: the DER certificate of the relay CA; null on any failure.</summary>
     public async Task<byte[]?> GetNetRelayCaAsync(string baseUrl)
     {

@@ -1,0 +1,7 @@
+{
+  "3224770": {
+    "injectAfterModules": ["GameAssembly.dll"],
+    "injectSettleMs": 2500,
+    "note": "Umamusume Pretty Derby (IL2CPP). Experimental, not validated: injecting at process start crashes clr.dll in the game; injecting about 3 s after start was seen to work. The game never loads the CLR by itself (clr.dll only appears after our injection), so clr.dll cannot be the trigger; GameAssembly.dll loads about 0.8 s after start."
+  }
+}

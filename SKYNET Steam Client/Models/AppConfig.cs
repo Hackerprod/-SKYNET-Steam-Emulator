@@ -40,5 +40,8 @@ public sealed class AppConfig
     /// <summary>True once the launcher tried to install the relay certificate for a game whose online services the server answers (Play does it silently; the attempt is not repeated, so a declined Windows prompt does not come back on every launch).</summary>
     public bool RelayCertificateAsked { get; set; }
 
+    /// <summary>The last launch hint the server gave per AppID (an empty hint = none), kept so the launcher behaves the same while the server is unreachable.</summary>
+    public Dictionary<string, GameCompatHint> CompatHints { get; set; } = new();
+
     public List<GameEntry> Games { get; set; } = new();
 }
