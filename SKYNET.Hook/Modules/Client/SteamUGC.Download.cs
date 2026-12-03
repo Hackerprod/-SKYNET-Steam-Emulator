@@ -289,6 +289,10 @@ internal static partial class SteamUGC
 
     private static bool IsDiskFull(IOException ex) { var h = ex.HResult & 0xFFFF; return h == 0x70 || h == 0x27; }
 
+    /// <summary>Exactly the names this code creates: ".tmp-" / ".old-" + 8 lower-case hex digits for folders, "&lt;numeric id&gt;.part" for downloads. Anything else in those folders is not ours and is never swept.</summary>
+    private static readonly System.Text.RegularExpressions.Regex StagingName = new System.Text.RegularExpressions.Regex("^\\.(tmp|old)-[0-9a-f]{8}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    private static readonly System.Text.RegularExpressions.Regex PartName = new System.Text.RegularExpressions.Regex("^[0-9]{1,20}\\.part$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     /// <summary>Removes the leftovers of an interrupted job or a closed game: every .tmp-/.old- folder and every .part file (the worker runs one job at a time, so nothing of a live job is touched).</summary>
     private static void CleanStale(string contentDir, string dlDir)
     {
@@ -297,9 +301,9 @@ internal static partial class SteamUGC
             foreach (var d in Directory.GetDirectories(contentDir))
             {
                 var n = Path.GetFileName(d);
-                if (n.StartsWith(".tmp-", StringComparison.Ordinal) || n.StartsWith(".old-", StringComparison.Ordinal)) { try { WorkshopPackage.SafeDelete(d); } catch { } }
+                if (StagingName.IsMatch(n)) { try { WorkshopPackage.SafeDelete(d); } catch { } }
             }
-            foreach (var f in Directory.GetFiles(dlDir)) { var n = Path.GetFileName(f); if (n.EndsWith(".part", StringComparison.Ordinal)) { try { File.Delete(f); } catch { } } }
+            foreach (var f in Directory.GetFiles(dlDir)) { var n = Path.GetFileName(f); if (PartName.IsMatch(n)) { try { File.Delete(f); } catch { } } }
         }
         catch { }
     }

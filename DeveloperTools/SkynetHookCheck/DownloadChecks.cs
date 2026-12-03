@@ -530,6 +530,25 @@ internal static partial class ContentChecks
                 hid++; Publish(hid, BuildZip(GoodFiles("sweep")), 1); Subscribe(hid); Call(o, "DownloadItem", (long)hid, 1);
                 Check(WaitFor(() => St(hid) == 5) && !File.Exists(Path.Combine(root, "_skynet-dl", "424242.part")) && NoLeftovers() && NoParts(), "stale .part, .tmp- and .old- of an earlier run are removed by the next job");
                 Settle();
+                // the sweep removes only the exact names the code creates
+                var cdir = Path.Combine(root, "Content", "570"); var ddir = Path.Combine(root, "_skynet-dl");
+                string[] keepDirs = { ".tmp-userfolder", ".old-mine", ".tmp-", ".tmp-FEEDF00D", ".old-cafebabe0", ".tmp-cafebab" }; string[] keepParts = { "my.part", "x1234.part", ".part", "1234.part.bak", "5678.PART" };
+                string[] goneDirs = { ".tmp-deadbeef", ".old-0123abcd" };
+                foreach (var d in keepDirs.Concat(goneDirs)) { Directory.CreateDirectory(Path.Combine(cdir, d)); File.WriteAllText(Path.Combine(cdir, d, "u.txt"), "u"); }
+                foreach (var f in keepParts.Concat(new[] { "1234.part", "99.part" })) File.WriteAllText(Path.Combine(ddir, f), "p");
+                hid++; Publish(hid, BuildZip(GoodFiles("sweep2")), 1); Subscribe(hid); Call(o, "DownloadItem", (long)hid, 1); WaitFor(() => St(hid) == 5); Settle();
+                Check(keepDirs.All(d => File.Exists(Path.Combine(cdir, d, "u.txt"))) && keepParts.All(f => File.Exists(Path.Combine(ddir, f))), "the sweep leaves look-alike names alone (.tmp-userfolder, .old-mine, .tmp-, my.part, 1234.part.bak, ...)");
+                Check(goneDirs.All(d => !Directory.Exists(Path.Combine(cdir, d))) && !File.Exists(Path.Combine(ddir, "1234.part")) && !File.Exists(Path.Combine(ddir, "99.part")), "the sweep removes exactly .tmp-/.old- + 8 hex and <digits>.part");
+                foreach (var d in keepDirs) Directory.Delete(Path.Combine(cdir, d), true); foreach (var f in keepParts) File.Delete(Path.Combine(ddir, f));
+                // a marker that names another id must not make a user's folder look installed
+                hid++; var M2 = hid; Publish(M2, BuildZip(GoodFiles("m2")), 1); Subscribe(M2); Directory.CreateDirectory(Content(M2)); File.WriteAllText(Path.Combine(Content(M2), "users_own.txt"), "mine");
+                File.WriteAllText(MarkerOf(M2), "{\"source\":\"skynet\",\"id\":" + (M2 + 1) + ",\"revision\":1}");
+                Check(St(M2) == 9 && Call(o, "GetItemInstallInfo", (long)M2, (long)sizeBuf, (long)folderBuf, 512, (long)stampBuf) == 0, "a marker naming another id: not installed (9), no install info");
+                Call(o, "DownloadItem", (long)M2, 1);
+                Check(WaitFor(() => Results(M2, 15) == 1) && St(M2) == 9 && File.Exists(Path.Combine(Content(M2), "users_own.txt")), "and the install is refused, the state stays 9");
+                File.WriteAllText(MarkerOf(M2), "{\"source\":\"skynet\",\"appId\":480,\"revision\":1}"); SteamUGC.InvalidateMarker(M2);
+                Check(St(M2) == 9, "a marker naming another app: not installed");
+                Settle();
                 // (12) more entries than the limit: refused from the end-of-central-directory count
                 hid++; Publish(hid, BuildZip(Enumerable.Range(0, 5200).Select(i => ZE("f" + i + ".txt", "x"))), 1); Subscribe(hid); Call(o, "DownloadItem", (long)hid, 1);
                 Check(WaitFor(() => Results(hid, 2) == 1) && !Directory.Exists(Content(hid)) && NoLeftovers(), "5200 entries: refused (limit 5000) before the archive is opened");

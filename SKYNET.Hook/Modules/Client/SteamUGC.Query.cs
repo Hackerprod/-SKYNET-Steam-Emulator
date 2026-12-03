@@ -378,7 +378,7 @@ internal static partial class SteamUGC
             var file = Path.Combine(root!, "_skynet-state", id.ToString(CultureInfo.InvariantCulture) + ".json");
             if (!File.Exists(file) || new FileInfo(file).Length > 65536) return false;
             var m = J.Parse(File.ReadAllText(file));
-            if (!(m is IDictionary<string, object>) || J.S(m, "source") != "skynet") return false;
+            if (!(m is IDictionary<string, object>) || !MarkerIsOurs(root!, id, out _)) return false;   // same ownership rule as the install and the removal (source, id, app)
             var folder = Path.Combine(root!, "Content", Srv.C.AppId.ToString(CultureInfo.InvariantCulture), id.ToString(CultureInfo.InvariantCulture));   // derived, never read from the marker
             if (!Directory.Exists(folder) || WorkshopPackage.IsReparse(folder) || WorkshopPackage.IsReparse(root!) || WorkshopPackage.IsReparse(Path.Combine(root!, "Content")) || WorkshopPackage.IsReparse(Path.GetDirectoryName(folder)!) || WorkshopPackage.IsReparse(Path.GetDirectoryName(file)!)) return false;
             rev = J.I(m, "revision");
