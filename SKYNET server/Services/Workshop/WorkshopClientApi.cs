@@ -408,6 +408,15 @@ public static class WorkshopClientApi
             return Results.NotFound();
         }
 
+        // An item without a stored preview gets the built-in default image (the game's dialog drops rows with no preview address).
+        if (row.PreviewFile.Length == 0)
+        {
+            http.Response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
+            http.Response.Headers[HeaderNames.ContentDisposition] = "inline";
+            http.Response.Headers[HeaderNames.CacheControl] = "public, max-age=3600";
+            return Results.Bytes(WorkshopDefaultPreview.Bytes, "image/png");
+        }
+
         // The extension and content type come only from the stored name, which the importer wrote after the magic-byte check.
         var contentType = row.PreviewFile switch { "preview.png" => "image/png", "preview.jpg" => "image/jpeg", _ => null };
         if (contentType == null)

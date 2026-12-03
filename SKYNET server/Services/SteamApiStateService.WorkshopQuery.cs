@@ -336,7 +336,7 @@ public sealed partial class SteamApiStateService
         }
 
         var hasPreview = r.Hosted && r.PreviewFile.Length > 0;
-        var previewUrl = hasPreview ? $"/api/workshop/items/{WorkshopConstants.FormatId(r.PublishedFileId)}/preview?rev={r.Revision.ToString(CultureInfo.InvariantCulture)}" : string.Empty;
+        var previewUrl = r.Hosted ? $"/api/workshop/items/{WorkshopConstants.FormatId(r.PublishedFileId)}/preview?rev={r.Revision.ToString(CultureInfo.InvariantCulture)}" : string.Empty;
         return new ApiHostedWorkshopItem
         {
             PublishedFileId = r.PublishedFileId,

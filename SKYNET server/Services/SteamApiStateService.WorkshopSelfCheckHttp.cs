@@ -147,7 +147,7 @@ public sealed partial class SteamApiStateService
         var tagList = first.GetProperty("tagList").EnumerateArray().Select(t => t.GetString()).ToList();
         check(tagList.Contains("Bot Script") && tagList.Contains("Fun") && tagList.Contains("Heroes") && !tagList.Contains("botscript"), "http: tag list = stored tags + implicit 'Bot Script', without the internal kind marker");
         var previewUrl = first.GetProperty("previewUrl").GetString()!;
-        check(previewUrl == $"/api/workshop/items/{A}/preview?rev={rowA.Revision}" && !previewUrl.Contains("token", StringComparison.OrdinalIgnoreCase) && all.Json.GetProperty("items")[0].GetProperty("previewUrl").GetString() == string.Empty, "http: the preview url has no token and is empty without a preview");
+        check(previewUrl == $"/api/workshop/items/{A}/preview?rev={rowA.Revision}" && !previewUrl.Contains("token", StringComparison.OrdinalIgnoreCase) && all.Json.GetProperty("items")[0].GetProperty("previewUrl").GetString() != string.Empty, "http: the preview url has no token and is never empty for a hosted item");
         check(first.GetProperty("stats").EnumerateObject().Count() == 13, "http: stats 0..12 present");
 
         // ---- query: sorting ---------------------------------------------------------------------------
@@ -309,7 +309,10 @@ public sealed partial class SteamApiStateService
         var rowB = GetRow(factory, B);
         var pvB = Send($"/workshop/preview/{B}/{rowB.Revision}");
         check(pvB.Status == 200 && pvB.ContentHeaders.ContentType?.MediaType == "image/jpeg" && pvB.Body.SequenceEqual(Jpg()), "http: preview: the plan's /workshop/preview/{id}/{rev} address serves the stored jpeg");
-        check(Send($"/api/workshop/items/{A}/preview").Status == 200 && Send($"/api/workshop/items/{C}/preview").Status == 404, "http: preview: rev optional; an item without preview -> 404");
+        check(Send($"/api/workshop/items/{A}/preview").Status == 200 && Send($"/api/workshop/items/{C}/preview").Status == 200, "http: preview: rev optional");
+        var pvD = Send($"/api/workshop/items/{C}/preview");
+        check(pvD.Status == 200 && pvD.ContentHeaders.ContentType?.MediaType == "image/png" && pvD.Body.Length > 100 && pvD.Body.Length < 16384 && pvD.Body.Take(8).SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }) && pvD.Headers.TryGetValues("X-Content-Type-Options", out var dns) && dns.Contains("nosniff") && pvD.Headers.CacheControl?.MaxAge == TimeSpan.FromHours(1) && pvD.Body.Length <= WorkshopClientLimits.PreviewMaxBytes,
+            "http: preview: an item without a stored preview serves the built-in default png (nosniff, cached, size-capped)");
         foreach (var notServed in new ulong[] { Hidden, Banned, ClientRow, 999_999_999 })
             check(Send($"/api/workshop/items/{notServed}/preview").Status == 404, $"http: preview of {notServed} (hidden/banned/client row/unknown) -> 404");
         var fuzz = new List<string>
@@ -324,7 +327,7 @@ public sealed partial class SteamApiStateService
         var badFuzz = fuzz.Where(url => { var answer = Send(url); return !(answer.Status is 404 or 400 or 405 || (answer.Status == 200 && answer.Body.SequenceEqual(storedA))); }).ToList();
         check(badFuzz.Count == 0, "http: preview fuzz on id/rev/extension only ever gives 404/400 or the stored file" + (badFuzz.Count == 0 ? string.Empty : " (bad: " + string.Join(" ; ", badFuzz) + ")"));
         // Tamper with what is stored: the extension and type come from the row's stored name only.
-        var tampered = new[] { "preview.svg", "../package.zip", "preview.png/../package.zip", "..\\..\\steam.db", "PREVIEW.PNG", "" }
+        var tampered = new[] { "preview.svg", "../package.zip", "preview.png/../package.zip", "..\\..\\steam.db", "PREVIEW.PNG" }
             .Where(name => { SetHostedRow(factory, A, r => r.PreviewFile = name); return Send($"/api/workshop/items/{A}/preview").Status != 404; }).ToList();
         check(tampered.Count == 0, "http: preview: a stored name other than preview.png/preview.jpg is never served");
         SetHostedRow(factory, A, r => r.PreviewFile = "preview.png");
