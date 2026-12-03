@@ -105,7 +105,10 @@ public sealed partial class SteamApiStateService
         // stats, and remote storage live in steam.db and are resolved through
         // SteamApiStateService instead of being duplicated into Dota state.
         var dotaDbPath = Path.Combine(dataRoot, "dota.db");
-        _dotaStatsStore = new DotaStatsStore(dotaDbPath, ResolveDotaStatsIdentity);
+        _dotaStatsStore = new DotaStatsStore(dotaDbPath, ResolveDotaStatsIdentity)
+        {
+            ComputeConductFromReports = configuration.GetValue("GameCoordinator:Dota:ComputeConductFromReports", false)
+        };
         _dotaPartyStore = new DotaPartyStore(dotaDbPath, ResolveDotaStatsIdentity);
         _dotaLobbyInviteStore = new DotaLobbyInviteStore(dotaDbPath);
         _dotaGuildStore = new DotaGuildStore(dotaDbPath, ResolveDotaStatsIdentity);

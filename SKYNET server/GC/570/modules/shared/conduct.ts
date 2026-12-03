@@ -4,9 +4,9 @@ const BASE_BEHAVIOR_SCORE = 10000;
 const MIN_BEHAVIOR_SCORE = 0;
 
 export function behaviorScore(value: number | undefined, hasConductSignals = false): number {
-    // New accounts enter the GC contract with full conduct. Stored reports,
-    // abandons and commends are the only signals that should move it away from
-    // 10000.
+    // Everyone enters the GC contract with full conduct. The host moves the score
+    // away from 10000 only when ComputeConductFromReports is enabled; recorded
+    // reports, abandons and commends are otherwise counters only.
     if (value === undefined || (value === MIN_BEHAVIOR_SCORE && !hasConductSignals)) {
         return BASE_BEHAVIOR_SCORE;
     }

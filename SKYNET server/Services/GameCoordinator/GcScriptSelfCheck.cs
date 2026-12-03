@@ -155,6 +155,7 @@ public static class GcScriptSelfCheck
         ok &= ExpectResponse(plugin, context, 8078, 8079, 1, write);
         ok &= ExpectResponse(plugin, context, 8082, 8083, 1, write);
         ok &= ExpectResponse(plugin, context, 8095, 8096, 1, write);
+        ok &= ExpectConductDefaultsAndOptIn(plugin, context, friendContext, serverContext, selfCheckDb, ResolveIdentity, write);
         ok &= ExpectResponse(plugin, context, 8111, 8112, 1, write);
         ok &= ExpectResponse(plugin, context, 8113, 8114, 1, write);
         ok &= ExpectResponse(plugin, context, 8137, 8136, 1, write);
@@ -1401,6 +1402,90 @@ public static class GcScriptSelfCheck
             $"keepEquip={afterKeepEquip?.Style}, twoHeroes={afterTwoHeroes?.Style}/{afterTwoHeroes?.EquippedStates.Count}, " +
             $"setStyle={setStyle}/{afterSetStyle?.Style}, missing={setMissing}/{afterMissing?.Style}, " +
             $"unlock={unlock}/{unlockMissing}/{afterUnlock?.Style}/{MaskOf(afterUnlock)}, ok={ok}");
+        return ok;
+    }
+
+    // Conduct is the maximum for everyone by default; reports and abandons are only counted. Computing it from
+    // them is an opt-in store setting (GameCoordinator:Dota:ComputeConductFromReports).
+    private static bool ExpectConductDefaultsAndOptIn(
+        GameCoordinatorScriptPlugin plugin,
+        GameCoordinatorContext freshContext,
+        GameCoordinatorContext penalizedContext,
+        GameCoordinatorContext serverContext,
+        string dbPath,
+        Func<uint, DotaStatsAccountIdentity?> resolveIdentity,
+        Action<string> write)
+    {
+        CMsgPlayerConductScorecard? Scorecard(GameCoordinatorContext who)
+        {
+            var response = plugin.Exchange(who, RequestFor(who, 8095, Serialize(new CMsgPlayerConductScorecardRequest())));
+            var reply = response.Messages.FirstOrDefault(message => message.MessageType == 8096);
+            return reply == null ? null : Deserialize<CMsgPlayerConductScorecard>(reply.PayloadBase64);
+        }
+
+        bool IsMax(CMsgPlayerConductScorecard? card) =>
+            card != null && card.RawBehaviorScore == 10000 && card.OldRawBehaviorScore == 10000 && card.BehaviorRating == 0 && card.Reasons == 0;
+
+        var fresh = Scorecard(freshContext);
+        var store = DotaGcRuntimeServices.StatsStore!;
+        store.EnsureProfile(penalizedContext.SteamId, penalizedContext.AccountId, penalizedContext.PersonaName);
+        for (var i = 0; i < 3; i++)
+        {
+            store.SaveReport(freshContext.SteamId, freshContext.AccountId, penalizedContext.AccountId, 1, 1, "conduct check");
+        }
+
+        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={dbPath}"))
+        {
+            connection.Open();
+            var columns = new List<(string Name, string Type)>();
+            using (var info = connection.CreateCommand())
+            {
+                info.CommandText = "SELECT name, type FROM pragma_table_info('match_players') WHERE \"notnull\" = 1 AND dflt_value IS NULL";
+                using var reader = info.ExecuteReader();
+                while (reader.Read())
+                {
+                    columns.Add((reader.GetString(0), reader.GetString(1)));
+                }
+            }
+
+            for (var match = 1; match <= 2; match++)
+            {
+                using var insert = connection.CreateCommand();
+                var values = columns.Select(column => column.Name switch
+                {
+                    "match_id" => (900000 + match).ToString(),
+                    "account_id" => penalizedContext.AccountId.ToString(),
+                    "leaver_status" => "1",
+                    _ => column.Type.Equals("TEXT", StringComparison.OrdinalIgnoreCase) ? "''" : "0"
+                });
+                insert.CommandText = $"INSERT INTO match_players ({string.Join(", ", columns.Select(c => c.Name))}) VALUES ({string.Join(", ", values)})";
+                insert.ExecuteNonQuery();
+            }
+        }
+
+        var penalized = Scorecard(penalizedContext);
+        var counted = penalized != null && penalized.ReportsCount == 3 && penalized.MatchesAbandoned == 2;
+
+        var batchResponse = plugin.Exchange(
+            serverContext,
+            RequestFor(
+                serverContext,
+                7450,
+                Serialize(new CMsgServerToGCRequestBatchPlayerResources { AccountIds = new[] { penalizedContext.AccountId } }),
+                gameServer: true));
+        var batchReply = batchResponse.Messages.FirstOrDefault(message => message.MessageType == 7451);
+        var batch = batchReply == null ? null : Deserialize<CMsgServerToGCRequestBatchPlayerResourcesResponse>(batchReply.PayloadBase64);
+        var resource = batch?.Results.FirstOrDefault();
+        var batchMax = resource != null && !resource.LowPriority && resource.BehaviorScore == 10000 && resource.CommScore == 10000;
+
+        var computed = new DotaStatsStore(dbPath, resolveIdentity) { ComputeConductFromReports = true }.GetConduct(penalizedContext.AccountId);
+        var freshComputed = new DotaStatsStore(dbPath, resolveIdentity) { ComputeConductFromReports = true }.GetConduct(freshContext.AccountId);
+        var optIn = computed.RawBehaviorScore == 10000 - 3 * 500 - 2 * 1000 && computed.BehaviorRating == 1 && freshComputed.RawBehaviorScore == 10000;
+
+        var ok = IsMax(fresh) && counted && IsMax(penalized) && batchMax && optIn;
+        write(
+            $"conduct -> fresh max={IsMax(fresh)}, recorded reports/abandons counted={counted} and still max={IsMax(penalized)}, " +
+            $"batch resources max={batchMax}, opt-in computed={computed.RawBehaviorScore}/rating {computed.BehaviorRating}, ok={ok}");
         return ok;
     }
 

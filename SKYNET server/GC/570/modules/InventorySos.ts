@@ -256,9 +256,9 @@ export function buildDotaGameAccount(ctx: GcContextBase, accountId = ctx.account
     return {
         accountId,
         // Dota reads conduct from both the explicit 8096 scorecard response and
-        // this account SO cache. Keep the SO cache tied to the persisted report
-        // counters so fresh accounts publish 10000, while reports, abandons and
-        // commends move the same value the scorecard exposes.
+        // this account SO cache. Both carry the host's conduct score (10000
+        // unless ComputeConductFromReports is on); the sequence number follows
+        // the persisted report counters.
         playerBehaviorSeqNumLastReport: conductSequence,
         playerBehaviorScoreLastReport: conduct.rawBehaviorScore,
         playerBehaviorReportOldData: false

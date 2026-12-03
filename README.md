@@ -242,6 +242,7 @@ Implemented: Dota 2 (`GC/570`).
 | `GameCoordinator:Dota:Dedicated:BindIp`, `PortStart`, `TvPortOffset` | Bind address, first game port (`27025`), SourceTV port offset (`10000`); the TV ports start at `PortStart` + `TvPortOffset` (`37025`). |
 | `GameCoordinator:Dota:Dedicated:StartupTimeoutSeconds` | Time a reservation may stay in `Starting`. |
 | `GameCoordinator:Dota:Dedicated:ShowWindow` | `true` (default) shows the dedicated server window; `false` starts it hidden (`--hidden`). |
+| `GameCoordinator:Dota:ComputeConductFromReports` | `false` (default): every account has maximum conduct (reports and abandons are only counted); `true` computes it from them. |
 
 - **Self-checks:** `--verify-gc-ts` and `--verify-dota-cosmetics` (same command form as the server self-checks above).
 - **Client log:** launching the client with `-condebug` writes `<dota>\game\dota\console.log`.
