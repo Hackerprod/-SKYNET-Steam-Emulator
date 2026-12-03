@@ -2,12 +2,6 @@
 @model IndexModel
 @{
     var friendOnline = Model.Snapshot.Friends.Count(f => f.Status != "Offline");
-    var achievementUnlocked = Model.Snapshot.Achievements.Count(a => a.Unlocked);
-    var achievementTotal = Model.Snapshot.Achievements.Count;
-    var hoursPlayed = Model.Snapshot.FeaturedGame.HoursPlayed;
-    var winRate = Model.Stats.Stats.FirstOrDefault(s => s.Name == "wins");
-    var totalGames = Model.Stats.Stats.FirstOrDefault(s => s.Name == "kills");
-    var winPct = (winRate != null && totalGames != null && totalGames.Data > 0) ? (int)(winRate.Data * 100 / totalGames.Data) : 0;
 }
 
 @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
@@ -38,7 +32,7 @@
 
             <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-3">
-                    <h1 class="text-3xl font-black text-white truncate">@Model.CurrentUser.PersonaName</h1>
+                    <h1 data-persona-name class="text-3xl font-black text-white truncate">@Model.CurrentUser.PersonaName</h1>
                     <button onclick="openNameModal()" class="text-skynet-muted hover:text-white transition shrink-0" title="Edit name">
                         <i class="fas fa-pen text-xs"></i>
                     </button>
@@ -64,27 +58,13 @@
                 </div>
             </div>
 
-            <div class="flex gap-6 shrink-0">
-                <div class="text-center">
-                    <p class="text-[48px] md:text-2xl font-black text-white">@hoursPlayed</p>
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Hours</p>
-                </div>
-                <div class="text-center">
-                    <p class="text-[48px] md:text-2xl font-black text-white">@achievementUnlocked<span class="text-sm text-skynet-muted">/@achievementTotal</span></p>
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Achievements</p>
-                </div>
-                <div class="text-center">
-                    <p class="text-[48px] md:text-2xl font-black text-white">@Model.Snapshot.Friends.Count</p>
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Friends</p>
-                </div>
-            </div>
         </div>
 
         <!-- Mobile hero -->
-        <div class="relative z-10 md:hidden p-6 space-y-5">
-            <div class="flex items-start gap-4">
+        <div class="relative z-10 md:hidden p-4 space-y-4">
+            <div class="flex items-start gap-3">
                 <div class="relative group shrink-0">
-                    <img src="@avatarSrc" alt="" class="w-24 h-24 rounded-2xl border-2 border-skynet-border object-cover bg-skynet-black" />
+                    <img src="@avatarSrc" alt="" class="w-20 h-20 rounded-2xl border-2 border-skynet-border object-cover bg-skynet-black" />
                     <label for="avatarFileM" class="absolute inset-0 rounded-2xl bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center cursor-pointer transition-all">
                         <i class="fas fa-camera text-white text-lg"></i>
                     </label>
@@ -94,18 +74,18 @@
                 </div>
 
                 <div class="flex-1 text-left min-w-0">
-                    <div class="flex items-center gap-3">
-                        <h1 class="text-4xl font-black text-white truncate">@Model.CurrentUser.PersonaName</h1>
-                        <button onclick="openNameModal()" class="text-skynet-muted hover:text-white transition shrink-0" title="Edit name">
+                    <div class="flex items-center gap-1">
+                        <h1 data-persona-name class="min-w-0 text-2xl leading-tight font-black text-white break-words">@Model.CurrentUser.PersonaName</h1>
+                        <button onclick="openNameModal()" class="w-11 h-11 flex items-center justify-center text-skynet-muted hover:text-white transition shrink-0" title="Edit name">
                             <i class="fas fa-pen text-xs"></i>
                         </button>
                     </div>
-                    <p class="text-sm text-skynet-muted mt-1">SteamID @Model.CurrentUser.SteamId</p>
-                    <p class="text-sm text-skynet-muted mt-1">Account @Model.CurrentUser.AccountId</p>
+                    <p class="text-xs text-skynet-muted mt-1 break-all">SteamID <span class="font-mono">@Model.CurrentUser.SteamId</span></p>
+                    <p class="text-xs text-skynet-muted mt-1 break-all">Account <span class="font-mono">@Model.CurrentUser.AccountId</span></p>
                 </div>
             </div>
 
-            <div class="flex flex-wrap gap-3">
+            <div class="flex flex-wrap gap-2">
                 <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-muted">
                     <i class="fas fa-circle text-[6px] text-green-500"></i> Online
                 </span>
@@ -120,27 +100,13 @@
                 }
             </div>
 
-            <div class="flex gap-8 md:gap-4 justify-center">
-                <div class="text-center">
-                    <p class="text-[48px] md:text-2xl font-black text-white">@hoursPlayed</p>
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Hours</p>
-                </div>
-                <div class="text-center">
-                    <p class="text-[48px] md:text-2xl font-black text-white">@achievementUnlocked<span class="text-sm text-skynet-muted">/@achievementTotal</span></p>
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Achievements</p>
-                </div>
-                <div class="text-center">
-                    <p class="text-[48px] md:text-2xl font-black text-white">@Model.Snapshot.Friends.Count</p>
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Friends</p>
-                </div>
-            </div>
         </div>
     </section>
 
     <!-- Friend Requests -->
     @if (Model.IncomingFriendRequests.Count > 0 || Model.OutgoingFriendRequests.Count > 0)
     {
-        <section class="grid gap-5 xl:grid-cols-2">
+        <section class="grid grid-cols-1 gap-5 xl:grid-cols-2">
             @if (Model.IncomingFriendRequests.Count > 0)
             {
                 <div class="rounded-2xl border border-skynet-accent/30 bg-skynet-accent/5 p-5">
@@ -149,18 +115,18 @@
                         @foreach (var request in Model.IncomingFriendRequests)
                         {
                             <div class="flex items-center gap-3 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3">
-                                <img src="/api/users/@request.FromUser.SteamId/avatar" alt="" class="h-10 w-10 rounded-lg border border-skynet-border bg-skynet-dark object-cover" />
+                                <img src="/api/users/@request.FromUser.SteamId/avatar" alt="" class="shrink-0 h-10 w-10 rounded-lg border border-skynet-border bg-skynet-dark object-cover" />
                                 <div class="flex-1 min-w-0">
                                     <a asp-page="/Users/Profile" asp-route-steamId="@request.FromUser.SteamId" class="text-sm font-bold text-white hover:text-skynet-accent truncate block">@request.FromUser.PersonaName</a>
                                 </div>
                                 <div class="flex gap-2 shrink-0">
                                     <form method="post" asp-page-handler="AcceptFriend" OnComplete="onDashFriendAction">
                                         <input type="hidden" name="RequestId" value="@request.Id" />
-                                        <button class="w-8 h-8 rounded-lg bg-skynet-accent text-white flex items-center justify-center hover:bg-blue-600 transition text-xs"><i class="fas fa-check"></i></button>
+                                        <button class="w-11 h-11 md:w-8 md:h-8 rounded-lg bg-skynet-accent text-white flex items-center justify-center hover:bg-blue-600 transition text-xs"><i class="fas fa-check"></i></button>
                                     </form>
                                     <form method="post" asp-page-handler="DeclineFriend" OnComplete="onDashFriendAction">
                                         <input type="hidden" name="RequestId" value="@request.Id" />
-                                        <button class="w-8 h-8 rounded-lg border border-red-500/30 text-red-300 flex items-center justify-center hover:bg-red-500/10 transition text-xs"><i class="fas fa-times"></i></button>
+                                        <button class="w-11 h-11 md:w-8 md:h-8 rounded-lg border border-red-500/30 text-red-300 flex items-center justify-center hover:bg-red-500/10 transition text-xs"><i class="fas fa-times"></i></button>
                                     </form>
                                 </div>
                             </div>
@@ -176,108 +142,19 @@
                         @foreach (var request in Model.OutgoingFriendRequests)
                         {
                             <div class="flex items-center gap-3 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3">
-                                <img src="/api/users/@request.ToUser.SteamId/avatar" alt="" class="h-10 w-10 rounded-lg border border-skynet-border bg-skynet-dark object-cover" />
+                                <img src="/api/users/@request.ToUser.SteamId/avatar" alt="" class="shrink-0 h-10 w-10 rounded-lg border border-skynet-border bg-skynet-dark object-cover" />
                                 <div class="flex-1 min-w-0">
                                     <a asp-page="/Users/Profile" asp-route-steamId="@request.ToUser.SteamId" class="text-sm font-bold text-white hover:text-skynet-accent truncate block">@request.ToUser.PersonaName</a>
                                 </div>
                                 <form method="post" asp-page-handler="CancelFriend" OnComplete="onDashFriendAction" class="shrink-0">
                                     <input type="hidden" name="RequestId" value="@request.Id" />
-                                    <button class="w-8 h-8 rounded-lg border border-skynet-border text-skynet-muted flex items-center justify-center hover:text-white hover:border-skynet-accent transition text-xs" title="Cancel"><i class="fas fa-times"></i></button>
+                                    <button class="w-11 h-11 md:w-8 md:h-8 rounded-lg border border-skynet-border text-skynet-muted flex items-center justify-center hover:text-white hover:border-skynet-accent transition text-xs" title="Cancel"><i class="fas fa-times"></i></button>
                                 </form>
                             </div>
                         }
                     </div>
                 </div>
             }
-        </section>
-    }
-
-    <!-- Game + Stats -->
-    <section class="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
-        <!-- Featured Game -->
-        <div class="rounded-2xl border border-skynet-border bg-skynet-card overflow-hidden">
-            <div class="relative p-6">
-                <div class="absolute top-0 right-0 w-40 h-40 bg-[radial-gradient(circle,rgba(165,42,42,0.08),transparent_70%)]"></div>
-                <div class="relative z-10">
-                    <div class="flex items-center justify-between mb-5">
-                        <div>
-                            <span class="text-[9px] font-black text-skynet-muted uppercase tracking-widest">@Model.Snapshot.FeaturedGame.Genre</span>
-                            <h2 class="text-2xl font-black text-white mt-1">@Model.Snapshot.FeaturedGame.Name</h2>
-                        </div>
-                        <span class="text-[9px] px-2.5 py-1 rounded-lg bg-skynet-black text-green-500 border border-green-500/20 font-bold uppercase tracking-widest">@Model.Snapshot.FeaturedGame.Status</span>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-3 mb-5">
-                        <div class="p-3 rounded-xl bg-skynet-black border border-skynet-border text-center">
-                            <p class="text-lg font-black text-white">@Model.Snapshot.FeaturedGame.HoursPlayed<span class="text-xs text-skynet-muted">h</span></p>
-                            <p class="text-[9px] font-bold text-skynet-muted uppercase tracking-widest mt-1">Played</p>
-                        </div>
-                        <div class="p-3 rounded-xl bg-skynet-black border border-skynet-border text-center">
-                            <p class="text-lg font-black text-white">@Model.Snapshot.FeaturedGame.AchievementsUnlocked<span class="text-xs text-skynet-muted">/@Model.Snapshot.FeaturedGame.TotalAchievements</span></p>
-                            <p class="text-[9px] font-bold text-skynet-muted uppercase tracking-widest mt-1">Unlocked</p>
-                        </div>
-                        <div class="p-3 rounded-xl bg-skynet-black border border-skynet-border text-center">
-                            <p class="text-lg font-black text-skynet-accent">@Model.Snapshot.FeaturedGame.Progress<span class="text-xs text-skynet-muted">%</span></p>
-                            <p class="text-[9px] font-bold text-skynet-muted uppercase tracking-widest mt-1">Progress</p>
-                        </div>
-                    </div>
-
-                    <div>
-                        <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest mb-2">
-                            <span class="text-skynet-muted">Completion</span>
-                            <span class="text-skynet-accent">@Model.Snapshot.FeaturedGame.Progress%</span>
-                        </div>
-                        <div class="h-2 rounded-full bg-skynet-dark overflow-hidden">
-                            <div class="h-full bg-skynet-accent rounded-full transition-all duration-1000" style="width: @Model.Snapshot.FeaturedGame.Progress%"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Stats -->
-        <div class="rounded-2xl border border-skynet-border bg-skynet-card">
-            <div class="border-b border-skynet-border px-5 py-4">
-                <h2 class="text-sm font-black uppercase tracking-widest text-white">Stats</h2>
-            </div>
-            <div class="divide-y divide-skynet-border">
-                @if (Model.Stats.Stats.Count == 0)
-                {
-                    <p class="px-5 py-6 text-sm text-skynet-muted">No saved stats.</p>
-                }
-                @foreach (var stat in Model.Stats.Stats.OrderBy(s => s.Name))
-                {
-                    <div class="flex items-center justify-between px-5 py-3">
-                        <span class="text-sm font-semibold text-zinc-200 capitalize">@stat.Name</span>
-                        <span class="font-mono text-sm text-skynet-accent font-bold">@stat.Data.ToString("N0")</span>
-                    </div>
-                }
-            </div>
-        </div>
-    </section>
-
-    <!-- Achievements -->
-    @if (Model.Snapshot.Achievements.Count > 0)
-    {
-        <section class="rounded-2xl border border-skynet-border bg-skynet-card">
-            <div class="flex items-center justify-between border-b border-skynet-border px-5 py-4">
-                <h2 class="text-sm font-black uppercase tracking-widest text-white">Achievements</h2>
-                <a asp-page="/Achievements/Index" class="text-[10px] font-bold uppercase tracking-widest text-skynet-accent hover:text-blue-400 transition">View all</a>
-            </div>
-            <div class="grid gap-3 p-5 md:grid-cols-2 xl:grid-cols-3">
-                @foreach (var achievement in Model.Snapshot.Achievements.Take(6))
-                {
-                    <article class="rounded-xl border border-skynet-border bg-skynet-black p-4 hover:border-skynet-accent/30 transition">
-                        <div class="flex items-center justify-between gap-3">
-                            <h3 class="truncate text-sm font-bold text-white">@achievement.Title</h3>
-                            <span class="rounded px-2 py-0.5 text-[10px] font-black uppercase @(achievement.Unlocked ? "bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/20" : "text-skynet-muted border border-skynet-border")">@(achievement.Unlocked ? "OK" : "LOCK")</span>
-                        </div>
-                        <div class="mt-3 h-1.5 rounded bg-skynet-dark overflow-hidden">
-                            <div class="h-full rounded bg-skynet-accent" style="width:@achievement.Progress%"></div>
-                        </div>
-                    </article>
-                }
-            </div>
         </section>
     }
 
@@ -293,10 +170,10 @@
         }
         else
         {
-            <div class="grid gap-3 p-5 md:grid-cols-2 xl:grid-cols-3">
+            <div class="grid grid-cols-1 gap-3 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3">
                 @foreach (var friend in Model.Snapshot.Friends.Take(9))
                 {
-                    <article class="flex items-center gap-3 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 hover:border-skynet-accent/30 transition group">
+                    <article class="flex min-w-0 items-center gap-3 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 hover:border-skynet-accent/30 transition group">
                         <div class="relative shrink-0">
                             <img src="/api/users/@friend.SteamId/avatar" alt="" class="w-11 h-11 rounded-xl border border-skynet-border object-cover bg-skynet-dark" />
                             <div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-skynet-black @(friend.Status == "Offline" ? "bg-gray-500" : "bg-green-500")"></div>
@@ -305,9 +182,9 @@
                             <a asp-page="/Users/Profile" asp-route-steamId="@friend.SteamId" class="text-sm font-bold text-white truncate block hover:text-skynet-accent transition">@friend.DisplayName</a>
                             <p class="text-[10px] text-skynet-muted truncate">@friend.Status</p>
                         </div>
-                        <form method="post" asp-page-handler="RemoveFriend" OnComplete="onDashRemoveFriend" class="shrink-0 opacity-0 group-hover:opacity-100 transition">
+                        <form method="post" asp-page-handler="RemoveFriend" OnComplete="onDashRemoveFriend" class="shrink-0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition">
                             <input type="hidden" name="FriendSteamId" value="@friend.SteamId" />
-                            <button type="submit" class="w-8 h-8 rounded-lg bg-red-500/10 text-red-500 border border-red-500/20 flex items-center justify-center hover:bg-red-500 hover:text-white transition" title="Remove friend">
+                            <button type="submit" class="w-11 h-11 lg:w-8 lg:h-8 rounded-lg bg-red-500/10 text-red-500 border border-red-500/20 flex items-center justify-center hover:bg-red-500 hover:text-white transition" title="Remove friend">
                                 <i class="fas fa-user-minus text-[10px]"></i>
                             </button>
                         </form>
@@ -321,7 +198,7 @@
 <!-- Edit Name Modal -->
 <div id="nameModal" class="fixed inset-0 z-50 hidden">
     <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeNameModal()"></div>
-    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md">
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md px-4">
         <div class="rounded-2xl border border-skynet-border bg-skynet-card p-6 shadow-2xl">
             <h3 class="text-lg font-black text-white mb-1">Edit Display Name</h3>
             <p class="text-xs text-skynet-muted mb-5">This is the name other users will see.</p>
@@ -348,8 +225,9 @@
     function onAvatarComplete(data, form) {
         if (data && data.success) {
             showToast(data.message, 'success');
-            var img = document.querySelector('.relative.group img[alt]');
-            if (img) img.src = '/api/users/' + img.src.split('/api/users/')[1].split('?')[0] + '?v=' + Date.now();
+            document.querySelectorAll('.relative.group img[alt]').forEach(function(img) {
+                img.src = '/api/users/' + img.src.split('/api/users/')[1].split('?')[0] + '?v=' + Date.now();
+            });
         } else {
             showToast(data && data.message ? data.message : 'Could not process image.', 'error');
         }
@@ -358,9 +236,10 @@
         closeNameModal();
         if (data && data.success) {
             showToast(data.message, 'success');
-            var h1 = document.querySelector('h1.text-3xl');
             var input = form.querySelector('input[name="PersonaName"]');
-            if (h1 && input && input.value.trim()) h1.textContent = input.value.trim();
+            if (input && input.value.trim()) {
+                document.querySelectorAll('h1[data-persona-name]').forEach(function(h1) { h1.textContent = input.value.trim(); });
+            }
         } else {
             showToast(data && data.message ? data.message : 'Could not update name.', 'error');
         }

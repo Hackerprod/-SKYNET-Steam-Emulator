@@ -36,8 +36,8 @@
             string statusDotColor = isOnline ? "bg-green-500" : "bg-gray-500";
             string statusText = isOnline ? "Online" : "Offline";
 
-            <article data-user="@user.PersonaName @user.SteamId @user.AccountId" class="bg-skynet-card border border-skynet-border rounded-xl p-6 flex items-center space-x-4 hover:bg-skynet-dark transition group">
-                <div class="relative">
+            <article data-user="@user.PersonaName @user.SteamId @user.AccountId" class="bg-skynet-card border border-skynet-border rounded-xl p-4 md:p-6 flex items-center space-x-3 md:space-x-4 hover:bg-skynet-dark transition group">
+                <div class="relative shrink-0">
                     <img src="/api/users/@user.SteamId/avatar" alt="" class="w-14 h-14 rounded-xl border border-skynet-border object-cover bg-skynet-black" />
                     <div class="absolute -bottom-1 -right-1 w-3 h-3 @statusDotColor rounded-full border-2 border-skynet-card"></div>
                 </div>
