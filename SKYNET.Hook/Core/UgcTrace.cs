@@ -52,7 +52,18 @@ internal static class UgcTrace
         public static readonly Regex SafeKey = new Regex(@"^(id|ids|appid|l|lang|language|page|pagesize|numperpage|cursor|query_type|querytype|type|sort|filetype|publishedfileid|publishedfileids(\[\d+\])?|childpublishedfileid|steamid|mode|count|days|tag|tags|requiredtags|excludedtags)$", RegexOptions.IgnoreCase);
         public static readonly Regex Secretish = new Regex(@"bearer|authorization|cookie|api[_\-]?key|x-api|jsessionid|sessionid|sessid|steamlogin|steammachineauth|token|secret|passw|pwd|ticket|eyJ|basic ", RegexOptions.IgnoreCase);
         public static readonly Regex TokenLike = new Regex(@"[A-Za-z0-9_\-\.=+]{40,}");
-        public static readonly Regex SteamIdAny = new Regex(@"7656119\d{10}|\d{16,}|0x0?11[0-9a-fA-F]{6,}|STEAM_\d:\d:\d+", RegexOptions.IgnoreCase);
+        public static readonly Regex SteamIdAny = new Regex(@"7656119\d{10}|\d{16,}|0x0?11[0-9a-fA-F]{6,}|STEAM_\d:\d:\d+|U:\d:\d+", RegexOptions.IgnoreCase);
+        public static readonly Regex HexRun = new Regex(@"[0-9a-f]{15,}", RegexOptions.IgnoreCase);
+        public static readonly Regex CamelWords = new Regex(@"^I?([A-Z][a-z]{2,})+$");
+        public static readonly Regex EmbeddedDigit = new Regex(@"[A-Za-z]\d+[A-Za-z]");
+        public static readonly Regex Digits13 = new Regex(@"\d{13,}");
+        public static readonly Regex OpaqueChars = new Regex(@"^[A-Za-z0-9_\-./]+$");
+        public static readonly Regex Run20 = new Regex(@"[A-Za-z0-9]{20,}");
+        public static readonly Regex NumericKey = new Regex(@"^(id|ids|appid|publishedfileid|publishedfileids(\[\d+\])?|childpublishedfileid|page|pagesize|numperpage|count|days|steamid|query_type|querytype|type|sort|filetype|mode)$", RegexOptions.IgnoreCase);
+        public static readonly Regex LangKey = new Regex(@"^(l|lang|language)$", RegexOptions.IgnoreCase);
+        public static readonly Regex Lang = new Regex(@"^[A-Za-z]{2,12}([_\-][A-Za-z]{2,5})?$");
+        public static readonly Regex Digits = new Regex(@"^\d{1,20}$");
+        public static readonly Regex Drive = new Regex(@"^[A-Za-z]:/");
         public static readonly Regex Allow = new Regex(@"^[A-Za-z0-9_.\-/: ]{0,120}$");
         public static readonly Regex SafeVal = new Regex(@"^[A-Za-z0-9_.\-]{1,40}$");
         public static readonly Regex Name = new Regex(@"^[A-Za-z0-9_.\-]{1,32}$");
@@ -192,7 +203,7 @@ internal static class UgcTrace
     {
         if (t.IndexOf('*') >= 0)
         {
-            if (t == "char*") return isConst ? Str(v) : (v == 0 ? "null" : "out");
+            if (t == "char*") return isConst ? Str(v, name) : (v == 0 ? "null" : "out");
             if (t == "constchar*") return Str(v);
             return v == 0 ? "null" : "ptr";
         }
@@ -210,11 +221,12 @@ internal static class UgcTrace
         return ((uint)v).ToString();
     }
 
-    private static string Str(long p)
+    private static string Str(long p, string name = "")
     {
         if (p == 0) return "null";
         string s;
         try { s = N.ReadStr(p); } catch { return "?"; }
+        if (name == "pSearchText" && s.Length > 40) s = s.Substring(0, 40);   // free text cannot be scrubbed: shown cut
         return "\"" + Redact(s) + "\"";
     }
 
@@ -262,15 +274,39 @@ internal static class UgcTrace
     private static bool Secretish(string x)
     {
         if (Rx.Secretish.IsMatch(x) || Rx.TokenLike.IsMatch(x)) return true;
-        var nospace = x.Replace(" ", "");
-        return Rx.SteamIdAny.IsMatch(nospace);
+        if (Rx.HexRun.IsMatch(x) || Rx.SteamIdAny.IsMatch(x.Replace(" ", ""))) return true;
+        if (Rx.Digits13.IsMatch(x.Replace(" ", "").Replace("-", ""))) return true;   // card numbers with separators, long ids
+        foreach (var tok in x.Split(' ', ':')) if (Opaque(tok)) return true;
+        return false;
+    }
+
+    /// <summary>An opaque token: 20+ letters/digits/_-./ without spaces that mixes letters and digits (hash, UUID, base64, API key), or any run of 20+ alphanumerics.</summary>
+    internal static bool Opaque(string g)
+    {
+        if (g.Length < 20 || !Rx.OpaqueChars.IsMatch(g)) return false;
+        return (g.Any(char.IsLetter) && g.Any(char.IsDigit)) || (Rx.Run20.IsMatch(g) && !Rx.CamelWords.IsMatch(g));
+    }
+
+    private static bool ValueOk(string k, string v)
+    {
+        if (!Rx.SafeVal.IsMatch(v) || Secretish(v) || Opaque(v)) return false;
+        if (Rx.NumericKey.IsMatch(k)) return Rx.Digits.IsMatch(v);
+        if (Rx.LangKey.IsMatch(k)) return Rx.Lang.IsMatch(v);
+        return v.Length <= 24;
     }
 
     private static string Plain(string t)
     {
         if (!Allowed(t)) return "<str len=" + t.Length + ">";
+        var isFile = t.StartsWith("file://", StringComparison.OrdinalIgnoreCase);
+        var p = isFile ? t.Substring(7) : t;
+        if (isFile || ((Rx.Drive.IsMatch(p) || p.StartsWith("/", StringComparison.Ordinal)) && p.Count(c => c == '/') >= 2))
+        {
+            p = p.Substring(p.LastIndexOf('/') + 1);   // a path shows only its last segment (no user or folder names)
+            return Secretish(p) ? "<redacted>" : p;
+        }
         if (Secretish(t)) return "<redacted>";
-        return Rx.ProfilePath.Replace(t, "%USERPROFILE%");
+        return t;
     }
 
     private static string Dec(string x) { try { return Uri.UnescapeDataString(x.Replace('+', ' ')); } catch { return x; } }
@@ -278,6 +314,7 @@ internal static class UgcTrace
     private static string Url(string url, int afterScheme)
     {
         var scheme = afterScheme > 2 ? url.Substring(0, afterScheme - 3) : "";
+        if (scheme.Length > 19) scheme = "<scheme>";
         var rest = url.Substring(afterScheme);
         var slash = rest.IndexOf('/');
         var auth = slash < 0 ? rest : rest.Substring(0, slash);
@@ -285,7 +322,7 @@ internal static class UgcTrace
         var at = auth.LastIndexOf('@');
         if (at >= 0) { var after = auth.Substring(at + 1); var cut = after.IndexOfAny(new[] { '?', '#' }); if (cut >= 0) { tail = after.Substring(cut) + tail; after = after.Substring(0, cut); } auth = after; }   // userinfo, whatever it holds, is dropped
         else { var cut = auth.IndexOfAny(new[] { '?', '#' }); if (cut >= 0) { tail = auth.Substring(cut) + tail; auth = auth.Substring(0, cut); } }
-        var host = Allowed(auth) && !Secretish(auth) ? auth : "<host>";
+        var host = Allowed(auth) && !Secretish(auth) && !Opaque(auth) ? auth : "<host>";
         var f = tail.IndexOf('#'); if (f >= 0) tail = tail.Substring(0, f);
         var q = tail.IndexOf('?');
         var path = q < 0 ? tail : tail.Substring(0, q);
@@ -298,13 +335,21 @@ internal static class UgcTrace
             var g = segs[i]; var sc = g.IndexOf(';'); if (sc >= 0) g = g.Substring(0, sc);
             string o;
             if (g.Length == 0) o = "";
-            else if (!Allowed(g) || Secretish(g) || prevSecretWord) o = "<seg>";
+            else if (!Allowed(g) || Secretish(g) || Opaque(g) || prevSecretWord) o = "<seg>";
             else o = g;
             prevSecretWord = Rx.SecretWord.IsMatch(g);
             if (i > 0) sb.Append('/');
             sb.Append(o);
         }
-        var r = (scheme.Length > 0 ? scheme + "://" : "//") + host + sb;
+        // a key with slashes (AWS style) is split by the path: two neighbouring pieces that together look opaque are both hidden
+        var outSegs = sb.ToString().Split('/');
+        var chain = new List<string> { auth }; chain.AddRange(segs.Skip(1).Select(x => { var c = x.IndexOf(';'); return c >= 0 ? x.Substring(0, c) : x; }));
+        var hide = new bool[chain.Count];
+        for (var i = 0; i + 1 < chain.Count; i++)
+            if (Opaque(chain[i] + "/" + chain[i + 1]) && Rx.EmbeddedDigit.IsMatch(chain[i] + "/" + chain[i + 1])) hide[i] = hide[i + 1] = true;
+        if (hide[0]) host = "<host>";
+        for (var i = 1; i < chain.Count && i < outSegs.Length; i++) if (hide[i] && outSegs[i].Length > 0) outSegs[i] = "<seg>";
+        var r = (scheme.Length > 0 ? scheme + "://" : "//") + host + string.Join("/", outSegs);
         if (query.Length == 0) return r;
         var all = query.Split('&', ';').Where(x => x.Length != 0).ToList();
         var parts = new List<string>();
@@ -314,9 +359,9 @@ internal static class UgcTrace
             var e = d.IndexOf('=');
             var k = (e < 0 ? d : d.Substring(0, e)).Normalize(NormalizationForm.FormKC);
             if (k.Length == 0) continue;
-            if (!Rx.Name.IsMatch(k) || k.StartsWith("eyJ", StringComparison.Ordinal)) { parts.Add("<key>"); continue; }
+            if (!Rx.Name.IsMatch(k) || Opaque(k) || Rx.SteamIdAny.IsMatch(k) || Rx.HexRun.IsMatch(k) || Rx.Digits13.IsMatch(k.Replace("-", "")) || k.StartsWith("eyJ", StringComparison.Ordinal)) { parts.Add("<key>"); continue; }
             var v = e < 0 ? "" : d.Substring(e + 1);
-            if (e >= 0 && Rx.SafeKey.IsMatch(k) && Rx.SafeVal.IsMatch(v) && !Secretish(v)) parts.Add(k + "=" + v);
+            if (e >= 0 && Rx.SafeKey.IsMatch(k) && ValueOk(k, v)) parts.Add(k + "=" + v);
             else parts.Add(k);
         }
         return r + "?[" + string.Join(",", parts) + (all.Count > MaxArray ? ",+" + (all.Count - MaxArray) + " more" : "") + "]";

@@ -125,7 +125,7 @@ internal static class ContentChecks
             for (var i = 0; i < times; i++)
             {
                 var q = Call(u, "CreateQueryAllUGCRequestPage", 0, 0, 570, 570, 1);
-                Call(u, "SetSearchText", q, (long)Str("bots " + new string('x', 400)));
+                Call(u, "SetSearchText", q, (long)Str("bots " + string.Concat(Enumerable.Repeat("ab ", 140))));
                 Call(u, "SetSearchText", q, (long)Str("bots dota"));
                 var tags = Marshal.AllocHGlobal(16); var arr = Marshal.AllocHGlobal(8 * 20);
                 for (var k = 0; k < 20; k++) Marshal.WriteIntPtr(arr, k * 8, Str("tag" + k));
@@ -173,7 +173,7 @@ internal static class ContentChecks
         Check(all.Any(l => l.Contains("SendQueryUGCRequest(")) && all.Any(l => l.Contains("GetQueryUGCStatistic(") && l.Contains("eStatType=4") && l.Contains("pStatValue=ptr")) && all.Any(l => l.Contains("GetItemState(") && l.Contains("nPublishedFileID=855965029") && l.Contains("-> ")), "trace on: send, statistic (out pointer not read), item state with return");
         Check(all.Any(l => l.Contains("ActivateGameOverlayToWebPage(") && l.Contains("id=855965029") && l.Contains("l=english")), "trace on: page-link URL logged with the item id");
         Check(!text.Contains("SECRETTOKEN123") && !text.Contains("ABCDEF") && !text.Contains("SECRETBEARER") && !text.Contains("APIKEYSECRET") && !text.Contains("SomeoneReal"), "trace on: tokens, session ids, keys, bearer values and the user name are redacted");
-        Check(text.Contains("access_token") && text.Contains("%USERPROFILE%") && text.Contains("pchHeaderValue=<redacted>"), "trace on: redaction markers present");
+        Check(text.Contains("access_token") && text.Contains("x.txt\"") && !text.Contains("SomeoneReal") && text.Contains("pchHeaderValue=<redacted>"), "trace on: redaction markers present");
         Check(text.Contains("steamID=sid*5678") && !text.Contains("76561198012345678"), "trace on: SteamID argument shortened to 4 digits");
         Check(text.Contains("HTTP003.CreateHTTPRequest(") && text.Contains("IPublishedFileService") && !text.Contains("example.com") && !text.Contains("X-Unrelated"), "trace on: only Workshop-looking HTTP requests are followed");
         Check(text.Contains("APPS008.GetAppInstallDir(") && !text.Contains("pchFolder=\""), "trace on: ISteamApps calls logged, out buffer not read");
@@ -181,7 +181,7 @@ internal static class ContentChecks
 
         if (_bad > badBefore) foreach (var l in all.Take(60)) Console.WriteLine("  trace: " + l);
         // caps: strings, arrays, per-slot repetition, file size
-        Check(all.Any(l => l.Contains("pSearchText=\"<str len=405>\"")) && !all.Any(l => l.Contains(new string('x', 50))), "caps: a string over 120 characters is shown only as its length");
+        Check(all.Any(l => l.Contains("pSearchText=\"bots ab ab ab ab ab ab ab ab ab ab ab") && l.Contains("ab\")") && l.Split('"')[1].Length <= 40), "caps: free text (search text) is cut at 40 characters");
         Check(all.Any(l => l.Contains("pTagGroups=[") && l.Contains("tag7") && !l.Contains("tag8") && l.Contains("+12 more")), "caps: a string array shows 8 elements and a count");
         UgcTrace.FullCallsUgc = 5;
         var before = Lines().Length;
@@ -250,9 +250,31 @@ internal static class ContentChecks
             ("steam id [U:1:12345]", new[] { "12345" }, none),
             ("7656119 8012345678", new[] { "8012345678" }, none),
             ("1234567890123456", new[] { "1234567890123456" }, none),
-            ("D:/Users/Bob/x", new[] { "Bob" }, new[] { "%USERPROFILE%" }),
-            ("file:///C:/Users/Bob/x", new[] { "Bob" }, new[] { "%USERPROFILE%" }),
-            ("file://srv/share/Users/X/z", new[] { "srv", "Users/X" }, new[] { "%USERPROFILE%" }),
+            ("D:/Users/Bob/x", new[] { "Bob", "Users" }, new[] { "x" }),
+            ("file:///C:/Users/Bob/x", new[] { "Bob", "Users" }, new[] { "x" }),
+            ("file://srv/share/Users/X/z", new[] { "srv", "Users", "share" }, new[] { "z" }),
+            ("/home/bob/x", new[] { "bob", "home" }, new[] { "x" }),
+            ("/Usuarios/Bob/x", new[] { "Bob", "Usuarios" }, new[] { "x" }),
+            ("D:/Profiles/Bob/x", new[] { "Bob", "Profiles" }, new[] { "x" }),
+            ("C:/Windows/ServiceProfiles/Bob", new[] { "ServiceProfiles", "Windows" }, none),
+            ("file:///home/bob/x", new[] { "bob", "home" }, new[] { "x" }),
+            ("/mnt/c/Users/Bob/x", new[] { "Bob", "mnt" }, new[] { "x" }),
+            ("C:/Documents and Settings/Bob/x", new[] { "Bob", "Settings" }, new[] { "x" }),
+            ("abc76561198012345678def", new[] { "76561198012345678" }, none),
+            ("x76561198012345678", new[] { "76561198012345678" }, none),
+            ("7656119801234567", new[] { "7656119801234567" }, none),
+            ("U:1:52079950", new[] { "52079950" }, none),
+            ("steam3 [U:1:52079950]", new[] { "52079950" }, none),
+            ("110000103dcb2c6", new[] { "110000103dcb2c6" }, none),
+            ("0x0110000103dcb2c6", new[] { "0110000103dcb2c6" }, none),
+            ("76561198 012345678", new[] { "012345678" }, none),
+            ("user@example.com", new[] { "user", "example" }, none),
+            ("dota_bot_scripts", none, new[] { "dota_bot_scripts" }),
+            ("855965029", none, new[] { "855965029" }),
+            ("Dota 2 Bots - Test", none, new[] { "Dota 2 Bots - Test" }),
+            ("https://h/?id=855965029&tag=bots&l=english&page=2", none, new[] { "id=855965029", "tag=bots", "l=english", "page=2" }),
+            ("https://h/?l=hunter2xyz", new[] { "hunter2xyz" }, none),
+            ("https://h/?id=abc", new[] { "abc" }, none),
             (@"C:\Users\Bob Smith\Documents", new[] { "Bob" }, none),
             (@"\\?\E:\Users\Bob\x", new[] { "Bob" }, none),
             (@"\\?\UNC\srv\share\Users\X", new[] { "srv", "Users" }, none),
@@ -267,6 +289,11 @@ internal static class ContentChecks
             ("https://h/sharedfiles/filedetails/?id=855965029&l=english", none, new[] { "id=855965029", "l=english" }),
             ("bots", none, new[] { "bots" }),
         };
+        var opaques = new[] { "d41d8cd98f00b204e9800998ecf8427e", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "dGhpcyBpcyBhIHNlY3JldCB2YWx1ZQ", "123e4567-e89b-12d3-a456-426614174000",
+            "AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "ghp_16C7e42F292c6912E7710c838347Ae178B4a", "sk_" + "live_4eC39HqLyjWDarjtT1zdp7dc", "4111-1111-1111-1111", "4111 1111 1111 1111", "5555555555554444", "U:1:52079950" };
+        foreach (var o in opaques)
+            foreach (var form in new[] { "{0}", "https://h/x/{0}/y", "https://h/x/{0}", "https://h/?id={0}", "https://h/?appid=570&id={0}", "https://h/?tag={0}", "https://h/?l={0}", "https://h/a?{0}=1", "https://h/a?{0}", "https://{0}.example.com/x", "https://h/x/token/{0}", "https://h/x/api_key/{0}", "/a/b/{0}", "C:/a/{0}/b" })
+                cases.Add((string.Format(form, o), new[] { o.Substring(0, Math.Min(12, o.Length)) }, none));
         var bad = 0;
         foreach (var c in cases)
         {
@@ -278,12 +305,13 @@ internal static class ContentChecks
         }
         // structural property: whatever the input, a printed (non-URL) string only holds the allowed characters
         var rnd = new Random(7);
-        const string alphabet = "aZ09_.-/: %&=;?#@\\,[]<>\"'\t\n\u00e9\u4e2d@token Bearer 7656119";
+        const string alphabet = "aZ09_.-/: %&=;?#@\\,[]<>\"'\t\n\u00e9\u4e2d@token Bearer 7656119abcdefghijklmnopqrstuvwxyz";
         for (var i = 0; i < 2000; i++)
         {
             var b = new char[rnd.Next(1, 60)];
             for (var k = 0; k < b.Length; k++) b[k] = alphabet[rnd.Next(alphabet.Length)];
             var inp = new string(b); var r = UgcTrace.Redact(inp);
+            if (System.Text.RegularExpressions.Regex.IsMatch(r, "[A-Za-z0-9]{20,}")) { bad++; Console.WriteLine("content FAIL: Redact fuzz left a 20+ alphanumeric run for " + inp.Replace("\n", "\\n") + " => " + r); break; }
             if (r.Any(ch => ch < 32 || ch == 127 || ch > 126)) { bad++; Console.WriteLine("content FAIL: Redact fuzz produced a control or non-ASCII character for " + inp.Replace("\n", "\\n")); break; }
         }
         Check(bad == 0, "hostile redaction cases (" + cases.Count + " + fuzz)");
