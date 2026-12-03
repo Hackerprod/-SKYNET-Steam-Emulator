@@ -92,13 +92,32 @@ internal static class Http
         "GetHTTPDownloadProgressPct", "CreateCookieContainer", "SetCookie", "ReleaseCookieContainer", "GetHTTPStreamingResponseBodyData",
     };
 
+    private const int MaxLoggedNames = 16, MaxLoggedUrl = 200;
+
+    /// <summary>At most 16 names, then a count of the rest.</summary>
+    private static string Names(IEnumerable<string> names)
+    {
+        var l = names.ToList();
+        return string.Join(",", l.Take(MaxLoggedNames)) + (l.Count > MaxLoggedNames ? ",+" + (l.Count - MaxLoggedNames) + " more" : "");
+    }
+
+    /// <summary>A URL for the log: no userinfo, no fragment, query values dropped (only the parameter names stay), length bounded.</summary>
+    internal static string LogUrl(string url)
+    {
+        var hash = url.IndexOf('#'); if (hash >= 0) url = url.Substring(0, hash);
+        var q = url.IndexOf('?'); var head = q < 0 ? url : url.Substring(0, q);
+        head = System.Text.RegularExpressions.Regex.Replace(head, @"^([A-Za-z][A-Za-z0-9+.\-]*://)[^/]*@", "$1");
+        var s = head + (q < 0 ? "" : "?[" + Names(url.Substring(q + 1).Split('&').Where(x => x.Length != 0).Select(x => x.Split('=')[0])) + "]");
+        return s.Length > MaxLoggedUrl ? s.Substring(0, MaxLoggedUrl) + "..." : s;
+    }
+
     /// <summary>The log description of a request: method, URL, header and parameter names (never values), body size and content type, timeouts, cookie container and the API calls used.</summary>
     internal static string Describe(uint h, Req q)
     {
         var body = q.SendBody;
         string[] apis; lock (q.Apis) apis = q.Apis.ToArray();
-        return h + " " + MethodNames[q.Method] + " " + q.Url
-            + " headers=[" + string.Join(",", q.Headers.Select(x => x.Key)) + "] params=[" + string.Join(",", q.Params.Select(x => x.Key)) + "]"
+        return h + " " + MethodNames[q.Method] + " " + LogUrl(q.Url)
+            + " headers=[" + Names(q.Headers.Select(x => x.Key)) + "] params=[" + Names(q.Params.Select(x => x.Key)) + "]"
             + " body=" + (body?.Length ?? 0) + "B type=" + (q.SendBodyType.Length == 0 ? "-" : q.SendBodyType)
             + " timeout=" + q.NetworkTimeoutSec + "s/" + q.AbsoluteTimeoutMs + "ms cookies=" + q.CookieContainer + " apis=" + string.Join(",", apis);
     }
@@ -151,12 +170,12 @@ internal static class Http
                 var method = (int)r[1]; var url = N.ReadStr(r[2]);
                 if (method < 1 || method >= MethodNames.Length || !Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps) || u.UserInfo.Length != 0)
                 {
-                    Log.W("HTTP create refused: method=" + method + " url=" + url);
+                    Log.W("HTTP create refused: method=" + method + " url=" + LogUrl(url));
                     return 0;   // k_HTTPRequestHandleInvalid
                 }
                 var h = (uint)Interlocked.Increment(ref _h);
                 var nq = new Req { Method = method, Url = url }; nq.Apis.Add(m); Reqs[h] = nq;
-                Log.W("HTTP create " + h + " " + MethodNames[method] + " " + url);
+                Log.W("HTTP create " + h + " " + MethodNames[method] + " " + LogUrl(url));
                 return h;
             }
             case "SendHTTPRequest": case "SendHTTPRequestAndStreamResponse": return Send((uint)r[1], (IntPtr)r[2], gs);

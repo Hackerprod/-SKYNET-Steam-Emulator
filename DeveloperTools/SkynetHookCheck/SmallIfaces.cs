@@ -468,13 +468,36 @@ internal static unsafe class SmallIfaces
         }
     }
 
+    // ---- 12. ISteamHTTP log lines: no userinfo, no query values, bounded ----
+    private static void HttpLog()
+    {
+        var spec = SpecStore.Names().Where(n => Regex.IsMatch(n, @"^STEAMHTTP_INTERFACE_VERSION\d+$")).OrderBy(n => n).Last();
+        var o = Obj(spec); var ms = new MemoryStream();
+        Check(Http.LogUrl("https://u:p@h/x?token=ABC&k=1#f") == "https://h/x?[token,k]" && Http.LogUrl("https://h/a@b") == "https://h/a@b" && Http.LogUrl("/rel?a=1") == "/rel?[a]", "HTTP log URL: userinfo, fragment and query values dropped");
+        Check(Http.LogUrl("https://h/" + new string('p', 500)).Length <= 203 && Http.LogUrl("https://h/x?" + string.Join("&", Enumerable.Range(0, 40).Select(i => "n" + i + "=v"))).Contains(",+24 more]"), "HTTP log URL: length and number of names are bounded");
+        Log.OpenStream(ms);
+        try
+        {
+            var buf = Marshal.AllocHGlobal(8);
+            C(o, "CreateHTTPRequest", 1, S("https://u:p@h/x?token=ABC"));
+            var h = C(o, "CreateHTTPRequest", 3, S("https://h/x?token=ABC&access_token=XYZ"));
+            for (var i = 0; i < 30; i++) { C(o, "SetHTTPRequestHeaderValue", h, S("H" + i), S("hv" + i)); C(o, "SetHTTPRequestGetOrPostParameter", h, S("P" + i), S("pv" + i)); }
+            Drain(); C(o, "SendHTTPRequest", h, (long)buf); Thread.Sleep(50); Log.Flush(2000);
+            var text = System.Text.Encoding.UTF8.GetString(ms.ToArray());
+            Check(!text.Contains("u:p@") && !text.Contains("ABC") && !text.Contains("XYZ") && !text.Contains("pv1") && !text.Contains("hv1"), "HTTP log: userinfo, query values, header values and parameter values never appear");
+            Check(text.Contains("HTTP create refused: method=1 url=https://h/x?[token]") && text.Contains("headers=[H0,") && text.Contains(",+14 more]") && !text.Contains("H29"), "HTTP log: refused URL redacted, header and parameter names capped at 16 plus a count");
+            Marshal.FreeHGlobal(buf);
+        }
+        finally { Log.Open(Path.Combine(Path.GetTempPath(), "skynet-hook-selftest")); }
+    }
+
     public static int Run()
     {
         _bad = 0;
         var oldDir = N.DataDir; var oldApp = Srv.C.AppId; var oldRep = Srv.C.ReportedAppId;
         var tmp = Path.Combine(Path.GetTempPath(), "skynet-smallifaces-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         N.DataDir = tmp; Srv.C.AppId = 4242; Srv.C.ReportedAppId = 4242;
-        try { Binding(); Controller(); Screenshots(); Timeline(); Music(); VideoAndRemotePlay(); Html(); DefaultsAndAppList(); HttpAsync(); HttpApi(); }
+        try { Binding(); Controller(); Screenshots(); Timeline(); Music(); VideoAndRemotePlay(); Html(); DefaultsAndAppList(); HttpAsync(); HttpApi(); HttpLog(); }
         catch (Exception ex) { _bad++; Console.WriteLine("smallifaces FAIL: exception " + ex); }
         finally { N.DataDir = oldDir; Srv.C.AppId = oldApp; Srv.C.ReportedAppId = oldRep; }
         Console.WriteLine("selftest smallifaces: controller, timeline, screenshots, music, music remote, video, remote play, HTML surface, app list, default-slot interfaces, HTTP completion, HTTP API per version" + (_bad == 0 ? " ok" : " FAIL"));
