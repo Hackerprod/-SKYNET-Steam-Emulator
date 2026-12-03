@@ -1,0 +1,440 @@
+@page "/admin/workshop"
+@model SKYNET_server.Pages.Admin.WorkshopModel
+@{
+    var inputClass = "mt-2 w-full h-11 px-4 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200";
+    var areaClass = "mt-2 w-full px-4 py-3 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none text-gray-200";
+    var labelClass = "block text-[10px] font-black uppercase tracking-widest text-skynet-muted";
+    var iconBtn = "w-10 h-10 min-w-[40px] min-h-[40px] shrink-0 sm:w-9 sm:h-9 sm:min-w-0 sm:min-h-0 rounded-lg border border-skynet-border text-skynet-muted hover:border-skynet-accent hover:text-skynet-accent flex items-center justify-center transition";
+    var primaryBtn = "h-11 w-full rounded-lg bg-skynet-accent px-5 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto";
+    var tabBtn = "ws-tab h-11 rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white transition-all";
+}
+
+<div class="space-y-6">
+@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+{
+    var isError = Model.StatusMessage.StartsWith("Could not");
+    <script>showToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.StatusMessage)), '@(isError ? "error" : "success")')</script>
+}
+
+    <section class="rounded-2xl border border-skynet-border bg-skynet-card p-6">
+        <p class="text-[10px] font-black uppercase tracking-[0.22em] text-skynet-accent">Admin</p>
+        <div class="mt-3 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+                <h1 class="text-3xl font-black text-white">Workshop</h1>
+                <p class="mt-2 max-w-2xl text-sm text-skynet-muted">Dota 2 bot scripts hosted by this server. New items start hidden; show an item once its licence is confirmed.</p>
+            </div>
+            <a asp-page="/Admin/Index" class="h-11 shrink-0 inline-flex items-center justify-center rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white transition-all hover:border-skynet-accent hover:text-skynet-accent">Back to Admin</a>
+        </div>
+    </section>
+
+    <section class="rounded-2xl border border-skynet-border bg-skynet-card">
+        <div class="border-b border-skynet-border px-5 py-4">
+            <h2 class="text-sm font-black uppercase tracking-widest text-white">Add an item</h2>
+            <p class="mt-1 text-xs text-skynet-muted">Every source goes through the same validator: a bot-script package only, with size and path limits.</p>
+        </div>
+        <div class="p-5 space-y-4">
+            <div class="flex flex-wrap gap-2">
+                <button type="button" data-ws-tab="folder" onclick="wsTab('folder')" class="@tabBtn">Server folder</button>
+                <button type="button" data-ws-tab="zip" onclick="wsTab('zip')" class="@tabBtn">Upload zip</button>
+                <button type="button" data-ws-tab="fetch" onclick="wsTab('fetch')" class="@tabBtn">Fetch by Steam id</button>
+            </div>
+
+            <form id="wsFormFolder" method="post" asp-page-handler="ImportFolder" OnComplete="onWsResult" class="hidden space-y-4">
+                <div>
+                    <span class="@labelClass">Folder on the PC running this server</span>
+                    <div class="mt-2 flex flex-wrap items-center gap-3">
+                        <button type="button" onclick="openWsBrowse()" class="h-11 shrink-0 rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all">Browse</button>
+                        <p id="wsFolderText" class="min-w-0 flex-1 basis-48 break-all font-mono text-xs text-skynet-muted">No folder selected.</p>
+                    </div>
+                    <input type="hidden" id="wsFolderPath" name="folderPath" value="" />
+                </div>
+                <partial name="_WorkshopImportFields" model="@("folder")" />
+                <button type="submit" class="@primaryBtn">Import folder</button>
+            </form>
+
+            <form id="wsFormZip" method="post" enctype="multipart/form-data" asp-page="/Admin/WorkshopUpload" OnSend="onWsZipSend" OnComplete="onWsResult" class="hidden space-y-4">
+                <div>
+                    <label for="wsZipFile" class="@labelClass">Zip file <span class="normal-case tracking-normal text-skynet-muted/60">(max 256 MB)</span></label>
+                    <input id="wsZipFile" name="zipFile" type="file" accept=".zip,application/zip" class="mt-2 block w-full min-h-11 rounded-lg border border-skynet-border bg-skynet-black px-3 py-2 text-sm text-gray-200 file:mr-3 file:h-9 file:rounded-md file:border-0 file:bg-skynet-accent file:px-4 file:text-xs file:font-black file:uppercase file:tracking-widest file:text-white" />
+                </div>
+                <partial name="_WorkshopImportFields" model="@("zip")" />
+                <button type="submit" class="@primaryBtn">Import zip</button>
+            </form>
+
+            <form id="wsFormFetch" method="post" asp-page-handler="Fetch" OnComplete="onWsFetchStarted" class="hidden space-y-4">
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div>
+                        <label for="wsFetchId" class="@labelClass">Steam published file id</label>
+                        <input id="wsFetchId" name="itemId" inputmode="numeric" pattern="[0-9]*" maxlength="20" autocomplete="off" class="@inputClass font-mono" placeholder="855965029" />
+                    </div>
+                    <div>
+                        <label for="wsFetchLicense" class="@labelClass">Licence note <span class="normal-case tracking-normal text-skynet-muted/60">(required before showing)</span></label>
+                        <input id="wsFetchLicense" name="license" maxlength="512" autocomplete="off" class="@inputClass" placeholder="GPL-3.0" />
+                    </div>
+                </div>
+                <input type="hidden" name="sourceNote" value="" />
+                <button type="submit" id="wsFetchBtn" class="@primaryBtn">Fetch with steamcmd</button>
+                <p class="text-[11px] text-skynet-muted">Anonymous steamcmd, Dota 2 items only, one job at a time. Items that need a licence or login fail: import those from a folder.</p>
+            </form>
+
+            <div id="wsFetchStatus" class="hidden rounded-lg border px-3 py-2 text-xs font-semibold" role="status" aria-live="polite"></div>
+        </div>
+    </section>
+
+    <section class="rounded-2xl border border-skynet-border bg-skynet-card">
+        <div class="border-b border-skynet-border px-5 py-4">
+            <h2 class="text-sm font-black uppercase tracking-widest text-white">Hosted items</h2>
+            <p class="mt-1 text-xs text-skynet-muted">@Model.Items.Count item@(Model.Items.Count == 1 ? "" : "s"). Hidden items are never served to clients.</p>
+        </div>
+        @if (Model.Items.Count == 0)
+        {
+            <p class="px-5 py-6 text-sm text-skynet-muted">No hosted items yet.</p>
+        }
+        else
+        {
+            <ul class="divide-y divide-skynet-border">
+                @foreach (var item in Model.Items)
+                {
+                    <li class="flex flex-wrap items-start gap-x-6 gap-y-3 px-5 py-4 text-zinc-300">
+                        <div class="min-w-0 flex-1 basis-60">
+                            <p class="break-words font-bold text-white">@item.Title</p>
+                            <p class="mt-0.5 font-mono text-[11px] text-skynet-muted">@item.Id</p>
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                @if (item.Public)
+                                {
+                                    <span class="rounded bg-green-500/10 border border-green-500/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-green-400">Public</span>
+                                }
+                                else
+                                {
+                                    <span class="rounded border border-skynet-border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-muted">Hidden</span>
+                                }
+                                @if (!item.PackagePresent)
+                                {
+                                    <span class="rounded bg-yellow-500/10 border border-yellow-500/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-yellow-500">No package</span>
+                                }
+                                @if (item.Banned)
+                                {
+                                    <span class="rounded bg-red-500/10 border border-red-500/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-red-400">Banned</span>
+                                }
+                                @if (item.Source.Length > 0)
+                                {
+                                    <span class="rounded border border-skynet-border px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-skynet-muted">@item.Source</span>
+                                }
+                            </div>
+                            <p class="mt-2 break-words text-xs text-skynet-muted"><span class="font-bold">Licence:</span> @(item.License.Length == 0 ? "not confirmed" : item.License)</p>
+                            @if (item.SourceNote.Length > 0)
+                            {
+                                <p class="mt-1 break-words text-xs text-skynet-muted"><span class="font-bold">Source:</span> @item.SourceNote</p>
+                            }
+                        </div>
+                        <dl class="grid grid-cols-4 gap-x-4 gap-y-1 text-center text-xs max-sm:order-3 max-sm:w-full sm:w-64">
+                            <div><dt class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Rev</dt><dd class="font-mono text-white">@item.Revision</dd></div>
+                            <div><dt class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Size</dt><dd class="font-mono text-white">@WorkshopModel.FormatSize(item.PackageSize)</dd></div>
+                            <div><dt class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Files</dt><dd class="font-mono text-white">@item.FileCount</dd></div>
+                            <div><dt class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Subs</dt><dd class="font-mono text-white">@item.Subscribers</dd></div>
+                            <div class="col-span-4 text-[11px] text-skynet-muted">Updated @WorkshopModel.FormatTime(item.TimeUpdated)</div>
+                        </dl>
+                        <div class="flex flex-wrap items-center justify-end gap-2 max-sm:ml-auto">
+                            <button type="button" aria-label="Edit @item.Title" title="Edit" class="@iconBtn"
+                                    data-id="@item.Id" data-title="@item.Title" data-description="@item.Description" data-license="@item.License" data-source="@item.SourceNote"
+                                    onclick="openWsEdit(this)"><i class="fas fa-pen text-[11px]"></i></button>
+                            <form method="post" asp-page-handler="Visibility" OnComplete="onWsResult" class="shrink-0">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <input type="hidden" name="makePublic" value="@(item.Public ? "false" : "true")" />
+                                <button type="submit" aria-label="@(item.Public ? "Hide" : "Show") @item.Title" title="@(item.Public ? "Hide" : "Show")" class="@iconBtn"><i class="fas @(item.Public ? "fa-eye-slash" : "fa-eye") text-[11px]"></i></button>
+                            </form>
+                            <form method="post" asp-page-handler="Delete" OnComplete="onWsResult" class="shrink-0">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="button" data-name="@item.Title" onclick="showConfirm('Delete item','Delete '+this.dataset.name+' and its package? Subscribed clients lose it.','Delete','bg-red-500 text-white hover:bg-red-600',function(){this.closest('form').requestSubmit()}.bind(this))" aria-label="Delete @item.Title" title="Delete" class="w-10 h-10 min-w-[40px] min-h-[40px] shrink-0 sm:w-9 sm:h-9 sm:min-w-0 sm:min-h-0 rounded-lg bg-red-500/10 text-red-500 border border-red-500/20 flex items-center justify-center hover:bg-red-500 hover:text-white transition text-xs"><i class="fas fa-trash text-[10px]"></i></button>
+                            </form>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    @if (Model.ForeignRows.Count > 0)
+    {
+        <section id="wsConflicts" class="rounded-2xl border border-yellow-500/30 bg-skynet-card">
+            <div class="border-b border-skynet-border px-5 py-4">
+                <h2 class="text-sm font-black uppercase tracking-widest text-white">Client-registered rows</h2>
+                <p class="mt-1 text-xs text-skynet-muted">Rows created by clients in app 570. If an import reports a conflict on one of these ids, delete the row (its subscriptions go too) or adopt it (it becomes a hidden hosted item; subscriptions stay).</p>
+                @if (Model.ForeignRowsTotal > Model.ForeignRows.Count)
+                {
+                    <p class="mt-2 text-xs font-semibold text-yellow-500">Showing the first @Model.ForeignRows.Count of @Model.ForeignRowsTotal rows. Resolve these to see the rest.</p>
+                }
+            </div>
+            <ul class="divide-y divide-skynet-border">
+                @foreach (var row in Model.ForeignRows)
+                {
+                    <li class="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4 text-zinc-300">
+                        <div class="min-w-0 flex-1 basis-48">
+                            <p class="break-words font-bold text-white">@(row.Title.Length == 0 ? "(no title)" : row.Title)</p>
+                            <p class="mt-0.5 break-all font-mono text-[11px] text-skynet-muted">@row.Id &middot; owner @row.OwnerSteamId &middot; @row.Subscribers subscriber@(row.Subscribers == 1 ? "" : "s")</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 max-sm:w-full">
+                            <form method="post" asp-page-handler="Adopt" OnComplete="onWsResult" class="max-sm:flex-1">
+                                <input type="hidden" name="id" value="@row.Id" />
+                                <button type="button" data-id="@row.Id" onclick="showConfirm('Adopt row','Adopt item '+this.dataset.id+' as a hosted item? It becomes hidden and has no package until you import one.','Adopt','bg-skynet-accent text-white hover:bg-blue-600',function(){this.closest('form').requestSubmit()}.bind(this))" class="h-11 w-full rounded-lg border border-skynet-accent/30 bg-skynet-accent/10 px-4 text-xs font-black uppercase tracking-widest text-skynet-accent hover:bg-skynet-accent hover:text-white transition-all">Adopt</button>
+                            </form>
+                            <form method="post" asp-page-handler="DeleteForeign" OnComplete="onWsResult" class="max-sm:flex-1">
+                                <input type="hidden" name="id" value="@row.Id" />
+                                <button type="button" data-id="@row.Id" onclick="showConfirm('Delete client row','Delete the client row '+this.dataset.id+' and its subscriptions? This cannot be undone.','Delete','bg-red-500 text-white hover:bg-red-600',function(){this.closest('form').requestSubmit()}.bind(this))" class="h-11 w-full rounded-lg border border-red-500/20 bg-red-500/10 px-4 text-xs font-black uppercase tracking-widest text-red-500 hover:bg-red-500 hover:text-white transition-all">Delete row</button>
+                            </form>
+                        </div>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    <div id="wsEdit" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/70 p-4" onclick="if(event.target===this)closeWsEdit()">
+        <div class="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl border border-skynet-border bg-skynet-card p-5" role="dialog" aria-modal="true" aria-labelledby="wsEditTitle">
+            <div class="flex items-start justify-between gap-3">
+                <h2 id="wsEditTitle" class="text-sm font-black uppercase tracking-widest text-white">Edit item</h2>
+                <button type="button" onclick="closeWsEdit()" class="w-10 h-10 -mt-2 -mr-2 shrink-0 rounded-lg text-skynet-muted hover:text-white" aria-label="Close"><i class="fas fa-times"></i></button>
+            </div>
+            <p id="wsEditMsg" class="mt-3 hidden rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400"></p>
+            <form id="wsEditForm" method="post" asp-page-handler="Update" OnComplete="onWsEditResult" class="mt-4 space-y-4">
+                <input type="hidden" name="id" id="wsEditId" value="" />
+                <div>
+                    <label for="wsEditTitleInput" class="@labelClass">Title</label>
+                    <input id="wsEditTitleInput" name="title" maxlength="128" autocomplete="off" class="@inputClass" />
+                </div>
+                <div>
+                    <label for="wsEditDescription" class="@labelClass">Description</label>
+                    <textarea id="wsEditDescription" name="description" rows="5" maxlength="7999" class="@areaClass"></textarea>
+                </div>
+                <div>
+                    <label for="wsEditLicense" class="@labelClass">Licence note <span class="normal-case tracking-normal text-skynet-muted/60">(required to show the item)</span></label>
+                    <input id="wsEditLicense" name="license" maxlength="512" autocomplete="off" class="@inputClass" />
+                </div>
+                <div>
+                    <label for="wsEditSource" class="@labelClass">Source note</label>
+                    <textarea id="wsEditSource" name="sourceNote" rows="2" maxlength="2000" class="@areaClass"></textarea>
+                </div>
+                <button type="submit" class="h-11 w-full rounded-lg bg-white text-skynet-black px-4 text-xs font-black uppercase tracking-widest hover:bg-gray-200 transition-all">Save</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="wsBrowse" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/70 p-4" onclick="if(event.target===this)closeWsBrowse()">
+        <div class="flex w-full max-w-lg max-h-[90dvh] flex-col rounded-2xl border border-skynet-border bg-skynet-card p-5" role="dialog" aria-modal="true" aria-labelledby="wsBrowseTitle">
+            <div class="flex items-start justify-between gap-3">
+                <h2 id="wsBrowseTitle" class="text-sm font-black uppercase tracking-widest text-white">Select a folder</h2>
+                <button type="button" onclick="closeWsBrowse()" class="w-10 h-10 -mt-2 -mr-2 shrink-0 rounded-lg text-skynet-muted hover:text-white" aria-label="Close"><i class="fas fa-times"></i></button>
+            </div>
+            <p class="mt-1 text-[11px] text-skynet-muted">Folders of the PC running this server. Open the folder that holds the script files, then press Use this folder.</p>
+            <div class="mt-3 flex items-center gap-2">
+                <button type="button" id="wsBrowseUp" onclick="wsBrowseUp()" class="h-11 shrink-0 rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">Up</button>
+                <button type="button" onclick="loadWsDir('')" class="h-11 shrink-0 rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">Drives</button>
+                <p id="wsBrowsePath" class="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-[11px] text-skynet-muted"></p>
+            </div>
+            <p id="wsBrowseErr" class="mt-3 hidden rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400"></p>
+            <ul id="wsBrowseList" class="mt-3 min-h-0 flex-1 max-h-[45dvh] overflow-y-auto divide-y divide-skynet-border rounded-lg border border-skynet-border bg-skynet-black"></ul>
+            <div class="mt-4 flex gap-3">
+                <button type="button" onclick="closeWsBrowse()" class="h-11 flex-1 rounded-lg border border-skynet-border text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">Cancel</button>
+                <button type="button" id="wsBrowseUse" onclick="useWsFolder()" disabled class="h-11 flex-1 rounded-lg bg-skynet-accent px-4 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-40">Use this folder</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        try {
+            var m = sessionStorage.getItem('wsToast');
+            if (m) { sessionStorage.removeItem('wsToast'); showToast(m, 'success'); }
+        } catch (e) { }
+    })();
+    function wsReload(message) {
+        try { sessionStorage.setItem('wsToast', message || 'Done.'); } catch (e) { }
+        location.reload();
+    }
+    function wsShow(id, show) {
+        var el = document.getElementById(id);
+        el.classList.toggle('hidden', !show);
+        el.classList.toggle('flex', show);
+    }
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { closeWsEdit(); closeWsBrowse(); }
+    });
+
+    // ---- add-item tabs ----
+    function wsTab(name) {
+        var forms = { folder: 'wsFormFolder', zip: 'wsFormZip', fetch: 'wsFormFetch' };
+        Object.keys(forms).forEach(function (k) { document.getElementById(forms[k]).classList.toggle('hidden', k !== name); });
+        document.querySelectorAll('.ws-tab').forEach(function (b) {
+            var on = b.dataset.wsTab === name;
+            b.classList.toggle('border-skynet-accent', on);
+            b.classList.toggle('text-skynet-accent', on);
+        });
+    }
+    wsTab('folder');
+
+    function onWsZipSend() {
+        var f = document.getElementById('wsZipFile').files[0];
+        if (!f) { showToast('Choose a zip file first.', 'error'); return false; }
+        if (f.size > 256 * 1024 * 1024) { showToast('The zip is larger than the 256 MB limit.', 'error'); return false; }
+        return true;
+    }
+    function onWsResult(data) {
+        if (data && data.success) {
+            wsReload(data.message);
+        } else {
+            showToast(data && data.message ? data.message : 'Could not complete the action.', 'error');
+            if (data && data.message && data.message.indexOf('client registered') >= 0) {
+                var c = document.getElementById('wsConflicts');
+                if (c) c.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+    }
+
+    // ---- steamcmd fetch status ----
+    var wsPollTimer = null;
+    function wsStatusBox(text, kind) {
+        var el = document.getElementById('wsFetchStatus');
+        if (!text) { el.classList.add('hidden'); return; }
+        el.textContent = text;
+        var tone = kind === 'ok' ? 'border-green-500/30 bg-green-500/10 text-green-400'
+            : kind === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-400'
+            : 'border-skynet-accent/30 bg-skynet-accent/10 text-skynet-accent';
+        el.className = 'rounded-lg border px-3 py-2 text-xs font-semibold break-words ' + tone;
+    }
+    function wsRenderFetch(s, fromPoll) {
+        var btn = document.getElementById('wsFetchBtn');
+        if (s.state === 'running') {
+            btn.disabled = true;
+            wsStatusBox('Fetching item ' + s.itemId + ' with steamcmd... this can take a few minutes.', 'info');
+            if (!wsPollTimer) wsPollTimer = setInterval(wsPoll, 2000);
+            return;
+        }
+        btn.disabled = false;
+        if (wsPollTimer) { clearInterval(wsPollTimer); wsPollTimer = null; }
+        if (s.state === 'done') {
+            wsStatusBox(s.message, s.success ? 'ok' : 'error');
+            if (fromPoll && s.success) { setTimeout(function () { wsReload(s.message); }, 1200); }
+            else if (fromPoll) { showToast(s.message, 'error'); }
+        }
+    }
+    async function wsPoll() {
+        try {
+            var resp = await fetch('?handler=FetchStatus', { credentials: 'include', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            var s = await resp.json();
+            if (s && s.state) wsRenderFetch(s, true);
+        } catch (e) { }
+    }
+    function onWsFetchStarted(data) {
+        if (data && data.success) {
+            wsRenderFetch({ state: 'running', itemId: document.getElementById('wsFetchId').value }, false);
+        } else {
+            wsStatusBox(data && data.message ? data.message : 'Could not start the fetch.', 'error');
+        }
+    }
+    (function () {
+        var initial = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(SKYNET_server.Pages.Admin.WorkshopModel.FetchJson(Model.Fetch)));
+        if (initial.state === 'running' || initial.state === 'done') { wsRenderFetch(initial, false); }
+    })();
+
+    // ---- edit modal ----
+    function openWsEdit(btn) {
+        document.getElementById('wsEditId').value = btn.dataset.id;
+        document.getElementById('wsEditTitleInput').value = btn.dataset.title;
+        document.getElementById('wsEditDescription').value = btn.dataset.description;
+        document.getElementById('wsEditLicense').value = btn.dataset.license;
+        document.getElementById('wsEditSource').value = btn.dataset.source;
+        document.getElementById('wsEditMsg').classList.add('hidden');
+        wsShow('wsEdit', true);
+        document.getElementById('wsEditTitleInput').focus();
+    }
+    function closeWsEdit() {
+        var el = document.getElementById('wsEdit');
+        if (el && !el.classList.contains('hidden')) wsShow('wsEdit', false);
+    }
+    function onWsEditResult(data) {
+        if (data && data.success) {
+            closeWsEdit();
+            wsReload(data.message);
+        } else {
+            var el = document.getElementById('wsEditMsg');
+            el.textContent = data && data.message ? data.message : 'Could not save.';
+            el.classList.remove('hidden');
+        }
+    }
+
+    // ---- server folder browser (admin only) ----
+    var wsBrowseSeq = 0, wsBrowseParent = '', wsBrowseCurrent = '';
+    function openWsBrowse() {
+        wsShow('wsBrowse', true);
+        loadWsDir('');
+    }
+    function closeWsBrowse() {
+        var el = document.getElementById('wsBrowse');
+        if (el && !el.classList.contains('hidden')) { wsShow('wsBrowse', false); wsBrowseSeq++; }
+    }
+    function wsBrowseError(text) {
+        var el = document.getElementById('wsBrowseErr');
+        el.textContent = text || '';
+        el.classList.toggle('hidden', !text);
+    }
+    function wsBrowseUp() { loadWsDir(wsBrowseParent); }
+    async function loadWsDir(path) {
+        var seq = ++wsBrowseSeq;
+        wsBrowseError('');
+        try {
+            var resp = await fetch('?handler=Browse&path=' + encodeURIComponent(path || ''), {
+                credentials: 'include', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            var data = await resp.json();
+            if (seq !== wsBrowseSeq) return;
+            if (!data || !data.success) { wsBrowseError(data && data.message ? data.message : 'Could not open the folder.'); return; }
+            renderWsDir(data);
+        } catch (e) {
+            if (seq === wsBrowseSeq) wsBrowseError('Could not reach the server.');
+        }
+    }
+    function renderWsDir(data) {
+        wsBrowseCurrent = data.path || '';
+        wsBrowseParent = data.parent || '';
+        document.getElementById('wsBrowsePath').textContent = wsBrowseCurrent || 'Drives';
+        document.getElementById('wsBrowseUp').disabled = !wsBrowseCurrent;
+        document.getElementById('wsBrowseUse').disabled = !wsBrowseCurrent;
+        var list = document.getElementById('wsBrowseList');
+        list.textContent = '';
+        if (!data.entries.length) {
+            var empty = document.createElement('li');
+            empty.className = 'px-4 py-3 text-xs text-skynet-muted';
+            empty.textContent = 'No folders here.';
+            list.appendChild(empty);
+        }
+        data.entries.forEach(function (entry) {
+            var li = document.createElement('li');
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-sm text-zinc-200 hover:bg-skynet-dark/50 transition';
+            var icon = document.createElement('i');
+            icon.className = 'fas ' + (entry.type === 'drive' ? 'fa-hdd' : 'fa-folder') + ' w-4 shrink-0 text-center';
+            var label = document.createElement('span');
+            label.className = 'min-w-0 break-all';
+            label.textContent = entry.name;
+            b.appendChild(icon);
+            b.appendChild(label);
+            b.onclick = function () { loadWsDir(entry.fullPath); };
+            li.appendChild(b);
+            list.appendChild(li);
+        });
+        if (data.truncated) {
+            var more = document.createElement('li');
+            more.className = 'px-4 py-3 text-xs text-skynet-muted';
+            more.textContent = 'List truncated.';
+            list.appendChild(more);
+        }
+    }
+    function useWsFolder() {
+        if (!wsBrowseCurrent) return;
+        document.getElementById('wsFolderPath').value = wsBrowseCurrent;
+        document.getElementById('wsFolderText').textContent = wsBrowseCurrent;
+        closeWsBrowse();
+    }
+</script>

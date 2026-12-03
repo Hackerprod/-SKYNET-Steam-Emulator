@@ -199,7 +199,10 @@ public sealed class SteamCmdService
     public static string ExpectedContentDirectory(string jobDirectory, ulong itemId) =>
         Path.Combine(jobDirectory, "steamapps", "workshop", "content", "570", WorkshopConstants.FormatId(itemId));
 
-    public SteamCmdFetchResult Fetch(bool isAdmin, uint appId, string itemIdText, WorkshopImportRequest metadata)
+    /// <summary>True when the configured steamcmd path is fully qualified and the file exists.</summary>
+    public bool IsConfigured => Path.IsPathFullyQualified(_options.ExePath) && File.Exists(_options.ExePath);
+
+    public SteamCmdFetchResult Fetch(bool isAdmin, uint appId, string itemIdText, WorkshopImportRequest metadata, CancellationToken cancel = default)
     {
         if (!isAdmin)
         {
@@ -216,7 +219,7 @@ public sealed class SteamCmdService
             return Fail(SteamCmdOutcome.InvalidId, "the item id must be a number", 0);
         }
 
-        if (!Path.IsPathFullyQualified(_options.ExePath) || !File.Exists(_options.ExePath))
+        if (!IsConfigured)
         {
             return Fail(SteamCmdOutcome.NotConfigured, "steamcmd was not found at the configured path", id);
         }
@@ -242,6 +245,11 @@ public sealed class SteamCmdService
                 _options.Timeout,
                 () =>
                 {
+                    if (cancel.IsCancellationRequested)
+                    {
+                        return true; // the server is stopping: the runner kills the whole process tree
+                    }
+
                     // Signal 1: the sum of the file lengths, each read through a handle. Trusted whenever every file could be measured.
                     // Signal 2, only when some file could NOT be opened for measuring (a writer holding it exclusively with
                     // FileShare.None: the listing size and a handle cannot see it, but NTFS allocates clusters as it grows):
@@ -270,6 +278,11 @@ public sealed class SteamCmdService
             _logger.LogInformation(
                 "steamcmd job {Job}: item {Id} exit {Exit} timedOut {TimedOut} aborted {Aborted} bytes {Bytes} ms {Ms} content {Content}",
                 jobId, id, run.ExitCode?.ToString() ?? "none", run.TimedOut, run.Aborted, bytes, stopwatch.ElapsedMilliseconds, hasFile);
+
+            if (cancel.IsCancellationRequested)
+            {
+                return Fail(SteamCmdOutcome.Failed, "the server is stopping; the job was cancelled", id);
+            }
 
             if (run.TimedOut)
             {

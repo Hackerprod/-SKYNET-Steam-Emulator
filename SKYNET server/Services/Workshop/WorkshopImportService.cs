@@ -129,6 +129,12 @@ public sealed class WorkshopImportService
                         return Conflict(id);
                     }
 
+                    if (existing == null)
+                    {
+                        // No row means nothing is served from this id: files left by a delete that could not remove them are stale.
+                        WorkshopStorage.TryDelete(_storage.ItemDirectory(WorkshopConstants.AllowedApp, id));
+                    }
+
                     expectedRevision = (existing?.Revision ?? 0) + 1;
                 }
 
@@ -313,7 +319,7 @@ public sealed class WorkshopImportService
     {
         using var db = _db.CreateDbContext();
         var row = db.WorkshopItems.SingleOrDefault(r => r.PublishedFileId == id);
-        if (row == null || row.Hosted)
+        if (row == null || row.Hosted || row.ConsumerAppId != WorkshopConstants.AllowedApp)
         {
             return false;
         }

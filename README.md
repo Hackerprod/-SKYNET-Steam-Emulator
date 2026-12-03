@@ -189,7 +189,7 @@ IDs are allocated by the server only: web accounts are "highest account id + 1" 
 
 Groups under `/api`: `auth/steam/session`, `users`, `friends`, `presence`, `stats`, `events`, `lobbies`, `storage`, `auth/tickets`, `gameservers`, `networking/sdr`, `network/p2p`, `gamecoordinator`, `workshop`, `leaderboards`, `apps`, `admin/overview`. The API is stateful: session tokens, active users, lobby ownership, pending events and game server claims affect responses.
 
-Hosted Workshop (Dota 2 bot scripts only, local network only): the server stores packages an admin imports from a folder or zip, or fetches with steamcmd (one public item id, anonymous login). Every source goes through one validator that repackages it into `Data\Workshop\570\<id>\r<rev>\package.zip`; hosted items start hidden and are served only while public and not banned, and clients cannot create or change them. There are no votes.
+Hosted Workshop (Dota 2 bot scripts only, local network only): the server stores packages an admin imports from a folder or zip, or fetches with steamcmd (one public item id, anonymous login). Every source goes through one validator that repackages it into `Data\Workshop\570\<id>\r<rev>\package.zip`; hosted items start hidden and are served only while public and not banned, and clients cannot create or change them. There are no votes. The admin Workshop page (`/admin/workshop`) lists, imports, fetches, edits, shows/hides and deletes items and resolves ids already registered by a client; showing an item needs a package and a licence note.
 
 ## Admin captures
 
