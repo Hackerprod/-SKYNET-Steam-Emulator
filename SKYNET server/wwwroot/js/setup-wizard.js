@@ -433,7 +433,7 @@
                     $('reviewView').classList.add('hidden');
                     $('doneView').classList.remove('hidden');
                     var stepper = document.querySelector('nav[aria-label="Setup progress"]');
-                    if (stepper) { paintStepper(4); var items = document.querySelectorAll('.wiz-dotitem'); for (var k = 0; k < items.length; k++) { items[k].setAttribute('data-state', 'done'); items[k].removeAttribute('aria-current'); } $('wizFill').style.width = '100%'; }
+                    if (stepper) { paintStepper(4); var cap = $('wizCaption'); if (cap) { cap.textContent = 'Setup complete'; } var items = document.querySelectorAll('.wiz-dotitem'); for (var k = 0; k < items.length; k++) { items[k].setAttribute('data-state', 'done'); items[k].removeAttribute('aria-current'); } $('wizFill').style.width = '100%'; }
                     announce('Setup finished. You can go to the panel now.');
                     $('h-done').focus();
                     return;

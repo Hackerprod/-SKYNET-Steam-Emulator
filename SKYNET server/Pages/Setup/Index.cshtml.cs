@@ -153,7 +153,7 @@ public class IndexModel : PageModel
                 var ip = form["advertisedIp"].ToString();
                 return GameServerSettingsService.IsValidAdvertisedIp(ip)
                     ? new JsonResult(new { success = true })
-                    : Json(StatusCodes.Status400BadRequest, new { success = false, message = $"'{ip.Trim()}' is not a valid IPv4 address." });
+                    : Json(StatusCodes.Status400BadRequest, new { success = false, message = $"'{ip.Trim()}' is not a valid IP address (four decimal numbers 0-255, or IPv6)." });
             }
             default:
                 return Json(StatusCodes.Status400BadRequest, new { success = false, message = "Unknown step." });

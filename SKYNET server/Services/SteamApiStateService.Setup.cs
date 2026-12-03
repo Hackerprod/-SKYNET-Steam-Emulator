@@ -209,10 +209,9 @@ public sealed partial class SteamApiStateService
             var before = settings.Current;
             if (request.NetworkChanged)
             {
-                var advertised = request.AdvertisedIp.Trim();
-                if (!GameServerSettingsService.IsValidAdvertisedIp(advertised))
+                if (!GameServerSettingsService.TryCanonicalAdvertisedIp(request.AdvertisedIp, out var advertised))
                 {
-                    return new FirstRunFinishResult { Outcome = FirstRunFinishOutcome.Invalid, Field = "network", Message = $"'{advertised}' is not a valid IPv4 address." };
+                    return new FirstRunFinishResult { Outcome = FirstRunFinishOutcome.Invalid, Field = "network", Message = $"'{request.AdvertisedIp.Trim()}' is not a valid IP address (four decimal numbers 0-255, or IPv6)." };
                 }
 
                 if (!string.Equals(advertised, before.AdvertisedServerIp, StringComparison.Ordinal) || request.DedicatedEnabled != before.DedicatedEnabled)
@@ -221,6 +220,7 @@ public sealed partial class SteamApiStateService
                 }
             }
 
+            var fileBefore = networkToApply != null ? settings.CaptureFile() : default;
             if (networkToApply != null)
             {
                 var applied = settings.ApplyStrict(networkToApply);
@@ -235,7 +235,7 @@ public sealed partial class SteamApiStateService
             {
                 if (networkToApply != null)
                 {
-                    settings.ApplyStrict(before); // best effort: put the previous values back
+                    settings.RestoreFile(before, fileBefore); // the exact previous bytes, not just the same values
                 }
 
                 return result.Status switch

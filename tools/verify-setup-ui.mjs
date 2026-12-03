@@ -141,6 +141,7 @@ async function flow(width, height, mobile, run) {
   await layout(page, 'done', width);
   await shot(page, `${tag}-5-done`);
   check(await page.$eval('#goPanel', e => e.getAttribute('href')) === '/admin' && await page.$eval('#goDota', e => e.getAttribute('href')) === '/admin#dota', `finish @${width}: the final screen has the panel button and the optional Dota 2 button`);
+  check((await page.$eval('#wizCaption', e => e.textContent)) === 'Setup complete', `finish @${width}: the caption says the setup is complete`);
   check((await fetch(base + '/setup')).status === 404, `finish @${width}: /setup => 404 afterwards`);
   await Promise.all([page.waitForNavigation(), page.click('#goDota')]);
   check(page.url().endsWith('/admin#dota') && await page.evaluate(() => !!document.getElementById('dota')), `finish @${width}: "Configure Dota 2" lands on the Dota card of /admin`);

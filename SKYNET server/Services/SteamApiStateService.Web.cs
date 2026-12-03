@@ -510,7 +510,7 @@ public sealed partial class SteamApiStateService
 
         if (account != null)
         {
-            _state.WebAccounts.Remove(account.Username);
+            _state.WebAccounts.Remove(NormalizeUsername(account.Username));
         }
 
         if (deletedUser != null)

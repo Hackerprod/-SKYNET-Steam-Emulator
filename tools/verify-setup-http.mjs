@@ -117,6 +117,12 @@ try {
   check((await post('/setup?handler=Validate', { step: 'admin', username: 'a' }, token1)).status === 401, 'Validate before the code => 401');
   check((await post('/setup?handler=Finish', { username: 'owner', password: 'correct horse battery', confirm: 'correct horse battery' }, token1)).status === 401, 'Finish before the code => 401');
 
+  const big = await post('/setup?handler=Verify', { code: 'A'.repeat(40000) }, token1);
+  check(big.status === 413, 'a body over 16 KB to /setup => 413', String(big.status));
+  const chunked = await fetch(base + '/setup?handler=Verify', { method: 'POST', headers: { ...FORM, RequestVerificationToken: token1, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') }, duplex: 'half', body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('code=' + 'A'.repeat(40000))); c.close(); } }) });
+  check(chunked.status === 413, 'a chunked body over 16 KB => 413', String(chunked.status));
+  await sleep(300);
+  check(!/BadHttpRequestException|Unhandled exception/i.test(output), 'oversized bodies are not logged as unhandled errors');
   check((await post('/setup?handler=Verify', { code: code1 }, null)).status === 400, 'POST without an antiforgery token => 400');
   check((await post('/setup?handler=Verify', { code: code1 }, 'not-a-token')).status === 400, 'POST with a bad antiforgery token => 400');
   for (let i = 0; i < 5; i++) {

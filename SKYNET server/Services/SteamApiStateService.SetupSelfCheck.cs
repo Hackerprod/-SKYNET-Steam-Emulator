@@ -2,6 +2,7 @@ using System.Net;
 using System.Reflection;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -260,6 +261,13 @@ public sealed partial class SteamApiStateService
         Check(SetupRules.ValidatePassword("Owner-Owner", "owner-owner") != null, "passwords: not equal to the username (any case)");
         Check(SetupRules.ValidatePassword("Steam2026", "owner") != null && SetupRules.ValidatePassword("STEAM2026", "owner") != null && SetupRules.ValidatePassword("12345678", "owner") != null, "passwords: the old default and common ones are refused");
 
+        Check(SetupRules.ValidatePassword(new string(' ', 10), "owner") != null && SetupRules.ValidatePassword("steam2026 ", "owner") != null && SetupRules.ValidatePassword("  Steam2026", "owner") != null && SetupRules.ValidatePassword(" STEAM2026 ", "owner") != null,
+            "passwords: ten spaces and the old default padded with spaces / in other case are refused");
+        Check(SetupRules.ValidatePassword("owner-name  ", "owner-name") != null && SetupRules.ValidatePassword("a b c d e f g", "owner") == null, "passwords: the username padded with spaces is refused; spaces inside a phrase are fine");
+        Check(new[] { "1", "1.2.3", "1.2.3.4.5", "010.001.001.001", "256.1.1.1", "1.2.3.04", "1.2.3.", "a.b.c.d", "1.2.3.4%1", "fe80::1%2", "0x7f.0.0.1" }.All(x => !GameServerSettingsService.IsValidAdvertisedIp(x)), "advertised IP: short, padded, out-of-range and scoped forms are refused");
+        Check(GameServerSettingsService.TryCanonicalAdvertisedIp(" 10.0.0.1 ", out var canonV4) && canonV4 == "10.0.0.1" && GameServerSettingsService.TryCanonicalAdvertisedIp("2001:DB8:0::1", out var canonV6) && canonV6 == "2001:db8::1"
+              && GameServerSettingsService.TryCanonicalAdvertisedIp("AUTO", out var canonAuto) && canonAuto == "auto" && GameServerSettingsService.TryCanonicalAdvertisedIp("", out var canonEmpty) && canonEmpty == "", "advertised IP: valid forms are accepted in canonical text");
+
         // ---- 5. atomic apply -----------------------------------------------------------------------------------------
         (SteamApiStateService Service, SetupGate Gate, GameServerSettingsService Settings, string Folder, string Session) Pending(string name, IDictionary<string, string?>? config = null)
         {
@@ -317,12 +325,17 @@ public sealed partial class SteamApiStateService
         r = Finish(failWrite.Service, failWrite.Settings, failWrite.Gate, Req(failWrite.Session, network: true, advertised: "10.1.1.1", dedicated: false));
         Check(r.Outcome == FirstRunFinishOutcome.Failed && r.Field == "network" && NothingCreated(failWrite.Service, failWrite.Gate) && failWrite.Settings.Current == beforeNet, "a failing settings write => clean error, no admin, settings unchanged");
 
+        Check(!File.Exists(Path.Combine(failWrite.Folder, "appsettings.json.tmp")), "a failed settings write leaves no appsettings.json.tmp behind");
+
         var failFlush = Pending("fail-flush");
+        var originalSettings = Encoding.UTF8.GetBytes("{\r\n   \"Logging\":   { \"X\": 1 },\t\"Server\": {\"AdvertisedIp\":\"\"}\r\n}\r\n");
+        File.WriteAllBytes(Path.Combine(failFlush.Folder, "appsettings.json"), originalSettings);
         failFlush.Service.SetupFlushOverride = () => throw new IOException("disk full");
         var flushBefore = failFlush.Settings.Current;
         r = Finish(failFlush.Service, failFlush.Settings, failFlush.Gate, Req(failFlush.Session, network: true, advertised: "10.2.2.2", dedicated: false));
         Check(r.Outcome == FirstRunFinishOutcome.Failed && NothingCreated(failFlush.Service, failFlush.Gate), "a failing flush => no admin, no session, no active web user, still pending");
         Check(failFlush.Settings.Current == flushBefore && failFlush.Gate.IsSessionValid(failFlush.Session) && File.Exists(failFlush.Gate.CodeFilePath), "...and the settings are put back; the wizard can be retried with the same session");
+        Check(File.ReadAllBytes(Path.Combine(failFlush.Folder, "appsettings.json")).AsSpan().SequenceEqual(originalSettings) && !File.Exists(Path.Combine(failFlush.Folder, "appsettings.json.tmp")), "...and appsettings.json has its exact original bytes again, with no .tmp left");
         failFlush.Service.SetupFlushOverride = () => { };
         r = Finish(failFlush.Service, failFlush.Settings, failFlush.Gate, Req(failFlush.Session, network: true, advertised: "10.2.2.2", dedicated: false));
         Check(r.Outcome == FirstRunFinishOutcome.Done, "...and the retry then succeeds");

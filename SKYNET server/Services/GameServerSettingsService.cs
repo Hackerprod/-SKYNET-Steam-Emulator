@@ -68,11 +68,9 @@ public sealed class GameServerSettingsService
     public (bool Success, string Message, GameServerSettings Settings) Apply(GameServerSettings incoming)
     {
         var advertised = (incoming.AdvertisedServerIp ?? string.Empty).Trim();
-        if (advertised.Length != 0 &&
-            !string.Equals(advertised, "auto", StringComparison.OrdinalIgnoreCase) &&
-            !IsIPv4(advertised))
+        if (!TryCanonicalAdvertisedIp(advertised, out advertised))
         {
-            return (false, $"'{advertised}' is not a valid IPv4 address.", _current);
+            return (false, $"'{incoming.AdvertisedServerIp?.Trim()}' is not a valid IP address.", _current);
         }
 
         var bind = (incoming.DedicatedBindIp ?? string.Empty).Trim();
@@ -107,9 +105,9 @@ public sealed class GameServerSettingsService
     public (bool Success, string Message, GameServerSettings Settings) ApplyStrict(GameServerSettings incoming)
     {
         var advertised = (incoming.AdvertisedServerIp ?? string.Empty).Trim();
-        if (!IsValidAdvertisedIp(advertised))
+        if (!TryCanonicalAdvertisedIp(advertised, out advertised))
         {
-            return (false, $"'{advertised}' is not a valid IPv4 address.", _current);
+            return (false, $"'{incoming.AdvertisedServerIp?.Trim()}' is not a valid IP address.", _current);
         }
 
         var bind = (incoming.DedicatedBindIp ?? string.Empty).Trim();
@@ -141,11 +139,81 @@ public sealed class GameServerSettingsService
         return (true, "Game server settings saved.", normalized);
     }
 
-    /// <summary>Empty, "auto" or a dotted IPv4 address.</summary>
-    public static bool IsValidAdvertisedIp(string? value)
+    /// <summary>Empty, "auto", a dotted IPv4 address or an IPv6 address (see <see cref="TryCanonicalAdvertisedIp"/>).</summary>
+    public static bool IsValidAdvertisedIp(string? value) => TryCanonicalAdvertisedIp(value, out _);
+
+    /// <summary>
+    /// Empty and "auto" stay as they are; IPv4 needs four decimal octets 0-255 without leading zeros (so "1", "1.2.3" and "010.001.001.001"
+    /// are refused); IPv6 must parse and is stored in its canonical text form.
+    /// </summary>
+    public static bool TryCanonicalAdvertisedIp(string? value, out string canonical)
     {
-        var advertised = (value ?? string.Empty).Trim();
-        return advertised.Length == 0 || string.Equals(advertised, "auto", StringComparison.OrdinalIgnoreCase) || IsIPv4(advertised);
+        canonical = (value ?? string.Empty).Trim();
+        if (canonical.Length == 0)
+        {
+            return true;
+        }
+
+        if (string.Equals(canonical, "auto", StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = "auto";
+            return true;
+        }
+
+        if (IsStrictIPv4(canonical))
+        {
+            return true;
+        }
+
+        if (canonical.Contains(':') && !canonical.Contains('%') && IPAddress.TryParse(canonical, out var v6) && v6.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            canonical = v6.ToString();
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsStrictIPv4(string value) =>
+        System.Text.RegularExpressions.Regex.IsMatch(value, @"^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>The settings file as it is on disk, taken before a write, so a rollback can put back the exact bytes.</summary>
+    public readonly record struct FileSnapshot(bool Existed, byte[]? Bytes);
+
+    public FileSnapshot CaptureFile()
+    {
+        try
+        {
+            return File.Exists(_appSettingsPath) ? new FileSnapshot(true, File.ReadAllBytes(_appSettingsPath)) : new FileSnapshot(false, null);
+        }
+        catch (IOException)
+        {
+            return new FileSnapshot(false, null);
+        }
+    }
+
+    /// <summary>Puts the previous values back in memory and the previous file bytes (or no file) on disk. Best effort.</summary>
+    public void RestoreFile(GameServerSettings previous, FileSnapshot snapshot)
+    {
+        lock (_sync)
+        {
+            _current = previous;
+            try
+            {
+                if (snapshot.Existed && snapshot.Bytes != null)
+                {
+                    File.WriteAllBytes(_appSettingsPath, snapshot.Bytes);
+                }
+                else if (File.Exists(_appSettingsPath))
+                {
+                    File.Delete(_appSettingsPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not restore {Path}", _appSettingsPath);
+            }
+        }
     }
 
     private static GameServerSettings Normalize(GameServerSettings settings) => settings with
@@ -187,9 +255,17 @@ public sealed class GameServerSettingsService
 
             var json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
             var tempPath = _appSettingsPath + ".tmp";
-            File.WriteAllText(tempPath, json);
-            // Atomic replace so a concurrent config reload never reads a half-written file.
-            File.Move(tempPath, _appSettingsPath, overwrite: true);
+            try
+            {
+                File.WriteAllText(tempPath, json);
+                // Atomic replace so a concurrent config reload never reads a half-written file.
+                File.Move(tempPath, _appSettingsPath, overwrite: true);
+            }
+            catch
+            {
+                try { File.Delete(tempPath); } catch (Exception) { /* nothing more to do */ }
+                throw;
+            }
         }
     }
 

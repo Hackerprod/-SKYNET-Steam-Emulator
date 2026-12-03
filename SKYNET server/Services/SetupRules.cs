@@ -12,11 +12,12 @@ public static class SetupRules
 
     private static readonly Regex UsernamePattern = new("^[A-Za-z0-9._-]{3,32}$", RegexOptions.CultureInvariant);
 
-    private static readonly HashSet<string> DeniedPasswords = new(StringComparer.OrdinalIgnoreCase)
+    // Compared against the trimmed, lower-cased password. Entries shorter than the minimum are pointless, except "steam2026": the
+    // old default, which must still be refused when padded with spaces to reach the minimum.
+    private static readonly HashSet<string> DeniedPasswords = new(StringComparer.Ordinal)
     {
-        "Steam2026", "Steam2025", "Steam2024", "password", "password1", "password123", "passw0rd123", "12345678", "123456789",
-        "1234567890", "0123456789", "qwertyuiop", "qwerty12345", "1q2w3e4r5t", "abcdefghij", "letmein123", "changeme123",
-        "administrator", "adminadmin", "admin12345", "skynet", "skynetemu", "skynet123", "skynet2026", "hackerprod"
+        "steam2026", "password123", "passw0rd123", "1234567890", "0123456789", "qwertyuiop", "qwerty12345", "1q2w3e4r5t", "abcdefghij",
+        "letmein123", "changeme123", "administrator", "adminadmin", "admin12345", "skynet2026", "skynetemu1", "iloveyou12", "welcome123"
     };
 
     /// <summary>Null when the (already trimmed) username is acceptable, otherwise the message to show.</summary>
@@ -44,12 +45,17 @@ public static class SetupRules
             return $"Use at most {MaxPasswordLength} characters for the password.";
         }
 
-        if (string.Equals(password, (username ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            return "The password needs at least one character that is not a space.";
+        }
+
+        if (string.Equals(password.Trim(), (username ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase))
         {
             return "The password cannot be the same as the username.";
         }
 
-        if (DeniedPasswords.Contains(password))
+        if (DeniedPasswords.Contains(password.Trim().ToLowerInvariant()))
         {
             return "That password is too common. Choose another one.";
         }

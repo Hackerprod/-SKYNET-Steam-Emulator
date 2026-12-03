@@ -333,6 +333,34 @@ app.Use(async (context, next) =>
         return;
     }
 
+    if (isSetup)
+    {
+        // The wizard's forms are tiny: a larger body is refused with 413 instead of surfacing as an unhandled server error.
+        const long MaxSetupBody = 16 * 1024;
+        if (context.Request.ContentLength > MaxSetupBody)
+        {
+            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+            return;
+        }
+
+        var sizeLimit = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+        if (sizeLimit is { IsReadOnly: false })
+        {
+            sizeLimit.MaxRequestBodySize = MaxSetupBody;
+        }
+
+        try
+        {
+            await next();
+        }
+        catch (Microsoft.AspNetCore.Http.BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge && !context.Response.HasStarted)
+        {
+            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+        }
+
+        return;
+    }
+
     if (isSetup || IsPathUnder(path, "/api") || IsPathUnder(path, "/mcp") || IsPathUnder(path, "/Error"))
     {
         await next();
