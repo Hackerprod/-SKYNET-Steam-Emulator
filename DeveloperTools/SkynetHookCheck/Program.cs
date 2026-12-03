@@ -27,6 +27,7 @@ internal static class Program
             case "slots": return Slots(rest);
             case "selftest": return SelfTest(rest);
             case "iat": return Iat(rest);
+            case "e2e": return ContentChecks.E2E(rest);
             case "netsockets": return NetSockets.Run();
             case "mms": return MatchmakingServers.Run();
             case "smallifaces": Log.Open(Path.Combine(Path.GetTempPath(), "skynet-hook-selftest")); return SmallIfaces.Run() == 0 ? 0 : 1;
