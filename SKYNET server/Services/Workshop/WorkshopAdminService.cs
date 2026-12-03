@@ -66,14 +66,26 @@ public sealed class WorkshopAdminService
     private readonly object _jobLock = new();
     private WorkshopFetchStatus _fetch = new();
     private Task _fetchTask = Task.CompletedTask;
+    private readonly CancellationToken _stopping;
 
     public WorkshopAdminService(
         IDbContextFactory<SteamDbContext> db,
         WorkshopImportService import,
         SteamCmdService steamCmd,
         WorkshopMetadataClient? metadata,
-        ILogger<WorkshopAdminService>? logger = null)
+        ILogger<WorkshopAdminService>? logger = null,
+        CancellationToken stopping = default)
     {
+        _stopping = stopping;
+        if (stopping.CanBeCanceled)
+        {
+            // Shutdown waits (bounded) for the running job: the callback in the runner kills steamcmd and the job folder is removed.
+            stopping.Register(() =>
+            {
+                try { FetchTask.Wait(TimeSpan.FromSeconds(15)); } catch { /* shutting down */ }
+            });
+        }
+
         _db = db;
         _import = import;
         _steamCmd = steamCmd;
@@ -128,6 +140,12 @@ public sealed class WorkshopAdminService
             OwnerSteamId = r.OwnerSteamId,
             Subscribers = counts.GetValueOrDefault(r.PublishedFileId)
         }).ToList();
+    }
+
+    public int CountForeignRows()
+    {
+        using var db = _db.CreateDbContext();
+        return db.WorkshopItems.AsNoTracking().Count(r => !r.Hosted && r.ConsumerAppId == WorkshopConstants.AllowedApp);
     }
 
     private static Dictionary<ulong, int> SubscriberCounts(SteamDbContext db, List<ulong> ids) =>
@@ -325,8 +343,11 @@ public sealed class WorkshopAdminService
             db.WorkshopSubscriptions.RemoveRange(db.WorkshopSubscriptions.Where(s => s.PublishedFileId == id));
             db.WorkshopItems.Remove(row);
             db.SaveChanges();
-            WorkshopStorage.TryDelete(_import.Storage.ItemDirectory(WorkshopConstants.AllowedApp, id));
-            return new WorkshopAdminResult(true, "Item deleted.", id);
+            var directory = _import.Storage.ItemDirectory(WorkshopConstants.AllowedApp, id);
+            WorkshopStorage.TryDelete(directory);
+            return Directory.Exists(directory)
+                ? new WorkshopAdminResult(true, "Item deleted, but some files could not be removed; they are cleaned at the next import of this id.", id)
+                : new WorkshopAdminResult(true, "Item deleted.", id);
         }
         finally
         {
@@ -371,6 +392,21 @@ public sealed class WorkshopAdminService
         }
     }
 
+    /// <summary>The status for the page load: a finished result is shown once and then cleared (it would otherwise reappear on every load).</summary>
+    public WorkshopFetchStatus TakeFetchStatus()
+    {
+        lock (_jobLock)
+        {
+            var current = _fetch;
+            if (current.State == "done")
+            {
+                _fetch = new WorkshopFetchStatus();
+            }
+
+            return current;
+        }
+    }
+
     /// <summary>Waits for the running fetch job (used by the self-check).</summary>
     internal Task FetchTask
     {
@@ -392,6 +428,12 @@ public sealed class WorkshopAdminService
             return new WorkshopAdminResult(false, "The item id must be a number.");
         }
 
+        if (!_steamCmd.IsConfigured)
+        {
+            // Fail before any network call: the details lookup alone can take seconds.
+            return new WorkshopAdminResult(false, "steamcmd is not configured: steamcmd was not found at the configured path.", id);
+        }
+
         var cleanLicense = CleanText(license, MaxLicense, false);
         var cleanNote = CleanText(sourceNote, MaxSourceNote, true);
         lock (_jobLock)
@@ -409,7 +451,7 @@ public sealed class WorkshopAdminService
                 try
                 {
                     var request = await BuildFetchRequestAsync(id, cleanLicense, cleanNote).ConfigureAwait(false);
-                    var result = _steamCmd.Fetch(true, WorkshopConstants.AllowedApp, WorkshopConstants.FormatId(id), request);
+                    var result = _steamCmd.Fetch(true, WorkshopConstants.AllowedApp, WorkshopConstants.FormatId(id), request, _stopping);
                     done = new WorkshopFetchStatus
                     {
                         State = "done",
@@ -454,7 +496,8 @@ public sealed class WorkshopAdminService
             return request;
         }
 
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_stopping);
+        cancellation.CancelAfter(TimeSpan.FromSeconds(30));
         var details = await _metadata.GetDetailsAsync(id, cancellation.Token).ConfigureAwait(false);
         if (details == null)
         {

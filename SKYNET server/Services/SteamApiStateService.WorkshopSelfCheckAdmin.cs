@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using Microsoft.EntityFrameworkCore;
 using SKYNET_server.Persistence;
@@ -9,8 +10,9 @@ namespace SKYNET_server.Services;
 // Part of `--verify-workshop`: the service behind the admin page (list, edit, show/hide, delete, conflict resolution, steamcmd job).
 public sealed partial class SteamApiStateService
 {
-    private static void RunWorkshopAdminChecks(IDbContextFactory<SteamDbContext> factory, WorkshopStorage storage, Func<ulong> owner, string work, Action<bool, string> check)
+    private static void RunWorkshopAdminChecks(IDbContextFactory<SteamDbContext> factory, WorkshopStorage storage, SteamApiStateService state, string work, Action<bool, string> check)
     {
+        Func<ulong> owner = state.EnsureWorkshopPseudoOwner;
         var import = new WorkshopImportService(factory, storage, owner);
         var runner = new FakeRunner();
         var options = new SteamCmdOptions { ExePath = Environment.ProcessPath ?? "C:\\Windows\\System32\\cmd.exe", Timeout = TimeSpan.FromSeconds(30), MaxJobBytes = 1024 * 1024 };
@@ -193,9 +195,138 @@ public sealed partial class SteamApiStateService
         admin.FetchTask.Wait(TimeSpan.FromSeconds(30));
         check(admin.FetchStatus.Outcome == "Conflict" && admin.FetchStatus.Message.Contains("Delete or adopt", StringComparison.Ordinal), "admin fetch: an id used by a client row ends as Conflict with the resolution hint");
 
-        var missing = new WorkshopAdminService(factory, import, new SteamCmdService(import, new SteamCmdOptions { ExePath = Path.Combine(work, "no-such-steamcmd.exe") }, runner), null);
-        missing.StartFetch("4200008", "", "");
-        missing.FetchTask.Wait(TimeSpan.FromSeconds(30));
-        check(missing.FetchStatus.Outcome == "NotConfigured" && missing.FetchStatus.Message.Contains("not configured", StringComparison.Ordinal), "admin fetch: a missing steamcmd is reported as not configured");
+        // A finished status is shown once and then cleared.
+        var shown = admin.TakeFetchStatus();
+        check(shown.State == "done" && admin.TakeFetchStatus().State == "idle" && admin.FetchStatus.State == "idle", "admin fetch: a finished result is shown once on page load and then cleared");
+
+        // A missing steamcmd fails before any network call (the details lookup would take seconds).
+        var handler = new CountingHandler();
+        var missing = new WorkshopAdminService(factory, import, new SteamCmdService(import, new SteamCmdOptions { ExePath = Path.Combine(work, "no-such-steamcmd.exe") }, runner), new WorkshopMetadataClient(handler));
+        var missingWatch = Stopwatch.StartNew();
+        var notConfigured = missing.StartFetch("4200008", "", "");
+        check(!notConfigured.Success && notConfigured.Message.Contains("not configured", StringComparison.Ordinal) && handler.Calls == 0 && missing.FetchStatus.State == "idle" && missingWatch.Elapsed < TimeSpan.FromSeconds(2),
+            "admin fetch: a missing steamcmd answers 'not configured' at once, with no details lookup and no job");
+
+        // Server shutdown: the stopping token aborts the running job (the runner kills the tree) and the job folder goes.
+        using var stopping = new CancellationTokenSource();
+        using var jobStarted = new ManualResetEventSlim(false);
+        var killed = false;
+        runner.Behavior = request =>
+        {
+            jobStarted.Set();
+            WriteTree(request.WorkingDirectory, 4200009, ("hero_selection.lua", "x"));
+            var watch = Stopwatch.StartNew();
+            while (watch.Elapsed < TimeSpan.FromSeconds(20))
+            {
+                if (request.ShouldAbort != null && request.ShouldAbort())
+                {
+                    killed = true;
+                    return new WorkshopProcessResult(null, false, true, string.Empty);
+                }
+
+                Thread.Sleep(20);
+            }
+
+            return new WorkshopProcessResult(0, false, false, string.Empty);
+        };
+        var stoppable = new WorkshopAdminService(factory, import, new SteamCmdService(import, options, runner), null, null, stopping.Token);
+        stoppable.StartFetch("4200009", "", "");
+        var stopWatch = Stopwatch.StartNew();
+        check(jobStarted.Wait(TimeSpan.FromSeconds(10)), "admin fetch: (shutdown) the job is running");
+        stopping.Cancel();
+        stoppable.FetchTask.Wait(TimeSpan.FromSeconds(30));
+        check(killed && stopWatch.Elapsed < TimeSpan.FromSeconds(10) && stoppable.FetchStatus.State == "done" && !stoppable.FetchStatus.Success && !stoppable.ListHosted().Any(i => i.Id == 4200009)
+              && (!Directory.Exists(storage.SteamCmdRoot) || !Directory.EnumerateDirectories(storage.SteamCmdRoot).Any()),
+            $"admin fetch: stopping the server aborts the running job, imports nothing and removes the job folder ({stopWatch.ElapsedMilliseconds} ms)");
+
+        // Defence in depth in the P1a service: another app's row is not deleted or adopted, even called directly.
+        using (var db = factory.CreateDbContext())
+        {
+            db.WorkshopItems.Add(new WorkshopItemRecord { PublishedFileId = 5050730, ConsumerAppId = 730, CreatorAppId = 730, OwnerSteamId = 76561197960287930UL, Title = "CS row" });
+            db.WorkshopSubscriptions.Add(new WorkshopSubscriptionRecord { SteamId = 76561197960287930UL, AppId = 730, PublishedFileId = 5050730, SubscribedAtUtc = DateTime.UtcNow });
+            db.SaveChanges();
+        }
+
+        check(!import.DeleteForeignRow(5050730) && !import.AdoptForeignRow(5050730) && GetRow(factory, 5050730).Title == "CS row" && !GetRow(factory, 5050730).Hosted, "import service: DeleteForeignRow/AdoptForeignRow refuse a row of app 730 when called directly");
+        using (var db = factory.CreateDbContext())
+        {
+            check(db.WorkshopSubscriptions.Any(s => s.PublishedFileId == 5050730), "import service: the other app's subscriptions are untouched");
+        }
+
+        // Files of a deleted item that could not be removed do not survive a later import of the same id.
+        var orphan = Path.Combine(storage.ItemDirectory(570, 5050801), "r7");
+        Directory.CreateDirectory(orphan);
+        File.WriteAllText(Path.Combine(orphan, "package.zip"), "stale");
+        check(admin.ImportFolder(source, "5050801", "t", "", "").Success && !Directory.Exists(orphan) && Directory.Exists(storage.RevisionDirectory(570, 5050801, 1)), "admin: stale revision folders of an id without a row are removed before its import");
+
+        // The foreign rows list is capped; the page shows the total.
+        using (var db = factory.CreateDbContext())
+        {
+            for (var i = 0; i < WorkshopAdminService.MaxForeignRows + 5; i++)
+            {
+                db.WorkshopItems.Add(new WorkshopItemRecord { PublishedFileId = 5060000UL + (ulong)i, ConsumerAppId = 570, CreatorAppId = 570, OwnerSteamId = 76561197960287930UL, Title = "bulk" });
+            }
+
+            db.SaveChanges();
+        }
+
+        check(admin.ListForeignRows().Count == WorkshopAdminService.MaxForeignRows && admin.CountForeignRows() >= WorkshopAdminService.MaxForeignRows + 5, "admin: the client-row list is capped and the total is reported (the page tells the admin)");
+
+        // The gate filter refuses a non-admin before the body (and the antiforgery filter that reads it) is touched.
+        RunAdminGateChecks(state, check);
     }
+
+    private sealed class CountingHandler : HttpMessageHandler
+    {
+        public int Calls;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref Calls);
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+        }
+    }
+
+    // A request body that fails the check if anything reads it.
+    private sealed class ForbiddenBody : Stream
+    {
+        public long Reads;
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => 25L * 1024 * 1024;
+        public override long Position { get => 0; set { } }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) { Interlocked.Increment(ref Reads); return 0; }
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) { Interlocked.Increment(ref Reads); return Task.FromResult(0); }
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) { Interlocked.Increment(ref Reads); return ValueTask.FromResult(0); }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    private static void RunAdminGateChecks(SteamApiStateService state, Action<bool, string> check)
+    {
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection().AddSingleton(state).BuildServiceProvider();
+        foreach (var (name, cookie, ajax) in new[] { ("no cookie", (string?)null, true), ("bogus session cookie", "not-a-session", true), ("no cookie, plain form post", null, false) })
+        {
+            var body = new ForbiddenBody();
+            var http = new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = services };
+            http.Request.Method = "POST";
+            http.Request.ContentType = "multipart/form-data; boundary=x";
+            http.Request.ContentLength = body.Length;
+            http.Request.Body = body;
+            if (ajax) http.Request.Headers["X-Requested-With"] = "XMLHttpRequest";
+            if (cookie != null) http.Request.Headers["Cookie"] = SteamApiStateService.WebSessionCookieName + "=" + cookie;
+            var context = new Microsoft.AspNetCore.Mvc.Filters.AuthorizationFilterContext(
+                new Microsoft.AspNetCore.Mvc.ActionContext(http, new Microsoft.AspNetCore.Routing.RouteData(), new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor()),
+                new List<Microsoft.AspNetCore.Mvc.Filters.IFilterMetadata>());
+            var gate = new AdminRequestGateAttribute(WorkshopUploadModelLimit) { MaxMultipartBytes = WorkshopUploadModelLimit };
+            gate.OnAuthorizationAsync(context).GetAwaiter().GetResult();
+            var refused = ajax ? context.Result is Microsoft.AspNetCore.Mvc.JsonResult { StatusCode: 401 } : context.Result is Microsoft.AspNetCore.Mvc.RedirectToPageResult;
+            check(refused && body.Reads == 0 && http.Features.Get<Microsoft.AspNetCore.Http.Features.IFormFeature>() == null && gate.Order == int.MinValue,
+                $"gate: a 25 MB upload from a non-admin ({name}) is refused before the body is read; the form feature is never set up");
+        }
+    }
+
+    private const long WorkshopUploadModelLimit = 257L * 1024 * 1024;
 }

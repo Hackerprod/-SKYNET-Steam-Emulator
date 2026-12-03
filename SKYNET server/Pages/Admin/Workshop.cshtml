@@ -52,7 +52,7 @@
                 <button type="submit" class="@primaryBtn">Import folder</button>
             </form>
 
-            <form id="wsFormZip" method="post" enctype="multipart/form-data" asp-page-handler="ImportZip" OnComplete="onWsResult" class="hidden space-y-4">
+            <form id="wsFormZip" method="post" enctype="multipart/form-data" asp-page="/Admin/WorkshopUpload" OnSend="onWsZipSend" OnComplete="onWsResult" class="hidden space-y-4">
                 <div>
                     <label for="wsZipFile" class="@labelClass">Zip file <span class="normal-case tracking-normal text-skynet-muted/60">(max 256 MB)</span></label>
                     <input id="wsZipFile" name="zipFile" type="file" accept=".zip,application/zip" class="mt-2 block w-full min-h-11 rounded-lg border border-skynet-border bg-skynet-black px-3 py-2 text-sm text-gray-200 file:mr-3 file:h-9 file:rounded-md file:border-0 file:bg-skynet-accent file:px-4 file:text-xs file:font-black file:uppercase file:tracking-widest file:text-white" />
@@ -160,6 +160,10 @@
             <div class="border-b border-skynet-border px-5 py-4">
                 <h2 class="text-sm font-black uppercase tracking-widest text-white">Client-registered rows</h2>
                 <p class="mt-1 text-xs text-skynet-muted">Rows created by clients in app 570. If an import reports a conflict on one of these ids, delete the row (its subscriptions go too) or adopt it (it becomes a hidden hosted item; subscriptions stay).</p>
+                @if (Model.ForeignRowsTotal > Model.ForeignRows.Count)
+                {
+                    <p class="mt-2 text-xs font-semibold text-yellow-500">Showing the first @Model.ForeignRows.Count of @Model.ForeignRowsTotal rows. Resolve these to see the rest.</p>
+                }
             </div>
             <ul class="divide-y divide-skynet-border">
                 @foreach (var row in Model.ForeignRows)
@@ -269,6 +273,12 @@
     }
     wsTab('folder');
 
+    function onWsZipSend() {
+        var f = document.getElementById('wsZipFile').files[0];
+        if (!f) { showToast('Choose a zip file first.', 'error'); return false; }
+        if (f.size > 256 * 1024 * 1024) { showToast('The zip is larger than the 256 MB limit.', 'error'); return false; }
+        return true;
+    }
     function onWsResult(data) {
         if (data && data.success) {
             wsReload(data.message);

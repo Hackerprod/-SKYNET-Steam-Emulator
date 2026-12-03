@@ -186,7 +186,8 @@ builder.Services.AddSingleton(sp => new WorkshopAdminService(
     sp.GetRequiredService<WorkshopImportService>(),
     sp.GetRequiredService<SteamCmdService>(),
     sp.GetRequiredService<WorkshopMetadataClient>(),
-    sp.GetRequiredService<ILogger<WorkshopAdminService>>()));
+    sp.GetRequiredService<ILogger<WorkshopAdminService>>(),
+    sp.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping));
 builder.Services.AddHostedService<DiscoveryService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DotaDedicatedServerSupervisor>());
 builder.Services.AddHostedService<GameCoordinatorTickService>();

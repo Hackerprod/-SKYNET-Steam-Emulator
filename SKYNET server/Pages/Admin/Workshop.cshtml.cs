@@ -1,6 +1,4 @@
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SKYNET_server.Services;
 using SKYNET_server.Services.Workshop;
@@ -9,43 +7,30 @@ namespace SKYNET_server.Pages.Admin;
 
 /// <summary>
 /// Admin page of the hosted Workshop (Dota 2 bot scripts). Every handler checks the admin web session; every POST is
-/// antiforgery-validated by Razor Pages. Only the zip upload may carry a large body; all other handlers are capped small.
+/// antiforgery-validated by Razor Pages. The gate attribute runs first: it refuses non-admins before any body is read and
+/// caps the request body.
 /// </summary>
-[RequestFormLimits(MultipartBodyLengthLimit = WorkshopModel.MaxUploadBytes + 1024 * 1024, ValueLengthLimit = 64 * 1024)]
+[AdminRequestGate(WorkshopModel.MaxBodyBytes)]
 public class WorkshopModel : PageModel
 {
-    public const long MaxUploadBytes = 256L * 1024 * 1024;
-    private const long MaxSmallBodyBytes = 256 * 1024;
+    /// <summary>Every handler of this page takes small forms; the zip upload has its own page (<see cref="WorkshopUploadModel"/>).</summary>
+    public const long MaxBodyBytes = 256 * 1024;
 
     private readonly SteamApiStateService _state;
     private readonly WorkshopAdminService _workshop;
-    private readonly WorkshopStorage _storage;
 
     public IReadOnlyList<WorkshopAdminItem> Items { get; private set; } = Array.Empty<WorkshopAdminItem>();
     public IReadOnlyList<WorkshopForeignRow> ForeignRows { get; private set; } = Array.Empty<WorkshopForeignRow>();
+    public int ForeignRowsTotal { get; private set; }
     public WorkshopFetchStatus Fetch { get; private set; } = new();
 
     [TempData]
     public string StatusMessage { get; set; } = string.Empty;
 
-    public WorkshopModel(SteamApiStateService state, WorkshopAdminService workshop, WorkshopStorage storage)
+    public WorkshopModel(SteamApiStateService state, WorkshopAdminService workshop)
     {
         _state = state;
         _workshop = workshop;
-        _storage = storage;
-    }
-
-    // Runs before model binding: caps the request body per handler (the Kestrel default would allow 30 MB everywhere).
-    public override void OnPageHandlerSelected(PageHandlerSelectedContext context)
-    {
-        var feature = HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>();
-        if (feature is { IsReadOnly: false })
-        {
-            var name = context.HandlerMethod?.Name ?? string.Empty;
-            feature.MaxRequestBodySize = string.Equals(name, "ImportZip", StringComparison.Ordinal)
-                ? MaxUploadBytes + 1024 * 1024
-                : MaxSmallBodyBytes;
-        }
     }
 
     public IActionResult OnGet()
@@ -58,7 +43,8 @@ public class WorkshopModel : PageModel
         ViewData["Title"] = "Workshop";
         Items = _workshop.ListHosted();
         ForeignRows = _workshop.ListForeignRows();
-        Fetch = _workshop.FetchStatus;
+        ForeignRowsTotal = _workshop.CountForeignRows();
+        Fetch = _workshop.TakeFetchStatus();
         return Page();
     }
 
@@ -101,50 +87,6 @@ public class WorkshopModel : PageModel
     {
         if (!IsAdmin()) return Denied();
         return Respond(_workshop.ImportFolder(folderPath, itemId, title, license, sourceNote));
-    }
-
-    public async Task<IActionResult> OnPostImportZip(IFormFile? zipFile, string? itemId, string? title, string? license, string? sourceNote)
-    {
-        if (!IsAdmin()) return Denied();
-        if (zipFile == null || zipFile.Length == 0)
-        {
-            return Respond(new WorkshopAdminResult(false, "Choose a zip file first."));
-        }
-
-        if (zipFile.Length > MaxUploadBytes)
-        {
-            return Respond(new WorkshopAdminResult(false, "The zip is larger than the 256 MB limit."));
-        }
-
-        // Only the extension is looked at; the client file name never reaches the file system (a server-made name is used).
-        if (!(zipFile.FileName ?? string.Empty).EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-        {
-            return Respond(new WorkshopAdminResult(false, "Only .zip files are accepted."));
-        }
-
-        var staging = _storage.NewStagingDirectory();
-        try
-        {
-            var target = Path.Combine(staging, "upload.zip");
-            await using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                await using var input = zipFile.OpenReadStream();
-                var magic = new byte[2];
-                if (await input.ReadAsync(magic.AsMemory(0, 2)) != 2 || magic[0] != (byte)'P' || magic[1] != (byte)'K')
-                {
-                    return Respond(new WorkshopAdminResult(false, "That file is not a zip archive."));
-                }
-
-                await output.WriteAsync(magic);
-                await input.CopyToAsync(output);
-            }
-
-            return Respond(_workshop.ImportZip(target, itemId, title, license, sourceNote));
-        }
-        finally
-        {
-            WorkshopStorage.TryDelete(staging);
-        }
     }
 
     public IActionResult OnPostFetch(string? itemId, string? license, string? sourceNote)
