@@ -196,6 +196,8 @@ public static class GcScriptSelfCheck
         ok &= ExpectResponse(plugin, context, 9023, 9024, 1, write);
         ok &= ExpectUnhandled(plugin, context, 999999, write);
         ok &= ExpectProtoInt64IsBigInt(contentRoot, write);
+        ok &= ExpectUInt64FieldFromUInt32(contentRoot, write);
+        ok &= ExpectPartyPingBitmaskFlow(plugin, context, friendContext, queuedMessages, write);
 
         foreach (var entry in trace.GetSince(0))
         {
@@ -1519,6 +1521,126 @@ public static class GcScriptSelfCheck
             var itemOk = score != null && score.Value == big;
             write($"proto int64 score {value} -> bigint carrier={score != null}, value={score?.Value}, ok={itemOk}");
             ok &= itemOk;
+        }
+
+        return ok;
+    }
+
+    // A uint32 the script host hands over as a wrapped Int32 fills a proto uint64 field zero-extended;
+    // every other negative number for an unsigned field is still rejected.
+    private static bool ExpectUInt64FieldFromUInt32(string contentRoot, Action<string> write)
+    {
+        var codec = new GameCoordinatorProtoCodec();
+        codec.ConfigureApp(
+            GameCoordinatorAppCatalog.LoadApp(DotaAppId, Path.Combine(contentRoot, "GC", "570")),
+            typeof(GameCoordinatorScriptPlugin).Assembly);
+
+        byte[] Encode(TsValue value)
+        {
+            var obj = new TsObject("CMsgClientPingData");
+            obj.SetField("regionPingFailedBitmask", value);
+            return codec.Encode(DotaAppId, "CMsgClientPingData", new TsObjectValue(obj));
+        }
+
+        var ok = true;
+        var accepted = new (string Name, TsValue Value, ulong Expected)[]
+        {
+            ("Int32 -1", TsValue.FromInt32(-1), 0xFFFFFFFFUL),
+            ("Int32 0", TsValue.FromInt32(0), 0UL),
+            ("Int32 1", TsValue.FromInt32(1), 1UL),
+            ("Int32 int.MinValue", TsValue.FromInt32(int.MinValue), 0x80000000UL),
+            ("Int32 int.MaxValue", TsValue.FromInt32(int.MaxValue), 0x7FFFFFFFUL),
+            ("Int64 2^32-1", TsValue.FromInt64(0xFFFFFFFFL), 0xFFFFFFFFUL),
+            ("BigInt 2^64-1", TsValue.FromBigInt(ulong.MaxValue), ulong.MaxValue)
+        };
+        foreach (var (name, value, expected) in accepted)
+        {
+            ulong? actual = null;
+            try
+            {
+                actual = Deserialize<CMsgClientPingData>(Convert.ToBase64String(Encode(value))).RegionPingFailedBitmask;
+            }
+            catch (Exception ex)
+            {
+                write($"uint64 field {name}: {ex.GetType().Name}");
+            }
+
+            var itemOk = actual == expected;
+            write($"uint64 field {name} -> {actual:X}, expected={expected:X}, ok={itemOk}");
+            ok &= itemOk;
+        }
+
+        var rejected = new (string Name, TsValue Value)[]
+        {
+            ("Int64 -1", TsValue.FromInt64(-1)),
+            ("BigInt -1", TsValue.FromBigInt(-1)),
+            ("BigInt -2^31", TsValue.FromBigInt(int.MinValue))
+        };
+        foreach (var (name, value) in rejected)
+        {
+            var threw = false;
+            try
+            {
+                Encode(value);
+            }
+            catch (InvalidOperationException)
+            {
+                threw = true;
+            }
+
+            write($"uint64 field {name} -> rejected={threw}, ok={threw}");
+            ok &= threw;
+        }
+
+        return ok;
+    }
+
+    // Party member ping bitmask: client request -> party store -> script bridge -> TypeScript -> CSODOTAParty encode.
+    private static bool ExpectPartyPingBitmaskFlow(
+        GameCoordinatorScriptPlugin plugin,
+        GameCoordinatorContext context,
+        GameCoordinatorContext friendContext,
+        List<(ulong SteamId, ApiGCMessage Message)> queuedMessages,
+        Action<string> write)
+    {
+        var previousStore = DotaGcRuntimeServices.PartyStore;
+        var ok = true;
+        try
+        {
+            foreach (var bitmask in new ulong[] { 0xFFFFFFFFUL, 0UL, 1UL, 0x80000000UL, 0x7FFFFFFFUL })
+            {
+                var dbPath = Path.Combine(Path.GetTempPath(), "skynet-gc-selfcheck", Guid.NewGuid().ToString("N"), "party.db");
+                DotaGcRuntimeServices.PartyStore = new DotaPartyStore(dbPath, accountId =>
+                    accountId == context.AccountId
+                        ? new DotaStatsAccountIdentity(context.AccountId, context.SteamId, context.PersonaName)
+                        : accountId == friendContext.AccountId
+                            ? new DotaStatsAccountIdentity(friendContext.AccountId, friendContext.SteamId, friendContext.PersonaName)
+                            : null);
+                queuedMessages.Clear();
+
+                var invite = new CMsgInviteToParty
+                {
+                    SteamId = friendContext.SteamId,
+                    PingData = new CMsgClientPingData { RegionPingFailedBitmask = bitmask }
+                };
+                invite.PingData.RegionCodes = new uint[] { 1, 2 };
+                invite.PingData.RegionPings = new uint[] { 30, 40 };
+                var response = plugin.Exchange(context, RequestFor(context, 4501, Serialize(invite)));
+                var cache = response.Messages
+                    .Where(message => message.MessageType == 24)
+                    .Select(message => Deserialize<CMsgSOCacheSubscribed>(message.PayloadBase64))
+                    .FirstOrDefault(item => item.Objects.Any(entry => entry.TypeId == 2003));
+                var partyPayload = cache?.Objects.FirstOrDefault(item => item.TypeId == 2003)?.ObjectDatas.FirstOrDefault();
+                var party = partyPayload is { Length: > 0 } ? DeserializeBytes<CSODOTAParty>(partyPayload) : null;
+                var actual = party?.Members.FirstOrDefault()?.RegionPingFailedBitmask;
+                var itemOk = response.Handled && actual == bitmask;
+                write($"party ping bitmask {bitmask:X} -> handled={response.Handled}, encoded={actual:X}, ok={itemOk}");
+                ok &= itemOk;
+            }
+        }
+        finally
+        {
+            DotaGcRuntimeServices.PartyStore = previousStore;
         }
 
         return ok;
