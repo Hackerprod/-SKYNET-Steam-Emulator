@@ -167,7 +167,7 @@ pass wins over the default. `Date`, `Content-Length` and `Connection` are set by
 
 ### Errors
 
-`Failure` is a class that extends `Error` (RT-12 and RT-62; S-20 in `TS-RUNTIME-ROADMAP.md`) with a `status` field. Use
+`Failure` is a class that extends `Error` with a `status` field. Use
 `throw failure(status, message)` (the same as `throw new Failure(status, message)`): the dispatcher tests it with
 `instanceof Failure` and answers it with `res.status(status, message)`. Anything else that is thrown ends in the host's HTTP 500
 path (recorded as `error`). `isFailure(value)` is `value instanceof Failure`; a module may use `instanceof` itself.
@@ -372,11 +372,13 @@ through `null` or `undefined` behaves as in JavaScript. Every one of these is an
 
 An array or call spread, a rest in a destructuring and `for (const x of ...)` over `null`, `undefined`, a number, `true`, an
 object (`{}`) or a bigint throw a catchable `TypeError` as well, and `"x" in v` throws a `TypeError` for `null`,
-`undefined`, a number, a boolean and a string (`tests/vm/iterables`, RT-61). Iteration: strings, `Set`, `Map` and
+`undefined`, a number, a boolean and a string (`tests/vm/iterables`). Iteration: strings, `Set`, `Map` and
 generators work in an array spread, a call spread, a rest (`const [a, ...r] = new Set([1, 2, 3])`) and `Array.from`
 (`Array.from(gen)`, `[...gen]`), and `for (const x of generator)` runs lazily and closes the generator on `break`, `return`
-and `throw`. Still different from JavaScript: a destructuring without a rest from a `Set` or a generator gives
-`undefined` (RT-65), and `push`, `splice` and `unshift` with a spread iterable are a host error (RT-66). No module
+and `throw`. An array pattern (`const [a, b] = x`, `[a, b] = x`, nested and parameter patterns) reads in iteration order when `x` is a
+`Set`, a `Map` or a string of static type. Still different from JavaScript: the same pattern over an `any`, a union or a generator
+source, as the property of an object pattern or inside a `for...of` head is read by index (`undefined` for a `Set` or a generator),
+and `push`, `splice` and `unshift` with a spread iterable are a host error. No module
 uses these forms: test `== null` first. What does not throw: `?.`, `??`, `== null` (true for `null` and `undefined`), `{ ...n }` (empty)
 and the read of an absent member of a present object (`undefined`). Typed getters and calls on a possibly null receiver cost
 about 7% with the option on; the option stays on and the TypeScript is fixed instead (a read that can meet `null` is
@@ -393,7 +395,7 @@ Does not compile:
   uses for `break` outside a loop, not a tsc error number; `if (u && v)` itself is accepted). Two function bodies
   with one name in one scope (TS2393), and an overload signature without an implementation in the scope (TS2391)
 - getters, setters and generators in object literals (`{ get x() {} }`, `{ *g() {} }`; one diagnostic each), `this` inside an
-  object-literal method or an arrow function in it (a compile error: the receiver is not passed yet, RT-08b; a class method
+  object-literal method or an arrow function in it (a compile error: the receiver is not passed yet; a class method
   is fine), `Record` with a number of type arguments other than two
 - a rest element that is itself a pattern (`const [a, ...[b, c]] = list`: "Invalid destructuring binding target"), and
   several array-pattern declarators in one statement (`const [a] = x, [b] = y;`: "Unexpected token: Comma"); write one
@@ -404,28 +406,31 @@ Does not compile:
 - inheritance beyond a plain base: a derived class of a generic base (`class IntBox extends Box<number> {}`: the base
   members are not found, `super(...)` in it is rejected), a class that extends `Map` or `Array` (their members are not found),
   and `super.method()` (TS2001, "'super' can only be used in a derived class constructor"); the lint rule rejects
-  `super.method()`. A derived class without a constructor of its own forwards its arguments to the base constructor
-  (RT-62), but a base constructor with a rest parameter needs an explicit constructor in the derived class ("Class 'D'
+  `super.method()`. A derived class without a constructor of its own forwards its arguments to the base constructor,
+  but a base constructor with a rest parameter needs an explicit constructor in the derived class ("Class 'D'
   needs an explicit constructor: the base constructor has a rest parameter"), and two derived classes of the same name
-  without a constructor in different modules are rejected when the modules are linked (RT-30b)
+  without a constructor in different modules are rejected when the modules are linked
 - `readonly` class fields assigned in the constructor, assigning `array.length`
 - assigning anything that is not an `int32` to an integer member or element of an object or array literal: the integer
-  literal widens to `int32` (RT-60), not to `number`, so `const o = { n: 9 }; o.n = 2.5`, `o.n = Date.now()`,
+  literal widens to `int32`, not to `number`, so `const o = { n: 9 }; o.n = 2.5`, `o.n = Date.now()`,
   `o.n = Math.floor(x)`, `o.n = parseInt(s)`, `o.n /= 2`, `o.n = o.n / 2`, `let a = 3; o.n = a * 2` and
   `const a = [9]; a[0] %= 4` are errors ("Cannot assign 'number' to variable of type 'int32'") and a sum that leaves
   the Int32 range wraps (`{ n: 2147483647 }`, `o.n + 1` is -2147483648). Declare the type: `const o: { n: number } = { n: 9 }`,
   `const a: number[] = [9]`, or truncate with `| 0`. Strings, booleans, bigints and fractions widen to their base type
   (`{ s: "a" }` then `s = "b"`); `as const` keeps the literals and makes the members readonly (`tests/vm/widening`)
-- `const a: uint32 = 7` and `const a: float32 = 1` (an integer literal is only assignable to `int32`/`int64`, RT-35)
-- an integer literal of 2^63 or more (`f(9223372036854775808)`, RT-31): write `1e20` or use a bigint
+- `const a: uint32 = 7` and `const a: float32 = 1` (an integer literal is only assignable to `int32`/`int64`)
+- an integer literal of 2^63 or more (`f(9223372036854775808)`): write `1e20` or use a bigint
+- a literal with a spread, an `enum` or a sized number (`uint32`, `float32`, ...) in its expected type, an operand of `concat`, `map` or
+  `flatMap` results, `Array.of` and `as` get no expected type, so a wrong literal there is not checked
+- `yield*`, `yield` as an expression and generator methods in classes or object literals are not supported
 - `import "./x"` (side effects only), `new m.Class()` and `m` as a value or assignment target with `import * as m`,
   and `export default <expression>` (only `export default name;` works)
 - an array literal mixing types (`[1, "a", null]`): declare it as `any[]` first
 - a literal of the wrong shape against a union or a constructor parameter, which are errors as they should be: an extra
   property in an object literal (`f({ a: 1, extra: 2 })`, `new C({ a: 1, extra: 2 })`), a lambda that returns the wrong
   type or array element type in a constructor call, `f(["a"])` against `number[] | null`, `{ kind: "a", y: "q" }`
-  against a discriminated union (RT-59 only added the correct forms below, see "Works")
-- narrowing (RT-10) covers a local, a parameter, `this.x` and `a.b.c` paths tested with `!== null`, `!= null`, truthiness,
+  against a discriminated union (only the correct forms below, see "Works", are accepted)
+- narrowing covers a local, a parameter, `this.x` and `a.b.c` paths tested with `!== null`, `!= null`, truthiness,
   `typeof` and an early exit (`tests/vm/narrowing`), and stops where a write could change the value: these do not
   narrow and the use is a compile error ("Cannot return 'number?' ..."): a write to the value inside a loop that reads
   it, a closure that reads a narrowed `this.x` (even without a write) or a local that is reassigned later, a local that
@@ -468,17 +473,17 @@ Compiles but misbehaves:
   an `any` operand keep 64 bits: `3000000000 | 0` is 3000000000, and `json.parse("3000000000") | 0` is 3000000000
   (`json.parse` returns `any`; JavaScript gives -1294967296): type the value `number` first when 32-bit wrapping matters.
 - an array index that is not a non-negative whole number: a read gives `undefined` (`items[-1]`, `items[1.5]`,
-  `items[NaN]`), a write throws a `TypeError` ("Cannot set non-index property '-1' on an array", RT-45), so `a[i / 2]`
+  `items[NaN]`), a write throws a `TypeError` ("Cannot set non-index property '-1' on an array"), so `a[i / 2]`
   and `a[list.indexOf(x)]` with a miss throw on a write; `tests/vm/conversions`
 - a write to an inner row of a `Record` that does not exist throws a `TypeError` ("Cannot set properties of undefined
-  (setting 'w')", RT-55): create the row first, `n["q"] ??= {}` (or `const row = n["q"] ?? (n["q"] = {})`), then write
+  (setting 'w')"): create the row first, `n["q"] ??= {}` (or `const row = n["q"] ?? (n["q"] = {})`), then write
   `n["q"]["w"]`; see "Null and undefined" below
 - a division of `bigint` by zero known at compile time (`7n / 0n` on two typed locals) is not catchable: it ends the
-  call with `Division by zero` (RT-34); a `bigint` through `any` throws a catchable error
+  call with `Division by zero`; a `bigint` through `any` throws a catchable error
 - arithmetic on `any` follows JavaScript only for `any` operands that are not bigint: mixing a bigint with a number on
   `any` returns a bigint (`7n + 5` gives `12n`; JavaScript would throw).
 - `JSON.parse` accepts at most 1 Mi characters and 64 nesting levels and throws a `RangeError` above that;
-  `json.parse` answers `null` for it like for malformed text (RT-24: larger or configurable limit).
+  `json.parse` answers `null` for it like for malformed text (the limit is fixed).
 - `JSON.stringify` is compact (the indent argument is ignored). An `undefined` object member is left out, an `undefined`
   array element is `null`.
 - `s += x` is O(n^2); build large strings with `Array#join`. Per-byte loops over bodies are slow (about 3 us per
@@ -490,7 +495,7 @@ Compiles but misbehaves:
   thread stack. A TypeScript `throw` is catchable by TypeScript; a host function throws only `Error("Host function
 failed")` (see Errors).
 - two source files that declare a class with the same name and members fail to build with `Class 'X' is declared in
-both 'a.ts' and 'b.ts'`; rename one (classes of the same name with different base classes fail to build as well; empty classes are exempt, but not a derived class without a constructor; per-module class identity is still open, RT-30b).
+both 'a.ts' and 'b.ts'`; rename one (classes of the same name with different base classes fail to build as well; empty classes are exempt, but not a derived class without a constructor; per-module class identity is not supported).
   Functions, constants, interfaces and types may repeat.
 - `keys()`, `values()` and `entries()` of a `URLSearchParams` and `for..of` over it give snapshot arrays;
   `for (const [k, v] of params)` does not parse (use `e[0]`, `e[1]`), `JSON.stringify(params)` is `{}`.
@@ -513,27 +518,29 @@ both 'a.ts' and 'b.ts'`; rename one (classes of the same name with different bas
 Works (checked): an array or object literal passed where the type is a union (`f([9])` and `f({ x: 1, y: 2 })` against
 `number[] | null`, `Point | null`, `T[] | null | undefined`), a narrowed ternary (`const p: Point | null = flag ? { x: 1, y: 1 } : null`),
 literals in constructor arguments (`new Stack([1, 2], null)`, a lambda argument), discriminated unions picked by `kind`
-(`area({ kind: "circle", radius: 2 })`) and tuple unions (`[number, number] | [string]`), RT-59, `tests/vm/unions`; fresh
+(`area({ kind: "circle", radius: 2 })`) and tuple unions (`[number, number] | [string]`; `[T]` is a one-element tuple, not `T[]`; `tests/vm/unions`), a fresh literal in `push`, `unshift`,
+`splice`, `fill`, `with`, `includes`, `indexOf`, `yield` of an annotated generator, `new Set<T>([...])`, `new C<A>(...)` and `satisfies` checked
+against the expected type (a wrong property, a missing one or a wrong element type is a compile error; `tests/vm/literals`); fresh
 literals in object and array literals widen (`const box = { n: 0 }; box.n = 4; box.n += 3; box.n ||= 9`, `{ s: "a" }`,
-`{ ok: false }`, `[9]` then `list[0] = 4`; integers are `int32`, see the int32 limit above, RT-60, `tests/vm/widening`),
+`{ ok: false }`, `[9]` then `list[0] = 4`; integers are `int32`, see the int32 limit above; `tests/vm/widening`),
 iterable spread, rest and `Array.from`, the `TypeError` of a spread, rest, `for..of` and `in` over a non-iterable or
-nullish value (RT-61, `tests/vm/iterables`), `||` and `&&` typed as their operands (`a || 5` with `a: number` is `number`, `s && s + "!"` is `string`, `x || []` keeps the
-array type, `c && 1 || 2` is `number`; RT-53), `||=` and `&&=` on numbers, strings, members and indexes (`let t = 1; t &&= 7`;
+nullish value (`tests/vm/iterables`), `||` and `&&` typed as their operands (`a || 5` with `a: number` is `number`, `s && s + "!"` is `string`, `x || []` keeps the
+array type, `c && 1 || 2` is `number`), `||=` and `&&=` on numbers, strings, members and indexes (`let t = 1; t &&= 7`;
 they do not narrow `let x: number | null` afterwards), a function with local overload signatures (the signatures only type
-the call, one implementation runs, RT-57), module folders and functions named with `-`, `/` or `.` (`sub-dir`, `sub/dir`
-link separately from `sub_dir`, RT-47; `tests/vm/logical`), `async`/`await` (async arrows and functions, `await` on sync values), try/catch/rethrow with thrown
-plain objects, `finally` that runs on `return`, `break` and `continue` (a break or continue leaves no handler behind, a throw in `catch` still runs it), `Error#toString`, closures, default and rest parameters (`f(undefined)` takes the default, RT-40), spread, optional chaining
+the call, one implementation runs), module folders and functions named with `-`, `/` or `.` (`sub-dir`, `sub/dir`
+link separately from `sub_dir`; `tests/vm/logical`), `async`/`await` (async arrows and functions, `await` on sync values), try/catch/rethrow with thrown
+plain objects, `finally` that runs on `return`, `break` and `continue` (a break or continue leaves no handler behind, a throw in `catch` still runs it), `Error#toString`, closures, default and rest parameters (`f(undefined)` takes the default), spread, optional chaining
 (once a `?.` meets `null` or `undefined` the rest of the chain, calls and their arguments included, is not evaluated and
-the result is `undefined`: `lobby?.members.map(...) ?? []`, RT-11; `tests/vm/optionalchain`), `??`, `??=`, template literals,
-`Error` and `class X extends Error` with `instanceof` across files (RT-12: `new Error("m")` has `name` "Error", `String(e)`
+the result is `undefined`: `lobby?.members.map(...) ?? []`; `tests/vm/optionalchain`), `??`, `??=`, template literals,
+`Error` and `class X extends Error` with `instanceof` across files (`new Error("m")` has `name` "Error", `String(e)`
 is "Error: m", `message` and the own fields of a subclass are readable, `JSON.stringify(e)` shows the own fields only;
 `JSON.parse` failures are a `SyntaxError` ("Invalid JSON document") or a `RangeError` ("JSON.parse exceeds supported
 limits"), `tests/vm/errors`), `Object.keys/values/entries/assign` on plain objects, parsed JSON and host-returned objects (a
-`store` row, a nested value, `req.json()`; RT-13, RT-20), destructuring defaults (applied to `undefined` only, not `null`,
-RT-39), elision in array patterns (`const [, b] = list`, `[a, , c]`, RT-67; `tests/vm/patterns`), a derived class without a constructor of its own that forwards its arguments to the base constructor, also across files (RT-62; `tests/vm/classes`), a `let` arrow function used before its initialiser is a catchable `ReferenceError` "Cannot access 'f' before initialization" (RT-58; `tests/vm/tdz`), regular expression literals that start with `=` or hold a double quote (`/=+$/`, `/"uid":\d+/`, RT-19, RT-41),
-nested `Record` writes to an existing row (RT-42), `Record` keys named `constructor` or `toString` (`tests/vm/lang`),
+`store` row, a nested value, `req.json()`), destructuring defaults (applied to `undefined` only, not `null`),
+elision in array patterns (`const [, b] = list`, `[a, , c]`; `tests/vm/patterns`), a derived class without a constructor of its own that forwards its arguments to the base constructor, also across files (`tests/vm/classes`), a `let` arrow function used before its initialiser is a catchable `ReferenceError` "Cannot access 'f' before initialization" (`tests/vm/tdz`), regular expression literals that start with `=` or hold a double quote (`/=+$/`, `/"uid":\d+/`),
+nested `Record` writes to an existing row, `Record` keys named `constructor` or `toString` (`tests/vm/lang`),
 per-iteration `let` bindings in `for` loops, `let` arrow functions that are reassigned or recursive and same-named local
-functions in one module (RT-48, RT-49, RT-50, RT-44: delivered, adopted, no module uses it), classes at the
+functions in one module (no module uses them), classes at the
 top level (constructor-assigned fields, `implements`), generics, interfaces and type aliases, `Map`, `Set`,
 `for..in` over host objects, `for..of` over arrays and `Uint8Array`, tuple types (`[string, string][]`), optional arrow
 parameters, `+` on `any`, `Date.now()`/`Date.parse`, `JSON.parse` (a `SyntaxError` is catchable), `new TextEncoder().encode(string)`, `BigInt`, negative bigint literals (`-5n`), `Map`/`Set` with `bigint` keys, `Array#includes`, `Record<K, V>` (a function type value too: `Record<string, (req: R) => Resp | Promise<Resp>>`), method shorthand in object literals (`{ open(c) {} }`, `async`, computed names), `interface B extends A, C<T>`, `Promise<Promise<T>>` and `Map<number, Map<string, any>>`, `await` of `Response | Promise<Response>`, `export type { }` re-exports, integer literals up to 2^63-1 (larger ones do not compile: `f(9223372036854775808)` fails with "Value was either too large or too small for an Int64"; write `1e20` or use a bigint), modules that start in
