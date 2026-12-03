@@ -68,11 +68,10 @@ public sealed class GameServerSettingsService
     public (bool Success, string Message, GameServerSettings Settings) Apply(GameServerSettings incoming)
     {
         var advertised = (incoming.AdvertisedServerIp ?? string.Empty).Trim();
-        if (advertised.Length != 0 &&
-            !string.Equals(advertised, "auto", StringComparison.OrdinalIgnoreCase) &&
-            !IsIPv4(advertised))
+        // A value already stored (even a legacy invalid one) can be kept as it is while other settings change.
+        if (!string.Equals(advertised, _current.AdvertisedServerIp, StringComparison.Ordinal) && !TryCanonicalAdvertisedIp(advertised, out advertised))
         {
-            return (false, $"'{advertised}' is not a valid IPv4 address.", _current);
+            return (false, $"'{incoming.AdvertisedServerIp?.Trim()}' is not a valid IP address.", _current);
         }
 
         var bind = (incoming.DedicatedBindIp ?? string.Empty).Trim();
@@ -100,6 +99,127 @@ public sealed class GameServerSettingsService
         return (true, "Game server settings saved.", normalized);
     }
 
+    /// <summary>
+    /// Same as <see cref="Apply"/> but the file is written FIRST and a write failure is reported (nothing is applied then), instead of
+    /// being swallowed. Used by the first-run wizard, which must not report success for a setting that would be lost on restart.
+    /// </summary>
+    public (bool Success, string Message, GameServerSettings Settings) ApplyStrict(GameServerSettings incoming)
+    {
+        var advertised = (incoming.AdvertisedServerIp ?? string.Empty).Trim();
+        // A value already stored (even a legacy invalid one) can be kept as it is while other settings change.
+        if (!string.Equals(advertised, _current.AdvertisedServerIp, StringComparison.Ordinal) && !TryCanonicalAdvertisedIp(advertised, out advertised))
+        {
+            return (false, $"'{incoming.AdvertisedServerIp?.Trim()}' is not a valid IP address.", _current);
+        }
+
+        var bind = (incoming.DedicatedBindIp ?? string.Empty).Trim();
+        if (bind.Length == 0)
+        {
+            bind = "0.0.0.0";
+        }
+        else if (!IsIPv4(bind))
+        {
+            return (false, $"Bind IP '{bind}' is not a valid IPv4 address.", _current);
+        }
+
+        var normalized = Normalize(incoming with { AdvertisedServerIp = advertised, DedicatedBindIp = bind });
+        lock (_sync)
+        {
+            try
+            {
+                PersistCore(normalized);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not persist game server settings to {Path}", _appSettingsPath);
+                return (false, "Could not write appsettings.json. Check the folder permissions and try again.", _current);
+            }
+
+            _current = normalized;
+        }
+
+        return (true, "Game server settings saved.", normalized);
+    }
+
+    /// <summary>Empty, "auto", a dotted IPv4 address or an IPv6 address (see <see cref="TryCanonicalAdvertisedIp"/>).</summary>
+    public static bool IsValidAdvertisedIp(string? value) => TryCanonicalAdvertisedIp(value, out _);
+
+    /// <summary>
+    /// Empty and "auto" stay as they are; IPv4 needs four decimal octets 0-255 without leading zeros (so "1", "1.2.3" and "010.001.001.001"
+    /// are refused); IPv6 must parse and is stored in its canonical text form.
+    /// </summary>
+    public static bool TryCanonicalAdvertisedIp(string? value, out string canonical)
+    {
+        canonical = (value ?? string.Empty).Trim();
+        if (canonical.Length == 0)
+        {
+            return true;
+        }
+
+        if (string.Equals(canonical, "auto", StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = "auto";
+            return true;
+        }
+
+        if (IsStrictIPv4(canonical))
+        {
+            return true;
+        }
+
+        // ASCII only (digits of other scripts are not addresses); "::" and IPv4-mapped forms name nothing a client can use.
+        if (canonical.All(c => c < 128) && canonical.Contains(':') && !canonical.Contains('%') && IPAddress.TryParse(canonical, out var v6)
+            && v6.AddressFamily == AddressFamily.InterNetworkV6 && !v6.Equals(IPAddress.IPv6Any) && !v6.IsIPv4MappedToIPv6)
+        {
+            canonical = v6.ToString();
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsStrictIPv4(string value) =>
+        System.Text.RegularExpressions.Regex.IsMatch(value, @"^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>The settings file as it is on disk, taken before a write, so a rollback can put back the exact bytes.</summary>
+    public readonly record struct FileSnapshot(bool Existed, byte[]? Bytes);
+
+    public FileSnapshot CaptureFile()
+    {
+        try
+        {
+            return File.Exists(_appSettingsPath) ? new FileSnapshot(true, File.ReadAllBytes(_appSettingsPath)) : new FileSnapshot(false, null);
+        }
+        catch (IOException)
+        {
+            return new FileSnapshot(false, null);
+        }
+    }
+
+    /// <summary>Puts the previous values back in memory and the previous file bytes (or no file) on disk. Best effort.</summary>
+    public void RestoreFile(GameServerSettings previous, FileSnapshot snapshot)
+    {
+        lock (_sync)
+        {
+            _current = previous;
+            try
+            {
+                if (snapshot.Existed && snapshot.Bytes != null)
+                {
+                    File.WriteAllBytes(_appSettingsPath, snapshot.Bytes);
+                }
+                else if (File.Exists(_appSettingsPath))
+                {
+                    File.Delete(_appSettingsPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not restore {Path}", _appSettingsPath);
+            }
+        }
+    }
+
     private static GameServerSettings Normalize(GameServerSettings settings) => settings with
     {
         AdvertisedServerIp = (settings.AdvertisedServerIp ?? string.Empty).Trim(),
@@ -110,6 +230,19 @@ public sealed class GameServerSettingsService
     private void Persist(GameServerSettings settings)
     {
         try
+        {
+            PersistCore(settings);
+        }
+        catch (Exception ex)
+        {
+            // The hot copy is already updated, so the running server honors the edit;
+            // only persistence across a restart is lost. Surface it, don't crash.
+            _logger.LogWarning(ex, "Could not persist game server settings to {Path}", _appSettingsPath);
+        }
+    }
+
+    private void PersistCore(GameServerSettings settings)
+    {
         {
             JsonObject root = File.Exists(_appSettingsPath)
                 ? JsonNode.Parse(File.ReadAllText(_appSettingsPath)) as JsonObject ?? new JsonObject()
@@ -126,15 +259,17 @@ public sealed class GameServerSettingsService
 
             var json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
             var tempPath = _appSettingsPath + ".tmp";
-            File.WriteAllText(tempPath, json);
-            // Atomic replace so a concurrent config reload never reads a half-written file.
-            File.Move(tempPath, _appSettingsPath, overwrite: true);
-        }
-        catch (Exception ex)
-        {
-            // The hot copy is already updated, so the running server honors the edit;
-            // only persistence across a restart is lost. Surface it, don't crash.
-            _logger.LogWarning(ex, "Could not persist game server settings to {Path}", _appSettingsPath);
+            try
+            {
+                File.WriteAllText(tempPath, json);
+                // Atomic replace so a concurrent config reload never reads a half-written file.
+                File.Move(tempPath, _appSettingsPath, overwrite: true);
+            }
+            catch
+            {
+                try { File.Delete(tempPath); } catch (Exception) { /* nothing more to do */ }
+                throw;
+            }
         }
     }
 
@@ -150,8 +285,7 @@ public sealed class GameServerSettingsService
         return created;
     }
 
-    private static bool IsIPv4(string value) =>
-        IPAddress.TryParse(value, out var parsed) && parsed.AddressFamily == AddressFamily.InterNetwork;
+    private static bool IsIPv4(string value) => IsStrictIPv4(value);
 
     /// <summary>
     /// Usable IPv4 addresses of the host's up interfaces (skips loopback/APIPA), so

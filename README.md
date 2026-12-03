@@ -113,11 +113,17 @@ Launcher: start `SKYNET Steam Client.exe`, add a game executable (any x64 exe; t
 
 The launcher log is `%AppData%\SKYNET\client\launcher.log`.
 
+### First run
+
+A server with no administrator account starts in setup mode: it prints a one-time code (also saved as `<data root>\setup-code.txt`, readable only by the current user, Administrators and SYSTEM) and the address `http://localhost:<port>/setup`. Every other page redirects to `/setup` until the wizard has created the administrator (`/api` and `/mcp` stay reachable); after that `/setup` answers `404` and the code file is deleted. There is no default account, and the wizard only opens again if the server starts with no administrator (for example a restored database or a wrong `Data:Root`).
+
+Limits: whoever can read the console or the code file can run the setup. The code, the password and the setup session travel unencrypted over `http`, and a wrong code is limited to 5 tries per client address per 5 minutes. The password rules apply only in the wizard, and non-admin accounts cannot sign in until the setup is finished.
+
 ## Test
 
 | Check | Command |
 | --- | --- |
-| Server self-checks (no port is bound; each exits non-zero on failure) | `dotnet "SKYNET server\bin\Debug\net8.0\SKYNET server.dll" --verify-persistence` / `--verify-presence` / `--verify-identity` / `--verify-friends` / `--verify-compat` / `--verify-workshop` (the Game Coordinator checks are listed under Game Coordinator) |
+| Server self-checks (no port is bound; each exits non-zero on failure) | `dotnet "SKYNET server\bin\Debug\net8.0\SKYNET server.dll" --verify-persistence` / `--verify-presence` / `--verify-identity` / `--verify-friends` / `--verify-compat` / `--verify-workshop` / `--verify-setup` (the Game Coordinator checks are listed under Game Coordinator) |
 | Hook self-test: builds every embedded interface spec offline, expects `247 interface objects, 7374 slots built, 0 problems` (it also exercises the small interfaces through their native vtables: `smallifaces`) | `DeveloperTools\SkynetHookCheck\bin\Release\net472\SkynetHookCheck.exe selftest` |
 | Slots gate: after a client run, the same client connected to a dedicated server for a minute, and that dedicated server's own run, every slot of the baseline must be hit again (union of the `--hits` files) and the overrides must still be active; the baseline (re-recorded from real runs of the in-memory steamclient) includes the game-server authentication slots, which only a played match reaches, so slots the run did not reach are listed as `MISSING`. Each `slots*.txt` file in `DeveloperTools\SkynetHookCheck\baseline` belongs to the runs of one game | `SkynetHookCheck.exe slots --baseline DeveloperTools\SkynetHookCheck\baseline\slots.txt --hits <client hits.tsv> --hits <client-vs-dedicated hits.tsv> --hits <dedicated hits.tsv>` |
 | GC TypeScript typecheck, lint, format | in the Game Coordinator folder (`SKYNET server\GC\<AppID>`): `npm run` scripts (see `SKYNET server/GC/README.md`) |

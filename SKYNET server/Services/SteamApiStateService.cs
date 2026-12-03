@@ -121,7 +121,6 @@ public sealed partial class SteamApiStateService
         SyncDotaClientVersionWithSteamInf();
         StartBackgroundFlusher();
         RequestStateFlush();
-        EnsureDefaultAdminAccount();
         DotaGcRuntimeServices.StatsStore = _dotaStatsStore;
         DotaGcRuntimeServices.PartyStore = _dotaPartyStore;
         DotaGcRuntimeServices.LobbyInviteStore = _dotaLobbyInviteStore;

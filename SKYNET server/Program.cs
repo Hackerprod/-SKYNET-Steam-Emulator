@@ -111,6 +111,13 @@ if (args.Contains("--verify-compat"))
     return;
 }
 
+// Self-check of the first-run setup wizard: detection, code and limits, rules, atomic apply, lock after completion.
+if (args.Contains("--verify-setup"))
+{
+    Environment.ExitCode = SetupSelfCheck.Run(Console.WriteLine) ? 0 : 1;
+    return;
+}
+
 // Self-check of the hosted Workshop: schema step, import validator and packager (hostile fixtures, the real item folder when present),
 // ownership/visibility rules and the steamcmd acquisition service with a fake runner, on temporary databases and folders.
 if (args.Contains("--verify-workshop"))
@@ -168,6 +175,7 @@ builder.Services.AddSingleton<BackendWebSocketRegistry>();
 builder.Services.AddSingleton<IBackendWebSocketHost, BackendWebSocketHost>();
 builder.Services.AddSingleton<IBackendRouter, BackendRouter>();
 builder.Services.AddSingleton<SteamApiStateService>();
+builder.Services.AddSingleton(sp => new SetupGate(dataRoot, sp.GetRequiredService<ILogger<SetupGate>>()));
 builder.Services.AddSingleton(new WorkshopStorage(dataRoot));
 builder.Services.AddSingleton(sp => new WorkshopImportService(
     sp.GetRequiredService<IDbContextFactory<SteamDbContext>>(),
@@ -234,6 +242,23 @@ app.Services.GetRequiredService<WorkshopStorage>().CleanupStaleWorkAreas();
 _ = app.Services.GetRequiredService<DotaDB>();
 _ = app.Services.GetRequiredService<DedicatedServerService>();
 
+// First-run setup: the gate starts NOT pending and becomes pending only here, once the state is loaded and no administrator exists.
+// Any failure while evaluating leaves it not pending, so an existing install is never locked behind the wizard by a fault.
+var setupGate = app.Services.GetRequiredService<SetupGate>();
+app.Logger.LogInformation("Data root: {DataRoot}", dataRoot);
+{
+    var stateService = app.Services.GetRequiredService<SteamApiStateService>();
+    stateService.AttachSetupGate(setupGate);
+    setupGate.Evaluate(stateService.HasAdminAccount);
+}
+
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    var addresses = app.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>()
+        .Features.Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>()?.Addresses ?? (ICollection<string>)Array.Empty<string>();
+    setupGate.Announce(addresses, GameServerSettingsService.GetHostIPv4Addresses());
+});
+
 app.Lifetime.ApplicationStopping.Register(() =>
 {
     // Flush any pending in-memory changes, then checkpoint so a later force-kill
@@ -290,6 +315,71 @@ app.UseStaticFiles(new StaticFileOptions
         }
     }
 });
+
+// While the first-run setup is pending only the wizard, the API and MCP (both need a session no one has yet) and the error page are
+// reachable; everything else goes to /setup. Once an administrator exists /setup does not exist at all.
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? "/";
+    var isSetup = IsPathUnder(path, "/setup");
+    if (!setupGate.Pending)
+    {
+        if (isSetup)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        await next();
+        return;
+    }
+
+    if (isSetup)
+    {
+        // The wizard's forms are tiny: a larger body is refused with 413 instead of surfacing as an unhandled server error.
+        const long MaxSetupBody = 16 * 1024;
+        if (context.Request.ContentLength > MaxSetupBody)
+        {
+            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+            return;
+        }
+
+        var sizeLimit = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+        if (sizeLimit is { IsReadOnly: false })
+        {
+            sizeLimit.MaxRequestBodySize = MaxSetupBody;
+        }
+
+        try
+        {
+            await next();
+        }
+        catch (Microsoft.AspNetCore.Http.BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge && !context.Response.HasStarted)
+        {
+            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+        }
+
+        return;
+    }
+
+    if (isSetup || IsPathUnder(path, "/api") || IsPathUnder(path, "/mcp") || IsPathUnder(path, "/Error"))
+    {
+        await next();
+        return;
+    }
+
+    if (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
+    {
+        context.Response.Redirect("/setup");
+        return;
+    }
+
+    context.Response.StatusCode = StatusCodes.Status404NotFound;
+});
+
+static bool IsPathUnder(string path, string prefix) =>
+    path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && (path.Length == prefix.Length || path[prefix.Length] == '/');
+
 app.UseRouting();
 app.UseAuthorization();
 

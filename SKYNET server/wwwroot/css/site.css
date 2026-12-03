@@ -63,3 +63,52 @@ input::-webkit-inner-spin-button {
 @media (max-width: 767px) {
   main button, main select, main input[type="text"], main input[type="search"], main input[type="password"], main input:not([type]) { min-height: 40px; }
 }
+
+/* First-run setup wizard (Pages/Setup). Motion is light and fully off under prefers-reduced-motion. */
+.wiz-track { position: absolute; left: 16px; right: 16px; top: 15px; height: 2px; background: #222222; border-radius: 2px; }
+.wiz-fill { height: 100%; width: 0; background: #3b82f6; border-radius: 2px; transition: width 0.35s ease; }
+.wiz-dot { width: 32px; height: 32px; border-radius: 999px; border: 2px solid #222222; background: #0a0a0a; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #888888; transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease; }
+.wiz-dot-check { display: none; font-size: 11px; }
+.wiz-dot-label { color: #888888; transition: color 0.25s ease; }
+.wiz-dotitem[data-state="current"] .wiz-dot { border-color: #3b82f6; color: #ffffff; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.18); }
+.wiz-dotitem[data-state="current"] .wiz-dot-label { color: #ffffff; }
+.wiz-dotitem[data-state="done"] .wiz-dot { background: #3b82f6; border-color: #3b82f6; color: #ffffff; }
+.wiz-dotitem[data-state="done"] .wiz-dot-n { display: none; }
+.wiz-dotitem[data-state="done"] .wiz-dot-check { display: inline; }
+.wiz-dotitem[data-state="done"] .wiz-dot-label { color: #bfdbfe; }
+
+.wiz-step { animation: wiz-in 0.22s ease-out both; }
+@keyframes wiz-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.wiz-sheet { animation: wiz-sheet 0.22s ease-out both; }
+@keyframes wiz-sheet { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (min-width: 640px) {
+  .wiz-sheet { animation-name: wiz-pop; }
+  @keyframes wiz-pop { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+}
+
+.wiz-invalid { border-color: rgba(248, 113, 113, 0.7) !important; }
+.wiz-meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.wiz-meter span { height: 4px; border-radius: 2px; background: #222222; transition: background-color 0.25s ease; }
+.wiz-meter[data-level="1"] span:nth-child(-n+1) { background: #ef4444; }
+.wiz-meter[data-level="2"] span:nth-child(-n+2) { background: #f59e0b; }
+.wiz-meter[data-level="3"] span:nth-child(-n+3) { background: #3b82f6; }
+.wiz-meter[data-level="4"] span { background: #22c55e; }
+
+.wiz-chip[aria-pressed="true"] { border-color: #3b82f6; background: rgba(59, 130, 246, 0.12); color: #ffffff; }
+.wiz-switch { position: relative; width: 56px; height: 44px; border-radius: 12px; background: none; border: 0; padding: 0; }
+.wiz-switch::before { content: ""; position: absolute; left: 2px; right: 2px; top: 6px; bottom: 6px; border-radius: 999px; background: #222222; border: 1px solid #333333; transition: background-color 0.2s ease, border-color 0.2s ease; }
+.wiz-switch-knob { position: absolute; top: 10px; left: 6px; width: 24px; height: 24px; border-radius: 999px; background: #888888; transition: transform 0.2s ease, background-color 0.2s ease; }
+.wiz-switch[aria-checked="true"]::before { background: rgba(59, 130, 246, 0.3); border-color: #3b82f6; }
+.wiz-switch[aria-checked="true"] .wiz-switch-knob { transform: translateX(22px); background: #3b82f6; }
+
+.wiz-tone-ok { color: #22c55e; border-color: rgba(34, 197, 94, 0.3); background: rgba(34, 197, 94, 0.1); }
+.wiz-tone-warn { color: #eab308; border-color: rgba(234, 179, 8, 0.3); background: rgba(234, 179, 8, 0.1); }
+.wiz-tone-none { color: #888888; border-color: #222222; background: transparent; }
+
+.wiz-done { width: 64px; height: 64px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 26px; color: #22c55e; border: 2px solid rgba(34, 197, 94, 0.4); background: rgba(34, 197, 94, 0.1); animation: wiz-check 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+@keyframes wiz-check { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wiz-step, .wiz-sheet, .wiz-done { animation: none !important; }
+  .wiz-fill, .wiz-dot, .wiz-dot-label, .wiz-meter span, .wiz-switch::before, .wiz-switch-knob { transition: none !important; }
+}
