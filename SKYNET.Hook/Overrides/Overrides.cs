@@ -42,7 +42,7 @@ internal static class Overrides
         if (Regex.IsMatch(spec, @"^STEAMREMOTEPLAY_INTERFACE_VERSION\d+$")) return SteamRemotePlay.Find(row, gs);
         if (Regex.IsMatch(spec, @"^STEAMAPPLIST_INTERFACE_VERSION\d+$")) return SteamAppList.Find(row, gs);
         if (spec == "SteamGameCoordinator001") return GcBridge.Find(row, gs);
-        if (Regex.IsMatch(spec, @"^STEAMUGC_INTERFACE_VERSION\d+$")) return SteamUGC.Find(row, gs);
+        if (Regex.IsMatch(spec, @"^STEAMUGC_INTERFACE_VERSION\d+$")) { if (!gs) SteamUGC.WarmUp(); return SteamUGC.Find(row, gs); }
         if (Regex.IsMatch(spec, @"^SteamGameServerStats\d+$")) return SteamGameServerStats.Find(row, gs);
         return null;
     }

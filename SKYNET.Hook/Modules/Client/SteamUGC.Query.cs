@@ -76,7 +76,32 @@ internal static partial class SteamUGC
         Add(new Query { Kind = Kind.All, QueryType = type, Matching = matching, Creator = creator, Consumer = consumer, Page = Math.Max(1, Math.Min(page, 100000)), Cursor = cursor == null || cursor == "*" ? "" : Item.Cap(cursor, 256) });
 
     private static long NewUserQuery(uint account, int list, int matching, int sort, uint creator, uint consumer, uint page) =>
-        Add(new Query { Kind = Kind.User, Account = account != 0 ? account : Srv.C.AccountId, ListType = list, Matching = matching, SortOrder = sort, Creator = creator, Consumer = consumer, Page = Math.Max(1, Math.Min(page, 100000)) });
+        Add(new Query { Kind = Kind.User, Account = account != 0 ? account : SessionAccount(), ListType = list, Matching = matching, SortOrder = sort, Creator = creator, Consumer = consumer, Page = Math.Max(1, Math.Min(page, 100000)) });
+
+    /// <summary>The account of this session: derived from the SteamID the server answered (it may remap the account, UseActiveWebUser), else the configured one.</summary>
+    private static uint SessionAccount() => Srv.SelfId > 76561197960265728UL && Srv.SelfId - 76561197960265728UL <= uint.MaxValue ? (uint)(Srv.SelfId - 76561197960265728UL) : Srv.C.AccountId;
+
+    private static int _warmed;
+    /// <summary>Called once when the game asks for ISteamUGC: starts the query workers and compiles the query path on a background thread (no network), so the first Send on the game thread does not pay for it.</summary>
+    internal static void WarmUp()
+    {
+        if (Interlocked.Exchange(ref _warmed, 1) != 0) return;
+        var t = new Thread(() =>
+        {
+            try
+            {
+                QueueQuery(() => { });
+                var q = new Query { Kind = Kind.All, QueryType = 10, Matching = 10, Page = 1 }; q.Required.Add("warm"); q.Search = "warm";
+                BuildPaths(q);
+                var it = Item.From(J.Parse("{\"PublishedFileId\":1,\"Title\":\"w\",\"hosted\":true,\"tagList\":[\"a\"],\"keyValueTags\":[{\"key\":\"k\",\"value\":\"v\"}],\"previews\":[\"/p\"],\"package\":{\"revision\":1}}"));
+                Details(1, it); Item.UrlOk("/x"); AbsoluteUrl("/x"); CleanSearch("w");
+                var b = Marshal.AllocHGlobal(16); try { PutStr(b, 16, "w"); } finally { Marshal.FreeHGlobal(b); }
+                new Timer(_ => { }, null, Timeout.Infinite, Timeout.Infinite).Dispose();
+            }
+            catch { }
+        }) { IsBackground = true, Name = "skynet-ugc-warm" };
+        t.Start();
+    }
 
     private static long NewIdsQuery(List<ulong> ids) => Add(new Query { Kind = Kind.Ids, Ids = ids });
 

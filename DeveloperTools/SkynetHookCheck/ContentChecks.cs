@@ -95,6 +95,7 @@ internal static partial class ContentChecks
             Srv.SelfId = 76561197960266728UL;
             N.DataDir = tmp;
             Drain(false); Drain(true);
+            UgcRealPath(tmp);   // first: before any check installs a fake server
             Ugc(tmp);
             UgcQueries(tmp);
             UgcTraceChecks(tmp);

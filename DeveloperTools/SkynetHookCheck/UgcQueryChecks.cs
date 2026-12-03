@@ -95,6 +95,50 @@ internal static partial class ContentChecks
         return Call(o, "CreateQueryUGCDetailsRequest", (long)b, ids.Length);
     }
 
+    /// <summary>The production path: SteamUGC.Server exactly as the hook starts it (no fake installed) against a loopback HTTP server.</summary>
+    private static void UgcRealPath(string tmp)
+    {
+        Check(SteamUGC.Server != null, "SteamUGC.Server is set before any fake is installed (static initialization order)");
+        var oldC = Srv.C; var oldTok = Srv.Token; var oldHas = Srv.HasSession; var oldSelf = Srv.SelfId;
+        System.Net.HttpListener? lis = null; var port = 43000 + Environment.TickCount % 2000;
+        for (var i = 0; i < 20 && lis == null; i++) { try { var l = new System.Net.HttpListener(); l.Prefixes.Add("http://127.0.0.1:" + (port + i) + "/"); l.Start(); lis = l; port += i; } catch { } }
+        if (lis == null) { Check(false, "loopback listener could not start"); return; }
+        var seen = new List<string>(); var stop = false;
+        var th = new Thread(() =>
+        {
+            while (!stop)
+            {
+                System.Net.HttpListenerContext c; try { c = lis.GetContext(); } catch { return; }
+                try
+                {
+                    var u = c.Request.RawUrl; lock (seen) seen.Add(c.Request.HttpMethod + " " + u);
+                    if (u.StartsWith("/api/workshop/query")) { var b = Encoding.UTF8.GetBytes("{\"total\":1,\"nextCursor\":\"\",\"items\":[{\"publishedFileId\":855965029,\"title\":\"Real\",\"hosted\":true,\"tagList\":[\"Bot Script\"],\"votesUp\":4,\"votesDown\":0,\"subscriptions\":9,\"package\":{\"revision\":1}}]}"); c.Response.OutputStream.Write(b, 0, b.Length); }
+                    else if (c.Request.HttpMethod == "POST") { c.Response.StatusCode = 400; var b = Encoding.UTF8.GetBytes("{\"success\":false,\"subscription\":null}"); c.Response.OutputStream.Write(b, 0, b.Length); }
+                    else c.Response.StatusCode = 404;
+                    c.Response.Close();
+                }
+                catch { }
+            }
+        }) { IsBackground = true };
+        th.Start();
+        try
+        {
+            Srv.C = new Cfg { AppId = 480, ReportedAppId = 480, AccountId = 1000, Language = "english", Server = "http://127.0.0.1:" + port };
+            Srv.Token = "t"; Srv.HasSession = true; Srv.SelfId = 76561197960265728UL + 4242;
+            var o = Obj("STEAMUGC_INTERFACE_VERSION021");
+            var h = Call(o, "CreateQueryAllUGCRequestPage", 10, 10, 570, 570, 1); Call(o, "AddRequiredTag", h, (long)Str("Bot Script"));
+            var s = Send(o, h); var det = Buf(9800); var st = Buf(16);
+            Check(ResOf(s) == 1 && NumOf(s) == 1 && Call(o, "GetQueryUGCResult", h, 0, (long)det) == 1 && Ansi(det + 24) == "Real" && Marshal.ReadInt32(det, 9756) == 4 && Call(o, "GetQueryUGCStatistic", h, 0, 0, (long)st) == 1 && Marshal.ReadInt64(st) == 9, "real default server path: a query reaches the loopback server and its row is readable");
+            Call(o, "ReleaseQueryUGCRequest", h);
+            var hu = Call(o, "CreateQueryUserUGCRequest", 0, 6, 10, 4, 570, 570, 1); Send(o, hu); Call(o, "ReleaseQueryUGCRequest", hu);
+            string all; lock (seen) all = string.Join("|", seen);
+            Check(all.Contains("accountId=4242"), "a user query with account 0 uses the account of the session SteamID (" + all + ")");
+            var c1 = (ulong)Call(o, "SubscribeItem", 99); SteamUGC.Drain(); var r = Result(c1, 1313, 16);
+            Check(r != null && BitConverter.ToInt32(r, 0) == 9, "subscribe refused with a 4xx completes with eResult 9 (" + (r == null ? "none" : BitConverter.ToInt32(r, 0).ToString()) + ")");
+        }
+        finally { stop = true; try { lis.Stop(); } catch { } Srv.C = oldC; Srv.Token = oldTok; Srv.HasSession = oldHas; Srv.SelfId = oldSelf; }
+    }
+
     private static void UgcQueries(string tmp)
     {
         var o = Obj("STEAMUGC_INTERFACE_VERSION021"); SteamUGC.MarkerTtlMs = 0;

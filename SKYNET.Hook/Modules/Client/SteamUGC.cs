@@ -115,7 +115,8 @@ internal static partial class SteamUGC
     private static int _started;
 
     /// <summary>The server round trip (method, path, body -> parsed JSON or null); a self-test replaces it.</summary>
-    internal static Func<string, string, object?, object?> Server = DefaultServer;
+    /// <summary>Always calls DefaultServer through a lambda: a plain `= DefaultServer` would capture null (static initializers run in text order, DefaultServer is declared below).</summary>
+    internal static Func<string, string, object?, object?> Server = (method, path, body) => DefaultServer(method, path, body);
 
     internal static readonly Func<string, string, object?, object?> DefaultServer = (method, path, body) =>
     {
@@ -375,9 +376,10 @@ internal static partial class SteamUGC
             if (pre != null && pre.Hosted && pre.Id == id) NoteHosted(id);
             var local = pre != null && pre.Hosted ? null : ReadInstalledItem(id);
             if (local != null && Server("PUT", "api/workshop/items/" + id, local.ToDict()) == null) { Hub.CompleteCall(c, 1313, Done(ENoConnection)); return; }
+            LastStatus = 0;
             var res = Server("POST", "api/workshop/items/" + id + "/subscribe", null);
             var sub = J.Get(res, "Subscription");
-            if (res == null) { Hub.CompleteCall(c, 1313, Done(ENoConnection)); return; }
+            if (res == null) { Hub.CompleteCall(c, 1313, Done(LastStatus >= 400 && LastStatus < 500 ? EFileNotFound : ENoConnection)); return; }   // 4xx: the server refused this item (hidden / not served)
             if (!J.B(res, "Success") || sub == null) { Hub.CompleteCall(c, 1313, Done(EFileNotFound)); return; }
             Snapshot(new Dictionary<string, object> { ["WorkshopSubscriptions"] = Merged(sub) });
             lock (L) Installs.Remove(id);
