@@ -12,6 +12,9 @@
     Func<string, string> navClass = prefix => currentPage.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
         ? "text-skynet-accent bg-skynet-accent/5"
         : "text-skynet-muted hover:text-white hover:bg-white/5";
+    var adminNavClass = currentPage.StartsWith("/Admin/Workshop", StringComparison.OrdinalIgnoreCase)
+        ? "text-skynet-muted hover:text-white hover:bg-white/5"
+        : navClass("/Admin");
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -148,7 +151,8 @@
                     <a asp-page="/Achievements/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Achievements")">Stats</a>
                     @if (isAdmin)
                     {
-                        <a asp-page="/Admin/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Admin")">Admin</a>
+                        <a asp-page="/Admin/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @adminNavClass">Admin</a>
+                        <a asp-page="/Admin/Workshop" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Admin/Workshop")">Workshop</a>
                         <a asp-page="/Backends/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Backends")">Backends</a>
                         <a asp-page="/Captures/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Captures")">Captures</a>
                     }
@@ -200,7 +204,8 @@
                     <a asp-page="/Achievements/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Achievements")">Stats</a>
                     @if (isAdmin)
                     {
-                        <a asp-page="/Admin/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin")">Admin</a>
+                        <a asp-page="/Admin/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @adminNavClass">Admin</a>
+                        <a asp-page="/Admin/Workshop" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin/Workshop")">Workshop</a>
                         <a asp-page="/Backends/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Backends")">Backends</a>
                         <a asp-page="/Captures/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Captures")">Captures</a>
                     }

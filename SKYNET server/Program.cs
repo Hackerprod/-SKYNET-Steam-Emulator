@@ -181,6 +181,12 @@ builder.Services.AddSingleton(sp => new SteamCmdService(
     new WorkshopProcessRunner(),
     sp.GetRequiredService<ILogger<SteamCmdService>>()));
 builder.Services.AddSingleton<WorkshopMetadataClient>();
+builder.Services.AddSingleton(sp => new WorkshopAdminService(
+    sp.GetRequiredService<IDbContextFactory<SteamDbContext>>(),
+    sp.GetRequiredService<WorkshopImportService>(),
+    sp.GetRequiredService<SteamCmdService>(),
+    sp.GetRequiredService<WorkshopMetadataClient>(),
+    sp.GetRequiredService<ILogger<WorkshopAdminService>>()));
 builder.Services.AddHostedService<DiscoveryService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DotaDedicatedServerSupervisor>());
 builder.Services.AddHostedService<GameCoordinatorTickService>();

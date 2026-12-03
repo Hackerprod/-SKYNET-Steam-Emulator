@@ -1,0 +1,24 @@
+@model string
+@{
+    var inputClass = "mt-2 w-full h-11 px-4 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200";
+    var labelClass = "block text-[10px] font-black uppercase tracking-widest text-skynet-muted";
+    var p = "ws" + Model;
+}
+<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div>
+        <label for="@(p)Id" class="@labelClass">Steam id <span class="normal-case tracking-normal text-skynet-muted/60">(empty = local id)</span></label>
+        <input id="@(p)Id" name="itemId" inputmode="numeric" pattern="[0-9]*" maxlength="20" autocomplete="off" class="@inputClass font-mono" placeholder="855965029" />
+    </div>
+    <div>
+        <label for="@(p)Title" class="@labelClass">Title</label>
+        <input id="@(p)Title" name="title" maxlength="128" autocomplete="off" class="@inputClass" placeholder="Ranked Matchmaking AI" />
+    </div>
+    <div>
+        <label for="@(p)License" class="@labelClass">Licence note <span class="normal-case tracking-normal text-skynet-muted/60">(required before showing)</span></label>
+        <input id="@(p)License" name="license" maxlength="512" autocomplete="off" class="@inputClass" placeholder="GPL-3.0" />
+    </div>
+    <div>
+        <label for="@(p)Source" class="@labelClass">Source note</label>
+        <input id="@(p)Source" name="sourceNote" maxlength="2000" autocomplete="off" class="@inputClass" placeholder="where it came from" />
+    </div>
+</div>

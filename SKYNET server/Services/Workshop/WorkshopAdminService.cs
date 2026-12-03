@@ -1,0 +1,489 @@
+using Microsoft.EntityFrameworkCore;
+using SKYNET_server.Persistence;
+using SKYNET_server.Persistence.Entities;
+
+namespace SKYNET_server.Services.Workshop;
+
+public sealed record WorkshopAdminResult(bool Success, string Message, ulong PublishedFileId = 0);
+
+public sealed class WorkshopAdminItem
+{
+    public ulong Id { get; init; }
+    public string Title { get; init; } = string.Empty;
+    public string Description { get; init; } = string.Empty;
+    public string License { get; init; } = string.Empty;
+    public string SourceNote { get; init; } = string.Empty;
+    public string Source { get; init; } = string.Empty;
+    public bool Public { get; init; }
+    public bool Banned { get; init; }
+    public int Revision { get; init; }
+    public long PackageSize { get; init; }
+    public long TotalSize { get; init; }
+    public int FileCount { get; init; }
+    public uint TimeUpdated { get; init; }
+    public int Subscribers { get; init; }
+    public bool PackagePresent { get; init; }
+}
+
+/// <summary>A row a client registered at an id in app 570 (not hosted). The admin can delete it or adopt it.</summary>
+public sealed class WorkshopForeignRow
+{
+    public ulong Id { get; init; }
+    public string Title { get; init; } = string.Empty;
+    public ulong OwnerSteamId { get; init; }
+    public int Subscribers { get; init; }
+}
+
+public sealed class WorkshopFetchStatus
+{
+    public string State { get; init; } = "idle"; // idle | running | done
+    public ulong ItemId { get; init; }
+    public bool Success { get; init; }
+    public string Outcome { get; init; } = string.Empty;
+    public string Message { get; init; } = string.Empty;
+    public DateTime StartedUtc { get; init; }
+    public DateTime FinishedUtc { get; init; }
+}
+
+/// <summary>
+/// What the admin page does with hosted items: list, edit text, show/hide, delete, resolve foreign rows, and run one steamcmd
+/// fetch at a time in the background. The page checks the admin session; every method here also validates its input and
+/// only ever touches app 570 rows. Imports go through <see cref="WorkshopImportService"/>, so the same validator applies.
+/// </summary>
+public sealed class WorkshopAdminService
+{
+    public const int MaxTitle = 128;
+    public const int MaxDescription = 7999;
+    public const int MaxLicense = 512;
+    public const int MaxSourceNote = 2000;
+    public const int MaxForeignRows = 50;
+
+    private readonly IDbContextFactory<SteamDbContext> _db;
+    private readonly WorkshopImportService _import;
+    private readonly SteamCmdService _steamCmd;
+    private readonly WorkshopMetadataClient? _metadata;
+    private readonly ILogger _logger;
+    private readonly object _jobLock = new();
+    private WorkshopFetchStatus _fetch = new();
+    private Task _fetchTask = Task.CompletedTask;
+
+    public WorkshopAdminService(
+        IDbContextFactory<SteamDbContext> db,
+        WorkshopImportService import,
+        SteamCmdService steamCmd,
+        WorkshopMetadataClient? metadata,
+        ILogger<WorkshopAdminService>? logger = null)
+    {
+        _db = db;
+        _import = import;
+        _steamCmd = steamCmd;
+        _metadata = metadata;
+        _logger = (ILogger?)logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+    }
+
+    public WorkshopLimits Limits => WorkshopLimits.Default;
+
+    // ---- list ---------------------------------------------------------------------------------------
+    public IReadOnlyList<WorkshopAdminItem> ListHosted()
+    {
+        using var db = _db.CreateDbContext();
+        var rows = db.WorkshopItems.AsNoTracking()
+            .Where(r => r.Hosted && r.ConsumerAppId == WorkshopConstants.AllowedApp)
+            .OrderByDescending(r => r.TimeUpdated)
+            .ToList();
+        var counts = SubscriberCounts(db, rows.Select(r => r.PublishedFileId).ToList());
+        return rows.Select(r => new WorkshopAdminItem
+        {
+            Id = r.PublishedFileId,
+            Title = r.Title,
+            Description = r.Description,
+            License = r.License,
+            SourceNote = r.SourceNote,
+            Source = r.Source,
+            Public = r.Visibility == WorkshopConstants.VisibilityPublic,
+            Banned = r.Banned,
+            Revision = r.Revision,
+            PackageSize = r.FileSize,
+            TotalSize = r.TotalFilesSize,
+            FileCount = r.FileCount,
+            TimeUpdated = r.TimeUpdated,
+            Subscribers = counts.GetValueOrDefault(r.PublishedFileId),
+            PackagePresent = PackageExists(r)
+        }).ToList();
+    }
+
+    public IReadOnlyList<WorkshopForeignRow> ListForeignRows()
+    {
+        using var db = _db.CreateDbContext();
+        var rows = db.WorkshopItems.AsNoTracking()
+            .Where(r => !r.Hosted && r.ConsumerAppId == WorkshopConstants.AllowedApp)
+            .OrderBy(r => r.PublishedFileId)
+            .Take(MaxForeignRows)
+            .ToList();
+        var counts = SubscriberCounts(db, rows.Select(r => r.PublishedFileId).ToList());
+        return rows.Select(r => new WorkshopForeignRow
+        {
+            Id = r.PublishedFileId,
+            Title = r.Title,
+            OwnerSteamId = r.OwnerSteamId,
+            Subscribers = counts.GetValueOrDefault(r.PublishedFileId)
+        }).ToList();
+    }
+
+    private static Dictionary<ulong, int> SubscriberCounts(SteamDbContext db, List<ulong> ids) =>
+        ids.Count == 0
+            ? new Dictionary<ulong, int>()
+            : db.WorkshopSubscriptions.AsNoTracking()
+                .Where(s => ids.Contains(s.PublishedFileId))
+                .GroupBy(s => s.PublishedFileId)
+                .Select(g => new { Id = g.Key, Count = g.Count() })
+                .ToDictionary(x => x.Id, x => x.Count);
+
+    private bool PackageExists(WorkshopItemRecord row)
+    {
+        if (row.Revision <= 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            return File.Exists(Path.Combine(_import.Storage.RevisionDirectory(WorkshopConstants.AllowedApp, row.PublishedFileId, row.Revision), "package.zip"));
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    // ---- input helpers -------------------------------------------------------------------------------
+    /// <summary>Optional id field: empty means "allocate a local id"; otherwise digits only (see <see cref="SteamCmdService.TryParseItemId"/>).</summary>
+    public static bool TryParseOptionalId(string? text, out ulong id)
+    {
+        id = 0;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return true;
+        }
+
+        return SteamCmdService.TryParseItemId(text.Trim(), out id);
+    }
+
+    /// <summary>Removes NULs and control characters (a title keeps no line breaks), trims, and cuts to the limit.</summary>
+    public static string CleanText(string? value, int max, bool multiline)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        var builder = new System.Text.StringBuilder(Math.Min(value.Length, max));
+        foreach (var c in value)
+        {
+            if (char.IsControl(c) && !(multiline && (c == '\n' || c == '\r' || c == '\t')))
+            {
+                continue;
+            }
+
+            builder.Append(c);
+            if (builder.Length >= max + 64)
+            {
+                break;
+            }
+        }
+
+        var text = builder.ToString().Trim();
+        return text.Length <= max ? text : text[..max];
+    }
+
+    // ---- imports (folder and zip; the fetch path is below) -----------------------------------------------
+    public WorkshopAdminResult ImportFolder(string? folder, string? idText, string? title, string? license, string? sourceNote)
+    {
+        if (string.IsNullOrWhiteSpace(folder) || folder.Length > 400)
+        {
+            return new WorkshopAdminResult(false, "Choose a folder first.");
+        }
+
+        if (!TryParseOptionalId(idText, out var id))
+        {
+            return new WorkshopAdminResult(false, "The item id must be a number (leave it empty for a local id).");
+        }
+
+        var result = _import.ImportFolder(folder.Trim(), BuildRequest(id, title, license, sourceNote));
+        return Describe(result);
+    }
+
+    /// <summary>The zip is a file already written to a server-chosen path; the uploaded file name never reaches the file system.</summary>
+    public WorkshopAdminResult ImportZip(string zipPath, string? idText, string? title, string? license, string? sourceNote)
+    {
+        if (!TryParseOptionalId(idText, out var id))
+        {
+            return new WorkshopAdminResult(false, "The item id must be a number (leave it empty for a local id).");
+        }
+
+        return Describe(_import.ImportZip(zipPath, BuildRequest(id, title, license, sourceNote)));
+    }
+
+    private static WorkshopImportRequest BuildRequest(ulong id, string? title, string? license, string? sourceNote) => new()
+    {
+        PublishedFileId = id,
+        Title = CleanText(title, MaxTitle, false),
+        License = CleanText(license, MaxLicense, false),
+        SourceNote = CleanText(sourceNote, MaxSourceNote, true)
+    };
+
+    private static WorkshopAdminResult Describe(WorkshopImportResult result) => result.Status switch
+    {
+        WorkshopImportStatus.Imported => new WorkshopAdminResult(true,
+            $"Imported item {result.PublishedFileId} as revision {result.Revision} ({result.Package?.FileCount ?? 0} files). It is hidden until you show it.", result.PublishedFileId),
+        WorkshopImportStatus.Conflict => new WorkshopAdminResult(false,
+            $"Item {result.PublishedFileId}: a row a client registered already uses this id. Delete it or adopt it in the list below; nothing was changed.", result.PublishedFileId),
+        _ => new WorkshopAdminResult(false, "Import refused: " + result.Message, result.PublishedFileId)
+    };
+
+    // ---- edit / visibility / delete ---------------------------------------------------------------------------
+    public WorkshopAdminResult Update(ulong id, string? title, string? description, string? license, string? sourceNote)
+    {
+        var cleanTitle = CleanText(title, MaxTitle, false);
+        if (cleanTitle.Length == 0)
+        {
+            return new WorkshopAdminResult(false, "The title cannot be empty.", id);
+        }
+
+        using var db = _db.CreateDbContext();
+        var row = FindHosted(db, id);
+        if (row == null)
+        {
+            return new WorkshopAdminResult(false, "Item not found.", id);
+        }
+
+        row.Title = cleanTitle;
+        row.Description = CleanText(description, MaxDescription, true);
+        row.License = CleanText(license, MaxLicense, false);
+        row.SourceNote = CleanText(sourceNote, MaxSourceNote, true);
+        if (row.Visibility == WorkshopConstants.VisibilityPublic && row.License.Length == 0)
+        {
+            row.Visibility = WorkshopConstants.VisibilityPrivate; // the licence gate: no licence note, no public item
+            db.SaveChanges();
+            return new WorkshopAdminResult(true, "Saved. The licence note is empty, so the item was hidden.", id);
+        }
+
+        db.SaveChanges();
+        return new WorkshopAdminResult(true, "Saved.", id);
+    }
+
+    /// <summary>Show needs a package and a licence note (items are born hidden until the admin has confirmed the licence).</summary>
+    public WorkshopAdminResult SetVisibility(ulong id, bool makePublic)
+    {
+        using var db = _db.CreateDbContext();
+        var row = FindHosted(db, id);
+        if (row == null)
+        {
+            return new WorkshopAdminResult(false, "Item not found.", id);
+        }
+
+        if (makePublic)
+        {
+            if (row.Revision <= 0 || row.ContentSha256.Length == 0 || !PackageExists(row))
+            {
+                return new WorkshopAdminResult(false, "This item has no package yet; import it first.", id);
+            }
+
+            if (row.License.Length == 0)
+            {
+                return new WorkshopAdminResult(false, "Write the licence note first (confirm the item's LICENSE), then show it.", id);
+            }
+
+            if (row.Banned)
+            {
+                return new WorkshopAdminResult(false, "This item is banned.", id);
+            }
+        }
+
+        row.Visibility = makePublic ? WorkshopConstants.VisibilityPublic : WorkshopConstants.VisibilityPrivate;
+        db.SaveChanges();
+        return new WorkshopAdminResult(true, makePublic ? "The item is public." : "The item is hidden.", id);
+    }
+
+    /// <summary>Removes the item, its subscriptions and its files. Refused while an import of the same id runs.</summary>
+    public WorkshopAdminResult Delete(ulong id)
+    {
+        if (!WorkshopImportGuard.TryBegin(id))
+        {
+            return new WorkshopAdminResult(false, "An import of this item is running; try again when it is done.", id);
+        }
+
+        try
+        {
+            using var db = _db.CreateDbContext();
+            var row = FindHosted(db, id);
+            if (row == null)
+            {
+                return new WorkshopAdminResult(false, "Item not found.", id);
+            }
+
+            db.WorkshopSubscriptions.RemoveRange(db.WorkshopSubscriptions.Where(s => s.PublishedFileId == id));
+            db.WorkshopItems.Remove(row);
+            db.SaveChanges();
+            WorkshopStorage.TryDelete(_import.Storage.ItemDirectory(WorkshopConstants.AllowedApp, id));
+            return new WorkshopAdminResult(true, "Item deleted.", id);
+        }
+        finally
+        {
+            WorkshopImportGuard.End(id);
+        }
+    }
+
+    private static WorkshopItemRecord? FindHosted(SteamDbContext db, ulong id) =>
+        id == 0 ? null : db.WorkshopItems.SingleOrDefault(r => r.PublishedFileId == id && r.Hosted && r.ConsumerAppId == WorkshopConstants.AllowedApp);
+
+    // ---- conflicts ---------------------------------------------------------------------------------------------
+    // The page works on app 570 only: a client row of another app is never touched from here.
+    public WorkshopAdminResult DeleteForeignRow(ulong id)
+    {
+        using (var db = _db.CreateDbContext())
+        {
+            if (!db.WorkshopItems.AsNoTracking().Any(r => r.PublishedFileId == id && !r.Hosted && r.ConsumerAppId == WorkshopConstants.AllowedApp))
+            {
+                return new WorkshopAdminResult(false, "No client-registered row with this id.", id);
+            }
+        }
+
+        return _import.DeleteForeignRow(id)
+            ? new WorkshopAdminResult(true, "The client-registered row and its subscriptions were deleted.", id)
+            : new WorkshopAdminResult(false, "No client-registered row with this id.", id);
+    }
+
+    public WorkshopAdminResult AdoptForeignRow(ulong id) =>
+        _import.AdoptForeignRow(id)
+            ? new WorkshopAdminResult(true, "Adopted: the row is now hosted and hidden. Import its package, then show it.", id)
+            : new WorkshopAdminResult(false, "No client-registered row with this id.", id);
+
+    // ---- steamcmd fetch (one job at a time, in the background) -----------------------------------------------------------
+    public WorkshopFetchStatus FetchStatus
+    {
+        get
+        {
+            lock (_jobLock)
+            {
+                return _fetch;
+            }
+        }
+    }
+
+    /// <summary>Waits for the running fetch job (used by the self-check).</summary>
+    internal Task FetchTask
+    {
+        get
+        {
+            lock (_jobLock)
+            {
+                return _fetchTask;
+            }
+        }
+    }
+
+    /// <summary>Starts a fetch. Returns at once: the id is validated here, a second job answers "busy", the rest runs in the background.</summary>
+    public WorkshopAdminResult StartFetch(string? idText, string? license, string? sourceNote)
+    {
+        var text = idText?.Trim();
+        if (!SteamCmdService.TryParseItemId(text, out var id))
+        {
+            return new WorkshopAdminResult(false, "The item id must be a number.");
+        }
+
+        var cleanLicense = CleanText(license, MaxLicense, false);
+        var cleanNote = CleanText(sourceNote, MaxSourceNote, true);
+        lock (_jobLock)
+        {
+            if (_fetch.State == "running")
+            {
+                return new WorkshopAdminResult(false, $"Busy: item {_fetch.ItemId} is still being fetched (one job at a time).", id);
+            }
+
+            _fetch = new WorkshopFetchStatus { State = "running", ItemId = id, Message = "Running steamcmd...", StartedUtc = DateTime.UtcNow };
+            var started = _fetch.StartedUtc;
+            _fetchTask = Task.Run(async () =>
+            {
+                WorkshopFetchStatus done;
+                try
+                {
+                    var request = await BuildFetchRequestAsync(id, cleanLicense, cleanNote).ConfigureAwait(false);
+                    var result = _steamCmd.Fetch(true, WorkshopConstants.AllowedApp, WorkshopConstants.FormatId(id), request);
+                    done = new WorkshopFetchStatus
+                    {
+                        State = "done",
+                        ItemId = id,
+                        Success = result.Success,
+                        Outcome = result.Outcome.ToString(),
+                        Message = DescribeFetch(result),
+                        StartedUtc = started,
+                        FinishedUtc = DateTime.UtcNow
+                    };
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning("Workshop fetch of {Id} failed: {Type}", id, ex.GetType().Name);
+                    done = new WorkshopFetchStatus
+                    {
+                        State = "done",
+                        ItemId = id,
+                        Outcome = nameof(SteamCmdOutcome.Failed),
+                        Message = "The fetch failed unexpectedly.",
+                        StartedUtc = started,
+                        FinishedUtc = DateTime.UtcNow
+                    };
+                }
+
+                lock (_jobLock)
+                {
+                    _fetch = done;
+                }
+            });
+        }
+
+        return new WorkshopAdminResult(true, $"Fetching item {id} with steamcmd...", id);
+    }
+
+    // The details call is optional (failure means the admin fills the fields by hand later); the preview needs the allowlist.
+    private async Task<WorkshopImportRequest> BuildFetchRequestAsync(ulong id, string license, string note)
+    {
+        var request = new WorkshopImportRequest { PublishedFileId = id, License = license, SourceNote = note };
+        if (_metadata == null)
+        {
+            return request;
+        }
+
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var details = await _metadata.GetDetailsAsync(id, cancellation.Token).ConfigureAwait(false);
+        if (details == null)
+        {
+            return request;
+        }
+
+        request.Title = CleanText(details.Title, MaxTitle, false);
+        request.Description = CleanText(details.Description, MaxDescription, true);
+        request.Tags = CleanText(details.Tags, 1024, false);
+        request.TimeUpdated = details.TimeUpdated;
+        if (details.PreviewUrl.Length > 0)
+        {
+            request.Preview = await _metadata.GetPreviewAsync(details.PreviewUrl, Limits.MaxPreviewBytes, cancellation.Token).ConfigureAwait(false);
+        }
+
+        return request;
+    }
+
+    private static string DescribeFetch(SteamCmdFetchResult result) => result.Outcome switch
+    {
+        SteamCmdOutcome.Imported => $"Fetched item {result.PublishedFileId} as revision {result.Import?.Revision}. It is hidden until you show it.",
+        SteamCmdOutcome.Busy => "Busy: another steamcmd job is running.",
+        SteamCmdOutcome.DiskSpace => "Disk space: " + result.Message,
+        SteamCmdOutcome.TooLarge => "Too large: " + result.Message,
+        SteamCmdOutcome.TimedOut => "Timed out: " + result.Message,
+        SteamCmdOutcome.NotConfigured => "steamcmd is not configured: " + result.Message,
+        SteamCmdOutcome.Conflict => $"Item {result.PublishedFileId}: a client-registered row uses this id. Delete or adopt it in the list below, then fetch again.",
+        SteamCmdOutcome.Rejected => "The downloaded content was refused: " + result.Message,
+        SteamCmdOutcome.InvalidId or SteamCmdOutcome.NotAllowed => result.Message,
+        _ => "Fetch failed: " + result.Message
+    };
+}
