@@ -1,8 +1,8 @@
 // Iteration (RT-61, RT-52): spread, rest, Array.from and for..of over strings, Set, Map and generators, for..of over a
 // generator runs lazily and closes it on break, return and throw, and the TypeError that a spread, a rest or for..of
 // over null, undefined, a number, a boolean or an object throws in both modes; `in` over a primitive or nullish value
-// throws a TypeError. Gaps that are not locked as a pass: a non-rest destructuring from a Set or a generator gives
-// undefined (RT-65), and `push/splice/unshift(...iterable)` is a host error (RT-66).
+// throws a TypeError. Gaps that are not locked as a pass: a destructuring from a generator or an `any` source is read by
+// index (undefined, RT-65 stage 2), and `push/splice/unshift(...iterable)` is a host error (RT-66).
 import { check, eq, summarize } from "../lib/check";
 
 function thrown(action: () => unknown): any {

@@ -12,7 +12,7 @@ function returnsFromTry(): number {
     }
 }
 
-function finallyOverridesNothing(log: string[]): string {
+function returnsValueThenFinally(log: string[]): string {
     try {
         log.push("try");
         return "value";
@@ -88,7 +88,7 @@ export async function run(): Promise<string> {
     eq("finally ran on return", counter, 10);
 
     const order: string[] = [];
-    eq("return value is kept", finallyOverridesNothing(order), "value");
+    eq("return value is kept", returnsValueThenFinally(order), "value");
     eq("finally runs after the return expression", order, ["try", "finally"]);
 
     let continues = 0;

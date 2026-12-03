@@ -59,5 +59,22 @@ export async function run(): Promise<string> {
     const entries = Array.from(new Map([["k", 1]]));
     const [[, value]] = entries;
     eq("hole in a nested pattern", value, 1);
+    // Array patterns read in iteration order from a Set, a Map or a string of static type.
+    const [setFirst, setSecond] = new Set([7, 8, 9]);
+    eq("non-rest pattern from a Set", [setFirst, setSecond], [7, 8]);
+    const [[mapKey, mapValue]] = new Map([["k", 5]]);
+    eq("entry pattern from a Map", [mapKey, mapValue], ["k", 5]);
+    const [ch0, ch1] = "ab";
+    eq("pattern from a string", [ch0, ch1], ["a", "b"]);
+    let fromSetA = 0;
+    let fromSetB = 0;
+    [fromSetA, fromSetB] = new Set([1, 2]);
+    eq("assignment pattern from a Set", [fromSetA, fromSetB], [1, 2]);
+    const sixSet = new Set<number>([4, 5, 6]);
+    eq("parameter pattern from a Set", firstTwo(sixSet), 9);
     return summarize();
+}
+
+function firstTwo([a, b]: Set<number>): number {
+    return a + b;
 }
