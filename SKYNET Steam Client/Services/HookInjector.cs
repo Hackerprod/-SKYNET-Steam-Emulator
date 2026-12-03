@@ -33,6 +33,42 @@ internal static class HookInjector
         Environment.SetEnvironmentVariable("SteamGameId", game.AppId.ToString());
 
         int pid;
+        var waitModule = Environment.GetEnvironmentVariable("SKYNET_INJECT_WAIT_MODULE");
+        if (!string.IsNullOrWhiteSpace(waitModule))
+        {
+            // Opt-in delayed injection: the game starts normally and the hook goes in once the module is loaded (plus an optional extra delay).
+            waitModule = waitModule.Trim();
+            int.TryParse(Environment.GetEnvironmentVariable("SKYNET_INJECT_DELAY_MS"), out var extraDelay);
+            pid = HiddenStart.StartNormal(exePath, gameArgs, win64, options.Hidden, out var hThread0, out var hProcess0);
+            try
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var found = false;
+                while (sw.ElapsedMilliseconds < 30000)
+                {
+                    try
+                    {
+                        using var p = System.Diagnostics.Process.GetProcessById(pid);
+                        if (p.HasExited) throw new InvalidOperationException("the game exited before the hook was injected");
+                        foreach (System.Diagnostics.ProcessModule m in p.Modules)
+                            if (string.Equals(m.ModuleName, waitModule, StringComparison.OrdinalIgnoreCase)) { found = true; break; }
+                    }
+                    catch (InvalidOperationException) { throw; }
+                    catch { }
+                    if (found) break;
+                    System.Threading.Thread.Sleep(50);
+                }
+                var waited = sw.ElapsedMilliseconds;
+                if (extraDelay > 0) System.Threading.Thread.Sleep(extraDelay);
+                App.LogToFile($"inject: waited for {waitModule} ({waited} ms){(found ? "" : " (timeout, injecting anyway)")}{(extraDelay > 0 ? $" + {extraDelay} ms delay" : "")}");
+                using var ready = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.ManualReset, @"Local\SKYNET_HOOK_READY_" + pid);
+                RemoteHooking.Inject(pid, InjectionOptions.Default, hook, hook, outDir, options.Role, options.LogSuffix, 0);
+                ready.WaitOne(10000);
+            }
+            catch { HiddenStart.Terminate(hProcess0); throw; }
+            finally { HiddenStart.Close(hThread0); HiddenStart.Close(hProcess0); }
+            return pid;
+        }
         if (!options.Hidden)
         {
             RemoteHooking.CreateAndInject(exePath, gameArgs, 0, InjectionOptions.Default, hook, hook, out pid,

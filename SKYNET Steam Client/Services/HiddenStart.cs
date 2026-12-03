@@ -23,6 +23,17 @@ internal static class HiddenStart
         return (int)pi.dwProcessId;
     }
 
+    /// <summary>Starts the game normally (not suspended), for the delayed injection (SKYNET_INJECT_WAIT_MODULE).</summary>
+    public static int StartNormal(string exe, string commandLineArgs, string workDir, bool hidden, out IntPtr hThread, out IntPtr hProcess)
+    {
+        var si = new STARTUPINFO { cb = Marshal.SizeOf<STARTUPINFO>(), dwFlags = hidden ? 1 : 0, wShowWindow = 0 };
+        var cl = new StringBuilder("\"" + exe + "\"" + (commandLineArgs.Length > 0 ? " " + commandLineArgs : ""));
+        if (!CreateProcessW(exe, cl, IntPtr.Zero, IntPtr.Zero, false, hidden ? 0x08000000u : 0u, IntPtr.Zero, workDir, ref si, out var pi))
+            throw new Win32Exception(Marshal.GetLastWin32Error(), "CreateProcess failed");
+        hThread = pi.hThread; hProcess = pi.hProcess;
+        return (int)pi.dwProcessId;
+    }
+
     public static void Resume(IntPtr hThread) { if (ResumeThread(hThread) == uint.MaxValue) throw new Win32Exception(Marshal.GetLastWin32Error(), "ResumeThread failed"); }
     public static void Terminate(IntPtr hProcess) { TerminateProcess(hProcess, 1); }
     public static void Close(IntPtr h) { if (h != IntPtr.Zero) CloseHandle(h); }
