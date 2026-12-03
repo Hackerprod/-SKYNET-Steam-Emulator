@@ -233,6 +233,7 @@ public sealed class SteamCmdService
         {
             jobDirectory = _import.Storage.NewSteamCmdJobDirectory();
             var tooLarge = false;
+            var freeAtStart = FreeSpace(jobDirectory);
             var request = new WorkshopProcessRequest(
                 _options.ExePath,
                 BuildArguments(jobDirectory, id),
@@ -240,7 +241,13 @@ public sealed class SteamCmdService
                 _options.Timeout,
                 () =>
                 {
-                    if (DirectoryBytes(jobDirectory) > _options.MaxJobBytes)
+                    // Two signals: the sizes of the files in the job folder, and the drop in free space of the volume.
+                    // The second one still works when the writer keeps its file open exclusively (FileShare.None): the
+                    // listing size and a handle cannot see it, but NTFS allocates clusters as the file grows.
+                    // Other processes writing to the same volume can raise a false positive; the job then simply
+                    // fails cleanly with TooLarge and the admin retries it. The timeout stays the last resort.
+                    if (DirectoryBytes(jobDirectory) > _options.MaxJobBytes ||
+                        (freeAtStart >= 0 && FreeSpace(jobDirectory) >= 0 && freeAtStart - FreeSpace(jobDirectory) > _options.MaxJobBytes))
                     {
                         tooLarge = true;
                         return true;
@@ -341,6 +348,18 @@ public sealed class SteamCmdService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return file.Length;
+        }
+    }
+
+    private static long FreeSpace(string directory)
+    {
+        try
+        {
+            return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(directory))!).AvailableFreeSpace;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return -1;
         }
     }
 

@@ -147,6 +147,38 @@ public sealed partial class SteamApiStateService
         var growing2 = service.Fetch(true, 570, "4100009", Meta());
         check(growing2.Outcome == SteamCmdOutcome.TooLarge && chunksWritten <= 12 && growStopwatch.Elapsed < TimeSpan.FromSeconds(10), $"steamcmd: a single file still being written past the byte cap stops the job by the cap ({chunksWritten} chunks, {growStopwatch.ElapsedMilliseconds} ms)");
 
+        // The same with a writer that keeps the file open exclusively (FileShare.None): only the free-space delta sees it.
+        var exclusiveStopwatch = Stopwatch.StartNew();
+        var exclusiveChunks = 0;
+        runner.Behavior = request =>
+        {
+            var content = SteamCmdService.ExpectedContentDirectory(request.WorkingDirectory, 4100010);
+            Directory.CreateDirectory(content);
+            var aborted = false;
+            using (var exclusive = new FileStream(Path.Combine(content, "hero_selection.lua"), FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                var chunk = new byte[1024 * 1024];
+                while (exclusiveStopwatch.Elapsed < TimeSpan.FromSeconds(30))
+                {
+                    exclusive.Write(chunk, 0, chunk.Length);
+                    exclusive.Flush(true);
+                    exclusiveChunks++;
+                    if (request.ShouldAbort != null && request.ShouldAbort())
+                    {
+                        aborted = true;
+                        break;
+                    }
+
+                    Thread.Sleep(20);
+                }
+            }
+
+            return new WorkshopProcessResult(null, false, aborted, string.Empty);
+        };
+        var exclusiveResult = service.Fetch(true, 570, "4100010", Meta());
+        check(exclusiveResult.Outcome == SteamCmdOutcome.TooLarge && exclusiveStopwatch.Elapsed < TimeSpan.FromSeconds(10),
+            $"steamcmd: a file held with FileShare.None that grows past the cap stops the job by the cap, not by the timeout ({exclusiveChunks} MB, {exclusiveStopwatch.ElapsedMilliseconds} ms)");
+
         // One job at a time.
         SteamCmdFetchResult? nested = null;
         runner.Behavior = request =>
