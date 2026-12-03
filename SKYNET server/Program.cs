@@ -9,6 +9,7 @@ using SKYNET_server.Services.Captures;
 using SKYNET_server.Services.Diagnostics;
 using SKYNET_server.Services.Mcp;
 using SKYNET_server.Services.Networking;
+using SKYNET_server.Services.Workshop;
 
 // One-shot split migration: app.db/api-state.json/older feature DBs are copied
 // into steam.db and dota.db, then archived so only the split stores remain live.
@@ -110,6 +111,14 @@ if (args.Contains("--verify-compat"))
     return;
 }
 
+// Self-check of the hosted Workshop: schema step, import validator and packager (hostile fixtures, the real item folder when present),
+// ownership/visibility rules and the steamcmd acquisition service with a fake runner, on temporary databases and folders.
+if (args.Contains("--verify-workshop"))
+{
+    Environment.ExitCode = SteamApiStateService.RunWorkshopSelfCheck(Console.WriteLine) ? 0 : 1;
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorPages()
@@ -159,6 +168,19 @@ builder.Services.AddSingleton<BackendWebSocketRegistry>();
 builder.Services.AddSingleton<IBackendWebSocketHost, BackendWebSocketHost>();
 builder.Services.AddSingleton<IBackendRouter, BackendRouter>();
 builder.Services.AddSingleton<SteamApiStateService>();
+builder.Services.AddSingleton(new WorkshopStorage(dataRoot));
+builder.Services.AddSingleton(sp => new WorkshopImportService(
+    sp.GetRequiredService<IDbContextFactory<SteamDbContext>>(),
+    sp.GetRequiredService<WorkshopStorage>(),
+    () => sp.GetRequiredService<SteamApiStateService>().EnsureWorkshopPseudoOwner(),
+    WorkshopLimits.FromConfiguration(builder.Configuration),
+    sp.GetRequiredService<ILogger<WorkshopImportService>>()));
+builder.Services.AddSingleton(sp => new SteamCmdService(
+    sp.GetRequiredService<WorkshopImportService>(),
+    SteamCmdOptions.FromConfiguration(builder.Configuration),
+    new WorkshopProcessRunner(),
+    sp.GetRequiredService<ILogger<SteamCmdService>>()));
+builder.Services.AddSingleton<WorkshopMetadataClient>();
 builder.Services.AddHostedService<DiscoveryService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DotaDedicatedServerSupervisor>());
 builder.Services.AddHostedService<GameCoordinatorTickService>();
@@ -200,6 +222,7 @@ app.MapMcp("/mcp");
     dota.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
 }
 
+app.Services.GetRequiredService<WorkshopStorage>().CleanupStaleWorkAreas();
 _ = app.Services.GetRequiredService<DotaDB>();
 _ = app.Services.GetRequiredService<DedicatedServerService>();
 

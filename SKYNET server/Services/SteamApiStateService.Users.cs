@@ -60,7 +60,7 @@ public sealed partial class SteamApiStateService
             // Without a web login the client can only name a user that is already
             // registered; an ID it made up (e.g. from its ini) creates nothing.
             steamId = request.SteamId != 0 ? request.SteamId : (request.AccountId != 0 ? ToSteamId(request.AccountId) : 0);
-            if (steamId == 0 || !_state.Users.ContainsKey(steamId))
+            if (steamId == 0 || IsWorkshopPseudoOwner(steamId) || !_state.Users.ContainsKey(steamId))
             {
                 failure = SessionFailure.UnknownIdentity;
                 return null;

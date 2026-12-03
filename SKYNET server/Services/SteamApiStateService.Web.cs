@@ -362,7 +362,7 @@ public sealed partial class SteamApiStateService
                 return new List<ApiUser>();
             }
 
-            return _state.Users.Values.OrderBy(u => u.PersonaName).Select(user => CloneUserForViewerLocked(user, session!.SteamId)).ToList();
+            return _state.Users.Values.Where(u => !IsWorkshopPseudoOwner(u.SteamId)).OrderBy(u => u.PersonaName).Select(user => CloneUserForViewerLocked(user, session!.SteamId)).ToList();
         }
     }
 
@@ -681,7 +681,7 @@ public sealed partial class SteamApiStateService
             return adminUser;
         }
 
-        return _state.Users.Values.OrderBy(u => u.PersonaName).FirstOrDefault();
+        return _state.Users.Values.Where(u => !IsWorkshopPseudoOwner(u.SteamId)).OrderBy(u => u.PersonaName).FirstOrDefault();
     }
 
     private uint ResolveDashboardAppIdLocked(ApiUser? user)
@@ -716,7 +716,7 @@ public sealed partial class SteamApiStateService
         }
 
         return links
-            .Where(_state.Users.ContainsKey)
+            .Where(id => !IsWorkshopPseudoOwner(id) && _state.Users.ContainsKey(id))
             .Select(id =>
             {
                 var user = CloneUser(_state.Users[id]);
@@ -827,7 +827,7 @@ public sealed partial class SteamApiStateService
     // They keep working but are ignored when numbering new accounts; say so at startup.
     private void WarnAboutInvalidAccountIds()
     {
-        foreach (var user in _state.Users.Values.Where(u => !SteamIdAllocator.IsValidAccountId(u.AccountId)).ToArray())
+        foreach (var user in _state.Users.Values.Where(u => !SteamIdAllocator.IsValidAccountId(u.AccountId) && !IsWorkshopPseudoOwner(u.SteamId)).ToArray())
         {
             _logger.LogWarning(
                 "User '{PersonaName}' has account ID {AccountId}, outside the valid range {First}-{Max}; it is ignored when numbering new accounts. Delete and register it again to get a valid ID.",
