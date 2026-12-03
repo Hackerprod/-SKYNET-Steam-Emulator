@@ -58,3 +58,8 @@ input::-webkit-inner-spin-button {
   main h1, main h2, main h3 { overflow-wrap: anywhere; }
   main img { max-width: 100%; }
 }
+
+/* Touch targets: buttons, selects and text inputs are at least 40px tall on phones */
+@media (max-width: 767px) {
+  main button, main select, main input[type="text"], main input[type="search"], main input[type="password"], main input:not([type]) { min-height: 40px; }
+}

@@ -133,10 +133,12 @@
 <div class="gc-live">
     <div class="gc-card">
         <h2>Game Sessions <span id="liveSummary" class="gc-muted"></span></h2>
+        <div style="overflow-x:auto;">
         <table>
             <thead><tr><th>SteamID</th><th>Persona</th><th>Status</th><th>Seen</th></tr></thead>
             <tbody id="liveSessions"><tr><td colspan="4" class="gc-muted">Loading...</td></tr></tbody>
         </table>
+        </div>
     </div>
     <div class="gc-card">
         <h2>Active Matches</h2>
@@ -444,7 +446,7 @@
                 }).join("");
                 return '<div style="margin-bottom:0.5rem;">' +
                     '<div class="gc-muted">lobby ' + esc(m.lobbyId) + ' &middot; match ' + esc(m.matchId) + ' &middot; state ' + m.state + '/gs ' + m.gameState + ' &middot; ' + m.updatedSecondsAgo + 's ago</div>' +
-                    '<table>' + players + '</table></div>';
+                    '<div style="overflow-x:auto;"><table>' + players + '</table></div></div>';
             }).join("");
         }
 

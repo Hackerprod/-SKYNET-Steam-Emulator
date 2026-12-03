@@ -207,7 +207,7 @@
             <p class="mt-1 text-xs text-skynet-muted">IP the dedicated server advertises to clients and how it binds. Applied live; also saved to appsettings.json. Set the advertised IP to the address every player can route to (e.g. your ZeroTier IP), not your local WiFi/LAN IP.</p>
         </div>
         <form method="post" asp-page-handler="GameServerSettings" OnComplete="onGameServerSettings" class="p-5 space-y-5">
-            <div class="grid gap-4 md:grid-cols-2">
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
                     <label asp-for="GsAdvertisedIp" class="block text-[10px] font-black uppercase tracking-widest text-skynet-muted">Advertised IP <span class="text-skynet-muted/60 normal-case tracking-normal">(empty = auto per client subnet)</span></label>
                     <input asp-for="GsAdvertisedIp" list="hostAddressList" autocomplete="off" class="mt-2 w-full px-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border font-mono transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="10.0.0.1" />
