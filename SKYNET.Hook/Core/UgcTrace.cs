@@ -63,6 +63,7 @@ internal static class UgcTrace
         public static readonly Regex LangKey = new Regex(@"^(l|lang|language)$", RegexOptions.IgnoreCase);
         public static readonly Regex Lang = new Regex(@"^[A-Za-z]{2,12}([_\-][A-Za-z]{2,5})?$");
         public static readonly Regex Digits = new Regex(@"^\d{1,20}$");
+        public static readonly Regex FileName = new Regex(@"^[A-Za-z0-9_\-]+(\.[A-Za-z0-9_\-]+)*\.[A-Za-z0-9]{1,5}$");
         public static readonly Regex Drive = new Regex(@"^[A-Za-z]:/");
         public static readonly Regex Allow = new Regex(@"^[A-Za-z0-9_.\-/: ]{0,120}$");
         public static readonly Regex SafeVal = new Regex(@"^[A-Za-z0-9_.\-]{1,40}$");
@@ -303,7 +304,8 @@ internal static class UgcTrace
         if (isFile || ((Rx.Drive.IsMatch(p) || p.StartsWith("/", StringComparison.Ordinal)) && p.Count(c => c == '/') >= 2))
         {
             p = p.Substring(p.LastIndexOf('/') + 1);   // a path shows only its last segment (no user or folder names)
-            return Secretish(p) ? "<redacted>" : p;
+            if (Secretish(p)) return "<redacted>";
+            return Rx.FileName.IsMatch(p) ? p : "<path>";   // only a file name is shown, never a folder (it may be a user name)
         }
         if (Secretish(t)) return "<redacted>";
         return t;
