@@ -24,6 +24,7 @@ public class WorkshopModel : PageModel
     public IReadOnlyList<WorkshopForeignRow> ForeignRows { get; private set; } = Array.Empty<WorkshopForeignRow>();
     public int ForeignRowsTotal { get; private set; }
     public WorkshopFetchStatus Fetch { get; private set; } = new();
+    public WorkshopDotaBuild? DotaBuild { get; private set; }
 
     [TempData]
     public string StatusMessage { get; set; } = string.Empty;
@@ -47,6 +48,7 @@ public class WorkshopModel : PageModel
         ForeignRows = _workshop.ListForeignRows();
         ForeignRowsTotal = _workshop.CountForeignRows();
         Fetch = _workshop.TakeFetchStatus();
+        DotaBuild = _state.GetWorkshopDotaBuild();
         return Page();
     }
 

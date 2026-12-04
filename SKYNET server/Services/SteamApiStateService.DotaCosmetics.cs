@@ -558,6 +558,37 @@ public sealed partial class SteamApiStateService
         return merged.Append("}\n").ToString();
     }
 
+    private (DateTime At, string Path, Workshop.WorkshopDotaBuild? Build) _workshopBuildCache;
+
+    /// <summary>Build date and client version of the Dota copy this server uses (information for the Workshop page); null when unknown. Cached for 60 s.</summary>
+    public Workshop.WorkshopDotaBuild? GetWorkshopDotaBuild()
+    {
+        string dotaPath;
+        uint stored;
+        lock (_sync)
+        {
+            dotaPath = GetConfiguredDotaPathLocked();
+            stored = _state.DotaCosmetics.ClientVersion;
+            if (_workshopBuildCache.Path == dotaPath && DateTime.UtcNow - _workshopBuildCache.At < TimeSpan.FromSeconds(60))
+            {
+                return _workshopBuildCache.Build;
+            }
+        }
+
+        Workshop.WorkshopDotaBuild? build = null;
+        if (DotaSteamInfReader.TryReadVersionDate(dotaPath, out var date))
+        {
+            build = new Workshop.WorkshopDotaBuild(date, DotaSteamInfReader.TryReadClientVersion(dotaPath, out var live, out _, out _) ? live : stored);
+        }
+
+        lock (_sync)
+        {
+            _workshopBuildCache = (DateTime.UtcNow, dotaPath, build);
+        }
+
+        return build;
+    }
+
     public ApiDotaClientVersionResult AutoDetectDotaClientVersion(string token)
     {
         string dotaPath;

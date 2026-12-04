@@ -406,6 +406,7 @@ public sealed partial class SteamApiStateService
         check(GetRow(factory, 855965029UL).Title == "Renamed by me", "fetch: a title the admin edited is not overwritten by the steamcmd refetch");
 
         RunMetadataButtonChecks(factory, storage, import, admin, steam, real2, check);
+        RunCompatibilityChecks(work, check);
     }
 
     private static void RunMetadataButtonChecks(IDbContextFactory<SteamDbContext> factory, WorkshopStorage storage, WorkshopImportService import, WorkshopAdminService admin, StubHandler steam, string real2, Action<bool, string> check)
@@ -505,6 +506,40 @@ public sealed partial class SteamApiStateService
         admin.StartMetadataFetch(id, false);
         Wait();
         check(admin.FetchStatus.Success && admin.FetchStatus.Message.Contains("banned") && GetRow(factory, id).Visibility == WorkshopConstants.VisibilityPrivate && !GetRow(factory, id).Banned, "button: a banned item on Steam is reported and its visibility here is untouched");
+
+        // ---- manual preview upload ------------------------------------------------------------------------------------------
+        var okPng = MakePng(256, 144, 900);
+        var uploaded = admin.SetPreview(id, okPng);
+        after = GetRow(factory, id);
+        var dir = storage.RevisionDirectory(570, id, after.Revision);
+        check(uploaded.Success && after.PreviewFile == "preview.png" && (after.MetaLocks & WorkshopMetaLocks.Preview) != 0 && File.Exists(Path.Combine(dir, "preview.png")) && !File.Exists(Path.Combine(dir, "preview.jpg")) && File.ReadAllBytes(Path.Combine(dir, "preview.png")).SequenceEqual(okPng),
+            "upload: a png replaces the preview, removes the other type and locks it against Steam");
+        var revAfterUpload = after.MetaRev;
+        var attempts = new (string Name, byte[] Bytes)[]
+        {
+            ("html", Encoding.ASCII.GetBytes("<html><script>alert(1)</script></html>")), ("gif", Encoding.ASCII.GetBytes("GIF89a......")), ("5000x5000", MakePng(5000, 5000)), ("4096x4096", MakePng(4096, 4096)),
+            ("3 MB", new byte[3 * 1024 * 1024]), ("empty", Array.Empty<byte>()), ("bad ihdr", MakePng(16, 16, 40, "tEXt"))
+        };
+        check(attempts.All(a => !admin.SetPreview(id, a.Bytes).Success) && GetRow(factory, id).MetaRev == revAfterUpload && File.ReadAllBytes(Path.Combine(dir, "preview.png")).SequenceEqual(okPng), "upload: html, gif, oversize pixels, over 2 MB, empty and a bad header are refused and nothing changes");
+        WorkshopImportGuard.TryBegin(id);
+        var guarded = admin.SetPreview(id, MakeJpeg(64, 64, 300));
+        WorkshopImportGuard.End(id);
+        check(!guarded.Success && guarded.Message.Contains("import of this item is running") && GetRow(factory, id).PreviewFile == "preview.png", "upload: refused while an import of the item runs");
+        var jpegUpload = MakeJpeg(300, 200, 700);
+        check(admin.SetPreview(id, jpegUpload).Success && GetRow(factory, id).PreviewFile == "preview.jpg" && !File.Exists(Path.Combine(dir, "preview.png")), "upload: a jpeg replaces a png (one preview file at a time)");
+        Directory.Move(dir, dir + "-gone");
+        var noFolder = admin.SetPreview(id, okPng);
+        Directory.Move(dir + "-gone", dir);
+        check(!noFolder.Success && noFolder.Message.Contains("revision folder is missing") && GetRow(factory, id).PreviewFile == "preview.jpg", "upload: a missing revision folder fails cleanly");
+        check(!admin.SetPreview(2_000_000_999UL, okPng).Success, "upload: an unknown item is refused");
+        steam.Respond = request => request.Method == HttpMethod.Post ? Json(real2) : Raw(MakePng(99, 99, 100), "image/png");
+        admin.StartMetadataFetch(id, false);
+        Wait();
+        check(GetRow(factory, id).PreviewFile == "preview.jpg" && File.ReadAllBytes(Path.Combine(dir, "preview.jpg")).SequenceEqual(jpegUpload), "upload: a Fetch metadata without 'Overwrite my edits' keeps the uploaded preview");
+        admin.StartMetadataFetch(id, true);
+        Wait();
+        after = GetRow(factory, id);
+        check(after.PreviewFile == "preview.png" && (after.MetaLocks & WorkshopMetaLocks.Preview) == 0, "upload: with 'Overwrite my edits' Steam's preview replaces it and the lock is cleared");
     }
 
     private static void RunWorkshopMigrationV9Checks(string work, Action<bool, string> check)
@@ -543,5 +578,28 @@ public sealed partial class SteamApiStateService
             DatabaseSchemaMaintenance.EnsureSteamCurrent(context);
             check(Locks(2) == 0 && ScalarLong(connection, "SELECT SUM(MetaLocks * 1000 + LENGTH(MetaSource) * 10 + PublishedFileId) FROM WorkshopItems") != 0 && summary != 0, $"schema: v{from} -> v9 run again does not touch a row that already has a source (a Steam-filled row is not re-locked)");
         }
+    }
+
+    private static void RunCompatibilityChecks(string work, Action<bool, string> check)
+    {
+        var dota = Path.Combine(work, "dota-copy", "game", "dota");
+        Directory.CreateDirectory(dota);
+        string Inf(string text) { File.WriteAllText(Path.Combine(dota, "steam.inf"), text); return Path.Combine(work, "dota-copy"); }
+        check(DotaSteamInfReader.TryReadVersionDate(Inf("ClientVersion=7005\nVersionDate=Dec 03 2026\nVersionTime=12:00:00\n"), out var d) && d == new DateTime(2026, 12, 3) && d.Kind == DateTimeKind.Utc, "indicator: VersionDate 'Dec 03 2026' is read as that UTC day");
+        check(DotaSteamInfReader.TryReadVersionDate(Inf("VersionDate=Dec 3 2026"), out var d2) && d2 == new DateTime(2026, 12, 3) && DotaSteamInfReader.TryReadVersionDate(Inf("VersionDate = Jan 31 2027"), out var d3) && d3 == new DateTime(2027, 1, 31), "indicator: the one-digit day and spaces around '=' are accepted");
+        check(!DotaSteamInfReader.TryReadVersionDate(Inf("VersionDate=Foo 99 2026"), out _) && !DotaSteamInfReader.TryReadVersionDate(Inf("ClientVersion=7005"), out _) && !DotaSteamInfReader.TryReadVersionDate(Inf("VersionDate="), out _) && !DotaSteamInfReader.TryReadVersionDate(Inf("VersionDate=" + new string('9', 5000)), out _), "indicator: a bad date, a missing key and an empty value give no date");
+        check(!DotaSteamInfReader.TryReadVersionDate(null, out _) && !DotaSteamInfReader.TryReadVersionDate("", out _) && !DotaSteamInfReader.TryReadVersionDate(Path.Combine(work, "no-such-dota"), out _) && !DotaSteamInfReader.TryReadVersionDate("bad\0path", out _), "indicator: no path, an empty path, a folder without steam.inf and an invalid path give no date");
+
+        static uint Unix(int y, int m, int day) => (uint)new DateTimeOffset(y, m, day, 12, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        var build = new DateTime(2026, 12, 3);
+        check(WorkshopCompatibility.Position(Unix(2026, 4, 17), build) == "before" && WorkshopCompatibility.Position(Unix(2026, 12, 1), build) == "before" && WorkshopCompatibility.Position(Unix(2026, 12, 2), build) == "around" &&
+              WorkshopCompatibility.Position(Unix(2026, 12, 3), build) == "around" && WorkshopCompatibility.Position(Unix(2026, 12, 4), build) == "around" && WorkshopCompatibility.Position(Unix(2026, 12, 5), build) == "after" && WorkshopCompatibility.Position(Unix(2027, 3, 1), build) == "after",
+            "indicator: before / around (one day either side) / after");
+        var sentence = WorkshopCompatibility.Describe(Unix(2026, 4, 17), new WorkshopDotaBuild(build, 7005));
+        check(sentence == "Item last updated 2026-04-17. This server's Dota copy: build Dec 03 2026 (client 7005). Item updated before this server's Dota build.", "indicator: the sentence names the date, the server's Dota copy and the client version");
+        check(WorkshopCompatibility.Describe(Unix(2026, 4, 17), null) == "Item last updated 2026-04-17. Dota version of this server unknown." && WorkshopCompatibility.Describe(0, new WorkshopDotaBuild(build, 7005)) == "" &&
+              WorkshopCompatibility.Describe(Unix(2026, 4, 17), new WorkshopDotaBuild(build, 0)).Contains("build Dec 03 2026.", StringComparison.Ordinal), "indicator: no Dota path -> 'unknown'; no item date -> nothing; no client version -> omitted");
+        check(new[] { Unix(2026, 4, 17), Unix(2026, 12, 3), Unix(2027, 6, 1) }.Select(u => WorkshopCompatibility.Describe(u, new WorkshopDotaBuild(build, 7005)).ToLowerInvariant()).All(t => !t.Contains("update available") && !t.Contains("may need") && !t.Contains("outdated") && !t.Contains("incompatible") && !t.Contains("warning")),
+            "indicator: neutral wording in every state (no warning, no 'may need an update')");
     }
 }

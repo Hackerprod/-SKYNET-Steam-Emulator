@@ -637,6 +637,63 @@ public sealed class WorkshopAdminService
         return (request, notes.Count == 0 ? string.Empty : char.ToUpperInvariant(notes[0][0]) + string.Join("; ", notes)[1..] + ".");
     }
 
+    // ---- manual preview upload ---------------------------------------------------------------------------------------------
+    /// <summary>Stores an image the admin uploaded as the item's preview (png/jpeg, same checks as a downloaded one) and locks it against Steam.</summary>
+    public WorkshopAdminResult SetPreview(ulong id, byte[] bytes)
+    {
+        if (bytes.Length == 0)
+        {
+            return new WorkshopAdminResult(false, "Choose an image first.", id);
+        }
+
+        if (bytes.Length > Limits.MaxPreviewBytes)
+        {
+            return new WorkshopAdminResult(false, $"The image is over the {Limits.MaxPreviewBytes / (1024 * 1024)} MB cap.", id);
+        }
+
+        var reject = WorkshopImageHeader.Reject(bytes, out var extension);
+        if (reject != null)
+        {
+            return new WorkshopAdminResult(false, "Preview refused: " + reject + ".", id);
+        }
+
+        if (!WorkshopImportGuard.TryBegin(id))
+        {
+            return new WorkshopAdminResult(false, "An import of this item is running, try again when it is done.", id);
+        }
+
+        try
+        {
+            using var db = _db.CreateDbContext();
+            var row = FindHosted(db, id);
+            if (row == null)
+            {
+                return new WorkshopAdminResult(false, "Item not found.", id);
+            }
+
+            string name;
+            try
+            {
+                name = _import.Storage.WritePreview(WorkshopConstants.AllowedApp, row.PublishedFileId, row.Revision, bytes, extension);
+            }
+            catch (WorkshopImportException ex)
+            {
+                return new WorkshopAdminResult(false, "No change made: " + ex.Message + ".", id);
+            }
+
+            row.PreviewFile = name;
+            row.MetaLocks |= WorkshopMetaLocks.Preview;
+            row.MetaRev++;
+            if (row.MetaSource.Length == 0) row.MetaSource = "manual";
+            db.SaveChanges();
+            return new WorkshopAdminResult(true, "Preview saved. Steam will not replace it unless you overwrite your edits.", id);
+        }
+        finally
+        {
+            WorkshopImportGuard.End(id);
+        }
+    }
+
     // ---- "Fetch metadata" (admin button): the details call and the preview for one existing row, never automatic ----------------
     /// <summary>Allowed for a row with a Steam id: an aliased row (SourceId set) or an id outside the local alias range; hidden for purely local items.</summary>
     public static bool CanFetchMetadata(ulong id, ulong sourceId) =>
