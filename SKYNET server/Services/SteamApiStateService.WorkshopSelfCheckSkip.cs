@@ -124,6 +124,18 @@ public sealed partial class SteamApiStateService
             check(linked.Status == WorkshopImportStatus.Invalid && linked.Message.Contains("link"), "skip: a link in a folder is still refused with the option on");
         }
 
+        // Skipped entries still obey the name and declared-size rules (their data is never read).
+        Hard("duplicate skipped names", MakeZip(lua, E("drop.bat"), E("drop.bat")), "duplicate");
+        Hard("case-insensitive duplicate skipped names", MakeZip(lua, E("drop.bat"), E("DROP.BAT")), "duplicate");
+        var hugeDeclared = MakeZip(E("big.bat", new string('a', 3000)), lua);
+        PatchUncompressedSize(hugeDeclared, 3_000_000_000u);
+        Hard("skipped entry declaring 3 GB", hugeDeclared, "big.bat");
+        var sumLimits = new WorkshopImportService(factory, storage, owner, new WorkshopLimits { MaxTotalBytes = 1024 });
+        var sumZip = MakeZip(lua, E("a.bat", new string('a', 700)), E("b.bat", new string('b', 700)));
+        var sumResult = sumLimits.ImportZip(sumZip, Req(true));
+        check(sumResult.Status == WorkshopImportStatus.Invalid && sumResult.Message.Contains("too large"), "skip: the declared sizes of skipped entries count against the total cap (" + sumResult.Message + ")");
+        check(import.ImportZip(MakeZip(lua, E("a.bat", new string('a', 700))), Req(true)).Success, "skip: a normal skipped entry within the caps is still skipped");
+
         // Nothing remains / no .lua remains.
         var nothing = import.ImportZip(MakeZip(E("a.bat"), E("b.exe")), Req(true));
         check(nothing.Status == WorkshopImportStatus.Invalid && nothing.Message.Contains("nothing is left"), "skip: nothing remains, refused with a clear message (" + nothing.Message + ")");
@@ -150,6 +162,8 @@ public sealed partial class SteamApiStateService
         {
             var a = import.ImportFolder(RealItemFolder, new WorkshopImportRequest { PublishedFileId = RealItemId + 100, SkipDisallowedFiles = false });
             var b = import.ImportFolder(RealItemFolder, new WorkshopImportRequest { PublishedFileId = RealItemId + 101, SkipDisallowedFiles = true });
+            var manifestA = File.ReadAllBytes(a.Package!.ManifestPath);
+            check(manifestA.SequenceEqual(File.ReadAllBytes(b.Package!.ManifestPath)) && !Encoding.UTF8.GetString(manifestA).Contains("dropped"), "skip: with nothing dropped the manifest has no dropped fields and is byte-identical with both settings (same as without the feature)");
             check(a.Success && b.Success && a.Package!.PackageSha256 == b.Package!.PackageSha256 && b.Package.DroppedCount == 0 && a.Package.FileCount == b.Package.FileCount,
                 "skip: the real item 855965029 imports identically with both settings (no dropped files)");
         }

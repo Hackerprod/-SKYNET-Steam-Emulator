@@ -119,9 +119,11 @@ public static class WorkshopPackager
         }
 
         var droppedAll = new List<string>();
+        var droppedSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long droppedDeclared = 0;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (path, _) in files)
+        foreach (var (path, entry) in files)
         {
             if (path.Length > limits.MaxRelativePath)
             {
@@ -130,6 +132,23 @@ public static class WorkshopPackager
 
             if (skipDisallowed && !WorkshopPathRules.IsAllowedFile(path))
             {
+                // The data of a skipped entry is never opened or read (so its CRC, bomb ratio or corruption are not evaluated:
+                // it cannot reach the package). Its name and declared size still obey the hard rules.
+                if (!droppedSeen.Add(path))
+                {
+                    throw new WorkshopImportException($"duplicate entry (case-insensitive): '{WorkshopPathRules.Printable(path)}'");
+                }
+
+                if (entry.DeclaredSize > limits.MaxFileBytes)
+                {
+                    throw new WorkshopImportException($"file too large: '{WorkshopPathRules.Printable(path)}'");
+                }
+
+                if (entry.DeclaredSize > 0 && (droppedDeclared += entry.DeclaredSize) > limits.MaxTotalBytes)
+                {
+                    throw new WorkshopImportException($"package too large (limit {limits.MaxTotalBytes} bytes)");
+                }
+
                 droppedAll.Add(WorkshopPathRules.Printable(path));
                 continue;
             }
@@ -293,18 +312,11 @@ public static class WorkshopPackager
             packageSha = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
         }
 
-        var manifest = new
-        {
-            rev = revision,
-            kind,
-            fileCount = infos.Count,
-            totalSize = totalInflated,
-            packageSize,
-            packageSha256 = packageSha,
-            files = infos.Select(f => new { path = f.Path, size = f.Size, sha256 = f.Sha256 }).ToArray(),
-            droppedCount = droppedAll.Count,
-            dropped = droppedAll.Take(MaxDroppedListed).ToArray()
-        };
+        var fileList = infos.Select(f => new { path = f.Path, size = f.Size, sha256 = f.Sha256 }).ToArray();
+        // The dropped fields exist only when something was dropped: otherwise the manifest is byte-identical to the one without the option.
+        object manifest = droppedAll.Count == 0
+            ? new { rev = revision, kind, fileCount = infos.Count, totalSize = totalInflated, packageSize, packageSha256 = packageSha, files = fileList }
+            : new { rev = revision, kind, fileCount = infos.Count, totalSize = totalInflated, packageSize, packageSha256 = packageSha, files = fileList, droppedCount = droppedAll.Count, dropped = droppedAll.Take(MaxDroppedListed).ToArray() };
         File.WriteAllBytes(manifestPath, JsonSerializer.SerializeToUtf8Bytes(manifest, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
 
         return new WorkshopPackageResult
