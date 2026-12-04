@@ -223,7 +223,8 @@ public static class WorkshopMetaText
             return true; // C0, DEL, C1 (incl. U+0085)
         }
 
-        return v == 0x2028 || v == 0x2029 ||
+        return v == 0x2028 || v == 0x2029 || v == 0x061C || // U+061C Arabic letter mark (bidi format character)
+              
                (v >= 0x200B && v <= 0x200F) ||   // zero-width space/joiners, LRM, RLM
                (v >= 0x202A && v <= 0x202E) ||   // embeddings and overrides
                (v >= 0x2066 && v <= 0x2069) ||   // isolates

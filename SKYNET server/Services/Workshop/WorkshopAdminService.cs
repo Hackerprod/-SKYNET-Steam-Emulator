@@ -824,20 +824,30 @@ public sealed class WorkshopAdminService
                 }
             }
 
-            var lockedTitle = (row.MetaLocks & WorkshopMetaLocks.Title) != 0 && !overwrite;
-            var lockedDescription = (row.MetaLocks & WorkshopMetaLocks.Description) != 0 && !overwrite;
-            WorkshopImportService.ApplyText(row, details.Title, details.Description, fromSteam: true, overwrite, WorkshopConstants.FormatId(lookupId));
-            if (details.Tags.Length > 0) row.Tags = details.Tags;
-            WorkshopImportService.ApplySnapshot(row, details, checked((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
-            if (details.TimeUpdated != 0) row.TimeUpdated = details.TimeUpdated;
-            if (storedPreview != row.PreviewFile)
+            // The download above can take seconds: an edit the admin made meanwhile must win. The row and its locks are read again
+            // right before the write, and only the fields still unlocked are applied.
+            using var freshDb = _db.CreateDbContext();
+            var fresh = FindHosted(freshDb, id);
+            if (fresh == null)
             {
-                row.PreviewFile = storedPreview;
-                row.MetaLocks &= ~WorkshopMetaLocks.Preview;
+                return new WorkshopAdminResult(false, "Item not found.", id);
             }
 
-            row.MetaRev++;
-            db.SaveChanges();
+            var lockedTitle = (fresh.MetaLocks & WorkshopMetaLocks.Title) != 0 && !overwrite;
+            var lockedDescription = (fresh.MetaLocks & WorkshopMetaLocks.Description) != 0 && !overwrite;
+            WorkshopImportService.ApplyText(fresh, details.Title, details.Description, fromSteam: true, overwrite, WorkshopConstants.FormatId(lookupId));
+            if (details.Tags.Length > 0) fresh.Tags = details.Tags;
+            WorkshopImportService.ApplySnapshot(fresh, details, checked((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+            if (details.TimeUpdated != 0) fresh.TimeUpdated = details.TimeUpdated;
+            if (preview?.Bytes != null)
+            {
+                // A new image was really written (even under the same name): the preview is Steam's again, so its lock goes.
+                fresh.PreviewFile = storedPreview;
+                fresh.MetaLocks &= ~WorkshopMetaLocks.Preview;
+            }
+
+            fresh.MetaRev++;
+            freshDb.SaveChanges();
             if (lockedTitle) notes.Insert(0, "title kept (edited by you)");
             if (lockedDescription) notes.Insert(lockedTitle ? 1 : 0, "description kept (edited by you)");
             if (details.Banned) notes.Add("Steam lists this item as banned; its visibility here was not changed");

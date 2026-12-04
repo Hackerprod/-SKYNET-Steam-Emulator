@@ -150,6 +150,7 @@ public sealed partial class SteamApiStateService
         stub.Respond = _ => Json(DetailsJson("\"title\":\"<script>alert(1)</script>\\u202Ea\\u2066b\\u200Bc\\uFEFFd\\u0007e\\u2028f\",\"description\":\"<img src=x onerror=alert(1)>\""));
         var script = Details().Details;
         check(script != null && script.Title == "<script>alert(1)</script>abcdef" && script.Description == "<img src=x onerror=alert(1)>", "hostile: HTML stays plain text (the pages encode it); control, bidi and format characters are removed");
+        check(WorkshopMetaText.Sanitize("a\u061Cb\u200Ec\u202Bd", 100, false) == "abcd", "sanitiser: the Arabic letter mark U+061C and the other bidi format characters are removed");
         var invalid = Encoding.UTF8.GetBytes(DetailsJson("\"title\":\"AXB\",\"description\":\"ok\"")).ToList();
         invalid[invalid.IndexOf((byte)'X')] = 0xFF;
         stub.Respond = _ => Raw(invalid.ToArray(), "application/json");
@@ -540,6 +541,37 @@ public sealed partial class SteamApiStateService
         Wait();
         after = GetRow(factory, id);
         check(after.PreviewFile == "preview.png" && (after.MetaLocks & WorkshopMetaLocks.Preview) == 0, "upload: with 'Overwrite my edits' Steam's preview replaces it and the lock is cleared");
+
+        // Same extension: the image is replaced under the same name and the lock must still go.
+        check(admin.SetPreview(id, MakePng(70, 70, 400)).Success && (GetRow(factory, id).MetaLocks & WorkshopMetaLocks.Preview) != 0, "upload: (same type) a png upload locks the preview again");
+        admin.StartMetadataFetch(id, true);
+        Wait();
+        after = GetRow(factory, id);
+        check(after.PreviewFile == "preview.png" && (after.MetaLocks & WorkshopMetaLocks.Preview) == 0 && File.ReadAllBytes(Path.Combine(dir, "preview.png")).Length == 100,
+            "upload: 'Overwrite my edits' with Steam's image of the SAME type replaces the file and clears the lock");
+        admin.StartMetadataFetch(id, false);
+        Wait();
+        check(!admin.FetchStatus.Message.Contains("preview kept"), "upload: the next normal fetch no longer claims to keep an upload");
+
+        // An edit made while the fetch waits for the preview download is not lost.
+        SetHostedRow(factory, id, r => { r.MetaLocks = 0; r.Title = "Steam title before"; });
+        using var downloadStarted = new ManualResetEventSlim(false);
+        using var releaseDownload = new ManualResetEventSlim(false);
+        steam.Respond = request =>
+        {
+            if (request.Method == HttpMethod.Post) return Json(real2);
+            downloadStarted.Set();
+            releaseDownload.Wait(TimeSpan.FromSeconds(20));
+            return Raw(MakePng(50, 50, 120), "image/png");
+        };
+        admin.StartMetadataFetch(id, false);
+        var began = downloadStarted.Wait(TimeSpan.FromSeconds(20));
+        var duringEdit = admin.Update(id, "Edited while fetching", GetRow(factory, id).Description, "GPL", "");
+        releaseDownload.Set();
+        Wait();
+        after = GetRow(factory, id);
+        check(began && duringEdit.Success && after.Title == "Edited while fetching" && (after.MetaLocks & WorkshopMetaLocks.Title) != 0 && after.PreviewFile == "preview.png",
+            "race: a title edited while the fetch downloads the preview survives (the fetch re-reads the locks before it writes)");
     }
 
     private static void RunWorkshopMigrationV9Checks(string work, Action<bool, string> check)
