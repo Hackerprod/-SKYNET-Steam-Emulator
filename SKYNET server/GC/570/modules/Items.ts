@@ -91,7 +91,7 @@ export class Items {
             // receive an econ SO delta so its armory/loadout cache reflects the
             // new CSOEconItem.equippedState immediately.
             const changedDefIndexes = distinctChangedDefIndexes(changed);
-            this.sendClientItemChanges(ctx, inventory, changedDefIndexes);
+            this.sendClientEquipChanges(ctx, inventory, changedDefIndexes);
             // If the player is already tied to a lobby game server, the same
             // item objects must be queued to that server SteamID. The dedicated
             // server uses this cache to render cosmetics once heroes spawn.
@@ -231,15 +231,70 @@ export class Items {
         return true;
     }
 
+    private sendClientEquipChanges(ctx: GcContextBase, inventory: DotaRuntimeInventory, defIndexes: number[]): void {
+        const objectsModified = this.buildChangedObjects(ctx, inventory, defIndexes);
+        if (objectsModified.length === 0) {
+            return;
+        }
+
+        // Same structure the real GC sends after a 2569 (captured with the real
+        // Steam): one SO create (21) per item that holds equipment and one SO
+        // destroy (23) per item that lost its last binding, in request order; then
+        // two CMsgSOMultipleObjects (26): first the items that are equipped now,
+        // then every changed item (the destroyed ones come back unequipped, which
+        // is how the client cache ends up with the old holder unequipped).
+        const equippedDefIndexes: number[] = [];
+        for (let i = 0; i < defIndexes.length; i++) {
+            const defIndex = defIndexes[i];
+            const item = ctx.services.items.getCatalogItem(defIndex);
+            if (item === null) {
+                continue;
+            }
+
+            const equipment = equipmentForDefIndex(inventory, defIndex);
+            if (equipment.length === 0) {
+                ctx.send(
+                    Msg.SOSingleObjectDestroyed,
+                    Proto.CMsgSOSingleObject,
+                    this.buildSingleObject(ctx, inventory, { id: buildDotaItemInstanceId(inventory.steamId, defIndex) })
+                );
+            } else {
+                equippedDefIndexes.push(defIndex);
+                ctx.send(
+                    Msg.SOSingleObject,
+                    Proto.CMsgSOSingleObject,
+                    this.buildSingleObject(ctx, inventory, buildEconItem(inventory, item, equipment))
+                );
+            }
+        }
+
+        ctx.send(Msg.SOCacheUpdated, Proto.CMsgSOMultipleObjects, {
+            objectsModified: this.buildChangedObjects(ctx, inventory, equippedDefIndexes),
+            version: inventory.version,
+            ownerSoid: {
+                type: OWNER_TYPE_STEAM_ID,
+                id: inventory.steamId
+            },
+            serviceId: ECON_SERVICE_ID
+        });
+        ctx.send(Msg.SOCacheUpdated, Proto.CMsgSOMultipleObjects, {
+            objectsModified,
+            version: inventory.version,
+            ownerSoid: {
+                type: OWNER_TYPE_STEAM_ID,
+                id: inventory.steamId
+            },
+            serviceId: ECON_SERVICE_ID
+        });
+    }
+
     private sendClientItemChanges(ctx: GcContextBase, inventory: DotaRuntimeInventory, defIndexes: number[]): void {
         const objectsModified = this.buildChangedObjects(ctx, inventory, defIndexes);
         if (objectsModified.length === 0) {
             return;
         }
 
-        // Client-facing delta: CMsgSOMultipleObjects with type 1 objects. This
-        // mirrors the initial econ SOCacheSubscribed shape without resending the
-        // entire inventory.
+        // Style changes: a plain CMsgSOMultipleObjects with the modified items.
         ctx.send(Msg.SOCacheUpdated, Proto.CMsgSOMultipleObjects, {
             objectsModified,
             version: inventory.version,

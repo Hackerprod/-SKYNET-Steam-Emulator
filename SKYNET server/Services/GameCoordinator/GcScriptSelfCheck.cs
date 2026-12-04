@@ -122,6 +122,7 @@ public static class GcScriptSelfCheck
         ok &= ExpectEquipBeforeServerFlow(plugin, context, serverContext.SteamId, queuedMessages, write);
         ok &= ExpectDedicatedAttachFlow(plugin, context, friendContext, serverContext, queuedMessages, write);
         ok &= ExpectEquipVisibleCatalogItemFlow(plugin, context, serverContext.SteamId, queuedMessages, write);
+        ok &= ExpectEquipSwapSequenceFlow(plugin, context, serverContext.SteamId, queuedMessages, write);
         ok &= ExpectItemStyleFlow(plugin, context, write);
         ok &= ExpectConnectedPlayersFlow(plugin, context, serverContext, queuedMessages, write);
         ok &= ExpectHelloAfterInvitedLobbyGoneFlow(plugin, context, friendContext, queuedMessages, write);
@@ -1353,7 +1354,10 @@ public static class GcScriptSelfCheck
             .Where(item => item.TypeId == 1)
             .Select(item => DeserializeBytes<CSOEconItem>(item.ObjectData))
             .FirstOrDefault(item => item.DefIndex == 1002);
+        var clientTypes = response.Messages.Select(message => message.MessageType).ToArray();
         var ok = response.Handled
+            // The client sees what the real GC sends: create (21) of the equipped item, the two 26 and the 2570 last.
+            && clientTypes.SequenceEqual(new uint[] { 21, 26, 26, 2570 })
             // The dedicated server gets the single create (21) AND the closing 26 with the changed items.
             && toServer.Any(message => message.MessageType == 21)
             && toServer.Count(message => message.MessageType == 26) == 1
@@ -1384,6 +1388,49 @@ public static class GcScriptSelfCheck
             $"clientSlot={updatedItem?.EquippedStates.FirstOrDefault()?.NewSlot}, accountId={updatedItem?.AccountId}, " +
             $"serverDef={serverItem?.DefIndex}, serverClass={serverItem?.EquippedStates.FirstOrDefault()?.NewClass}, " +
             $"serverSlot={serverItem?.EquippedStates.FirstOrDefault()?.NewSlot}, version={reply?.SoCacheVersionId}, ok={ok}");
+        return ok;
+    }
+
+    // Equipping item 1001 into the slot held by 1002 takes the slot from 1002: like the real GC, the client gets
+    // a destroy (23) for the old holder and a create (21) for the new one, then two 26 (equipped items; all changed items,
+    // the old holder coming back unequipped), then the 2570. The dedicated server gets 23, 21 and one 26.
+    private static bool ExpectEquipSwapSequenceFlow(
+        GameCoordinatorScriptPlugin plugin,
+        GameCoordinatorContext context,
+        ulong serverSteamId,
+        List<(ulong SteamId, ApiGCMessage Message)> queuedMessages,
+        Action<string> write)
+    {
+        queuedMessages.Clear();
+        var equip = new CMsgClientToGCEquipItems();
+        equip.Equips.Add(new CMsgAdjustItemEquippedState
+        {
+            ItemId = BuildDotaItemInstanceId(context.SteamId, 1001),
+            NewClass = 1,
+            NewSlot = 4,
+            StyleIndex = 0
+        });
+
+        var response = plugin.Exchange(context, Request(2569, Serialize(equip)));
+        var types = response.Messages.Select(message => message.MessageType).ToArray();
+        CSOEconItem[] Econ26(ApiGCMessage message) => Deserialize<CMsgSOMultipleObjects>(message.PayloadBase64).ObjectsModifieds
+            .Select(item => DeserializeBytes<CSOEconItem>(item.ObjectData)).ToArray();
+        var destroy = response.Messages.FirstOrDefault(message => message.MessageType == 23);
+        var destroyed = destroy == null ? null : DeserializeBytes<CSOEconItem>(Deserialize<CMsgSOSingleObject>(destroy.PayloadBase64).ObjectData);
+        var created = response.Messages.Where(message => message.MessageType == 21)
+            .Select(message => DeserializeBytes<CSOEconItem>(Deserialize<CMsgSOSingleObject>(message.PayloadBase64).ObjectData)).ToArray();
+        var updates = response.Messages.Where(message => message.MessageType == 26).Select(Econ26).ToArray();
+        var toServer = queuedMessages.Where(item => item.SteamId == serverSteamId).Select(item => item.Message.MessageType).ToArray();
+        var ok = response.Handled
+            && types.Length == 5 && types[^1] == 2570 && types.Count(t => t == 26) == 2 && types.Take(2).OrderBy(t => t).SequenceEqual(new uint[] { 21, 23 })
+            && destroyed?.Id == BuildDotaItemInstanceId(context.SteamId, 1002)
+            && created.Length == 1 && created[0].DefIndex == 1001 && created[0].EquippedStates.Count == 1 && created[0].EquippedStates[0].NewSlot == 4
+            && updates.Length == 2
+            && updates[0].Length == 1 && updates[0][0].DefIndex == 1001
+            && updates[1].Length == 2 && updates[1].Any(item => item.DefIndex == 1002 && item.EquippedStates.Count == 0)
+            && updates[1].Any(item => item.DefIndex == 1001 && item.EquippedStates.Count == 1)
+            && toServer.Contains(23u) && toServer.Contains(21u) && toServer.Count(t => t == 26) == 1;
+        write($"equip swap sequence flow -> client=[{string.Join(",", types)}], server=[{string.Join(",", toServer)}], ok={ok}");
         return ok;
     }
 
