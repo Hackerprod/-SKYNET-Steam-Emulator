@@ -39,6 +39,7 @@ public sealed partial class SteamApiStateService
         Set("_logger", NullLogger<SteamApiStateService>.Instance);
         Set("_state", new ApiState());
         Set("_nextEventSequence", InitialEventSequence());
+        Set("_gameCoordinatorTrace", new GameCoordinatorTraceService());
 
         var host = SteamIdAllocator.IndividualSteamId(1000);
         var guest = SteamIdAllocator.IndividualSteamId(1001);
@@ -62,6 +63,25 @@ public sealed partial class SteamApiStateService
 
         var registered = service.RegisterGameServer(new ApiGameServerState { Server = new ApiGameServer { SteamId = gs, AppId = 480, IP = 1, Port = 27015, LoggedOn = true } }, "10.0.0.1", "host");
         Check(registered.Success && registered.SteamId == gs, "the host registers its game server");
+
+        // Coordinator messages queued for a game server id (items 21/23/26 of an equip) must come out of the api/events poll of the
+        // dedicated process that owns it (its session is an account id with role "dedicated", not the game-server id).
+        var dedicatedAccount = SteamIdAllocator.IndividualSteamId(2000);
+        var gsDed = SteamIdAllocator.GameServerSteamId(4322, false);
+        service._sessions["ded"] = new ApiSession { AccessToken = "ded", SteamId = dedicatedAccount, ProcessRole = "dedicated", ClientInstanceId = "srv", LastSeenUtc = DateTime.UtcNow };
+        Check(service.RegisterGameServer(new ApiGameServerState { Server = new ApiGameServer { SteamId = gsDed, AppId = 570, IP = 2, Port = 27025, LoggedOn = true } }, "10.0.0.2", "ded").SteamId == gsDed,
+            "the dedicated process registers its game server");
+        foreach (var gcType in new uint[] { 23, 21, 26 })
+        {
+            typeof(SteamApiStateService).GetMethod("EnqueueGcMessageEvent", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(service, new object[] { gsDed, new ApiGCMessage { AppId = 570, MessageType = gcType, PayloadBase64 = "AQID", Protobuf = true } });
+        }
+
+        var dedicatedPoll = service.PollEvents("ded", "0", 0);
+        var hostPoll = service.PollEvents("host", "0", 0);
+        Check(dedicatedPoll.Events.Where(ev => ev.Type == "gc_message").Select(ev => ev.MessageType).SequenceEqual(new uint[] { 23, 21, 26 }),
+            "gc 23/21/26 queued for the game server id are delivered by the dedicated session's api/events, in order");
+        Check(!hostPoll.Events.Any(ev => ev.Type == "gc_message"), "...and by nobody else");
 
         service.SendP2P("guest", Frame(gs, P2PTransportKind.SocketsOpen, 7, 0));
         var e = Last();

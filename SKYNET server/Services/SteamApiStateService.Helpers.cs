@@ -277,7 +277,7 @@ public sealed partial class SteamApiStateService
 
         lock (_sync)
         {
-            EnqueueEvent(recipientSteamId, new ApiEvent
+            var gcEvent = new ApiEvent
             {
                 Type = "gc_message",
                 AppId = message.AppId,
@@ -285,7 +285,23 @@ public sealed partial class SteamApiStateService
                 PayloadBase64 = message.PayloadBase64,
                 TargetJobId = message.TargetJobId,
                 Protobuf = message.Protobuf
-            });
+            };
+            // A dedicated server is addressed by its game-server SteamID, but its api/events poll runs under the session of the
+            // process that registered it (an account id, role "dedicated"). Same translation as the p2p packets: deliver to the
+            // owning session, otherwise the event never matches any poller.
+            if (_gameServerOwners.TryGetValue(recipientSteamId, out var owner))
+            {
+                EnqueueEvent(owner.SteamId, gcEvent, owner.ProcessRole, owner.ClientInstanceId);
+            }
+            else
+            {
+                if (SteamIdAllocator.IsGameServerSteamId(recipientSteamId))
+                {
+                    _logger.LogInformation("GC push type={Type} for game server {Server}: no owning session registered, nobody will receive it", message.MessageType, recipientSteamId);
+                }
+
+                EnqueueEvent(recipientSteamId, gcEvent);
+            }
         }
 
         _gameCoordinatorTrace.Record("push", message.AppId, recipientSteamId, message.MessageType,
