@@ -12,11 +12,6 @@ const unsupported = [
         selector: "TSEnumDeclaration",
         message: "enum: only a simple numeric enum read as Enum.Member works (no enum object); use constants."
     },
-    {
-        selector: "CallExpression[callee.object.type='Super']",
-        message:
-            "super.method() does not compile yet (reported to the runtime, roadmap RT-68); call super(...) in the constructor only."
-    },
     { selector: "NewExpression[callee.name='TextDecoder']", message: "TextDecoder is not usable; use enc.utf8Text." },
     {
         selector: "PropertyDefinition[readonly=true]",

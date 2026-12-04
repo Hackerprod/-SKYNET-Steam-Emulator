@@ -2,7 +2,7 @@
 // orders, a receiver that lacks the method (a TypeError, as in node), a class instance, an object literal and a builtin
 // at one site, and the GC context pattern (two classes with identical bodies behind one interface, called through a
 // helper typed with that interface). Every expectation is the result node gives.
-import { check, eq, summarize } from "../lib/check";
+import { eq, summarize } from "../lib/check";
 
 class Circle {
     r: number;
@@ -46,6 +46,12 @@ class Path {
     }
 }
 
+class OnlyStatic {
+    static area(): number {
+        return 99;
+    }
+}
+
 class Named {
     describe(): string {
         return "class";
@@ -75,12 +81,6 @@ function describeAny(x: any): string {
 
 function joinAny(x: any, sep: string): string {
     return x.join(sep);
-}
-
-// A form where the runtime still differs from node (documented limit of member calls by name): the line passes either
-// way and states what the runtime gave and what node gives; when the runtime matches node, turn it into an eq.
-function knownGap(name: string, actual: unknown, node: unknown): void {
-    check(`known gap, not asserted: ${name}: runtime ${JSON.stringify(actual)}, node ${JSON.stringify(node)}`, true);
 }
 
 function typeErrorOf(run: () => unknown): string {
@@ -159,15 +159,20 @@ export async function run(): Promise<string> {
     eq("rect then circle, rect again", areaRC(new Rect(1, 1)), 1);
 
     eq("cold site, circle", areaCold(new Circle(2)), 12);
-    knownGap(
+    eq(
         "a class instance without the method at a warmed site",
         typeErrorOf(() => areaCold(new Bag())),
         "TypeError"
     );
     eq("the site still serves the circle", areaCold(new Circle(1)), 3);
-    knownGap(
+    eq(
         "a class instance without the method at a site that saw a rect",
         typeErrorOf(() => areaCR(new Bag())),
+        "TypeError"
+    );
+    eq(
+        "an instance with only a static method of that name",
+        typeErrorOf(() => areaCR(new OnlyStatic())),
         "TypeError"
     );
     eq(
@@ -204,9 +209,8 @@ export async function run(): Promise<string> {
     eq("emitter helper, raw again", emitThrough(raw, 4, 10), "h:10");
     eq("both emitters sent through the same helper", sent, ["1=h:7", "2=h:8", "3=h:9", "4=h:10"]);
 
-    // Known gap, not a failure: a method that a derived class overrides runs the base method when the call is typed
-    // with the base class (the runtime does not dispatch typed calls virtually yet). Node answers "der".
-    knownGap("override through a base-typed variable", viaBase(new Der0()), "der");
+    eq("override through a base-typed variable", viaBase(new Der0()), "der");
+    eq("the base instance through the base type", viaBase(new Base0()), "base");
     eq("the derived instance called with its own type", new Der0().m(), "der");
     return summarize();
 }
