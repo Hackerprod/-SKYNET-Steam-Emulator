@@ -49,7 +49,7 @@ internal static unsafe class SteamClientShim
         Sentinel = VirtualAlloc(IntPtr.Zero, (UIntPtr)0x1000, 0x3000, 0x04);
         if (Sentinel == IntPtr.Zero) throw new InvalidOperationException("sentinel module allocation failed");
         Marshal.WriteInt16(Sentinel, 0, 0x5A4D);
-        if (Sentinel == IntPtr.Zero || ((long)Sentinel & 0xFFFF) != 0) { Interlocked.Increment(ref ShimStats.Warn); Log.W("SHIM-WARN sentinel module handle 0x" + ((long)Sentinel).ToString("X") + " is not a 64 KiB aligned allocation"); }
+        if (Sentinel == IntPtr.Zero || ((long)Sentinel & 0xFFFF) != 0) { Interlocked.Increment(ref ShimStats.Warn); Log.W(DiagMarkers.ShimWarn + " sentinel module handle 0x" + ((long)Sentinel).ToString("X") + " is not a 64 KiB aligned allocation"); }
         Exp("CreateInterface", new CreateIfaceD(CreateInterface));
         Exp("Steam_BGetCallback", new BGetCbD(BGetCallback));
         Exp("Steam_FreeLastCallback", new FreeCbD(pipe => { Interlocked.Increment(ref ShimStats.ExpFreeCb); return 1; }));
@@ -77,7 +77,7 @@ internal static unsafe class SteamClientShim
         for (var i = 0; bp && i < BreakpadPrefix.Length; i++) if (name[i] != BreakpadPrefix[i]) bp = false;
         if (bp) { Interlocked.Increment(ref ShimStats.BpNull); return IntPtr.Zero; }
         Interlocked.Increment(ref ShimStats.GpaUnknown); Interlocked.Increment(ref ShimStats.Warn);
-        Log.W("SHIM-WARN UNKNOWN-STEAMCLIENT-EXPORT " + Marshal.PtrToStringAnsi((IntPtr)name));
+        Log.W(DiagMarkers.ShimWarn + " UNKNOWN-STEAMCLIENT-EXPORT " + Marshal.PtrToStringAnsi((IntPtr)name));
         return IntPtr.Zero;
     }
 
@@ -87,7 +87,7 @@ internal static unsafe class SteamClientShim
     private static void Fault(string where, Exception ex)
     {
         Interlocked.Increment(ref ShimStats.Warn); Interlocked.Increment(ref ShimStats.Faults);
-        if (Interlocked.Increment(ref _faults) <= 20) { try { Log.W("SHIM-WARN export fault in " + where + ": " + ex); } catch { } }
+        if (Interlocked.Increment(ref _faults) <= 20) { try { Log.W(DiagMarkers.ShimWarn + " export fault in " + where + ": " + ex); } catch { } }
     }
 
     private static IntPtr CreateInterface(IntPtr name, IntPtr rc)
@@ -168,7 +168,7 @@ internal static unsafe class SteamClientShim
         {
             if (!Hub.TryDequeue(gs, out var p)) { if (ProbeDue) ProbeRegistered(); return 0; }
             var n = p.Data.Length;
-            if (n > BufSize - Tail) { Log.W("SHIM-WARN callback id=" + p.Id + " too large (" + n + " bytes): dropped"); Interlocked.Increment(ref ShimStats.Warn); continue; }
+            if (n > BufSize - Tail) { Log.W(DiagMarkers.ShimWarn + " callback id=" + p.Id + " too large (" + n + " bytes): dropped"); Interlocked.Increment(ref ShimStats.Warn); continue; }
             var ring = _ring ??= new Ring();
             var buf = ring.Bufs[ring.Next]; ring.Next = (ring.Next + 1) & 3;
             if (n > 0) Marshal.Copy(p.Data, 0, buf, n);

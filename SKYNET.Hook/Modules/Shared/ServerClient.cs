@@ -68,7 +68,7 @@ internal static class Srv
                 using (er) { status = (int)er.StatusCode; if (status == 429) int.TryParse(er.Headers["Retry-After"], out RetryAfterSec); return Read(er); }
             }
         }
-        catch (Exception ex) { Log.W("HTTP " + method + " " + EndpointOnly(path) + " failed: " + ex.GetType().Name); return null; }
+        catch (Exception ex) { Log.W(DiagMarkers.HttpFailPrefix + method + " " + EndpointOnly(path) + DiagMarkers.FailedInfix + ex.GetType().Name); return null; }
     }
 
     private static string Read(HttpWebResponse r)
@@ -178,7 +178,7 @@ internal static class Srv
             catch (Exception ex)
             {
                 error = ct.IsCancellationRequested ? "Canceled" : ex is IOException dio && ((dio.HResult & 0xFFFF) == 0x70 || (dio.HResult & 0xFFFF) == 0x27) ? "DiskFull" : ex is WebException w && w.Status == WebExceptionStatus.Timeout || ex is TimeoutException || ex is IOException && ex.InnerException is TimeoutException ? "Timeout" : ex.GetType().Name;
-                Log.W("GET " + EndpointOnly(path) + " failed: " + error);
+                Log.W(DiagMarkers.GetFailPrefix + EndpointOnly(path) + DiagMarkers.FailedInfix + error);
                 return 0;
             }
         }
@@ -197,7 +197,7 @@ internal static class Srv
                 ["ClientInstanceId"] = C.Instance, ["ProcessRole"] = C.Role, ["UseActiveWebUser"] = C.UseActiveWebUser,
             };
             var txt = Send("POST", "api/auth/steam/session", req, timeoutMs, out var st);
-            Log.W("session POST status=" + st + " bytes=" + (txt?.Length ?? -1));
+            Log.W(DiagMarkers.SessionPost + st + " bytes=" + (txt?.Length ?? -1));
             var o = txt == null ? null : J.Parse(txt);
             var tok = J.S(o, "AccessToken");
             if (tok.Length == 0) return false;
@@ -212,7 +212,7 @@ internal static class Srv
             HasSession = true;
             try { SteamUserStats.Definitions(o); } catch (Exception ex) { Log.W("stats definitions: " + ex.Message); }
             try { SteamUGC.Snapshot(o); } catch (Exception ex) { Log.W("workshop subscriptions: " + ex.Message); }
-            Log.W("session ok steamId=" + SelfId + " persona=" + SelfName);
+            Log.W(DiagMarkers.SessionOk + SelfId + " persona=" + SelfName);
             return true;
         }
     }
@@ -284,7 +284,7 @@ internal static class Srv
             ["SourceJobId"] = sourceJob, ["SteamId"] = gs ? gsSteam : SelfId, ["GameServer"] = gs,
         };
         var t = Call("POST", "api/gamecoordinator/exchange", req, 15000, out var st);   // 401 (server restarted): log in again and retry once
-        Log.W("GC exchange msg=" + msgType + " status=" + st + " bytes=" + (t?.Length ?? -1));
+        Log.W(DiagMarkers.GcExchange + msgType + DiagMarkers.GcExchangeStatus + st + DiagMarkers.GcExchangeBytes + (t?.Length ?? -1));
         return t == null ? null : J.Parse(t);
     }
 }

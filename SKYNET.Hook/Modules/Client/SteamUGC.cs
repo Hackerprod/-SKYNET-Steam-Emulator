@@ -126,7 +126,7 @@ internal static partial class SteamUGC
         try { Srv.ReadLimit = query ? MaxAnswerChars : 0; t = Srv.Call(method, path, body, 8000, out st); }
         finally { Srv.ReadLimit = 0; }
         LastStatus = Srv.Oversize ? 413 : st; LastRetryAfter = Srv.RetryAfterSec;
-        if (t == null || st / 100 != 2) { Log.W("[UGC] " + method + " " + (path.IndexOf('?') < 0 ? path : path.Substring(0, path.IndexOf('?'))) + " -> HTTP " + LastStatus); return null; }   // endpoint only: the query carries the user's search text
+        if (t == null || st / 100 != 2) { Log.W(DiagMarkers.UgcPrefix + method + " " + (path.IndexOf('?') < 0 ? path : path.Substring(0, path.IndexOf('?'))) + DiagMarkers.UgcHttpInfix + LastStatus); return null; }   // endpoint only: the query carries the user's search text
         return J.Parse(t) ?? new Dictionary<string, object>();
     };
 
