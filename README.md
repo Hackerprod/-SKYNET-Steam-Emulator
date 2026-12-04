@@ -123,7 +123,7 @@ Limits: whoever can read the console or the code file can run the setup. The cod
 
 | Check | Command |
 | --- | --- |
-| Server self-checks (no port is bound; each exits non-zero on failure) | `dotnet "SKYNET server\bin\Debug\net8.0\SKYNET server.dll" --verify-persistence` / `--verify-presence` / `--verify-identity` / `--verify-friends` / `--verify-compat` / `--verify-workshop` / `--verify-setup` (the Game Coordinator checks are listed under Game Coordinator) |
+| Server self-checks (no port is bound; each exits non-zero on failure) | `dotnet "SKYNET server\bin\Debug\net8.0\SKYNET server.dll" --verify-persistence` / `--verify-presence` / `--verify-identity` / `--verify-friends` / `--verify-compat` / `--verify-workshop` / `--verify-setup` / `--verify-gc-switch` (the Game Coordinator checks are listed under Game Coordinator) |
 | Hook self-test: builds every embedded interface spec offline, expects `247 interface objects, 7374 slots built, 0 problems` (it also exercises the small interfaces through their native vtables: `smallifaces`) | `DeveloperTools\SkynetHookCheck\bin\Release\net472\SkynetHookCheck.exe selftest` |
 | Slots gate: after a client run, the same client connected to a dedicated server for a minute, and that dedicated server's own run, every slot of the baseline must be hit again (union of the `--hits` files) and the overrides must still be active; the baseline (re-recorded from real runs of the in-memory steamclient) includes the game-server authentication slots, which only a played match reaches, so slots the run did not reach are listed as `MISSING`. Each `slots*.txt` file in `DeveloperTools\SkynetHookCheck\baseline` belongs to the runs of one game | `SkynetHookCheck.exe slots --baseline DeveloperTools\SkynetHookCheck\baseline\slots.txt --hits <client hits.tsv> --hits <client-vs-dedicated hits.tsv> --hits <dedicated hits.tsv>` |
 | GC TypeScript typecheck, lint, format | in the Game Coordinator folder (`SKYNET server\GC\<AppID>`): `npm run` scripts (see `SKYNET server/GC/README.md`) |
@@ -235,6 +235,8 @@ Checks: `npm test` in `SKYNET server/Backends` (typecheck, lint, format, boundar
 The server hosts Game Coordinators. The host is generic: each game gets one folder `SKYNET server/GC/<AppID>` with TypeScript modules, protobuf contracts generated from the game's own descriptors, persistent state, hot reload and live traces in `/Admin/GcConsole`, and the hook's Game Coordinator pipe forwards the game's messages to it (`POST /api/gamecoordinator/exchange`). Implementing the Game Coordinator of another game means adding its folder; the host, the pipe and the tools are shared. See [`SKYNET server/GC/README.md`](SKYNET%20server/GC/README.md) for the TypeScript API and the capture workflow.
 
 Implemented: Dota 2 (`GC/570`).
+
+Game coordinators (the per-game online services under `GC/<appId>`) are listed in the admin page `/admin/coordinators`, where each one can be turned off and on without restarting the server (the choice is stored in the server database and is on by default). A disabled coordinator simply never answers; other games are not affected, and the Workshop and the public stats keep working. Dedicated servers already running are not stopped, but they cannot report to a disabled coordinator, so their results are lost, and data the coordinator stored earlier (such as parties or live matches) is not cleaned while it is off. Message counters are kept in memory since the last start.
 
 ### Dota 2
 

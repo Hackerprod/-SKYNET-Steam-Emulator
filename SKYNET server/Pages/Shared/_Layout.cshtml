@@ -12,7 +12,9 @@
     Func<string, string> navClass = prefix => currentPage.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
         ? "text-skynet-accent bg-skynet-accent/5"
         : "text-skynet-muted hover:text-white hover:bg-white/5";
-    var adminNavClass = currentPage.StartsWith("/Admin/Workshop", StringComparison.OrdinalIgnoreCase) || currentPage.StartsWith("/Admin/Dota", StringComparison.OrdinalIgnoreCase)
+    var adminNavClass = currentPage.StartsWith("/Admin/Workshop", StringComparison.OrdinalIgnoreCase)
+        || currentPage.StartsWith("/Admin/Dota", StringComparison.OrdinalIgnoreCase)
+        || currentPage.StartsWith("/Admin/Coordinators", StringComparison.OrdinalIgnoreCase)
         ? "text-skynet-muted hover:text-white hover:bg-white/5"
         : navClass("/Admin");
 }
@@ -27,14 +29,19 @@
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <style>
-        /* Keeps the admin navigation inside narrow desktop widths. */
-        @@media (min-width: 768px) and (max-width: 1199px) {
-            header nav .nav-link { padding-left: 0.5rem; padding-right: 0.5rem; font-size: 11px; letter-spacing: 0.05em; }
-            header nav { margin-left: 1.25rem !important; }
+        /* Keeps the admin navigation (11 links) inside narrow desktop widths: tighter header, links and padding below 1400px. */
+        @@media (min-width: 768px) and (max-width: 1399px) {
+            header { padding-left: 1rem !important; padding-right: 1rem !important; }
+            header nav .nav-link { padding-left: 0.4rem; padding-right: 0.4rem; font-size: 10.5px; letter-spacing: 0.03em; }
+            header nav { margin-left: 1rem !important; }
             header .text-right { display: none !important; }
         }
-        @@media (min-width: 768px) and (max-width: 999px) { header > div:first-child > a > span { display: none; } }
-        @@media (min-width: 768px) and (max-width: 899px) { header nav .nav-link { padding-left: 0.375rem; padding-right: 0.375rem; letter-spacing: 0; } header nav { margin-left: 0.75rem !important; } }
+        @@media (min-width: 768px) and (max-width: 1299px) { header > div:first-child > a > span { display: none; } }
+        @@media (min-width: 768px) and (max-width: 899px) {
+            header { padding-left: 0.5rem !important; padding-right: 0.5rem !important; }
+            header nav .nav-link { padding-left: 0.25rem; padding-right: 0.25rem; font-size: 10px; letter-spacing: 0; }
+            header nav { margin-left: 0.5rem !important; }
+        }
     </style>
     <script src="~/js/CallHelper.js" asp-append-version="true"></script>
     <script>
@@ -155,6 +162,7 @@
                         <a asp-page="/Admin/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @adminNavClass">Admin</a>
                         <a asp-page="/Admin/Dota" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Admin/Dota")">Dota</a>
                         <a asp-page="/Admin/Workshop" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Admin/Workshop")">Workshop</a>
+                        <a asp-page="/Admin/Coordinators" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Admin/Coordinators")">Coordinators</a>
                         <a asp-page="/Backends/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Backends")">Backends</a>
                         <a asp-page="/Captures/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Captures")">Captures</a>
                     }
@@ -175,7 +183,7 @@
                         <i class="fas fa-right-from-bracket text-sm"></i>
                     </a>
                 }
-                <button type="button" onclick="openMobileNav()" class="md:hidden w-10 h-10 rounded-lg border border-skynet-border bg-skynet-card flex items-center justify-center text-skynet-muted hover:text-white hover:border-skynet-accent transition-all" aria-label="Open menu">
+                <button type="button" onclick="openMobileNav()" class="md:hidden w-[44px] h-[44px] rounded-lg border border-skynet-border bg-skynet-card flex items-center justify-center text-skynet-muted hover:text-white hover:border-skynet-accent transition-all" aria-label="Open menu">
                     <i class="fas fa-bars text-sm"></i>
                 </button>
             </div>
@@ -194,23 +202,24 @@
             <div id="snMobileNavPanel" class="absolute right-0 top-0 h-full w-72 max-w-[80%] bg-skynet-card border-l border-skynet-border flex flex-col transform translate-x-full transition-transform duration-300 ease-out">
                 <div class="h-16 flex items-center justify-between px-5 border-b border-skynet-border shrink-0">
                     <span class="font-bold tracking-tighter text-lg">SKYNET<span class="text-skynet-accent">EMU</span></span>
-                    <button type="button" onclick="closeMobileNav()" class="w-9 h-9 rounded-lg border border-skynet-border flex items-center justify-center text-skynet-muted hover:text-white hover:border-skynet-accent transition-all" aria-label="Close menu">
+                    <button type="button" onclick="closeMobileNav()" class="w-[44px] h-[44px] rounded-lg border border-skynet-border flex items-center justify-center text-skynet-muted hover:text-white hover:border-skynet-accent transition-all" aria-label="Close menu">
                         <i class="fas fa-times text-sm"></i>
                     </button>
                 </div>
                 <nav class="flex-1 overflow-y-auto p-3 space-y-1">
-                    <a asp-page="/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Index")">Dashboard</a>
-                    <a asp-page="/Users/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Users")">Users</a>
-                    <a asp-page="/Friends/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Friends")">Friends</a>
-                    <a asp-page="/Games/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Games")">Games</a>
-                    <a asp-page="/Achievements/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Achievements")">Stats</a>
+                    <a asp-page="/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Index")">Dashboard</a>
+                    <a asp-page="/Users/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Users")">Users</a>
+                    <a asp-page="/Friends/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Friends")">Friends</a>
+                    <a asp-page="/Games/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Games")">Games</a>
+                    <a asp-page="/Achievements/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Achievements")">Stats</a>
                     @if (isAdmin)
                     {
-                        <a asp-page="/Admin/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @adminNavClass">Admin</a>
-                        <a asp-page="/Admin/Dota" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin/Dota")">Dota</a>
-                        <a asp-page="/Admin/Workshop" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin/Workshop")">Workshop</a>
-                        <a asp-page="/Backends/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Backends")">Backends</a>
-                        <a asp-page="/Captures/Index" onclick="closeMobileNav()" class="flex items-center min-h-[40px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Captures")">Captures</a>
+                        <a asp-page="/Admin/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @adminNavClass">Admin</a>
+                        <a asp-page="/Admin/Dota" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin/Dota")">Dota</a>
+                        <a asp-page="/Admin/Workshop" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin/Workshop")">Workshop</a>
+                        <a asp-page="/Admin/Coordinators" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin/Coordinators")">Coordinators</a>
+                        <a asp-page="/Backends/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Backends")">Backends</a>
+                        <a asp-page="/Captures/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Captures")">Captures</a>
                     }
                 </nav>
                 <div class="p-3 border-t border-skynet-border shrink-0">

@@ -309,6 +309,15 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
         }
     }
 
+    /// <summary>Number of dedicated server processes that are currently live (read only; for the admin coordinators page).</summary>
+    public int CountLive()
+    {
+        lock (_sync)
+        {
+            return _reservations.Values.Count(reservation => reservation.IsLive);
+        }
+    }
+
     public bool HasReservationForPort(uint reportedPort)
     {
         if (reportedPort == 0)

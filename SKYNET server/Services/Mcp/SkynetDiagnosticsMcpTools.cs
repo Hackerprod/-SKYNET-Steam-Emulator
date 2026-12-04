@@ -19,18 +19,21 @@ public sealed class SkynetDiagnosticsMcpTools
 {
     private const string Unauthorized = "Unauthorized: provide a valid admin session token.";
 
-    [McpServerTool, Description("Lists the games configured for the Game Coordinator bridge (AppID, display name, entry point, host services).")]
-    public static object ListGames(SteamApiStateService state, GameCoordinatorScriptPlugin gc, GameCatalogService catalog,
+    [McpServerTool, Description("Lists the games configured for the Game Coordinator bridge (AppID, display name, entry point, host services, and whether its coordinator is enabled plus its state).")]
+    public static object ListGames(SteamApiStateService state, GameCoordinatorScriptPlugin gc, GameCatalogService catalog, GcCatalogService coordinators,
         [Description("Admin session/bearer token")] string token)
     {
         if (!state.IsWebAdmin(token)) return Unauthorized;
 
+        var rows = coordinators.List().ToDictionary(row => row.AppId);
         return gc.ListApps().Select(app => new
         {
             appId = app.AppId,
             name = catalog.GetName(app.AppId) is var catalogName && catalogName != "a game" ? catalogName : app.Name,
             entryPoint = app.EntryPoint,
-            hostServices = app.HostServices
+            hostServices = app.HostServices,
+            enabled = !rows.TryGetValue(app.AppId, out var row) || row.Enabled,
+            state = row?.State
         }).OrderBy(g => g.appId).ToList();
     }
 

@@ -1,0 +1,316 @@
+@page "/admin/coordinators"
+@model SKYNET_server.Pages.Admin.CoordinatorsModel
+@{
+    var ghostBtn = "h-[44px] shrink-0 inline-flex items-center justify-center rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white transition-all hover:border-skynet-accent hover:text-skynet-accent";
+}
+
+<div class="space-y-6">
+    <section class="rounded-2xl border border-skynet-border bg-skynet-card p-6">
+        <p class="text-[10px] font-black uppercase tracking-[0.22em] text-skynet-accent">Coordinators</p>
+        <div class="mt-3 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+                <h1 class="text-3xl font-black text-white">Game coordinators</h1>
+                <p class="mt-2 max-w-2xl text-sm text-skynet-muted">A game coordinator answers a game's own online services. Turn one off when its players should not use it.</p>
+            </div>
+            <a asp-page="/Admin/GcConsole" class="@ghostBtn">GC Console</a>
+        </div>
+    </section>
+
+    <form id="gcTokenForm" method="post" asp-page-handler="Set" class="hidden"></form>
+
+    <section class="rounded-2xl border border-skynet-border bg-skynet-card">
+        <div class="border-b border-skynet-border px-5 py-4">
+            <h2 class="text-sm font-black uppercase tracking-widest text-white">Installed coordinators</h2>
+            <p id="gcSummary" class="mt-1 text-xs text-skynet-muted" role="status" aria-live="polite"></p>
+        </div>
+        <p id="gcStale" class="hidden border-b border-yellow-500/30 bg-yellow-500/10 px-5 py-2 text-xs font-semibold text-yellow-500"></p>
+
+        <p id="gcEmpty" class="hidden px-5 py-6 text-sm text-skynet-muted">No game coordinator is installed (folders under GC/&lt;appId&gt;).</p>
+
+        <div id="gcCards" class="divide-y divide-skynet-border md:hidden"></div>
+
+        <div id="gcTableWrap" class="hidden md:block">
+            <table class="w-full text-left text-xs">
+                <thead>
+                    <tr class="border-b border-skynet-border text-[10px] font-black uppercase tracking-widest text-skynet-muted">
+                        <th class="px-5 py-3">App</th>
+                        <th class="px-3 py-3">Coordinator</th>
+                        <th class="px-3 py-3">Status</th>
+                        <th class="px-3 py-3">Version</th>
+                        <th class="px-3 py-3 text-right">Sessions</th>
+                        <th class="px-3 py-3 text-right">Msgs in/out</th>
+                        <th class="px-3 py-3">Last activity</th>
+                        <th class="px-5 py-3 text-right">Switch</th>
+                    </tr>
+                </thead>
+                <tbody id="gcRows" class="divide-y divide-skynet-border"></tbody>
+            </table>
+        </div>
+
+        <p class="border-t border-skynet-border px-5 py-3 text-[11px] text-skynet-muted">Sessions are players seen in the last 5 minutes. Counters are kept in memory since the last server start. A running game may need a restart to reconnect after its coordinator is enabled again.</p>
+    </section>
+
+    <section class="rounded-2xl border border-skynet-border bg-skynet-card">
+        <details id="gcChanges">
+            <summary class="flex min-h-[44px] cursor-pointer items-center px-5 py-3 text-sm font-black uppercase tracking-widest text-white">Recent changes</summary>
+            <div class="border-t border-skynet-border">
+                <p id="gcNoChanges" class="hidden px-5 py-4 text-sm text-skynet-muted">No changes yet.</p>
+                <ul id="gcChangeList" class="divide-y divide-skynet-border"></ul>
+            </div>
+        </details>
+    </section>
+
+    <div id="gcModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/70 p-4" onclick="if(event.target===this)gcCloseModal()">
+        <div class="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-skynet-border bg-skynet-card p-5" role="dialog" aria-modal="true" aria-labelledby="gcModalTitle">
+            <h2 id="gcModalTitle" class="text-sm font-black uppercase tracking-widest text-white"></h2>
+            <p id="gcModalText" class="mt-3 text-sm text-skynet-muted"></p>
+            <div class="mt-5 flex gap-3">
+                <button type="button" id="gcModalCancel" onclick="gcCloseModal()" class="h-[44px] flex-1 rounded-lg border border-skynet-border text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">Cancel</button>
+                <button type="button" id="gcModalOk" onclick="gcConfirmModal()" class="h-[44px] flex-1 rounded-lg bg-red-500 px-4 text-xs font-black uppercase tracking-widest text-white hover:bg-red-600 transition-all">Disable</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var state = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.InitialState));
+        var pending = {};
+        var inFlight = 0;
+        var refreshing = false;
+        var modalApp = null;
+
+        var STATUS = {
+            active: { label: 'Enabled - active', cls: 'border-green-500/20 bg-green-500/10 text-green-400' },
+            idle: { label: 'Enabled - idle', cls: 'border-green-500/20 bg-green-500/10 text-green-400' },
+            notloaded: { label: 'Enabled - not loaded yet', cls: 'border-skynet-accent/30 bg-skynet-accent/10 text-skynet-accent' },
+            disabled: { label: 'Disabled', cls: 'border-red-500/20 bg-red-500/10 text-red-400' },
+            error: { label: 'Error', cls: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-500' }
+        };
+
+        function h(tag, cls, text) {
+            var el = document.createElement(tag);
+            if (cls) el.className = cls;
+            if (text !== undefined && text !== null) el.textContent = text;
+            return el;
+        }
+
+        function ago(iso) {
+            if (!iso) return 'never';
+            var s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+            if (s < 5) return 'just now';
+            if (s < 90) return s + ' s ago';
+            if (s < 5400) return Math.round(s / 60) + ' min ago';
+            if (s < 172800) return Math.round(s / 3600) + ' h ago';
+            return Math.round(s / 86400) + ' days ago';
+        }
+
+        function stamp(iso) {
+            if (!iso) return '';
+            return new Date(iso).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+        }
+
+        function statusPill(row) {
+            var s = STATUS[row.state] || STATUS.idle;
+            var pill = h('span', 'inline-flex items-center rounded border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest ' + s.cls, s.label);
+            return pill;
+        }
+
+        function errorText(row) {
+            if (!row.lastError || (row.state !== 'error' && row.state !== 'disabled')) return null;
+            var msg = row.lastError.length > 160 ? row.lastError.slice(0, 160) + '...' : row.lastError;
+            var p = h('p', 'mt-2 break-words text-xs text-yellow-500', 'Error: ' + msg);
+            p.title = row.lastError;
+            return p;
+        }
+
+        function switchButton(row) {
+            var busy = !!pending[row.appId];
+            var off = row.enabled;
+            var label = busy ? 'Working...' : (off ? 'Disable' : 'Enable');
+            var cls = off
+                ? 'border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white'
+                : 'border border-skynet-accent/30 bg-skynet-accent/10 text-skynet-accent hover:bg-skynet-accent hover:text-white';
+            var b = h('button', 'h-[44px] min-w-[7rem] w-full md:w-auto rounded-lg px-4 text-xs font-black uppercase tracking-widest transition-all disabled:cursor-not-allowed disabled:opacity-50 ' + cls);
+            b.type = 'button';
+            b.disabled = busy;
+            if (busy) { b.appendChild(h('i', 'fas fa-spinner fa-spin mr-2')); }
+            b.appendChild(document.createTextNode(label));
+            b.setAttribute('aria-label', label + ' ' + row.name);
+            b.onclick = function () { row.enabled ? gcAskDisable(row) : gcSet(row.appId, true); };
+            return b;
+        }
+
+        function dt(label, value) {
+            var d = h('div');
+            d.appendChild(h('dt', 'text-[10px] font-bold uppercase tracking-widest text-skynet-muted', label));
+            d.appendChild(h('dd', 'font-mono text-sm text-white break-all', value));
+            return d;
+        }
+
+        function card(row) {
+            var li = h('div', 'px-5 py-4 text-zinc-300');
+            li.setAttribute('data-app', row.appId);
+            var top = h('div', 'flex flex-wrap items-start justify-between gap-2');
+            var title = h('div', 'min-w-0');
+            title.appendChild(h('p', 'break-words font-bold text-white', row.name));
+            title.appendChild(h('p', 'mt-0.5 font-mono text-[11px] text-skynet-muted', 'app ' + row.appId));
+            top.appendChild(title);
+            top.appendChild(statusPill(row));
+            li.appendChild(top);
+            var err = errorText(row);
+            if (err) li.appendChild(err);
+            var grid = h('dl', 'mt-3 grid grid-cols-2 gap-x-4 gap-y-2');
+            grid.appendChild(dt('Version', row.version || '-'));
+            grid.appendChild(dt('Sessions', String(row.sessions)));
+            grid.appendChild(dt('Msgs in/out', row.messagesIn + ' / ' + row.messagesOut));
+            grid.appendChild(dt('Last activity', ago(row.lastActivityUtc)));
+            if (!row.enabled) grid.appendChild(dt('Dropped', String(row.rejected)));
+            li.appendChild(grid);
+            if (row.changedBy) li.appendChild(h('p', 'mt-3 break-words text-[11px] text-skynet-muted', 'Last change by ' + row.changedBy + ', ' + stamp(row.changedAtUtc)));
+            var sw = h('div', 'mt-4');
+            sw.appendChild(switchButton(row));
+            li.appendChild(sw);
+            return li;
+        }
+
+        function tableRow(row) {
+            var tr = h('tr', 'align-top text-zinc-300');
+            tr.setAttribute('data-app', row.appId);
+            tr.appendChild(h('td', 'px-5 py-3 font-mono text-[11px] text-skynet-muted', String(row.appId)));
+            var name = h('td', 'min-w-0 px-3 py-3');
+            name.appendChild(h('p', 'break-words font-bold text-white', row.name));
+            if (row.hostServices && row.hostServices.length) name.appendChild(h('p', 'mt-0.5 font-mono text-[11px] text-skynet-muted', row.hostServices.join(', ')));
+            tr.appendChild(name);
+            var st = h('td', 'px-3 py-3');
+            st.appendChild(statusPill(row));
+            var err = errorText(row);
+            if (err) st.appendChild(err);
+            if (!row.enabled && row.rejected) st.appendChild(h('p', 'mt-2 text-[11px] text-skynet-muted', row.rejected + ' dropped'));
+            tr.appendChild(st);
+            tr.appendChild(h('td', 'px-3 py-3 font-mono text-[11px]', row.version || '-'));
+            tr.appendChild(h('td', 'px-3 py-3 text-right font-mono text-white', String(row.sessions)));
+            tr.appendChild(h('td', 'px-3 py-3 text-right font-mono text-white', row.messagesIn + ' / ' + row.messagesOut));
+            var last = h('td', 'px-3 py-3');
+            last.appendChild(h('p', null, ago(row.lastActivityUtc)));
+            if (row.changedBy) last.appendChild(h('p', 'mt-1 break-words text-[11px] text-skynet-muted', 'Changed by ' + row.changedBy));
+            tr.appendChild(last);
+            var sw = h('td', 'px-5 py-3 text-right');
+            sw.appendChild(switchButton(row));
+            tr.appendChild(sw);
+            return tr;
+        }
+
+        function render() {
+            var rows = (state && state.rows) || [];
+            var cards = document.getElementById('gcCards');
+            var body = document.getElementById('gcRows');
+            cards.textContent = '';
+            body.textContent = '';
+            rows.forEach(function (row) {
+                cards.appendChild(card(row));
+                body.appendChild(tableRow(row));
+            });
+            document.getElementById('gcEmpty').classList.toggle('hidden', rows.length > 0);
+            document.getElementById('gcTableWrap').classList.toggle('md:block', rows.length > 0);
+            document.getElementById('gcSummary').textContent = rows.length === 0 ? '' :
+                rows.length + ' coordinator' + (rows.length === 1 ? '' : 's') + ', ' + rows.filter(function (r) { return r.enabled; }).length + ' enabled.';
+
+            var changes = (state && state.changes) || [];
+            var list = document.getElementById('gcChangeList');
+            list.textContent = '';
+            document.getElementById('gcNoChanges').classList.toggle('hidden', changes.length > 0);
+            changes.forEach(function (c) {
+                var li = h('li', 'px-5 py-3 text-xs text-zinc-300');
+                li.appendChild(h('p', 'break-words font-semibold text-white', (c.action === 'gc.disable' ? 'Disabled ' : c.action === 'gc.enable' ? 'Enabled ' : c.action + ' ') + c.target));
+                li.appendChild(h('p', 'mt-0.5 break-words text-[11px] text-skynet-muted', stamp(c.atUtc) + ' by ' + c.actor + ' (' + c.actorSteamId + ')'));
+                list.appendChild(li);
+            });
+        }
+
+        function setStale(text) {
+            var el = document.getElementById('gcStale');
+            el.textContent = text || '';
+            el.classList.toggle('hidden', !text);
+        }
+
+        async function refresh() {
+            if (refreshing || inFlight > 0) return;
+            refreshing = true;
+            try {
+                var resp = await fetch('?handler=State', { credentials: 'include', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                if (resp.status === 401) { setStale('Your session ended. Sign in again to keep managing coordinators.'); return; }
+                var data = await resp.json();
+                if (inFlight === 0) { state = data; render(); }
+                setStale('');
+            } catch (e) {
+                setStale('Could not refresh. The server may be busy or stopped; the list shown can be out of date.');
+            } finally {
+                refreshing = false;
+            }
+        }
+
+        window.gcAskDisable = function (row) {
+            modalApp = row;
+            document.getElementById('gcModalTitle').textContent = 'Disable ' + row.name + ' (app ' + row.appId + ')?';
+            var text = 'Players of this game lose its coordinator services until you enable it again. ' +
+                'Dedicated servers that are running are not stopped, but while it is disabled they cannot report to it: their match results and statistics are lost.';
+            if (row.dedicatedRunning > 0) {
+                text += ' ' + row.dedicatedRunning + ' dedicated server' + (row.dedicatedRunning === 1 ? ' is' : 's are') + ' running now.';
+            }
+            document.getElementById('gcModalText').textContent = text;
+            var modal = document.getElementById('gcModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('gcModalCancel').focus();
+        };
+
+        window.gcCloseModal = function () {
+            var modal = document.getElementById('gcModal');
+            if (modal.classList.contains('hidden')) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            modalApp = null;
+        };
+
+        window.gcConfirmModal = function () {
+            var row = modalApp;
+            gcCloseModal();
+            if (row) gcSet(row.appId, false);
+        };
+
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') gcCloseModal(); });
+
+        window.gcSet = async function (appId, enabled) {
+            if (pending[appId]) return;
+            pending[appId] = true;
+            inFlight++;
+            render();
+            var controller = new AbortController();
+            var timer = setTimeout(function () { controller.abort(); }, 130000);
+            try {
+                var tokenInput = document.querySelector('#gcTokenForm input[name="__RequestVerificationToken"]');
+                var body = new FormData();
+                body.append('appId', String(appId));
+                body.append('enabled', enabled ? 'true' : 'false');
+                var resp = await fetch('?handler=Set', {
+                    method: 'POST', body: body, credentials: 'include', signal: controller.signal,
+                    headers: { 'RequestVerificationToken': tokenInput ? tokenInput.value : '', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                var data = await resp.json();
+                showToast(data.message || (data.success ? 'Done.' : 'Could not complete the action.'), data.success ? 'success' : 'error');
+                if (data.state) state = data.state;
+            } catch (e) {
+                showToast(e && e.name === 'AbortError' ? 'The server did not answer in time. Check the list before trying again.' : 'Could not reach the server.', 'error');
+            } finally {
+                clearTimeout(timer);
+                delete pending[appId];
+                inFlight--;
+                render();
+            }
+        };
+
+        render();
+        setInterval(refresh, 5000);
+    })();
+</script>

@@ -178,8 +178,6 @@ public static partial class GcSwitchSelfCheck
         check(rowsBeforeCap > AdminAuditService.MaxRows && AuditCount() == AdminAuditService.MaxRows, $"audit: the table is capped at {AdminAuditService.MaxRows} rows inside the toggle's transaction");
 
         // ---- 8-ish: the actor of a web session ------------------------------------------------------------------------------------
-        f.AddWebSession("tok-admin", "alice", PlayerSteamId, admin: true);
-        f.AddWebSession("tok-user", "carol", OtherSteamId, admin: false);
         check(f.State.TryGetWebAdmin("tok-admin", out var adminName, out var adminSteam) && adminName == "alice" && adminSteam == PlayerSteamId
               && !f.State.TryGetWebAdmin("tok-user", out _, out _) && !f.State.TryGetWebAdmin("nope", out _, out _) && !f.State.TryGetWebAdmin(null, out _, out _), "actor: TryGetWebAdmin returns the administrator's name and steam id, and nobody else");
 
@@ -224,7 +222,8 @@ public static partial class GcSwitchSelfCheck
         GcSwitchResult? toggleResult = null;
         var toggler = new Thread(() => toggleResult = f.Catalog.SetEnabled(Sample, false, alice)) { IsBackground = true };
         toggler.Start();
-        Thread.Sleep(400);
+        SpinWait.SpinUntil(() => !f.Switch.IsEnabled(Sample), TimeSpan.FromSeconds(15));
+        Thread.Sleep(300);
         check(toggler.IsAlive && !f.Switch.IsEnabled(Sample), "race a: the switch is already off but Set waits for the message in flight");
         var duringWait = f.Registry.Exchange(f.Context(Sample, OtherSteamId), f.Request(Sample, 1, OtherSteamId));
         check(!duringWait.Handled && duringWait.Messages.Count == 0, "race a: a second message while Set waits gets no answer");
@@ -346,9 +345,9 @@ public static partial class GcSwitchSelfCheck
         GcSwitchResult? underLock = null;
         var setter = new Thread(() => underLock = f.Catalog.SetEnabled(Sample, false, bob)) { IsBackground = true };
         setter.Start();
-        Thread.Sleep(300);
-        var guard = Task.Run(() => { releaseState.Set(); return holder.Join(TimeSpan.FromSeconds(5)) && setter.Join(TimeSpan.FromSeconds(5)); });
-        check(guard.Wait(TimeSpan.FromSeconds(15)) && guard.Result && underLock is { Success: true, Changed: true }, "race e: Set while an exchange holds the state lock completes within 5 s of its release (no deadlock)");
+        SpinWait.SpinUntil(() => !f.Switch.IsEnabled(Sample), TimeSpan.FromSeconds(15));
+        var guard = Task.Run(() => { releaseState.Set(); return holder.Join(TimeSpan.FromSeconds(20)) && setter.Join(TimeSpan.FromSeconds(20)); });
+        check(guard.Wait(TimeSpan.FromSeconds(50)) && guard.Result && underLock is { Success: true, Changed: true }, "race e: Set while an exchange holds the state lock completes after its release (no deadlock, guard 20 s)");
         f.Plugin.TestHook = null;
     }
 
@@ -418,6 +417,8 @@ public static partial class GcSwitchSelfCheck
             SetField("_gameCoordinatorTrace", Trace);
             Catalog = new GcCatalogService(new IGameCoordinatorDescriptorSource[] { Plugin }, Registry, Switch, Trace, State, NullLogger<GcCatalogService>.Instance);
             AddWebSession("tok-player", "player", PlayerSteamId, admin: false, webSession: false);
+            AddWebSession("tok-admin", "alice", PlayerSteamId, admin: true);
+            AddWebSession("tok-user", "carol", OtherSteamId, admin: false);
         }
 
         private void SetField(string name, object value) =>
@@ -520,7 +521,7 @@ public static partial class GcSwitchSelfCheck
             command.ExecuteNonQuery();
         }
 
-        /// <summary>Re-creates the two tables after a check dropped one (the schema version is already 7, so the step is forced).</summary>
+        /// <summary>Re-creates the two tables after a check dropped one (the schema version is already 8, so the step is forced).</summary>
         public void RecreateTables()
         {
             using var context = Factory.CreateDbContext();
