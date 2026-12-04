@@ -492,12 +492,22 @@ Compiles but misbehaves:
   still compiles.
 - methods are virtual: a call typed with a class (`const b: Base = new Derived(); b.m()`, `this.m()` in a base method,
   a tagged template) runs the override of the object's class. Only objects created with `new` in the script are
-  redirected (a host object runs the declared method), and a method read as a value, `b.m?.()` or `b.m(...xs)` runs the
-  declared method, not the override.
+  redirected (a host object runs the declared method), and the lookup stops at a class name declared twice, a generic
+  base with arguments or an anonymous class expression, where the declared method runs.
+- a field can redeclare an inherited method (`run = (): string => "x"` over `run(): string`): typed calls run the field.
+  Declaring a method over an inherited field is a compile error, except in a module where a class has the name of an
+  import. A field does not implement an interface method or an `abstract` method (a compile error), a field does not
+  receive the object as `this`, and an assignment through a class type to a method (`this.m = f`) is ignored.
+- a method read as a value (`const f = x.m`, `x["m"]`, `const { m } = x`, through a class, an interface or `any`) is the
+  method of the object's class: two reads are `===`, `"m" in x` is true, `f.name` is `"m"` (reading `name` on a typed
+  function value is a compile error: go through `any`), `JSON.stringify` and `Object.keys` leave methods out, and a
+  typed read on `null` throws a `TypeError`. The value has no receiver: called bare, `this` is `undefined` (`.map(this.m)`
+  and `router.get(path, this.m)` lose `this`: pass `(x) => this.m(x)`). `x.m?.()` and `x.m(...xs)` run on `x`. An own
+  function field wins over the method.
 - `super.m(...)` and `super["m"](...)` work in methods, accessors, constructors, arrows and field initialisers of a
-  derived class; `super` only calls methods that have a body (reading a member as a value, `super.m?.()`, an assignment
-  through `super` and calling an abstract method are compile errors), static members have no `super`, and
-  `super(...xs)` with a spread fails at run time (use indexed arguments, `super(xs[0], xs[1])`).
+  derived class, and `super(...xs)` forwards a spread; `super` only calls methods that have a body (reading a member as a
+  value, `super.m?.()`, an assignment through `super` and calling an abstract method are compile errors) and static
+  members have no `super`.
 - in a derived class the parameter properties and then the field initialisers run right after `super()` (the order
   tsc emits for ES2020; with native class fields in node the fields are initialised first, before the parameter properties), so a derived class with
   initialised fields or parameter properties needs exactly one `super()` written as a statement of its own constructor
