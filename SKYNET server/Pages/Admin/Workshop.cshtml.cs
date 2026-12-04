@@ -18,6 +18,7 @@ public class WorkshopModel : PageModel
 
     private readonly SteamApiStateService _state;
     private readonly WorkshopAdminService _workshop;
+    private readonly AdminAuditService _audit;
 
     public IReadOnlyList<WorkshopAdminItem> Items { get; private set; } = Array.Empty<WorkshopAdminItem>();
     public IReadOnlyList<WorkshopForeignRow> ForeignRows { get; private set; } = Array.Empty<WorkshopForeignRow>();
@@ -27,10 +28,11 @@ public class WorkshopModel : PageModel
     [TempData]
     public string StatusMessage { get; set; } = string.Empty;
 
-    public WorkshopModel(SteamApiStateService state, WorkshopAdminService workshop)
+    public WorkshopModel(SteamApiStateService state, WorkshopAdminService workshop, AdminAuditService audit)
     {
         _state = state;
         _workshop = workshop;
+        _audit = audit;
     }
 
     public IActionResult OnGet()
@@ -105,7 +107,41 @@ public class WorkshopModel : PageModel
     public IActionResult OnPostUpdate(ulong id, string? title, string? description, string? license, string? sourceNote)
     {
         if (!IsAdmin()) return Denied();
-        return Respond(_workshop.Update(id, title, description, license, sourceNote));
+        var result = _workshop.Update(id, title, description, license, sourceNote);
+        Audit("workshop.edit", id, result.Success);
+        return Respond(result);
+    }
+
+    /// <summary>"Fetch metadata": one anonymous request to Steam's public details API for this item, started by the admin only.</summary>
+    public IActionResult OnPostFetchMetadata(ulong id, bool overwriteEdits)
+    {
+        if (!IsAdmin()) return Denied();
+        var result = _workshop.StartMetadataFetch(id, overwriteEdits);
+        Audit(overwriteEdits ? "workshop.metadata.fetch.overwrite" : "workshop.metadata.fetch", id, result.Success);
+        if (IsAjax())
+        {
+            return new JsonResult(new { success = result.Success, message = result.Message, started = result.Success, id = id.ToString() });
+        }
+
+        StatusMessage = (result.Success ? string.Empty : "Could not start: ") + result.Message;
+        return RedirectToPage();
+    }
+
+    /// <summary>
+    /// Admin thumbnail. Only the stored name of the preview is used (never a path or a name from the request); no row or no file gives
+    /// the built-in default image. Works for hidden rows, so it is not the public preview route.
+    /// </summary>
+    public IActionResult OnGetPreview(ulong id)
+    {
+        Response.Headers["Cache-Control"] = "no-store";
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        if (!IsAdmin())
+        {
+            return Denied();
+        }
+
+        var (bytes, type) = _workshop.ReadPreview(id);
+        return File(bytes ?? WorkshopDefaultPreview.Bytes, type ?? "image/png");
     }
 
     public IActionResult OnPostVisibility(ulong id, bool makePublic)
@@ -130,6 +166,23 @@ public class WorkshopModel : PageModel
     {
         if (!IsAdmin()) return Denied();
         return Respond(_workshop.AdoptForeignRow(id));
+    }
+
+    // One audit row per action: the id and the outcome only (no text, no addresses).
+    private void Audit(string action, ulong id, bool success)
+    {
+        try
+        {
+            var cookie = Request.Cookies[SteamApiStateService.WebSessionCookieName] ?? string.Empty;
+            if (_state.TryGetWebAdmin(cookie, out var username, out var steamId))
+            {
+                _audit.Record(new AdminActor(username, steamId), action, "workshop:" + id, success ? "ok" : "refused");
+            }
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or InvalidOperationException)
+        {
+            // an audit failure never blocks the action
+        }
     }
 
     // ---- helpers -------------------------------------------------------------------------------------

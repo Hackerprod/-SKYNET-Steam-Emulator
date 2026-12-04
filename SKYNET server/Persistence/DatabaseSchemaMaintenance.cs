@@ -7,7 +7,7 @@ internal static class DatabaseSchemaMaintenance
 {
     private const string SteamComponent = "steam-core";
     private const string DotaComponent = "dota-core";
-    private const int SteamVersion = 8;
+    private const int SteamVersion = 9;
     private const int DotaVersion = 3;
     private const string BackendsComponent = "backends-core";
     private const int BackendsVersion = 1;
@@ -39,6 +39,9 @@ internal static class DatabaseSchemaMaintenance
             // outside the version-5 branch so a v6 or v7 database receives them too.
             EnsureSteamGameCoordinatorSettings(context);
             EnsureSteamAdminAudit(context);
+
+            // v9: metadata of hosted items (columns, then the one-time protection of text the admin already edited). Idempotent.
+            EnsureSteamWorkshopMetadata(context);
             SetVersion(context, SteamComponent, SteamVersion);
         }
     }
@@ -306,6 +309,57 @@ internal static class DatabaseSchemaMaintenance
                     Execute(connection, null, $"ALTER TABLE WorkshopItems ADD COLUMN {name} {definition};");
                 }
             }
+        }
+        finally
+        {
+            if (closeWhenDone) connection.Close();
+        }
+    }
+
+    private static void EnsureSteamWorkshopMetadata(SteamDbContext context)
+    {
+        var connection = (SqliteConnection)context.Database.GetDbConnection();
+        var closeWhenDone = connection.State == System.Data.ConnectionState.Closed;
+        if (closeWhenDone) connection.Open();
+        try
+        {
+            if (!TableExists(connection, "WorkshopItems"))
+            {
+                return;
+            }
+
+            (string Name, string Definition)[] columns =
+            {
+                ("MetaSource", "TEXT NOT NULL DEFAULT ''"),
+                ("MetaLocks", "INTEGER NOT NULL DEFAULT 0"),
+                ("MetaRev", "INTEGER NOT NULL DEFAULT 0"),
+                ("SteamSubscriptions", "INTEGER NOT NULL DEFAULT 0"),
+                ("SteamFavorited", "INTEGER NOT NULL DEFAULT 0"),
+                ("SteamViews", "INTEGER NOT NULL DEFAULT 0"),
+                ("SteamSnapshotAt", "INTEGER NOT NULL DEFAULT 0"),
+                ("SteamCreatorId", "INTEGER NOT NULL DEFAULT 0"),
+                ("SteamFileSize", "INTEGER NOT NULL DEFAULT 0"),
+            };
+            foreach (var (name, definition) in columns)
+            {
+                if (!ColumnExists(connection, "WorkshopItems", name))
+                {
+                    Execute(connection, null, $"ALTER TABLE WorkshopItems ADD COLUMN {name} {definition};");
+                }
+            }
+
+            // Text typed by the admin before the lock bits existed stays protected: a title that is not the "Workshop item <digits>"
+            // placeholder locks bit 1, a non-empty description locks bit 2. Only rows with MetaSource='' are looked at, and the rows
+            // touched get 'manual', so running this again changes nothing.
+            Execute(connection, null, """
+                UPDATE WorkshopItems
+                SET MetaLocks = MetaLocks
+                        | (CASE WHEN Title <> '' AND NOT (Title GLOB 'Workshop item [0-9]*' AND Title NOT GLOB 'Workshop item *[^0-9]*') THEN 1 ELSE 0 END)
+                        | (CASE WHEN Description <> '' THEN 2 ELSE 0 END),
+                    MetaSource = 'manual'
+                WHERE Hosted = 1 AND MetaSource = ''
+                  AND ((Title <> '' AND NOT (Title GLOB 'Workshop item [0-9]*' AND Title NOT GLOB 'Workshop item *[^0-9]*')) OR Description <> '');
+                """);
         }
         finally
         {

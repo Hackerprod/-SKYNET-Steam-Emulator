@@ -100,10 +100,27 @@
                 @foreach (var item in Model.Items)
                 {
                     <li class="flex flex-wrap items-start gap-x-6 gap-y-3 px-5 py-4 text-zinc-300">
-                        <div class="min-w-0 flex-1 basis-60">
+                        <img src="?handler=Preview&id=@item.Id&m=@item.MetaRev" width="64" height="64" loading="lazy" alt="" class="h-16 w-16 shrink-0 rounded-lg border border-skynet-border bg-skynet-black object-cover" />
+                        <div class="min-w-0 flex-1 basis-52">
                             <p class="break-words font-bold text-white">@item.Title</p>
                             <p class="mt-0.5 break-all font-mono text-[11px] text-skynet-muted">@(item.SourceId == 0 ? item.Id.ToString() : "Steam id " + item.SourceId + ", hosted as " + item.Id)</p>
+                            @if (item.Description.Length > 0)
+                            {
+                                <p class="mt-1 line-clamp-2 break-words text-xs text-zinc-400">@(item.Description.Length > 160 ? item.Description[..160] + "..." : item.Description)</p>
+                            }
                             <div class="mt-2 flex flex-wrap items-center gap-2">
+                                @if (item.MetaSource == "steam")
+                                {
+                                    <span class="rounded border border-skynet-accent/30 bg-skynet-accent/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-accent">Steam metadata</span>
+                                }
+                                @if (item.MetaLocks != 0)
+                                {
+                                    <span class="rounded border border-skynet-border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-muted">Edited</span>
+                                }
+                                @if (item.MetaSource.Length == 0 && item.MetaLocks == 0)
+                                {
+                                    <span class="rounded border border-skynet-border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-muted">No metadata</span>
+                                }
                                 @if (item.Public)
                                 {
                                     <span class="rounded bg-green-500/10 border border-green-500/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-green-400">Public</span>
@@ -125,6 +142,10 @@
                                     <span class="rounded border border-skynet-border px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-skynet-muted">@item.Source</span>
                                 }
                             </div>
+                            @if (item.MetaSource == "steam")
+                            {
+                                <p class="mt-2 break-words text-xs text-skynet-muted"><span class="font-bold">Steam snapshot:</span> @item.SteamSubscriptions.ToString("N0") subscribers, @item.SteamFavorited.ToString("N0") favorites, @item.SteamViews.ToString("N0") views (read-only numbers from @WorkshopModel.FormatTime((uint)item.SteamSnapshotAt); they are not SKYNET votes)</p>
+                            }
                             <p class="mt-2 break-words text-xs text-skynet-muted"><span class="font-bold">Licence:</span> @(item.License.Length == 0 ? "not confirmed" : item.License)</p>
                             @if (item.DroppedCount > 0)
                             {
@@ -143,8 +164,16 @@
                             <div class="col-span-4 text-[11px] text-skynet-muted">Updated @WorkshopModel.FormatTime(item.TimeUpdated)</div>
                         </dl>
                         <div class="flex flex-wrap items-center justify-end gap-2 max-sm:ml-auto">
+                            @if (item.CanFetchMetadata)
+                            {
+                                <form method="post" asp-page-handler="FetchMetadata" OnComplete="onWsMetaStarted" class="flex flex-wrap items-center justify-end gap-2">
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <label class="inline-flex h-[44px] min-h-[44px] min-w-[44px] items-center gap-2 text-[11px] text-skynet-muted"><input type="checkbox" name="overwriteEdits" value="true" class="h-5 w-5" /> Overwrite my edits</label>
+                                    <button type="submit" class="h-[44px] min-h-[44px] min-w-[44px] rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all disabled:opacity-40" title="One anonymous request to Steam's public item details">Fetch metadata</button>
+                                </form>
+                            }
                             <button type="button" aria-label="Edit @item.Title" title="Edit" class="@iconBtn"
-                                    data-id="@item.Id" data-title="@item.Title" data-description="@item.Description" data-license="@item.License" data-source="@item.SourceNote"
+                                    data-id="@item.Id" data-steam="@(item.SourceId != 0 ? item.SourceId.ToString() : (item.CanFetchMetadata ? item.Id.ToString() : ""))" data-title="@item.Title" data-description="@item.Description" data-license="@item.License" data-source="@item.SourceNote"
                                     onclick="openWsEdit(this)"><i class="fas fa-pen text-[11px]"></i></button>
                             <form method="post" asp-page-handler="Visibility" OnComplete="onWsResult" class="shrink-0">
                                 <input type="hidden" name="id" value="@item.Id" />
@@ -206,6 +235,7 @@
             <p id="wsEditMsg" class="mt-3 hidden rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400"></p>
             <form id="wsEditForm" method="post" asp-page-handler="Update" OnComplete="onWsEditResult" class="mt-4 space-y-4">
                 <input type="hidden" name="id" id="wsEditId" value="" />
+                <p id="wsEditSteam" class="hidden font-mono text-[11px] text-skynet-muted"></p>
                 <div>
                     <label for="wsEditTitleInput" class="@labelClass">Title</label>
                     <input id="wsEditTitleInput" name="title" maxlength="128" autocomplete="off" class="@inputClass" />
@@ -314,7 +344,7 @@
         var btn = document.getElementById('wsFetchBtn');
         if (s.state === 'running') {
             btn.disabled = true;
-            wsStatusBox('Fetching item ' + s.itemId + ' with steamcmd... this can take a few minutes.', 'info');
+            wsStatusBox('Working on item ' + s.itemId + '... this can take a few minutes.', 'info');
             if (!wsPollTimer) wsPollTimer = setInterval(wsPoll, 2000);
             return;
         }
@@ -332,6 +362,13 @@
             var s = await resp.json();
             if (s && s.state) wsRenderFetch(s, true);
         } catch (e) { }
+    }
+    function onWsMetaStarted(data) {
+        if (data && data.success) {
+            wsRenderFetch({ state: 'running', itemId: data.id }, false);
+        } else {
+            showToast(data && data.message ? data.message : 'Could not start the metadata fetch.', 'error');
+        }
     }
     function onWsFetchStarted(data) {
         if (data && data.success) {
@@ -352,6 +389,9 @@
         document.getElementById('wsEditDescription').value = btn.dataset.description;
         document.getElementById('wsEditLicense').value = btn.dataset.license;
         document.getElementById('wsEditSource').value = btn.dataset.source;
+        var steam = document.getElementById('wsEditSteam');
+        steam.textContent = btn.dataset.steam ? 'Steam id ' + btn.dataset.steam : '';
+        steam.classList.toggle('hidden', !btn.dataset.steam);
         document.getElementById('wsEditMsg').classList.add('hidden');
         wsShow('wsEdit', true);
         document.getElementById('wsEditTitleInput').focus();

@@ -147,7 +147,7 @@ public sealed partial class SteamApiStateService
         var tagList = first.GetProperty("tagList").EnumerateArray().Select(t => t.GetString()).ToList();
         check(tagList.Contains("Bot Script") && tagList.Contains("Fun") && tagList.Contains("Heroes") && !tagList.Contains("botscript"), "http: tag list = stored tags + implicit 'Bot Script', without the internal kind marker");
         var previewUrl = first.GetProperty("previewUrl").GetString()!;
-        check(previewUrl == $"/api/workshop/items/{A}/preview?rev={rowA.Revision}" && !previewUrl.Contains("token", StringComparison.OrdinalIgnoreCase) && all.Json.GetProperty("items")[0].GetProperty("previewUrl").GetString() != string.Empty, "http: the preview url has no token and is never empty for a hosted item");
+        check(previewUrl == $"/api/workshop/items/{A}/preview?rev={rowA.Revision}&m={rowA.MetaRev}" && !previewUrl.Contains("token", StringComparison.OrdinalIgnoreCase) && all.Json.GetProperty("items")[0].GetProperty("previewUrl").GetString() != string.Empty, "http: the preview url has no token and is never empty for a hosted item");
         check(first.GetProperty("stats").EnumerateObject().Count() == 13, "http: stats 0..12 present");
 
         // ---- query: sorting ---------------------------------------------------------------------------
@@ -321,11 +321,15 @@ public sealed partial class SteamApiStateService
             $"/api/workshop/items/{A}/preview?rev=1&rev=2", $"/api/workshop/items/{A}/preview.png", $"/api/workshop/items/{A}/preview/..", $"/api/workshop/items/{A}%2fpreview", $"/api/workshop/items/..%2f{A}/preview",
             "/api/workshop/items/abc/preview", "/api/workshop/items/0/preview", "/api/workshop/items/-1/preview", "/api/workshop/items/99999999999999999999999/preview", "/api/workshop/items/%2e%2e/preview", $"/api/workshop/items/{A}%00/preview",
             $"/workshop/preview/{A}/{rowA.Revision}.png", $"/workshop/preview/{A}/{rowA.Revision}/..%2fpackage", $"/workshop/preview/{A}/..", $"/workshop/preview/{A}/%2e%2e%2f%2e%2e%2fsteam.db", $"/workshop/preview/{A}/abc", $"/workshop/preview/..%5c..%5c{A}/1",
+            // the cache-busting key m (and any other unknown key) is ignored: the stored file is still the only thing served, a wrong rev still 404s
+            $"/api/workshop/items/{A}/preview?rev={rowA.Revision}&m=7", $"/api/workshop/items/{A}/preview?rev={rowA.Revision}&m=..%2f..%2fsteam.db", $"/api/workshop/items/{A}/preview?rev={rowA.Revision}&m=1&m=2&x=%00",
+            $"/api/workshop/items/{A}/preview?rev=99&m={rowA.MetaRev}", $"/api/workshop/items/{A}/preview?m=preview.svg&file=../package.zip", $"/workshop/preview/{A}/{rowA.Revision}?m=9&path=C:/Windows/win.ini",
             $"/workshop/preview/{A}/{rowA.Revision}%2fpreview.svg", "/workshop/preview/9999999999999999999999/1", $"/workshop/preview/{A}/99999999999", $"/workshop/preview/{A}/-1"
         };
         var storedA = Png();
         var badFuzz = fuzz.Where(url => { var answer = Send(url); return !(answer.Status is 404 or 400 or 405 || (answer.Status == 200 && answer.Body.SequenceEqual(storedA))); }).ToList();
         check(badFuzz.Count == 0, "http: preview fuzz on id/rev/extension only ever gives 404/400 or the stored file" + (badFuzz.Count == 0 ? string.Empty : " (bad: " + string.Join(" ; ", badFuzz) + ")"));
+        check(Send($"/api/workshop/items/{A}/preview?rev={rowA.Revision}&m=7").Body.SequenceEqual(storedA) && Send($"/api/workshop/items/{A}/preview?rev=99&m=7").Status == 404, "http: preview: the m= key changes nothing about what is served, and a wrong rev still gives 404");
         // Tamper with what is stored: the extension and type come from the row's stored name only.
         var tampered = new[] { "preview.svg", "../package.zip", "preview.png/../package.zip", "..\\..\\steam.db", "PREVIEW.PNG" }
             .Where(name => { SetHostedRow(factory, A, r => r.PreviewFile = name); return Send($"/api/workshop/items/{A}/preview").Status != 404; }).ToList();

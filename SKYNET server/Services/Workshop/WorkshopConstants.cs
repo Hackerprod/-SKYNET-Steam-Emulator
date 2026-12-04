@@ -85,3 +85,11 @@ public sealed class WorkshopImportException : Exception
 {
     public WorkshopImportException(string message) : base(message) { }
 }
+
+/// <summary>Bits of <c>WorkshopItemRecord.MetaLocks</c>: a set bit means the admin edited that field and imports/fetches leave it alone.</summary>
+public static class WorkshopMetaLocks
+{
+    public const int Title = 1;
+    public const int Description = 2;
+    public const int Preview = 4;
+}

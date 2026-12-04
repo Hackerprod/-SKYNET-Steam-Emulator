@@ -21,6 +21,10 @@ public sealed class WorkshopImportRequest
     public byte[]? Preview { get; set; }
     /// <summary>Admin option, default off: drop entries whose file type is not allowed instead of refusing the whole import.</summary>
     public bool SkipDisallowedFiles { get; set; }
+    /// <summary>Set when Title/Description/Tags/Preview come from Steam's details answer: the row records the source, the counters and the time.</summary>
+    public WorkshopRemoteDetails? Remote { get; set; }
+    /// <summary>Admin option for one call: text and preview the admin edited may be replaced (the lock bits of the fields written are cleared).</summary>
+    public bool OverwriteEdits { get; set; }
 }
 
 public enum WorkshopImportStatus { Imported, Conflict, Invalid, NotAllowed }
@@ -146,6 +150,7 @@ public sealed class WorkshopImportService
                 int expectedRevision;
                 var previousPreview = string.Empty;
                 var previousRevision = 0;
+                var previousLocks = 0;
                 using (var db = _db.CreateDbContext())
                 {
                     var existing = db.WorkshopItems.AsNoTracking().SingleOrDefault(r => r.PublishedFileId == id);
@@ -163,12 +168,15 @@ public sealed class WorkshopImportService
                     expectedRevision = (existing?.Revision ?? 0) + 1;
                     previousPreview = existing?.PreviewFile ?? string.Empty;
                     previousRevision = existing?.Revision ?? 0;
+                    previousLocks = existing?.MetaLocks ?? 0;
                 }
 
                 staging = _storage.NewStagingDirectory();
                 var package = WorkshopPackager.Build(source, request.Kind, staging, expectedRevision, _limits, request.SkipDisallowedFiles);
-                var previewFile = WritePreview(request, staging, id, previousRevision, previousPreview);
-                var committed = Commit(id, sourceId, request, sourceName, package, previewFile, staging, expectedRevision);
+                var previewLocked = (previousLocks & WorkshopMetaLocks.Preview) != 0 && !request.OverwriteEdits;
+                var newPreview = !previewLocked && request.Preview is { Length: > 0 };
+                var previewFile = WritePreview(request, staging, id, previousRevision, previousPreview, previewLocked);
+                var committed = Commit(id, sourceId, request, sourceName, package, previewFile, newPreview, staging, expectedRevision);
                 if (committed != null)
                 {
                     return committed;
@@ -207,7 +215,7 @@ public sealed class WorkshopImportService
     }
 
     // Returns a refusal result, or null when committed (the staging folder was moved into its revision folder).
-    private WorkshopImportResult? Commit(ulong id, ulong sourceId, WorkshopImportRequest request, string sourceName, WorkshopPackageResult package, string previewFile, string staging, int expectedRevision)
+    private WorkshopImportResult? Commit(ulong id, ulong sourceId, WorkshopImportRequest request, string sourceName, WorkshopPackageResult package, string previewFile, bool newPreview, string staging, int expectedRevision)
     {
         var owner = _ownerProvider();
         var revisionDirectory = _storage.RevisionDirectory(WorkshopConstants.AllowedApp, id, expectedRevision);
@@ -257,21 +265,20 @@ public sealed class WorkshopImportService
         row.VotesUp = 0;
         row.VotesDown = 0;
         row.Score = 0;
-        // Precedence: a text the admin edited stays. Until the lock bits exist, "edited" is read from the row: a title that is
-        // not the "Workshop item <digits>" placeholder, a description that is not empty.
-        var title = WorkshopMetaText.Sanitize(request.Title, WorkshopMetaText.TitleBytes, false);
-        if (row.Title.Length == 0 || (WorkshopMetaText.IsPlaceholderTitle(row.Title) && title.Length > 0))
+        ApplyText(row, request.Title, request.Description, request.Remote != null, request.OverwriteEdits, WorkshopConstants.FormatId(sourceId != 0 ? sourceId : id));
+        if (newPreview)
         {
-            row.Title = title.Length > 0 ? title : "Workshop item " + WorkshopConstants.FormatId(sourceId != 0 ? sourceId : id);
-        }
-
-        if (row.Description.Length == 0 && request.Description.Length > 0)
-        {
-            row.Description = WorkshopMetaText.Sanitize(request.Description, WorkshopMetaText.DescriptionBytes, true);
+            row.MetaLocks &= ~WorkshopMetaLocks.Preview; // only the admin's own upload sets this lock; here it was either unlocked or overwritten
         }
 
         var tags = WorkshopMetaText.Sanitize(request.Tags, WorkshopMetaText.TagsBytes, false);
         if (tags.Length > 0 || row.Tags.Length == 0) row.Tags = tags.Length > 0 ? tags : WorkshopConstants.KindBotScript;
+        if (request.Remote != null)
+        {
+            ApplySnapshot(row, request.Remote, now);
+        }
+
+        row.MetaRev++;
         if (request.License.Length > 0) row.License = Limit(request.License, 512);
         if (request.SourceNote.Length > 0) row.SourceNote = Limit(request.SourceNote, 2000);
 
@@ -304,9 +311,9 @@ public sealed class WorkshopImportService
 
     // A new preview is validated (header, dimensions) and stored; without one the previous revision's preview is carried over,
     // so a re-import never drops an image the item already had.
-    private string WritePreview(WorkshopImportRequest request, string staging, ulong id, int previousRevision, string previousPreview)
+    private string WritePreview(WorkshopImportRequest request, string staging, ulong id, int previousRevision, string previousPreview, bool previewLocked)
     {
-        var preview = request.Preview;
+        var preview = previewLocked ? null : request.Preview;
         if (preview == null || preview.Length == 0)
         {
             return CarryOverPreview(staging, id, previousRevision, previousPreview);
@@ -351,6 +358,48 @@ public sealed class WorkshopImportService
         {
             return string.Empty;
         }
+    }
+
+    /// <summary>
+    /// Precedence for the two texts: a field the admin edited (lock bit) stays unless this call overwrites edits; Steam text fills the
+    /// rest; a placeholder title is the last resort. Text that is not from Steam was typed by the admin: it is itself an edit and sets the lock.
+    /// </summary>
+    internal static void ApplyText(WorkshopItemRecord row, string? rawTitle, string? rawDescription, bool fromSteam, bool overwrite, string placeholderId)
+    {
+        var title = WorkshopMetaText.Sanitize(rawTitle, WorkshopMetaText.TitleBytes, false);
+        if (title.Length > 0 && ((row.MetaLocks & WorkshopMetaLocks.Title) == 0 || overwrite))
+        {
+            row.Title = title;
+            row.MetaLocks = fromSteam ? row.MetaLocks & ~WorkshopMetaLocks.Title : row.MetaLocks | WorkshopMetaLocks.Title;
+        }
+        else if (row.Title.Length == 0)
+        {
+            row.Title = "Workshop item " + placeholderId;
+        }
+
+        var description = WorkshopMetaText.Sanitize(rawDescription, WorkshopMetaText.DescriptionBytes, true);
+        if (description.Length > 0 && ((row.MetaLocks & WorkshopMetaLocks.Description) == 0 || overwrite))
+        {
+            row.Description = description;
+            row.MetaLocks = fromSteam ? row.MetaLocks & ~WorkshopMetaLocks.Description : row.MetaLocks | WorkshopMetaLocks.Description;
+        }
+
+        if (!fromSteam && row.MetaSource.Length == 0 && (title.Length > 0 || description.Length > 0))
+        {
+            row.MetaSource = "manual";
+        }
+    }
+
+    internal static void ApplySnapshot(WorkshopItemRecord row, WorkshopRemoteDetails remote, uint now)
+    {
+        row.MetaSource = "steam";
+        row.SteamSubscriptions = remote.Subscriptions;
+        row.SteamFavorited = remote.Favorited;
+        row.SteamViews = remote.Views;
+        row.SteamSnapshotAt = now;
+        row.SteamCreatorId = remote.CreatorSteamId;
+        row.SteamFileSize = remote.FileSize;
+        if (remote.TimeCreated != 0) row.TimeCreated = remote.TimeCreated;
     }
 
     /// <summary>Content without a Steam id gets the next free id of the alias range too (the game only resolves ids below 2^31).</summary>

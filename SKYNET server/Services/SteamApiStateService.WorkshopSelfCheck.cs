@@ -107,6 +107,12 @@ public sealed partial class SteamApiStateService
                 context.Database.ExecuteSqlRaw($"ALTER TABLE WorkshopItems DROP COLUMN {column};");
             }
 
+            // A real v5 table has none of the v9 metadata columns either (they are not part of newColumns: the v6 step must not add them).
+            foreach (var column in new[] { "MetaSource", "MetaLocks", "MetaRev", "SteamSubscriptions", "SteamFavorited", "SteamViews", "SteamSnapshotAt", "SteamCreatorId", "SteamFileSize" })
+            {
+                context.Database.ExecuteSqlRaw($"ALTER TABLE WorkshopItems DROP COLUMN {column};");
+            }
+
             context.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS SchemaVersions (Component TEXT NOT NULL PRIMARY KEY, Version INTEGER NOT NULL, AppliedAtUtc TEXT NOT NULL);");
             context.Database.ExecuteSqlRaw("INSERT OR REPLACE INTO SchemaVersions VALUES ('steam-core', 5, '2026-01-01T00:00:00Z');");
             context.Database.ExecuteSqlRaw("""
@@ -122,7 +128,7 @@ public sealed partial class SteamApiStateService
             DatabaseSchemaMaintenance.EnsureSteamCurrent(context);
             var columns = TableColumns(connection, "WorkshopItems");
             check(newColumns.All(columns.Contains), "schema: v6 adds the hosted columns");
-            check(ScalarLong(connection, "SELECT Version FROM SchemaVersions WHERE Component='steam-core'") == 8, "schema: steam-core is now 8");
+            check(ScalarLong(connection, "SELECT Version FROM SchemaVersions WHERE Component='steam-core'") == 9, "schema: steam-core is now 9");
             var old = context.WorkshopItems.AsNoTracking().Single(i => i.PublishedFileId == 1234);
             check(!old.Hosted && old.Revision == 0 && old.Title == "Old item" && old.VotesUp == 3 && old.Kind.Length == 0, "schema: an old row keeps working (not hosted, data intact)");
             check(ScalarLong(connection, "SELECT COUNT(*) FROM WorkshopSubscriptions") == 1, "schema: subscriptions untouched");
@@ -130,13 +136,15 @@ public sealed partial class SteamApiStateService
             DatabaseSchemaMaintenance.EnsureSteamCurrent(context);
             context.Database.ExecuteSqlRaw("UPDATE SchemaVersions SET Version=5 WHERE Component='steam-core';");
             DatabaseSchemaMaintenance.EnsureSteamCurrent(context);
-            check(TableColumns(connection, "WorkshopItems").Count(c => c == "Hosted") == 1 && ScalarLong(connection, "SELECT Version FROM SchemaVersions WHERE Component='steam-core'") == 8,
+            check(TableColumns(connection, "WorkshopItems").Count(c => c == "Hosted") == 1 && ScalarLong(connection, "SELECT Version FROM SchemaVersions WHERE Component='steam-core'") == 9,
                 "schema: the schema step is idempotent");
             // From version 0 (everything runs again) it must not fail either.
             context.Database.ExecuteSqlRaw("DELETE FROM SchemaVersions WHERE Component='steam-core';");
             DatabaseSchemaMaintenance.EnsureSteamCurrent(context);
-            check(ScalarLong(connection, "SELECT Version FROM SchemaVersions WHERE Component='steam-core'") == 8, "schema: a rerun from version 0 also ends at 7");
+            check(ScalarLong(connection, "SELECT Version FROM SchemaVersions WHERE Component='steam-core'") == 9, "schema: a rerun from version 0 also ends at 9");
         }
+
+        RunWorkshopMigrationV9Checks(work, check);
 
         var copy = Environment.GetEnvironmentVariable("SKYNET_VERIFY_STEAMDB_COPY");
         if (!string.IsNullOrWhiteSpace(copy) && File.Exists(copy))
@@ -158,9 +166,18 @@ public sealed partial class SteamApiStateService
             DatabaseSchemaMaintenance.EnsureSteamCurrent(context);
             DatabaseSchemaMaintenance.EnsureSteamCurrent(context);
             var after = (ScalarLong(connection, "SELECT COUNT(*) FROM Users"), ScalarLong(connection, "SELECT COUNT(*) FROM WorkshopItems"), ScalarLong(connection, "SELECT Version FROM SchemaVersions WHERE Component='steam-core'"));
-            check(after.Item3 == 8 && before.Item1 == after.Item1 && before.Item2 == after.Item2 && TableColumns(connection, "WorkshopItems").Contains("Hosted"),
+            check(after.Item3 == 9 && before.Item1 == after.Item1 && before.Item2 == after.Item2 && TableColumns(connection, "WorkshopItems").Contains("Hosted"),
                 $"schema: copy of the live steam.db migrated (version {before.Item3} -> {after.Item3}, users {after.Item1}, items {after.Item2}, nothing lost)");
             _ = context.WorkshopItems.AsNoTracking().Count();
+            // The protection step on the real rows: a manual title is locked, a placeholder row stays fetchable; running it again changes nothing.
+            var locksNow = ScalarLong(connection, "SELECT IFNULL(SUM(MetaLocks * 1000 + LENGTH(MetaSource)), 0) FROM WorkshopItems");
+            context.Database.ExecuteSqlRaw("UPDATE SchemaVersions SET Version = 8 WHERE Component='steam-core';");
+            DatabaseSchemaMaintenance.EnsureSteamCurrent(context);
+            check(ScalarLong(connection, "SELECT IFNULL(SUM(MetaLocks * 1000 + LENGTH(MetaSource)), 0) FROM WorkshopItems") == locksNow, "schema: the v9 protection step run again on the live copy changes nothing");
+            check(ScalarLong(connection, "SELECT COUNT(*) FROM WorkshopItems WHERE Hosted = 1 AND Title NOT GLOB 'Workshop item [0-9]*' AND (MetaLocks & 1) = 0") == 0 &&
+                  ScalarLong(connection, "SELECT COUNT(*) FROM WorkshopItems WHERE Hosted = 1 AND Description <> '' AND (MetaLocks & 2) = 0") == 0 &&
+                  ScalarLong(connection, "SELECT COUNT(*) FROM WorkshopItems WHERE Hosted = 1 AND Title GLOB 'Workshop item [0-9]*' AND Description = '' AND MetaLocks <> 0") == 0,
+                "schema: on the live copy every edited title/description is locked and every untouched placeholder row (empty description) stays unlocked");
         }
         else
         {

@@ -331,10 +331,15 @@ public static class PersistenceRoundTripCheck
             steam.Database.ExecuteSqlRaw("INSERT INTO Users (SteamId, AccountId, PersonaName, AppId, PlayerLevel) VALUES (76561197960287930, 22222, 'Old', 570, 3);");
 
             var ok = true;
-            foreach (var from in new[] { 7, 6 })
+            foreach (var from in new[] { 8, 7, 6 })
             {
                 steam.Database.ExecuteSqlRaw("DROP TABLE IF EXISTS GameCoordinatorSettings;");
                 steam.Database.ExecuteSqlRaw("DROP TABLE IF EXISTS AdminAudit;");
+                foreach (var v9 in new[] { "MetaSource", "MetaLocks", "MetaRev", "SteamSubscriptions", "SteamFavorited", "SteamViews", "SteamSnapshotAt", "SteamCreatorId", "SteamFileSize" })
+                {
+                    steam.Database.ExecuteSqlRaw($"ALTER TABLE WorkshopItems DROP COLUMN {v9};");
+                }
+
                 if (from == 6)
                 {
                     steam.Database.ExecuteSqlRaw("ALTER TABLE WorkshopItems DROP COLUMN SourceId;");
@@ -342,20 +347,21 @@ public static class PersistenceRoundTripCheck
 
                 steam.Database.ExecuteSqlRaw($"UPDATE SchemaVersions SET Version = {from} WHERE Component = 'steam-core';");
                 DatabaseSchemaMaintenance.EnsureSteamCurrent(steam);
-                ok &= ScalarLong(steam, "SELECT Version FROM SchemaVersions WHERE Component = 'steam-core'") == 8
+                ok &= ScalarLong(steam, "SELECT Version FROM SchemaVersions WHERE Component = 'steam-core'") == 9
                     && ScalarLong(steam, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('GameCoordinatorSettings', 'AdminAudit')") == 2
                     && ScalarLong(steam, "SELECT COUNT(*) FROM pragma_table_info('WorkshopItems') WHERE name = 'SourceId'") == 1
+                    && ScalarLong(steam, "SELECT COUNT(*) FROM pragma_table_info('WorkshopItems') WHERE name IN ('MetaSource','MetaLocks','MetaRev','SteamSubscriptions','SteamFavorited','SteamViews','SteamSnapshotAt','SteamCreatorId','SteamFileSize')") == 9
                     && ScalarLong(steam, "SELECT COUNT(*) FROM Users WHERE PersonaName = 'Old'") == 1;
                 steam.Database.ExecuteSqlRaw("INSERT INTO GameCoordinatorSettings (AppId, Enabled, UpdatedAtUtc, UpdatedBy) VALUES (570, 0, 'x', 'y');");
                 steam.Database.ExecuteSqlRaw($"UPDATE SchemaVersions SET Version = {from} WHERE Component = 'steam-core';");
                 DatabaseSchemaMaintenance.EnsureSteamCurrent(steam);
                 DatabaseSchemaMaintenance.EnsureSteamCurrent(steam);
-                ok &= ScalarLong(steam, "SELECT Version FROM SchemaVersions WHERE Component = 'steam-core'") == 8
+                ok &= ScalarLong(steam, "SELECT Version FROM SchemaVersions WHERE Component = 'steam-core'") == 9
                     && ScalarLong(steam, "SELECT COUNT(*) FROM GameCoordinatorSettings") == 1
                     && ScalarLong(steam, "SELECT COUNT(*) FROM Users") == 1;
             }
 
-            log(ok ? "Schema v7 -> v8 and v6 -> v8: PASS (both tables created, version 8, rows intact, rerun is a no-op)." : "Schema v7 -> v8 / v6 -> v8: FAIL.");
+            log(ok ? "Schema v8 -> v9, v7 -> v9 and v6 -> v9: PASS (tables and metadata columns created, version 9, rows intact, rerun is a no-op)." : "Schema v8/v7/v6 -> v9: FAIL.");
             return ok;
         }
         finally

@@ -28,6 +28,18 @@ public sealed class WorkshopAdminItem
     /// <summary>Files dropped at import because their type is not allowed (from the manifest; the names are bounded).</summary>
     public int DroppedCount { get; init; }
     public IReadOnlyList<string> DroppedFiles { get; init; } = Array.Empty<string>();
+    public string MetaSource { get; init; } = string.Empty;
+    public int MetaLocks { get; init; }
+    public int MetaRev { get; init; }
+    public bool HasPreview { get; init; }
+    public long SteamSubscriptions { get; init; }
+    public long SteamFavorited { get; init; }
+    public long SteamViews { get; init; }
+    public long SteamSnapshotAt { get; init; }
+    public ulong SteamCreatorId { get; init; }
+    public long SteamFileSize { get; init; }
+    /// <summary>The "Fetch metadata" button: only for rows that have a Steam id (an alias row with a source id, or an id outside the alias range).</summary>
+    public bool CanFetchMetadata => WorkshopAdminService.CanFetchMetadata(Id, SourceId);
 }
 
 /// <summary>A row a client registered at an id in app 570 (not hosted). The admin can delete it or adopt it.</summary>
@@ -128,7 +140,17 @@ public sealed class WorkshopAdminService
             Subscribers = counts.GetValueOrDefault(r.PublishedFileId),
             PackagePresent = PackageExists(r),
             DroppedCount = ReadDropped(r).Count,
-            DroppedFiles = ReadDropped(r).Names
+            DroppedFiles = ReadDropped(r).Names,
+            MetaSource = r.MetaSource,
+            MetaLocks = r.MetaLocks,
+            MetaRev = r.MetaRev,
+            HasPreview = r.PreviewFile.Length > 0,
+            SteamSubscriptions = r.SteamSubscriptions,
+            SteamFavorited = r.SteamFavorited,
+            SteamViews = r.SteamViews,
+            SteamSnapshotAt = r.SteamSnapshotAt,
+            SteamCreatorId = r.SteamCreatorId,
+            SteamFileSize = r.SteamFileSize
         }).ToList();
     }
 
@@ -197,6 +219,29 @@ public sealed class WorkshopAdminService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
         {
             return (0, Array.Empty<string>());
+        }
+    }
+
+    /// <summary>The stored preview of a hosted row for the admin thumbnail: only the stored name (png/jpg) is ever opened. Null when there is none.</summary>
+    public (byte[]? Bytes, string? ContentType) ReadPreview(ulong id)
+    {
+        try
+        {
+            using var db = _db.CreateDbContext();
+            var row = FindHosted(db, id);
+            var type = row?.PreviewFile switch { "preview.png" => "image/png", "preview.jpg" => "image/jpeg", _ => null };
+            if (row == null || type == null || row.Revision <= 0)
+            {
+                return (null, null);
+            }
+
+            var path = Path.Combine(_import.Storage.RevisionDirectory(WorkshopConstants.AllowedApp, row.PublishedFileId, row.Revision), row.PreviewFile);
+            var info = new FileInfo(path);
+            return info.Exists && info.Length > 0 && info.Length <= Limits.MaxPreviewBytes ? (File.ReadAllBytes(path), type) : (null, null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return (null, null);
         }
     }
 
@@ -315,8 +360,29 @@ public sealed class WorkshopAdminService
             return new WorkshopAdminResult(false, "Item not found.", id);
         }
 
+        // An edit locks the field, but only when the text really changed (a browser sends CRLF, the stored text has LF).
+        var cleanDescription = CleanText(description, MaxDescription, true);
+        var textChanged = false;
+        if (WorkshopMetaText.NormalizeForCompare(cleanTitle) != WorkshopMetaText.NormalizeForCompare(row.Title))
+        {
+            row.MetaLocks |= WorkshopMetaLocks.Title;
+            textChanged = true;
+        }
+
+        if (WorkshopMetaText.NormalizeForCompare(cleanDescription) != WorkshopMetaText.NormalizeForCompare(row.Description))
+        {
+            row.MetaLocks |= WorkshopMetaLocks.Description;
+            textChanged = true;
+        }
+
+        if (textChanged)
+        {
+            row.MetaRev++;
+            if (row.MetaSource.Length == 0) row.MetaSource = "manual";
+        }
+
         row.Title = cleanTitle;
-        row.Description = CleanText(description, MaxDescription, true);
+        row.Description = cleanDescription;
         row.License = CleanText(license, MaxLicense, false);
         row.SourceNote = CleanText(sourceNote, MaxSourceNote, true);
         if (row.Visibility == WorkshopConstants.VisibilityPublic && row.License.Length == 0)
@@ -547,6 +613,7 @@ public sealed class WorkshopAdminService
             return (request, "Title and description were not fetched (" + answer.Reason + "); edit them by hand.");
         }
 
+        request.Remote = details;
         request.Title = details.Title;
         request.Description = details.Description;
         request.Tags = details.Tags;
@@ -568,6 +635,162 @@ public sealed class WorkshopAdminService
         }
 
         return (request, notes.Count == 0 ? string.Empty : char.ToUpperInvariant(notes[0][0]) + string.Join("; ", notes)[1..] + ".");
+    }
+
+    // ---- "Fetch metadata" (admin button): the details call and the preview for one existing row, never automatic ----------------
+    /// <summary>Allowed for a row with a Steam id: an aliased row (SourceId set) or an id outside the local alias range; hidden for purely local items.</summary>
+    public static bool CanFetchMetadata(ulong id, ulong sourceId) =>
+        sourceId != 0 || id < WorkshopConstants.AliasBase || id > WorkshopConstants.AliasMax;
+
+    /// <summary>Starts the metadata fetch in the same single job slot as the steamcmd fetch. Returns at once; the result is the fetch status.</summary>
+    public WorkshopAdminResult StartMetadataFetch(ulong id, bool overwriteEdits)
+    {
+        if (_metadata == null)
+        {
+            return new WorkshopAdminResult(false, "Fetching metadata is not available on this server.", id);
+        }
+
+        ulong lookupId;
+        using (var db = _db.CreateDbContext())
+        {
+            var row = FindHosted(db, id);
+            if (row == null)
+            {
+                return new WorkshopAdminResult(false, "Item not found.", id);
+            }
+
+            if (!CanFetchMetadata(row.PublishedFileId, row.SourceId))
+            {
+                return new WorkshopAdminResult(false, "This item has no Steam id (it is purely local); edit its title and description by hand.", id);
+            }
+
+            lookupId = row.SourceId != 0 ? row.SourceId : row.PublishedFileId;
+        }
+
+        lock (_jobLock)
+        {
+            if (_fetch.State == "running")
+            {
+                return new WorkshopAdminResult(false, $"Busy: item {_fetch.ItemId} is still being fetched (one job at a time).", id);
+            }
+
+            _fetch = new WorkshopFetchStatus { State = "running", ItemId = id, Message = "Asking Steam for the item details...", StartedUtc = DateTime.UtcNow };
+            var started = _fetch.StartedUtc;
+            _fetchTask = Task.Run(async () =>
+            {
+                WorkshopAdminResult outcome;
+                try
+                {
+                    outcome = await RunMetadataFetchAsync(id, lookupId, overwriteEdits).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning("Workshop metadata fetch of {Id} failed: {Type}", id, ex.GetType().Name);
+                    outcome = new WorkshopAdminResult(false, "The metadata fetch failed unexpectedly.", id);
+                }
+
+                lock (_jobLock)
+                {
+                    _fetch = new WorkshopFetchStatus
+                    {
+                        State = "done",
+                        ItemId = id,
+                        Success = outcome.Success,
+                        Outcome = outcome.Success ? "Metadata" : "MetadataFailed",
+                        Message = outcome.Message,
+                        StartedUtc = started,
+                        FinishedUtc = DateTime.UtcNow
+                    };
+                }
+            });
+        }
+
+        return new WorkshopAdminResult(true, $"Fetching metadata for item {id}...", id);
+    }
+
+    private async Task<WorkshopAdminResult> RunMetadataFetchAsync(ulong id, ulong lookupId, bool overwrite)
+    {
+        // Commit() deletes other revision folders and rewrites the row; the preview write targets the current revision folder.
+        // The same guard keeps the two apart (a folder or zip import does not use the steamcmd slot).
+        if (!WorkshopImportGuard.TryBegin(id))
+        {
+            return new WorkshopAdminResult(false, "An import of this item is running, try again when it is done.", id);
+        }
+
+        try
+        {
+            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_stopping);
+            cancellation.CancelAfter(TimeSpan.FromSeconds(30));
+            var answer = await _metadata!.FetchDetailsAsync(lookupId, cancellation.Token).ConfigureAwait(false);
+            if (answer.Details == null)
+            {
+                _logger.LogInformation("Workshop metadata for {Id}: {Reason}", id, answer.Reason);
+                return new WorkshopAdminResult(false, "No metadata: " + answer.Reason + ".", id);
+            }
+
+            var details = answer.Details;
+            using var db = _db.CreateDbContext();
+            var row = FindHosted(db, id);
+            if (row == null)
+            {
+                return new WorkshopAdminResult(false, "Item not found.", id);
+            }
+
+            var notes = new List<string>();
+            var previewLocked = (row.MetaLocks & WorkshopMetaLocks.Preview) != 0 && !overwrite;
+            WorkshopPreviewResult? preview = null;
+            if (previewLocked)
+            {
+                notes.Add("preview kept (uploaded by you)");
+            }
+            else if (details.PreviewUrl.Length > 0)
+            {
+                preview = await _metadata.FetchPreviewAsync(details.PreviewUrl, Limits.MaxPreviewBytes, cancellation.Token).ConfigureAwait(false);
+                if (preview.Bytes == null) notes.Add(preview.Reason);
+            }
+            else
+            {
+                notes.Add("preview skipped: Steam lists none");
+            }
+
+            // File first, row second: a missing revision folder fails here and nothing was changed.
+            var storedPreview = row.PreviewFile;
+            if (preview?.Bytes != null)
+            {
+                try
+                {
+                    storedPreview = _import.Storage.WritePreview(WorkshopConstants.AllowedApp, row.PublishedFileId, row.Revision, preview.Bytes, preview.Extension);
+                }
+                catch (WorkshopImportException ex)
+                {
+                    return new WorkshopAdminResult(false, "No change made: " + ex.Message + ".", id);
+                }
+            }
+
+            var lockedTitle = (row.MetaLocks & WorkshopMetaLocks.Title) != 0 && !overwrite;
+            var lockedDescription = (row.MetaLocks & WorkshopMetaLocks.Description) != 0 && !overwrite;
+            WorkshopImportService.ApplyText(row, details.Title, details.Description, fromSteam: true, overwrite, WorkshopConstants.FormatId(lookupId));
+            if (details.Tags.Length > 0) row.Tags = details.Tags;
+            WorkshopImportService.ApplySnapshot(row, details, checked((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+            if (details.TimeUpdated != 0) row.TimeUpdated = details.TimeUpdated;
+            if (storedPreview != row.PreviewFile)
+            {
+                row.PreviewFile = storedPreview;
+                row.MetaLocks &= ~WorkshopMetaLocks.Preview;
+            }
+
+            row.MetaRev++;
+            db.SaveChanges();
+            if (lockedTitle) notes.Insert(0, "title kept (edited by you)");
+            if (lockedDescription) notes.Insert(lockedTitle ? 1 : 0, "description kept (edited by you)");
+            if (details.Banned) notes.Add("Steam lists this item as banned; its visibility here was not changed");
+            var text = "Metadata updated from Steam.";
+            return new WorkshopAdminResult(true, notes.Count == 0 ? text : text + " " + char.ToUpperInvariant(notes[0][0]) + string.Join("; ", notes)[1..] + ".", id);
+        }
+        finally
+        {
+            WorkshopImportGuard.End(id);
+        }
     }
 
     private static string DescribeFetch(SteamCmdFetchResult result) => result.Outcome switch

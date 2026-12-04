@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using SKYNET_server.Persistence;
 using SKYNET_server.Services.Workshop;
@@ -326,7 +327,7 @@ public sealed partial class SteamApiStateService
         var filled = import.ImportFolder(folder, new WorkshopImportRequest { PublishedFileId = 3_999_888_777UL, Title = "Open Hyper AI [7.41]", Description = "from steam" });
         aliasRow = GetRow(factory, alias.PublishedFileId);
         check(filled.Success && aliasRow.Title == "Open Hyper AI [7.41]" && aliasRow.Description == "from steam", "re-import: a placeholder title and an empty description are filled");
-        SetHostedRow(factory, alias.PublishedFileId, r => { r.Title = "My own name"; r.Description = "my words"; });
+        SetHostedRow(factory, alias.PublishedFileId, r => { r.Title = "My own name"; r.Description = "my words"; r.MetaLocks = 3; });
         import.ImportFolder(folder, new WorkshopImportRequest { PublishedFileId = 3_999_888_777UL, Title = "Open Hyper AI [7.41]", Description = "from steam again" });
         aliasRow = GetRow(factory, alias.PublishedFileId);
         check(aliasRow.Title == "My own name" && aliasRow.Description == "my words", "re-import: a title and description the admin edited are kept");
@@ -396,6 +397,151 @@ public sealed partial class SteamApiStateService
         steam.Respond = request => request.Method == HttpMethod.Post ? Json(real2.Replace("Ranked Matchmaking AI", "Renamed on Steam")) : new HttpResponseMessage(HttpStatusCode.NotFound);
         admin.StartFetch("855965029", "GPL", "");
         admin.FetchTask.Wait(TimeSpan.FromSeconds(30));
-        check(GetRow(factory, 855965029UL).Title == "Ranked Matchmaking AI" && steam.Requests.Count > requestsBeforeFetch, "fetch: a refetch does not overwrite a title that is already set");
+        check(GetRow(factory, 855965029UL).Title == "Renamed on Steam" && GetRow(factory, 855965029UL).MetaLocks == 0 && steam.Requests.Count > requestsBeforeFetch, "fetch: text that came from Steam (no lock) is refreshed by a refetch");
+        steam.Respond = request => request.Method == HttpMethod.Post ? Json(real2) : new HttpResponseMessage(HttpStatusCode.NotFound);
+        admin.Update(855965029UL, "Renamed by me", GetRow(factory, 855965029UL).Description, "GPL", "");
+        check(GetRow(factory, 855965029UL).MetaLocks == WorkshopMetaLocks.Title, "edit: changing the title locks it (and only it)");
+        admin.StartFetch("855965029", "GPL", "");
+        admin.FetchTask.Wait(TimeSpan.FromSeconds(30));
+        check(GetRow(factory, 855965029UL).Title == "Renamed by me", "fetch: a title the admin edited is not overwritten by the steamcmd refetch");
+
+        RunMetadataButtonChecks(factory, storage, import, admin, steam, real2, check);
+    }
+
+    private static void RunMetadataButtonChecks(IDbContextFactory<SteamDbContext> factory, WorkshopStorage storage, WorkshopImportService import, WorkshopAdminService admin, StubHandler steam, string real2, Action<bool, string> check)
+    {
+        const ulong id = 855965029UL;
+        void Wait() => admin.FetchTask.Wait(TimeSpan.FromSeconds(30));
+        check(WorkshopAdminService.CanFetchMetadata(id, 0) && WorkshopAdminService.CanFetchMetadata(2_000_000_001UL, 3_246_316_298UL) && WorkshopAdminService.CanFetchMetadata(4_300_001, 0) &&
+              !WorkshopAdminService.CanFetchMetadata(2_000_000_001UL, 0) && !WorkshopAdminService.CanFetchMetadata(2_147_483_647UL, 0) && WorkshopAdminService.CanFetchMetadata(2_000_000_000UL, 0),
+            "button: Fetch metadata is offered for a row with a Steam id (own id or source id) and hidden for purely local alias rows");
+        var localFolder = Path.Combine(Path.GetTempPath(), "skynet-meta-local-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(localFolder);
+        File.WriteAllText(Path.Combine(localFolder, "hero_selection.lua"), "x");
+        var localItem = import.ImportFolder(localFolder, new WorkshopImportRequest());
+        try { Directory.Delete(localFolder, true); } catch { /* best effort */ }
+        var refusedLocal = admin.StartMetadataFetch(localItem.PublishedFileId, false);
+        check(localItem.Success && !refusedLocal.Success && refusedLocal.Message.Contains("purely local") && admin.FetchStatus.State != "running", "button: a purely local item is refused and nothing starts");
+        check(!admin.StartMetadataFetch(9_999_999_999UL, false).Success, "button: an unknown id is refused");
+
+        var postedIds = new List<string>();
+        var previewBody = MakeJpeg(800, 450, 3000);
+        steam.Respond = request =>
+        {
+            if (request.Method == HttpMethod.Post)
+            {
+                postedIds.Add(request.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+                return Json(real2);
+            }
+
+            return Raw(previewBody, previewBody[0] == 0x89 ? "image/png" : "image/jpeg");
+        };
+        var before = GetRow(factory, id);
+        var started = admin.StartMetadataFetch(id, false);
+        var busy = admin.StartMetadataFetch(id, false);
+        Wait();
+        var after = GetRow(factory, id);
+        var revisionDirectory = storage.RevisionDirectory(570, id, after.Revision);
+        check(started.Success && (!busy.Success || busy.Message.Length > 0) && admin.FetchStatus.Success && admin.FetchStatus.Message.StartsWith("Metadata updated from Steam", StringComparison.Ordinal), "button: the fetch runs in the job slot and reports success");
+        check(after.PreviewFile == "preview.jpg" && File.Exists(Path.Combine(revisionDirectory, "preview.jpg")) && after.MetaRev > before.MetaRev && after.SteamSubscriptions == 3724255 && after.SteamFavorited == 2295 && after.SteamViews == 260413 && after.SteamSnapshotAt > 0 &&
+              after.SteamFileSize == 11020603 && after.FileSize == before.FileSize && after.SteamCreatorId == 76561198047033379UL && after.MetaSource == "steam" && after.TimeUpdated == 1702389256 && after.TimeCreated == 1486131617 && postedIds[0].Contains("855965029"),
+            "button: preview, counters, Steam dates and creator are stored; the package size is untouched; MetaRev goes up");
+        check(after.Title == "Renamed by me" && admin.FetchStatus.Message.Contains("itle kept"), "button: a locked title is kept and the message says so");
+        var dto = MapClientItem(after, 5);
+        check(dto.Stats["0"] == 3724255 && dto.Stats["1"] == 2295 && dto.Stats["6"] == 260413 && dto.PreviewUrl.EndsWith("&m=" + after.MetaRev, StringComparison.Ordinal) && dto.FileSize == after.FileSize && dto.SteamSnapshotAt == after.SteamSnapshotAt,
+            "client item: stat 0 is the Steam snapshot, the preview address carries m=<MetaRev>, the size is the package's");
+        var noSnapshot = MapClientItem(new Persistence.Entities.WorkshopItemRecord { PublishedFileId = 5, Hosted = true }, 5);
+        check(noSnapshot.Stats["0"] == 5, "client item: without a snapshot stat 0 is the local subscriber count");
+
+        // Overwrite clears the lock of the fields it writes.
+        admin.StartMetadataFetch(id, true);
+        Wait();
+        after = GetRow(factory, id);
+        check(after.Title == "Ranked Matchmaking AI" && (after.MetaLocks & WorkshopMetaLocks.Title) == 0, "button: 'Overwrite my edits' replaces the title and clears its lock");
+
+        // Edit form: CRLF against LF is not an edit; a real change locks.
+        SetHostedRow(factory, id, r => { r.Description = "line one\nline two"; r.MetaLocks = 0; });
+        admin.Update(id, "Ranked Matchmaking AI", "line one\r\nline two", "GPL", "");
+        check(GetRow(factory, id).MetaLocks == 0, "edit: a textarea's CRLF against the stored LF does not lock the description");
+        admin.Update(id, "Ranked Matchmaking AI", "line one\r\nline 2", "GPL", "");
+        check(GetRow(factory, id).MetaLocks == WorkshopMetaLocks.Description, "edit: a changed description locks it");
+
+        // Preview lock.
+        SetHostedRow(factory, id, r => r.MetaLocks |= WorkshopMetaLocks.Preview);
+        previewBody = MakePng(64, 64, 500);
+        admin.StartMetadataFetch(id, false);
+        Wait();
+        after = GetRow(factory, id);
+        check(after.PreviewFile == "preview.jpg" && admin.FetchStatus.Message.Contains("preview kept"), "button: an uploaded preview (lock) is kept");
+        SetHostedRow(factory, id, r => r.MetaLocks = 0);
+
+        // Guard: an import of the same id running blocks it, nothing changes.
+        var revBefore = GetRow(factory, id).MetaRev;
+        WorkshopImportGuard.TryBegin(id);
+        admin.StartMetadataFetch(id, false);
+        Wait();
+        WorkshopImportGuard.End(id);
+        check(!admin.FetchStatus.Success && admin.FetchStatus.Message.Contains("import of this item is running") && GetRow(factory, id).MetaRev == revBefore, "button: while an import of the item runs the fetch is refused and the row is untouched");
+
+        // A missing revision folder fails cleanly.
+        var folder = storage.RevisionDirectory(570, id, GetRow(factory, id).Revision);
+        var moved = folder + "-moved";
+        Directory.Move(folder, moved);
+        previewBody = MakePng(64, 64, 500);
+        var rowBefore = GetRow(factory, id);
+        admin.StartMetadataFetch(id, false);
+        Wait();
+        var rowAfter = GetRow(factory, id);
+        Directory.Move(moved, folder);
+        check(!admin.FetchStatus.Success && admin.FetchStatus.Message.Contains("revision folder is missing") && rowAfter.MetaRev == rowBefore.MetaRev && rowAfter.Title == rowBefore.Title && rowAfter.PreviewFile == rowBefore.PreviewFile && !Directory.Exists(moved),
+            "button: a missing revision folder fails cleanly and leaves the row as it was");
+
+        // Steam says no.
+        steam.Respond = request => new HttpResponseMessage((HttpStatusCode)429);
+        admin.StartMetadataFetch(id, false);
+        Wait();
+        check(!admin.FetchStatus.Success && admin.FetchStatus.Message.Contains("HTTP 429") && GetRow(factory, id).MetaRev == rowBefore.MetaRev, "button: a Steam refusal is named and changes nothing");
+        steam.Respond = request => request.Method == HttpMethod.Post ? Json(real2.Replace("\"banned\":0", "\"banned\":1")) : Raw(previewBody, "image/png");
+        admin.StartMetadataFetch(id, false);
+        Wait();
+        check(admin.FetchStatus.Success && admin.FetchStatus.Message.Contains("banned") && GetRow(factory, id).Visibility == WorkshopConstants.VisibilityPrivate && !GetRow(factory, id).Banned, "button: a banned item on Steam is reported and its visibility here is untouched");
+    }
+
+    private static void RunWorkshopMigrationV9Checks(string work, Action<bool, string> check)
+    {
+        foreach (var from in new[] { 8, 7 })
+        {
+            var path = Path.Combine(work, $"v{from}-to-9.db");
+            using var context = new SteamDbContext(new DbContextOptionsBuilder<SteamDbContext>().UseSqlite($"Data Source={path};Pooling=False").Options);
+            context.Database.EnsureCreated();
+            DatabaseSchemaMaintenance.EnsureSteamCurrent(context);
+            Persistence.Entities.WorkshopItemRecord Row(ulong id, string title, string description) =>
+                new() { PublishedFileId = id, ConsumerAppId = 570, CreatorAppId = 570, Hosted = true, Title = title, Description = description, Tags = "", FileName = "", Metadata = "", PreviewUrl = "", Kind = "botscript", ContentSha256 = "", PreviewFile = "", License = "", SourceNote = "", Source = "" };
+            context.WorkshopItems.AddRange(Row(1, "Workshop item 1", ""), Row(2, "My own name", ""), Row(3, "Workshop item 12x", "text"), Row(4, "Workshop item 4", "typed"), Row(5, "Workshop item ", ""), Row(6, "", ""));
+            context.WorkshopItems.Add(new Persistence.Entities.WorkshopItemRecord { PublishedFileId = 7, ConsumerAppId = 570, CreatorAppId = 570, Hosted = false, Title = "Client row", Description = "client text" });
+            context.SaveChanges();
+            var connection = (SqliteConnection)context.Database.GetDbConnection();
+            connection.Open();
+            foreach (var column in new[] { "MetaSource", "MetaLocks", "MetaRev", "SteamSubscriptions", "SteamFavorited", "SteamViews", "SteamSnapshotAt", "SteamCreatorId", "SteamFileSize" })
+            {
+                context.Database.ExecuteSqlRaw($"ALTER TABLE WorkshopItems DROP COLUMN {column};");
+            }
+
+            context.Database.ExecuteSqlRaw($"UPDATE SchemaVersions SET Version = {from} WHERE Component='steam-core';");
+            DatabaseSchemaMaintenance.EnsureSteamCurrent(context);
+            long Locks(ulong id) => ScalarLong(connection, $"SELECT MetaLocks FROM WorkshopItems WHERE PublishedFileId={id}");
+            var summary = ScalarLong(connection, "SELECT SUM(MetaLocks * 1000 + LENGTH(MetaSource) * 10 + PublishedFileId) FROM WorkshopItems");
+            check(ScalarLong(connection, "SELECT Version FROM SchemaVersions WHERE Component='steam-core'") == 9 && ScalarLong(connection, "SELECT COUNT(*) FROM pragma_table_info('WorkshopItems') WHERE name IN ('MetaSource','MetaLocks','MetaRev','SteamSubscriptions','SteamFavorited','SteamViews','SteamSnapshotAt','SteamCreatorId','SteamFileSize')") == 9,
+                $"schema: v{from} -> v9 adds the nine metadata columns");
+            check(Locks(1) == 0 && Locks(2) == 1 && Locks(3) == 3 && Locks(4) == 2 && Locks(5) == 1 && Locks(6) == 0 && Locks(7) == 0,
+                $"schema: v{from} -> v9 locks only text the admin edited (placeholder 'Workshop item <digits>' with empty description stays unlocked; the client row is untouched)");
+            check(ScalarLong(connection, "SELECT COUNT(*) FROM WorkshopItems WHERE MetaSource = 'manual'") == 4 && ScalarLong(connection, "SELECT COUNT(*) FROM WorkshopItems WHERE MetaSource = ''") == 3, $"schema: v{from} -> v9 marks the locked rows 'manual' and no other");
+            context.Database.ExecuteSqlRaw("UPDATE SchemaVersions SET Version = 8 WHERE Component='steam-core';");
+            DatabaseSchemaMaintenance.EnsureSteamCurrent(context);
+            context.Database.ExecuteSqlRaw("UPDATE WorkshopItems SET MetaLocks = 0, MetaSource = 'steam' WHERE PublishedFileId = 2;");
+            context.Database.ExecuteSqlRaw("UPDATE SchemaVersions SET Version = 8 WHERE Component='steam-core';");
+            DatabaseSchemaMaintenance.EnsureSteamCurrent(context);
+            check(Locks(2) == 0 && ScalarLong(connection, "SELECT SUM(MetaLocks * 1000 + LENGTH(MetaSource) * 10 + PublishedFileId) FROM WorkshopItems") != 0 && summary != 0, $"schema: v{from} -> v9 run again does not touch a row that already has a source (a Steam-filled row is not re-locked)");
+        }
     }
 }

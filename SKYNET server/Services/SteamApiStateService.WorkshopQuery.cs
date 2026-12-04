@@ -268,11 +268,12 @@ public sealed partial class SteamApiStateService
     }
 
     /// <summary>
-    /// Single place where the Steam snapshot of a hosted row is read. The snapshot columns beyond votes (subscriptions, favorited,
-    /// views, steam time, snapshot time) do not exist in the schema yet (phase P1d adds and fills them): they read 0 here.
+    /// Single place where the Steam snapshot of a hosted row is read: the counters an admin fetch stored (0 when there was none; the
+    /// game then sees the local subscriber count for stat 0), the update time Steam reported, and when the snapshot was taken.
     /// </summary>
     private static (long Subscriptions, long Favorited, long Views, uint SteamTimeUpdated, uint SnapshotAt) SteamSnapshot(WorkshopItemRecord row) =>
-        (0, 0, 0, 0, 0);
+        (Math.Max(0, row.SteamSubscriptions), Math.Max(0, row.SteamFavorited), Math.Max(0, row.SteamViews),
+         row.MetaSource == "steam" ? row.TimeUpdated : 0u, (uint)Math.Clamp(row.SteamSnapshotAt, 0, uint.MaxValue));
 
     private static List<(WorkshopItemRecord Row, DateTime SubscribedAt)> SortCandidates(
         List<(WorkshopItemRecord Row, DateTime SubscribedAt)> items, WorkshopClientQuery q, Func<WorkshopItemRecord, int> subs)
@@ -336,7 +337,7 @@ public sealed partial class SteamApiStateService
         }
 
         var hasPreview = r.Hosted && r.PreviewFile.Length > 0;
-        var previewUrl = r.Hosted ? $"/api/workshop/items/{WorkshopConstants.FormatId(r.PublishedFileId)}/preview?rev={r.Revision.ToString(CultureInfo.InvariantCulture)}" : string.Empty;
+        var previewUrl = r.Hosted ? $"/api/workshop/items/{WorkshopConstants.FormatId(r.PublishedFileId)}/preview?rev={r.Revision.ToString(CultureInfo.InvariantCulture)}&m={r.MetaRev.ToString(CultureInfo.InvariantCulture)}" : string.Empty;
         return new ApiHostedWorkshopItem
         {
             PublishedFileId = r.PublishedFileId,

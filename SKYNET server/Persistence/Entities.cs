@@ -125,6 +125,19 @@ public class WorkshopItemRecord
     public string Source { get; set; } = string.Empty;
     /// <summary>Steam id of an item hosted under a local alias (the Steam id did not fit below 2^31); 0 when the item uses its own id.</summary>
     public ulong SourceId { get; set; }
+
+    // Metadata of hosted items (steam-core v9). MetaSource: "" (nothing yet) | "steam" | "manual". MetaLocks: bit 1 title, 2 description,
+    // 4 preview edited by the admin (never overwritten unless asked). MetaRev goes up with every change of text or preview (cache busting).
+    // The Steam counters are a read-only snapshot taken by an admin fetch; nothing a client sends can change them.
+    public string MetaSource { get; set; } = string.Empty;
+    public int MetaLocks { get; set; }
+    public int MetaRev { get; set; }
+    public long SteamSubscriptions { get; set; }
+    public long SteamFavorited { get; set; }
+    public long SteamViews { get; set; }
+    public long SteamSnapshotAt { get; set; }
+    public ulong SteamCreatorId { get; set; }
+    public long SteamFileSize { get; set; }
 }
 
 public class WorkshopSubscriptionRecord
