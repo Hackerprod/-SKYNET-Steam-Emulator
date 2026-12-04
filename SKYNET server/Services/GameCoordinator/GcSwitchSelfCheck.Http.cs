@@ -145,6 +145,39 @@ public static partial class GcSwitchSelfCheck
                 var body = enable.Content.ReadAsStringAsync().GetAwaiter().GetResult();
                 check(body.Contains("\"success\":true", StringComparison.Ordinal) && f.Switch.IsEnabled(Sample), "http: enabling again works and the answer carries the new state");
             }
+
+            // Strict parsing: a malformed value never switches anything (a bad "enabled" must not mean false).
+            var beforeBad = Audit();
+            var bad = new List<(string Name, FormUrlEncodedContent Body)>
+            {
+                ("enabled=banana", new(new[] { KeyValuePair.Create("appId", "4242"), KeyValuePair.Create("enabled", "banana") })),
+                ("enabled empty", new(new[] { KeyValuePair.Create("appId", "4242"), KeyValuePair.Create("enabled", "") })),
+                ("enabled absent", new(new[] { KeyValuePair.Create("appId", "4242") })),
+                ("enabled duplicated", new(new[] { KeyValuePair.Create("appId", "4242"), KeyValuePair.Create("enabled", "false"), KeyValuePair.Create("enabled", "false") })),
+                ("enabled=0", new(new[] { KeyValuePair.Create("appId", "4242"), KeyValuePair.Create("enabled", "0") })),
+                ("enabled=1", new(new[] { KeyValuePair.Create("appId", "4242"), KeyValuePair.Create("enabled", "1") })),
+                ("enabled=FALSE", new(new[] { KeyValuePair.Create("appId", "4242"), KeyValuePair.Create("enabled", "FALSE") })),
+                ("enabled=True", new(new[] { KeyValuePair.Create("appId", "4242"), KeyValuePair.Create("enabled", "True") })),
+                ("appId not numeric", new(new[] { KeyValuePair.Create("appId", "abc"), KeyValuePair.Create("enabled", "false") })),
+                ("appId negative", new(new[] { KeyValuePair.Create("appId", "-1"), KeyValuePair.Create("enabled", "false") })),
+                ("appId unknown", new(new[] { KeyValuePair.Create("appId", "31337"), KeyValuePair.Create("enabled", "false") })),
+                ("appId absent", new(new[] { KeyValuePair.Create("enabled", "false") })),
+                ("appId duplicated", new(new[] { KeyValuePair.Create("appId", "4242"), KeyValuePair.Create("appId", "570"), KeyValuePair.Create("enabled", "false") })),
+            };
+            var allRefused = true;
+            var which = string.Empty;
+            foreach (var (name, body) in bad)
+            {
+                using var response = http.SendAsync(Req(HttpMethod.Post, "/admin/coordinators?handler=Set", "tok-admin", true, body, antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult();
+                var text = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                if (!text.Contains("\"success\":false", StringComparison.Ordinal) || !f.Switch.IsEnabled(Sample) || !f.Switch.IsEnabled(Dota) || Audit() != beforeBad)
+                {
+                    allRefused = false;
+                    which += name + "; ";
+                }
+            }
+
+            check(allRefused, "http: malformed appId/enabled (banana, empty, absent, duplicated, 0/1, FALSE/True, non-numeric, negative) is refused with success=false and changes nothing, no audit row" + (which.Length > 0 ? " :: " + which : ""));
         }
         finally
         {

@@ -55,12 +55,19 @@ public class CoordinatorsModel : PageModel
         return new JsonResult(BuildState());
     }
 
-    public IActionResult OnPostSet(uint appId, bool enabled)
+    // Strict parsing: exactly one "appId" (digits only) and exactly one "enabled" that is "true" or "false" in lower case.
+    // Anything else is refused with success=false before the switch, the state or the audit trail is touched.
+    public IActionResult OnPostSet()
     {
         // The actor is resolved once, here, before the switch lock is ever taken.
         if (!_state.TryGetWebAdmin(Token(), out var username, out var steamId))
         {
             return Denied();
+        }
+
+        if (!TryParseSetRequest(Request.Form, out var appId, out var enabled))
+        {
+            return new JsonResult(new { success = false, message = "The request was not understood (appId and enabled must be sent once, enabled as true or false). Nothing was changed.", state = BuildState() });
         }
 
         var result = _catalog.SetEnabled(appId, enabled, new AdminActor(username, steamId));
@@ -70,6 +77,30 @@ public class CoordinatorsModel : PageModel
             message = result.Message,
             state = BuildState()
         });
+    }
+
+    internal static bool TryParseSetRequest(IFormCollection form, out uint appId, out bool enabled)
+    {
+        appId = 0;
+        enabled = false;
+        if (!form.TryGetValue("appId", out var appValues) || appValues.Count != 1
+            || !form.TryGetValue("enabled", out var enabledValues) || enabledValues.Count != 1)
+        {
+            return false;
+        }
+
+        var appText = appValues[0] ?? string.Empty;
+        if (appText.Length == 0 || appText.Length > 10 || !appText.All(char.IsAsciiDigit) || !uint.TryParse(appText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out appId))
+        {
+            return false;
+        }
+
+        switch (enabledValues[0])
+        {
+            case "true": enabled = true; return true;
+            case "false": enabled = false; return true;
+            default: return false;
+        }
     }
 
     private object BuildState()

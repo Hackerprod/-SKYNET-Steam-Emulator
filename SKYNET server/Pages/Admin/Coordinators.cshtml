@@ -297,7 +297,12 @@
                     method: 'POST', body: body, credentials: 'include', signal: controller.signal,
                     headers: { 'RequestVerificationToken': tokenInput ? tokenInput.value : '', 'X-Requested-With': 'XMLHttpRequest' }
                 });
-                var data = await resp.json();
+                var data = null;
+                try { data = await resp.json(); } catch (e) { data = null; }
+                if (!data) {
+                    showToast('The request was rejected: reload the page and try again.', 'error');
+                    return;
+                }
                 showToast(data.message || (data.success ? 'Done.' : 'Could not complete the action.'), data.success ? 'success' : 'error');
                 if (data.state) state = data.state;
             } catch (e) {
