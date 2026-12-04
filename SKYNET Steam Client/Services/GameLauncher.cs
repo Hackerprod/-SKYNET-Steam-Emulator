@@ -136,6 +136,7 @@ public sealed class GameLauncher
                 observer = new Diag.RunObserver(game, options.LogSuffix, options.DiagThresholds);
                 var probeUrl = IniWriter.ResolveServerUrl(game.Ini, app);
                 if (!options.ObserveOnly) observer.ServerProbe = () => ProbeServer(probeUrl);
+                observer.DumpEnabled = game.Ini.DiagnoseDump;
                 observer.VerdictChanged += (g, v) => DiagStatusChanged?.Invoke(g, v);
                 observer.Finished += r => DiagFinished?.Invoke(r);
             }

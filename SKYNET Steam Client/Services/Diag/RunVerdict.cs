@@ -16,6 +16,8 @@ public static class VerdictState
     public const string Stalled = "stalled";
     public const string HookSilent = "hook-silent";
     public const string ExitedEarly = "exited-early";
+    /// <summary>Not a problem verdict and not ranked: the state cannot be judged (an elevated game).</summary>
+    public const string Unknown = "unknown";
 
     /// <summary>Priority order, strongest first.</summary>
     public static readonly string[] Priority =
@@ -59,6 +61,12 @@ public sealed class RunFacts
     /// <summary>Age of the oldest hits file whose process is alive; -1 when none.</summary>
     public long HitsStaleMs = -1;
     public bool ProtectedExe;
+    /// <summary>Longest time a window of the tree (ghost windows included) has been reported by IsHungAppWindow, ms; 0 = none.</summary>
+    public long HungWindowMs;
+    /// <summary>The hung window is a ghost (another window of the process, not the one the game created) or an invisible one.</summary>
+    public bool HungGhost;
+    /// <summary>The probe of a window was denied (an elevated game): the window state cannot be judged.</summary>
+    public bool WindowsUnprobeable;
     public List<string> LastLines = new();
 }
 
@@ -108,7 +116,31 @@ public static class RunVerdict
             r.Evidence.Add("exe has a .bind section; closed after " + Sec(f.EndAtMs) + " with exit code " + (f.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "?") + "; no window and no hook marker");
             return Finish(r, f);
         }
-        // 3/4. hung / not-responding: step 2
+        // 3/4. hung / not-responding: a window of the tree (ghost windows included) that IsHungAppWindow reports for HungMs. Windows also flags a long synchronous load as "not responding"
+        // after about 5 s, so `hung` needs a second sign: an idle CPU and a silent log, or a hook STALL-GAP that coincides. Without it the verdict is only `not-responding`, low confidence.
+        if (alive && f.HungWindowMs >= t.HungMs)
+        {
+            var cpuIdle = !double.IsNaN(f.CpuPercent) && f.CpuPercent < t.CpuIdlePercent;
+            var silent = f.LogIdleMs >= t.HungMs;
+            var gap = f.OpenStallGapMs >= t.StallGapMs;
+            var cpu = double.IsNaN(f.CpuPercent) ? "?" : f.CpuPercent.ToString("0.0", CultureInfo.InvariantCulture);
+            if (f.WindowsUnprobeable)
+            {
+                var r = Make(VerdictState.Unknown, "", "window state unknown: the game runs elevated, its windows cannot be probed from this launcher", false);
+                r.Evidence.Add("the probe was denied (access denied): never reported as hung");
+                return Finish(r, f);
+            }
+            if ((cpuIdle && silent) || gap)
+            {
+                var r = Make(VerdictState.Hung, "likely", "hung: window not responding for " + Sec(f.HungWindowMs) + ", CPU " + cpu + " %", false);
+                r.Evidence.Add("IsHungAppWindow true for " + Sec(f.HungWindowMs) + (f.HungGhost ? " (a ghost window)" : ""));
+                r.Evidence.Add(gap ? "hook STALL-GAP " + f.OpenStallGapMs + " ms coincides" : "CPU " + cpu + " % and no log growth for " + Sec(f.LogIdleMs));
+                return Finish(r, f);
+            }
+            var nr = Make(VerdictState.NotResponding, "low", "not-responding (may be loading): window not responding for " + Sec(f.HungWindowMs) + ", CPU " + cpu + " %", false);
+            nr.Evidence.Add("IsHungAppWindow true for " + Sec(f.HungWindowMs) + ", but the CPU is busy or the log still grows: a long load looks the same");
+            return Finish(nr, f);
+        }
         // 5. no-server
         var burst = CountRecent(f.ServerFailMs, f.NowMs, t.NoServerWindowMs);
         if (burst >= t.NoServerCount)

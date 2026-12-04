@@ -226,7 +226,7 @@
                                                                    FontSize="11" Margin="0,3,0,0" />
                                                         <!-- Only while a game runs with "Diagnose problems" on -->
                                                         <TextBlock Text="{Binding DiagStatus}" Foreground="{StaticResource SkynetMuted}" FontSize="11" Margin="0,3,0,0"
-                                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding DiagStatus}"
+                                                                   TextWrapping="Wrap" ToolTip="{Binding DiagStatus}"
                                                                    Visibility="{Binding HasDiagStatus, Converter={StaticResource BoolToVis}}" />
                                                     </StackPanel>
                                                 </StackPanel>

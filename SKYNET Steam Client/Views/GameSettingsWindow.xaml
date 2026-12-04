@@ -76,6 +76,11 @@
                               ToolTip="Polls the game every 2 s (about 0.1 to 0.5 percent of one core) and reads its hook log. Nothing runs when this is off." />
                     <TextBlock Text="Watches this game for hangs, crashes and failed server calls and keeps a small report on this PC."
                                Foreground="{StaticResource SkynetMuted}" FontSize="11" TextWrapping="Wrap" Margin="20,3,0,0" />
+                    <CheckBox x:Name="CDiagDump" Content="Also save a memory dump when the game hangs" Margin="20,8,0,0"
+                              IsEnabled="{Binding IsChecked, ElementName=CDiagnose}"
+                              ToolTip="One dump per game (replaced by the next), kept only on this PC, at most 64 MB, never uploaded. A dump can contain passwords or tokens that were in the game's memory." />
+                    <TextBlock Text="Stays on this PC; may contain secrets that were in the game's memory."
+                               Foreground="{StaticResource SkynetMuted}" FontSize="11" TextWrapping="Wrap" Margin="40,3,0,0" />
                 </StackPanel>
             </ScrollViewer>
 

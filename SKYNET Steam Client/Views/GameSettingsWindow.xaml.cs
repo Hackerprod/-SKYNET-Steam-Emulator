@@ -31,6 +31,7 @@ public partial class GameSettingsWindow : Window
         TLanguage.Text = s.Language;
         CActiveWeb.IsChecked = s.UseActiveWebUser;
         CDiagnose.IsChecked = s.DiagnoseProblems;
+        CDiagDump.IsChecked = s.DiagnoseDump;
         // Only a game that was diagnosed before has a folder; this is a one-off directory listing when the window opens.
         if (s.DiagnoseProblems && Diag.DiagBundles.NewestFor(_game.Id) != null) BOpenDiag.Visibility = Visibility.Visible;
     }
@@ -54,6 +55,7 @@ public partial class GameSettingsWindow : Window
         s.Language = string.IsNullOrWhiteSpace(TLanguage.Text) ? s.Language : TLanguage.Text.Trim();
         s.UseActiveWebUser = CActiveWeb.IsChecked == true;
         s.DiagnoseProblems = CDiagnose.IsChecked == true;
+        s.DiagnoseDump = CDiagDump.IsChecked == true;
         return true;
     }
 

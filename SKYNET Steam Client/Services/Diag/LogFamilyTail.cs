@@ -19,9 +19,9 @@ public sealed class LogLine
 /// The start offset of every file is its length before the launch (a file that does not exist yet starts at 0), so lines of earlier runs never count. Files are opened with FileShare.ReadWrite|Delete
 /// and never renamed, deleted or truncated. A partial last line waits for its newline; a file that became shorter than the saved offset is clamped to its new length.
 /// </summary>
-public sealed class LogFamilyTail
+public sealed class LogFamilyTail : IDisposable
 {
-    private sealed class State { public long Offset; public byte[] Partial = Array.Empty<byte>(); }
+    private sealed class State { public long Offset; public byte[] Partial = Array.Empty<byte>(); public FileStream? Fs; }
 
     private readonly string _dir;
     private readonly Regex _log, _hits;
@@ -41,6 +41,8 @@ public sealed class LogFamilyTail
         _log = new Regex(@"^steam_api" + s + @"(?:\.pid(\d+))?\.log$", RegexOptions.IgnoreCase);
         _hits = new Regex(@"^steam_api" + s + @"(?:\.pid(\d+))?\.hits\.tsv$", RegexOptions.IgnoreCase);
     }
+
+    public void Dispose() { foreach (var s in _files.Values) { try { s.Fs?.Dispose(); } catch { } s.Fs = null; } }
 
     /// <summary>Records the length of every family file that exists now. Called before the game starts.</summary>
     public void Snapshot()
@@ -80,7 +82,8 @@ public sealed class LogFamilyTail
             if (!_files.TryGetValue(name, out var st)) _files[name] = st = new State();
             try
             {
-                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                // The handle stays open between polls: opening a file costs far more than asking an open handle for its length (and real-time scanners look at every open).
+                var fs = st.Fs ??= new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1);
                 var len = fs.Length;
                 if (len < st.Offset) { st.Offset = len; st.Partial = Array.Empty<byte>(); continue; }
                 if (len == st.Offset) continue;
@@ -94,7 +97,7 @@ public sealed class LogFamilyTail
                 var pid = m.Groups[1].Success ? int.Parse(m.Groups[1].Value) : 0;
                 Split(st, buf, got, name, pid, lines);
             }
-            catch { /* the writer may hold it; try again next tick */ }
+            catch { try { st.Fs?.Dispose(); } catch { } st.Fs = null; /* try again next tick */ }
         }
         return lines;
     }

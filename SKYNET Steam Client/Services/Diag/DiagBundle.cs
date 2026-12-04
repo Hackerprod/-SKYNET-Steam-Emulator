@@ -164,6 +164,7 @@ public static class DiagBundles
     {
         try
         {
+            DiagDump.DeleteFor(gameId);
             if (!Directory.Exists(RootDir)) return;
             foreach (var d in Directory.GetDirectories(RootDir)) if (!string.Equals(Path.GetFileName(d), DumpFolder, StringComparison.OrdinalIgnoreCase) && GameIdOf(d) == gameId) TryDelete(d);
         }

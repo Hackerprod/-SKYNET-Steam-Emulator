@@ -264,7 +264,7 @@ internal static partial class DiagSelfCheck
     /// <summary>
     /// Starts the fixture through GameLauncher.Launch (ObserveOnly). Waits until <paramref name="waitFor"/> was seen as a state, or the run finished; then ends the process (by PID, the one launched here) and waits for the report.
     /// </summary>
-    private static Outcome Run(string name, string mode, double scale, bool diagnose, double seconds, string? waitFor, int timeoutMs = 25000, Action<string>? exePatch = null, Action<Outcome>? during = null)
+    private static Outcome Run(string name, string mode, double scale, bool diagnose, double seconds, string? waitFor, int timeoutMs = 25000, Action<string>? exePatch = null, Action<Outcome>? during = null, string? gameId = null, bool dump = false)
     {
         var o = new Outcome { Dir = Path.Combine(_work, name) };
         Directory.CreateDirectory(o.Dir);
@@ -273,7 +273,7 @@ internal static partial class DiagSelfCheck
         var cfgSrc = _fixture + ".config"; if (File.Exists(cfgSrc)) File.Copy(cfgSrc, exe + ".config", true);
         exePatch?.Invoke(exe);
         var game = new GameEntry { Name = "Fixture " + name, AppId = 1, ExecutablePath = exe, LaunchArguments = mode + " " + seconds.ToString(CultureInfo.InvariantCulture) };
-        game.Ini.DiagnoseProblems = diagnose;
+        game.Ini.DiagnoseProblems = diagnose; game.Ini.DiagnoseDump = dump; if (gameId != null) game.Id = gameId;
         game.Ini.ServerUrl = "http://127.0.0.1:9/";
         var launcher = new GameLauncher();
         var done = new ManualResetEventSlim();

@@ -38,7 +38,6 @@ public sealed class RunObserver : IDisposable
     private readonly string _runId;
     private readonly string _skynetDir;
     private readonly LogFamilyTail _tail;
-    private readonly DiagRedact _redact;
     private readonly Stopwatch _clock = new();
     private readonly object _gate = new();
 
@@ -90,6 +89,8 @@ public sealed class RunObserver : IDisposable
 
     // cost counters (for the report numbers)
     public long Ticks, BusyTicks, MaxTickTicks;
+    /// <summary>Busy time of the ticks (Ticks, BusyTicks, MaxTickTicks) is in thread CPU cycles. Where it went: [0] process tree snapshot, [1] CPU + windows, [2] log family + console, in thread CPU cycles (not wall time).</summary>
+    public readonly long[] PhaseTicks = new long[3];
 
     public string RunId => _runId;
     public VerdictResult Current => _current;
@@ -103,7 +104,6 @@ public sealed class RunObserver : IDisposable
         _skynetDir = IniWriter.SkynetDir(game);
         _runId = CaptureSessions.New(game.Name, "d-");
         _tail = new LogFamilyTail(_skynetDir, logSuffix ?? "", _th.MaxReadBytesPerFile);
-        _redact = new DiagRedact(new[] { game.ExeFolder });
         _tail.Snapshot();
         Interlocked.Increment(ref Instances); Interlocked.Increment(ref Created);
     }
@@ -132,6 +132,7 @@ public sealed class RunObserver : IDisposable
     private void Release()
     {
         if (Interlocked.Exchange(ref _finished, 1) == 0) Interlocked.Decrement(ref Instances);
+        try { _tail.Dispose(); } catch { }
         lock (_gate)
         {
             foreach (var kv in _procs) if (kv.Key != _rootPid) { try { kv.Value.Dispose(); } catch { } }
@@ -150,7 +151,7 @@ public sealed class RunObserver : IDisposable
     {
         if (Volatile.Read(ref _disposed) != 0) return;
         if (Interlocked.Exchange(ref _busy, 1) != 0) return;
-        var t0 = Stopwatch.GetTimestamp();
+        var t0 = DiagNative.ThreadCycles();
         long now = 0; var done = false;
         try
         {
@@ -160,7 +161,7 @@ public sealed class RunObserver : IDisposable
         catch (Exception ex) { App.LogToFile("diagnosis tick failed: " + ex.GetType().Name + ": " + ex.Message); }
         finally
         {
-            var dt = Stopwatch.GetTimestamp() - t0;
+            var dt = DiagNative.ThreadCycles() - t0;
             Ticks++; BusyTicks += dt; if (dt > MaxTickTicks) MaxTickTicks = dt;
             Volatile.Write(ref _busy, 0);
         }
@@ -181,14 +182,22 @@ public sealed class RunObserver : IDisposable
             snapshotNow = true;
         }
         // 2. the tree (one Toolhelp snapshot every TreeSnapshotMs, and right when the root ends)
-        if (snapshotNow || now - _lastSnapshotMs >= _th.TreeSnapshotMs) SnapshotTree(now);
+        var p0 = DiagNative.ThreadCycles();
+        if (snapshotNow || now - _lastSnapshotMs >= (now < _th.FastPhaseMs ? _th.TreeSnapshotMs : _th.SlowTreeSnapshotMs)) SnapshotTree(now);
+        // liveness of known children costs a handle wait each; the process LIST (about 20 ms on a busy machine) is only taken at the cadence above
+        _treeAlive = _procs.Count(kv => kv.Key != _rootPid && SafeAlive(kv.Value));
+        if (now - _lastHitsMs >= _th.TreeSnapshotMs) { _lastHitsMs = now; UpdateHits(now); }
+        var p1 = DiagNative.ThreadCycles(); PhaseTicks[0] += p1 - p0;
         // 3. CPU of the tree
         UpdateCpu(now);
+        PollWindows(now, rootAlive || _treeAlive > 0);
+        var p2 = DiagNative.ThreadCycles(); PhaseTicks[1] += p2 - p1;
         // 4. the logs
         var lines = _tail.Poll(out var grew);
         if (grew) _lastGrowthMs = now;
         foreach (var l in lines) Ingest(l, now);
         PollConsole(now);
+        var p3 = DiagNative.ThreadCycles(); PhaseTicks[2] += p3 - p2;
         // 5. facts and verdict
         var alive = rootAlive || _treeAlive > 0;
         if (!alive && _endAtMs < 0) _endAtMs = now;
@@ -223,13 +232,9 @@ public sealed class RunObserver : IDisposable
         {
             if (_procs.TryGetValue(dead, out var pr)) { try { pr.Dispose(); } catch { } _procs.Remove(dead); }
         }
-        _treeAlive = _tree.Count(p => p != _rootPid && parents.ContainsKey(p) && _procs.ContainsKey(p));
-        if (!_windowSeen && _procs.Count > 0)
-        {
-            try { if (DiagNative.WindowsOf(new HashSet<int>(_tree)).Any(w => w.Visible)) _windowSeen = true; } catch { }
-        }
-        UpdateHits(now);
     }
+
+    private long _lastHitsMs = -1_000_000;
 
     private bool StartedAfterLaunch(int pid)
     {
@@ -282,6 +287,63 @@ public sealed class RunObserver : IDisposable
     }
 
     private static bool SafeAlive(Process p) { try { return !p.HasExited; } catch { return false; } }
+
+    // ------------------------------------------------------------------ windows
+
+    private readonly Dictionary<IntPtr, long> _hungSince = new();
+    private readonly HashSet<IntPtr> _probed = new();
+    private readonly HashSet<IntPtr> _seenWindows = new();
+    private readonly List<string> _windowChanges = new();
+    private bool _unprobeable, _hungGhost;
+
+    /// <summary>
+    /// Every top-level window of the tree (NOT filtered by IsWindowVisible: a hung window gets a DWM ghost window, and the check must cover it) is asked IsHungAppWindow. A window counts as hung
+    /// from the first tick it was reported until the first tick it was not. The first sighting of each window is probed once (SendMessageTimeout WM_NULL, 1 s, abort if hung): access denied means
+    /// an elevated game, whose windows cannot be judged. Cost: one EnumWindows pass and one cheap call per window of the game.
+    /// </summary>
+    private void PollWindows(long now, bool alive)
+    {
+        if (!alive) { _hungSince.Clear(); return; }
+        List<DiagNative.WindowInfo> ws;
+        try { ws = DiagNative.WindowsOf(_tree); } catch { return; }
+        var present = new HashSet<IntPtr>();
+        foreach (var w in ws)
+        {
+            present.Add(w.Handle);
+            if (w.Visible) _windowSeen = true;
+            if (_seenWindows.Add(w.Handle) && _windowChanges.Count < 200) _windowChanges.Add(Sec(now) + " window 0x" + w.Handle.ToString("X") + " class " + DiagNative.ClassOf(w.Handle) + (w.Visible ? " visible" : " hidden"));
+            var hung = DiagNative.IsHung(w.Handle);
+            if (hung)
+            {
+                _lastHungPid = w.Pid;
+                if (!_hungSince.ContainsKey(w.Handle))
+                {
+                    _hungSince[w.Handle] = now;
+                    if (_windowChanges.Count < 200) _windowChanges.Add(Sec(now) + " window 0x" + w.Handle.ToString("X") + " class " + DiagNative.ClassOf(w.Handle) + " not responding");
+                }
+            }
+            else if (_hungSince.Remove(w.Handle) && _windowChanges.Count < 200) _windowChanges.Add(Sec(now) + " window 0x" + w.Handle.ToString("X") + " responds again");
+            // the UIPI probe: once per window, and once more when a window turns hung (a healthy window answers at once; a hung one is aborted at once)
+            if (_probed.Add(w.Handle) || hung && !_unprobeable)
+            {
+                var err = DiagNative.Probe(w.Handle);
+                if (err == 5) { _unprobeable = true; if (_windowChanges.Count < 200) _windowChanges.Add(Sec(now) + " probe denied (elevated game): window state unknown"); }
+            }
+        }
+        foreach (var gone in _hungSince.Keys.Where(k => !present.Contains(k)).ToList()) _hungSince.Remove(gone);
+        _hungGhost = _hungSince.Count > 0 && _hungSince.Keys.Any(h => _firstWindow != IntPtr.Zero && h != _firstWindow);
+        if (_firstWindow == IntPtr.Zero) { var first = ws.FirstOrDefault(w => w.Visible); if (first != null) _firstWindow = first.Handle; }
+    }
+
+    private IntPtr _firstWindow;
+    private int _lastHungPid;
+
+    /// <summary>The opt-in "save a memory dump when the game hangs" (Game settings): one dump per game, local only. Set by the launcher.</summary>
+    public bool DumpEnabled;
+    private bool _dumpDone;
+    private volatile string _dumpNote = "";
+
+    private long HungNow(long now) => _hungSince.Count == 0 ? 0 : now - _hungSince.Values.Min();
 
     // ------------------------------------------------------------------ log lines
 
@@ -410,6 +472,7 @@ public sealed class RunObserver : IDisposable
             GcSendFirstMs = _gcSendMs, GcRetrieveSeen = _gcRetrieve, OpenStallGapMs = _openGap,
             LogIdleMs = _lastGrowthMs < 0 ? -1 : now - _lastGrowthMs, CpuPercent = CpuPercent(now),
             HitsEverSeen = _hitsEver, HitsStaleMs = _hitsStale, ProtectedExe = _protected,
+            HungWindowMs = HungNow(now), HungGhost = _hungGhost, WindowsUnprobeable = _unprobeable,
         };
         f.FatalLines.AddRange(_fatal); f.WarnLines.AddRange(_warnLines);
         f.ServerFailMs.AddRange(_failMs); f.ServerFailSamples.AddRange(_failSamples);
@@ -430,12 +493,18 @@ public sealed class RunObserver : IDisposable
             _problemSinceMs = v.State == VerdictState.Ok ? -1 : now;
             _problemState = v.State;
             try { VerdictChanged?.Invoke(_game, v); } catch { }
+            if (v.State == VerdictState.Hung && DumpEnabled && !_dumpDone)
+            {
+                _dumpDone = true;
+                var pid = _lastHungPid != 0 ? _lastHungPid : _rootPid;
+                ThreadPool.QueueUserWorkItem(_ => { try { _dumpNote = DiagDump.Write(pid, _game.Id); } catch (Exception ex) { _dumpNote = "dump failed: " + ex.GetType().Name; } });
+            }
         }
     }
 
     private void MaybeBundle(VerdictResult v, long now, bool final)
     {
-        if (v.State == VerdictState.Ok || _bundles >= _th.MaxBundlesPerRun || final) return;
+        if (v.State == VerdictState.Ok || v.State == VerdictState.Unknown || _bundles >= _th.MaxBundlesPerRun || final) return;
         if (_problemSinceMs < 0 || now - _problemSinceMs < _th.BundleAfterMs || _bundleDirStateWritten == _problemState) return;
         _bundleDirStateWritten = _problemState;
         WriteBundle(v, now);
@@ -445,7 +514,8 @@ public sealed class RunObserver : IDisposable
 
     private void Finish(VerdictResult fin, long now)
     {
-        var problem = fin.State != VerdictState.Ok;
+        if (fin.State == VerdictState.Crashed || fin.State == VerdictState.ExitedEarly) fin.Evidence.AddRange(DiagEventLog.Lookup(Path.GetFileName(_game.ExecutablePath)));
+        var problem = fin.State != VerdictState.Ok && fin.State != VerdictState.Unknown;
         var anyProblem = problem || _worst.State.Length > 0 && _worst.State != VerdictState.Ok;
         var report = new RunReport { Game = _game, Verdict = problem ? fin : (_worst.State.Length > 0 ? _worst : fin), WorstWasEarlier = !problem && _worst.State.Length > 0 };
         if (anyProblem)
@@ -462,15 +532,17 @@ public sealed class RunObserver : IDisposable
         try
         {
             _bundles++;
+            // built only now: the redactor compiles its patterns, which an ok run never needs
+            var roots = new List<string> { _game.ExeFolder }; if (_gameRoot != null) roots.Add(_gameRoot);
+            var rd = new DiagRedact(roots);
             var b = new BundleInput
             {
                 RunId = _runId, GameId = _game.Id, GameName = _game.Name, AppId = _game.AppId, ExeFile = Path.GetFileName(_game.ExecutablePath),
-                Verdict = Redacted(finalVerdict ?? v), Worst = Redacted(_worst), Timeline = _timeline.Select(x => _redact.Redact(x)).ToList(), ExitCode = _exitCode,
-                AliveMs = _endAtMs >= 0 ? _endAtMs : now, Samples = new List<string>(_samples), Thresholds = _th,
+                Verdict = Redacted(finalVerdict ?? v, rd), Worst = Redacted(_worst, rd), Timeline = _timeline.Select(x => rd.Redact(x)).ToList(), ExitCode = _exitCode,
+                AliveMs = _endAtMs >= 0 ? _endAtMs : now, Samples = new List<string>(_samples), Thresholds = _th, WindowChanges = new List<string>(_windowChanges),
             };
             if (finalVerdict != null && v != finalVerdict) b.Note = "the report shows " + v.State + " (worst during the run); the final state was " + finalVerdict.State;
-            var roots = new List<string> { _game.ExeFolder }; if (_gameRoot != null) roots.Add(_gameRoot);
-            var rd = new DiagRedact(roots);
+            if (_dumpNote.Length > 0) b.Note = (b.Note == null ? "" : b.Note + "; ") + "memory dump: " + _dumpNote;
             b.HookLogTail = rd.RedactLines(DiagUtil.Tail(_ring, 400)).Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries).ToList();
             b.UgcTraceTail = TailFile(Path.Combine(_skynetDir, "ugc-trace.log"), 64 * 1024, rd, out _);
             if (_console != null) { TailFile(_console, 64 * 1024, rd, out var cl); b.ConsoleTail = DiagUtil.Tail(cl, 200); }
@@ -480,7 +552,7 @@ public sealed class RunObserver : IDisposable
         catch (Exception ex) { App.LogToFile("diagnostics bundle failed: " + ex.GetType().Name + ": " + ex.Message); }
     }
 
-    private VerdictResult Redacted(VerdictResult v) => new() { State = v.State, Confidence = v.Confidence, Final = v.Final, Summary = _redact.Redact(v.Summary), Evidence = v.Evidence.Select(e => _redact.Redact(e)).ToList() };
+    private static VerdictResult Redacted(VerdictResult v, DiagRedact rd) => new() { State = v.State, Confidence = v.Confidence, Final = v.Final, Summary = rd.Redact(v.Summary), Evidence = v.Evidence.Select(e => rd.Redact(e)).ToList() };
 
     private static string TailFile(string path, int maxBytes, DiagRedact rd, out List<string> lines)
     {

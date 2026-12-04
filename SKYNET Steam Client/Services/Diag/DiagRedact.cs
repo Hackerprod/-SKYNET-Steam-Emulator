@@ -24,21 +24,21 @@ public sealed class DiagRedact
         if (u.Length >= 3) _user = new Regex(@"(?<![\w])" + Regex.Escape(u) + @"(?![\w])", RegexOptions.IgnoreCase);
     }
 
-    private static readonly Regex Persona = new(@"(?i)(persona(?:name)?\s*=\s*)(.*?)(?= server=| logSuffix=| ClientInstanceId=| account=|\r|\n|$)", RegexOptions.Multiline | RegexOptions.Compiled);
-    private static readonly Regex FallbackPersona = new(@"(?i)(FallbackPersonaName\s*=\s*)[^\r\n]*", RegexOptions.Compiled);
-    private static readonly Regex Instance = new(@"(?i)(ClientInstanceId\s*=\s*)[^\s,;]+", RegexOptions.Compiled);
-    private static readonly Regex Account = new(@"(?i)\b(account(?:id)?\s*=\s*)(\d+)", RegexOptions.Compiled);
-    private static readonly Regex SteamId = new(@"\b7656119\d{10}\b", RegexOptions.Compiled);
-    private static readonly Regex Url = new(@"(?i)\b([a-z][a-z0-9+.\-]*)://([^\s""'<>/?#]*)([^\s""'<>?#]*)(?:[?#][^\s""'<>]*)?", RegexOptions.Compiled);
-    private static readonly Regex WinPath = new(@"(?<![\w])[A-Za-z]:[\\/](?:[^\\/:*?""<>|\r\n]+[\\/])*[^\\/:*?""<>|\s\r\n,;)\]]*", RegexOptions.Compiled);
-    private static readonly Regex Unc = new(@"\\\\[^\s""'<>|]+\\[^\s""'<>|]*", RegexOptions.Compiled);
-    private static readonly Regex Ipv4 = new(@"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w])", RegexOptions.Compiled);
-    private static readonly Regex Ipv6Full = new(@"(?<![\w:])(?:[0-9A-Fa-f]{1,4}:){3,7}[0-9A-Fa-f]{1,4}(?![\w:])", RegexOptions.Compiled);
-    private static readonly Regex Ipv6Short = new(@"(?<![\w:])(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?(?![\w:])", RegexOptions.Compiled);
-    private static readonly Regex Bearer = new(@"(?i)\bbearer\s+[A-Za-z0-9\-._~+/=]+", RegexOptions.Compiled);
-    private static readonly Regex Jwt = new(@"\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]*", RegexOptions.Compiled);
-    private static readonly Regex SecretName = new(@"(?i)\b(\w*(?:token|ticket|auth|apikey|api_key|key|password|passwd|cookie|secret|session)\w*)(\s*[=:]\s*)(""[^""]*""|(?!bearer\b)[^\s,;&]+)", RegexOptions.Compiled);
-    private static readonly Regex Opaque = new(@"(?<![\w])[A-Za-z0-9+/_\-]{32,}={0,2}(?![\w])", RegexOptions.Compiled);
+    private static readonly Regex Persona = new(@"(?i)(persona(?:name)?\s*=\s*)(.*?)(?= server=| logSuffix=| ClientInstanceId=| account=|\r|\n|$)", RegexOptions.Multiline);
+    private static readonly Regex FallbackPersona = new(@"(?i)(FallbackPersonaName\s*=\s*)[^\r\n]*");
+    private static readonly Regex Instance = new(@"(?i)(ClientInstanceId\s*=\s*)[^\s,;]+");
+    private static readonly Regex Account = new(@"(?i)\b(account(?:id)?\s*=\s*)(\d+)");
+    private static readonly Regex SteamId = new(@"\b7656119\d{10}\b");
+    private static readonly Regex Url = new(@"(?i)\b([a-z][a-z0-9+.\-]*)://([^\s""'<>/?#]*)([^\s""'<>?#]*)(?:[?#][^\s""'<>]*)?");
+    private static readonly Regex WinPath = new(@"(?<![\w])[A-Za-z]:[\\/](?:[^\\/:*?""<>|\r\n]+[\\/])*[^\\/:*?""<>|\s\r\n,;)\]]*");
+    private static readonly Regex Unc = new(@"\\\\[^\s""'<>|]+\\[^\s""'<>|]*");
+    private static readonly Regex Ipv4 = new(@"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w])");
+    private static readonly Regex Ipv6Full = new(@"(?<![\w:])(?:[0-9A-Fa-f]{1,4}:){3,7}[0-9A-Fa-f]{1,4}(?![\w:])");
+    private static readonly Regex Ipv6Short = new(@"(?<![\w:])(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?(?![\w:])");
+    private static readonly Regex Bearer = new(@"(?i)\bbearer\s+[A-Za-z0-9\-._~+/=]+");
+    private static readonly Regex Jwt = new(@"\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]*");
+    private static readonly Regex SecretName = new(@"(?i)\b(\w*(?:token|ticket|auth|apikey|api_key|key|password|passwd|cookie|secret|session)\w*)(\s*[=:]\s*)(""[^""]*""|(?!bearer\b)[^\s,;&]+)");
+    private static readonly Regex Opaque = new(@"(?<![\w])[A-Za-z0-9+/_\-]{32,}={0,2}(?![\w])");
 
     public string Redact(string text)
     {

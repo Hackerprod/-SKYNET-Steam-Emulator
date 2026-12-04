@@ -41,7 +41,7 @@ internal static class Program
         _dir = Path.Combine(Path.GetDirectoryName(exe)!, "SKYNET");
         Directory.CreateDirectory(_dir);
         var pid = Process.GetCurrentProcess().Id;
-        _log = Path.Combine(_dir, mode == "child" ? "steam_api.pid" + pid + ".log" : "steam_api.log");
+        _log = Path.Combine(_dir, mode == "child" || args.Contains("--child") ? "steam_api.pid" + pid + ".log" : "steam_api.log");
 
         switch (mode)
         {

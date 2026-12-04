@@ -35,6 +35,8 @@ public sealed class DiagThresholds
     /// <summary>The first this long the poll interval is <see cref="FastPollMs"/>.</summary>
     public int FastPhaseMs = 20_000;
     public int TreeSnapshotMs = 2_000;
+    /// <summary>After the fast phase the process list (about 20 ms on a busy machine) is taken this rarely.</summary>
+    public int SlowTreeSnapshotMs = 30_000;
     public int MaxReadBytesPerFile = 256 * 1024;
     /// <summary>A bundle is written when a verdict other than ok has lasted this long.</summary>
     public int BundleAfterMs = 10_000;
@@ -56,7 +58,7 @@ public sealed class DiagThresholds
             HungMs = S(HungMs), NoGcMs = S(NoGcMs), NoServerCount = NoServerCount, NoServerWindowMs = S(NoServerWindowMs), SessionOkMs = S(SessionOkMs),
             UgcCount = UgcCount, UgcWindowMs = S(UgcWindowMs), StalledMs = S(StalledMs), StalledLogIdleMs = S(StalledLogIdleMs), StallGapMs = StallGapMs,
             HookSilentMs = S(HookSilentMs), EarlyExitMs = S(EarlyExitMs), EarlyQuietMs = S(EarlyQuietMs), CpuIdlePercent = CpuIdlePercent, CpuWindowMs = S(CpuWindowMs),
-            FastPollMs = Math.Max(20, S(FastPollMs)), SlowPollMs = Math.Max(20, S(SlowPollMs)), FastPhaseMs = S(FastPhaseMs), TreeSnapshotMs = Math.Max(20, S(TreeSnapshotMs)),
+            FastPollMs = Math.Max(20, S(FastPollMs)), SlowPollMs = Math.Max(20, S(SlowPollMs)), FastPhaseMs = S(FastPhaseMs), TreeSnapshotMs = Math.Max(20, S(TreeSnapshotMs)), SlowTreeSnapshotMs = Math.Max(20, S(SlowTreeSnapshotMs)),
             MaxReadBytesPerFile = MaxReadBytesPerFile, BundleAfterMs = S(BundleAfterMs), MaxBundlesPerRun = MaxBundlesPerRun, ConsoleLookupMs = S(ConsoleLookupMs),
             SampleEveryMs = Math.Max(20, S(SampleEveryMs)), MaxSamples = MaxSamples,
         };
