@@ -189,6 +189,8 @@ interface LobbyState {
     selectionPriorityRules: number;
     botDifficultyRadiant: number;
     botDifficultyDire: number;
+    botRadiant: bigint;
+    botDire: bigint;
     numSpectators: number;
     teamDetails: CLobbyTeamDetails[];
     requestedHeroIds: number[];
@@ -984,6 +986,8 @@ function createLobbyState(ctx: HandlerContext<CMsgPracticeLobbyCreate, CMsgGener
         selectionPriorityRules: DOTASelectionPriorityRules.KDOTASelectionPriorityRulesManual,
         botDifficultyRadiant: DOTABotDifficulty.BotDifficultyUnfair,
         botDifficultyDire: DOTABotDifficulty.BotDifficultyUnfair,
+        botRadiant: 0n,
+        botDire: 0n,
         numSpectators: 0,
         teamDetails: [],
         requestedHeroIds: [],
@@ -1097,6 +1101,8 @@ function applyDetails(lobby: LobbyState, details: CMsgPracticeLobbySetDetails): 
     lobby.selectionPriorityRules = details.selectionPriorityRules ?? lobby.selectionPriorityRules;
     lobby.botDifficultyRadiant = details.botDifficultyRadiant ?? lobby.botDifficultyRadiant;
     lobby.botDifficultyDire = details.botDifficultyDire ?? lobby.botDifficultyDire;
+    lobby.botRadiant = details.botRadiant ?? lobby.botRadiant;
+    lobby.botDire = details.botDire ?? lobby.botDire;
     lobby.requestedHeroIds = details.requestedHeroIds ?? lobby.requestedHeroIds;
     lobby.requestedHeroTeams = details.requestedHeroTeams ?? lobby.requestedHeroTeams;
     normalizeLobbyLocation(lobby);
@@ -1861,8 +1867,8 @@ function buildLobbyObject(lobby: LobbyState, remoteMember: boolean = false): CSO
         pauseSetting: lobby.pauseSetting,
         botDifficultyRadiant: lobby.botDifficultyRadiant,
         botDifficultyDire: lobby.botDifficultyDire,
-        botRadiant: 0n,
-        botDire: 0n,
+        botRadiant: lobby.botRadiant,
+        botDire: lobby.botDire,
         selectionPriorityRules: lobby.selectionPriorityRules,
         leagueNodeId: 0,
         leaguePhase: 0,

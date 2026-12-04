@@ -112,6 +112,7 @@ public static class GcScriptSelfCheck
         ok &= ExpectChatFlow(plugin, context, friendContext, queuedMessages, write);
         ok &= ExpectGameServerWelcomeFlow(plugin, serverContext, write);
         ok &= ExpectCreateLobbyFlow(plugin, context, write);
+        ok &= ExpectLobbyBotScriptFlow(plugin, context, write);
         ok &= ExpectLobbyDiscoveryFlow(plugin, friendContext, write);
         ok &= ExpectLobbyInviteFlow(plugin, context, queuedMessages, write);
         ok &= ExpectLobbyJoinFlow(plugin, context, friendContext, queuedMessages, write);
@@ -410,6 +411,41 @@ public static class GcScriptSelfCheck
             $"serverLobbyMembers={serverLobby?.AllMembers.Count}, serverStaticMembers={serverStaticLobby?.AllMembers.Count}, " +
             $"serverStaticSteamId={serverStaticMember?.SteamId}, plus={serverStaticMember?.IsPlusSubscriber}, " +
             $"result={result?.Eresult}, ok={ok}");
+        return ok;
+    }
+
+    /// <summary>
+    /// Workshop bot script ids (bot_radiant/bot_dire) are opaque uint64 values the lobby stores and echoes back unchanged, defaulting to 0, across the
+    /// whole range including values above 2^32 and 2^63.
+    /// </summary>
+    private static bool ExpectLobbyBotScriptFlow(GameCoordinatorScriptPlugin plugin, GameCoordinatorContext context, Action<string> write)
+    {
+        // Like every other detail the message replaces the stored value (the game always sends the full details), so each call carries the
+        // create-time details plus the bot ids under test.
+        CSODOTALobby? SetDetails(ulong botRadiant, ulong botDire)
+        {
+            var details = Deserialize<CMsgPracticeLobbyCreate>(Convert.ToBase64String(PracticeLobbyCreateBody())).LobbyDetails;
+            details.BotRadiant = botRadiant;
+            details.BotDire = botDire;
+            var response = plugin.Exchange(context, Request(7046, Serialize(details)));
+            var update = response.Messages.FirstOrDefault(message => message.MessageType == 26) is { } updateMessage
+                ? Deserialize<CMsgSOMultipleObjects>(updateMessage.PayloadBase64)
+                : null;
+            var payload = update?.ObjectsModifieds.FirstOrDefault(item => item.TypeId == 2004)?.ObjectData;
+            return payload is { Length: > 0 } ? DeserializeBytes<CSODOTALobby>(payload) : null;
+        }
+
+        var defaults = SetDetails(0UL, 0UL);
+        var workshop = SetDetails(3246316298UL, 855965029UL);
+        var maxValue = SetDetails(ulong.MaxValue, 9223372036854775808UL);
+        var cleared = SetDetails(0UL, 0UL);
+        var ok = defaults is { BotRadiant: 0UL, BotDire: 0UL }
+            && workshop is { BotRadiant: 3246316298UL, BotDire: 855965029UL }
+            && maxValue is { BotRadiant: ulong.MaxValue, BotDire: 9223372036854775808UL }
+            && cleared is { BotRadiant: 0UL, BotDire: 0UL };
+        write(
+            $"lobby bot script ids -> default={defaults?.BotRadiant}/{defaults?.BotDire}, workshop={workshop?.BotRadiant}/{workshop?.BotDire}, " +
+            $"max={maxValue?.BotRadiant}/{maxValue?.BotDire}, cleared={cleared?.BotRadiant}/{cleared?.BotDire}, ok={ok}");
         return ok;
     }
 
