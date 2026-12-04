@@ -30,6 +30,7 @@
                 <div id="updBar" class="h-2 rounded-full bg-skynet-accent transition-all" style="width:0%"></div>
             </div>
             <p id="updProgressText" class="break-words font-mono text-[11px] text-skynet-muted"></p>
+            <p id="updCancelNote" class="hidden break-words text-[11px] font-semibold text-yellow-500"></p>
         </div>
 
         <p id="updResult" class="hidden break-words rounded-lg border px-3 py-2 text-xs"></p>
@@ -120,6 +121,9 @@
                 var parts = [];
                 if (s.bytesTotal > 0) { parts.push(mb(s.bytesDone) + ' of ' + mb(s.bytesTotal) + ' (' + pct.toFixed(1) + '%)'); }
                 if (s.speedBytesPerSecond > 0) { parts.push(mb(s.speedBytesPerSecond) + '/s'); }
+                var note = $('updCancelNote');
+                note.textContent = s.cancelNote || '';
+                note.classList.toggle('hidden', !s.cancelNote);
                 $('updProgressText').textContent = parts.length ? parts.join(' | ') : 'steamcmd has not reported progress yet.';
             }
 

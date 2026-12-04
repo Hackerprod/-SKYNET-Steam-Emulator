@@ -24,6 +24,7 @@ public sealed class GameUpdateSnapshot
     public long SpeedBytesPerSecond { get; init; }
     public int ElapsedSeconds { get; init; }
     public bool CanCancel { get; init; }
+    public string CancelNote { get; init; } = string.Empty;
     public bool Verify { get; init; }
     public bool SteamManaged { get; init; }
     public ulong InstalledInner { get; init; }
@@ -61,8 +62,11 @@ public sealed class GameUpdateService
     private static readonly Regex Progress = new(@"Update state \((0x[0-9a-fA-F]+)\) ([^,]+), progress: ([0-9.]+) \((\d+) / (\d+)\)", RegexOptions.Compiled);
     private static readonly Regex CommitMarker = new(@"commit|staging|staged|verifying update", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex SuccessLine = new(@"^\s*Success! App '(\d+)'", RegexOptions.Compiled);
-    private static readonly Regex DiskFull = new(@"disk write failure|not enough disk space|no space|disk full|insufficient disk", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex DiskFull = new(@"disk write failure|not enough disk space|no space|disk full|insufficient disk|state is 0x202", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private const int MaxCheckOutputChars = 2 * 1024 * 1024;
+    /// <summary>steamcmd's piped output arrives late and in blocks, so a kill is only allowed with a download line delivered this recently.</summary>
+    public static readonly TimeSpan FreshEvidence = TimeSpan.FromSeconds(20);
+    private const string NotCancellableText = "Cannot cancel right now (steamcmd may be applying the changes); wait for it to finish.";
     private const string CloseGameText = "Close the game and any dedicated servers using this copy first.";
 
     private readonly GameUpdateOptions _options;
@@ -87,6 +91,7 @@ public sealed class GameUpdateService
     private bool _verify;
     private bool _cancelRequested;
     private bool _sawSuccess;
+    private DateTime _lastDownloadLineAt;
     private DateTime _jobStarted;
     private long _bytesDone;
     private long _bytesTotal;
@@ -302,7 +307,7 @@ public sealed class GameUpdateService
         var state = _store.Load(appId);
         var resolved = TryResolveApp(appId, out var app, out var problem);
         UpdatePhase phase;
-        bool cancelRequested, verify, mine;
+        bool cancelRequested, verify, mine, fresh;
         long done, total, speed;
         double percent;
         DateTime started;
@@ -317,6 +322,7 @@ public sealed class GameUpdateService
             percent = _percent;
             started = _jobStarted;
             speed = ComputeSpeed();
+            fresh = mine && HasFreshDownloadEvidence();
         }
 
         var warnings = new List<string>();
@@ -380,7 +386,8 @@ public sealed class GameUpdateService
             BytesTotal = mine ? total : 0,
             SpeedBytesPerSecond = mine ? speed : 0,
             ElapsedSeconds = mine ? (int)Math.Max(0, (_now() - started).TotalSeconds) : 0,
-            CanCancel = phase == UpdatePhase.Downloading && !cancelRequested,
+            CanCancel = fresh && !cancelRequested,
+            CancelNote = mine && !fresh && !cancelRequested && phase != UpdatePhase.Checking ? NotCancellableText : string.Empty,
             Verify = mine && verify,
             SteamManaged = outer != 0,
             InstalledInner = inner,
@@ -418,6 +425,10 @@ public sealed class GameUpdateService
         _ => string.Empty
     };
 
+    // Called under _sync. True only while steamcmd is provably downloading: a download line arrived within FreshEvidence and bytes remain.
+    private bool HasFreshDownloadEvidence() =>
+        _phase == UpdatePhase.Downloading && _lastDownloadLineAt != default && _now() - _lastDownloadLineAt <= FreshEvidence && _bytesTotal > 0 && _bytesDone < _bytesTotal;
+
     // Called under _sync.
     private long ComputeSpeed()
     {
@@ -451,9 +462,28 @@ public sealed class GameUpdateService
             return Refuse(BusyText);
         }
 
-        Begin(appId, UpdatePhase.Checking, verify: false);
-        SetJob(Task.Factory.StartNew(() => RunCheck(app), TaskCreationOptions.LongRunning));
-        return new GameUpdateStartResult(true, "Checking for a new build...");
+        var checkStarted = false;
+        try
+        {
+            var orphan = CheckNoOrphanSteamCmd();
+            if (orphan != null)
+            {
+                return Refuse(orphan);
+            }
+
+            Begin(appId, UpdatePhase.Checking, verify: false);
+            SetJob(Task.Factory.StartNew(() => RunCheck(app), TaskCreationOptions.LongRunning));
+            checkStarted = true;
+            return new GameUpdateStartResult(true, "Checking for a new build...");
+        }
+        finally
+        {
+            if (!checkStarted)
+            {
+                SetPhase(UpdatePhase.Idle);
+                _gate.Exit();
+            }
+        }
     }
 
     private const string BusyText = "Another steamcmd job (a Workshop download or an update) is running. Try again when it finishes.";
@@ -478,6 +508,12 @@ public sealed class GameUpdateService
         var started = false;
         try
         {
+            var orphan = CheckNoOrphanSteamCmd();
+            if (orphan != null)
+            {
+                return Refuse(orphan);
+            }
+
             var gameBlock = CheckGameNotRunning(app);
             if (gameBlock != null)
             {
@@ -518,11 +554,9 @@ public sealed class GameUpdateService
                 return new GameUpdateStartResult(false, "Nothing is running.");
             }
 
-            if (_phase != UpdatePhase.Downloading || _cancelRequested)
+            if (_cancelRequested || !HasFreshDownloadEvidence())
             {
-                return new GameUpdateStartResult(false, _phase == UpdatePhase.Committing
-                    ? "The update is being applied and cannot be cancelled now."
-                    : "It can be cancelled once the download has started.");
+                return new GameUpdateStartResult(false, NotCancellableText);
             }
 
             _cancelRequested = true;
@@ -531,6 +565,18 @@ public sealed class GameUpdateService
     }
 
     private static GameUpdateStartResult Refuse(string message) => new(false, message);
+
+    // The gate is held here, so any steamcmd of that folder is not ours (e.g. left over from before a server restart).
+    private string? CheckNoOrphanSteamCmd()
+    {
+        var scan = _probe.ScanProcess(_options.SteamCmdPath);
+        if (scan.GameRunning)
+        {
+            return "A steamcmd process from the steamcmd folder is already running (perhaps left over from before a restart). Wait for it to finish or close it, then try again.";
+        }
+
+        return scan.CannotVerify ? "Cannot verify that no steamcmd is running, so nothing was started." : null;
+    }
 
     private string? CheckGameNotRunning(GameUpdateApp app)
     {
@@ -557,6 +603,7 @@ public sealed class GameUpdateService
             _verify = verify;
             _cancelRequested = false;
             _sawSuccess = false;
+            _lastDownloadLineAt = default;
             _jobStarted = _now();
             _bytesDone = 0;
             _bytesTotal = 0;
@@ -628,10 +675,10 @@ public sealed class GameUpdateService
                 state.LastResultKind = "failure";
                 state.LastResultMessage = result.TimedOut
                     ? "Steam did not answer in time. Check the server's internet connection and try again."
-                    : ClassifyCommon(result.OutputTail, "Could not read the latest build from Steam.");
+                    : ClassifyCommon(LastLines(result.OutputTail), "Could not read the latest build from Steam.");
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        catch (Exception ex)
         {
             _logger.LogWarning("update check failed: {Type}", ex.GetType().Name);
             state.LastResultKind = "failure";
@@ -671,22 +718,25 @@ public sealed class GameUpdateService
                 {
                     lock (_sync)
                     {
-                        // Only a download may be aborted (the admin's Cancel, or the server stopping); never the commit.
-                        if (_stopping.IsCancellationRequested)
+                        // A kill needs fresh proof of a download (the piped output can lag behind a commit). Without it nothing is killed:
+                        // the server stopping leaves steamcmd to finish by itself, a Cancel is dropped.
+                        var fresh = HasFreshDownloadEvidence();
+                        if (_cancelRequested && !fresh)
                         {
-                            return _phase is UpdatePhase.Downloading or UpdatePhase.Starting;
+                            _cancelRequested = false;
                         }
 
-                        return _cancelRequested && _phase == UpdatePhase.Downloading;
+                        return fresh && (_cancelRequested || _stopping.IsCancellationRequested);
                     }
                 },
                 OnLine: line => ParseLine(line, app.AppId),
-                InProtectedPhase: () => { lock (_sync) return _phase == UpdatePhase.Committing; },
+                InProtectedPhase: () => { lock (_sync) return !HasFreshDownloadEvidence(); },
                 ProtectedGrace: _options.CommitGrace);
             var run = _runner.Run(request);
-            bool cancelled, success;
+            bool cancelled, success, provenDownload;
             lock (_sync)
             {
+                provenDownload = HasFreshDownloadEvidence();
                 cancelled = _cancelRequested;
                 success = _sawSuccess;
             }
@@ -703,7 +753,9 @@ public sealed class GameUpdateService
             }
             else if (run.TimedOut)
             {
-                message = $"steamcmd took longer than {_options.Timeout.TotalHours.ToString("0.#", CultureInfo.InvariantCulture)} hours and was stopped. Start the update again to continue.";
+                message = $"steamcmd took longer than {_options.Timeout.TotalHours.ToString("0.#", CultureInfo.InvariantCulture)} hours and was stopped" + (provenDownload
+                    ? ". Start the update again to continue."
+                    : ", but it could not be confirmed which step it was in. Run Verify files before starting the game.");
             }
             else if (success)
             {
@@ -716,12 +768,14 @@ public sealed class GameUpdateService
             }
             else
             {
-                message = ClassifyCommon(run.OutputTail, "The update did not finish.") + (free >= 0 ? $" ({Gb(free)} free on the drive.)" : string.Empty);
+                message = ClassifyCommon(LastLines(run.OutputTail), "The update did not finish.") + (free >= 0 ? $" ({Gb(free)} free on the drive.)" : string.Empty);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        catch (Exception ex)
         {
             _logger.LogWarning("game update failed: {Type}", ex.GetType().Name);
+            kind = "failure";
+            message = "The update stopped unexpectedly. Check the game files with Verify files before starting the game.";
         }
         finally
         {
@@ -823,6 +877,7 @@ public sealed class GameUpdateService
             }
 
             _phase = UpdatePhase.Downloading;
+            _lastDownloadLineAt = _now();
             if (double.TryParse(progress.Groups[3].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var p))
             {
                 _percent = Math.Clamp(p, 0, 100);
@@ -841,6 +896,9 @@ public sealed class GameUpdateService
             }
         }
     }
+
+    /// <summary>The last few lines only: an early line of a long output must not decide the message.</summary>
+    private static string LastLines(string tail, int count = 6) => string.Join('\n', tail.Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(count));
 
     private static string ClassifyCommon(string tail, string fallback)
     {

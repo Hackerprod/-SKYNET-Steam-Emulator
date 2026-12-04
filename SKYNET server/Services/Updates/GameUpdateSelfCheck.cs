@@ -87,6 +87,8 @@ public static partial class GameUpdateSelfCheck
                             break;
                         case WorkshopProcessResult result:
                             return result;
+                        case Exception failure:
+                            throw failure;
                     }
                 }
 
@@ -121,6 +123,7 @@ public static partial class GameUpdateSelfCheck
         public long Free { get; set; } = 500 * Gib;
         public int Live { get; set; }
         public GameProcessScan Scan { get; set; } = new(false, false);
+        public GameProcessScan SteamCmdScan { get; set; } = new(false, false);
         public int AfterUpdateCalls { get; private set; }
         public List<string> Audit { get; } = new();
         public DateTime Clock { get; set; } = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
@@ -168,6 +171,7 @@ public static partial class GameUpdateSelfCheck
             private readonly Rig _rig;
             public FakeProbe(Rig rig) => _rig = rig;
             public GameProcessScan Scan(string installRoot, string exeRelativePath) => _rig.Scan;
+            public GameProcessScan ScanProcess(string exePath) => _rig.SteamCmdScan;
         }
 
         public void WriteInnerBuild(ulong build) =>
@@ -374,7 +378,7 @@ public static partial class GameUpdateSelfCheck
         up.Runner.Lines("Update state (0x61) downloading, progress: 1.00 (10 / 1000)");
         Thread.Sleep(60);
         var commit = up.Service.GetSnapshot(570);
-        check(commit.Phase == "committing" && !commit.CanCancel && commit.PhaseText.Contains("cannot be cancelled") && update.InProtectedPhase!() && !up.Service.Cancel(570).Accepted && up.Service.Cancel(570).Message.Contains("cannot be cancelled"),
+        check(commit.Phase == "committing" && !commit.CanCancel && commit.PhaseText.Contains("cannot be cancelled") && update.InProtectedPhase!() && !up.Service.Cancel(570).Accepted && up.Service.Cancel(570).Message.Contains("Cannot cancel right now"),
             "commit: once committing starts the phase is sticky, Cancel is refused, the timeout is protected (grace) and the text says so");
         check(update.ShouldAbort!() == false && up.Service.CurrentJob is { IsCompleted: false }, "commit: steamcmd is not aborted");
         up.WriteInnerBuild(27133699);
@@ -409,7 +413,7 @@ public static partial class GameUpdateSelfCheck
         // Cancel during the download.
         var cancel = new Rig(work, "cancel");
         cancel.Service.StartUpdate(570, false, Alice);
-        cancel.Lines(10, 100, 10);
+        cancel.Lines(10, 100, 1000);
         cancel.Wait(() => cancel.Service.GetSnapshot(570).Phase == "downloading");
         check(cancel.Service.Cancel(570) is { Accepted: true } && !cancel.Service.Cancel(570).Accepted, "cancel: accepted during the download, a second press is not");
         check(cancel.Idle(), "cancel: the runner is told to abort and the job ends");
@@ -420,7 +424,7 @@ public static partial class GameUpdateSelfCheck
         // A cancel that was accepted but lost the race with the commit is dropped: steamcmd is not killed.
         var race = new Rig(work, "race");
         race.Service.StartUpdate(570, false, Alice);
-        race.Lines(10, 100, 10);
+        race.Lines(10, 100, 1000);
         race.Wait(() => race.Service.GetSnapshot(570).Phase == "downloading");
         var pause = new ManualResetEventSlim(false);
         race.Runner.Queue.Add(pause);
@@ -445,7 +449,9 @@ public static partial class GameUpdateSelfCheck
         check(disk.LastResultKind == "failure" && disk.LastResultMessage.Contains("The disk is full") && disk.LastResultMessage.Contains("3 GB free") && !disk.LastResultMessage.Contains("secretname") && !disk.LastResultMessage.Contains("0x202") && fail.AfterUpdateCalls == 0,
             "failure: 'Disk write failure' becomes a plain disk-full message with the free space, no steamcmd text, no client-version refresh");
         fail.Free = 500 * Gib;
-        foreach (var (tail, expect) in new[] { ("No subscription", "anonymous download"), ("Connection timed out", "reach Steam"), ("Login Failure: Invalid Password", "log in anonymously"), ("something odd", "did not finish") })
+        foreach (var (tail, expect) in new[] { ("No subscription", "anonymous download"), ("Connection timed out", "reach Steam"), ("Login Failure: Invalid Password", "log in anonymously"), ("something odd", "did not finish"),
+            ("Error! App '570' state is 0x202 after update job.", "The disk is full"), ("Not enough disk space", "The disk is full"), ("Disk write failure", "The disk is full"),
+            ("No connection\n1\n2\n3\n4\n5\n6\n7", "did not finish") })
         {
             fail.Service.StartUpdate(570, false, Alice);
             fail.Runner.Finish(5, tail);
@@ -462,10 +468,80 @@ public static partial class GameUpdateSelfCheck
             "credentials: no steamcmd line, user name or path reaches the status, the audit rows or the state file");
         check(!JsonSerializer.Serialize(fail.Service.GetSnapshot(570)).Contains(work, StringComparison.OrdinalIgnoreCase), "credentials: the status after failures holds no absolute path");
 
+        // Piped output lags: steamcmd may already be committing while the last line seen is a download line. Without a FRESH download line nothing is killed.
+        var held = new Rig(work, "held");
+        held.Service.StartUpdate(570, false, Alice);
+        held.Lines(40, 400, 1000);
+        held.Wait(() => held.Service.GetSnapshot(570).Phase == "downloading" && held.Service.GetSnapshot(570).CanCancel);
+        check(held.Service.GetSnapshot(570).CanCancel, "evidence: a download line just delivered allows Cancel");
+        held.Clock = held.Clock.AddSeconds(21);
+        var staleSnap = held.Service.GetSnapshot(570);
+        check(!staleSnap.CanCancel && staleSnap.CancelNote.Contains("Cannot cancel right now") && staleSnap.Phase == "downloading", "evidence: 21 s after the last download line Cancel is not offered and the card says it cannot cancel now");
+        var heldRequest = held.Runner.Requests.Single();
+        check(!held.Service.Cancel(570).Accepted && held.Service.Cancel(570).Message.Contains("Cannot cancel right now") && heldRequest.ShouldAbort!() == false && heldRequest.InProtectedPhase!(),
+            "evidence: with stale evidence Cancel is refused, nothing is aborted and a timeout is protected (the commit lines may be held back)");
+        held.Stopping.Cancel();
+        Thread.Sleep(120);
+        check(held.Service.CurrentJob is { IsCompleted: false } && heldRequest.ShouldAbort!() == false, "evidence: the server stopping does not kill steamcmd without fresh evidence");
+        held.Runner.Lines("Success! App '570' fully installed.");
+        held.Runner.Finish();
+        held.Idle();
+        check(held.Service.GetSnapshot(570).LastResultKind == "success", "evidence: the held-back commit finishes by itself and is reported as success");
+
+        var fresh2 = new Rig(work, "fresh");
+        fresh2.Service.StartUpdate(570, false, Alice);
+        fresh2.Lines(40, 400, 1000);
+        fresh2.Wait(() => fresh2.Service.GetSnapshot(570).CanCancel);
+        fresh2.Clock = fresh2.Clock.AddSeconds(30);
+        check(!fresh2.Service.Cancel(570).Accepted, "evidence: stale first");
+        fresh2.Lines(41, 410, 1000);
+        fresh2.Wait(() => fresh2.Service.GetSnapshot(570).CanCancel);
+        check(fresh2.Service.Cancel(570).Accepted && fresh2.Idle() && fresh2.Service.GetSnapshot(570).LastResultKind == "cancelled", "evidence: a new download line makes it fresh again and Cancel then aborts");
+        var done100 = new Rig(work, "done100");
+        done100.Service.StartUpdate(570, false, Alice);
+        done100.Lines(100, 1000, 1000);
+        done100.Wait(() => done100.Service.GetSnapshot(570).Phase == "downloading");
+        check(!done100.Service.GetSnapshot(570).CanCancel && !done100.Service.Cancel(570).Accepted, "evidence: a finished download (bytes done = total) cannot be cancelled");
+        done100.Runner.Finish(1, "x");
+        done100.Idle();
+
+        // Timeout with and without proof of a download.
+        var unsure = new Rig(work, "unsure");
+        unsure.Service.StartUpdate(570, false, Alice);
+        unsure.Lines(40, 400, 1000);
+        unsure.Wait(() => unsure.Service.GetSnapshot(570).CanCancel);
+        unsure.Clock = unsure.Clock.AddSeconds(60);
+        unsure.Runner.Queue.Add(new WorkshopProcessResult(null, true, false, string.Empty));
+        unsure.Idle();
+        check(unsure.Service.GetSnapshot(570).LastResultMessage.Contains("could not be confirmed which step"), "timeout: without fresh evidence the message says the step could not be confirmed");
+
+        // An orphan steamcmd (e.g. left over from before a restart) blocks a start and a check.
+        var orphan = new Rig(work, "orphan");
+        orphan.SteamCmdScan = new GameProcessScan(true, false);
+        check(orphan.Service.StartUpdate(570, false, Alice) is { Accepted: false } o1 && o1.Message.Contains("already running") && orphan.Service.StartCheck(570) is { Accepted: false } && !orphan.Gate.IsBusy && orphan.Runner.Requests.Count == 0,
+            "orphan: a running steamcmd of the folder refuses the update and the check, frees the gate, runs nothing");
+        orphan.SteamCmdScan = new GameProcessScan(false, true);
+        check(orphan.Service.StartUpdate(570, false, Alice) is { Accepted: false } o2 && o2.Message.Contains("Cannot verify") && !orphan.Service.StartCheck(570).Accepted && !orphan.Gate.IsBusy, "orphan: an unreadable steamcmd process refuses with 'cannot verify'");
+        orphan.SteamCmdScan = new GameProcessScan(false, false);
+        check(orphan.Service.StartCheck(570).Accepted, "orphan: with none running the check starts");
+        orphan.Runner.Finish(1, "x");
+        orphan.Idle();
+
+        // Unexpected exceptions end as a plain failure and free the gate.
+        var boom = new Rig(work, "boom");
+        boom.Service.StartCheck(570);
+        boom.Runner.Queue.Add(new NullReferenceException("x"));
+        boom.Idle();
+        check(boom.Service.GetSnapshot(570) is { LastResultKind: "failure" } b1 && b1.LastResultMessage.Contains("steamcmd could not be run") && !boom.Gate.IsBusy, "exception: a crash in the check is a plain failure and frees the gate");
+        boom.Service.StartUpdate(570, false, Alice);
+        boom.Runner.Queue.Add(new NullReferenceException("x"));
+        boom.Idle();
+        check(boom.Service.GetSnapshot(570) is { LastResultKind: "failure" } b2 && b2.LastResultMessage.Contains("stopped unexpectedly") && !boom.Gate.IsBusy && boom.Audit.Count == 1, "exception: a crash in the update is a plain failure, audited, and frees the gate");
+
         // The server stopping aborts a download but not a commit.
         var stop = new Rig(work, "stop");
         stop.Service.StartUpdate(570, false, Alice);
-        stop.Lines(10, 100, 10);
+        stop.Lines(10, 100, 1000);
         stop.Wait(() => stop.Service.GetSnapshot(570).Phase == "downloading");
         stop.Stopping.Cancel();
         check(stop.Idle() && stop.Service.GetSnapshot(570).LastResultKind == "failure" && stop.Service.GetSnapshot(570).LastResultMessage.Contains("server was stopping"), "stopping: the server stopping interrupts a download and says so");
@@ -483,6 +559,7 @@ public static partial class GameUpdateSelfCheck
     private sealed class StaticProbe : IGameProcessProbe
     {
         public GameProcessScan Scan(string installRoot, string exeRelativePath) => new(false, false);
+        public GameProcessScan ScanProcess(string exePath) => new(false, false);
     }
 
     private static void Lines(this Rig rig, double percent, long done, long total) =>
@@ -588,6 +665,20 @@ public static partial class GameUpdateSelfCheck
         {
             try { game.Kill(entireProcessTree: true); } catch { /* gone */ }
             game.WaitForExit(5000);
+        }
+
+        var steamExe = Path.Combine(rig.Dir, "steamcmd", "steamcmd.exe");
+        File.Copy(ping, steamExe, overwrite: true);
+        using var orphanProcess = Process.Start(new ProcessStartInfo(steamExe, "-n 12 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
+        try
+        {
+            Thread.Sleep(400);
+            check(probe.ScanProcess(steamExe).GameRunning && !probe.ScanProcess(Path.Combine(rig.Dir, "other", "steamcmd.exe")).GameRunning, "probe: a steamcmd process is found by its exact image path (not by name alone)");
+        }
+        finally
+        {
+            try { orphanProcess.Kill(entireProcessTree: true); } catch { /* gone */ }
+            orphanProcess.WaitForExit(5000);
         }
 
         check(!probe.Scan(rig.Root, GameUpdateOptions.DotaExe).GameRunning, "probe: once the process has exited the folder is free again (and the exclusive open of the exe succeeds)");

@@ -12,6 +12,9 @@ public sealed record GameProcessScan(bool GameRunning, bool CannotVerify);
 public interface IGameProcessProbe
 {
     GameProcessScan Scan(string installRoot, string exeRelativePath);
+
+    /// <summary>Is a process running whose image is exactly this exe? (unreadable processes named like it mean "cannot verify")</summary>
+    GameProcessScan ScanProcess(string exePath);
 }
 
 /// <summary>
@@ -96,6 +99,45 @@ public sealed class WindowsGameProcessProbe : IGameProcessProbe
             catch (UnauthorizedAccessException)
             {
                 cannotVerify = true;
+            }
+        }
+
+        return new GameProcessScan(running, cannotVerify);
+    }
+
+    public GameProcessScan ScanProcess(string exePath)
+    {
+        string full;
+        try { full = Path.GetFullPath(exePath); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return new GameProcessScan(false, true); }
+        var stem = Path.GetFileNameWithoutExtension(full);
+        var running = false;
+        var cannotVerify = false;
+        if (OperatingSystem.IsWindows())
+        {
+            foreach (var process in Process.GetProcesses())
+            {
+                using (process)
+                {
+                    var pid = process.Id;
+                    if (pid is 0 or 4 || pid == Environment.ProcessId)
+                    {
+                        continue;
+                    }
+
+                    var path = TryImagePath(pid);
+                    if (path == null)
+                    {
+                        try { if (process.ProcessName.StartsWith(stem, StringComparison.OrdinalIgnoreCase)) cannotVerify = true; }
+                        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { /* it exited meanwhile */ }
+                        continue;
+                    }
+
+                    if (string.Equals(path, full, StringComparison.OrdinalIgnoreCase))
+                    {
+                        running = true;
+                    }
+                }
             }
         }
 
