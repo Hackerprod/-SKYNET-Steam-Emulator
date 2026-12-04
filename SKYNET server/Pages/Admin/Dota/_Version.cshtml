@@ -1,0 +1,22 @@
+@model SKYNET_server.Pages.Admin.DotaModel
+
+<section id="dota-version" class="rounded-2xl border border-skynet-border bg-skynet-card">
+    <div class="border-b border-skynet-border px-5 py-4">
+        <h2 class="text-sm font-black uppercase tracking-widest text-white">Client version</h2>
+        <p class="mt-1 text-xs text-skynet-muted">Version of the Dota client the Game Coordinator accepts.</p>
+    </div>
+    <div class="p-5 space-y-4">
+        <div>
+            <label asp-for="DotaClientVersion" class="block text-[10px] font-black uppercase tracking-widest text-skynet-muted">Client Version <span class="normal-case tracking-normal text-skynet-muted/60">(steam.inf is the source of truth)</span></label>
+            <div class="mt-2 flex flex-wrap gap-3">
+                <form method="post" asp-page-handler="SetDotaClientVersion" OnComplete="onDotaClientVersionSaved" class="flex min-w-0 flex-1 basis-full gap-3 sm:basis-auto">
+                    <input asp-for="DotaClientVersion" type="number" min="1" class="h-11 min-w-0 flex-1 px-4 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border font-mono transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="6860" />
+                    <button type="submit" class="h-11 shrink-0 whitespace-nowrap rounded-lg bg-skynet-accent px-5 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all">Save Version</button>
+                </form>
+                <form method="post" asp-page-handler="AutoDetectDotaClientVersion" OnComplete="onDotaClientVersionSaved" class="w-full sm:w-auto">
+                    <button type="submit" class="h-11 w-full whitespace-nowrap rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all">Auto Detect</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
