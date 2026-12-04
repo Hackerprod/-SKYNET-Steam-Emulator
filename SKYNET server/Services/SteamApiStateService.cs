@@ -36,6 +36,7 @@ public sealed partial class SteamApiStateService
     private readonly ILogger<SteamApiStateService> _logger;
     private readonly GameCoordinatorPluginRegistry _gameCoordinatorPlugins;
     private readonly GameCoordinatorTraceService _gameCoordinatorTrace;
+    private readonly GameCoordinatorSwitchService? _gcSwitch;
     private readonly DotaStatsStore _dotaStatsStore;
     private readonly DotaPartyStore _dotaPartyStore;
     private readonly DotaLobbyInviteStore _dotaLobbyInviteStore;
@@ -80,9 +81,11 @@ public sealed partial class SteamApiStateService
         DotaDB dotaDb,
         IDbContextFactory<SteamDbContext> steamDbContextFactory,
         IDbContextFactory<DotaDbContext> dotaDbContextFactory,
-        ILogger<SteamApiStateService> logger)
+        ILogger<SteamApiStateService> logger,
+        GameCoordinatorSwitchService gcSwitch)
     {
         _logger = logger;
+        _gcSwitch = gcSwitch;
         _gameCoordinatorPlugins = gameCoordinatorPlugins;
         _gameCoordinatorTrace = gameCoordinatorTrace;
         _dotaDedicatedServers = dotaDedicatedServers;

@@ -78,36 +78,164 @@ public static class GameCoordinatorPendingMessages
     }
 }
 
+/// <summary>In-memory (since server start) counters of one coordinator. Admin-only; never part of any answer to a client.</summary>
+public sealed class GcCounters
+{
+    public const int MaxSessions = 10_000;
+    public static readonly TimeSpan SessionWindow = TimeSpan.FromMinutes(5);
+
+    private readonly object _sync = new();
+    private readonly Dictionary<ulong, DateTime> _sessions = new();
+    private long _in;
+    private long _out;
+    private long _unhandled;
+    private long _rejected;
+    private long _lastActivityTicks;
+
+    public long MessagesIn => Interlocked.Read(ref _in);
+    public long MessagesOut => Interlocked.Read(ref _out);
+    public long Unhandled => Interlocked.Read(ref _unhandled);
+    public long RejectedWhileDisabled => Interlocked.Read(ref _rejected);
+    public DateTime? LastActivityUtc => Interlocked.Read(ref _lastActivityTicks) is var ticks and > 0 ? new DateTime(ticks, DateTimeKind.Utc) : null;
+
+    public void NoteIn(ulong steamId)
+    {
+        Interlocked.Increment(ref _in);
+        Touch(steamId);
+    }
+
+    public void NoteOut(int count)
+    {
+        if (count > 0) Interlocked.Add(ref _out, count);
+        Interlocked.Exchange(ref _lastActivityTicks, DateTime.UtcNow.Ticks);
+    }
+
+    public void NoteUnhandled() => Interlocked.Increment(ref _unhandled);
+
+    public void NoteRejected(ulong steamId)
+    {
+        Interlocked.Increment(ref _rejected);
+        Interlocked.Exchange(ref _lastActivityTicks, DateTime.UtcNow.Ticks);
+    }
+
+    /// <summary>Distinct steam ids seen in the last 5 minutes.</summary>
+    public int Sessions
+    {
+        get
+        {
+            lock (_sync)
+            {
+                Sweep(DateTime.UtcNow);
+                return _sessions.Count;
+            }
+        }
+    }
+
+    private void Touch(ulong steamId)
+    {
+        Interlocked.Exchange(ref _lastActivityTicks, DateTime.UtcNow.Ticks);
+        if (steamId == 0) return;
+        lock (_sync)
+        {
+            var now = DateTime.UtcNow;
+            if (!_sessions.ContainsKey(steamId) && _sessions.Count >= MaxSessions)
+            {
+                Sweep(now);
+                if (_sessions.Count >= MaxSessions) return; // still full: new ids are simply not counted
+            }
+
+            _sessions[steamId] = now;
+        }
+    }
+
+    private void Sweep(DateTime now)
+    {
+        var limit = now - SessionWindow;
+        List<ulong>? old = null;
+        foreach (var pair in _sessions)
+        {
+            if (pair.Value < limit) (old ??= new List<ulong>()).Add(pair.Key);
+        }
+
+        if (old != null)
+        {
+            foreach (var id in old) _sessions.Remove(id);
+        }
+    }
+}
+
 public sealed class GameCoordinatorPluginRegistry
 {
+    // Per-(app, steam) throttle of the "disabled" trace entry, so a client retrying its hello cannot fill the 1000-entry ring.
+    private static readonly TimeSpan DisabledTraceInterval = TimeSpan.FromSeconds(60);
+    private const int DisabledTraceSoftCap = 1_000;
+    private const int DisabledTraceHardCap = 2_000;
+
     private readonly List<IGameCoordinatorPlugin> _plugins;
     private readonly GameCoordinatorTraceService _trace;
     private readonly GameCoordinatorMessageDecoder _decoder;
+    private readonly GameCoordinatorSwitchService? _switch;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, GcCounters> _counters = new();
+    private readonly object _disabledTraceSync = new();
+    private readonly Dictionary<(uint AppId, ulong SteamId), DateTime> _disabledTraceAt = new();
+    private long _otherIn;
+    private long _otherUnhandled;
 
     public GameCoordinatorPluginRegistry(
         IEnumerable<IGameCoordinatorPlugin> plugins,
         GameCoordinatorTraceService trace,
-        GameCoordinatorMessageDecoder decoder)
+        GameCoordinatorMessageDecoder decoder,
+        GameCoordinatorSwitchService? gcSwitch = null)
     {
         _plugins = plugins.ToList();
         _trace = trace;
         _decoder = decoder;
+        _switch = gcSwitch;
     }
+
+    /// <summary>Messages for apps without any coordinator (one bucket: the app id comes from the client and must not create entries).</summary>
+    public long OtherMessagesIn => Interlocked.Read(ref _otherIn);
+
+    public long OtherUnhandled => Interlocked.Read(ref _otherUnhandled);
+
+    /// <summary>Counters of one coordinator, or null when it never saw traffic.</summary>
+    public GcCounters? GetCounters(uint appId) => _counters.TryGetValue(appId, out var counters) ? counters : null;
 
     public ApiGCExchangeResponse Exchange(GameCoordinatorContext context, ApiGCExchangeRequest request)
     {
+        if (_switch != null && !_switch.IsEnabled(context.AppId))
+        {
+            // Disabled: the same empty answer as "no coordinator for this app"; the state is visible to admins only.
+            CountersFor(context.AppId).NoteRejected(context.SteamId);
+            TraceDisabled(context, request.MessageType);
+            return new ApiGCExchangeResponse();
+        }
+
         var plugin = _plugins.FirstOrDefault(candidate => candidate.CanHandle(context.AppId));
         RecordRequest(context, request, plugin);
+        var counters = plugin != null ? CountersFor(context.AppId) : null;
+        if (counters != null)
+        {
+            counters.NoteIn(context.SteamId);
+        }
+        else
+        {
+            Interlocked.Increment(ref _otherIn);
+        }
+
         if (plugin == null)
         {
+            Interlocked.Increment(ref _otherUnhandled);
             RecordUnhandled(context, request);
             return new ApiGCExchangeResponse();
         }
 
         var response = plugin.Exchange(context, request) ?? new ApiGCExchangeResponse();
+        counters!.NoteOut(response.Messages.Count);
         RecordResponses(context, plugin, response, "out");
         if (!response.Handled)
         {
+            counters.NoteUnhandled();
             RecordUnhandled(context, request);
         }
 
@@ -116,6 +244,11 @@ public sealed class GameCoordinatorPluginRegistry
 
     public ApiGCExchangeResponse Poll(GameCoordinatorContext context)
     {
+        if (_switch != null && !_switch.IsEnabled(context.AppId))
+        {
+            return new ApiGCExchangeResponse();
+        }
+
         var plugin = _plugins.FirstOrDefault(candidate => candidate.CanHandle(context.AppId));
         if (plugin == null)
         {
@@ -124,7 +257,65 @@ public sealed class GameCoordinatorPluginRegistry
 
         var response = plugin.Poll(context) ?? new ApiGCExchangeResponse();
         RecordResponses(context, plugin, response, "push");
+        CountersFor(context.AppId).NoteOut(response.Messages.Count);
         return response;
+    }
+
+    /// <summary>A server-initiated message was handed to a client (counts only coordinators that already have counters).</summary>
+    public void NotePush(uint appId)
+    {
+        if (_counters.TryGetValue(appId, out var counters))
+        {
+            counters.NoteOut(1);
+        }
+    }
+
+    /// <summary>A server-initiated message for a disabled coordinator was dropped before it was queued.</summary>
+    public void NoteDroppedPush(uint appId, ulong recipientSteamId, uint messageType)
+    {
+        if (_switch == null || _switch.IsEnabled(appId))
+        {
+            return;
+        }
+
+        CountersFor(appId).NoteRejected(recipientSteamId);
+        TraceDisabled(new GameCoordinatorContext { AppId = appId, SteamId = recipientSteamId }, messageType);
+    }
+
+    // Only called for apps that have a coordinator (the plugin handled them) or that are in the disabled set, which only
+    // contains coordinators toggled by an administrator, so an arbitrary client app id never creates an entry.
+    private GcCounters CountersFor(uint appId) => _counters.GetOrAdd(appId, _ => new GcCounters());
+
+    private void TraceDisabled(GameCoordinatorContext context, uint messageType)
+    {
+        var now = DateTime.UtcNow;
+        var key = (context.AppId, context.SteamId);
+        lock (_disabledTraceSync)
+        {
+            if (_disabledTraceAt.TryGetValue(key, out var last) && now - last < DisabledTraceInterval)
+            {
+                return;
+            }
+
+            if (!_disabledTraceAt.ContainsKey(key) && _disabledTraceAt.Count >= DisabledTraceSoftCap)
+            {
+                var limit = now - DisabledTraceInterval;
+                foreach (var stale in _disabledTraceAt.Where(pair => pair.Value < limit).Select(pair => pair.Key).ToList())
+                {
+                    _disabledTraceAt.Remove(stale);
+                }
+
+                if (_disabledTraceAt.Count >= DisabledTraceHardCap)
+                {
+                    return; // still full: this key is simply not traced
+                }
+            }
+
+            _disabledTraceAt[key] = now;
+        }
+
+        // Same fields as an "unhandled" entry; only the kind label tells an administrator why.
+        _trace.Record("disabled", context.AppId, context.SteamId, messageType, 0, context.PersonaName);
     }
 
     private void RecordRequest(

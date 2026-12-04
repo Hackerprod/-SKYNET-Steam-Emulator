@@ -7,7 +7,7 @@ internal static class DatabaseSchemaMaintenance
 {
     private const string SteamComponent = "steam-core";
     private const string DotaComponent = "dota-core";
-    private const int SteamVersion = 7;
+    private const int SteamVersion = 8;
     private const int DotaVersion = 3;
     private const string BackendsComponent = "backends-core";
     private const int BackendsVersion = 1;
@@ -34,6 +34,11 @@ internal static class DatabaseSchemaMaintenance
 
             // v6: hosted workshop items; v7: WorkshopItems.SourceId (alias hosting). Always idempotent (columns are only added when missing).
             EnsureSteamWorkshopHosted(context);
+
+            // v8: per-game-coordinator switch and the admin audit trail. Always idempotent (CREATE TABLE IF NOT EXISTS),
+            // outside the version-5 branch so a v6 or v7 database receives them too.
+            EnsureSteamGameCoordinatorSettings(context);
+            EnsureSteamAdminAudit(context);
             SetVersion(context, SteamComponent, SteamVersion);
         }
     }
@@ -306,6 +311,33 @@ internal static class DatabaseSchemaMaintenance
         {
             if (closeWhenDone) connection.Close();
         }
+    }
+
+    private static void EnsureSteamGameCoordinatorSettings(SteamDbContext context)
+    {
+        context.Database.ExecuteSqlRaw("""
+            CREATE TABLE IF NOT EXISTS GameCoordinatorSettings (
+                AppId INTEGER NOT NULL CONSTRAINT PK_GameCoordinatorSettings PRIMARY KEY,
+                Enabled INTEGER NOT NULL,
+                UpdatedAtUtc TEXT NOT NULL,
+                UpdatedBy TEXT NOT NULL
+            );
+            """);
+    }
+
+    private static void EnsureSteamAdminAudit(SteamDbContext context)
+    {
+        context.Database.ExecuteSqlRaw("""
+            CREATE TABLE IF NOT EXISTS AdminAudit (
+                Id INTEGER NOT NULL CONSTRAINT PK_AdminAudit PRIMARY KEY AUTOINCREMENT,
+                AtUtc TEXT NOT NULL,
+                ActorSteamId INTEGER NOT NULL,
+                ActorName TEXT NOT NULL,
+                Action TEXT NOT NULL,
+                Target TEXT NOT NULL,
+                Detail TEXT NOT NULL
+            );
+            """);
     }
 
     private static void EnsureSteamInventory(SteamDbContext context)

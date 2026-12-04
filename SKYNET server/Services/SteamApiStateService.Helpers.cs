@@ -268,6 +268,13 @@ public sealed partial class SteamApiStateService
 
     private void EnqueueGcMessageEvent(ulong recipientSteamId, ApiGCMessage message)
     {
+        if (_gcSwitch != null && !_gcSwitch.IsEnabled(message.AppId))
+        {
+            // The coordinator of this app is disabled: nothing new is queued for its clients.
+            _gameCoordinatorPlugins?.NoteDroppedPush(message.AppId, recipientSteamId, message.MessageType);
+            return;
+        }
+
         lock (_sync)
         {
             EnqueueEvent(recipientSteamId, new ApiEvent
@@ -284,7 +291,20 @@ public sealed partial class SteamApiStateService
         _gameCoordinatorTrace.Record("push", message.AppId, recipientSteamId, message.MessageType,
             GameCoordinatorTraceService.EstimatePayloadSize(message.PayloadBase64),
             payloadBase64: message.PayloadBase64, targetJobId: message.TargetJobId, protobuf: message.Protobuf);
+        _gameCoordinatorPlugins?.NotePush(message.AppId);
     }
+
+    /// <summary>Removes the queued but not yet delivered coordinator messages of one app (used when its coordinator is disabled).</summary>
+    public int PurgeGcEvents(uint appId)
+    {
+        lock (_sync)
+        {
+            return _events.RemoveAll(e => e.Event.Type == "gc_message" && e.Event.AppId == appId);
+        }
+    }
+
+    private bool IsDisabledGcEvent(ApiQueuedEvent queued) =>
+        _gcSwitch != null && queued.Event.Type == "gc_message" && !_gcSwitch.IsEnabled(queued.Event.AppId);
 
     private void EnqueueGameServerChangeRequestedEvent(ulong recipientSteamId, string server, string password)
     {

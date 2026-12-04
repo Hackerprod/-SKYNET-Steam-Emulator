@@ -35,6 +35,8 @@ public sealed class SteamDbContext : DbContext
     public DbSet<RemoteFileRecord> RemoteFiles => Set<RemoteFileRecord>();
     public DbSet<RemoteFileShareRecord> RemoteFileShares => Set<RemoteFileShareRecord>();
     public DbSet<AppStateRecord> AppState => Set<AppStateRecord>();
+    public DbSet<GameCoordinatorSettingRecord> GameCoordinatorSettings => Set<GameCoordinatorSettingRecord>();
+    public DbSet<AdminAuditRecord> AdminAudit => Set<AdminAuditRecord>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -82,6 +84,12 @@ public sealed class SteamDbContext : DbContext
         modelBuilder.Entity<RemoteFileShareRecord>().HasKey(x => x.Handle);
         modelBuilder.Entity<RemoteFileShareRecord>().Property(x => x.Handle).ValueGeneratedNever();
         modelBuilder.Entity<AppStateRecord>().HasKey(x => x.Id);
+        modelBuilder.Entity<GameCoordinatorSettingRecord>(b =>
+        {
+            b.HasKey(x => x.AppId);
+            b.Property(x => x.AppId).ValueGeneratedNever();
+        });
+        modelBuilder.Entity<AdminAuditRecord>().HasKey(x => x.Id);
 
         modelBuilder.Entity<WebAccountRecord>().HasIndex(x => x.SteamId);
         modelBuilder.Entity<WebSessionRecord>().HasIndex(x => x.SteamId);

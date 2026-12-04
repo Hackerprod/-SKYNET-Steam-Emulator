@@ -126,6 +126,13 @@ if (args.Contains("--verify-workshop"))
     return;
 }
 
+// Self-check of the per-coordinator switch: persistence, silent drop when disabled, lifecycle races, audit, admin gating.
+if (args.Contains("--verify-gc-switch"))
+{
+    Environment.ExitCode = GcSwitchSelfCheck.Run(Console.WriteLine) ? 0 : 1;
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorPages()
@@ -146,6 +153,9 @@ builder.Services.AddSingleton<EncryptedAppTicketService>();
 builder.Services.AddSingleton<DotaDedicatedServerSupervisor>();
 builder.Services.AddSingleton<DotaDB>();
 builder.Services.AddSingleton<DedicatedServerService>();
+builder.Services.AddSingleton<GameCoordinatorSwitchService>();
+builder.Services.AddSingleton<AdminAuditService>();
+builder.Services.AddSingleton<GcCatalogService>();
 builder.Services.AddSingleton<GameCoordinatorScriptPlugin>();
 builder.Services.AddSingleton<IGameCoordinatorPlugin>(sp => sp.GetRequiredService<GameCoordinatorScriptPlugin>());
 builder.Services.AddSingleton<GameCoordinatorPluginRegistry>();

@@ -345,6 +345,27 @@ public class AppStateRecord
     public string InventoryDropCooldownsJson { get; set; } = "{}";
 }
 
+// Per-game-coordinator switch. Only apps that were ever toggled have a row; no row means enabled.
+public class GameCoordinatorSettingRecord
+{
+    public uint AppId { get; set; }
+    public bool Enabled { get; set; } = true;
+    public string UpdatedAtUtc { get; set; } = string.Empty;
+    public string UpdatedBy { get; set; } = string.Empty;
+}
+
+// Minimal audit trail of admin actions (capped; see AdminAuditService).
+public class AdminAuditRecord
+{
+    public long Id { get; set; }
+    public string AtUtc { get; set; } = string.Empty;
+    public ulong ActorSteamId { get; set; }
+    public string ActorName { get; set; } = string.Empty;
+    public string Action { get; set; } = string.Empty;
+    public string Target { get; set; } = string.Empty;
+    public string Detail { get; set; } = string.Empty;
+}
+
 public class DotaHeroIdRecord
 {
     public string Name { get; set; } = string.Empty;

@@ -5,7 +5,7 @@ using TypeSharp.VM.Memory;
 
 namespace SKYNET_server.Services;
 
-public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameCoordinatorTicker, IGameCoordinatorMessageTypeCatalog
+public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameCoordinatorTicker, IGameCoordinatorMessageTypeCatalog, IGameCoordinatorDescriptorSource
 {
     private const long ScriptMemoryLimitBytes = 768L * 1024 * 1024;
     private const long ScriptMaximumInstructions = 100_000_000;
@@ -17,20 +17,33 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
     private readonly GameCoordinatorProtoCodec _codec;
     private readonly object _cacheSync = new();
     private readonly Dictionary<uint, CachedScript> _cache = new();
+    // Mirror of the switch, guarded by _cacheSync: apps whose runtime must not be (re)built. Set by Unload, cleared by Reload.
+    private readonly HashSet<uint> _unloaded = new();
+    private readonly GameCoordinatorSwitchService? _switch;
+    private readonly object _runtimeInfoSync = new();
+    private readonly Dictionary<uint, AppRuntimeFacts> _facts = new();
+
+    /// <summary>Self-check seam: called at named points ("before-runtime", "in-flight") with the app id; null in production.</summary>
+    internal Action<string, uint>? TestHook { get; set; }
 
     public GameCoordinatorScriptPlugin(
         IHostEnvironment hostEnvironment,
         ILogger<GameCoordinatorScriptPlugin> logger,
         GameCoordinatorTraceService trace,
-        GameCoordinatorProtoCodec? codec = null)
+        GameCoordinatorProtoCodec? codec = null,
+        GameCoordinatorSwitchService? gcSwitch = null)
     {
         _logger = logger;
         _trace = trace;
         _codec = codec ?? new GameCoordinatorProtoCodec();
         _gcRoot = GameCoordinatorAppCatalog.ResolveRoot(hostEnvironment.ContentRootPath);
         _apps = new GameCoordinatorAppCatalog(_gcRoot);
+        _switch = gcSwitch;
         _logger.LogInformation("GC script root resolved to {GCRoot}", _gcRoot);
+        gcSwitch?.RegisterSource(this);
     }
+
+    private bool IsEnabled(uint appId) => _switch?.IsEnabled(appId) ?? true;
 
     /// <summary>Read-only view of the configured GC apps, for diagnostics (e.g. the MCP tools).</summary>
     public IReadOnlyList<GameCoordinatorAppDefinition> ListApps() => _apps.ListApps();
@@ -81,9 +94,22 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
 
         try
         {
-            var cacheEntry = GetCachedScript(app);
+            TestHook?.Invoke("before-runtime", context.AppId);
+            var cacheEntry = GetRunnableScript(app);
+            if (cacheEntry == null)
+            {
+                // Disabled (or being disabled): no runtime is built and no script runs.
+                return new ApiGCExchangeResponse { Handled = false };
+            }
+
             lock (cacheEntry.Sync)
             {
+                if (cacheEntry.Disposed || !IsEnabled(context.AppId))
+                {
+                    return new ApiGCExchangeResponse { Handled = false };
+                }
+
+                TestHook?.Invoke("in-flight", context.AppId);
                 var host = new ScriptExchangeHost(context, request, _codec, _logger, _trace);
                 cacheEntry.Dispatcher.Current = host;
                 try
@@ -92,6 +118,7 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
                         .InvokeAsync<bool>(context.AppId.ToString(), "handle")
                         .GetAwaiter()
                         .GetResult();
+                    NoteOk(context.AppId);
                     if (!handled)
                     {
                         return new ApiGCExchangeResponse { Handled = false };
@@ -110,6 +137,7 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
             _logger.LogError(ex, "GC script failed for app {AppId}, message {MessageType}",
                 context.AppId, request.MessageType);
             _trace.Record("error", context.AppId, context.SteamId, request.MessageType, 0, ex.ToString());
+            NoteError(context.AppId, ex);
             return new ApiGCExchangeResponse { Handled = false };
         }
     }
@@ -131,6 +159,7 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
 
         foreach (var appId in appIds)
         {
+            TestHook?.Invoke("tick-snapshot", appId);
             if (!_apps.TryGetApp(appId, out var app, out var catalogError))
             {
                 if (!string.IsNullOrWhiteSpace(catalogError))
@@ -143,9 +172,19 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
 
             try
             {
-                var cacheEntry = GetCachedScript(app);
+                var cacheEntry = GetRunnableScript(app);
+                if (cacheEntry == null)
+                {
+                    continue;
+                }
+
                 lock (cacheEntry.Sync)
                 {
+                    if (cacheEntry.Disposed || !IsEnabled(appId))
+                    {
+                        continue;
+                    }
+
                     var host = new ScriptExchangeHost(
                         new GameCoordinatorContext { AppId = appId },
                         new ApiGCExchangeRequest { AppId = appId },
@@ -173,17 +212,41 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
             {
                 _logger.LogError(ex, "GC script tick failed for app {AppId}", appId);
                 _trace.Record("error", appId, 0, 0, 0, $"tick: {ex.Message}");
+                NoteError(appId, ex);
             }
         }
     }
 
-    private CachedScript GetCachedScript(GameCoordinatorAppDefinition app)
+    // The runtime to run for this app, or null when the coordinator is disabled. An entry that was disposed by Unload (or replaced)
+    // between getting it and entering its lock is never returned: the lookup is repeated, which then finds the app disabled
+    // or builds a fresh runtime.
+    private CachedScript? GetRunnableScript(GameCoordinatorAppDefinition app)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var entry = GetCachedScript(app);
+            if (entry == null || !entry.Disposed)
+            {
+                return entry;
+            }
+        }
+
+        return null;
+    }
+
+    private CachedScript? GetCachedScript(GameCoordinatorAppDefinition app)
     {
         var appId = app.AppId;
         var scriptRoot = app.RootPath;
         var cacheKey = GetScriptCacheKey(app);
         lock (_cacheSync)
         {
+            // Disabled: no runtime is ever built (closes the race between the gate and a lazy build).
+            if (_unloaded.Contains(appId) || !IsEnabled(appId))
+            {
+                return null;
+            }
+
             if (_cache.TryGetValue(appId, out var cached) && cached.CacheKey == cacheKey)
             {
                 return cached;
@@ -223,6 +286,7 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
             var runtime = builder.BuildAsync().GetAwaiter().GetResult();
             if (_cache.TryGetValue(appId, out var old))
             {
+                old.Disposed = true;
                 old.Runtime.DisposeAsync().AsTask().GetAwaiter().GetResult();
             }
 
@@ -426,6 +490,161 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
         public ScriptHostDispatcher Dispatcher { get; }
         public string CacheKey { get; }
         public object Sync { get; } = new();
+        public DateTime LoadedAtUtc { get; } = DateTime.UtcNow;
+
+        /// <summary>True once the runtime was disposed (Unload or replaced by a newer build); never run an entry in this state.</summary>
+        public volatile bool Disposed;
+    }
+
+    private sealed class AppRuntimeFacts
+    {
+        public string? LastError;
+        public DateTime? LastErrorAtUtc;
+        public DateTime? LastOkAtUtc;
+        public long ErrorCount;
+    }
+
+    private void NoteOk(uint appId)
+    {
+        lock (_runtimeInfoSync)
+        {
+            GetFacts(appId).LastOkAtUtc = DateTime.UtcNow;
+        }
+    }
+
+    private void NoteError(uint appId, Exception ex)
+    {
+        lock (_runtimeInfoSync)
+        {
+            var facts = GetFacts(appId);
+            facts.ErrorCount++;
+            facts.LastError = ex.Message;
+            facts.LastErrorAtUtc = DateTime.UtcNow;
+        }
+    }
+
+    // Only apps that have a folder reach the runtime, so this dictionary is bounded by the number of coordinators.
+    private AppRuntimeFacts GetFacts(uint appId)
+    {
+        if (!_facts.TryGetValue(appId, out var facts))
+        {
+            facts = new AppRuntimeFacts();
+            _facts[appId] = facts;
+        }
+
+        return facts;
+    }
+
+    // ---- IGameCoordinatorDescriptorSource ----------------------------------------------------------------------
+
+    public IReadOnlyList<GcDescriptor> Describe()
+    {
+        var result = new List<GcDescriptor>();
+        if (!Directory.Exists(_gcRoot))
+        {
+            return result;
+        }
+
+        foreach (var directory in Directory.EnumerateDirectories(_gcRoot))
+        {
+            if (!uint.TryParse(Path.GetFileName(directory), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var appId))
+            {
+                continue;
+            }
+
+            try
+            {
+                var app = GameCoordinatorAppCatalog.LoadApp(appId, directory);
+                if (File.Exists(app.MainScriptPath))
+                {
+                    result.Add(new GcDescriptor(appId, app.Name, "script", appId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        Fingerprint(GetScriptCacheKey(app)), app.HostServices, null));
+                }
+                else if (File.Exists(app.ManifestPath))
+                {
+                    result.Add(new GcDescriptor(appId, app.Name, "script", appId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        string.Empty, app.HostServices, $"Entry point not found: {app.EntryPoint}"));
+                }
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Text.Json.JsonException or UnauthorizedAccessException or ArgumentException)
+            {
+                result.Add(new GcDescriptor(appId, appId.ToString(System.Globalization.CultureInfo.InvariantCulture), "script",
+                    appId.ToString(System.Globalization.CultureInfo.InvariantCulture), string.Empty, Array.Empty<string>(), ex.Message));
+            }
+        }
+
+        return result.OrderBy(d => d.AppId).ToList();
+    }
+
+    public GcRuntimeInfo? GetRuntimeInfo(uint appId)
+    {
+        DateTime? loadedAt = null;
+        var loaded = false;
+        lock (_cacheSync)
+        {
+            if (_cache.TryGetValue(appId, out var entry))
+            {
+                loaded = true;
+                loadedAt = entry.LoadedAtUtc;
+            }
+        }
+
+        lock (_runtimeInfoSync)
+        {
+            _facts.TryGetValue(appId, out var facts);
+            return new GcRuntimeInfo(loaded, loadedAt, facts?.LastError, facts?.LastErrorAtUtc, facts?.LastOkAtUtc, facts?.ErrorCount ?? 0);
+        }
+    }
+
+    /// <summary>
+    /// Marks the app as not runnable and disposes its runtime. Waits for the message in flight of THAT app only
+    /// (lock order cacheEntry.Sync then _cacheSync). Nothing is rebuilt until <see cref="Reload"/>.
+    /// </summary>
+    public void Unload(uint appId)
+    {
+        CachedScript? entry;
+        lock (_cacheSync)
+        {
+            _unloaded.Add(appId);
+            _cache.TryGetValue(appId, out entry);
+        }
+
+        if (entry == null)
+        {
+            return;
+        }
+
+        lock (entry.Sync)
+        {
+            lock (_cacheSync)
+            {
+                if (_cache.TryGetValue(appId, out var current) && ReferenceEquals(current, entry))
+                {
+                    _cache.Remove(appId);
+                }
+            }
+
+            if (!entry.Disposed)
+            {
+                entry.Disposed = true;
+                entry.Runtime.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+        }
+
+        _logger.LogInformation("GC runtime unloaded for app {AppId}", appId);
+    }
+
+    public void Reload(uint appId)
+    {
+        lock (_cacheSync)
+        {
+            _unloaded.Remove(appId);
+        }
+    }
+
+    private static string Fingerprint(string cacheKey)
+    {
+        return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(cacheKey)))[..8].ToLowerInvariant();
     }
 }
 

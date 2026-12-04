@@ -607,7 +607,7 @@ public sealed partial class SteamApiStateService
             {
                 ExpireStaleSessionsLocked();
                 matched = _events
-                    .Where(e => e.Sequence > lastSeen && IsEventForSession(e, session!))
+                    .Where(e => e.Sequence > lastSeen && IsEventForSession(e, session!) && !IsDisabledGcEvent(e))
                     .OrderBy(e => e.Sequence)
                     .ToList();
 

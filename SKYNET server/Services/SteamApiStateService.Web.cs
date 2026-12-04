@@ -127,6 +127,24 @@ public sealed partial class SteamApiStateService
         }
     }
 
+    /// <summary>The administrator behind a web session (account name and SteamID) for audit entries; false for anyone else.</summary>
+    public bool TryGetWebAdmin(string? token, out string username, out ulong steamId)
+    {
+        lock (_sync)
+        {
+            if (TryGetWebAccountByToken(token ?? string.Empty, out var account) && account.IsAdmin)
+            {
+                username = account.Username;
+                steamId = account.SteamId;
+                return true;
+            }
+        }
+
+        username = string.Empty;
+        steamId = 0;
+        return false;
+    }
+
     public ApiWebAccountView? GetWebAccount(string? token)
     {
         lock (_sync)

@@ -34,6 +34,9 @@ public static class PersistenceRoundTripCheck
                 steam.Database.EnsureCreated();
                 dota.Database.EnsureCreated();
                 DatabaseSchemaMaintenance.EnsureCurrent(steam, dota);
+                // Tables that are not part of the state snapshot (coordinator switch, admin audit) must survive a state save untouched.
+                steam.Database.ExecuteSqlRaw("INSERT INTO GameCoordinatorSettings (AppId, Enabled, UpdatedAtUtc, UpdatedBy) VALUES (570, 0, '2026-01-01T00:00:00.0000000Z', 'alice');");
+                steam.Database.ExecuteSqlRaw("INSERT INTO AdminAudit (AtUtc, ActorSteamId, ActorName, Action, Target, Detail) VALUES ('2026-01-01T00:00:00.0000000Z', 76561197960287930, 'alice', 'gc.disable', 'app 570', 'x');");
                 StatePersistence.Save(steam, dota, original, includeCatalog: true);
                 WriteLegacyJsonShapes(dota);
             }
@@ -43,9 +46,19 @@ public static class PersistenceRoundTripCheck
             using (var dota = new DotaDbContext(dotaOptions))
             {
                 loaded = StatePersistence.Load(steam, dota);
+                StatePersistence.Save(steam, dota, loaded, includeCatalog: false);
+                var settings = steam.GameCoordinatorSettings.AsNoTracking().ToList();
+                var audit = steam.AdminAudit.AsNoTracking().ToList();
+                var kept = settings.Count == 1 && settings[0].AppId == 570 && !settings[0].Enabled && settings[0].UpdatedBy == "alice"
+                    && audit.Count == 1 && audit[0].ActorSteamId == 76561197960287930UL && audit[0].Action == "gc.disable";
+                log(kept ? "Persistence round-trip: GameCoordinatorSettings and AdminAudit rows survive state saves: PASS." : "Persistence round-trip: GameCoordinatorSettings/AdminAudit rows were lost or changed: FAIL.");
+                if (!kept)
+                {
+                    return false;
+                }
             }
 
-            return Compare(original, loaded, log) && VerifySchemaMaintenance(log);
+            return Compare(original, loaded, log) && VerifySchemaMaintenance(log) && VerifyUpgradeToV8(log);
         }
         finally
         {
@@ -299,6 +312,80 @@ public static class PersistenceRoundTripCheck
         finally
         {
             try { Directory.Delete(dir, recursive: true); } catch { /* best effort */ }
+        }
+    }
+
+    // A v7 steam.db (before the coordinator switch and the audit trail), and a v6 one in a single jump, gain both tables when
+    // opened, keep their rows, are marked v8, and running the maintenance again changes nothing.
+    private static bool VerifyUpgradeToV8(Action<string> log)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"skynet-v8-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var options = new DbContextOptionsBuilder<SteamDbContext>()
+                .UseSqlite($"Data Source={Path.Combine(dir, "steam.db")};Pooling=False").Options;
+            using var steam = new SteamDbContext(options);
+            steam.Database.EnsureCreated();
+            DatabaseSchemaMaintenance.EnsureSteamCurrent(steam);
+            steam.Database.ExecuteSqlRaw("INSERT INTO Users (SteamId, AccountId, PersonaName, AppId, PlayerLevel) VALUES (76561197960287930, 22222, 'Old', 570, 3);");
+
+            var ok = true;
+            foreach (var from in new[] { 7, 6 })
+            {
+                steam.Database.ExecuteSqlRaw("DROP TABLE IF EXISTS GameCoordinatorSettings;");
+                steam.Database.ExecuteSqlRaw("DROP TABLE IF EXISTS AdminAudit;");
+                if (from == 6)
+                {
+                    steam.Database.ExecuteSqlRaw("ALTER TABLE WorkshopItems DROP COLUMN SourceId;");
+                }
+
+                steam.Database.ExecuteSqlRaw($"UPDATE SchemaVersions SET Version = {from} WHERE Component = 'steam-core';");
+                DatabaseSchemaMaintenance.EnsureSteamCurrent(steam);
+                ok &= ScalarLong(steam, "SELECT Version FROM SchemaVersions WHERE Component = 'steam-core'") == 8
+                    && ScalarLong(steam, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('GameCoordinatorSettings', 'AdminAudit')") == 2
+                    && ScalarLong(steam, "SELECT COUNT(*) FROM pragma_table_info('WorkshopItems') WHERE name = 'SourceId'") == 1
+                    && ScalarLong(steam, "SELECT COUNT(*) FROM Users WHERE PersonaName = 'Old'") == 1;
+                steam.Database.ExecuteSqlRaw("INSERT INTO GameCoordinatorSettings (AppId, Enabled, UpdatedAtUtc, UpdatedBy) VALUES (570, 0, 'x', 'y');");
+                steam.Database.ExecuteSqlRaw($"UPDATE SchemaVersions SET Version = {from} WHERE Component = 'steam-core';");
+                DatabaseSchemaMaintenance.EnsureSteamCurrent(steam);
+                DatabaseSchemaMaintenance.EnsureSteamCurrent(steam);
+                ok &= ScalarLong(steam, "SELECT Version FROM SchemaVersions WHERE Component = 'steam-core'") == 8
+                    && ScalarLong(steam, "SELECT COUNT(*) FROM GameCoordinatorSettings") == 1
+                    && ScalarLong(steam, "SELECT COUNT(*) FROM Users") == 1;
+            }
+
+            log(ok ? "Schema v7 -> v8 and v6 -> v8: PASS (both tables created, version 8, rows intact, rerun is a no-op)." : "Schema v7 -> v8 / v6 -> v8: FAIL.");
+            return ok;
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            try { Directory.Delete(dir, recursive: true); } catch { /* best effort */ }
+        }
+    }
+
+    private static long ScalarLong(DbContext context, string sql)
+    {
+        var connection = (SqliteConnection)context.Database.GetDbConnection();
+        var closeWhenDone = connection.State == System.Data.ConnectionState.Closed;
+        if (closeWhenDone)
+        {
+            connection.Open();
+        }
+
+        try
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            return Convert.ToInt64(command.ExecuteScalar() ?? 0L);
+        }
+        finally
+        {
+            if (closeWhenDone)
+            {
+                connection.Close();
+            }
         }
     }
 
