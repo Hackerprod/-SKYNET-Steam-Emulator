@@ -65,6 +65,18 @@ jobs:
       - name: Build (also builds SKYNET.Hook, which it bundles)
         run: dotnet build "SKYNET Steam Client/SKYNET Steam Client.csproj" -c Release
 
+      - name: Build SkynetDiagFixture
+        run: dotnet build DeveloperTools/SkynetDiagFixture/SkynetDiagFixture.csproj -c Release
+
+      - name: Problem diagnosis self-check (stand-in games; window fixtures skip without a desktop)
+        shell: pwsh
+        run: |
+          # a WinExe: Start-Process -Wait is what waits for it
+          $fx = "$PWD/DeveloperTools/SkynetDiagFixture/bin/Release/net472/SkynetDiagFixture.exe"
+          $p = Start-Process -FilePath "$PWD/SKYNET Steam Client/bin/Release/net472/SKYNET Steam Client.exe" -ArgumentList "--verify-diag", "--fixture", "`"$fx`"", "--out", "`"$PWD/diag-check.txt`"" -Wait -PassThru
+          Get-Content diag-check.txt | Write-Output
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path diag-check.txt -Pattern " 0 problems")) { exit 1 }
+
   hook:
     name: Build SKYNET.Hook and self-test
     runs-on: windows-latest

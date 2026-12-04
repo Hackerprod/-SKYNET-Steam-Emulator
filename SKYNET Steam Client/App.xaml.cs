@@ -91,6 +91,9 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Self-check of the problem diagnosis (no window, no config load): SKYNET Steam Client.exe --verify-diag --fixture <SkynetDiagFixture.exe> [--out <file>]
+        if (e.Args.Any(a => string.Equals(a, "--verify-diag", StringComparison.OrdinalIgnoreCase))) { Environment.Exit(Diag.DiagSelfCheck.Run(e.Args)); return; }
+
         Store.Load();
         Server.Configure(Store.Config.ServerUrl);
 
@@ -167,8 +170,9 @@ public partial class App : Application
             {
                 case "--role" when hasValue: request.Options.Role = args[++i]; break;
                 case "--log-suffix" when hasValue: request.Options.LogSuffix = args[++i]; break;
-                case "--pid-file" when hasValue: request.PidFile = args[++i]; break;
+                case "--pid-file" when hasValue: request.PidFile = args[++i]; request.Options.NoObserve = true; break;   // the launcher exits at once: nobody left to observe
                 case "--hidden": request.Options.Hidden = true; break;
+                case "--diagnose" when hasValue: request.Options.Diagnose = string.Equals(args[++i], "on", StringComparison.OrdinalIgnoreCase) ? true : string.Equals(args[i], "off", StringComparison.OrdinalIgnoreCase) ? false : (bool?)null; break;
             }
         }
         if (separator >= 0)

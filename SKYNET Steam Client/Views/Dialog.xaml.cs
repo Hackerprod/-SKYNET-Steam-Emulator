@@ -9,12 +9,13 @@ public partial class Dialog : Window
     private Dialog() => InitializeComponent();
 
     /// <summary>Yes/No confirmation. Returns true if the user confirmed.</summary>
-    public static bool Confirm(Window? owner, string title, string message, string okText = "CONFIRM", bool cancelIsDefault = false)
+    public static bool Confirm(Window? owner, string title, string message, string okText = "CONFIRM", bool cancelIsDefault = false, string cancelText = "CANCEL")
     {
         var d = new Dialog { Owner = owner };
         d.TitleText.Text = title;
         d.MessageText.Text = message;
         d.OkBtn.Content = okText;
+        d.CancelBtn.Content = cancelText;
         d.CancelBtn.Visibility = Visibility.Visible;
         if (cancelIsDefault)
         {

@@ -224,6 +224,10 @@
                                                         </StackPanel>
                                                         <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource SkynetMuted}"
                                                                    FontSize="11" Margin="0,3,0,0" />
+                                                        <!-- Only while a game runs with "Diagnose problems" on -->
+                                                        <TextBlock Text="{Binding DiagStatus}" Foreground="{StaticResource SkynetMuted}" FontSize="11" Margin="0,3,0,0"
+                                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding DiagStatus}"
+                                                                   Visibility="{Binding HasDiagStatus, Converter={StaticResource BoolToVis}}" />
                                                     </StackPanel>
                                                 </StackPanel>
                                                 <StackPanel Orientation="Horizontal" Margin="0,16,0,0">

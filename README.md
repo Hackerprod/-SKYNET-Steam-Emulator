@@ -30,6 +30,14 @@ SKYNET lets x64 Steamworks games (clients and dedicated servers) run against a p
 - Stall lines in `steam_api.log` (always on): `STALL <ms> ms in <call>` (a hook call took 50 ms or more), `STALL-GAP <ms> inflight=<call|none>` (the game thread made no frame call for 2 s) and `STALL-PROCESS <ms>` (the watchdog itself woke more than 1 s late). A gap is not always a fault: level loads can pause the game for seconds, so read the lines before it. The `shim stats:` line every minute summarises hook calls and log health.
 - `SkynetHookCheck stall` (also run by `selftest`) exercises all of the above.
 
+### Diagnosing problems
+
+- A per-game setting, `Diagnose problems (may use extra CPU)` in the game settings window, off by default for every account. Off means the code path is never entered: no observer object, no timer, no thread, no file read, no ini key. It only measures and writes evidence; it never kills, restarts, injects or suspends a game, and nothing leaves the PC.
+- On, the launcher polls the game (every 500 ms for 20 s, then every 2 s) from one timer: the exit code, the process tree (a bootstrapper whose child continues is not an early exit), CPU, and only the bytes the hook appended to its log family (`steam_api[.<suffix>].log` and the child logs `steam_api[.<suffix>].pid<N>.log`) after the launch, plus a `console.log` found at most 3 folders above the exe. The markers it reads are the constants of `Shared/DiagMarkers.cs`.
+- Verdicts, strongest first: `crashed`, `unsupported-protected-exe`, `hung`, `not-responding`, `no-server`, `no-gc` (`GC SendMessage` and no `GC Retrieve` within 20 s, whatever the exchange status), `ugc-failure`, `stalled`, `hook-silent`, `exited-early`, `ok`. The running game's card shows one muted line; after a run with a problem one dialog gives the verdict, its evidence and a button for the report folder.
+- A report folder `%AppData%\SKYNET\client\diagnostics\<run>\` (verdict, run info, redacted tails of the hook log, `ugc-trace.log` and `console.log`, a one-line server reachability note) is written for a run that showed a problem: newest 5 per game, 50 MB in total, the oldest deleted when a new one is written. Redaction replaces persona names, the client instance id, account numbers and SteamIDs (last 4 digits kept), every host and IP, every path outside the game folder, the machine and user name, and token-like values.
+- Limits: a verdict is a hypothesis; a long load can look like `stalled`; `no-gc` cannot judge a game that never calls the Game Coordinator; `unsupported-protected-exe` (a `.bind` section and an exit within seconds) is a heuristic, and SKYNET does not unpack or bypass protections; a game that runs elevated cannot be probed; headless `--launch --pid-file` runs (the launcher exits at once) and runs after the launcher was exited from the tray are not observed; the observer sees around a frozen game, not inside it; redaction cannot scrub free text a player typed into the game.
+- `SKYNET Steam Client.exe --verify-diag --fixture <SkynetDiagFixture.exe>` is the self-check (stand-in games, no Steam, no server).
 
 ## How dedicated servers are started
 
@@ -124,6 +132,8 @@ Limits: whoever can read the console or the code file can run the setup. The cod
 | Check | Command |
 | --- | --- |
 | Server self-checks (no port is bound; each exits non-zero on failure) | `dotnet "SKYNET server\bin\Debug\net8.0\SKYNET server.dll" --verify-persistence` / `--verify-presence` / `--verify-identity` / `--verify-friends` / `--verify-compat` / `--verify-workshop` / `--verify-setup` / `--verify-gc-switch` (the Game Coordinator checks are listed under Game Coordinator) |
+| Launcher problem diagnosis self-check (stand-in games from `DeveloperTools\SkynetDiagFixture`: classifier table, redaction, log tailing, report caps, the off-state proof, fixture runs) | `"SKYNET Steam Client.exe" --verify-diag --fixture DeveloperTools\SkynetDiagFixture\bin\Release\net472\SkynetDiagFixture.exe` |
+et472SkynetDiagFixture.exe` |
 | Hook self-test: builds every embedded interface spec offline, expects `247 interface objects, 7374 slots built, 0 problems` (it also exercises the small interfaces through their native vtables: `smallifaces`) | `DeveloperTools\SkynetHookCheck\bin\Release\net472\SkynetHookCheck.exe selftest` |
 | Slots gate: after a client run, the same client connected to a dedicated server for a minute, and that dedicated server's own run, every slot of the baseline must be hit again (union of the `--hits` files) and the overrides must still be active; the baseline (re-recorded from real runs of the in-memory steamclient) includes the game-server authentication slots, which only a played match reaches, so slots the run did not reach are listed as `MISSING`. Each `slots*.txt` file in `DeveloperTools\SkynetHookCheck\baseline` belongs to the runs of one game | `SkynetHookCheck.exe slots --baseline DeveloperTools\SkynetHookCheck\baseline\slots.txt --hits <client hits.tsv> --hits <client-vs-dedicated hits.tsv> --hits <dedicated hits.tsv>` |
 | GC TypeScript typecheck, lint, format | in the Game Coordinator folder (`SKYNET server\GC\<AppID>`): `npm run` scripts (see `SKYNET server/GC/README.md`) |
@@ -169,7 +179,7 @@ Access and refresh tokens are runtime session state and are never written to the
 
 ### Launcher options
 
-`--launch <target>` takes a game id or a game exe path; `--role client|dedicated` (default `client`), `--log-suffix <S>` (`steam_api.<S>.log`), `--hidden`, `--pid-file <F>`, and `-- <game arguments>`. The environment variable `SKYNET_IGNORE_INSTALLED_STEAM` makes the launcher ignore an installed Steam when it sets the game's environment.
+`--launch <target>` takes a game id or a game exe path; `--role client|dedicated` (default `client`), `--log-suffix <S>` (`steam_api.<S>.log`), `--hidden`, `--pid-file <F>`, `--diagnose on|off` (overrides the game's `Diagnose problems` setting for this launch; a `--pid-file` launch is never observed), and `-- <game arguments>`. The environment variable `SKYNET_IGNORE_INSTALLED_STEAM` makes the launcher ignore an installed Steam when it sets the game's environment.
 
 ## Network ports
 

@@ -71,6 +71,11 @@
                     <TextBox x:Name="TLanguage" Style="{StaticResource Field}" />
 
                     <CheckBox x:Name="CActiveWeb" Content="Use the active web user" />
+
+                    <CheckBox x:Name="CDiagnose" Content="Diagnose problems (may use extra CPU)"
+                              ToolTip="Polls the game every 2 s (about 0.1 to 0.5 percent of one core) and reads its hook log. Nothing runs when this is off." />
+                    <TextBlock Text="Watches this game for hangs, crashes and failed server calls and keeps a small report on this PC."
+                               Foreground="{StaticResource SkynetMuted}" FontSize="11" TextWrapping="Wrap" Margin="20,3,0,0" />
                 </StackPanel>
             </ScrollViewer>
 
@@ -78,6 +83,7 @@
             <Border Grid.Row="2" Background="{StaticResource SkynetBlack}" BorderBrush="{StaticResource SkynetBorder}"
                     BorderThickness="0,1,0,0" Padding="18,12">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="BOpenDiag" Content="OPEN DIAGNOSTICS FOLDER" Style="{StaticResource GhostButton}" Click="OpenDiag_Click" Margin="0,0,10,0" Visibility="Collapsed" />
                     <Button Content="LAUNCH NOW" Style="{StaticResource GhostButton}" Click="Launch_Click" Margin="0,0,10,0" />
                     <Button Content="CANCEL" Style="{StaticResource GhostButton}" Click="Cancel_Click" Margin="0,0,10,0" />
                     <Button Content="SAVE" Style="{StaticResource AccentButton}" Click="Save_Click" />

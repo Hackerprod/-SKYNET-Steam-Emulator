@@ -27,6 +27,18 @@ public sealed class LaunchOptions
 
     /// <summary>The server's compatibility hint for the game (see GameCompatHint); set by the launcher right before the start.</summary>
     public GameCompatHint? Compat { get; set; }
+
+    /// <summary>Overrides the game's "Diagnose problems" setting for this launch (`--diagnose on|off`); null = the setting.</summary>
+    public bool? Diagnose { get; set; }
+
+    /// <summary>Never observe this launch (a headless launch whose launcher exits at once: nobody would be left to watch).</summary>
+    public bool NoObserve { get; set; }
+
+    /// <summary>Self-check seam, set only by `--verify-diag`: the exe is started with Process.Start, without the server queries and without injection.</summary>
+    public bool ObserveOnly { get; set; }
+
+    /// <summary>Self-check seam: thresholds of the observer (null = the defaults).</summary>
+    public Diag.DiagThresholds? DiagThresholds { get; set; }
 }
 
 /// <summary>
@@ -47,6 +59,16 @@ public sealed class GameLauncher
 
     public event Action<GameEntry>? GameExited;
 
+    /// <summary>A diagnosed game changed state (raised on a pool thread; the UI marshals).</summary>
+    public event Action<GameEntry, Diag.VerdictResult>? DiagStatusChanged;
+
+    /// <summary>A diagnosed run ended (pool thread).</summary>
+    public event Action<Diag.RunReport>? DiagFinished;
+
+    /// <summary>The one boolean that decides whether anything of the diagnosis exists for a launch. Off: no observer object, no timer, no thread, no file read.</summary>
+    public static bool DiagnosisEnabled(GameEntry game, LaunchOptions options) =>
+        !options.NoObserve && (options.Diagnose ?? (game.Ini.DiagnoseProblems || Environment.GetEnvironmentVariable("SKYNET_DIAGNOSE") == "1"));
+
     public LaunchResult Launch(GameEntry game, AppConfig app, WebUser? user, string? extraArgs = null, LaunchOptions? options = null, BackendRelayAnswer? backendRelay = null)
     {
         options ??= new LaunchOptions();
@@ -66,6 +88,8 @@ public sealed class GameLauncher
 
         try
         {
+            if (options.ObserveOnly) IniWriter.Write(game, app, user);   // self-check: no server query at all
+            else {
             // Recording is an admin tool: it needs the toggles, an admin account and a server that answers. One session per launch is shared by the recorders;
             // the relay port is only given when the network capture is on and the server has the relay listening.
             string? captureSession = null; var relayPort = 0; bool captureNet = false, captureGc = false; IReadOnlyList<string>? relayHosts = null;
@@ -96,10 +120,26 @@ public sealed class GameLauncher
             }
             if (relayPort > 0 && captureSession == null) captureSession = CaptureSessions.New(game.Name);
             IniWriter.Write(game, app, user, captureSession, relayPort, captureNet, captureGc, relayHosts);
+            }
         }
         catch (Exception ex)
         {
             return LaunchResult.Fail($"Failed to write steam_api.ini:\n{ex.Message}");
+        }
+
+        // The single decision: with the setting off nothing below this line exists. On, the observer takes the start offsets of the hook log family BEFORE the game starts.
+        Diag.RunObserver? observer = null;
+        if (DiagnosisEnabled(game, options))
+        {
+            try
+            {
+                observer = new Diag.RunObserver(game, options.LogSuffix, options.DiagThresholds);
+                var probeUrl = IniWriter.ResolveServerUrl(game.Ini, app);
+                if (!options.ObserveOnly) observer.ServerProbe = () => ProbeServer(probeUrl);
+                observer.VerdictChanged += (g, v) => DiagStatusChanged?.Invoke(g, v);
+                observer.Finished += r => DiagFinished?.Invoke(r);
+            }
+            catch (Exception ex) { App.LogToFile("diagnosis not started: " + ex.Message); observer?.Dispose(); observer = null; }
         }
 
         Process proc;
@@ -113,25 +153,45 @@ public sealed class GameLauncher
                 new[] { game.LaunchArguments, extraArgs }
                     .Where(a => !string.IsNullOrWhiteSpace(a)));
 
-            options.Compat = ResolveCompatHint(game, app, appId);
-            using (SteamEnvironment.Apply())
+            if (options.ObserveOnly)
             {
-                var pid = HookInjector.Start(game, args, workDir, options);
-                proc = Process.GetProcessById(pid);
+                var psi = new ProcessStartInfo(game.ExecutablePath, args) { WorkingDirectory = workDir, UseShellExecute = false };
+                proc = Process.Start(psi)!;
+            }
+            else
+            {
+                options.Compat = ResolveCompatHint(game, app, appId);
+                using (SteamEnvironment.Apply())
+                {
+                    var pid = HookInjector.Start(game, args, workDir, options);
+                    proc = Process.GetProcessById(pid);
+                }
             }
             proc.EnableRaisingEvents = true;
             proc.Exited += (_, _) => GameExited?.Invoke(game);
-            if (!options.Hidden)
+            observer?.Attach(proc);
+            if (!options.Hidden && !options.ObserveOnly)
                 GameWindowActivator.BringToFrontWhenReady(proc);
         }
         catch (Exception ex)
         {
+            observer?.Dispose();
             App.LogToFile($"injection into {game.Name} (appId={appId}, {game.ExecutablePath}) failed: {ex}");
             return LaunchResult.Fail($"Failed to inject into the game:\n{ex.Message}");
         }
 
         game.LastPlayedUtc = DateTimeOffset.UtcNow;
         return LaunchResult.Ok(proc);
+    }
+
+    /// <summary>The line of server.txt in a bundle: the same short reachability call the launcher uses elsewhere (yes/no and the time it took).</summary>
+    private static string ProbeServer(string url)
+    {
+        var sw = Stopwatch.StartNew();
+        bool ok;
+        try { var t = Task.Run(() => App.Server.IsReachableAsync(url)); ok = t.Wait(2000) && t.Result; }
+        catch { ok = false; }
+        return "server reachable: " + (ok ? "yes" : "no") + ", " + sw.ElapsedMilliseconds + " ms";
     }
 
     /// <summary>

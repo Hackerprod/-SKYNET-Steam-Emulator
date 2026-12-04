@@ -30,6 +30,9 @@ public partial class GameSettingsWindow : Window
         TServerUrl.Text = s.ServerUrl;
         TLanguage.Text = s.Language;
         CActiveWeb.IsChecked = s.UseActiveWebUser;
+        CDiagnose.IsChecked = s.DiagnoseProblems;
+        // Only a game that was diagnosed before has a folder; this is a one-off directory listing when the window opens.
+        if (s.DiagnoseProblems && Diag.DiagBundles.NewestFor(_game.Id) != null) BOpenDiag.Visibility = Visibility.Visible;
     }
 
     private bool Apply()
@@ -50,6 +53,7 @@ public partial class GameSettingsWindow : Window
         s.ServerUrl = string.IsNullOrWhiteSpace(TServerUrl.Text) ? s.ServerUrl : TServerUrl.Text.Trim();
         s.Language = string.IsNullOrWhiteSpace(TLanguage.Text) ? s.Language : TLanguage.Text.Trim();
         s.UseActiveWebUser = CActiveWeb.IsChecked == true;
+        s.DiagnoseProblems = CDiagnose.IsChecked == true;
         return true;
     }
 
@@ -89,6 +93,12 @@ public partial class GameSettingsWindow : Window
             return;
         }
         DialogResult = true;
+    }
+
+    private void OpenDiag_Click(object sender, RoutedEventArgs e)
+    {
+        var dir = Diag.DiagBundles.NewestFor(_game.Id);
+        if (dir != null) try { System.Diagnostics.Process.Start("explorer.exe", "\"" + dir + "\""); } catch { }
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
