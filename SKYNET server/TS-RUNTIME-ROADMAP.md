@@ -15,7 +15,7 @@ Audit date: 2026-12-01. Pinned runtime at audit time: `ab02046` (R27); since cyc
 ## Validation (every cycle ends green)
 
 - `dotnet build` of `SKYNET server` (net8.0).
-- `--verify-gc-ts`, `--verify-backends`, `--verify-netrelay`, `--verify-persistence`, `--verify-webapi`, `--verify-identity`, `--verify-presence`, `--verify-friends`, `--verify-p2p`, `--verify-dota-cosmetics`, `--verify-workshop`, `--verify-compat`, `--verify-setup`, `--verify-gc-switch` (run it from `SKYNET server`: its fixture finds `GC/570` by walking up from the current directory).
+- `--verify-gc-ts`, `--verify-backends`, `--verify-netrelay`, `--verify-persistence`, `--verify-webapi`, `--verify-identity`, `--verify-presence`, `--verify-friends`, `--verify-p2p`, `--verify-dota-cosmetics`, `--verify-workshop`, `--verify-compat`, `--verify-setup`, `--verify-gc-switch` (run it from `SKYNET server` with `SKYNET_GC_ROOT` unset: the fixture builds its own `content/GC` with a sample coordinator, and that variable points the catalog at another folder, so the sample is missing).
 - `npm test` in `SKYNET server/Backends` (typecheck, lint, prettier, boundaries, host functions, VM harness).
 - The Dota game coordinator smoke test (`gc_smoke/smoke.py`, own server instance; the harness completes the first-run setup wizard before it registers accounts; 119/119 at R27, 7ea6da3, 412297e beae1de, 8b32149, 05d2809, 3c9bdef, 84215fc, de76331 and 346296e; 120/120 with the wizard step at 346296e and eb6e1c6).
 - End to end: the sample game (AppID 3678970) launched through the launcher reaches gameplay against the `tbh` module (authorize, websocket, 18+ emulated requests, no TLS failures); a real Dota lobby on this PC.
