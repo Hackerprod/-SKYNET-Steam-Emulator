@@ -404,9 +404,7 @@ Does not compile:
   value"); type the array (`string[]`) or use an index loop. `Uint8Array` is the only typed array: `new Int8Array`, `Int16Array`, `Uint16Array`, `Int32Array`, `Uint32Array`, `Float32Array`, `Float64Array`, `BigInt64Array` or `BigUint64Array` is a compile error
 - `Error.captureStackTrace` and the members of `AggregateError` do not exist, and `return a, b` and `throw a, b` do not parse
 - inheritance beyond a plain base: a derived class of a generic base (`class IntBox extends Box<number> {}`: the base
-  members are not found, `super(...)` in it is rejected), a class that extends `Map` or `Array` (their members are not found),
-  and `super.method()` (TS2001, "'super' can only be used in a derived class constructor"); the lint rule rejects
-  `super.method()`. A derived class without a constructor of its own forwards its arguments to the base constructor,
+  members are not found, `super(...)` in it is rejected) and a class that extends `Map` or `Array` (their members are not found). A derived class without a constructor of its own forwards its arguments to the base constructor,
   but a base constructor with a rest parameter needs an explicit constructor in the derived class ("Class 'D'
   needs an explicit constructor: the base constructor has a rest parameter"), and two derived classes of the same name
   without a constructor in different modules are rejected when the modules are linked
@@ -495,13 +493,24 @@ Compiles but misbehaves:
   quotas, and `Uint8ClampedArray` is `Uint8Array` modulo 256.
 - class `get`/`set` accessors run on a receiver typed with the class, on one typed with an interface the class
   implements, and as a static accessor through the class name. A class with accessors cannot share its name with another
-  class nor be named `Object` or like a builtin `Error`, an accessor cannot share a name with a field or a method, and
-  methods are not virtual in a call through a base-typed variable (`const b: Base = new Derived(); b.m()` runs the
-  `Base` method).
-- a call by name (`x.m()` with `x` typed `any`, an interface or a union) looks the method up in the class of each receiver; a
-  class instance that lacks `m` runs the `m` the same call site resolved before, where JavaScript throws a `TypeError`.
-  A method inherited from a base class and called by name through a union or an interface throws a `TypeError` unless that call
-  site already ran the class that declares it. `new` through an alias or a subclass of another typed array still compiles.
+  class nor be named `Object` or like a builtin `Error`, and an accessor cannot share a name with a field or a method.
+- a call by name (`x.m()` with `x` typed `any`, an interface or a union) runs the method of the receiver's class or the
+  nearest inherited one; an instance without `m` (or with only a static `m`) throws a `TypeError`, as in JavaScript.
+  The lookup is incomplete, and a call may run another class's method, when a class name is declared twice, a base is
+  generic with arguments or a class expression is anonymous. `new` through an alias or a subclass of another typed array
+  still compiles.
+- methods are virtual: a call typed with a class (`const b: Base = new Derived(); b.m()`, `this.m()` in a base method,
+  a tagged template) runs the override of the object's class. Only objects created with `new` in the script are
+  redirected (a host object runs the declared method), and a method read as a value, `b.m?.()` or `b.m(...xs)` runs the
+  declared method, not the override.
+- `super.m(...)` and `super["m"](...)` work in methods, accessors, constructors, arrows and field initialisers of a
+  derived class; `super` only calls methods that have a body (reading a member as a value, `super.m?.()`, an assignment
+  through `super` and calling an abstract method are compile errors), static members have no `super`, and
+  `super(...xs)` with a spread fails at run time.
+- in a derived class the parameter properties and then the field initialisers run right after `super()` (the order
+  tsc emits for ES2020; with native class fields in node the initialisers run first), so a derived class with
+  initialised fields or parameter properties needs exactly one `super()` written as a statement of its own constructor
+  body with no `return` before it, or it does not compile. Using `this` before `super()` is not detected.
 - the instruction budget, time limit and memory limit are set by the host (currently 100 million instructions, 10 s,
   256 MB per call). A recursion deeper than the host limit (10 000 frames) throws a catchable `RangeError` ("Maximum call
   stack size exceeded"); recursion through callbacks, constructors and generators is limited more tightly, by the
