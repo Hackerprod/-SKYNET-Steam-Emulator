@@ -404,9 +404,10 @@ Does not compile:
   value"); type the array (`string[]`) or use an index loop. `Uint8Array` is the only typed array: `new Int8Array`, `Int16Array`, `Uint16Array`, `Int32Array`, `Uint32Array`, `Float32Array`, `Float64Array`, `BigInt64Array` or `BigUint64Array` is a compile error
 - `Error.captureStackTrace` and the members of `AggregateError` do not exist, and `return a, b` and `throw a, b` do not parse
 - inheritance beyond a plain base: a derived class of a generic base (`class IntBox extends Box<number> {}`: the base
-  members are not found, `super(...)` in it is rejected) and a class that extends `Map` or `Array` (their members are not found). A derived class without a constructor of its own forwards its arguments to the base constructor,
-  but a base constructor with a rest parameter needs an explicit constructor in the derived class ("Class 'D'
-  needs an explicit constructor: the base constructor has a rest parameter"), and two derived classes of the same name
+  members are not found, `super(...)` in it is rejected) and a class that extends `Map` or `Array` (their members are not found). A derived
+  class without a constructor of its own forwards its arguments to the base constructor, but a base constructor with a
+  rest parameter needs an explicit constructor in the derived class ("Class 'D' needs an explicit constructor: the
+  base constructor has a rest parameter"), and two derived classes of the same name
   without a constructor in different modules are rejected when the modules are linked
 - `readonly` class fields assigned in the constructor, assigning `array.length`
 - assigning anything that is not an `int32` to an integer member or element of an object or array literal: the integer
@@ -506,11 +507,14 @@ Compiles but misbehaves:
 - `super.m(...)` and `super["m"](...)` work in methods, accessors, constructors, arrows and field initialisers of a
   derived class; `super` only calls methods that have a body (reading a member as a value, `super.m?.()`, an assignment
   through `super` and calling an abstract method are compile errors), static members have no `super`, and
-  `super(...xs)` with a spread fails at run time.
+  `super(...xs)` with a spread fails at run time (it worked in the previous runtime).
 - in a derived class the parameter properties and then the field initialisers run right after `super()` (the order
-  tsc emits for ES2020; with native class fields in node the initialisers run first), so a derived class with
+  tsc emits for ES2020; with native class fields in node the fields are initialised first, before the parameter properties), so a derived class with
   initialised fields or parameter properties needs exactly one `super()` written as a statement of its own constructor
-  body with no `return` before it, or it does not compile. Using `this` before `super()` is not detected.
+  body with no `return` before it, or it does not compile. Using `this` before `super()` is not detected. A `number`
+  member that is declared but not assigned reads as `0` in arithmetic through an override called from the base
+  constructor (node: `NaN`); a plain read gives `undefined`. `e.constructor === Failure` is false and `String(e)` ignores
+  the `toString` override of a subclass of `Error`.
 - the instruction budget, time limit and memory limit are set by the host (currently 100 million instructions, 10 s,
   256 MB per call). A recursion deeper than the host limit (10 000 frames) throws a catchable `RangeError` ("Maximum call
   stack size exceeded"); recursion through callbacks, constructors and generators is limited more tightly, by the
