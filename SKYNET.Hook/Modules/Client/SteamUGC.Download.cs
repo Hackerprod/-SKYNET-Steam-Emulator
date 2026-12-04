@@ -13,8 +13,8 @@ namespace SKYNET.Hook;
 /// place; only then the ownership marker is written (outside the content folder) and the callbacks are posted. A failed attempt is not retried by itself: the game's next
 /// DownloadItem starts the next attempt, but not earlier than RetryMinMs after the failure, and after MaxAttempts failures not before CooldownMs.
 ///   state (hosted): 1 subscribed | (marker current: 4 installed | marker older than the server revision: 4|8 | no marker: 8) | 32 queued | 16 running.
-/// Decision (owner): with no launcher key the root stays GameDir\SKYNET\Workshop, so downloads are never disabled for lack of a key.
-/// Layout under the install root R = SKYNET_WORKSHOP_ROOT, else the explicit WorkshopRoot, else GameDir\SKYNET\Workshop (never a Steam workshop folder):
+/// Decision (owner): with no launcher key the root stays the default one (DefaultRoot), so downloads are never disabled for lack of a key.
+/// Layout under the install root R = the explicit WorkshopRoot, else SKYNET_WORKSHOP_ROOT, else DefaultRoot = game\dota\scripts\vscripts\skynet_ws (the game resolves require only there), or GameDir\SKYNET\Workshop when that folder is absent (never a Steam workshop folder):
 ///   R\Content\app\id (content), R\Content\app\.tmp-xxxxxxxx / .old-xxxxxxxx (staging, same volume), R\_skynet-dl\id.part, R\_skynet-state\id.json (marker).
 /// </summary>
 internal static partial class SteamUGC
@@ -50,7 +50,7 @@ internal static partial class SteamUGC
     {
         var r = WorkshopRoot;
         if (string.IsNullOrEmpty(r)) { try { r = Environment.GetEnvironmentVariable("SKYNET_WORKSHOP_ROOT"); } catch { } }
-        if (string.IsNullOrWhiteSpace(r)) { var g = SteamApps.GameDir; r = string.IsNullOrEmpty(g) ? null : Path.Combine(g, "SKYNET", "Workshop"); }
+        if (string.IsNullOrWhiteSpace(r)) r = DefaultRoot(SteamApps.GameDir);
         if (string.IsNullOrWhiteSpace(r)) return null;
         // absolute with a drive letter, no '..' (a relative path would depend on the current directory of the game)
         if (r!.Length < 4 || !((r[0] >= 'A' && r[0] <= 'Z') || (r[0] >= 'a' && r[0] <= 'z')) || r[1] != ':' || (r[2] != '\\' && r[2] != '/')) { if (Interlocked.Exchange(ref _rootLogged, 1) == 0) Log.W("[UGC] workshop root refused: it must be an absolute path with a drive letter"); return null; }
@@ -64,6 +64,29 @@ internal static partial class SteamUGC
             { if (Interlocked.Exchange(ref _rootLogged, 1) == 0) Log.W("[UGC] workshop root refused: it is inside a Steam workshop folder"); return null; }
         return full;
     }
+
+    /// <summary>
+    /// Default install root for a game folder gameDir (the dir of the game exe, game\bin\win64 for Dota): game\dota\scripts\vscripts\skynet_ws when that vscripts folder exists
+    /// (the game resolves script require paths only under scripts\vscripts, and a bot script requires files from the folder GetItemInstallInfo returns), otherwise the old
+    /// GameDir\SKYNET\Workshop (other games and layouts are unaffected). The old root is never touched; one log line says when it exists.
+    /// </summary>
+    internal static string? DefaultRoot(string? gameDir)
+    {
+        if (string.IsNullOrEmpty(gameDir)) return null;
+        var old = Path.Combine(gameDir, "SKYNET", "Workshop");
+        try
+        {
+            var vs = Path.GetFullPath(Path.Combine(gameDir, "..", "..", "dota", "scripts", "vscripts"));
+            if (Directory.Exists(vs))
+            {
+                if (Directory.Exists(old) && Interlocked.Exchange(ref _oldRootLogged, 1) == 0) Log.W("[UGC] old workshop root " + old + " exists and is no longer used; delete it by hand");
+                return Path.Combine(vs, "skynet_ws");
+            }
+        }
+        catch { }
+        return old;
+    }
+    private static int _oldRootLogged;
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern uint GetLongPathNameW(string shortPath, StringBuilder longPath, uint cch);
