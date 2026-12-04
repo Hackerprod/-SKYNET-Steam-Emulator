@@ -37,14 +37,14 @@ public sealed partial class SteamApiStateService
         check(first.Success && item != null && item.Title == "My <b>script</b>second line" && item.Revision == 1 && item.FileCount == 2 && !item.Public && item.PackagePresent && item.License.Length == 0 && item.Source == "folder",
             "admin: a folder import is listed hidden, revision 1, package present, title single-line (HTML stays text for the view to encode)");
 
-        // Show/hide and the licence gate.
-        check(!admin.SetVisibility(5050501, true).Success && !admin.ListHosted().Single(i => i.Id == 5050501).Public, "admin: showing an item without a licence note is refused");
+        // Show/hide (no licence note is required: an item without one is just open source).
+        check(admin.SetVisibility(5050501, true).Success && admin.ListHosted().Single(i => i.Id == 5050501).Public && admin.ListHosted().Single(i => i.Id == 5050501).License.Length == 0 && admin.SetVisibility(5050501, false).Success, "admin: showing an item without a licence note is allowed"); // was: refused
         check(!admin.Update(5050501, "   ", "d", "MIT", "").Success && !admin.Update(5050999, "x", "", "", "").Success && !admin.Update(0, "x", "", "", "").Success, "admin: an empty title, an unknown id and id 0 are refused on edit");
         check(admin.Update(5050501, "Renamed", "Line1\r\nLine2", "MIT", "note").Success, "admin: edit saves title, description, licence and source note");
         var edited = admin.ListHosted().Single(i => i.Id == 5050501);
         check(edited.Title == "Renamed" && edited.Description == "Line1\nLine2" && edited.License == "MIT" && edited.SourceNote == "note", "admin: edited fields are stored as given (cleaned)");
         check(admin.SetVisibility(5050501, true).Success && GetRow(factory, 5050501).Visibility == WorkshopConstants.VisibilityPublic && IsServable(GetRow(factory, 5050501), 570), "admin: show makes the item servable");
-        check(admin.Update(5050501, "Renamed", "", "", "").Success && !GetRow(factory, 5050501).Visibility.Equals(WorkshopConstants.VisibilityPublic) && !IsServable(GetRow(factory, 5050501), 570), "admin: clearing the licence note of a public item hides it again");
+        check(admin.Update(5050501, "Renamed", "", "", "").Success && GetRow(factory, 5050501).Visibility.Equals(WorkshopConstants.VisibilityPublic) && IsServable(GetRow(factory, 5050501), 570), "admin: clearing the licence note of a public item keeps it public"); // was: hid it again
         admin.Update(5050501, "Renamed", "", "MIT", "");
         check(admin.SetVisibility(5050501, true).Success && admin.SetVisibility(5050501, false).Success && !IsServable(GetRow(factory, 5050501), 570), "admin: hide takes the item out of what clients see");
         SetHostedRow(factory, 5050501, r => r.Banned = true);
@@ -238,6 +238,8 @@ public sealed partial class SteamApiStateService
         check(killed && stopWatch.Elapsed < TimeSpan.FromSeconds(10) && stoppable.FetchStatus.State == "done" && !stoppable.FetchStatus.Success && !stoppable.ListHosted().Any(i => i.Id == 4200009)
               && (!Directory.Exists(storage.SteamCmdRoot) || !Directory.EnumerateDirectories(storage.SteamCmdRoot).Any()),
             $"admin fetch: stopping the server aborts the running job, imports nothing and removes the job folder ({stopWatch.ElapsedMilliseconds} ms)");
+
+        RunWorkshopSuggestionChecks(factory, state, import, options, runner, check);
 
         // Defence in depth in the P1a service: another app's row is not deleted or adopted, even called directly.
         using (var db = factory.CreateDbContext())

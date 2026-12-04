@@ -345,7 +345,7 @@ public sealed class SteamCmdService
     {
         if (Regex.IsMatch(tail, "no subscription|access denied|not available|license|licence", RegexOptions.IgnoreCase))
         {
-            return "steamcmd could not download this item anonymously (it probably needs a licence or a login); import it from a local folder instead";
+            return "steamcmd could not download this item anonymously (it probably needs a Steam login); try again later or import it from a local folder";
         }
 
         if (Regex.IsMatch(tail, "timeout|no connection|failed to connect|connection", RegexOptions.IgnoreCase))

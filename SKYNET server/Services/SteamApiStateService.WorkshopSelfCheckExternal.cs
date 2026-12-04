@@ -87,7 +87,7 @@ public sealed partial class SteamApiStateService
         // Exit 0 but no folder / an empty folder.
         runner.Behavior = _ => new WorkshopProcessResult(0, false, false, "ERROR! Download item 4100002 failed (No subscription).");
         var none = service.Fetch(true, 570, "4100002", Meta());
-        check(none.Outcome == SteamCmdOutcome.Failed && none.Message.Contains("licence") && !none.Message.Contains("ERROR!"), "steamcmd: exit 0 without the folder is a failure with a short classified message");
+        check(none.Outcome == SteamCmdOutcome.Failed && none.Message.Contains("login") && !none.Message.Contains("ERROR!"), "steamcmd: exit 0 without the folder is a failure with a short classified message");
         runner.Behavior = request => { Directory.CreateDirectory(SteamCmdService.ExpectedContentDirectory(request.WorkingDirectory, 4100003)); return new WorkshopProcessResult(0, false, false, string.Empty); };
         check(service.Fetch(true, 570, "4100003", Meta()).Outcome == SteamCmdOutcome.Failed, "steamcmd: an empty expected folder is a failure");
 

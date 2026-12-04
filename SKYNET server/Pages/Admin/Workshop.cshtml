@@ -22,11 +22,52 @@
         <div class="mt-3 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
                 <h1 class="text-3xl font-black text-white">Workshop</h1>
-                <p class="mt-2 max-w-2xl text-sm text-skynet-muted">Dota 2 bot scripts hosted by this server. New items start hidden; show an item once its licence is confirmed.</p>
+                <p class="mt-2 max-w-2xl text-sm text-skynet-muted">Dota 2 bot scripts hosted by this server. Manually imported items start hidden; show them when you are ready.</p>
             </div>
             <a asp-page="/Admin/Index" class="h-11 shrink-0 inline-flex items-center justify-center rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white transition-all hover:border-skynet-accent hover:text-skynet-accent">Back to Admin</a>
         </div>
     </section>
+
+    @if (Model.Suggestions.Count > 0)
+    {
+        <section class="rounded-2xl border border-skynet-border bg-skynet-card" id="wsSuggestions">
+            <div class="border-b border-skynet-border px-5 py-4">
+                <h2 class="text-sm font-black uppercase tracking-widest text-white">Suggested bot scripts</h2>
+                <p class="mt-1 text-xs text-skynet-muted">Press Add: the script is downloaded and made public for your players.</p>
+            </div>
+            <ul class="divide-y divide-skynet-border">
+                @foreach (var sg in Model.Suggestions)
+                {
+                    <li class="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4" data-sugg-id="@sg.Suggestion.Id">
+                        <div class="min-w-0 flex-1 basis-56">
+                            <p class="break-words font-bold text-white">@sg.Suggestion.Name</p>
+                            @if (sg.Suggestion.Description.Length > 0)
+                            {
+                                <p class="mt-0.5 break-words text-xs text-zinc-400">@sg.Suggestion.Description</p>
+                            }
+                            <p class="mt-0.5 font-mono text-[11px] text-skynet-muted">Steam id @sg.Suggestion.Id</p>
+                        </div>
+                        <div class="flex min-h-[44px] w-full items-center sm:w-auto sm:justify-end">
+                            @if (sg.Status == WorkshopSuggestionStatus.HostedPublic || sg.Status == WorkshopSuggestionStatus.HostedHidden)
+                            {
+                                <a href="#wsItem-@sg.HostedId" class="inline-flex h-[44px] min-h-[44px] w-full items-center justify-center rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest sm:w-auto @(sg.Status == WorkshopSuggestionStatus.HostedPublic ? "text-green-400" : "text-yellow-500") hover:border-skynet-accent">Hosted, @(sg.Status == WorkshopSuggestionStatus.HostedPublic ? "public" : "hidden: see below")</a>
+                            }
+                            else
+                            {
+                                <span class="ws-sugg-busy @(sg.Status == WorkshopSuggestionStatus.Downloading ? "inline-flex" : "hidden") h-[44px] min-h-[44px] w-full items-center justify-center rounded-lg border border-skynet-accent/30 bg-skynet-accent/10 px-4 text-xs font-black uppercase tracking-widest text-skynet-accent sm:w-auto" role="status">Downloading&hellip;</span>
+                                <form method="post" asp-page-handler="AddSuggestion" OnComplete="onWsFetchStarted" class="ws-sugg-add @(sg.Status == WorkshopSuggestionStatus.Downloading ? "hidden" : "") w-full sm:w-auto">
+                                    <input type="hidden" name="itemId" value="@sg.Suggestion.Id" />
+                                    <button type="submit" class="ws-add-btn @primaryBtn.Replace("h-11", "h-[44px] min-h-[44px]")">Add</button>
+                                </form>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    <div id="wsFetchStatus" class="hidden rounded-lg border px-3 py-2 text-xs font-semibold" role="status" aria-live="polite"></div>
 
     <section class="rounded-2xl border border-skynet-border bg-skynet-card">
         <div class="border-b border-skynet-border px-5 py-4">
@@ -69,7 +110,7 @@
                         <input id="wsFetchId" name="itemId" inputmode="numeric" pattern="[0-9]*" maxlength="20" autocomplete="off" class="@inputClass font-mono" placeholder="855965029" />
                     </div>
                     <div>
-                        <label for="wsFetchLicense" class="@labelClass">Licence note <span class="normal-case tracking-normal text-skynet-muted/60">(required before showing)</span></label>
+                        <label for="wsFetchLicense" class="@labelClass">Licence note <span class="normal-case tracking-normal text-skynet-muted/60">(optional)</span></label>
                         <input id="wsFetchLicense" name="license" maxlength="512" autocomplete="off" class="@inputClass" placeholder="GPL-3.0" />
                     </div>
                 </div>
@@ -79,10 +120,9 @@
                     <span>Skip files of types that are not allowed <span class="text-skynet-muted">(.bat, .exe, .ps1, images... are left out instead of refusing the whole import)</span></span>
                 </label>
                 <button type="submit" id="wsFetchBtn" class="@primaryBtn">Fetch with steamcmd</button>
-                <p class="text-[11px] text-skynet-muted">Anonymous steamcmd, Dota 2 items only, one job at a time. Items that need a licence or login fail: import those from a folder.</p>
+                <p class="text-[11px] text-skynet-muted">Anonymous steamcmd, Dota 2 items only, one job at a time. Items that need a login fail: import those from a folder.</p>
             </form>
 
-            <div id="wsFetchStatus" class="hidden rounded-lg border px-3 py-2 text-xs font-semibold" role="status" aria-live="polite"></div>
         </div>
     </section>
 
@@ -100,7 +140,7 @@
             <ul class="divide-y divide-skynet-border">
                 @foreach (var item in Model.Items)
                 {
-                    <li class="flex flex-wrap items-start gap-x-6 gap-y-3 px-5 py-4 text-zinc-300">
+                    <li id="wsItem-@item.Id" class="flex flex-wrap items-start gap-x-6 gap-y-3 px-5 py-4 text-zinc-300">
                         <img src="?handler=Preview&id=@item.Id&m=@item.MetaRev" width="64" height="64" loading="lazy" alt="" class="h-16 w-16 shrink-0 rounded-lg border border-skynet-border bg-skynet-black object-cover" />
                         <div class="min-w-0 flex-1 basis-52">
                             <p class="break-words font-bold text-white">@item.Title</p>
@@ -151,7 +191,10 @@
                             {
                                 <p class="mt-2 break-words text-xs text-skynet-muted"><span class="font-bold">Steam snapshot:</span> @item.SteamSubscriptions.ToString("N0") subscribers, @item.SteamFavorited.ToString("N0") favorites, @item.SteamViews.ToString("N0") views (read-only numbers from @WorkshopModel.FormatTime((uint)item.SteamSnapshotAt); they are not SKYNET votes)</p>
                             }
-                            <p class="mt-2 break-words text-xs text-skynet-muted"><span class="font-bold">Licence:</span> @(item.License.Length == 0 ? "not confirmed" : item.License)</p>
+                            @if (item.License.Length > 0 && !item.License.StartsWith("UNCONFIRMED", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <p class="mt-2 break-words text-xs text-skynet-muted"><span class="font-bold">Licence:</span> @item.License</p>
+                            }
                             @if (item.DroppedCount > 0)
                             {
                                 <p class="mt-1 break-words text-xs text-yellow-500"><span class="font-bold">Skipped @item.DroppedCount file@(item.DroppedCount == 1 ? "" : "s") (type not allowed):</span> @string.Join(", ", item.DroppedFiles)@(item.DroppedCount > item.DroppedFiles.Count ? " and " + (item.DroppedCount - item.DroppedFiles.Count) + " more" : "")</p>
@@ -178,7 +221,7 @@
                                 </form>
                             }
                             <button type="button" aria-label="Edit @item.Title" title="Edit" class="@iconBtn"
-                                    data-id="@item.Id" data-steam="@(item.SourceId != 0 ? item.SourceId.ToString() : (item.CanFetchMetadata ? item.Id.ToString() : ""))" data-title="@item.Title" data-description="@item.Description" data-license="@item.License" data-source="@item.SourceNote"
+                                    data-id="@item.Id" data-steam="@(item.SourceId != 0 ? item.SourceId.ToString() : (item.CanFetchMetadata ? item.Id.ToString() : ""))" data-title="@item.Title" data-description="@item.Description" data-license="@(item.License.StartsWith("UNCONFIRMED", StringComparison.OrdinalIgnoreCase) ? "" : item.License)" data-source="@item.SourceNote"
                                     onclick="openWsEdit(this)"><i class="fas fa-pen text-[11px]"></i></button>
                             <form method="post" asp-page-handler="Visibility" OnComplete="onWsResult" class="shrink-0">
                                 <input type="hidden" name="id" value="@item.Id" />
@@ -250,7 +293,7 @@
                     <textarea id="wsEditDescription" name="description" rows="5" maxlength="7999" class="@areaClass"></textarea>
                 </div>
                 <div>
-                    <label for="wsEditLicense" class="@labelClass">Licence note <span class="normal-case tracking-normal text-skynet-muted/60">(required to show the item)</span></label>
+                    <label for="wsEditLicense" class="@labelClass">Licence note <span class="normal-case tracking-normal text-skynet-muted/60">(optional)</span></label>
                     <input id="wsEditLicense" name="license" maxlength="512" autocomplete="off" class="@inputClass" />
                 </div>
                 <div>
@@ -359,6 +402,14 @@
     }
     function wsRenderFetch(s, fromPoll) {
         var btn = document.getElementById('wsFetchBtn');
+        var suggRows = document.querySelectorAll('[data-sugg-id]');
+        suggRows.forEach(function (row) {
+            var mine = s.state === 'running' && row.dataset.suggId === String(s.itemId);
+            var busy = row.querySelector('.ws-sugg-busy'), add = row.querySelector('.ws-sugg-add'), b = row.querySelector('.ws-add-btn');
+            if (busy) { busy.classList.toggle('hidden', !mine); busy.classList.toggle('inline-flex', mine); }
+            if (add) add.classList.toggle('hidden', mine);
+            if (b) b.disabled = s.state === 'running';
+        });
         if (s.state === 'running') {
             btn.disabled = true;
             wsStatusBox('Working on item ' + s.itemId + '... this can take a few minutes.', 'info');
@@ -389,7 +440,7 @@
     }
     function onWsFetchStarted(data) {
         if (data && data.success) {
-            wsRenderFetch({ state: 'running', itemId: document.getElementById('wsFetchId').value }, false);
+            wsRenderFetch({ state: 'running', itemId: (data && data.id) || document.getElementById('wsFetchId').value }, false);
         } else {
             wsStatusBox(data && data.message ? data.message : 'Could not start the fetch.', 'error');
         }

@@ -25,6 +25,7 @@ public class WorkshopModel : PageModel
     public int ForeignRowsTotal { get; private set; }
     public WorkshopFetchStatus Fetch { get; private set; } = new();
     public WorkshopDotaBuild? DotaBuild { get; private set; }
+    public IReadOnlyList<WorkshopSuggestionState> Suggestions { get; private set; } = Array.Empty<WorkshopSuggestionState>();
 
     [TempData]
     public string StatusMessage { get; set; } = string.Empty;
@@ -48,6 +49,7 @@ public class WorkshopModel : PageModel
         ForeignRows = _workshop.ListForeignRows();
         ForeignRowsTotal = _workshop.CountForeignRows();
         Fetch = _workshop.TakeFetchStatus();
+        Suggestions = WorkshopSuggestions.Compute(_workshop.Suggestions, Items, Fetch); // the list and the hosted rows are read once above
         DotaBuild = _state.GetWorkshopDotaBuild();
         return Page();
     }
@@ -100,6 +102,21 @@ public class WorkshopModel : PageModel
         if (IsAjax())
         {
             return new JsonResult(new { success = result.Success, message = result.Message, started = result.Success });
+        }
+
+        StatusMessage = (result.Success ? string.Empty : "Could not start: ") + result.Message;
+        return RedirectToPage();
+    }
+
+    /// <summary>One click on a suggested script: only ids of the configured list are accepted.</summary>
+    public IActionResult OnPostAddSuggestion(string? itemId)
+    {
+        if (!IsAdmin()) return Denied();
+        var result = _workshop.AddSuggestion(itemId);
+        Audit("workshop.suggestion.add", ulong.TryParse(itemId, out var id) ? id : 0, result.Success);
+        if (IsAjax())
+        {
+            return new JsonResult(new { success = result.Success, message = result.Message, started = result.Success, id = itemId });
         }
 
         StatusMessage = (result.Success ? string.Empty : "Could not start: ") + result.Message;
