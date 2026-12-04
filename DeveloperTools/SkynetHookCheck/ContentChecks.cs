@@ -92,7 +92,7 @@ internal static partial class ContentChecks
         try
         {
             Srv.C = new Cfg { AppId = 480, ReportedAppId = 480, AccountId = 1000, Language = "english", Server = "http://127.0.0.1:9/" };   // a closed port: a check that forgets its own server never reaches a real one
-            SteamUGC.AutoStartOnSubscribe = false;
+            SteamUGC.AutoStartOnSubscribe = false; SteamUGC.AutoStartSubscribed = false;
             Srv.SelfId = 76561197960266728UL;
             N.DataDir = tmp;
             Drain(false); Drain(true);

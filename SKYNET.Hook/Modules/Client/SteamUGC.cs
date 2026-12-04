@@ -164,8 +164,8 @@ internal static partial class SteamUGC
             case "RequestUGCDetails": return (o, r) => RequestDetails(o, (ulong)r[1], DetailsEnd(o.Spec, old));
             case "SubscribeItem": return (o, r) => Subscribe(o, (ulong)r[1]);
             case "UnsubscribeItem": return (o, r) => Unsubscribe(o, (ulong)r[1]);
-            case "GetNumSubscribedItems": { var f = row.ParamNames.Length == 1; return (o, r) => Subscribed(f && (r[1] & 0xFF) != 0).Count; }
-            case "GetSubscribedItems": { var f = row.ParamNames.Length == 3; return (o, r) => GetSubscribed((IntPtr)r[1], (uint)r[2], f && (r[3] & 0xFF) != 0); }
+            case "GetNumSubscribedItems": { var f = row.ParamNames.Length == 1; return (o, r) => { AutoSyncSoon(); return Subscribed(f && (r[1] & 0xFF) != 0).Count; }; }
+            case "GetSubscribedItems": { var f = row.ParamNames.Length == 3; return (o, r) => { AutoSyncSoon(); return GetSubscribed((IntPtr)r[1], (uint)r[2], f && (r[3] & 0xFF) != 0); }; }
             case "GetItemState": return (o, r) => ItemState((ulong)r[1]);
             case "GetItemInstallInfo": { var legacy = Array.IndexOf(row.ParamNames, "pbLegacyItem") >= 0; var stamp = Array.IndexOf(row.ParamNames, "punTimeStamp") >= 0; return (o, r) => InstallInfo((ulong)r[1], (IntPtr)r[2], (IntPtr)r[3], (uint)r[4], row.ParamNames.Length > 4 ? (IntPtr)r[5] : IntPtr.Zero, stamp, legacy); }
             case "DownloadItem": return (o, r) => StartDownload((ulong)r[1], o.Gs) ? 1 : 0;
@@ -198,7 +198,9 @@ internal static partial class SteamUGC
     // ---- subscriptions (session snapshot) ----
 
     /// <summary>Called with the session response: keeps the subscriptions of this app that carry their item (WorkshopManager.IsValidSubscription).</summary>
-    public static void Snapshot(object? session)
+    public static void Snapshot(object? session) { SnapshotCore(session); AutoSyncSoon(); }
+
+    private static void SnapshotCore(object? session)
     {
         var subs = new Dictionary<ulong, Sub>();
         foreach (var s in J.L(session, "WorkshopSubscriptions"))
@@ -396,7 +398,7 @@ internal static partial class SteamUGC
             var sub = J.Get(res, "Subscription");
             if (res == null) { Hub.CompleteCall(c, 1313, Done(LastStatus >= 400 && LastStatus < 500 ? EFileNotFound : ENoConnection)); return; }   // 4xx: the server refused this item (hidden / not served)
             if (!J.B(res, "Success") || sub == null) { Hub.CompleteCall(c, 1313, Done(EFileNotFound)); return; }
-            Snapshot(new Dictionary<string, object> { ["WorkshopSubscriptions"] = Merged(sub) });
+            SnapshotCore(new Dictionary<string, object> { ["WorkshopSubscriptions"] = Merged(sub) });
             lock (L) Installs.Remove(id);
             if (TryInstall(id, out _)) Hub.Post(3405, N.Struct(32, b => { N.W32(b, 0, (int)Srv.C.ReportedAppId); N.W64(b, 8, id); }), gs);   // ItemInstalled_t
             Hub.CompleteCall(c, 1313, Done(EOk));
