@@ -706,6 +706,10 @@ export class Lobby {
         if (lobby !== null) {
             updateServerInfo(lobby, ctx, request);
             attachServer(ctx, lobby, false);
+        } else {
+            // A local game (the client process is its own server) has no GC lobby: nothing is registered
+            // and equip changes go to the owner client only (it reads them from its own SO cache).
+            ctx.logger.info("server info steam=" + ctx.steamId + " without a lobby: no server registered");
         }
 
         return true;

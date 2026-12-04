@@ -123,6 +123,7 @@ public static class GcScriptSelfCheck
         ok &= ExpectDedicatedAttachFlow(plugin, context, friendContext, serverContext, queuedMessages, write);
         ok &= ExpectEquipVisibleCatalogItemFlow(plugin, context, serverContext.SteamId, queuedMessages, write);
         ok &= ExpectEquipSwapSequenceFlow(plugin, context, serverContext.SteamId, queuedMessages, write);
+        ok &= ExpectEquipRecipientsFlow(plugin, context, friendContext, serverContext.SteamId, queuedMessages, write);
         ok &= ExpectItemStyleFlow(plugin, context, write);
         ok &= ExpectConnectedPlayersFlow(plugin, context, serverContext, queuedMessages, write);
         ok &= ExpectHelloAfterInvitedLobbyGoneFlow(plugin, context, friendContext, queuedMessages, write);
@@ -1431,6 +1432,56 @@ public static class GcScriptSelfCheck
             && updates[1].Any(item => item.DefIndex == 1001 && item.EquippedStates.Count == 1)
             && toServer.Contains(23u) && toServer.Contains(21u) && toServer.Count(t => t == 26) == 1;
         write($"equip swap sequence flow -> client=[{string.Join(",", types)}], server=[{string.Join(",", toServer)}], ok={ok}");
+        return ok;
+    }
+
+    // Recipients of an equip: every client gets its own sequence; the lobby's dedicated server gets the changes of each player
+    // under that player's owner; a client without a lobby (local game, its own server) gets only its own sequence and nothing
+    // is queued for any server.
+    private static bool ExpectEquipRecipientsFlow(
+        GameCoordinatorScriptPlugin plugin,
+        GameCoordinatorContext leader,
+        GameCoordinatorContext friend,
+        ulong serverSteamId,
+        List<(ulong SteamId, ApiGCMessage Message)> queuedMessages,
+        Action<string> write)
+    {
+        CMsgClientToGCEquipItems EquipRequest(ulong steamId)
+        {
+            var request = new CMsgClientToGCEquipItems();
+            request.Equips.Add(new CMsgAdjustItemEquippedState { ItemId = BuildDotaItemInstanceId(steamId, 1002), NewClass = 1, NewSlot = 4, StyleIndex = 0 });
+            return request;
+        }
+
+        // two clients in one lobby with a server: the friend's change reaches the server under the friend's owner
+        queuedMessages.Clear();
+        var friendResponse = plugin.Exchange(friend, Request(2569, Serialize(EquipRequest(friend.SteamId))));
+        var friendTypes = friendResponse.Messages.Select(message => message.MessageType).ToArray();
+        var serverMessages = queuedMessages.Where(item => item.SteamId == serverSteamId).Select(item => item.Message).ToList();
+        var friendFinal = serverMessages.LastOrDefault(message => message.MessageType == 26);
+        var friendOwner = friendFinal == null ? 0UL : Deserialize<CMsgSOMultipleObjects>(friendFinal.PayloadBase64).OwnerSoid?.Id ?? 0UL;
+        var singles = serverMessages.Where(message => message.MessageType == 21)
+            .Select(message => Deserialize<CMsgSOSingleObject>(message.PayloadBase64).OwnerSoid?.Id ?? 0UL).ToArray();
+        var twoClients = friendResponse.Handled
+            && friendTypes.Contains(2570u) && friendTypes.Count(t => t == 26) == 2
+            && friendOwner == friend.SteamId
+            && singles.Length > 0 && singles.All(id => id == friend.SteamId)
+            && queuedMessages.All(item => item.SteamId == serverSteamId);
+
+        // no lobby (local game): a stranger with no lobby, plus a server info that finds no lobby
+        var local = new GameCoordinatorContext { AppId = DotaAppId, SteamId = 76561197960299998UL, AccountId = 15899998, PersonaName = "GcScriptLocal", ClientIp = "192.168.212.250" };
+        var localServer = new GameCoordinatorContext { AppId = DotaAppId, SteamId = 85568397966950860UL, AccountId = 0, PersonaName = "GcScriptLocalServer", ClientIp = "192.168.212.250" };
+        queuedMessages.Clear();
+        var info = plugin.Exchange(localServer, RequestFor(localServer, 4508, Serialize(new CMsgGameServerInfo { ServerPort = 27016 }), gameServer: true));
+        var localResponse = plugin.Exchange(local, Request(2569, Serialize(EquipRequest(local.SteamId))));
+        var localTypes = localResponse.Messages.Select(message => message.MessageType).ToArray();
+        var localOk = info.Handled && info.Messages.Count == 0
+            && localResponse.Handled && localTypes.SequenceEqual(new uint[] { 21, 26, 26, 2570 })
+            && queuedMessages.Count == 0;
+
+        var ok = twoClients && localOk;
+        write($"equip recipients flow -> friend=[{string.Join(",", friendTypes)}], friendServer=[{string.Join(",", serverMessages.Select(m => m.MessageType))}], " +
+              $"local=[{string.Join(",", localTypes)}], localQueued={queuedMessages.Count}, twoClients={twoClients}, local={localOk}, ok={ok}");
         return ok;
     }
 
