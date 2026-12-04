@@ -401,7 +401,7 @@ Does not compile:
   several array-pattern declarators in one statement (`const [a] = x, [b] = y;`: "Unexpected token: Comma"); write one
   `const` per pattern. A nested pattern with its own rest (`const [a, [b, ...r]] = rows`) works.
 - `for (const v of list)` with `list: any[]`, a string literal or a tuple is a compile error ("for...of requires an iterable
-  value"); type the array (`string[]`) or use an index loop. `Float32Array` and `Float64Array` are not iterable
+  value"); type the array (`string[]`) or use an index loop. `Uint8Array` is the only typed array: `new Int8Array`, `Int16Array`, `Uint16Array`, `Int32Array`, `Uint32Array`, `Float32Array`, `Float64Array`, `BigInt64Array` or `BigUint64Array` is a compile error
 - `Error.captureStackTrace` and the members of `AggregateError` do not exist, and `return a, b` and `throw a, b` do not parse
 - inheritance beyond a plain base: a derived class of a generic base (`class IntBox extends Box<number> {}`: the base
   members are not found, `super(...)` in it is rejected), a class that extends `Map` or `Array` (their members are not found),
@@ -438,7 +438,7 @@ Does not compile:
   `!== undefined` alone on a type that also holds `null`. Copy to a local (`const x = this.x`) first
 - `Object.keys` of a `Map` throws a TypeError ("requires a supported ordinary value"); `Object.is` does not exist
 - missing members: `TextDecoder`, `btoa`, `substr`,
-  `localeCompare`, `Number#toString/toFixed`, `Uint8Array#fill/indexOf/buffer`, `Uint8Array.from`,
+  `localeCompare`, `Number#toString/toFixed`, `Uint8Array#buffer`,
   `hasOwnProperty`, `Symbol`, `globalThis`, `structuredClone`, `setTimeout`, the `Promise` global (async functions work;
   only a direct `await Promise.resolve(x)` exists)
 
@@ -489,6 +489,17 @@ Compiles but misbehaves:
 - `s += x` is O(n^2); build large strings with `Array#join`. Per-byte loops over bodies are slow (about 3 us per
   `Uint8Array` access): use the host helpers (`enc`, `crypto`).
 - `Uint8Array#subarray` aliases, `slice` copies; a byte array from the host aliases the host buffer.
+- `Uint8Array.of(...)` and `Uint8Array.from(source, mapFn?)` (arrays, `Uint8Array`, `Set`, `Map`, strings by code point, generators,
+  array-likes) exist on `Uint8Array` and on its `const` aliases only: not through `let`, a parameter, a property or an
+  imported alias. A function as the source gives an empty result, spread arguments are materialized without the memory
+  quotas, and `Uint8ClampedArray` is `Uint8Array` modulo 256.
+- class `get`/`set` accessors run on a receiver typed with the class, on one typed with an interface the class
+  implements, and as a static accessor through the class name. A class with accessors cannot share its name with another
+  class nor be named `Object` or like a builtin `Error`, an accessor cannot share a name with a field or a method, and
+  methods are not virtual in a call through a base-typed variable (`const b: Base = new Derived(); b.m()` runs the
+  `Base` method).
+- a call by name (`x.m()` with `x` typed `any`, an interface or a union) looks the method up in the class of each receiver; a
+  class instance that lacks `m` runs the `m` the same call site resolved before, where JavaScript throws a `TypeError`.
 - the instruction budget, time limit and memory limit are set by the host (currently 100 million instructions, 10 s,
   256 MB per call). A recursion deeper than the host limit (10 000 frames) throws a catchable `RangeError` ("Maximum call
   stack size exceeded"); recursion through callbacks, constructors and generators is limited more tightly, by the
