@@ -65,7 +65,9 @@ import {
     CSODOTAServerLobby,
     CSODOTAServerStaticLobby,
     CSODOTAStaticLobby,
+    DOTABehaviorLevelt,
     DOTABotDifficulty,
+    DOTACommLevelt,
     DOTALobbyVisibility,
     DOTASelectionPriorityRules,
     LobbyDotaPauseSetting,
@@ -825,11 +827,13 @@ export class Lobby {
                 lowPriority: false,
                 isNewPlayer: profile.lifetimeGames < 10,
                 isGuidePlayer: false,
-                // comm_level / behavior_level are small tier indices, not the
-                // raw score. The legacy GC left them unset; feeding the raw
-                // 10000 here made the client clamp it to the max tier (shown as
-                // "11"). Publish only the raw score fields, which carry the
-                // 0-10000 value the client actually displays.
+                // The dedicated server gates pausing and similar privileges on
+                // these tier indices (not the raw score). Always publish the
+                // top tier; the 0-10000 score fields keep carrying the value
+                // the client displays. Sending the raw score here instead of a
+                // tier made the client show "11".
+                behaviorLevel: DOTABehaviorLevelt.DotaBehaviorLevelCoaching,
+                commLevel: DOTACommLevelt.DotaCommLevelAlliedAbility,
                 wins: profile.globalStats.gamesWon,
                 losses: profile.globalStats.gamesLost,
                 commScore: conduct.rawBehaviorScore,
