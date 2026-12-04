@@ -500,6 +500,8 @@ Compiles but misbehaves:
   `Base` method).
 - a call by name (`x.m()` with `x` typed `any`, an interface or a union) looks the method up in the class of each receiver; a
   class instance that lacks `m` runs the `m` the same call site resolved before, where JavaScript throws a `TypeError`.
+  A method inherited from a base class and called by name through a union or an interface throws a `TypeError` unless that call
+  site already ran the class that declares it. `new` through an alias or a subclass of another typed array still compiles.
 - the instruction budget, time limit and memory limit are set by the host (currently 100 million instructions, 10 s,
   256 MB per call). A recursion deeper than the host limit (10 000 frames) throws a catchable `RangeError` ("Maximum call
   stack size exceeded"); recursion through callbacks, constructors and generators is limited more tightly, by the
