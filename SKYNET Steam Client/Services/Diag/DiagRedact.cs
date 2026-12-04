@@ -40,7 +40,8 @@ public sealed class DiagRedact
     /// <summary>VDF/JSON-ish `"PersonaName" "Some Body"`, `"AccountName" "x"`.</summary>
     private static readonly Regex Vdf = R(@"(?i)(""(?:persona_?name|account_?name|nick_?name|steam_?id|account_?id|real_?name)""\s*[:\s]\s*"")[^""\r\n]{0,200}("")");
     private static readonly Regex Instance = R(@"(?i)(ClientInstanceId\s*=\s*)[^\s,;]+");
-    private static readonly Regex Account = R(@"(?i)\b(account(?:id)?\s*=\s*)(\d+)");
+    /// <summary>Unquoted `name=value` / `name: value` for account, steam id, nick, real and user names: a number keeps its last 4 digits, text runs to a comma, semicolon, ampersand or the end of the line (at most 200 characters, no nested quantifier). persona is covered by <see cref="Persona"/>; a value that is already redacted is left alone.</summary>
+    private static readonly Regex Ident = R(@"(?i)\b(account_?id|steam_?id|nick_?name|real_?name|user_?name|account|user)(\s{0,3}[=:]\s{0,3})(?!<redacted>|\*\*\*)(\d+|[^,;&\r\n]{1,200})");
     /// <summary>A SteamID64 is 17 digits, but ids of other shapes exist: every run of 17 or more digits is masked.</summary>
     private static readonly Regex LongId = R(@"(?<![\w.])\d{17,}(?![\w])");
     private static readonly Regex Url = R(@"(?i)\b([a-z][a-z0-9+.\-]*)://([^\s""'<>/?#]*)([^\s""'<>?#]*)(?:[?#][^\s""'<>]*)?");
@@ -66,9 +67,9 @@ public sealed class DiagRedact
             s = FallbackPersona.Replace(s, "${1}<redacted>");
             s = Vdf.Replace(s, "${1}<redacted>${2}");
             s = Instance.Replace(s, "${1}<redacted>");
-            s = Account.Replace(s, m => m.Groups[1].Value + "***" + Last4(m.Groups[2].Value));
             s = LongId.Replace(s, m => "***" + Last4(m.Value));
             s = Url.Replace(s, m => m.Groups[1].Value + "://<host-redacted>" + (m.Groups[3].Value.Length > 0 ? m.Groups[3].Value : "/"));
+            s = Ident.Replace(s, m => m.Groups[1].Value + m.Groups[2].Value + (IsDigits(m.Groups[3].Value) ? "***" + Last4(m.Groups[3].Value) : "<redacted>"));
             s = Unc.Replace(s, "<path>");
             s = WinPath.Replace(s, m => MapPath(m.Value));
             s = Ipv4.Replace(s, "<ip>");
@@ -117,6 +118,8 @@ public sealed class DiagRedact
         if (_profile.Length > 3 && (n.Equals(_profile, StringComparison.OrdinalIgnoreCase) || n.StartsWith(_profile + "\\", StringComparison.OrdinalIgnoreCase))) return "%USERPROFILE%\\...";
         return "<path>";
     }
+
+    private static bool IsDigits(string v) { foreach (var c in v) if (c < '0' || c > '9') return false; return v.Length > 0; }
 
     private static string Last4(string digits) => digits.Length <= 4 ? digits : digits.Substring(digits.Length - 4);
 }

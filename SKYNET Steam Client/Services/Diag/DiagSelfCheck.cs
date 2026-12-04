@@ -137,6 +137,10 @@ internal static partial class DiagSelfCheck
             ("\\\\fileserver\\share\\secret\\x.txt", new[] { "fileserver", "secret" }, new[] { "<path>" }),
             ("\"PersonaName\"\t\t\"Some Body\" \"AccountName\" \"loginname\" \"SteamID\" \"76561198012345678\"", new[] { "Some Body", "loginname", "76561198012345678" }, new[] { "\"PersonaName\"" }),
             ("ids 12345678901234567 and 1234567890123456789012 and 98765432109876543", new[] { "12345678901234567", "1234567890123456789012", "98765432109876543" }, new[] { "ids" }),
+            ("account_id=4411223344 nick_name=Bob real_name: Jane Roe, username=jdoe; user: Al & accountid=77 steam_id=55", new[] { "4411223344", "Bob", "Jane Roe", "jdoe", "Al", "accountid=77", "steam_id=55" }, new[] { "account_id=***3344", "nick_name=" }),
+            ("12.5 [3] session ok steamId=76561198012345678 persona=Mr Bob", new[] { "Mr Bob", "76561198012345678" }, new[] { "session ok steamId=***5678", "persona=" }),
+            ("user experience improved; the account was created; user: ", new string[0], new[] { "user experience improved", "the account was created" }),
+            ("persona=Some One server=http://10.1.2.3:27080/ logSuffix=x account=5551234 lang=english", new[] { "Some One", "10.1.2.3", "5551234" }, new[] { "logSuffix=x", "lang=english" }),
             ("memory dump: saved 20 KB, local only: C:\\Users\\alice\\AppData\\Roaming\\SKYNET\\client\\diagnostics\\dumps\\g\\hang.dmp", new[] { "alice", "AppData" }, new[] { "memory dump: saved 20 KB" }),
         };
         var ok = true;
