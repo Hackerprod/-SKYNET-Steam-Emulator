@@ -58,7 +58,7 @@ internal static partial class SteamUGC
     internal static int LiveQueries { get { lock (L) return Queries.Count; } }
     private static int _qPending;
     private static readonly HashSet<ulong> HostedIds = new HashSet<ulong>();
-    /// <summary>Explicit install root (a self-test or the launcher); null = Root() decides: SKYNET_WORKSHOP_ROOT, else GameDir\\SKYNET\\Workshop.</summary>
+    /// <summary>Explicit install root (a self-test or the launcher); null = Root() decides: SKYNET_WORKSHOP_ROOT, else DefaultRoot (game\\dota\\scripts\\vscripts\\skynet_ws, or GameDir\\SKYNET\\Workshop).</summary>
     internal static string? WorkshopRoot;
 
     // ---- handles ----

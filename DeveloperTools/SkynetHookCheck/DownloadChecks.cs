@@ -435,7 +435,38 @@ internal static partial class ContentChecks
                     var r3 = SteamUGC.Root();
                     Environment.SetEnvironmentVariable("SKYNET_WORKSHOP_ROOT", "\\\\server\\share\\w");
                     var r4 = SteamUGC.Root();
-                    Check(r1 == dflt && r2 == Path.Combine(work, "envroot") && r3 == null && r4 == null, "install root: default <GameDir>\\SKYNET\\Workshop, SKYNET_WORKSHOP_ROOT overrides, a Steam workshop folder or a UNC path is refused (" + r1 + " | " + r2 + " | " + r3 + " | " + r4 + ")");
+                    Check(r1 == dflt && r2 == Path.Combine(work, "envroot") && r3 == null && r4 == null, "install root: default <GameDir>\\SKYNET\\Workshop (no scripts\\vscripts), SKYNET_WORKSHOP_ROOT overrides, a Steam workshop folder or a UNC path is refused (" + r1 + " | " + r2 + " | " + r3 + " | " + r4 + ")");
+                    // default root with a Dota-like layout: game\dota\scripts\vscripts present -> skynet_ws under it; the old root is left alone
+                    var gameDirOld = SteamApps.GameDir;
+                    try
+                    {
+                        var dg = Path.Combine(work, "DotaLayout", "game", "bin", "win64"); Directory.CreateDirectory(dg);
+                        SteamApps.GameDir = dg; Environment.SetEnvironmentVariable("SKYNET_WORKSHOP_ROOT", null);
+                        var oldRoot = Path.Combine(dg, "SKYNET", "Workshop");
+                        var n0 = SteamUGC.Root();
+                        Check(n0 == oldRoot, "default root without scripts\\vscripts falls back to <GameDir>\\SKYNET\\Workshop (" + n0 + ")");
+                        var vsDir = Path.Combine(work, "DotaLayout", "game", "dota", "scripts", "vscripts"); Directory.CreateDirectory(vsDir);
+                        Directory.CreateDirectory(Path.Combine(oldRoot, "Content", "570", "1")); File.WriteAllText(Path.Combine(oldRoot, "Content", "570", "1", "keep.txt"), "old");
+                        var n1 = SteamUGC.Root();
+                        Check(n1 == Path.Combine(vsDir, "skynet_ws") && !n1!.Contains(".."), "default root with game\\dota\\scripts\\vscripts is game\\dota\\scripts\\vscripts\\skynet_ws, normalised (" + n1 + ")");
+                        Check(File.ReadAllText(Path.Combine(oldRoot, "Content", "570", "1", "keep.txt")) == "old", "the old default root is left untouched");
+                        SteamApps.GameDir = dg + "\\";
+                        Check(SteamUGC.Root() == n1, "a trailing separator on GameDir gives the same default root");
+                        SteamApps.GameDir = Path.Combine(work, "DotaLayout", "game", "bin", "win64", ".", "..", "win64");
+                        Check(SteamUGC.Root() == n1, "dot segments in GameDir are normalised");
+                        SteamApps.GameDir = dg;
+                        Environment.SetEnvironmentVariable("SKYNET_WORKSHOP_ROOT", Path.Combine(work, "envroot2"));
+                        Check(SteamUGC.Root() == Path.Combine(work, "envroot2"), "SKYNET_WORKSHOP_ROOT wins over the vscripts default");
+                        Environment.SetEnvironmentVariable("SKYNET_WORKSHOP_ROOT", Path.Combine(vsDir, "..", "x"));
+                        Check(SteamUGC.Root() == null, "'..' in SKYNET_WORKSHOP_ROOT is refused, not resolved");
+                        Environment.SetEnvironmentVariable("SKYNET_WORKSHOP_ROOT", null);
+                        Check(SteamUGC.DefaultRoot(null) == null && SteamUGC.DefaultRoot("") == null, "no game folder known: no default root");
+                        Check(SteamUGC.DefaultRoot(Path.Combine(work, "NoSuchGame", "bin")) == Path.Combine(work, "NoSuchGame", "bin", "SKYNET", "Workshop"), "a layout without dota\\scripts\\vscripts keeps the old default root");
+                        SteamApps.GameDir = Path.Combine(work, "SteamLibrary", "steamapps", "common", "dota 2 beta", "game", "bin", "win64");
+                        var vsSteam = Path.Combine(work, "SteamLibrary", "steamapps", "common", "dota 2 beta", "game", "dota", "scripts", "vscripts"); Directory.CreateDirectory(vsSteam);
+                        Check(SteamUGC.Root() == Path.Combine(vsSteam, "skynet_ws"), "a default root under steamapps\\common (not steamapps\\workshop) is accepted (" + SteamUGC.Root() + ")");
+                    }
+                    finally { SteamApps.GameDir = gameDirOld; }
                 }
                 finally { Environment.SetEnvironmentVariable("SKYNET_WORKSHOP_ROOT", envOld); SteamUGC.WorkshopRoot = root; }
             }
