@@ -75,7 +75,7 @@ public sealed partial class SteamApiStateService
         var zipPath = Path.Combine(work, "admin-upload.zip");
         ZipFile.CreateFromDirectory(source, zipPath);
         var zipResult = admin.ImportZip(zipPath, "", "From zip", "GPL-3.0", "");
-        check(zipResult.Success && WorkshopConstants.IsLocalId(zipResult.PublishedFileId) && admin.ListHosted().Any(i => i.Id == zipResult.PublishedFileId && i.Source == "zip" && i.License == "GPL-3.0"), "admin: a zip import without an id gets a local id and is listed");
+        check(zipResult.Success && zipResult.PublishedFileId >= WorkshopConstants.AliasBase && zipResult.PublishedFileId <= WorkshopConstants.AliasMax && admin.ListHosted().Any(i => i.Id == zipResult.PublishedFileId && i.Source == "zip" && i.License == "GPL-3.0"), "admin: a zip import without an id gets a local id and is listed");
         var badZip = Path.Combine(work, "admin-bad.zip");
         File.WriteAllText(badZip, "this is not a zip");
         check(!admin.ImportZip(badZip, "", "bad", "", "").Success, "admin: a file that is not a zip is refused");

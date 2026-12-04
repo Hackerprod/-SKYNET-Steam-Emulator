@@ -322,18 +322,24 @@ public sealed class WorkshopImportService
         return name;
     }
 
+    /// <summary>Content without a Steam id gets the next free id of the alias range too (the game only resolves ids below 2^31).</summary>
     private ulong AllocateLocalId()
     {
         using var db = _db.CreateDbContext();
+        return NextAliasId(db);
+    }
+
+    private static ulong NextAliasId(SteamDbContext db)
+    {
         var highest = db.WorkshopItems.AsNoTracking()
-            .Where(r => r.PublishedFileId >= WorkshopConstants.LocalIdBase && r.PublishedFileId < WorkshopConstants.LocalIdBase + WorkshopConstants.LocalIdSpan)
+            .Where(r => r.PublishedFileId >= WorkshopConstants.AliasBase && r.PublishedFileId <= WorkshopConstants.AliasMax)
             .Select(r => r.PublishedFileId)
             .AsEnumerable()
-            .DefaultIfEmpty(WorkshopConstants.LocalIdBase)
+            .DefaultIfEmpty(WorkshopConstants.AliasBase - 1)
             .Max();
-        if (highest + 1 >= WorkshopConstants.LocalIdBase + WorkshopConstants.LocalIdSpan)
+        if (highest >= WorkshopConstants.AliasMax)
         {
-            throw new InvalidOperationException("the local id range is exhausted");
+            throw new InvalidOperationException("the alias id range (2000000001..2147483647) is exhausted; delete hosted items to free ids");
         }
 
         return highest + 1;
@@ -357,18 +363,7 @@ public sealed class WorkshopImportService
             return known;
         }
 
-        var highest = db.WorkshopItems.AsNoTracking()
-            .Where(r => r.PublishedFileId >= WorkshopConstants.AliasBase && r.PublishedFileId <= WorkshopConstants.AliasMax)
-            .Select(r => r.PublishedFileId)
-            .AsEnumerable()
-            .DefaultIfEmpty(WorkshopConstants.AliasBase - 1)
-            .Max();
-        if (highest >= WorkshopConstants.AliasMax)
-        {
-            throw new InvalidOperationException("the alias id range (2000000001..2147483647) is exhausted; delete hosted items to free ids");
-        }
-
-        return highest + 1;
+        return NextAliasId(db);
     }
 
     /// <summary>Admin action: delete a row a client registered at this id (and its subscriptions) so an import can use the id.</summary>

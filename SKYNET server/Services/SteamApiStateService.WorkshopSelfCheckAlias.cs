@@ -111,7 +111,8 @@ public sealed partial class SteamApiStateService
         check(overflow.Status == WorkshopImportStatus.Invalid && overflow.Message.Contains("range"), "alias: the import service itself refuses ulong.MaxValue");
         check(!admin.ImportFolder(source, "18446744073709551615", "", "", "").Success && !admin.ImportFolder(source, "-1", "", "", "").Success && !admin.ImportFolder(source, "abc", "", "", "").Success, "alias: the admin import refuses the overflow, negative and non-numeric ids");
         var countBefore = admin.ListHosted().Count;
-        check(admin.ImportFolder(source, "", "", "", "").PublishedFileId != 0 && admin.ListHosted().Count == countBefore + 1, "alias: an empty id still means a local id (90_000_000_000 range), unchanged");
+        var localEmpty = admin.ImportFolder(source, "", "", "", "");
+        check(localEmpty.Success && localEmpty.PublishedFileId >= aliasBase && localEmpty.PublishedFileId <= WorkshopConstants.AliasMax && admin.ListHosted().Count == countBefore + 1, "alias: an empty id gets the next free id of the alias range (below 2^31)");
 
         // Exhaustion and start-above-existing in their own database.
         var path = Path.Combine(work, "alias-range.db");
@@ -133,6 +134,17 @@ public sealed partial class SteamApiStateService
         var below = rangeImport.ImportFolder(source, new WorkshopImportRequest { PublishedFileId = Below });
         check(below.Success && below.PublishedFileId == Below && below.SourceId == 0, "alias: 2147483647 (the last id below the threshold) is stored unchanged (and fills the alias range)");
 
+        // Legacy local ids (>= 90_000_000_000, from older databases) are left alone and keep being listed.
+        using (var context = rangeFactory.CreateDbContext())
+        {
+            context.WorkshopItems.Add(new WorkshopItemRecord { PublishedFileId = 90_000_000_005UL, CreatorAppId = 570, ConsumerAppId = 570, Title = "legacy local", Hosted = true, Kind = "botscript", Revision = 1 });
+            context.SaveChanges();
+        }
+
+        var rangeAdmin = new WorkshopAdminService(rangeFactory, rangeImport, steamCmd, null);
+        check(rangeAdmin.ListHosted().Any(i => i.Id == 90_000_000_005UL && i.Title == "legacy local") && GetRow(rangeFactory, 90_000_000_005UL).SourceId == 0, "alias: a legacy local id (90_000_000_005) from an older database is untouched and still listed");
+        var emptyFull = rangeImport.ImportFolder(source, new WorkshopImportRequest());
+        check(emptyFull.Status == WorkshopImportStatus.Invalid && emptyFull.Message.Contains("exhausted"), "alias: an empty id with the range full is refused with the same range message");
         var full = rangeImport.ImportFolder(source, new WorkshopImportRequest { PublishedFileId = Big2 });
         check(full.Status == WorkshopImportStatus.Invalid && full.Message.Contains("exhausted"), "alias: an exhausted range is refused with a clear message" + (full.Success ? string.Empty : " (" + full.Message + ")"));
         var knownStill = rangeImport.ImportFolder(source, new WorkshopImportRequest { PublishedFileId = Big1 });

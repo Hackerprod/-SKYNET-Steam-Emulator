@@ -312,7 +312,7 @@ public sealed partial class SteamApiStateService
         Accepted("two top-level folders plus a root file (nothing stripped)", new[] { E("a/x.lua"), E("b/y.lua"), E("root.lua") });
         var localA = import.ImportZip(MakeZip(new[] { baseEntry }), new WorkshopImportRequest());
         var localB = import.ImportZip(MakeZip(new[] { baseEntry }), new WorkshopImportRequest());
-        check(localA.Success && localA.PublishedFileId == 90_000_000_001UL && localB.PublishedFileId == 90_000_000_002UL, "ids without a Steam id come from the local range 90_000_000_000 + n");
+        check(localA.Success && localB.Success && localA.PublishedFileId >= WorkshopConstants.AliasBase && localA.PublishedFileId <= WorkshopConstants.AliasMax && localB.PublishedFileId == localA.PublishedFileId + 1, "ids without a Steam id come from the alias range 2000000001..2147483647 (first free = highest + 1)");
 
         // ---- path rules ------------------------------------------------------------------------------
         Refused("zip-slip ../x", new[] { baseEntry, E("../x.lua") }, "zip-slip");

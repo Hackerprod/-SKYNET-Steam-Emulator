@@ -13,7 +13,7 @@ public static class WorkshopConstants
     public const int VisibilityPublic = 0;
     public const int VisibilityPrivate = 2;
 
-    /// <summary>Content without a Steam id gets <c>LocalIdBase + n</c>; clients can never create or overwrite ids in this range.</summary>
+    /// <summary>Legacy range: content without a Steam id used to get <c>LocalIdBase + n</c> (now the alias range); rows already there stay served, and clients still cannot create or overwrite ids in it.</summary>
     public const ulong LocalIdBase = 90_000_000_000UL;
     public const ulong LocalIdSpan = 1_000_000_000UL;
 
