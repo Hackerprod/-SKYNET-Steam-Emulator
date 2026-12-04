@@ -352,7 +352,7 @@ and prettier and replay recorded requests in the VM harness.
 
 The runtime compiles its own subset of TypeScript, not tsc. Several constructs fail to compile and a few compile but do
 the wrong thing silently. `eslint` rejects most of them (`no-restricted-syntax` in `eslint.config.js`); the rest is
-here. Everything below was observed with the pinned runtime and is covered by the VM tests where it matters.
+here. Everything below applies to the pinned runtime; the VM tests (`tests/vm`) cover it.
 
 ### Null and undefined
 
@@ -371,19 +371,16 @@ through `null` or `undefined` behaves as in JavaScript. Every one of these is an
   (`const { ...r } = n`, `const [...r] = u`) is a `TypeError` too
 
 An array or call spread, a rest in a destructuring and `for (const x of ...)` over `null`, `undefined`, a number, `true`, an
-object (`{}`) or a bigint throw a catchable `TypeError` as well, and `"x" in v` throws a `TypeError` for `null`,
-`undefined`, a number, a boolean and a string (`tests/vm/iterables`). Iteration: strings, `Set`, `Map` and
-generators work in an array spread, a call spread, a rest (`const [a, ...r] = new Set([1, 2, 3])`) and `Array.from`
-(`Array.from(gen)`, `[...gen]`), and `for (const x of generator)` runs lazily and closes the generator on `break`, `return`
-and `throw`. An array pattern (`const [a, b] = x`, `[a, b] = x`, nested and parameter patterns) reads in iteration order when `x` is a
-`Set`, a `Map` or a string of static type. Still different from JavaScript: the same pattern over an `any`, a union or a generator
-source, as the property of an object pattern or inside a `for...of` head is read by index (`undefined` for a `Set` or a generator),
-and `push`, `splice` and `unshift` with a spread iterable are a host error. No module
-uses these forms: test `== null` first. What does not throw: `?.`, `??`, `== null` (true for `null` and `undefined`), `{ ...n }` (empty)
-and the read of an absent member of a present object (`undefined`). Typed getters and calls on a possibly null receiver cost
-about 7% with the option on; the option stays on and the TypeScript is fixed instead (a read that can meet `null` is
-guarded with `== null`, `?.` or `??`). A decoded protobuf sub-message that was not sent is `null`, so a read through it needs
-`== null`, not `=== undefined` (see below).
+object or a bigint throw a catchable `TypeError`, and `"x" in v` throws for `null`, `undefined`, a number, a boolean and a
+string (`tests/vm/iterables`). Strings, `Set`, `Map` and generators work in an array spread, a call spread, a rest and
+`Array.from`; `for (const x of generator)` runs lazily and closes the generator on `break`, `return` and `throw`. An array
+pattern reads in iteration order when `x` is a `Set`, a `Map` or a string of static type. Still different from JavaScript:
+the same pattern over an `any`, a union or a generator source, as the property of an object pattern or inside a `for...of`
+head is read by index (`undefined` for a `Set` or a generator), and `push`, `splice` and `unshift` with a spread iterable
+are a host error. What does not throw: `?.`, `??`, `== null` (true for `null` and `undefined`), `{ ...n }` (empty) and the
+read of an absent member of a present object (`undefined`). The option stays on: guard a read that can meet `null` with
+`== null`, `?.` or `??`. A decoded protobuf sub-message that was not sent is `null`, so a read through it needs `== null`,
+not `=== undefined` (see below).
 
 Does not compile:
 
@@ -402,7 +399,7 @@ Does not compile:
   `const` per pattern. A nested pattern with its own rest (`const [a, [b, ...r]] = rows`) works.
 - `for (const v of list)` with `list: any[]`, a string literal or a tuple is a compile error ("for...of requires an iterable
   value"); type the array (`string[]`) or use an index loop. `Uint8Array` is the only typed array: `new Int8Array`, `Int16Array`, `Uint16Array`, `Int32Array`, `Uint32Array`, `Float32Array`, `Float64Array`, `BigInt64Array` or `BigUint64Array` is a compile error
-- `Error.captureStackTrace` and the members of `AggregateError` do not exist, and `return a, b` and `throw a, b` do not parse
+- `Error.captureStackTrace`, the members of `AggregateError`, `return a, b` and `throw a, b` do not exist or parse
 - inheritance beyond a plain base: a derived class of a generic base (`class IntBox extends Box<number> {}`: the base
   members are not found, `super(...)` in it is rejected) and a class that extends `Map` or `Array` (their members are not found). A derived
   class without a constructor of its own forwards its arguments to the base constructor, but a base constructor with a
@@ -412,11 +409,10 @@ Does not compile:
 - `readonly` class fields assigned in the constructor, assigning `array.length`
 - assigning anything that is not an `int32` to an integer member or element of an object or array literal: the integer
   literal widens to `int32`, not to `number`, so `const o = { n: 9 }; o.n = 2.5`, `o.n = Date.now()`,
-  `o.n = Math.floor(x)`, `o.n = parseInt(s)`, `o.n /= 2`, `o.n = o.n / 2`, `let a = 3; o.n = a * 2` and
-  `const a = [9]; a[0] %= 4` are errors ("Cannot assign 'number' to variable of type 'int32'") and a sum that leaves
-  the Int32 range wraps (`{ n: 2147483647 }`, `o.n + 1` is -2147483648). Declare the type: `const o: { n: number } = { n: 9 }`,
-  `const a: number[] = [9]`, or truncate with `| 0`. Strings, booleans, bigints and fractions widen to their base type
-  (`{ s: "a" }` then `s = "b"`); `as const` keeps the literals and makes the members readonly (`tests/vm/widening`)
+  `o.n = Math.floor(x)`, `o.n /= 2` and `const a = [9]; a[0] %= 4` are errors ("Cannot assign 'number' to variable of
+  type 'int32'") and a sum that leaves the Int32 range wraps. Declare the type (`const o: { n: number } = { n: 9 }`,
+  `const a: number[] = [9]`) or truncate with `| 0`. Strings, booleans, bigints and fractions widen to their base type;
+  `as const` keeps the literals and makes the members readonly (`tests/vm/widening`)
 - `const a: uint32 = 7` and `const a: float32 = 1` (an integer literal is only assignable to `int32`/`int64`)
 - an integer literal of 2^63 or more (`f(9223372036854775808)`): write `1e20` or use a bigint
 - a literal with a spread, an `enum` or a sized number (`uint32`, `float32`, ...) in its expected type, an operand of `concat`, `map` or
@@ -425,10 +421,6 @@ Does not compile:
 - `import "./x"` (side effects only), `new m.Class()` and `m` as a value or assignment target with `import * as m`,
   and `export default <expression>` (only `export default name;` works)
 - an array literal mixing types (`[1, "a", null]`): declare it as `any[]` first
-- a literal of the wrong shape against a union or a constructor parameter, which are errors as they should be: an extra
-  property in an object literal (`f({ a: 1, extra: 2 })`, `new C({ a: 1, extra: 2 })`), a lambda that returns the wrong
-  type or array element type in a constructor call, `f(["a"])` against `number[] | null`, `{ kind: "a", y: "q" }`
-  against a discriminated union (only the correct forms below, see "Works", are accepted)
 - narrowing covers a local, a parameter, `this.x` and `a.b.c` paths tested with `!== null`, `!= null`, truthiness,
   `typeof` and an early exit (`tests/vm/narrowing`), and stops where a write could change the value: these do not
   narrow and the use is a compile error ("Cannot return 'number?' ..."): a write to the value inside a loop that reads
@@ -443,8 +435,6 @@ Does not compile:
 
 Compiles but misbehaves:
 
-- `i++` on a module-level `let`, class field initialisers (`class A { v = 3 }`) and `indexOf(x, fromIndex)` work in the
-  pinned runtime (they were broken in the previous pin); `tests/vm/core` covers them.
 - a property, key or element that was never written reads `undefined` (an object literal, a `JSON.parse` or `json.parse`
   result, a `store` row, a class field declared without an initialiser, an optional member, an array index out of range,
   a `Map.get` miss, `Array#find` without a match); an explicit `null` stays `null`. `== null` is true for both and is the
@@ -485,8 +475,8 @@ Compiles but misbehaves:
   `json.parse` answers `null` for it like for malformed text (the limit is fixed).
 - `JSON.stringify` is compact (the indent argument is ignored). An `undefined` object member is left out, an `undefined`
   array element is `null`.
-- `s += x` is O(n^2); build large strings with `Array#join`. Per-byte loops over bodies are slow (about 3 us per
-  `Uint8Array` access): use the host helpers (`enc`, `crypto`).
+- `s += x` is O(n^2); build large strings with `Array#join`. Per-byte loops over bodies are slow: use the host
+  helpers (`enc`, `crypto`).
 - `Uint8Array#subarray` aliases, `slice` copies; a byte array from the host aliases the host buffer.
 - `Uint8Array.of(...)` and `Uint8Array.from(source, mapFn?)` (arrays, `Uint8Array`, `Set`, `Map`, strings by code point, generators,
   array-likes) exist on `Uint8Array` and on its `const` aliases only: not through `let`, a parameter, a property or an
@@ -541,47 +531,37 @@ both 'a.ts' and 'b.ts'`; rename one (classes of the same name with different bas
 - Inside the runtime a module's name is its folder path relative to the common root of all source files (`framework`,
   `<id>`, `tests/vm/<suite>`).
 
-Works (checked): an array or object literal passed where the type is a union (`f([9])` and `f({ x: 1, y: 2 })` against
-`number[] | null`, `Point | null`, `T[] | null | undefined`), a narrowed ternary (`const p: Point | null = flag ? { x: 1, y: 1 } : null`),
-literals in constructor arguments (`new Stack([1, 2], null)`, a lambda argument), discriminated unions picked by `kind`
-(`area({ kind: "circle", radius: 2 })`) and tuple unions (`[number, number] | [string]`; `[T]` is a one-element tuple, not `T[]`; `tests/vm/unions`), a fresh literal in `push`, `unshift`,
-`splice`, `fill`, `with`, `includes`, `indexOf`, `yield` of an annotated generator, `new Set<T>([...])`, `new C<A>(...)` and `satisfies` checked
-against the expected type (a wrong property, a missing one or a wrong element type is a compile error; `tests/vm/literals`); fresh
-literals in object and array literals widen (`const box = { n: 0 }; box.n = 4; box.n += 3; box.n ||= 9`, `{ s: "a" }`,
-`{ ok: false }`, `[9]` then `list[0] = 4`; integers are `int32`, see the int32 limit above; `tests/vm/widening`),
-iterable spread, rest and `Array.from`, the `TypeError` of a spread, rest, `for..of` and `in` over a non-iterable or
-nullish value (`tests/vm/iterables`), `||` and `&&` typed as their operands (`a || 5` with `a: number` is `number`, `s && s + "!"` is `string`, `x || []` keeps the
-array type, `c && 1 || 2` is `number`), `||=` and `&&=` on numbers, strings, members and indexes (`let t = 1; t &&= 7`;
-they do not narrow `let x: number | null` afterwards), a function with local overload signatures (the signatures only type
-the call, one implementation runs), module folders and functions named with `-`, `/` or `.` (`sub-dir`, `sub/dir`
-link separately from `sub_dir`; `tests/vm/logical`), `async`/`await` (async arrows and functions, `await` on sync values), try/catch/rethrow with thrown
-plain objects, `finally` that runs on `return`, `break` and `continue` (a break or continue leaves no handler behind, a throw in `catch` still runs it), `Error#toString`, closures, default and rest parameters (`f(undefined)` takes the default), spread, optional chaining
-(once a `?.` meets `null` or `undefined` the rest of the chain, calls and their arguments included, is not evaluated and
-the result is `undefined`: `lobby?.members.map(...) ?? []`; `tests/vm/optionalchain`), `??`, `??=`, template literals,
-`Error` and `class X extends Error` with `instanceof` across files (`new Error("m")` has `name` "Error", `String(e)`
-is "Error: m", `message` and the own fields of a subclass are readable, `JSON.stringify(e)` shows the own fields only;
-`JSON.parse` failures are a `SyntaxError` ("Invalid JSON document") or a `RangeError` ("JSON.parse exceeds supported
-limits"), `tests/vm/errors`), `Object.keys/values/entries/assign` on plain objects, parsed JSON and host-returned objects (a
-`store` row, a nested value, `req.json()`), destructuring defaults (applied to `undefined` only, not `null`),
-elision in array patterns (`const [, b] = list`, `[a, , c]`; `tests/vm/patterns`), a derived class without a constructor of its own that forwards its arguments to the base constructor, also across files (`tests/vm/classes`), a `let` arrow function used before its initialiser is a catchable `ReferenceError` "Cannot access 'f' before initialization" (`tests/vm/tdz`), regular expression literals that start with `=` or hold a double quote (`/=+$/`, `/"uid":\d+/`),
-nested `Record` writes to an existing row, `Record` keys named `constructor` or `toString` (`tests/vm/lang`),
-per-iteration `let` bindings in `for` loops, `let` arrow functions that are reassigned or recursive and same-named local
-functions in one module (no module uses them), classes at the
-top level (constructor-assigned fields, `implements`), generics, interfaces and type aliases, `Map`, `Set`,
-`for..in` over host objects, `for..of` over arrays and `Uint8Array`, tuple types (`[string, string][]`), optional arrow
-parameters, `+` on `any`, `Date.now()`/`Date.parse`, `JSON.parse` (a `SyntaxError` is catchable), `new TextEncoder().encode(string)`, `BigInt`, negative bigint literals (`-5n`), `Map`/`Set` with `bigint` keys, `Array#includes`, `Record<K, V>` (a function type value too: `Record<string, (req: R) => Resp | Promise<Resp>>`), method shorthand in object literals (`{ open(c) {} }`, `async`, computed names), `interface B extends A, C<T>`, `Promise<Promise<T>>` and `Map<number, Map<string, any>>`, `await` of `Response | Promise<Response>`, `export type { }` re-exports, integer literals up to 2^63-1 (larger ones do not compile: `f(9223372036854775808)` fails with "Value was either too large or too small for an Int64"; write `1e20` or use a bigint), modules that start in
-dependency order (a file after every file it imports, so a module-level `const` read from another file at load is
-initialised; a cycle is a compile error), functions passed as values across files (`app.post(path, handle)`),
-`import * as m` with `m.f(1)`, `m.f` and `m.value`, `export default name;`, `export { x } from`, string
-`split/slice/substring/indexOf/includes/startsWith/endsWith/charCodeAt/padStart/repeat/replaceAll(string)`, array
-`map/filter/reduce/sort/find/some/every/concat/slice/splice/join/forEach`, `new Uint8Array(number[])`, `Math.*`,
-`parseInt`, `Number()`, `/` and `%` with JavaScript results, division by zero as a value, number to text as
-ECMAScript `Number::toString` whatever the host culture (`"" + 3.5` is "3.5", `Infinity`, `1e+21`, `1e-7`, `-0` is
-"0"), `decodeURIComponent`, `decodeURI`, `encodeURIComponent`, `encodeURI` (ECMAScript; a malformed or lone-surrogate
-input throws a `URIError` with `e.name === "URIError"` and `e.message === "URI malformed"`, readable only through
-`catch (e: any)`, which the lint allows in `framework/` and tests only) and `URLSearchParams` (WHATWG: a string with or
-without `?`, an array of pairs, another instance; `get`, `getAll`, `has`, `set`, `append`, `delete`, `sort`,
-`toString`, `size`; parsing never throws).
+Works: an array or object literal where the type is a union (`f([9])` against `number[] | null`, a narrowed ternary),
+discriminated unions picked by `kind` and tuple unions (`[T]` is a one-element tuple, not `T[]`; `tests/vm/unions`), a fresh
+literal in `push`, `unshift`, `splice`, `fill`, `with`, `includes`, `indexOf`, `yield` of an annotated generator,
+`new Set<T>([...])`, `new C<A>(...)` and `satisfies`, checked against the expected type (`tests/vm/literals`); fresh literals
+in object and array literals widen (integers are `int32`, see the int32 limit above); iterable spread, rest and
+`Array.from`; `||` and `&&` typed as their operands, `||=`, `&&=`, `??`, `??=`; a function with local overload signatures
+(one implementation runs); module folders and functions named with `-`, `/` or `.`; `async`/`await` (`await` on sync
+values); try/catch/rethrow with thrown plain objects; `finally` on `return`, `break` and `continue`; closures, default and
+rest parameters (`f(undefined)` takes the default), spread, optional chaining (the rest of the chain is not evaluated once a
+`?.` meets `null` or `undefined`; `tests/vm/optionalchain`), template literals; `Error` and `class X extends Error` with
+`instanceof` across files (`new Error("m")` has `name` "Error", `String(e)` is "Error: m", `JSON.stringify(e)` shows the own
+fields only; a `JSON.parse` failure is a `SyntaxError` or, above the limits, a `RangeError`; `tests/vm/errors`);
+`Object.keys/values/entries/assign` on plain objects, parsed JSON and host-returned objects; destructuring defaults
+(applied to `undefined` only), elision in array patterns; a derived class without a constructor that forwards its
+arguments, also across files; a `let` arrow function used before its initialiser throws a catchable `ReferenceError`;
+regular expression literals that start with `=` or hold a double quote; nested `Record` writes to an existing row, `Record`
+keys named `constructor` or `toString`; per-iteration `let` bindings, reassigned or recursive `let` arrows and same-named
+local functions; classes at the top level, generics, interfaces and type aliases, `Map`, `Set`, `for..in` over host
+objects, `for..of` over arrays and `Uint8Array`, tuple types, `Date.now()`/`Date.parse`, `JSON.parse`,
+`new TextEncoder().encode(string)`, `BigInt` (negative literals, `Map`/`Set` keys), `Record<K, V>` with function values,
+method shorthand in object literals, `interface B extends A, C<T>`, `Promise<Promise<T>>`, `export type { }` re-exports,
+integer literals up to 2^63-1 (larger ones do not compile: write `1e20` or use a bigint); modules start in dependency order
+(a file after every file it imports; a cycle is a compile error); functions passed as values across files;
+`import * as m` with `m.f(1)`, `m.f` and `m.value`; `export default name;`; `export { x } from`; string
+`split/slice/substring/indexOf/includes/startsWith/endsWith/charCodeAt/padStart/repeat/replaceAll(string)`; array
+`map/filter/reduce/sort/find/some/every/concat/slice/splice/join/forEach`; `new Uint8Array(number[])`; `Math.*`, `parseInt`,
+`Number()`; `/` and `%` with JavaScript results; number to text as ECMAScript `Number::toString` whatever the host culture;
+`decodeURIComponent`, `decodeURI`, `encodeURIComponent`, `encodeURI` (a malformed input throws a `URIError` with
+`e.message === "URI malformed"`, readable only through `catch (e: any)`, which the lint allows in `framework/` and tests
+only) and `URLSearchParams` (WHATWG: `get`, `getAll`, `has`, `set`, `append`, `delete`, `sort`, `toString`, `size`;
+parsing never throws).
 
 ## Host functions
 
