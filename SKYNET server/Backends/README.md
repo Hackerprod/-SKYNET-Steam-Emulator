@@ -507,7 +507,7 @@ Compiles but misbehaves:
 - `super.m(...)` and `super["m"](...)` work in methods, accessors, constructors, arrows and field initialisers of a
   derived class; `super` only calls methods that have a body (reading a member as a value, `super.m?.()`, an assignment
   through `super` and calling an abstract method are compile errors), static members have no `super`, and
-  `super(...xs)` with a spread fails at run time (it worked in the previous runtime).
+  `super(...xs)` with a spread fails at run time (use indexed arguments, `super(xs[0], xs[1])`).
 - in a derived class the parameter properties and then the field initialisers run right after `super()` (the order
   tsc emits for ES2020; with native class fields in node the fields are initialised first, before the parameter properties), so a derived class with
   initialised fields or parameter properties needs exactly one `super()` written as a statement of its own constructor
