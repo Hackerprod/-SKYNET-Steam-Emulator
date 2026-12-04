@@ -30,7 +30,7 @@
     <Content Include="Backends\**\*" Exclude="Backends\**\node_modules\**;Backends\tools\**;Backends\tests\**;Backends\package.json;Backends\package-lock.json;Backends\tsconfig.json;Backends\eslint.config.js;Backends\prettier.config.js">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Update="Data\compat\**\*.json">
+    <Content Include="Data\compat\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Update="Assets\WorkshopFixtures\*.json">
@@ -42,6 +42,20 @@
     <None Update="Assets\encrypted-app-ticket-keys.ini">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+  </ItemGroup>
+
+  <!--
+    dotnet watch: runtime-written files must not restart or reload the server. Everything the server writes at runtime
+    (databases and their WAL/SHM files, Workshop uploads and previews, captures, sdr-relays.ini, setup-code.txt, certificates)
+    lives under Data\. Watch reloads every project whenever a NEW file appears in a watched folder (a database creating its
+    -wal file did that hundreds of times), and removing the files from the watch list is not enough for that, so Data\ is kept
+    out of the default item globs altogether (the shipped Data\compat\*.json is included explicitly above).
+  -->
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Data\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <Watch Remove="Data\**" />
   </ItemGroup>
 
   <ItemGroup>

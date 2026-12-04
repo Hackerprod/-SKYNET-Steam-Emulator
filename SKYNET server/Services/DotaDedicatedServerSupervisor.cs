@@ -22,6 +22,7 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
     private readonly int _tvPortOffset;
     private readonly TimeSpan _startupTimeout;
     private readonly bool _showWindow;
+    private readonly int _clientTimeoutSeconds;
     // The dedicated server is always started through the launcher ("SKYNET Steam Client.exe --launch <dota2.exe> -- <args>"), which injects SKYNET.Hook.dll.
     private readonly string _launcherPath;
     private readonly Dictionary<ulong, DedicatedReservation> _reservations = new();
@@ -43,6 +44,8 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
         _tvPortOffset = Math.Clamp(configuration.GetValue("GameCoordinator:Dota:Dedicated:TvPortOffset", 10000), 1, 30000);
         _startupTimeout = TimeSpan.FromSeconds(Math.Clamp(configuration.GetValue("GameCoordinator:Dota:Dedicated:StartupTimeoutSeconds", 120), 10, 180));
         _showWindow = configuration.GetValue("GameCoordinator:Dota:Dedicated:ShowWindow", true);
+        // 0 leaves the engine defaults untouched.
+        _clientTimeoutSeconds = Math.Clamp(configuration.GetValue("GameCoordinator:Dota:Dedicated:ClientTimeoutSeconds", 20), 0, 120);
         _launcherPath = ResolveLauncher(environment.ContentRootPath);
         logger.LogInformation("Dedicated launcher: {Launcher}, ShowWindow={ShowWindow}", _launcherPath, _showWindow);
     }
@@ -202,6 +205,18 @@ public sealed class DotaDedicatedServerSupervisor : BackgroundService
             // default budget. Widen the burst so a legitimate local player is not dropped.
             arguments.Add("+net_limit_sv_message_process_time_ms_drop_burst");
             arguments.Add("10000");
+            // The server drops a fully connected client that sends nothing for a short time ("CheckTimeouts: ... server-decided
+            // timeout of 5.00s with no acks received"). The window is a server.dll convar: 15 s by default, 5 s when the game is
+            // flagged as a tournament game (what these lobbies get), and a loading hitch on a weak PC easily exceeds it.
+            // Raise the general and the tournament windows (the custom-game 30 s and event 60 s ones are already wider).
+            if (_clientTimeoutSeconds > 0)
+            {
+                var timeout = _clientTimeoutSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                arguments.Add("+sv_timeout_when_fully_connected");
+                arguments.Add(timeout);
+                arguments.Add("+sv_timeout_when_fully_connected_tournament");
+                arguments.Add(timeout);
+            }
             arguments.Add("+map");
             arguments.Add(map);
             arguments.Add("-console");
