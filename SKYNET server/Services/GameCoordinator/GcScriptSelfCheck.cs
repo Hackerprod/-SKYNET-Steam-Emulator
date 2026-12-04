@@ -1507,12 +1507,12 @@ public static class GcScriptSelfCheck
             RequestFor(
                 serverContext,
                 7450,
-                Serialize(new CMsgServerToGCRequestBatchPlayerResources { AccountIds = new[] { penalizedContext.AccountId } }),
+                Serialize(new CMsgServerToGCRequestBatchPlayerResources { AccountIds = new[] { penalizedContext.AccountId, freshContext.AccountId } }),
                 gameServer: true));
         var batchReply = batchResponse.Messages.FirstOrDefault(message => message.MessageType == 7451);
         var batch = batchReply == null ? null : Deserialize<CMsgServerToGCRequestBatchPlayerResourcesResponse>(batchReply.PayloadBase64);
-        var resource = batch?.Results.FirstOrDefault();
-        var batchMax = resource != null && !resource.LowPriority && resource.BehaviorScore == 10000 && resource.CommScore == 10000;
+        var batchMax = batch != null && batch.Results.Count == 2 && batch.Results.All(resource => !resource.LowPriority && resource.BehaviorScore == 10000 && resource.CommScore == 10000 &&
+            resource.BehaviorLevel == (int)DOTABehaviorLevelt.DotaBehaviorLevelCoaching && resource.CommLevel == (int)DOTACommLevelt.DotaCommLevelAlliedAbility);
 
         var computed = new DotaStatsStore(dbPath, resolveIdentity) { ComputeConductFromReports = true }.GetConduct(penalizedContext.AccountId);
         var freshComputed = new DotaStatsStore(dbPath, resolveIdentity) { ComputeConductFromReports = true }.GetConduct(freshContext.AccountId);
