@@ -32,6 +32,9 @@ public sealed class DiagThresholds
     public int CpuWindowMs = 10_000;
     public int FastPollMs = 500;
     public int SlowPollMs = 2_000;
+    /// <summary>After <see cref="SteadyAfterMs"/> of a run the poll interval is this long (a hang is still found within HungMs plus one interval).</summary>
+    public int SteadyPollMs = 5_000;
+    public int SteadyAfterMs = 60_000;
     /// <summary>The first this long the poll interval is <see cref="FastPollMs"/>.</summary>
     public int FastPhaseMs = 20_000;
     public int TreeSnapshotMs = 2_000;
@@ -58,7 +61,7 @@ public sealed class DiagThresholds
             HungMs = S(HungMs), NoGcMs = S(NoGcMs), NoServerCount = NoServerCount, NoServerWindowMs = S(NoServerWindowMs), SessionOkMs = S(SessionOkMs),
             UgcCount = UgcCount, UgcWindowMs = S(UgcWindowMs), StalledMs = S(StalledMs), StalledLogIdleMs = S(StalledLogIdleMs), StallGapMs = StallGapMs,
             HookSilentMs = S(HookSilentMs), EarlyExitMs = S(EarlyExitMs), EarlyQuietMs = S(EarlyQuietMs), CpuIdlePercent = CpuIdlePercent, CpuWindowMs = S(CpuWindowMs),
-            FastPollMs = Math.Max(20, S(FastPollMs)), SlowPollMs = Math.Max(20, S(SlowPollMs)), FastPhaseMs = S(FastPhaseMs), TreeSnapshotMs = Math.Max(20, S(TreeSnapshotMs)), SlowTreeSnapshotMs = Math.Max(20, S(SlowTreeSnapshotMs)),
+            FastPollMs = Math.Max(20, S(FastPollMs)), SlowPollMs = Math.Max(20, S(SlowPollMs)), SteadyPollMs = Math.Max(20, S(SteadyPollMs)), SteadyAfterMs = S(SteadyAfterMs), FastPhaseMs = S(FastPhaseMs), TreeSnapshotMs = Math.Max(20, S(TreeSnapshotMs)), SlowTreeSnapshotMs = Math.Max(20, S(SlowTreeSnapshotMs)),
             MaxReadBytesPerFile = MaxReadBytesPerFile, BundleAfterMs = S(BundleAfterMs), MaxBundlesPerRun = MaxBundlesPerRun, ConsoleLookupMs = S(ConsoleLookupMs),
             SampleEveryMs = Math.Max(20, S(SampleEveryMs)), MaxSamples = MaxSamples,
         };

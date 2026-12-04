@@ -100,6 +100,10 @@ public static class RunVerdict
         var alive = !ended;
         var quiet = f.LogIdleMs < 0 || f.LogIdleMs >= t.EarlyQuietMs;
         var final = ended && quiet;
+        // time of the measurement: while the game lives it is now, after the end it is the instant the game ended (a verdict must not grow out of the quiet time after a normal exit)
+        var tNow = ended && f.EndAtMs >= 0 ? f.EndAtMs : f.NowMs;
+        // a log of which no line was ever read counts as silent since the launch (a game that hangs before the hook wrote anything must still be judged)
+        var idle = f.LogIdleMs >= 0 ? f.LogIdleMs : f.NowMs;
 
         // 1. crashed
         if (rootEnded && f.ExitCode is int ec && (IsCrashCode(ec) || (ended && f.FatalLines.Count > 0)))
@@ -121,7 +125,7 @@ public static class RunVerdict
         if (alive && f.HungWindowMs >= t.HungMs)
         {
             var cpuIdle = !double.IsNaN(f.CpuPercent) && f.CpuPercent < t.CpuIdlePercent;
-            var silent = f.LogIdleMs >= t.HungMs;
+            var silent = idle >= t.HungMs;
             var gap = f.OpenStallGapMs >= t.StallGapMs;
             var cpu = double.IsNaN(f.CpuPercent) ? "?" : f.CpuPercent.ToString("0.0", CultureInfo.InvariantCulture);
             if (f.WindowsUnprobeable)
@@ -134,7 +138,7 @@ public static class RunVerdict
             {
                 var r = Make(VerdictState.Hung, "likely", "hung: window not responding for " + Sec(f.HungWindowMs) + ", CPU " + cpu + " %", false);
                 r.Evidence.Add("IsHungAppWindow true for " + Sec(f.HungWindowMs) + (f.HungGhost ? " (a ghost window)" : ""));
-                r.Evidence.Add(gap ? "hook STALL-GAP " + f.OpenStallGapMs + " ms coincides" : "CPU " + cpu + " % and no log growth for " + Sec(f.LogIdleMs));
+                r.Evidence.Add(gap ? "hook STALL-GAP " + f.OpenStallGapMs + " ms coincides" : "CPU " + cpu + " % and no log growth for " + Sec(idle));
                 return Finish(r, f);
             }
             var nr = Make(VerdictState.NotResponding, "low", "not-responding (may be loading): window not responding for " + Sec(f.HungWindowMs) + ", CPU " + cpu + " %", false);
@@ -142,7 +146,7 @@ public static class RunVerdict
             return Finish(nr, f);
         }
         // 5. no-server
-        var burst = CountRecent(f.ServerFailMs, f.NowMs, t.NoServerWindowMs);
+        var burst = CountRecent(f.ServerFailMs, tNow, t.NoServerWindowMs);
         if (burst >= t.NoServerCount)
         {
             var r = Make(VerdictState.NoServer, "likely", "no-server: " + burst + " failed server calls within " + Sec(t.NoServerWindowMs), final);
@@ -157,15 +161,15 @@ public static class RunVerdict
             return Finish(r, f);
         }
         // 6. no-gc: GC SendMessage, no GC Retrieve, whatever the exchange status
-        if (f.GcSendFirstMs >= 0 && !f.GcRetrieveSeen && f.NowMs - f.GcSendFirstMs >= t.NoGcMs)
+        if (f.GcSendFirstMs >= 0 && !f.GcRetrieveSeen && tNow - f.GcSendFirstMs >= t.NoGcMs)
         {
             var r = Make(VerdictState.NoGc, "possible", "no-gc: no answer from the game coordinator in " + Sec(t.NoGcMs), final);
-            r.Evidence.Add("`GC SendMessage` logged " + Sec(f.NowMs - f.GcSendFirstMs) + " ago and no `GC Retrieve` since");
+            r.Evidence.Add("`GC SendMessage` logged " + Sec(tNow - f.GcSendFirstMs) + " ago and no `GC Retrieve` since");
             r.Evidence.Add("a game may send without expecting a reply");
             return Finish(r, f);
         }
         // 7. ugc-failure
-        var ugc = CountRecent(f.UgcFailMs, f.NowMs, t.UgcWindowMs);
+        var ugc = CountRecent(f.UgcFailMs, tNow, t.UgcWindowMs);
         if (ugc >= t.UgcCount)
         {
             var r = Make(VerdictState.UgcFailure, "possible", "ugc-failure: " + ugc + " failed Workshop calls within " + Sec(t.UgcWindowMs), final);
@@ -181,10 +185,10 @@ public static class RunVerdict
                 r.Evidence.Add("hook STALL-GAP " + f.OpenStallGapMs + " ms, not ended");
                 return Finish(r, f);
             }
-            if (f.NowMs >= t.StalledMs && f.LogIdleMs >= t.StalledLogIdleMs && !double.IsNaN(f.CpuPercent) && f.CpuPercent < t.CpuIdlePercent)
+            if (f.NowMs >= t.StalledMs && idle >= t.StalledLogIdleMs && !double.IsNaN(f.CpuPercent) && f.CpuPercent < t.CpuIdlePercent)
             {
-                var r = Make(VerdictState.Stalled, "low", "stalled: no activity for " + Sec(f.LogIdleMs) + " (CPU " + f.CpuPercent.ToString("0.0", CultureInfo.InvariantCulture) + " %); may be a long load", false);
-                r.Evidence.Add("no log growth for " + Sec(f.LogIdleMs) + ", CPU " + f.CpuPercent.ToString("0.0", CultureInfo.InvariantCulture) + " % of one core");
+                var r = Make(VerdictState.Stalled, "low", "stalled: no activity for " + Sec(idle) + " (CPU " + f.CpuPercent.ToString("0.0", CultureInfo.InvariantCulture) + " %); may be a long load", false);
+                r.Evidence.Add("no log growth for " + Sec(idle) + ", CPU " + f.CpuPercent.ToString("0.0", CultureInfo.InvariantCulture) + " % of one core");
                 return Finish(r, f);
             }
         }

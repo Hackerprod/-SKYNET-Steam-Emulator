@@ -14,7 +14,6 @@ internal static class DiagMarkers
     public const string GcExchangeBytes = " bytes=";
     public const string SessionOk = "session ok steamId=";
     public const string SessionPost = "session POST status=";
-    public const string SessionReset = "session reset";
     public const string StallGap = "STALL-GAP ";
     public const string StallProcess = "STALL-PROCESS ";
     public const string StallEnd = "STALL-END ";

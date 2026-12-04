@@ -32,8 +32,8 @@ public partial class GameSettingsWindow : Window
         CActiveWeb.IsChecked = s.UseActiveWebUser;
         CDiagnose.IsChecked = s.DiagnoseProblems;
         CDiagDump.IsChecked = s.DiagnoseDump;
-        // Only a game that was diagnosed before has a folder; this is a one-off directory listing when the window opens.
-        if (s.DiagnoseProblems && Diag.DiagBundles.NewestFor(_game.Id) != null) BOpenDiag.Visibility = Visibility.Visible;
+        // One directory listing when the window opens: shown whenever a report folder exists for the game, also while the setting is off.
+        if (Diag.DiagBundles.NewestFor(_game.Id) != null) BOpenDiag.Visibility = Visibility.Visible;
     }
 
     private bool Apply()

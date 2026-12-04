@@ -32,7 +32,7 @@ public sealed class LogFamilyTail : IDisposable
     public long BytesRead, Listings;
     /// <summary>Self-check seams: instances created and bytes read / listings made by all of them (all 0 when no game was diagnosed).</summary>
     public static int Created;
-    public static long TotalBytesRead, TotalListings;
+    public static long TotalBytesRead, TotalListings, TotalOpens;
 
     public LogFamilyTail(string dir, string suffix, int maxReadPerFile = 256 * 1024)
     {
@@ -41,6 +41,8 @@ public sealed class LogFamilyTail : IDisposable
         _log = new Regex(@"^steam_api" + s + @"(?:\.pid(\d+))?\.log$", RegexOptions.IgnoreCase);
         _hits = new Regex(@"^steam_api" + s + @"(?:\.pid(\d+))?\.hits\.tsv$", RegexOptions.IgnoreCase);
     }
+
+    private static FileStream Open(string path) { Interlocked.Increment(ref TotalOpens); return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1); }
 
     public void Dispose() { foreach (var s in _files.Values) { try { s.Fs?.Dispose(); } catch { } s.Fs = null; } }
 
@@ -83,7 +85,7 @@ public sealed class LogFamilyTail : IDisposable
             try
             {
                 // The handle stays open between polls: opening a file costs far more than asking an open handle for its length (and real-time scanners look at every open).
-                var fs = st.Fs ??= new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1);
+                var fs = st.Fs ?? (st.Fs = Open(path));
                 var len = fs.Length;
                 if (len < st.Offset) { st.Offset = len; st.Partial = Array.Empty<byte>(); continue; }
                 if (len == st.Offset) continue;

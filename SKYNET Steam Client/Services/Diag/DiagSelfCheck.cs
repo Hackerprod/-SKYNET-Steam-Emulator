@@ -105,6 +105,13 @@ internal static partial class DiagSelfCheck
         Check(S(f) == VerdictState.HookSilent, "classifier: a hits file not rewritten for 15 s is hook-silent");
         f = Alive(100000); f.HitsEverSeen = false; f.HitsStaleMs = 15000;
         Check(S(f) == VerdictState.Ok, "classifier: no hits file ever seen gives no hook-silent");
+        f = Alive(100000); f.RootAlive = false; f.ExitCode = 0; f.ExitAtMs = f.EndAtMs = 15000; f.GcSendFirstMs = 1000; f.ArmedSeen = true; f.SessionOkSeen = true;
+        Check(S(f) == VerdictState.Ok, "classifier: no-gc is measured to the instant the game ended (14 s), not to the quiet time after it");
+        f.EndAtMs = f.ExitAtMs = 40000; Check(S(f) == VerdictState.NoGc, "classifier: ... and still fires when the game lived 39 s after the send");
+        f = Alive(30000); f.HungWindowMs = 12000; f.CpuPercent = 0.2; f.LogIdleMs = -1;
+        Check(S(f) == VerdictState.Hung, "classifier: a log never read counts as silent since the launch: an idle hung window is hung");
+        f = Alive(5000); f.HungWindowMs = 12000; f.CpuPercent = 0.2; f.LogIdleMs = -1;
+        Check(S(f) == VerdictState.NotResponding, "classifier: ... but not before the 10 s grace window has passed");
         f = Alive(100000); f.RootAlive = false; f.ExitCode = unchecked((int)0xC0000005); f.ExitAtMs = f.EndAtMs = 90000; f.ServerFailMs.AddRange(new long[] { 99000, 99100, 99200 }); f.GcSendFirstMs = 1000;
         Check(S(f) == VerdictState.Crashed, "classifier: crashed beats no-server and no-gc");
     }
@@ -128,6 +135,9 @@ internal static partial class DiagSelfCheck
             ("blob 0123456789abcdef0123456789abcdef0123456789abcdef", new[] { "0123456789abcdef0123456789abcdef" }, new string[0]),
             ("12.345 [7] GC SendMessage type=1234 size=77 at 12:30:45", new string[0], new[] { "type=1234", "size=77", "12:30:45", "12.345" }),
             ("\\\\fileserver\\share\\secret\\x.txt", new[] { "fileserver", "secret" }, new[] { "<path>" }),
+            ("\"PersonaName\"\t\t\"Some Body\" \"AccountName\" \"loginname\" \"SteamID\" \"76561198012345678\"", new[] { "Some Body", "loginname", "76561198012345678" }, new[] { "\"PersonaName\"" }),
+            ("ids 12345678901234567 and 1234567890123456789012 and 98765432109876543", new[] { "12345678901234567", "1234567890123456789012", "98765432109876543" }, new[] { "ids" }),
+            ("memory dump: saved 20 KB, local only: C:\\Users\\alice\\AppData\\Roaming\\SKYNET\\client\\diagnostics\\dumps\\g\\hang.dmp", new[] { "alice", "AppData" }, new[] { "memory dump: saved 20 KB" }),
         };
         var ok = true;
         foreach (var c in v)
@@ -136,6 +146,30 @@ internal static partial class DiagSelfCheck
             foreach (var l in c.Leaks) if (o.Contains(l)) { ok = false; Check(false, "redaction leaks `" + l + "` in: " + o); }
             foreach (var k in c.Keep) if (!o.Contains(k)) { ok = false; Check(false, "redaction lost `" + k + "` in: " + o); }
         }
+        // hostile text: the game controls console.log. Every call and the whole of RedactLines must stay bounded.
+        var sbig = new StringBuilder();
+        var fuzz = new (string Name, string Text)[]
+        {
+            ("token x 400000", string.Concat(Enumerable.Repeat("token", 400000))),
+            ("one 3 MB word", new string('a', 3_000_000)),
+            ("key= x 200000", string.Concat(Enumerable.Repeat("key=", 200000))),
+            ("persona= x 200000", string.Concat(Enumerable.Repeat("persona=", 200000))),
+            ("colons", string.Concat(Enumerable.Repeat("a:b:c:", 300000))),
+            ("drive paths", string.Concat(Enumerable.Repeat("C:\\a b\\", 300000))),
+            ("digits", new string('7', 2_000_000)),
+            ("dashes", string.Concat(Enumerable.Repeat("a-", 1_000_000))),
+            ("urls", string.Concat(Enumerable.Repeat("http://", 300000))),
+        };
+        var worst = 0L; string worstName = "";
+        foreach (var fz in fuzz)
+        {
+            var sw1 = Stopwatch.StartNew(); var outp = rd.Redact(fz.Text); sw1.Stop();
+            if (sw1.ElapsedMilliseconds > worst) { worst = sw1.ElapsedMilliseconds; worstName = fz.Name; }
+            if (outp.Length > DiagRedact.MaxLine + 100) { ok = false; Check(false, "redaction fuzz: " + fz.Name + " left " + outp.Length + " characters"); }
+        }
+        var many = Enumerable.Repeat(string.Concat(Enumerable.Repeat("token", 400)), 400).ToList();   // 400 lines of 2000 characters, the size of a bundle tail
+        var sw2 = Stopwatch.StartNew(); rd.RedactLines(many); sw2.Stop();
+        Check(worst < 1500 && sw2.ElapsedMilliseconds < 5000, "redaction fuzz: " + fuzz.Length + " hostile lines of up to 3 MB: slowest single line " + worst + " ms (" + worstName + "), 400 hostile lines " + sw2.ElapsedMilliseconds + " ms (bounds 1500 ms / 5000 ms)");
         if (ok) Check(true, "redaction: " + v.Length + " vectors (persona, instance id, account/SteamID, hosts, IPs, paths, machine/user, tokens) leak nothing and keep the diagnostic text");
     }
 
@@ -264,7 +298,7 @@ internal static partial class DiagSelfCheck
     /// <summary>
     /// Starts the fixture through GameLauncher.Launch (ObserveOnly). Waits until <paramref name="waitFor"/> was seen as a state, or the run finished; then ends the process (by PID, the one launched here) and waits for the report.
     /// </summary>
-    private static Outcome Run(string name, string mode, double scale, bool diagnose, double seconds, string? waitFor, int timeoutMs = 25000, Action<string>? exePatch = null, Action<Outcome>? during = null, string? gameId = null, bool dump = false)
+    private static Outcome Run(string name, string mode, double scale, bool diagnose, double seconds, string? waitFor, int timeoutMs = 25000, Action<string>? exePatch = null, Action<Outcome>? during = null, string? gameId = null, bool dump = false, string? serverUrl = null)
     {
         var o = new Outcome { Dir = Path.Combine(_work, name) };
         Directory.CreateDirectory(o.Dir);
@@ -274,7 +308,7 @@ internal static partial class DiagSelfCheck
         exePatch?.Invoke(exe);
         var game = new GameEntry { Name = "Fixture " + name, AppId = 1, ExecutablePath = exe, LaunchArguments = mode + " " + seconds.ToString(CultureInfo.InvariantCulture) };
         game.Ini.DiagnoseProblems = diagnose; game.Ini.DiagnoseDump = dump; if (gameId != null) game.Id = gameId;
-        game.Ini.ServerUrl = "http://127.0.0.1:9/";
+        game.Ini.ServerUrl = serverUrl ?? "http://127.0.0.1:9/";
         var launcher = new GameLauncher();
         var done = new ManualResetEventSlim();
         launcher.DiagStatusChanged += (_, v) => { lock (o.States) o.States.Add(v.State); };
@@ -365,23 +399,36 @@ internal static partial class DiagSelfCheck
 
     private static void OffProof()
     {
+        // a fake server that counts every request; the fixture games are told to use it (ServerUrl), so a request could only come from the diagnosis
         var port = FreePort(); var hits = 0;
-        var l = new HttpListener(); l.Prefixes.Add("http://127.0.0.1:" + port + "/"); l.Start();
+        var url = "http://127.0.0.1:" + port + "/";
+        var l = new HttpListener(); l.Prefixes.Add(url); l.Start();
         var th = new Thread(() => { try { while (true) { var c = l.GetContext(); Interlocked.Increment(ref hits); c.Response.StatusCode = 200; c.Response.Close(); } } catch { } }) { IsBackground = true };
         th.Start();
-        var created0 = RunObserver.Created; var timers0 = RunObserver.TimersCreated; var tails0 = LogFamilyTail.Created; var reads0 = LogFamilyTail.TotalBytesRead; var lists0 = LogFamilyTail.TotalListings;
+        var created0 = RunObserver.Created; var timers0 = RunObserver.TimersCreated; var tails0 = LogFamilyTail.Created; var reads0 = LogFamilyTail.TotalBytesRead; var lists0 = LogFamilyTail.TotalListings; var opens0 = LogFamilyTail.TotalOpens;
         var rootBefore = Directory.Exists(DiagBundles.RootDir);
-        var off = Run("off", "ok", 0.2, false, 3, null, 15000);
-        Check(RunObserver.Created == created0 && RunObserver.TimersCreated == timers0 && RunObserver.Instances == 0, "OFF: no observer object and no timer were created");
-        Check(LogFamilyTail.Created == tails0 && LogFamilyTail.TotalBytesRead == reads0 && LogFamilyTail.TotalListings == lists0, "OFF: no log tail object, no log file read, no directory listing");
+        var deltas = new List<int>();
+        Outcome off = null!;
+        for (var i = 0; i < 3; i++) { off = Run("off" + i, "ok", 0.2, false, 3, null, 15000, serverUrl: url); deltas.Add(off.ThreadsAfter - off.ThreadsBefore); }
+        Check(RunObserver.Created == created0 && RunObserver.TimersCreated == timers0 && RunObserver.Instances == 0, "OFF: no observer object and no timer were created (3 launches)");
+        Check(LogFamilyTail.Created == tails0 && LogFamilyTail.TotalBytesRead == reads0 && LogFamilyTail.TotalListings == lists0 && LogFamilyTail.TotalOpens == opens0, "OFF: no log tail object, no file opened or read, no directory listing");
         Check(off.Report == null && off.States.Count == 0, "OFF: no verdict and no status event");
         Check(Directory.Exists(DiagBundles.RootDir) == rootBefore, "OFF: no diagnostics folder was created");
-        Check(Volatile.Read(ref hits) == 0, "OFF: 0 requests reached the fake server (" + hits + ")");
-        Check(!off.Ini.Contains("Diagnos") && off.Ini.Contains("[Network Settings]"), "OFF: the steam_api.ini has no diagnostics section or key");
-        Check(off.ThreadsAfter - off.ThreadsBefore <= 6, "OFF: launcher thread count " + off.ThreadsBefore + " -> " + off.ThreadsAfter + " around a launch (process start only; the A/B run against the previous build is the real comparison)");
-        var on = Run("on", "ok", 0.2, true, 3, null, 15000);
+        Thread.Sleep(300);
+        Check(Volatile.Read(ref hits) == 0, "OFF: 0 requests reached the fake server the game is configured with (" + hits + ")");
+        Check(!off.Ini.Contains("Diagnos") && off.Ini.Contains("ServerUrl = " + url), "OFF: the steam_api.ini names the fake server and has no diagnostics section or key");
+        // threads: the launch itself (Process.Start, the exit wait) adds a few managed pool threads whatever the setting; the bound is the largest of three OFF launches, not a free pass
+        Check(deltas.Max() <= 4, "OFF: launcher thread count rises by " + string.Join("/", deltas) + " around a launch (Process.Start only; the real comparison is the A/B run against the previous build)");
+        // positive control: the same fake server DOES get a request when a problem report is written with the setting ON (server.txt), so the zero above can be seen
+        var on = Run("on", "noserver", 0.1, true, 30, VerdictState.NoServer, 25000, serverUrl: url);
         Check(!on.Ini.Contains("Diagnos"), "ON: the steam_api.ini gets no diagnostics key either (the hook is told nothing)");
-        Check(RunObserver.Created == created0 + 1 && RunObserver.Instances == 0, "ON: exactly one observer was created and it is gone after the run");
+        Check(RunObserver.Created == created0 + 1 && RunObserver.Instances == 0 && Volatile.Read(ref hits) >= 1, "ON (positive control): one observer was created, is gone after the run, and the problem report's reachability note reached the fake server (" + hits + " request)");
+        // cost bound by work counters, not wall time: a quiet ON run
+        var ok = Run("cost", "ok", 0.2, true, 6, null, 20000, serverUrl: url);
+        var r = ok.Report;
+        var avg = r != null && r.SteadyTicks > 0 ? r.SteadyCycles / r.SteadyTicks : -1;
+        Check(r != null && r.SteadyTicks >= 10 && avg >= 0 && avg < 60_000_000, "ON cost: " + (r?.Ticks ?? 0) + " ticks, " + (avg / 1_000_000) + " M thread cycles per steady tick (bound 60 M, about 20 ms) on a quiet run");
+        Check(LogFamilyTail.TotalOpens - opens0 <= 12, "ON cost: log files opened " + (LogFamilyTail.TotalOpens - opens0) + " times in all ON runs (a handle is kept between polls)");
         try { l.Stop(); } catch { }
     }
 

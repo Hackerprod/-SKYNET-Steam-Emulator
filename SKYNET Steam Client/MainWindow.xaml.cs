@@ -703,7 +703,8 @@ public partial class MainWindow : Window
     /// <summary>After a diagnosed run that showed a problem: one dialog with the verdict and a button for the report folder.</summary>
     private void OnDiagFinished(Diag.RunReport report)
     {
-        if (report.Verdict.State == Diag.VerdictState.Ok) return;
+        // The dialog only for a verdict of medium or high confidence: a "not-responding (may be loading)" or "stalled" of low confidence stays on the card line and in the report.
+        if (report.Verdict.State == Diag.VerdictState.Ok || report.Verdict.Confidence == "low") return;
         Dispatcher.BeginInvoke(new Action(() =>
         {
             if (!IsVisible) return;

@@ -14,6 +14,8 @@ public sealed class RunReport
     public VerdictResult Verdict = new();
     public bool WorstWasEarlier;
     public string? BundleDir;
+    /// <summary>Work counters of the observer (thread CPU cycles, not wall time): ticks, ticks after the first three, and the cycles of those.</summary>
+    public long Ticks, SteadyTicks, SteadyCycles;
 }
 
 /// <summary>
@@ -88,7 +90,7 @@ public sealed class RunObserver : IDisposable
     private long _nextSampleMs;
 
     // cost counters (for the report numbers)
-    public long Ticks, BusyTicks, MaxTickTicks;
+    public long Ticks, BusyTicks, MaxTickTicks, SteadyTicks, SteadyCycles;
     /// <summary>Busy time of the ticks (Ticks, BusyTicks, MaxTickTicks) is in thread CPU cycles. Where it went: [0] process tree snapshot, [1] CPU + windows, [2] log family + console, in thread CPU cycles (not wall time).</summary>
     public readonly long[] PhaseTicks = new long[3];
 
@@ -143,7 +145,7 @@ public sealed class RunObserver : IDisposable
     private void Rearm(long now)
     {
         if (Volatile.Read(ref _disposed) != 0) return;
-        var next = now < _th.FastPhaseMs ? _th.FastPollMs : _th.SlowPollMs;
+        var next = now < _th.FastPhaseMs ? _th.FastPollMs : now < _th.SteadyAfterMs ? _th.SlowPollMs : _th.SteadyPollMs;
         try { _timer?.Change(next, Timeout.Infinite); } catch { }
     }
 
@@ -163,6 +165,7 @@ public sealed class RunObserver : IDisposable
         {
             var dt = DiagNative.ThreadCycles() - t0;
             Ticks++; BusyTicks += dt; if (dt > MaxTickTicks) MaxTickTicks = dt;
+            if (Ticks > 3) { SteadyTicks++; SteadyCycles += dt; }
             Volatile.Write(ref _busy, 0);
         }
         if (done) { try { _timer?.Dispose(); } catch { } return; }
@@ -517,7 +520,7 @@ public sealed class RunObserver : IDisposable
         if (fin.State == VerdictState.Crashed || fin.State == VerdictState.ExitedEarly) fin.Evidence.AddRange(DiagEventLog.Lookup(Path.GetFileName(_game.ExecutablePath)));
         var problem = fin.State != VerdictState.Ok && fin.State != VerdictState.Unknown;
         var anyProblem = problem || _worst.State.Length > 0 && _worst.State != VerdictState.Ok;
-        var report = new RunReport { Game = _game, Verdict = problem ? fin : (_worst.State.Length > 0 ? _worst : fin), WorstWasEarlier = !problem && _worst.State.Length > 0 };
+        var report = new RunReport { Game = _game, Ticks = Ticks, SteadyTicks = SteadyTicks, SteadyCycles = SteadyCycles, Verdict = problem ? fin : (_worst.State.Length > 0 ? _worst : fin), WorstWasEarlier = !problem && _worst.State.Length > 0 };
         if (anyProblem)
         {
             WriteBundle(report.Verdict, now, finalVerdict: fin);
@@ -539,10 +542,11 @@ public sealed class RunObserver : IDisposable
             {
                 RunId = _runId, GameId = _game.Id, GameName = _game.Name, AppId = _game.AppId, ExeFile = Path.GetFileName(_game.ExecutablePath),
                 Verdict = Redacted(finalVerdict ?? v, rd), Worst = Redacted(_worst, rd), Timeline = _timeline.Select(x => rd.Redact(x)).ToList(), ExitCode = _exitCode,
-                AliveMs = _endAtMs >= 0 ? _endAtMs : now, Samples = new List<string>(_samples), Thresholds = _th, WindowChanges = new List<string>(_windowChanges),
+                AliveMs = _endAtMs >= 0 ? _endAtMs : now, Samples = new List<string>(_samples), Thresholds = _th, WindowChanges = _windowChanges.Select(x => rd.Redact(x)).ToList(),
             };
             if (finalVerdict != null && v != finalVerdict) b.Note = "the report shows " + v.State + " (worst during the run); the final state was " + finalVerdict.State;
             if (_dumpNote.Length > 0) b.Note = (b.Note == null ? "" : b.Note + "; ") + "memory dump: " + _dumpNote;
+            if (b.Note != null) b.Note = rd.Redact(b.Note);   // the dump note carries a local path
             b.HookLogTail = rd.RedactLines(DiagUtil.Tail(_ring, 400)).Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries).ToList();
             b.UgcTraceTail = TailFile(Path.Combine(_skynetDir, "ugc-trace.log"), 64 * 1024, rd, out _);
             if (_console != null) { TailFile(_console, 64 * 1024, rd, out var cl); b.ConsoleTail = DiagUtil.Tail(cl, 200); }
