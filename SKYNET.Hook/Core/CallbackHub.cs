@@ -39,7 +39,7 @@ internal static class Hub
         if (force ? depth > HardCap : depth > (pipe ? Cap : CapNoPipe))
         {
             if (gs) Interlocked.Decrement(ref _gn); else Interlocked.Decrement(ref _cn);
-            if (pipe) { if (Interlocked.Increment(ref QDrop) == 1) Log.W("SHIM-WARN callback queue full (" + (gs ? "GS" : "client") + "), dropping the newest (id " + id + ")"); }
+            if (pipe) { if (Interlocked.Increment(ref QDrop) == 1) Log.W(DiagMarkers.ShimWarn + " callback queue full (" + (gs ? "GS" : "client") + "), dropping the newest (id " + id + ")"); }
             else Interlocked.Increment(ref QNoReader);
             return;
         }

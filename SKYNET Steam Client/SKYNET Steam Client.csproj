@@ -23,6 +23,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The hook log-line prefixes the diagnosis reads, shared with the hook (internal constants only). -->
+    <Compile Include="..\Shared\DiagMarkers.cs" Link="Services\Diag\DiagMarkers.cs" />
     <PackageReference Include="EasyHook" Version="2.7.7097" />
     <!-- SKYNET.Hook.dll is built into the launcher folder and injected into the game. -->
     <ProjectReference Include="..\SKYNET.Hook\SKYNET.Hook.csproj" />

@@ -58,7 +58,7 @@ public sealed class HookEntryPoint : IEntryPoint
                 Log.W("threadpool min workers " + minW + "->" + nowW + " io " + minIo + "->" + nowIo + (okMin ? "" : " (not applied)"));
             }
             catch (Exception ex) { Log.W("threadpool min failed: " + ex.Message); }
-            AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { Log.W("UNHANDLED EXCEPTION (terminating=" + e.IsTerminating + "): " + e.ExceptionObject); RemoteStorage.Flush(1000); Log.Flush(1000); } catch { } };
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { Log.W(DiagMarkers.Unhandled + " (terminating=" + e.IsTerminating + "): " + e.ExceptionObject); RemoteStorage.Flush(1000); Log.Flush(1000); } catch { } };
             Srv.C = new Cfg { Server = cfg.ServerUrl, AccountId = cfg.AccountId, Persona = cfg.PersonaName, Instance = cfg.ClientInstanceId,
                 AppId = cfg.AppId, ReportedAppId = cfg.ReportedAppId, Language = cfg.Language, Role = cfg.Role, UseActiveWebUser = cfg.UseActiveWebUser };
             RemoteStorage.Init(cfg.AccountId);
@@ -70,21 +70,21 @@ public sealed class HookEntryPoint : IEntryPoint
             // armed by LibraryWatch when it loads, before its LoadLibrary returns; the launcher's process installs that hook only when its scan found nothing.
             int armed;
             try { ShimImports.Install(); armed = ShimImports.Arm(exeDir, cfg.AppId, !_child && !cfg.LazyShim); }
-            catch (Exception ex) { Log.Activate(); Log.W("ERROR SHIM-FATAL install/arm failed, the launch is aborted: " + ex); Log.Flush(2000); Process.GetCurrentProcess().Kill(); return; }
+            catch (Exception ex) { Log.Activate(); Log.W(DiagMarkers.ShimFatal + " install/arm failed, the launch is aborted: " + ex); Log.Flush(2000); Process.GetCurrentProcess().Kill(); return; }
             if (cfg.LazyShim && !_child) Log.W("lazy shim: no pre-wake LoadLibrary / IAT patch");
             var watching = false;
             if (_child || armed == 0)
             {
                 try { LibraryWatch.Install(); watching = true; }
-                catch (Exception ex) { Log.Activate(); Log.W("SHIM-WARN lazy arming (LoadLibraryExW hook) not installed: " + ex.Message); }
+                catch (Exception ex) { Log.Activate(); Log.W(DiagMarkers.ShimWarn + " lazy arming (LoadLibraryExW hook) not installed: " + ex.Message); }
             }
             if (!_child && armed == 0)
             {
                 if (watching) Log.W("no steam_api64.dll to patch yet: armed when one loads");
-                else { Interlocked.Increment(ref ShimStats.Warn); Log.W("SHIM-WARN no steam_api64.dll was patched (the game has none beside it, or statically linked Steamworks: unsupported)"); }
+                else { Interlocked.Increment(ref ShimStats.Warn); Log.W(DiagMarkers.ShimWarn + " no steam_api64.dll was patched (the game has none beside it, or statically linked Steamworks: unsupported)"); }
             }
             try { ChildProcessHook.Install(outDir, role, logSuffix); }
-            catch (Exception ex) { Log.Activate(); Log.W("SHIM-WARN child processes are not followed (CreateProcessInternalW hook): " + ex.Message); }
+            catch (Exception ex) { Log.Activate(); Log.W(DiagMarkers.ShimWarn + " child processes are not followed (CreateProcessInternalW hook): " + ex.Message); }
             if (cfg.CaptureSession.Length > 0 && cfg.CaptureGc)
                 GcBridge.StartRecording(new CaptureUploader(NetRecorders.IngestUrl(cfg.ServerUrl, cfg.CaptureSession, "gc")).Enqueue);
             if (cfg.CaptureSession.Length > 0 && (cfg.CaptureNet || cfg.RelayPort > 0))
@@ -93,7 +93,7 @@ public sealed class HookEntryPoint : IEntryPoint
             SignalReady();
             Main(outDir);
         }
-        catch (Exception ex) { Log.Activate(); Log.W("HOOK FATAL " + ex); Log.Flush(1000); SignalReady(); }
+        catch (Exception ex) { Log.Activate(); Log.W(DiagMarkers.HookFatal + " " + ex); Log.Flush(1000); SignalReady(); }
     }
 
     /// <summary>Lets the process run: a hidden start (launcher --hidden) or the parent hook (ChildProcessHook) created it suspended and waits for the named event; CreateAndInject children are woken by EasyHook.</summary>

@@ -67,7 +67,7 @@ internal static class GcBridge
         if (cub > 0) Marshal.Copy(data, bytes, 0, (int)cub);
         Record("send", msg, (rawType & ProtoMask) != 0, bytes, cub);
         Extract(msg, bytes, out var body, out var job);
-        Log.W("GC SendMessage type=" + msg + " size=" + cub + " job=" + (job == InvalidJob ? "-" : job.ToString()) + (gsCtx ? " [GS]" : ""));
+        Log.W(DiagMarkers.GcSend + msg + " size=" + cub + " job=" + (job == InvalidJob ? "-" : job.ToString()) + (gsCtx ? " [GS]" : ""));
         EnsureWorker();
         var gs = gsCtx;
         Work.Add(() =>
@@ -126,7 +126,7 @@ internal static class GcBridge
                     q.Dequeue();
                     result = 0;
                     Record("recv", type & 0x7FFFFFFF, (type & ProtoMask) != 0, m.Value, size);
-                    Log.W("GC Retrieve type=" + (type & 0x7FFFFFFF) + " size=" + size);
+                    Log.W(DiagMarkers.GcRetrieve + (type & 0x7FFFFFFF) + " size=" + size);
                 }
             }
         }

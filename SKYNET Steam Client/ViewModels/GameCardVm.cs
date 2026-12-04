@@ -51,6 +51,15 @@ public sealed class GameCardVm : INotifyPropertyChanged
     /// <summary>Primary button label: PLAY when idle, STOP while running.</summary>
     public string PlayLabel => _isRunning ? "■  STOP" : "▶  PLAY";
 
+    private string _diagStatus = "";
+    /// <summary>One muted line under the game while it is running with "Diagnose problems" on ("Diagnosing... ok", "hung: ..."); empty and hidden otherwise.</summary>
+    public string DiagStatus
+    {
+        get => _diagStatus;
+        set { _diagStatus = value ?? ""; Raise(nameof(DiagStatus)); Raise(nameof(HasDiagStatus)); }
+    }
+    public bool HasDiagStatus => _diagStatus.Length > 0;
+
     /// <summary>First letter fallback when no icon is available.</summary>
     public string Initial => string.IsNullOrWhiteSpace(Name) ? "?" : Name.Substring(0, 1).ToUpperInvariant();
 

@@ -82,7 +82,7 @@ internal static unsafe partial class ShimImports
         var impRva = *(uint*)(dirs + 8);
         var delayRva = *(uint*)(dirs + 8 * 13);
         var list = new List<ImportEntry>();
-        if (delayRva != 0) warn?.Add("SHIM-WARN delay-import directory present (rva 0x" + delayRva.ToString("X") + "): not walked");
+        if (delayRva != 0) warn?.Add(DiagMarkers.ShimWarn + " delay-import directory present (rva 0x" + delayRva.ToString("X") + "): not walked");
         if (impRva == 0) return list;
         if (impRva >= sizeOfImage) { err = "import directory outside the image"; return null; }
         for (var di = 0; ; di++)
@@ -112,7 +112,7 @@ internal static unsafe partial class ShimImports
                     e.Fn = Lookup(name);
                     e.Interest = e.Fn != ShimFn.None || Array.IndexOf(InterestOnly, name) >= 0;
                     if (e.Fn == ShimFn.None && warn != null && (name.StartsWith("Reg", StringComparison.Ordinal) || name.StartsWith("Nt", StringComparison.Ordinal) || name.StartsWith("Zw", StringComparison.Ordinal)))
-                        warn.Add("SHIM-WARN unhandled import " + dll + "!" + name);
+                        warn.Add(DiagMarkers.ShimWarn + " unhandled import " + dll + "!" + name);
                 }
                 list.Add(e);
             }

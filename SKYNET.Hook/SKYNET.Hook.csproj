@@ -17,6 +17,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Include="SKYNET.Diag" />
     <PackageReference Include="EasyHook" Version="2.7.7097" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.IO.Compression" />
@@ -31,6 +32,7 @@
     <Compile Include="..\DeveloperTools\SkynetIfaceHook\Interposers.cs" Link="reused\Interposers.cs" />
     <!-- The game coordinator recorder used by the capture role (CaptureRole), shared with the developer CLI's hook exe. -->
     <Compile Include="..\Shared\GcTap.cs" Link="reused\GcTap.cs" />
+    <Compile Include="..\Shared\DiagMarkers.cs" Link="reused\DiagMarkers.cs" />
     <!-- Queue + sender thread that carries every capture record (GcTap in the capture role, NetTap) to the server. -->
     <Compile Include="..\Shared\CaptureUploader.cs" Link="reused\CaptureUploader.cs" />
     <!-- The spec files (vtable layouts, one per interface version) are embedded as resource "specs/<name>.txt", read by SpecStore. -->

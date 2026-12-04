@@ -158,7 +158,7 @@ internal static unsafe partial class ShimImports
     private static void Collide(string what)
     {
         Interlocked.Increment(ref ShimStats.Warn);
-        if (Interlocked.Increment(ref ShimStats.Collisions) <= 5) Log.W("SHIM-WARN HANDLE COLLISION: " + what);
+        if (Interlocked.Increment(ref ShimStats.Collisions) <= 5) Log.W(DiagMarkers.ShimWarn + " HANDLE COLLISION: " + what);
     }
 
     private static int _faults;
@@ -166,7 +166,7 @@ internal static unsafe partial class ShimImports
     private static void Fault(string where, Exception ex)
     {
         Interlocked.Increment(ref ShimStats.Warn); Interlocked.Increment(ref ShimStats.Faults);
-        if (Interlocked.Increment(ref _faults) <= 20) { try { Log.W("SHIM-WARN thunk fault in " + where + ": " + ex); } catch { } }
+        if (Interlocked.Increment(ref _faults) <= 20) { try { Log.W(DiagMarkers.ShimWarn + " thunk fault in " + where + ": " + ex); } catch { } }
     }
 
     // ------------------------------------------------------------------ the thunks
@@ -296,7 +296,7 @@ internal static unsafe partial class ShimImports
     private static void CheckRuntimeResolved(byte* name)
     {
         for (var i = 0; i < FnNames.Length; i++)
-            if (EqA(name, FnNames[i])) { Interlocked.Increment(ref ShimStats.GpaRuntimeResolved); Interlocked.Increment(ref ShimStats.Warn); Log.W("SHIM-WARN runtime-resolved " + FnNames[i]); return; }
+            if (EqA(name, FnNames[i])) { Interlocked.Increment(ref ShimStats.GpaRuntimeResolved); Interlocked.Increment(ref ShimStats.Warn); Log.W(DiagMarkers.ShimWarn + " runtime-resolved " + FnNames[i]); return; }
     }
 
     private static int FreeLibrary(IntPtr h)
@@ -415,7 +415,7 @@ internal static unsafe partial class ShimImports
         var n = Interlocked.Increment(ref ShimStats.RegOpenPass);
         var r = rRegOpen(hKey, sub, opts, sam, outKey); var e = K.GetLastError();
         if (r == 0 && outKey != IntPtr.Zero) RealReg(*(IntPtr*)outKey);
-        if (n <= 20 && !_warming) Log.W("SHIM-WARN real-registry RegOpenKeyExW(\"" + (sub == IntPtr.Zero ? "" : Marshal.PtrToStringUni(sub)) + "\") -> " + r);
+        if (n <= 20 && !_warming) Log.W(DiagMarkers.ShimWarn + " real-registry RegOpenKeyExW(\"" + (sub == IntPtr.Zero ? "" : Marshal.PtrToStringUni(sub)) + "\") -> " + r);
         Last(e); return r;
     }
 
@@ -434,7 +434,7 @@ internal static unsafe partial class ShimImports
             if (v == null)
             {
                 var n = Interlocked.Increment(ref ShimStats.RegQueryMiss);
-                if (n <= 10 && !_warming) { Interlocked.Increment(ref ShimStats.Warn); Log.W("SHIM-WARN registry value not faked: " + (name == IntPtr.Zero ? "(default)" : Marshal.PtrToStringUni(name)) + " -> ERROR_FILE_NOT_FOUND"); }
+                if (n <= 10 && !_warming) { Interlocked.Increment(ref ShimStats.Warn); Log.W(DiagMarkers.ShimWarn + " registry value not faked: " + (name == IntPtr.Zero ? "(default)" : Marshal.PtrToStringUni(name)) + " -> ERROR_FILE_NOT_FOUND"); }
                 return 2;
             }
             Interlocked.Increment(ref ShimStats.RegQueryFake);
@@ -451,7 +451,7 @@ internal static unsafe partial class ShimImports
         }
         var np = Interlocked.Increment(ref ShimStats.RegQueryPass);
         var r = rRegQuery(hKey, name, reserved, type, data, cb); var e = K.GetLastError();
-        if (np <= 20 && !_warming) Log.W("SHIM-WARN real-registry RegQueryValueExW(\"" + (name == IntPtr.Zero ? "" : Marshal.PtrToStringUni(name)) + "\") -> " + r);
+        if (np <= 20 && !_warming) Log.W(DiagMarkers.ShimWarn + " real-registry RegQueryValueExW(\"" + (name == IntPtr.Zero ? "" : Marshal.PtrToStringUni(name)) + "\") -> " + r);
         Last(e); return r;
     }
 
@@ -476,7 +476,7 @@ internal static unsafe partial class ShimImports
     private static IntPtr ShellExecuteW_I(IntPtr hwnd, IntPtr op, IntPtr file, IntPtr parms, IntPtr dir, int show)
     {
         Interlocked.Increment(ref ShimStats.ShellBlocked); Interlocked.Increment(ref ShimStats.Warn);
-        if (!_warming) Log.W("SHIM-WARN RESTART-APP-BLOCKED ShellExecuteW(" + (file == IntPtr.Zero ? "" : Marshal.PtrToStringUni(file)) + ") -> 0 (the game's SteamAppId environment must be its own app id)");
+        if (!_warming) Log.W(DiagMarkers.ShimWarn + " RESTART-APP-BLOCKED ShellExecuteW(" + (file == IntPtr.Zero ? "" : Marshal.PtrToStringUni(file)) + ") -> 0 (the game's SteamAppId environment must be its own app id)");
         Last(2); return IntPtr.Zero;
     }
 
@@ -646,7 +646,7 @@ internal static unsafe partial class ShimImports
             }
             Attached[module] = via;
             Interlocked.Add(ref ShimStats.Iat, n);
-            Log.W("shim armed: iat-slots=" + n + " via=" + via + " module=0x" + ((long)module).ToString("X") + " " + path);
+            Log.W(DiagMarkers.ShimArmed + " iat-slots=" + n + " via=" + via + " module=0x" + ((long)module).ToString("X") + " " + path);
             foreach (var l in lines) Log.W(l);
             return n;
         }
@@ -742,7 +742,7 @@ internal static unsafe partial class ShimImports
             }
             catch (Exception ex) { Log.W("pre-wake patch of " + f + " failed: " + ex.Message); }
         }
-        Log.W("shim armed: " + total + " IAT slots in " + Attached.Count(a => a.Value != "skipped") + " module(s)");
+        Log.W(DiagMarkers.ShimArmed + " " + total + " IAT slots in " + Attached.Count(a => a.Value != "skipped") + " module(s)");
         return total;
     }
 
@@ -760,7 +760,7 @@ internal static unsafe partial class ShimImports
         foreach (var name in new[] { "steam_api64.dll", "steam_api.dll" })
         {
             var h = K.GetModuleHandleW(name);
-            lock (AttachLock) { if (h != IntPtr.Zero && !Attached.ContainsKey(h)) { Interlocked.Increment(ref ShimStats.Warn); Log.W("SHIM-WARN late-load steam_api module 0x" + ((long)h).ToString("X") + " was not armed before the game ran"); } }
+            lock (AttachLock) { if (h != IntPtr.Zero && !Attached.ContainsKey(h)) { Interlocked.Increment(ref ShimStats.Warn); Log.W(DiagMarkers.ShimWarn + " late-load steam_api module 0x" + ((long)h).ToString("X") + " was not armed before the game ran"); } }
             if (h != IntPtr.Zero) Attach(h, "late");
         }
         if (_probes < 2 && t > (_probes == 0 ? 15000 : 90000)) { _probes++; SteamClientShim.ProbeDue = true; }

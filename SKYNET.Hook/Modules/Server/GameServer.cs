@@ -16,7 +16,7 @@ internal static class Gs
         {   // the original SteamInternal_GameServer_Init_V2 / SteamGameServer_Init ends here (011-015 only); the parameters are bound by name
             var iIp = Array.IndexOf(row.ParamNames, "unIP"); var iGp = Array.IndexOf(row.ParamNames, "usGamePort");
             var iQp = Array.IndexOf(row.ParamNames, "usQueryPort"); var iVer = Array.IndexOf(row.ParamNames, "pchVersionString");
-            if (iIp < 0 || iGp < 0 || iQp < 0 || iVer < 0) Log.W("SHIM-WARN ISteamGameServer.InitGameServer: parameters unIP/usGamePort/usQueryPort/pchVersionString not found by name in the spec (" + string.Join(",", row.ParamNames) + "): the server will NOT register");
+            if (iIp < 0 || iGp < 0 || iQp < 0 || iVer < 0) Log.W(DiagMarkers.ShimWarn + " ISteamGameServer.InitGameServer: parameters unIP/usGamePort/usQueryPort/pchVersionString not found by name in the spec (" + string.Join(",", row.ParamNames) + "): the server will NOT register");
             else
                 return (o, r) =>
                 {

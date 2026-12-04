@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using SKYNET.Diag;
 using SKYNET.Hook;
 
 namespace SKYNET.Hook.Check;
@@ -58,7 +59,7 @@ internal static class StallChecks
         _bad = 0; _n = 0;
         Console.WriteLine("stall: PASS here = the hook's cost and mechanics are bounded; it does NOT mean the game's freeze is fixed");
         var main = Path.Combine(Path.GetTempPath(), "skynet-hook-selftest");
-        try { LogChecks(); HandlerChecks(); WatchChecks(); RemoteStorageChecks(); }
+        try { LogChecks(); HandlerChecks(); WatchChecks(); RemoteStorageChecks(); MarkerChecks(); }
         finally { Log.Open(main); }
         Console.WriteLine("stall: " + _n + " checks, " + _bad + " problems");
         return _bad == 0 ? 0 : 1;
@@ -250,7 +251,7 @@ internal static class StallChecks
             game.Stall(1, 3 * StallWatch.GapMs);
             Thread.Sleep(StallWatch.GapMs + 150); GC.Collect(0); game.Idle.Wait(5000); Thread.Sleep(3 * StallWatch.TickMs);
             var a = Take();
-            var gaps = a.Where(l => l.StartsWith("STALL-GAP")).ToList();
+            var gaps = a.Where(l => l.StartsWith(SKYNET.Diag.DiagMarkers.StallGap)).ToList();
             Check(gaps.Count >= 1 && gaps.All(l => l.Contains("inflight=Test.HookCall")), "(a) stall inside a hook call: STALL-GAP names the call (" + gaps.Count + " sample(s))");
             if (gaps.Count > 0)
             {
@@ -260,14 +261,14 @@ internal static class StallChecks
                 Check(cpu.Success && long.Parse(cpu.Groups[1].Value) <= StallWatch.GapMs / 5, "(a) a sleeping thread used almost no cpu (" + cpu.Value + ")");
                 Check(gaps[0].Contains(" io_pending=") && gaps[0].Contains(" proc_io_read_kb=+") && gaps.Any(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"gc=[1-9]\d*/")), "(a) io flag, process io deltas and a GC counted during the gap are on the line");
             }
-            foreach (var l in a.Where(l => l.StartsWith("STALL-END"))) Console.WriteLine("stall example: " + l);
-            Check(a.Any(l => l.StartsWith("STALL-END")), "(a) the episode ends with STALL-END: " + a.FirstOrDefault(l => l.StartsWith("STALL-END")));
+            foreach (var l in a.Where(l => l.StartsWith(SKYNET.Diag.DiagMarkers.StallEnd))) Console.WriteLine("stall example: " + l);
+            Check(a.Any(l => l.StartsWith(SKYNET.Diag.DiagMarkers.StallEnd)), "(a) the episode ends with STALL-END: " + a.FirstOrDefault(l => l.StartsWith(SKYNET.Diag.DiagMarkers.StallEnd)));
             Check(gaps.Count <= StallWatch.MaxSamples, "(a) at most " + StallWatch.MaxSamples + " samples per episode");
 
             // (b) a stall outside any hook call
             game.Stall(2, 2 * StallWatch.GapMs);
             game.Idle.Wait(5000); Thread.Sleep(3 * StallWatch.TickMs);
-            var b = Take().Where(l => l.StartsWith("STALL-GAP")).ToList();
+            var b = Take().Where(l => l.StartsWith(SKYNET.Diag.DiagMarkers.StallGap)).ToList();
             if (b.Count > 0) Console.WriteLine("stall example: " + b[0]);
             Check(b.Count >= 1 && b.All(l => l.Contains("inflight=none")), "(b) stall outside any hook call: inflight=none (" + b.Count + " sample(s)); this does not say the engine did it");
 
@@ -275,16 +276,16 @@ internal static class StallChecks
             game.Stall(2, StallWatch.GapMs / 3);
             game.Idle.Wait(5000); Thread.Sleep(3 * StallWatch.TickMs);
             var c = Take();
-            Check(!c.Any(l => l.StartsWith("STALL-GAP")), "(c) a pause of " + StallWatch.GapMs / 3 + " ms (threshold " + StallWatch.GapMs + " ms) writes no STALL-GAP");
+            Check(!c.Any(l => l.StartsWith(SKYNET.Diag.DiagMarkers.StallGap)), "(c) a pause of " + StallWatch.GapMs / 3 + " ms (threshold " + StallWatch.GapMs + " ms) writes no STALL-GAP");
 
             // (d) the watchdog itself woke late
             var slept = 0;
             StallWatch.Sleeper = n => { if (Interlocked.Increment(ref slept) == 3) Thread.Sleep(n + 3 * StallWatch.LateMs); else Thread.Sleep(n); };
             Thread.Sleep(5 * StallWatch.TickMs + 3 * StallWatch.LateMs);
             var d = Take();
-            foreach (var l in d.Where(l => l.StartsWith("STALL-PROCESS"))) Console.WriteLine("stall example: " + l);
-            Check(d.Any(l => l.StartsWith("STALL-PROCESS") && l.Contains("gc=")), "(d) a late-waking watchdog writes STALL-PROCESS: " + d.FirstOrDefault(l => l.StartsWith("STALL-PROCESS")));
-            Check(!d.Any(l => l.StartsWith("STALL-GAP")), "(d) and does not turn its own lateness into a frame gap");
+            foreach (var l in d.Where(l => l.StartsWith(SKYNET.Diag.DiagMarkers.StallProcess))) Console.WriteLine("stall example: " + l);
+            Check(d.Any(l => l.StartsWith(SKYNET.Diag.DiagMarkers.StallProcess) && l.Contains("gc=")), "(d) a late-waking watchdog writes STALL-PROCESS: " + d.FirstOrDefault(l => l.StartsWith(SKYNET.Diag.DiagMarkers.StallProcess)));
+            Check(!d.Any(l => l.StartsWith(SKYNET.Diag.DiagMarkers.StallGap)), "(d) and does not turn its own lateness into a frame gap");
             StallWatch.Sleeper = sl;
 
             // (e) shutdown: no pipe open, no judgement
@@ -292,7 +293,7 @@ internal static class StallChecks
             game.Stall(2, 2 * StallWatch.GapMs);
             game.Idle.Wait(5000); Thread.Sleep(3 * StallWatch.TickMs);
             StallWatch.Paused = false;
-            Check(!Take().Any(l => l.StartsWith("STALL-GAP")), "(e) while paused (last pipe released) a gap writes nothing");
+            Check(!Take().Any(l => l.StartsWith(SKYNET.Diag.DiagMarkers.StallGap)), "(e) while paused (last pipe released) a gap writes nothing");
         }
         finally
         {
@@ -300,6 +301,28 @@ internal static class StallChecks
             StallWatch.Stop();
             StallWatch.GapMs = g; StallWatch.TickMs = tk; StallWatch.LateMs = late; StallWatch.RepeatMs = rep; StallWatch.MaxSamples = ms; StallWatch.Sleeper = sl; StallWatch.Emit = em; StallWatch.Paused = false;
         }
+    }
+
+    // ---- the log-line prefixes the launcher's diagnosis matches (Shared/DiagMarkers.cs): the REAL hook code must write them ----
+    private static void MarkerChecks()
+    {
+        var s = new SlowStream(); Log.OpenStream(s);
+        var oldC = Srv.C; var oldTok = Srv.Token; var oldHas = Srv.HasSession;
+        try
+        {
+            Srv.C = new Cfg { AppId = 570, ReportedAppId = 570, AccountId = 1000, Language = "english", Server = "http://127.0.0.1:9" };
+            Srv.Token = ""; Srv.HasSession = false;
+            Srv.Send("GET", "api/workshop/items/1?q=secret", null, 1500, out _);   // an unreachable server: the failure line
+            Srv.EnsureSession(1500);                                              // session POST status=0
+            Srv.GcExchange(1234, new byte[0], 0, false, 0);                       // GC exchange msg=.. status=0 bytes=-1
+            Log.Flush(3000);
+            var t = s.Text();
+            var lines = t.Split(NL).Select(l => { var i = l.IndexOf("] ", StringComparison.Ordinal); return i < 0 ? l : l.Substring(i + 2).TrimEnd('\r'); }).ToList();
+            Check(lines.Any(l => l.StartsWith(DiagMarkers.HttpFailPrefix + "GET " + DiagMarkers.WorkshopPath + "items/1" + DiagMarkers.FailedInfix) && !l.Contains("secret")), "markers: an unreachable server writes `HTTP <m> <endpoint> failed: <Exception>` (endpoint only)");
+            Check(lines.Any(l => l.StartsWith(DiagMarkers.SessionPost + "0")), "markers: the session POST line carries its status");
+            Check(lines.Any(l => l.StartsWith(DiagMarkers.GcExchange + "1234" + DiagMarkers.GcExchangeStatus + "0" + DiagMarkers.GcExchangeBytes + "-1")), "markers: the GC exchange line carries message, status and bytes");
+        }
+        finally { Srv.C = oldC; Srv.Token = oldTok; Srv.HasSession = oldHas; }
     }
 
     // ---- RemoteStorage: staged writes while the disk step is stalled ----

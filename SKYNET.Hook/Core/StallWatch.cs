@@ -127,7 +127,7 @@ internal static unsafe class StallWatch
         var f = Cur();
         if (ReferenceEquals(_game, f)) return;
         _game = f;
-        if (Interlocked.Increment(ref _adopts) <= 5) Emit("stall: game thread os=" + f.OsTid + " managed=" + f.ManagedId);
+        if (Interlocked.Increment(ref _adopts) <= 5) Emit(DiagMarkers.StallGameThread + f.OsTid + " managed=" + f.ManagedId);
     }
 
     // ---- per-minute summary ----
@@ -204,7 +204,7 @@ internal static unsafe class StallWatch
                 if (slept - TickMs >= LateMs)
                 {
                     var c = Take(h);
-                    Emit("STALL-PROCESS " + slept + " ms: the watchdog slept " + TickMs + " ms but woke after " + slept + " ms (managed threads or the CLR frozen, or the machine starved) gc=" + Gc(good, c));
+                    Emit(DiagMarkers.StallProcess + slept + " ms: the watchdog slept " + TickMs + " ms but woke after " + slept + " ms (managed threads or the CLR frozen, or the machine starved) gc=" + Gc(good, c));
                     lastChange = now;
                     if (!stalled) good = c;
                     continue;
@@ -216,7 +216,7 @@ internal static unsafe class StallWatch
                     {
                         var total = now - lastChange;
                         Interlocked.Exchange(ref _gapMaxMs, Math.Max(Interlocked.Read(ref _gapMaxMs), total));
-                        Emit("STALL-END " + total + " ms samples=" + samples);
+                        Emit(DiagMarkers.StallEnd + total + " ms samples=" + samples);
                     }
                     stalled = false; lastPoll = poll; lastChange = now; good = Take(h); prevCtx = -1;
                     continue;
@@ -246,7 +246,7 @@ internal static unsafe class StallWatch
         var now = Take(h);
         var label = game.Label; var start = game.Start;
         if (label != null && game.Label != label) { label = game.Label; start = game.Start; }
-        var sb = new System.Text.StringBuilder("STALL-GAP " + gap + " ms inflight=" + (label ?? "none"));
+        var sb = new System.Text.StringBuilder(DiagMarkers.StallGap + gap + " ms inflight=" + (label ?? "none"));
         if (label != null) sb.Append(" inflight_ms=" + (Stopwatch.GetTimestamp() - start) * 1000 / Stopwatch.Frequency);
         sb.Append(" thread=" + game.ManagedId + " os=" + game.OsTid);
         if (TryThread((uint)game.OsTid, out var ti))

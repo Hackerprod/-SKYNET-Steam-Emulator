@@ -36,6 +36,8 @@ public partial class MainWindow : Window
         _cardsView.Filter = FilterCard;
         GamesItems.ItemsSource = _cardsView;
         App.Launcher.GameExited += OnGameExited;
+        App.Launcher.DiagStatusChanged += OnDiagStatus;
+        App.Launcher.DiagFinished += OnDiagFinished;
         StateChanged += (_, _) => UpdateMaximizeGlyph();
         UpdateMaximizeGlyph();
 
@@ -454,7 +456,7 @@ public partial class MainWindow : Window
         Dispatcher.Invoke(() =>
         {
             var vm = _cards.FirstOrDefault(c => c.Game.Id == game.Id);
-            if (vm != null) { vm.IsRunning = false; vm.RunningProcess = null; }
+            if (vm != null) { vm.IsRunning = false; vm.RunningProcess = null; vm.DiagStatus = ""; }
         });
     }
 
@@ -684,6 +686,37 @@ public partial class MainWindow : Window
         }
         vm.RunningProcess = result.Process;
         vm.IsRunning = true;
+        if (GameLauncher.DiagnosisEnabled(vm.Game, new LaunchOptions())) vm.DiagStatus = "Diagnosing...";
+    }
+
+    /// <summary>A diagnosed game changed state: the muted line under the running game (never a popup while the game has the focus).</summary>
+    private void OnDiagStatus(GameEntry game, Diag.VerdictResult v)
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            var vm = _cards.FirstOrDefault(c => c.Game.Id == game.Id);
+            if (vm == null || !vm.IsRunning) return;
+            vm.DiagStatus = v.State == Diag.VerdictState.Ok ? "Diagnosing... ok" : v.Summary + (v.Confidence.Length > 0 ? " (" + v.Confidence + ", a hypothesis)" : "");
+        }));
+    }
+
+    /// <summary>After a diagnosed run that showed a problem: one dialog with the verdict and a button for the report folder.</summary>
+    private void OnDiagFinished(Diag.RunReport report)
+    {
+        // The dialog only for a verdict of medium or high confidence: a "not-responding (may be loading)" or "stalled" of low confidence stays on the card line and in the report.
+        if (report.Verdict.State == Diag.VerdictState.Ok || report.Verdict.Confidence == "low") return;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!IsVisible) return;
+            var v = report.Verdict;
+            var text = report.Game.Name + ": " + v.Summary + (v.Confidence.Length > 0 ? " (" + v.Confidence + " confidence)" : "") + (report.WorstWasEarlier ? "\n(seen during the run; the game ended normally)" : "") + "\n\n" +
+                       string.Join("\n", v.Evidence.Take(4)) + "\n\nThis is a hypothesis built from the evidence above, not a proof.";
+            if (report.BundleDir == null) { Views.Dialog.Info(this, "Problem detected", text); return; }
+            if (Views.Dialog.Confirm(this, "Problem detected", text + "\nA small report was saved on this PC.", "OPEN DIAGNOSTICS FOLDER", cancelText: "CLOSE"))
+            {
+                try { System.Diagnostics.Process.Start("explorer.exe", "\"" + report.BundleDir + "\""); } catch { }
+            }
+        }));
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e)
@@ -708,6 +741,7 @@ public partial class MainWindow : Window
                 $"Remove \"{vm.Game.Name}\" from the library?", "REMOVE")) return;
 
         App.Store.Config.Games.RemoveAll(g => g.Id == vm.Game.Id);
+        Diag.DiagBundles.DeleteFor(vm.Game.Id);
         App.Store.Save();
         LoadGames();
     }
