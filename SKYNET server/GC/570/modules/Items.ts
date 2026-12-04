@@ -252,6 +252,8 @@ export class Items {
     }
 
     private queueServerItemChanges(ctx: GcContextBase, inventory: DotaRuntimeInventory, defIndexes: number[]): void {
+        let queued = 0;
+        let dropped = 0;
         for (let i = 0; i < defIndexes.length; i++) {
             const defIndex = defIndexes[i];
             const item = ctx.services.items.getCatalogItem(defIndex);
@@ -262,25 +264,84 @@ export class Items {
                     // Unequip path for the server cache. Destroying the previous
                     // object prevents a stale hero/slot binding from surviving
                     // when the replacement item arrives or the slot becomes empty.
-                    queueCurrentLobbyServerMessage(
-                        ctx,
-                        Msg.SOSingleObjectDestroyed,
-                        ctx.encode(Proto.CMsgSOSingleObject, this.buildSingleObject(ctx, inventory, { id: itemId }))
-                    );
+                    if (
+                        queueCurrentLobbyServerMessage(
+                            ctx,
+                            Msg.SOSingleObjectDestroyed,
+                            ctx.encode(Proto.CMsgSOSingleObject, this.buildSingleObject(ctx, inventory, { id: itemId }))
+                        )
+                    ) {
+                        queued++;
+                    } else {
+                        dropped++;
+                    }
                 }
 
                 // Server-facing delta: a single type 1 CSOEconItem targeted at
                 // the active lobby server SteamID. This is what makes equipped
                 // cosmetics visible in-game, not just in the client's loadout UI.
-                queueCurrentLobbyServerMessage(
-                    ctx,
-                    Msg.SOSingleObject,
-                    ctx.encode(
-                        Proto.CMsgSOSingleObject,
-                        this.buildSingleObject(ctx, inventory, buildEconItem(inventory, item, equipment))
+                if (
+                    queueCurrentLobbyServerMessage(
+                        ctx,
+                        Msg.SOSingleObject,
+                        ctx.encode(
+                            Proto.CMsgSOSingleObject,
+                            this.buildSingleObject(ctx, inventory, buildEconItem(inventory, item, equipment))
+                        )
                     )
-                );
+                ) {
+                    queued++;
+                } else {
+                    dropped++;
+                }
             }
+        }
+
+        // The Dota server applies a create (21) for an object it already holds
+        // from the initial subscribe poorly; the legacy GC always closed the
+        // batch with one CMsgSOMultipleObjects (26) carrying the changed items.
+        const objectsModified = this.buildChangedObjects(ctx, inventory, defIndexes);
+        if (objectsModified.length > 0) {
+            const payload = ctx.encode(Proto.CMsgSOMultipleObjects, {
+                objectsModified,
+                version: inventory.version,
+                ownerSoid: {
+                    type: OWNER_TYPE_STEAM_ID,
+                    id: inventory.steamId
+                },
+                serviceId: ECON_SERVICE_ID
+            });
+            if (queueCurrentLobbyServerMessage(ctx, Msg.SOCacheUpdated, payload)) {
+                queued++;
+            } else {
+                dropped++;
+            }
+        }
+
+        if (dropped > 0) {
+            // No lobby server registered yet: the delta is not lost, the initial
+            // per-player send at GameServerInfo reads the current equipment.
+            ctx.logger.info(
+                "Items: equip delta not sent to a server (no lobby server registered) steam=" +
+                    inventory.steamId +
+                    " items=" +
+                    defIndexes.length +
+                    " dropped=" +
+                    dropped +
+                    "; initial server send will carry current equipment"
+            );
+        } else if (queued > 0) {
+            ctx.logger.info(
+                "Items: equip delta queued to lobby server steam=" +
+                    inventory.steamId +
+                    " items=" +
+                    defIndexes.length +
+                    " messages=" +
+                    queued +
+                    " (incl. 26 with " +
+                    objectsModified.length +
+                    " objects)"
+            );
         }
     }
 

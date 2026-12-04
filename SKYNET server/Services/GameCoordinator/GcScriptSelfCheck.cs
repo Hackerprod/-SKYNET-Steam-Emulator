@@ -119,6 +119,7 @@ public static class GcScriptSelfCheck
         ok &= ExpectApplyTeamFlow(plugin, context, friendContext, queuedMessages, write);
         ok &= ExpectTeamLogoRoundTrip(plugin, context, contentRoot, write);
         ok &= ExpectLaunchFlow(plugin, context, friendContext, queuedMessages, write);
+        ok &= ExpectEquipBeforeServerFlow(plugin, context, serverContext.SteamId, queuedMessages, write);
         ok &= ExpectDedicatedAttachFlow(plugin, context, friendContext, serverContext, queuedMessages, write);
         ok &= ExpectEquipVisibleCatalogItemFlow(plugin, context, serverContext.SteamId, queuedMessages, write);
         ok &= ExpectItemStyleFlow(plugin, context, write);
@@ -1242,7 +1243,9 @@ public static class GcScriptSelfCheck
             && serverOwnerCaches.Length == 2
             && serverOwnerCaches[0].ServiceId == 0
             && (serverOwnerCaches[0].ServiceLists?.Contains(1u) ?? false)
-            && serverItems.Length == 4
+            // 4 baseline items + the leader's head item equipped before the server was registered.
+            && serverItems.Length == 5
+            && serverItems.Any(item => item.DefIndex == 1002 && item.EquippedStates.Count == 1 && item.EquippedStates[0].NewClass == 1 && item.EquippedStates[0].NewSlot == 4)
             && serverHeroItem != null
             && serverHeroItem.EquippedStates.Count == 1
             && serverHeroItem.EquippedStates[0].NewClass == 1
@@ -1274,6 +1277,35 @@ public static class GcScriptSelfCheck
             $"globalClass={serverGlobalItem?.EquippedStates.FirstOrDefault()?.NewClass}, " +
             $"globalSlot={serverGlobalItem?.EquippedStates.FirstOrDefault()?.NewSlot}, " +
             $"realtimeDelayed={realtimeStats?.Delayed}, ok={ok}");
+        return ok;
+    }
+
+    // An equip while the lobby has no server yet must not reach any server queue; the item has to
+    // be in the initial per-player send of GameServerInfo (asserted in ExpectDedicatedAttachFlow).
+    private static bool ExpectEquipBeforeServerFlow(
+        GameCoordinatorScriptPlugin plugin,
+        GameCoordinatorContext context,
+        ulong serverSteamId,
+        List<(ulong SteamId, ApiGCMessage Message)> queuedMessages,
+        Action<string> write)
+    {
+        queuedMessages.Clear();
+        var equip = new CMsgClientToGCEquipItems();
+        equip.Equips.Add(new CMsgAdjustItemEquippedState
+        {
+            ItemId = BuildDotaItemInstanceId(context.SteamId, 1002),
+            NewClass = 1,
+            NewSlot = 4,
+            StyleIndex = 0
+        });
+
+        var response = plugin.Exchange(context, Request(2569, Serialize(equip)));
+        var toServer = queuedMessages.Count(item => item.SteamId == serverSteamId);
+        var ok = response.Handled
+            && response.Messages.Any(message => message.MessageType == 26)
+            && response.Messages.Any(message => message.MessageType == 2570)
+            && toServer == 0;
+        write($"equip before server flow -> handled={response.Handled}, queuedToServer={toServer}, ok={ok}");
         return ok;
     }
 
@@ -1312,7 +1344,25 @@ public static class GcScriptSelfCheck
         var serverItem = ServerSingleEconItems(queuedMessages, serverSteamId)
             .FirstOrDefault(item => item.DefIndex == 1002);
         var expectedAccountId = AccountIdFromSteamId(context.SteamId);
+        var toServer = queuedMessages.Where(item => item.SteamId == serverSteamId).Select(item => item.Message).ToList();
+        var serverFinal = toServer.LastOrDefault();
+        var serverFinalUpdate = serverFinal?.MessageType == 26
+            ? Deserialize<CMsgSOMultipleObjects>(serverFinal.PayloadBase64)
+            : null;
+        var serverFinalItem = serverFinalUpdate?.ObjectsModifieds
+            .Where(item => item.TypeId == 1)
+            .Select(item => DeserializeBytes<CSOEconItem>(item.ObjectData))
+            .FirstOrDefault(item => item.DefIndex == 1002);
         var ok = response.Handled
+            // The dedicated server gets the single create (21) AND the closing 26 with the changed items.
+            && toServer.Any(message => message.MessageType == 21)
+            && toServer.Count(message => message.MessageType == 26) == 1
+            && serverFinalUpdate?.OwnerSoid?.Id == context.SteamId
+            && serverFinalUpdate.ServiceId == 1
+            && serverFinalItem != null
+            && serverFinalItem.EquippedStates.Count == 1
+            && serverFinalItem.EquippedStates[0].NewClass == 1
+            && serverFinalItem.EquippedStates[0].NewSlot == 4
             && updateMessage?.TargetJobId == null
             && replyMessage?.TargetJobId == sourceJobId
             && update?.OwnerSoid?.Id == context.SteamId
