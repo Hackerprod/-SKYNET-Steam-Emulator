@@ -102,7 +102,7 @@
                     <li class="flex flex-wrap items-start gap-x-6 gap-y-3 px-5 py-4 text-zinc-300">
                         <div class="min-w-0 flex-1 basis-60">
                             <p class="break-words font-bold text-white">@item.Title</p>
-                            <p class="mt-0.5 font-mono text-[11px] text-skynet-muted">@item.Id</p>
+                            <p class="mt-0.5 break-all font-mono text-[11px] text-skynet-muted">@(item.SourceId == 0 ? item.Id.ToString() : "Steam id " + item.SourceId + ", hosted as " + item.Id)</p>
                             <div class="mt-2 flex flex-wrap items-center gap-2">
                                 @if (item.Public)
                                 {

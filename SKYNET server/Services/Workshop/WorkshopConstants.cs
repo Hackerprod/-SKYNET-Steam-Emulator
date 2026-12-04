@@ -17,6 +17,11 @@ public static class WorkshopConstants
     public const ulong LocalIdBase = 90_000_000_000UL;
     public const ulong LocalIdSpan = 1_000_000_000UL;
 
+    /// <summary>The game only resolves item ids below 2^31: a source id at or above this is hosted under a local alias in <c>AliasBase..AliasMax</c>.</summary>
+    public const ulong AliasThreshold = 2_147_483_648UL;
+    public const ulong AliasBase = 2_000_000_001UL;
+    public const ulong AliasMax = 2_147_483_647UL;
+
     public static bool IsLocalId(ulong id) => id >= LocalIdBase && id < LocalIdBase + LocalIdSpan;
 
     /// <summary>The pseudo user that owns hosted items. It exists only so the owner persona resolves; it cannot log in and is hidden from social lists.</summary>

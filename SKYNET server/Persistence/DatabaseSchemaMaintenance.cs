@@ -7,7 +7,7 @@ internal static class DatabaseSchemaMaintenance
 {
     private const string SteamComponent = "steam-core";
     private const string DotaComponent = "dota-core";
-    private const int SteamVersion = 6;
+    private const int SteamVersion = 7;
     private const int DotaVersion = 3;
     private const string BackendsComponent = "backends-core";
     private const int BackendsVersion = 1;
@@ -32,7 +32,7 @@ internal static class DatabaseSchemaMaintenance
                 EnsureSteamAppState(context);
             }
 
-            // v6: hosted workshop items. Always idempotent (columns are only added when missing).
+            // v6: hosted workshop items; v7: WorkshopItems.SourceId (alias hosting). Always idempotent (columns are only added when missing).
             EnsureSteamWorkshopHosted(context);
             SetVersion(context, SteamComponent, SteamVersion);
         }
@@ -292,6 +292,7 @@ internal static class DatabaseSchemaMaintenance
                 ("License", "TEXT NOT NULL DEFAULT ''"),
                 ("SourceNote", "TEXT NOT NULL DEFAULT ''"),
                 ("Source", "TEXT NOT NULL DEFAULT ''"),
+                ("SourceId", "INTEGER NOT NULL DEFAULT 0"),
             };
             foreach (var (name, definition) in columns)
             {

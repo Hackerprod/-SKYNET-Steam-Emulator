@@ -167,7 +167,7 @@ public sealed class SteamCmdService
         _logger = logger ?? NullLogger.Instance;
     }
 
-    /// <summary>Digits only, 1..20 characters, a non-zero ulong; returned re-formatted.</summary>
+    /// <summary>Digits only, 1..20 characters, a non-zero id that fits a signed 64-bit integer (Steam file ids do); returned re-formatted.</summary>
     public static bool TryParseItemId(string? text, out ulong id)
     {
         id = 0;
@@ -184,7 +184,7 @@ public sealed class SteamCmdService
             }
         }
 
-        return ulong.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out id) && id != 0;
+        return ulong.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out id) && id != 0 && id <= long.MaxValue;
     }
 
     /// <summary>The complete, fixed argument list. Only the job folder and the validated id vary.</summary>

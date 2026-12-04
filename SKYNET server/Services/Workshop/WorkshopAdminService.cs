@@ -14,6 +14,8 @@ public sealed class WorkshopAdminItem
     public string License { get; init; } = string.Empty;
     public string SourceNote { get; init; } = string.Empty;
     public string Source { get; init; } = string.Empty;
+    /// <summary>The Steam id when hosted under a local alias (Id), else 0.</summary>
+    public ulong SourceId { get; init; }
     public bool Public { get; init; }
     public bool Banned { get; init; }
     public int Revision { get; init; }
@@ -115,6 +117,7 @@ public sealed class WorkshopAdminService
             License = r.License,
             SourceNote = r.SourceNote,
             Source = r.Source,
+            SourceId = r.SourceId,
             Public = r.Visibility == WorkshopConstants.VisibilityPublic,
             Banned = r.Banned,
             Revision = r.Revision,
@@ -291,10 +294,14 @@ public sealed class WorkshopAdminService
         SourceNote = CleanText(sourceNote, MaxSourceNote, true)
     };
 
+    /// <summary>"2000000001", or "Steam id 3246316298, hosted as 2000000001" for an aliased item.</summary>
+    public static string DescribeId(ulong hostedId, ulong sourceId) =>
+        sourceId == 0 ? WorkshopConstants.FormatId(hostedId) : $"Steam id {WorkshopConstants.FormatId(sourceId)}, hosted as {WorkshopConstants.FormatId(hostedId)}";
+
     private static WorkshopAdminResult Describe(WorkshopImportResult result) => result.Status switch
     {
         WorkshopImportStatus.Imported => new WorkshopAdminResult(true,
-            $"Imported item {result.PublishedFileId} as revision {result.Revision} ({result.Package?.FileCount ?? 0} files{DescribeDropped(result.Package)}). It is hidden until you show it.", result.PublishedFileId),
+            $"Imported item {DescribeId(result.PublishedFileId, result.SourceId)} as revision {result.Revision} ({result.Package?.FileCount ?? 0} files{DescribeDropped(result.Package)}). It is hidden until you show it.", result.PublishedFileId),
         WorkshopImportStatus.Conflict => new WorkshopAdminResult(false,
             $"Item {result.PublishedFileId}: a row a client registered already uses this id. Delete it or adopt it in the list below; nothing was changed.", result.PublishedFileId),
         _ => new WorkshopAdminResult(false, "Import refused: " + result.Message, result.PublishedFileId)
@@ -572,7 +579,7 @@ public sealed class WorkshopAdminService
 
     private static string DescribeFetch(SteamCmdFetchResult result) => result.Outcome switch
     {
-        SteamCmdOutcome.Imported => $"Fetched item {result.PublishedFileId} as revision {result.Import?.Revision} ({result.Import?.Package?.FileCount ?? 0} files{DescribeDropped(result.Import?.Package)}). It is hidden until you show it.",
+        SteamCmdOutcome.Imported => $"Fetched item {DescribeId(result.Import?.PublishedFileId ?? result.PublishedFileId, result.Import?.SourceId ?? 0)} as revision {result.Import?.Revision} ({result.Import?.Package?.FileCount ?? 0} files{DescribeDropped(result.Import?.Package)}). It is hidden until you show it.",
         SteamCmdOutcome.Busy => "Busy: another steamcmd job is running.",
         SteamCmdOutcome.DiskSpace => "Disk space: " + result.Message,
         SteamCmdOutcome.TooLarge => "Too large: " + result.Message,

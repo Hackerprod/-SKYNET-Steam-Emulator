@@ -31,6 +31,8 @@ public sealed class WorkshopImportResult
     public string Message { get; init; } = string.Empty;
     public ulong PublishedFileId { get; init; }
     public int Revision { get; init; }
+    /// <summary>The Steam id when the item is hosted under a local alias (<see cref="PublishedFileId"/> is the alias); 0 otherwise.</summary>
+    public ulong SourceId { get; init; }
     public WorkshopPackageResult? Package { get; init; }
     public bool Success => Status == WorkshopImportStatus.Imported;
 }
@@ -97,6 +99,11 @@ public sealed class WorkshopImportService
             return new WorkshopImportResult { Status = WorkshopImportStatus.NotAllowed, Message = "only app 570 is supported", PublishedFileId = request.PublishedFileId };
         }
 
+        if (request.PublishedFileId > long.MaxValue)
+        {
+            return Refused("the item id is out of range", request.PublishedFileId);
+        }
+
         if (!string.Equals(request.Kind, WorkshopConstants.KindBotScript, StringComparison.Ordinal))
         {
             return Refused("only the bot script kind is supported", request.PublishedFileId);
@@ -105,9 +112,23 @@ public sealed class WorkshopImportService
         lock (_gate)
         {
             ulong id;
+            ulong sourceId = 0;
             try
             {
-                id = request.PublishedFileId != 0 ? request.PublishedFileId : AllocateLocalId();
+                if (request.PublishedFileId == 0)
+                {
+                    id = AllocateLocalId();
+                }
+                else if (request.PublishedFileId >= WorkshopConstants.AliasThreshold)
+                {
+                    // The game cannot resolve ids at or above 2^31: host under a local alias, remember the Steam id.
+                    sourceId = request.PublishedFileId;
+                    id = ResolveAlias(sourceId);
+                }
+                else
+                {
+                    id = request.PublishedFileId;
+                }
             }
             catch (InvalidOperationException ex)
             {
@@ -143,7 +164,7 @@ public sealed class WorkshopImportService
                 staging = _storage.NewStagingDirectory();
                 var package = WorkshopPackager.Build(source, request.Kind, staging, expectedRevision, _limits, request.SkipDisallowedFiles);
                 var previewFile = WritePreview(request, staging);
-                var committed = Commit(id, request, sourceName, package, previewFile, staging, expectedRevision);
+                var committed = Commit(id, sourceId, request, sourceName, package, previewFile, staging, expectedRevision);
                 if (committed != null)
                 {
                     return committed;
@@ -160,6 +181,7 @@ public sealed class WorkshopImportService
                     Status = WorkshopImportStatus.Imported,
                     Message = "imported",
                     PublishedFileId = id,
+                    SourceId = sourceId,
                     Revision = expectedRevision,
                     Package = package
                 };
@@ -181,7 +203,7 @@ public sealed class WorkshopImportService
     }
 
     // Returns a refusal result, or null when committed (the staging folder was moved into its revision folder).
-    private WorkshopImportResult? Commit(ulong id, WorkshopImportRequest request, string sourceName, WorkshopPackageResult package, string previewFile, string staging, int expectedRevision)
+    private WorkshopImportResult? Commit(ulong id, ulong sourceId, WorkshopImportRequest request, string sourceName, WorkshopPackageResult package, string previewFile, string staging, int expectedRevision)
     {
         var owner = _ownerProvider();
         var revisionDirectory = _storage.RevisionDirectory(WorkshopConstants.AllowedApp, id, expectedRevision);
@@ -225,6 +247,7 @@ public sealed class WorkshopImportService
         row.FileName = "package.zip";
         row.PreviewFile = previewFile;
         row.Source = sourceName;
+        row.SourceId = sourceId;
         row.TimeUpdated = request.TimeUpdated != 0 ? request.TimeUpdated : now;
         row.OwnerSteamId = owner;
         row.VotesUp = 0;
@@ -311,6 +334,38 @@ public sealed class WorkshopImportService
         if (highest + 1 >= WorkshopConstants.LocalIdBase + WorkshopConstants.LocalIdSpan)
         {
             throw new InvalidOperationException("the local id range is exhausted");
+        }
+
+        return highest + 1;
+    }
+
+    /// <summary>
+    /// The alias of a Steam id at or above 2^31: the hosted row that already records it, else max(rows in the alias range) + 1.
+    /// The alias of a deleted item can be reused when it was the highest one (nothing refers to it any more: its subscriptions went with it).
+    /// </summary>
+    private ulong ResolveAlias(ulong sourceId)
+    {
+        using var db = _db.CreateDbContext();
+        var known = db.WorkshopItems.AsNoTracking()
+            .Where(r => r.Hosted && r.SourceId == sourceId)
+            .Select(r => r.PublishedFileId)
+            .AsEnumerable()
+            .DefaultIfEmpty(0UL)
+            .Min();
+        if (known != 0)
+        {
+            return known;
+        }
+
+        var highest = db.WorkshopItems.AsNoTracking()
+            .Where(r => r.PublishedFileId >= WorkshopConstants.AliasBase && r.PublishedFileId <= WorkshopConstants.AliasMax)
+            .Select(r => r.PublishedFileId)
+            .AsEnumerable()
+            .DefaultIfEmpty(WorkshopConstants.AliasBase - 1)
+            .Max();
+        if (highest >= WorkshopConstants.AliasMax)
+        {
+            throw new InvalidOperationException("the alias id range (2000000001..2147483647) is exhausted; delete hosted items to free ids");
         }
 
         return highest + 1;

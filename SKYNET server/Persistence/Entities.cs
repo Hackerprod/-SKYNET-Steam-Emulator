@@ -123,6 +123,8 @@ public class WorkshopItemRecord
     public string License { get; set; } = string.Empty;
     public string SourceNote { get; set; } = string.Empty;
     public string Source { get; set; } = string.Empty;
+    /// <summary>Steam id of an item hosted under a local alias (the Steam id did not fit below 2^31); 0 when the item uses its own id.</summary>
+    public ulong SourceId { get; set; }
 }
 
 public class WorkshopSubscriptionRecord
