@@ -144,6 +144,8 @@ public sealed class WorkshopImportService
             try
             {
                 int expectedRevision;
+                var previousPreview = string.Empty;
+                var previousRevision = 0;
                 using (var db = _db.CreateDbContext())
                 {
                     var existing = db.WorkshopItems.AsNoTracking().SingleOrDefault(r => r.PublishedFileId == id);
@@ -159,11 +161,13 @@ public sealed class WorkshopImportService
                     }
 
                     expectedRevision = (existing?.Revision ?? 0) + 1;
+                    previousPreview = existing?.PreviewFile ?? string.Empty;
+                    previousRevision = existing?.Revision ?? 0;
                 }
 
                 staging = _storage.NewStagingDirectory();
                 var package = WorkshopPackager.Build(source, request.Kind, staging, expectedRevision, _limits, request.SkipDisallowedFiles);
-                var previewFile = WritePreview(request, staging);
+                var previewFile = WritePreview(request, staging, id, previousRevision, previousPreview);
                 var committed = Commit(id, sourceId, request, sourceName, package, previewFile, staging, expectedRevision);
                 if (committed != null)
                 {
@@ -253,13 +257,21 @@ public sealed class WorkshopImportService
         row.VotesUp = 0;
         row.VotesDown = 0;
         row.Score = 0;
-        if (request.Title.Length > 0 || row.Title.Length == 0)
+        // Precedence: a text the admin edited stays. Until the lock bits exist, "edited" is read from the row: a title that is
+        // not the "Workshop item <digits>" placeholder, a description that is not empty.
+        var title = WorkshopMetaText.Sanitize(request.Title, WorkshopMetaText.TitleBytes, false);
+        if (row.Title.Length == 0 || (WorkshopMetaText.IsPlaceholderTitle(row.Title) && title.Length > 0))
         {
-            row.Title = Limit(request.Title.Length > 0 ? request.Title : "Workshop item " + WorkshopConstants.FormatId(id), 128);
+            row.Title = title.Length > 0 ? title : "Workshop item " + WorkshopConstants.FormatId(sourceId != 0 ? sourceId : id);
         }
 
-        if (request.Description.Length > 0) row.Description = Limit(request.Description, 7999);
-        if (request.Tags.Length > 0 || row.Tags.Length == 0) row.Tags = Limit(request.Tags.Length > 0 ? request.Tags : WorkshopConstants.KindBotScript, 1024);
+        if (row.Description.Length == 0 && request.Description.Length > 0)
+        {
+            row.Description = WorkshopMetaText.Sanitize(request.Description, WorkshopMetaText.DescriptionBytes, true);
+        }
+
+        var tags = WorkshopMetaText.Sanitize(request.Tags, WorkshopMetaText.TagsBytes, false);
+        if (tags.Length > 0 || row.Tags.Length == 0) row.Tags = tags.Length > 0 ? tags : WorkshopConstants.KindBotScript;
         if (request.License.Length > 0) row.License = Limit(request.License, 512);
         if (request.SourceNote.Length > 0) row.SourceNote = Limit(request.SourceNote, 2000);
 
@@ -290,12 +302,14 @@ public sealed class WorkshopImportService
         return null;
     }
 
-    private string WritePreview(WorkshopImportRequest request, string staging)
+    // A new preview is validated (header, dimensions) and stored; without one the previous revision's preview is carried over,
+    // so a re-import never drops an image the item already had.
+    private string WritePreview(WorkshopImportRequest request, string staging, ulong id, int previousRevision, string previousPreview)
     {
         var preview = request.Preview;
         if (preview == null || preview.Length == 0)
         {
-            return string.Empty;
+            return CarryOverPreview(staging, id, previousRevision, previousPreview);
         }
 
         if (preview.Length > _limits.MaxPreviewBytes)
@@ -303,23 +317,40 @@ public sealed class WorkshopImportService
             throw new WorkshopImportException("preview image too large");
         }
 
-        string extension;
-        if (preview.Length > 8 && preview[0] == 0x89 && preview[1] == 0x50 && preview[2] == 0x4E && preview[3] == 0x47)
+        var reject = WorkshopImageHeader.Reject(preview, out var extension);
+        if (reject != null)
         {
-            extension = "png";
-        }
-        else if (preview.Length > 3 && preview[0] == 0xFF && preview[1] == 0xD8 && preview[2] == 0xFF)
-        {
-            extension = "jpg";
-        }
-        else
-        {
-            throw new WorkshopImportException("preview image is neither png nor jpeg");
+            throw new WorkshopImportException("preview refused: " + reject);
         }
 
         var name = "preview." + extension;
         File.WriteAllBytes(Path.Combine(staging, name), preview);
         return name;
+    }
+
+    private string CarryOverPreview(string staging, ulong id, int previousRevision, string previousPreview)
+    {
+        if (previousRevision <= 0 || (previousPreview != "preview.png" && previousPreview != "preview.jpg"))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            var source = Path.Combine(_storage.RevisionDirectory(WorkshopConstants.AllowedApp, id, previousRevision), previousPreview);
+            var info = new FileInfo(source);
+            if (!info.Exists || info.Length == 0 || info.Length > _limits.MaxPreviewBytes)
+            {
+                return string.Empty;
+            }
+
+            File.Copy(source, Path.Combine(staging, previousPreview), overwrite: true);
+            return previousPreview;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return string.Empty;
+        }
     }
 
     /// <summary>Content without a Steam id gets the next free id of the alias range too (the game only resolves ids below 2^31).</summary>

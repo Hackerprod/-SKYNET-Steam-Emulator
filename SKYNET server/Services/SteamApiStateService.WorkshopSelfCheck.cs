@@ -266,7 +266,7 @@ public sealed partial class SteamApiStateService
         File.WriteAllText(Path.Combine(folder, ".gitignore"), "*.tmp");
         File.WriteAllText(Path.Combine(folder, ".hidden", "x.lua"), "-- leading dot segment");
         File.WriteAllText(Path.Combine(folder, utf8Name.Replace('/', Path.DirectorySeparatorChar)), "utf8 doc");
-        var goodRequest = new WorkshopImportRequest { PublishedFileId = 777, Title = "Fixture", License = "GPL-3.0", Preview = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3 } };
+        var goodRequest = new WorkshopImportRequest { PublishedFileId = 777, Title = "Fixture", License = "GPL-3.0", Preview = MakePng(32, 32, 40) };
         var first = import.ImportFolder(folder, goodRequest);
         check(first.Success && first.Revision == 1 && first.Package != null && first.Package.FileCount == 6,
             "valid folder imports as revision 1 (dotfile, leading-dot folder, LICENSE, UTF-8 name)" + (first.Success ? string.Empty : " (" + first.Message + ")"));
@@ -522,6 +522,7 @@ public sealed partial class SteamApiStateService
         RunWorkshopAliasChecks(factory, storage, service, work, check);
         RunWorkshopHttpChecks(factory, storage, service, import, work, check);
         RunOutboundChecks(check);
+        RunWorkshopMetadataChecks(factory, storage, service.EnsureWorkshopPseudoOwner, work, check);
         RunProcessRunnerChecks(work, check);
     }
 

@@ -88,8 +88,8 @@ public sealed partial class SteamApiStateService
         var fx = Path.Combine(work, "http-fixture");
         Directory.CreateDirectory(fx);
         File.WriteAllText(Path.Combine(fx, "hero_selection.lua"), "function Think() end");
-        static byte[] Png() { var b = new byte[80]; new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(b, 0); b[40] = 7; return b; }
-        static byte[] Jpg() { var b = new byte[60]; new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 }.CopyTo(b, 0); b[30] = 9; return b; }
+        static byte[] Png() { var b = MakePng(16, 16, 80); b[40] = 7; return b; }
+        static byte[] Jpg() { var b = MakeJpeg(16, 16, 80); b[70] = 9; return b; }
         const ulong A = 6_100_001, B = 6_100_002, C = 6_100_003, G = 6_100_007, Hidden = 6_100_004, Banned = 6_100_005, ClientRow = 6_100_090;
         void Hosted(ulong id, string title, string tags, uint updated, uint created, uint votesUp, byte[]? preview)
         {

@@ -26,6 +26,42 @@ public sealed class WorkshopStorage
     public string RevisionDirectory(uint appId, ulong id, int revision) =>
         EnsureUnderRoot(Path.Combine(ItemDirectory(appId, id), "r" + revision.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
+    /// <summary>
+    /// Writes <c>preview.&lt;ext&gt;</c> into an existing revision folder: to a .tmp file first, then a move over the old one, then the
+    /// other-extension sibling goes. Returns the stored name. A missing revision folder fails cleanly (no folder is created). The caller
+    /// holds <see cref="WorkshopImportGuard"/> and updates the row only after this returned.
+    /// </summary>
+    public string WritePreview(uint appId, ulong id, int revision, byte[] bytes, string extension)
+    {
+        if (extension != "png" && extension != "jpg")
+        {
+            throw new WorkshopImportException("preview must be png or jpeg");
+        }
+
+        var directory = RevisionDirectory(appId, id, revision);
+        if (!Directory.Exists(directory))
+        {
+            throw new WorkshopImportException("the revision folder is missing; nothing was changed");
+        }
+
+        var name = "preview." + extension;
+        var temp = Path.Combine(directory, name + ".tmp");
+        try
+        {
+            File.WriteAllBytes(temp, bytes);
+            File.Move(temp, Path.Combine(directory, name), overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(temp); } catch { /* best effort */ }
+            throw;
+        }
+
+        var other = Path.Combine(directory, extension == "png" ? "preview.jpg" : "preview.png");
+        try { File.Delete(other); } catch { /* best effort */ }
+        return name;
+    }
+
     public string NewStagingDirectory()
     {
         var path = Path.Combine(StagingRoot, Guid.NewGuid().ToString("N"));

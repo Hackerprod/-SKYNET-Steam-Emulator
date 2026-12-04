@@ -230,32 +230,11 @@ public sealed class WorkshopAdminService
         return SteamCmdService.TryParseItemId(text.Trim(), out id);
     }
 
-    /// <summary>Removes NULs and control characters (a title keeps no line breaks), trims, and cuts to the limit.</summary>
-    public static string CleanText(string? value, int max, bool multiline)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return string.Empty;
-        }
-
-        var builder = new System.Text.StringBuilder(Math.Min(value.Length, max));
-        foreach (var c in value)
-        {
-            if (char.IsControl(c) && !(multiline && (c == '\n' || c == '\r' || c == '\t')))
-            {
-                continue;
-            }
-
-            builder.Append(c);
-            if (builder.Length >= max + 64)
-            {
-                break;
-            }
-        }
-
-        var text = builder.ToString().Trim();
-        return text.Length <= max ? text : text[..max];
-    }
+    /// <summary>
+    /// Admin-typed text through the one sanitiser: valid code points, no control or bidi characters (a title keeps no line breaks,
+    /// multiline turns CRLF into LF), trimmed, and cut to <paramref name="max"/> UTF-8 bytes on a code-point boundary.
+    /// </summary>
+    public static string CleanText(string? value, int max, bool multiline) => WorkshopMetaText.Sanitize(value, max, multiline);
 
     // ---- imports (folder and zip; the fetch path is below) -----------------------------------------------
     public WorkshopAdminResult ImportFolder(string? folder, string? idText, string? title, string? license, string? sourceNote, bool skipDisallowed = false)
@@ -511,7 +490,7 @@ public sealed class WorkshopAdminService
                 WorkshopFetchStatus done;
                 try
                 {
-                    var request = await BuildFetchRequestAsync(id, cleanLicense, cleanNote, skipDisallowed).ConfigureAwait(false);
+                    var (request, metadataNote) = await BuildFetchRequestAsync(id, cleanLicense, cleanNote, skipDisallowed).ConfigureAwait(false);
                     var result = _steamCmd.Fetch(true, WorkshopConstants.AllowedApp, WorkshopConstants.FormatId(id), request, _stopping);
                     done = new WorkshopFetchStatus
                     {
@@ -519,7 +498,7 @@ public sealed class WorkshopAdminService
                         ItemId = id,
                         Success = result.Success,
                         Outcome = result.Outcome.ToString(),
-                        Message = DescribeFetch(result),
+                        Message = DescribeFetch(result) + (result.Success && metadataNote.Length > 0 ? " " + metadataNote : string.Empty),
                         StartedUtc = started,
                         FinishedUtc = DateTime.UtcNow
                     };
@@ -549,32 +528,46 @@ public sealed class WorkshopAdminService
     }
 
     // The details call is optional (failure means the admin fills the fields by hand later); the preview needs the allowlist.
-    private async Task<WorkshopImportRequest> BuildFetchRequestAsync(ulong id, string license, string note, bool skipDisallowed)
+    // The note says, in plain words, what was not fetched and why.
+    private async Task<(WorkshopImportRequest Request, string Note)> BuildFetchRequestAsync(ulong id, string license, string note, bool skipDisallowed)
     {
         var request = new WorkshopImportRequest { PublishedFileId = id, License = license, SourceNote = note, SkipDisallowedFiles = skipDisallowed };
         if (_metadata == null)
         {
-            return request;
+            return (request, string.Empty);
         }
 
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_stopping);
         cancellation.CancelAfter(TimeSpan.FromSeconds(30));
-        var details = await _metadata.GetDetailsAsync(id, cancellation.Token).ConfigureAwait(false);
+        var answer = await _metadata.FetchDetailsAsync(id, cancellation.Token).ConfigureAwait(false);
+        var details = answer.Details;
         if (details == null)
         {
-            return request;
+            _logger.LogInformation("Workshop metadata for {Id}: {Reason}", id, answer.Reason);
+            return (request, "Title and description were not fetched (" + answer.Reason + "); edit them by hand.");
         }
 
-        request.Title = CleanText(details.Title, MaxTitle, false);
-        request.Description = CleanText(details.Description, MaxDescription, true);
-        request.Tags = CleanText(details.Tags, 1024, false);
+        request.Title = details.Title;
+        request.Description = details.Description;
+        request.Tags = details.Tags;
         request.TimeUpdated = details.TimeUpdated;
+        var notes = new List<string>();
+        if (details.Banned)
+        {
+            notes.Add("Steam lists this item as banned");
+        }
+
         if (details.PreviewUrl.Length > 0)
         {
-            request.Preview = await _metadata.GetPreviewAsync(details.PreviewUrl, Limits.MaxPreviewBytes, cancellation.Token).ConfigureAwait(false);
+            var preview = await _metadata.FetchPreviewAsync(details.PreviewUrl, Limits.MaxPreviewBytes, cancellation.Token).ConfigureAwait(false);
+            request.Preview = preview.Bytes;
+            if (preview.Bytes == null)
+            {
+                notes.Add(preview.Reason);
+            }
         }
 
-        return request;
+        return (request, notes.Count == 0 ? string.Empty : char.ToUpperInvariant(notes[0][0]) + string.Join("; ", notes)[1..] + ".");
     }
 
     private static string DescribeFetch(SteamCmdFetchResult result) => result.Outcome switch

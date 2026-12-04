@@ -26,7 +26,7 @@ public sealed partial class SteamApiStateService
         // The page's own limits and parsing.
         check(WorkshopAdminService.TryParseOptionalId("", out var empty) && empty == 0 && WorkshopAdminService.TryParseOptionalId(" 123 ", out var padded) && padded == 123, "admin: an empty id means a local id, digits are parsed");
         check(!WorkshopAdminService.TryParseOptionalId("12; calc", out _) && !WorkshopAdminService.TryParseOptionalId("../x", out _) && !WorkshopAdminService.TryParseOptionalId("-1", out _), "admin: a non-numeric id is refused");
-        check(WorkshopAdminService.CleanText("a\0b\r\nc\u0007d", 50, false) == "abcd" && WorkshopAdminService.CleanText("a\r\nb\tc", 50, true) == "a\r\nb\tc" && WorkshopAdminService.CleanText(new string('x', 500), 128, false).Length == 128, "admin: control characters are dropped, multiline keeps line breaks, the limit is applied");
+        check(WorkshopAdminService.CleanText("a\0b\r\nc\u0007d", 50, false) == "abcd" && WorkshopAdminService.CleanText("a\r\nb\tc", 50, true) == "a\nb\tc" && WorkshopAdminService.CleanText(new string('x', 500), 128, false).Length == 128, "admin: control characters are dropped, multiline keeps line breaks, the limit is applied");
         check(!admin.ListHosted().Any(i => i.Id >= 5050000 && i.Id < 5051000) && !admin.ListForeignRows().Any(i => i.Id >= 5050000 && i.Id < 5051000), "admin: nothing of this check is listed yet");
 
         // Imports through the page's service.
@@ -42,7 +42,7 @@ public sealed partial class SteamApiStateService
         check(!admin.Update(5050501, "   ", "d", "MIT", "").Success && !admin.Update(5050999, "x", "", "", "").Success && !admin.Update(0, "x", "", "", "").Success, "admin: an empty title, an unknown id and id 0 are refused on edit");
         check(admin.Update(5050501, "Renamed", "Line1\r\nLine2", "MIT", "note").Success, "admin: edit saves title, description, licence and source note");
         var edited = admin.ListHosted().Single(i => i.Id == 5050501);
-        check(edited.Title == "Renamed" && edited.Description == "Line1\r\nLine2" && edited.License == "MIT" && edited.SourceNote == "note", "admin: edited fields are stored as given (cleaned)");
+        check(edited.Title == "Renamed" && edited.Description == "Line1\nLine2" && edited.License == "MIT" && edited.SourceNote == "note", "admin: edited fields are stored as given (cleaned)");
         check(admin.SetVisibility(5050501, true).Success && GetRow(factory, 5050501).Visibility == WorkshopConstants.VisibilityPublic && IsServable(GetRow(factory, 5050501), 570), "admin: show makes the item servable");
         check(admin.Update(5050501, "Renamed", "", "", "").Success && !GetRow(factory, 5050501).Visibility.Equals(WorkshopConstants.VisibilityPublic) && !IsServable(GetRow(factory, 5050501), 570), "admin: clearing the licence note of a public item hides it again");
         admin.Update(5050501, "Renamed", "", "MIT", "");

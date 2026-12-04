@@ -285,32 +285,7 @@ public sealed partial class SteamApiStateService
               WorkshopOutbound.IsPublicAddress(IPAddress.Parse("64:ff9b::808:808")) && WorkshopOutbound.IsPublicAddress(IPAddress.Parse("2002:808:808::")),
             "outbound: embedded IPv4 in 64:ff9b::/96, 2002::/16 and ::/96 follows the IPv4 rules; 64:ff9b:1::/48 and documentation ranges are refused");
 
-        var stub = new StubHandler();
-        var client = new WorkshopMetadataClient(stub);
-        stub.Respond = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"response":{"result":1,"resultcount":1,"publishedfiledetails":[{"publishedfileid":"4100001","result":1,"consumer_appid":570,"title":"T","description":"D","time_updated":1700000000,"preview_url":"https://images.steamusercontent.com/ugc/1/","file_size":"1234","tags":[{"tag":"botscript"}]}]}}""") };
-        var details = client.GetDetailsAsync(4100001).GetAwaiter().GetResult();
-        check(details != null && details.Title == "T" && details.TimeUpdated == 1700000000 && details.Tags == "botscript" && details.FileSize == 1234 &&
-              stub.Requests[0].Method == HttpMethod.Post && stub.Requests[0].RequestUri!.ToString() == "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/", "metadata: the details call is a POST to the one allowed URL and parses");
-        stub.Respond = _ => new HttpResponseMessage(HttpStatusCode.Found);
-        check(client.GetDetailsAsync(4100001).GetAwaiter().GetResult() == null, "metadata: a redirect is a failure (not followed)");
-        stub.Respond = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"response":{"publishedfiledetails":[{"publishedfileid":"4100001","result":1,"consumer_appid":440,"title":"Other game"}]}}""") };
-        check(client.GetDetailsAsync(4100001).GetAwaiter().GetResult() == null, "metadata: an item of another app is refused");
-        stub.Respond = _ => throw new HttpRequestException("boom");
-        check(client.GetDetailsAsync(4100001).GetAwaiter().GetResult() == null, "metadata: a network failure returns null (the admin edits the fields by hand)");
-        stub.Respond = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("not json") };
-        check(client.GetDetailsAsync(4100001).GetAwaiter().GetResult() == null, "metadata: garbage returns null");
-
-        var requestsBefore = stub.Requests.Count;
-        check(client.GetPreviewAsync("https://evil.com/x.png", 1 << 20).GetAwaiter().GetResult() == null && stub.Requests.Count == requestsBefore, "preview: a host outside the allowlist is never contacted");
-        var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4 };
-        stub.Respond = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(png) { Headers = { ContentType = new("image/png") } } };
-        check(client.GetPreviewAsync("https://images.steamusercontent.com/ugc/1/", 1 << 20).GetAwaiter().GetResult()?.Length == png.Length, "preview: image/png with png magic bytes is accepted");
-        stub.Respond = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(png) { Headers = { ContentType = new("image/jpeg") } } };
-        check(client.GetPreviewAsync("https://images.steamusercontent.com/ugc/1/", 1 << 20).GetAwaiter().GetResult() == null, "preview: a content type that disagrees with the magic bytes is refused");
-        stub.Respond = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[3000]) { Headers = { ContentType = new("image/png") } } };
-        check(client.GetPreviewAsync("https://images.steamusercontent.com/ugc/1/", 1000).GetAwaiter().GetResult() == null, "preview: a body above the byte cap is refused");
-        stub.Respond = _ => new HttpResponseMessage(HttpStatusCode.Found);
-        check(client.GetPreviewAsync("https://images.steamusercontent.com/ugc/1/", 1 << 20).GetAwaiter().GetResult() == null, "preview: a redirect is refused");
+        RunMetadataClientChecks(check);
     }
 
     // The real process runner: no shell, timeout, whole-tree kill.

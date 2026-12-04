@@ -307,6 +307,12 @@ public sealed class SteamCmdService
             var request2 = metadata;
             request2.PublishedFileId = id;
             request2.AppId = WorkshopConstants.AllowedApp;
+            // Without Steam's answer, the time steamcmd recorded for this download is the best "last updated" there is.
+            if (request2.TimeUpdated == 0 && WorkshopAcf.TryReadTimeUpdated(WorkshopAcf.PathFor(jobDirectory), id, out var acfTime))
+            {
+                request2.TimeUpdated = acfTime;
+            }
+
             var result = _import.ImportFolder(content, request2, "steamcmd");
             var outcome = result.Status switch
             {
