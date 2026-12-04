@@ -80,6 +80,7 @@ public sealed class WorkshopAdminService
     private readonly SteamCmdService _steamCmd;
     private readonly WorkshopMetadataClient? _metadata;
     private readonly ILogger _logger;
+    private readonly IReadOnlyList<WorkshopSuggestion> _suggestions;
     private readonly object _jobLock = new();
     private WorkshopFetchStatus _fetch = new();
     private Task _fetchTask = Task.CompletedTask;
@@ -91,8 +92,10 @@ public sealed class WorkshopAdminService
         SteamCmdService steamCmd,
         WorkshopMetadataClient? metadata,
         ILogger<WorkshopAdminService>? logger = null,
-        CancellationToken stopping = default)
+        CancellationToken stopping = default,
+        IReadOnlyList<WorkshopSuggestion>? suggestions = null)
     {
+        _suggestions = suggestions ?? Array.Empty<WorkshopSuggestion>();
         _stopping = stopping;
         if (stopping.CanBeCanceled)
         {
@@ -385,18 +388,11 @@ public sealed class WorkshopAdminService
         row.Description = cleanDescription;
         row.License = CleanText(license, MaxLicense, false);
         row.SourceNote = CleanText(sourceNote, MaxSourceNote, true);
-        if (row.Visibility == WorkshopConstants.VisibilityPublic && row.License.Length == 0)
-        {
-            row.Visibility = WorkshopConstants.VisibilityPrivate; // the licence gate: no licence note, no public item
-            db.SaveChanges();
-            return new WorkshopAdminResult(true, "Saved. The licence note is empty, so the item was hidden.", id);
-        }
-
         db.SaveChanges();
         return new WorkshopAdminResult(true, "Saved.", id);
     }
 
-    /// <summary>Show needs a package and a licence note (items are born hidden until the admin has confirmed the licence).</summary>
+    /// <summary>Show needs a package and a non-banned item (items from manual imports are born hidden).</summary>
     public WorkshopAdminResult SetVisibility(ulong id, bool makePublic)
     {
         using var db = _db.CreateDbContext();
@@ -411,11 +407,6 @@ public sealed class WorkshopAdminService
             if (row.Revision <= 0 || row.ContentSha256.Length == 0 || !PackageExists(row))
             {
                 return new WorkshopAdminResult(false, "This item has no package yet; import it first.", id);
-            }
-
-            if (row.License.Length == 0)
-            {
-                return new WorkshopAdminResult(false, "Write the licence note first (confirm the item's LICENSE), then show it.", id);
             }
 
             if (row.Banned)
@@ -526,7 +517,35 @@ public sealed class WorkshopAdminService
     }
 
     /// <summary>Starts a fetch. Returns at once: the id is validated here, a second job answers "busy", the rest runs in the background.</summary>
-    public WorkshopAdminResult StartFetch(string? idText, string? license, string? sourceNote, bool skipDisallowed = false)
+    public WorkshopAdminResult StartFetch(string? idText, string? license, string? sourceNote, bool skipDisallowed = false) =>
+        StartFetchCore(idText, license, sourceNote, skipDisallowed, false);
+
+    // ---- suggested scripts (read-only list from the configuration) --------------------------------------------------------
+    public IReadOnlyList<WorkshopSuggestion> Suggestions => _suggestions;
+
+    public IReadOnlyList<WorkshopSuggestionState> SuggestionStates() =>
+        _suggestions.Count == 0 ? Array.Empty<WorkshopSuggestionState>() : WorkshopSuggestions.Compute(_suggestions, ListHosted(), FetchStatus);
+
+    /// <summary>One click on "Add": only an id of the configured list is accepted; the job fetches with the skip option on and makes the item public when the import succeeded.</summary>
+    public WorkshopAdminResult AddSuggestion(string? idText)
+    {
+        if (!WorkshopSuggestions.TryParseId(idText?.Trim(), out var id) || !_suggestions.Any(s => s.Id == id))
+        {
+            return new WorkshopAdminResult(false, "This item is not in the suggested list.");
+        }
+
+        using (var db = _db.CreateDbContext())
+        {
+            if (db.WorkshopItems.AsNoTracking().Any(r => r.Hosted && r.ConsumerAppId == WorkshopConstants.AllowedApp && (r.PublishedFileId == id || r.SourceId == id)))
+            {
+                return new WorkshopAdminResult(false, "This item is already hosted.", id);
+            }
+        }
+
+        return StartFetchCore(id.ToString(System.Globalization.CultureInfo.InvariantCulture), string.Empty, string.Empty, true, true);
+    }
+
+    private WorkshopAdminResult StartFetchCore(string? idText, string? license, string? sourceNote, bool skipDisallowed, bool publishOnSuccess)
     {
         var text = idText?.Trim();
         if (!SteamCmdService.TryParseItemId(text, out var id))
@@ -558,13 +577,22 @@ public sealed class WorkshopAdminService
                 {
                     var (request, metadataNote) = await BuildFetchRequestAsync(id, cleanLicense, cleanNote, skipDisallowed).ConfigureAwait(false);
                     var result = _steamCmd.Fetch(true, WorkshopConstants.AllowedApp, WorkshopConstants.FormatId(id), request, _stopping);
+                    var message = DescribeFetch(result);
+                    if (publishOnSuccess)
+                    {
+                        // The admin clicked Add on a suggestion: a successful import is made public here; a failed one publishes nothing.
+                        message = result.Success ? PublishSuggested(result, message)
+                            : result.Outcome == SteamCmdOutcome.Failed ? "Could not add this item: steamcmd could not download it, try again later."
+                            : "Could not add this item: " + message;
+                    }
+
                     done = new WorkshopFetchStatus
                     {
                         State = "done",
                         ItemId = id,
                         Success = result.Success,
                         Outcome = result.Outcome.ToString(),
-                        Message = DescribeFetch(result) + (result.Success && metadataNote.Length > 0 ? " " + metadataNote : string.Empty),
+                        Message = message + (result.Success && metadataNote.Length > 0 ? " " + metadataNote : string.Empty),
                         StartedUtc = started,
                         FinishedUtc = DateTime.UtcNow
                     };
@@ -591,6 +619,14 @@ public sealed class WorkshopAdminService
         }
 
         return new WorkshopAdminResult(true, $"Fetching item {id} with steamcmd...", id);
+    }
+
+    private string PublishSuggested(SteamCmdFetchResult result, string message)
+    {
+        var hostedId = result.Import?.PublishedFileId ?? result.PublishedFileId;
+        var shown = SetVisibility(hostedId, true);
+        var head = message.EndsWith(" It is hidden until you show it.", StringComparison.Ordinal) ? message[..^" It is hidden until you show it.".Length] : message;
+        return shown.Success ? head + " It is public now." : head + " It stays hidden: " + shown.Message;
     }
 
     // The details call is optional (failure means the admin fills the fields by hand later); the preview needs the allowlist.
