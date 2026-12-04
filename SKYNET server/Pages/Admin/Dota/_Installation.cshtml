@@ -1,0 +1,30 @@
+@model SKYNET_server.Pages.Admin.DotaModel
+
+<section id="dota-installation" class="rounded-2xl border border-skynet-border bg-skynet-card">
+    <div class="border-b border-skynet-border px-5 py-4">
+        <h2 class="text-sm font-black uppercase tracking-widest text-white">Installation</h2>
+        <p class="mt-1 text-xs text-skynet-muted">Where dota2.exe is on the PC running this server.</p>
+    </div>
+    <div class="p-5 space-y-4">
+        <div class="rounded-xl border border-skynet-border bg-skynet-black p-4 space-y-3">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div class="min-w-0">
+                    <p class="block text-[10px] font-black uppercase tracking-widest text-skynet-muted">dota2.exe</p>
+                    @if (Model.DotaExeFound)
+                    {
+                        <p id="dotaExeText" class="mt-1 break-all font-mono text-xs text-white">@Model.DotaExeDisplay</p>
+                    }
+                    else
+                    {
+                        <p id="dotaExeText" class="mt-1 break-all text-xs text-yellow-500">@(string.IsNullOrWhiteSpace(Model.DotaRoot) ? "Not configured." : "dota2.exe not found.") Press Change to select it.</p>
+                    }
+                </div>
+                <button type="button" onclick="openDotaBrowse()" class="h-11 shrink-0 rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all">Change</button>
+            </div>
+            @if (Model.DotaExeFound)
+            {
+                <p class="break-all text-[11px] text-skynet-muted"><span class="font-bold">steam.inf:</span> <span id="dotaSteamInfText" class="font-mono">@Model.DotaSteamInfDisplay</span></p>
+            }
+        </div>
+    </div>
+</section>

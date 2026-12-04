@@ -1,0 +1,194 @@
+@page "/admin/dota"
+@model SKYNET_server.Pages.Admin.DotaModel
+@{
+}
+
+<div class="space-y-6">
+@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+{
+    var isError = Model.StatusMessage.StartsWith("Could not") || Model.StatusMessage.StartsWith("Invalid");
+    <script>showToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.StatusMessage)), '@(isError ? "error" : "success")')</script>
+}
+
+    <section class="rounded-2xl border border-skynet-border bg-skynet-card p-6">
+        <p class="text-[10px] font-black uppercase tracking-[0.22em] text-skynet-accent">Dota</p>
+        <div class="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0">
+                <h1 class="text-3xl font-black text-white">Dota 2</h1>
+                <p class="mt-2 max-w-2xl text-sm text-skynet-muted">Installation path, client version and cosmetic items of the Dota 2 Game Coordinator.</p>
+            </div>
+            <a asp-page="/Admin/GcConsole" class="h-11 shrink-0 inline-flex items-center justify-center rounded-lg border border-skynet-accent/20 bg-skynet-accent/10 px-5 text-xs font-black uppercase tracking-widest text-skynet-accent transition-all hover:bg-skynet-accent hover:text-white">GC Console</a>
+        </div>
+    </section>
+
+    <partial name="/Pages/Admin/Dota/_Installation.cshtml" model="Model" />
+    <partial name="/Pages/Admin/Dota/_Version.cshtml" model="Model" />
+    <partial name="/Pages/Admin/Dota/_Items.cshtml" model="Model" />
+    <partial name="/Pages/Admin/Dota/_Workshop.cshtml" model="Model" />
+
+    <div id="dotaBrowse" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/70 p-4" onclick="if(event.target===this)closeDotaBrowse()">
+        <div class="flex w-full max-w-lg max-h-[90dvh] flex-col rounded-2xl border border-skynet-border bg-skynet-card p-5" role="dialog" aria-modal="true" aria-labelledby="dotaBrowseTitle">
+            <div class="flex items-start justify-between gap-3">
+                <h2 id="dotaBrowseTitle" class="text-sm font-black uppercase tracking-widest text-white">Select dota2.exe</h2>
+                <button type="button" onclick="closeDotaBrowse()" class="w-10 h-10 -mt-2 -mr-2 shrink-0 rounded-lg text-skynet-muted hover:text-white" aria-label="Close"><i class="fas fa-times"></i></button>
+            </div>
+            <p class="mt-1 text-[11px] text-skynet-muted">Folders of the PC running this server. Look for steamapps\common\dota 2 beta\game\bin\win64.</p>
+            <div class="mt-3 flex items-center gap-2">
+                <button type="button" id="dotaBrowseUp" onclick="dotaBrowseUp()" class="h-11 shrink-0 rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">Up</button>
+                <button type="button" onclick="loadDotaDir('')" class="h-11 shrink-0 rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">Drives</button>
+                <p id="dotaBrowsePath" class="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-[11px] text-skynet-muted"></p>
+            </div>
+            <p id="dotaBrowseErr" class="mt-3 hidden rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400"></p>
+            <ul id="dotaBrowseList" class="mt-3 min-h-0 flex-1 max-h-[45dvh] overflow-y-auto divide-y divide-skynet-border rounded-lg border border-skynet-border bg-skynet-black"></ul>
+            <form method="post" asp-page-handler="SetDotaPath" OnComplete="onDotaPathSet" class="mt-4 space-y-3">
+                <input type="hidden" id="dotaPickedExe" name="DotaExePath" value="" />
+                <p id="dotaPickedText" class="break-all font-mono text-[11px] text-skynet-muted">No dota2.exe selected.</p>
+                <div class="flex gap-3">
+                    <button type="button" onclick="closeDotaBrowse()" class="h-11 flex-1 rounded-lg border border-skynet-border text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">Cancel</button>
+                    <button type="submit" id="dotaPickedBtn" disabled class="h-11 flex-1 rounded-lg bg-skynet-accent px-4 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-40">Use this</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function reloadWithToast(message) {
+        try { sessionStorage.setItem('adminToast', message || 'Done.'); } catch (e) { }
+        location.reload();
+    }
+    (function () {
+        try {
+            var m = sessionStorage.getItem('adminToast');
+            if (m) { sessionStorage.removeItem('adminToast'); showToast(m, 'success'); }
+        } catch (e) { }
+    })();
+    function showModalEl(id, show) {
+        var el = document.getElementById(id);
+        el.classList.toggle('hidden', !show);
+        el.classList.toggle('flex', show);
+    }
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { closeDotaBrowse(); }
+    });
+
+    // ---- Dota cards ----
+    function onDotaCatalogImport(data) {
+        if (data && data.success) {
+            var set = function (id, v) { var e = document.getElementById(id); if (e && v !== undefined) e.textContent = v; };
+            set('dotaItemCount', data.itemCount);
+            set('dotaHeroCount', data.heroCount);
+            set('dotaEquippedCount', data.equippedCount);
+            set('dotaImportStatus', data.status);
+            set('dotaImportAt', data.lastImportAt);
+            showToast(data.message || 'Catalog updated.', 'success');
+        } else {
+            showToast(data && data.message ? data.message : 'Could not update catalog.', 'error');
+        }
+    }
+    function onDotaClientVersionSaved(data) {
+        if (data && data.success) {
+            var input = document.getElementById('DotaClientVersion');
+            if (input && data.clientVersion) {
+                input.value = data.clientVersion;
+            }
+            showToast(data.message || 'ClientVersion saved.', 'success');
+        } else {
+            showToast(data && data.message ? data.message : 'Could not save ClientVersion.', 'error');
+        }
+    }
+
+    // ---- Dota folder browser (server-side, admin only) ----
+    var dotaBrowseSeq = 0, dotaBrowseParent = '', dotaBrowseCurrent = '';
+    function openDotaBrowse() {
+        document.getElementById('dotaPickedExe').value = '';
+        document.getElementById('dotaPickedText').textContent = 'No dota2.exe selected.';
+        document.getElementById('dotaPickedBtn').disabled = true;
+        showModalEl('dotaBrowse', true);
+        loadDotaDir('');
+    }
+    function closeDotaBrowse() {
+        var el = document.getElementById('dotaBrowse');
+        if (el && !el.classList.contains('hidden')) { showModalEl('dotaBrowse', false); dotaBrowseSeq++; }
+    }
+    function dotaBrowseError(text) {
+        var el = document.getElementById('dotaBrowseErr');
+        el.textContent = text || '';
+        el.classList.toggle('hidden', !text);
+    }
+    function dotaBrowseUp() {
+        loadDotaDir(dotaBrowseParent);
+    }
+    async function loadDotaDir(path) {
+        var seq = ++dotaBrowseSeq;
+        dotaBrowseError('');
+        try {
+            var resp = await fetch('?handler=Browse&path=' + encodeURIComponent(path || ''), {
+                credentials: 'include',
+                cache: 'no-store',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            var data = await resp.json();
+            if (seq !== dotaBrowseSeq) return;
+            if (!data || !data.success) {
+                dotaBrowseError(data && data.message ? data.message : 'Could not open the folder.');
+                return;
+            }
+            renderDotaDir(data);
+        } catch (e) {
+            if (seq === dotaBrowseSeq) dotaBrowseError('Could not reach the server.');
+        }
+    }
+    function renderDotaDir(data) {
+        dotaBrowseCurrent = data.path || '';
+        dotaBrowseParent = data.parent || '';
+        document.getElementById('dotaBrowsePath').textContent = dotaBrowseCurrent || 'Drives';
+        document.getElementById('dotaBrowseUp').disabled = !dotaBrowseCurrent;
+        var list = document.getElementById('dotaBrowseList');
+        list.textContent = '';
+        if (!data.entries.length) {
+            var empty = document.createElement('li');
+            empty.className = 'px-4 py-3 text-xs text-skynet-muted';
+            empty.textContent = 'No folders here.';
+            list.appendChild(empty);
+        }
+        data.entries.forEach(function (entry) {
+            var li = document.createElement('li');
+            var b = document.createElement('button');
+            b.type = 'button';
+            var isFile = entry.type === 'file';
+            b.className = 'flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-sm transition ' +
+                (isFile ? 'bg-skynet-accent/10 text-skynet-accent font-bold' : 'text-zinc-200 hover:bg-skynet-dark/50');
+            var icon = document.createElement('i');
+            icon.className = 'fas ' + (isFile ? 'fa-file' : entry.type === 'drive' ? 'fa-hdd' : 'fa-folder') + ' w-4 shrink-0 text-center';
+            var label = document.createElement('span');
+            label.className = 'min-w-0 break-all';
+            label.textContent = entry.name;
+            b.appendChild(icon);
+            b.appendChild(label);
+            b.onclick = function () { isFile ? pickDotaExe(entry.fullPath) : loadDotaDir(entry.fullPath); };
+            li.appendChild(b);
+            list.appendChild(li);
+        });
+        if (data.truncated) {
+            var more = document.createElement('li');
+            more.className = 'px-4 py-3 text-xs text-skynet-muted';
+            more.textContent = 'List truncated.';
+            list.appendChild(more);
+        }
+    }
+    function pickDotaExe(fullPath) {
+        document.getElementById('dotaPickedExe').value = fullPath;
+        document.getElementById('dotaPickedText').textContent = fullPath;
+        document.getElementById('dotaPickedBtn').disabled = false;
+    }
+    function onDotaPathSet(data) {
+        if (data && data.success) {
+            closeDotaBrowse();
+            reloadWithToast(data.message);
+        } else {
+            dotaBrowseError(data && data.message ? data.message : 'Could not set the Dota path.');
+        }
+    }
+
+</script>
