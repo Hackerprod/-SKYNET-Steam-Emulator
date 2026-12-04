@@ -236,7 +236,7 @@ The server hosts Game Coordinators. The host is generic: each game gets one fold
 
 Implemented: Dota 2 (`GC/570`).
 
-Game coordinators (the per-game online services under `GC/<appId>`) are listed in the admin page `/admin/coordinators`, where each one can be turned off and on without restarting the server (the choice is stored in the server database and is on by default). A disabled coordinator simply never answers; other games are not affected, and the Workshop and the public stats keep working. Dedicated servers already running are not stopped, but they cannot report to a disabled coordinator, so their results are lost, and data the coordinator stored earlier (such as parties or live matches) is not cleaned while it is off. Message counters are kept in memory since the last start.
+Game coordinators (the per-game online services under `GC/<appId>`) are listed in the Game coordinators section of the admin page (`/admin#coordinators`), where each one can be turned off and on without restarting the server (the choice is stored in the server database and is on by default). A disabled coordinator simply never answers; other games are not affected, and the Workshop and the public stats keep working. Dedicated servers already running are not stopped, but they cannot report to a disabled coordinator, so their results are lost, and data the coordinator stored earlier (such as parties or live matches) is not cleaned while it is off. Message counters are kept in memory since the last start.
 
 ### Dota 2
 

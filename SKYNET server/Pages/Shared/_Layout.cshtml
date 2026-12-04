@@ -14,7 +14,6 @@
         : "text-skynet-muted hover:text-white hover:bg-white/5";
     var adminNavClass = currentPage.StartsWith("/Admin/Workshop", StringComparison.OrdinalIgnoreCase)
         || currentPage.StartsWith("/Admin/Dota", StringComparison.OrdinalIgnoreCase)
-        || currentPage.StartsWith("/Admin/Coordinators", StringComparison.OrdinalIgnoreCase)
         ? "text-skynet-muted hover:text-white hover:bg-white/5"
         : navClass("/Admin");
 }
@@ -29,7 +28,7 @@
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <style>
-        /* Keeps the admin navigation (11 links) inside narrow desktop widths: tighter header, links and padding below 1400px. */
+        /* Keeps the admin navigation (10 links) inside narrow desktop widths: tighter header, links and padding below 1400px. */
         @@media (min-width: 768px) and (max-width: 1399px) {
             header { padding-left: 1rem !important; padding-right: 1rem !important; }
             header nav .nav-link { padding-left: 0.4rem; padding-right: 0.4rem; font-size: 10.5px; letter-spacing: 0.03em; }
@@ -162,7 +161,6 @@
                         <a asp-page="/Admin/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @adminNavClass">Admin</a>
                         <a asp-page="/Admin/Dota" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Admin/Dota")">Dota</a>
                         <a asp-page="/Admin/Workshop" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Admin/Workshop")">Workshop</a>
-                        <a asp-page="/Admin/Coordinators" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Admin/Coordinators")">Coordinators</a>
                         <a asp-page="/Backends/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Backends")">Backends</a>
                         <a asp-page="/Captures/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Captures")">Captures</a>
                     }
@@ -217,7 +215,6 @@
                         <a asp-page="/Admin/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @adminNavClass">Admin</a>
                         <a asp-page="/Admin/Dota" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin/Dota")">Dota</a>
                         <a asp-page="/Admin/Workshop" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin/Workshop")">Workshop</a>
-                        <a asp-page="/Admin/Coordinators" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin/Coordinators")">Coordinators</a>
                         <a asp-page="/Backends/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Backends")">Backends</a>
                         <a asp-page="/Captures/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Captures")">Captures</a>
                     }

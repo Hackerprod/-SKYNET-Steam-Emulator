@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace SKYNET_server.Services;
 
-// Part of `--verify-gc-switch`: the admin page /admin/coordinators through the REAL Razor Pages pipeline (routing, the admin gate,
+// Part of `--verify-gc-switch`: the coordinators section of the admin page /admin through the REAL Razor Pages pipeline (routing, the admin gate,
 // the antiforgery filter, the page handlers), in-process on a loopback port, over the same service graph the checks above use.
 public static partial class GcSwitchSelfCheck
 {
@@ -69,42 +69,42 @@ public static partial class GcSwitchSelfCheck
             var auditStart = Audit();
 
             // Anonymous and non-admin readers.
-            using (var anonymous = http.SendAsync(Req(HttpMethod.Get, "/admin/coordinators", null, false)).GetAwaiter().GetResult())
+            using (var anonymous = http.SendAsync(Req(HttpMethod.Get, "/admin", null, false)).GetAwaiter().GetResult())
             {
                 check(anonymous.StatusCode == HttpStatusCode.Redirect && anonymous.Headers.Location!.ToString().Contains("login", StringComparison.OrdinalIgnoreCase), "http: an anonymous GET of the page redirects to the login");
             }
 
-            using (var nonAdmin = http.SendAsync(Req(HttpMethod.Get, "/admin/coordinators", "tok-user", false)).GetAwaiter().GetResult())
+            using (var nonAdmin = http.SendAsync(Req(HttpMethod.Get, "/admin", "tok-user", false)).GetAwaiter().GetResult())
             {
                 check(nonAdmin.StatusCode == HttpStatusCode.Redirect && nonAdmin.Headers.Location!.ToString().Contains("login", StringComparison.OrdinalIgnoreCase), "http: a non-admin web user is redirected to the login");
             }
 
-            using (var stateAnonymous = http.SendAsync(Req(HttpMethod.Get, "/admin/coordinators?handler=State", null, true)).GetAwaiter().GetResult())
-            using (var stateNonAdmin = http.SendAsync(Req(HttpMethod.Get, "/admin/coordinators?handler=State", "tok-user", true)).GetAwaiter().GetResult())
+            using (var stateAnonymous = http.SendAsync(Req(HttpMethod.Get, "/admin?handler=GcState", null, true)).GetAwaiter().GetResult())
+            using (var stateNonAdmin = http.SendAsync(Req(HttpMethod.Get, "/admin?handler=GcState", "tok-user", true)).GetAwaiter().GetResult())
             {
                 check(stateAnonymous.StatusCode == HttpStatusCode.Unauthorized && stateNonAdmin.StatusCode == HttpStatusCode.Unauthorized, "http: the state snapshot is 401 JSON for anonymous and non-admin callers");
             }
 
             // Admin reads the snapshot (lock-free path).
-            using (var state = http.SendAsync(Req(HttpMethod.Get, "/admin/coordinators?handler=State", "tok-admin", true)).GetAwaiter().GetResult())
+            using (var state = http.SendAsync(Req(HttpMethod.Get, "/admin?handler=GcState", "tok-admin", true)).GetAwaiter().GetResult())
             {
                 var json = state.Content.ReadAsStringAsync().GetAwaiter().GetResult();
                 check(state.StatusCode == HttpStatusCode.OK && json.Contains("\"appId\":570", StringComparison.Ordinal) && json.Contains("\"appId\":4242", StringComparison.Ordinal) && json.Contains("\"rows\"", StringComparison.Ordinal), "http: an administrator gets the rows of the installed coordinators");
             }
 
             // POSTs that must never reach Set.
-            using (var noCookie = http.SendAsync(Req(HttpMethod.Post, "/admin/coordinators?handler=Set", null, true, Form(Sample, false), antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult())
-            using (var noCookiePlain = http.SendAsync(Req(HttpMethod.Post, "/admin/coordinators?handler=Set", null, false, Form(Sample, false))).GetAwaiter().GetResult())
-            using (var nonAdminPost = http.SendAsync(Req(HttpMethod.Post, "/admin/coordinators?handler=Set", "tok-user", true, Form(Sample, false), antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult())
+            using (var noCookie = http.SendAsync(Req(HttpMethod.Post, "/admin?handler=GcSet", null, true, Form(Sample, false), antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult())
+            using (var noCookiePlain = http.SendAsync(Req(HttpMethod.Post, "/admin?handler=GcSet", null, false, Form(Sample, false))).GetAwaiter().GetResult())
+            using (var nonAdminPost = http.SendAsync(Req(HttpMethod.Post, "/admin?handler=GcSet", "tok-user", true, Form(Sample, false), antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult())
             {
                 check(noCookie.StatusCode == HttpStatusCode.Unauthorized && noCookiePlain.StatusCode == HttpStatusCode.Redirect && nonAdminPost.StatusCode == HttpStatusCode.Unauthorized
                       && f.Switch.IsEnabled(Sample) && Audit() == auditStart, "http: a POST with no cookie, or from a non-admin, is answered by the gate (401 JSON / redirect) and Set is never called");
             }
 
             // CSRF: an administrator's POST without (or with a wrong) antiforgery token is refused by the real filter.
-            using (var noToken = http.SendAsync(Req(HttpMethod.Post, "/admin/coordinators?handler=Set", "tok-admin", true, Form(Sample, false))).GetAwaiter().GetResult())
-            using (var cookieOnly = http.SendAsync(Req(HttpMethod.Post, "/admin/coordinators?handler=Set", "tok-admin", true, Form(Sample, false), antiforgeryCookie)).GetAwaiter().GetResult())
-            using (var wrongToken = http.SendAsync(Req(HttpMethod.Post, "/admin/coordinators?handler=Set", "tok-admin", true, Form(Sample, false), antiforgeryCookie, "not-a-token")).GetAwaiter().GetResult())
+            using (var noToken = http.SendAsync(Req(HttpMethod.Post, "/admin?handler=GcSet", "tok-admin", true, Form(Sample, false))).GetAwaiter().GetResult())
+            using (var cookieOnly = http.SendAsync(Req(HttpMethod.Post, "/admin?handler=GcSet", "tok-admin", true, Form(Sample, false), antiforgeryCookie)).GetAwaiter().GetResult())
+            using (var wrongToken = http.SendAsync(Req(HttpMethod.Post, "/admin?handler=GcSet", "tok-admin", true, Form(Sample, false), antiforgeryCookie, "not-a-token")).GetAwaiter().GetResult())
             {
                 check(noToken.StatusCode == HttpStatusCode.BadRequest && cookieOnly.StatusCode == HttpStatusCode.BadRequest && wrongToken.StatusCode == HttpStatusCode.BadRequest && f.Switch.IsEnabled(Sample) && Audit() == auditStart,
                     "http: an administrator's POST without a valid antiforgery token is 400 and changes nothing");
@@ -112,7 +112,7 @@ public static partial class GcSwitchSelfCheck
 
             // Body cap: refused before anything is parsed (administrator and not), nothing changes.
             var big = new FormUrlEncodedContent(new Dictionary<string, string> { ["appId"] = Sample.ToString(), ["enabled"] = "false", ["pad"] = new string('x', 40 * 1024) });
-            using (var tooBig = http.SendAsync(Req(HttpMethod.Post, "/admin/coordinators?handler=Set", "tok-admin", true, big, antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult())
+            using (var tooBig = http.SendAsync(Req(HttpMethod.Post, "/admin?handler=GcSet", "tok-admin", true, big, antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult())
             {
                 var tooBigBody = tooBig.Content.ReadAsStringAsync().GetAwaiter().GetResult();
                 check((int)tooBig.StatusCode >= 400 || !tooBigBody.Contains("\"success\":true", StringComparison.Ordinal), $"http: a body over the page cap is not processed ({(int)tooBig.StatusCode})");
@@ -120,7 +120,7 @@ public static partial class GcSwitchSelfCheck
             }
 
             // The real thing: an administrator with the token.
-            using (var ok = http.SendAsync(Req(HttpMethod.Post, "/admin/coordinators?handler=Set", "tok-admin", true, Form(Sample, false), antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult())
+            using (var ok = http.SendAsync(Req(HttpMethod.Post, "/admin?handler=GcSet", "tok-admin", true, Form(Sample, false), antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult())
             {
                 var body = ok.Content.ReadAsStringAsync().GetAwaiter().GetResult();
                 var last = f.Audit.Recent(1)[0];
@@ -128,19 +128,19 @@ public static partial class GcSwitchSelfCheck
                     "http: an administrator with a valid token disables a coordinator; the audit row names the administrator");
             }
 
-            using (var again = http.SendAsync(Req(HttpMethod.Post, "/admin/coordinators?handler=Set", "tok-admin", true, Form(Sample, false), antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult())
+            using (var again = http.SendAsync(Req(HttpMethod.Post, "/admin?handler=GcSet", "tok-admin", true, Form(Sample, false), antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult())
             {
                 var body = again.Content.ReadAsStringAsync().GetAwaiter().GetResult();
                 check(body.Contains("Already disabled", StringComparison.Ordinal) && Audit() == auditStart + 1, "http: switching to the state it is already in answers 'Already disabled' and writes no audit row");
             }
 
-            using (var unknown = http.SendAsync(Req(HttpMethod.Post, "/admin/coordinators?handler=Set", "tok-admin", true, Form(31337, false), antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult())
+            using (var unknown = http.SendAsync(Req(HttpMethod.Post, "/admin?handler=GcSet", "tok-admin", true, Form(31337, false), antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult())
             {
                 var body = unknown.Content.ReadAsStringAsync().GetAwaiter().GetResult();
                 check(body.Contains("\"success\":false", StringComparison.Ordinal) && f.Switch.IsEnabled(31337) && Audit() == auditStart + 1, "http: an app without a coordinator is refused (success=false)");
             }
 
-            using (var enable = http.SendAsync(Req(HttpMethod.Post, "/admin/coordinators?handler=Set", "tok-admin", true, Form(Sample, true), antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult())
+            using (var enable = http.SendAsync(Req(HttpMethod.Post, "/admin?handler=GcSet", "tok-admin", true, Form(Sample, true), antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult())
             {
                 var body = enable.Content.ReadAsStringAsync().GetAwaiter().GetResult();
                 check(body.Contains("\"success\":true", StringComparison.Ordinal) && f.Switch.IsEnabled(Sample), "http: enabling again works and the answer carries the new state");
@@ -168,7 +168,7 @@ public static partial class GcSwitchSelfCheck
             var which = string.Empty;
             foreach (var (name, body) in bad)
             {
-                using var response = http.SendAsync(Req(HttpMethod.Post, "/admin/coordinators?handler=Set", "tok-admin", true, body, antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult();
+                using var response = http.SendAsync(Req(HttpMethod.Post, "/admin?handler=GcSet", "tok-admin", true, body, antiforgeryCookie, antiforgeryToken)).GetAwaiter().GetResult();
                 var text = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
                 if (!text.Contains("\"success\":false", StringComparison.Ordinal) || !f.Switch.IsEnabled(Sample) || !f.Switch.IsEnabled(Dota) || Audit() != beforeBad)
                 {
