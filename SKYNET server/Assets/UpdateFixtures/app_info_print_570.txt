@@ -1,0 +1,929 @@
+Steam Console Client (c) Valve Corporation - version 1794537082
+-- type 'quit' to exit --
+Loading Steam API...OK
+
+Connecting anonymously to Steam Public...OK
+Waiting for client config...OK
+Waiting for user info...OK
+AppID : 570, change number : 41814341/41814341, last change : Fri Dec  4 10:16:30 2026 
+"570"
+{
+	"common"
+	{
+		"name"		"Dota 2"
+		"logo"		"d4f836839254be08d8e9dd333ecc9a01782c26d2"
+		"logo_small"		"d4f836839254be08d8e9dd333ecc9a01782c26d2_thumb"
+		"icon"		"48eb825bb93787945065b460bdc109e395384ebf"
+		"clienttga"		"5ca2b133f8fdf56c3d81dd73d1254f95f0614265"
+		"clienticon"		"27062de94099414e44f149f1f9dc8e8bed905341"
+		"oslist"		"windows,macos,linux"
+		"linuxclienticon"		"e1c520b6a98b1fed674a117e9356cdb9ddc6d40c"
+		"controllervr"
+		{
+			"steamvr"		"1"
+		}
+		"playareavr"
+		{
+			"seated"		"1"
+			"standing"		"1"
+			"roomscale"
+			{
+				"width"		"2"
+				"depth"		"1.5"
+			}
+		}
+		"osarch"		""
+		"osextended"		"macos64"
+		"steamchinaapproved"		"1"
+		"name_localized"
+		{
+			"sc_schinese"		"Dota 2 刀塔"
+		}
+		"releasestatesteamchina"		"released"
+		"timeline_marker_updated"		"1790704926"
+		"timeline_marker_svg"		"c9e9902151b7e9049145921c09a1aa4e6744530b/markers.svg"
+		"market_presence"		"1"
+		"type"		"game"
+		"content_descriptors"
+		{
+			"0"		"5"
+		}
+		"steam_deck_compatibility"
+		{
+			"category"		"2"
+			"steamos_compatibility"		"2"
+			"steam_machine_compatibility"		"2"
+			"test_timestamp"		"1665619200"
+			"tested_build_id"		"8226293"
+			"tests"
+			{
+				"0"
+				{
+					"display"		"3"
+					"token"		"#SteamDeckVerified_TestResult_ControllerGlyphsDoNotMatchDeckDevice"
+				}
+				"1"
+				{
+					"display"		"3"
+					"token"		"#SteamDeckVerified_TestResult_TextInputDoesNotAutomaticallyInvokesKeyboard"
+				}
+				"2"
+				{
+					"display"		"3"
+					"token"		"#SteamDeckVerified_TestResult_InterfaceTextIsNotLegible"
+				}
+				"3"
+				{
+					"display"		"4"
+					"token"		"#SteamDeckVerified_TestResult_DefaultControllerConfigFullyFunctional"
+				}
+				"4"
+				{
+					"display"		"4"
+					"token"		"#SteamDeckVerified_TestResult_DefaultConfigurationIsPerformant"
+				}
+				"5"
+				{
+					"display"		"1"
+					"token"		"#SteamDeckVerified_TestResult_ExternalControllersNotSupportedPrimaryPlayer"
+				}
+			}
+			"steam_machine_tests"
+			{
+				"0"
+				{
+					"display"		"3"
+					"token"		"#SteamMachine_TestResult_ControllerGlyphsDoNotMatchDevice"
+				}
+				"1"
+				{
+					"display"		"3"
+					"token"		"#SteamMachine_TestResult_TextInputDoesNotAutomaticallyInvokesKeyboard"
+				}
+				"2"
+				{
+					"display"		"4"
+					"token"		"#SteamMachine_TestResult_DefaultControllerConfigFullyFunctional"
+				}
+				"3"
+				{
+					"display"		"4"
+					"token"		"#SteamMachine_TestResult_DefaultConfigurationIsPerformant"
+				}
+			}
+			"steamos_tests"
+			{
+				"0"
+				{
+					"display"		"3"
+					"token"		"#SteamOS_TestResult_GameStartupFunctional"
+				}
+				"1"
+				{
+					"display"		"1"
+					"token"		"#SteamOS_TestResult_TextInputDoesNotAutomaticallyInvokesKeyboard"
+				}
+				"2"
+				{
+					"display"		"1"
+					"token"		"#SteamOS_TestResult_ExternalControllersNotSupportedPrimaryPlayer"
+				}
+			}
+			"configuration"
+			{
+				"supported_input"		"gamepad"
+				"requires_manual_keyboard_invoke"		"1"
+				"requires_non_controller_launcher_nav"		"0"
+				"primary_player_is_controller_slot_0"		"1"
+				"non_deck_display_glyphs"		"1"
+				"small_text"		"1"
+				"requires_internet_for_setup"		"0"
+				"requires_internet_for_singleplayer"		"0"
+				"recommended_runtime"		"native"
+				"requires_h264"		"0"
+				"requires_voice_files"		"0"
+				"gamescope_frame_limiter_not_supported"		"0"
+				"hdr_support"		"0"
+				"requires_proton_soundfonts"		"0"
+			}
+		}
+		"steam_frame_compatibility"
+		{
+			"category"		"1"
+			"test_timestamp"		"1794252474"
+			"tested_build_id"		"26253230"
+			"tests"
+			{
+				"0"
+				{
+					"display"		"2"
+					"token"		"#SteamFrame_TestResult_DefaultControllerConfigNotFullyFunctional"
+				}
+			}
+			"configuration"
+			{
+				"supported_input"		"other"
+				"requires_manual_keyboard_invoke"		"1"
+				"requires_non_controller_launcher_nav"		"0"
+				"primary_player_is_controller_slot_0"		"0"
+				"non_deck_display_glyphs"		"1"
+				"small_text"		"0"
+				"requires_internet_for_setup"		"0"
+				"requires_internet_for_singleplayer"		"0"
+				"recommended_runtime"		"native"
+				"requires_h264"		"0"
+				"requires_voice_files"		"0"
+				"gamescope_frame_limiter_not_supported"		"0"
+				"hdr_support"		"0"
+				"requires_proton_soundfonts"		"0"
+				"rpo_debug"		""
+				"fdm_debug"		""
+				"tso_enable"		"0"
+			}
+		}
+		"metacritic_name"		"Dota 2"
+		"small_capsule"
+		{
+			"english"		"capsule_231x87.jpg"
+			"sc_schinese"		"capsule_231x87_sc_schinese.jpg"
+		}
+		"header_image"
+		{
+			"english"		"header.jpg"
+		}
+		"library_assets"
+		{
+			"library_capsule"		"en"
+			"library_hero"		"en"
+			"library_hero_blur"		"en"
+			"library_logo"		"en,zh-xc"
+			"library_header"		"en"
+			"logo_position"
+			{
+				"pinned_position"		"BottomLeft"
+				"width_pct"		"30.678887998899484"
+				"height_pct"		"37.08023456490382"
+			}
+		}
+		"library_assets_full"
+		{
+			"library_capsule"
+			{
+				"image"
+				{
+					"english"		"b0c676b14176e2fefc1fa13e4d2cdea53c09b61c/library_capsule.jpg"
+				}
+				"image2x"
+				{
+					"english"		"b0c676b14176e2fefc1fa13e4d2cdea53c09b61c/library_capsule_2x.jpg"
+				}
+			}
+			"library_hero"
+			{
+				"image2x"
+				{
+					"english"		"143235ed9b130fa4ebe84c172b7a568f90dcc2eb/library_hero_2x.jpg"
+				}
+				"image"
+				{
+					"english"		"143235ed9b130fa4ebe84c172b7a568f90dcc2eb/library_hero.jpg"
+				}
+			}
+			"library_hero_blur"
+			{
+				"image"
+				{
+					"english"		"143235ed9b130fa4ebe84c172b7a568f90dcc2eb/library_hero_blur.jpg"
+				}
+			}
+			"library_logo"
+			{
+				"image"
+				{
+					"english"		"logo.png"
+					"sc_schinese"		"logo_sc_schinese.png"
+				}
+				"image2x"
+				{
+					"english"		"logo_2x.png"
+				}
+				"logo_position"
+				{
+					"pinned_position"		"BottomLeft"
+					"width_pct"		"30.678887998899484"
+					"height_pct"		"37.08023456490382"
+				}
+			}
+			"library_header"
+			{
+				"image"
+				{
+					"english"		"8dde2f27c0e853a41dbd053e83e7a1b4d591ba52/library_header.jpg"
+				}
+				"image2x"
+				{
+					"english"		"8dde2f27c0e853a41dbd053e83e7a1b4d591ba52/library_header_2x.jpg"
+				}
+			}
+		}
+		"store_asset_mtime"		"1796324800"
+		"associations"
+		{
+			"0"
+			{
+				"type"		"developer"
+				"name"		"Valve"
+			}
+			"1"
+			{
+				"type"		"publisher"
+				"name"		"Valve"
+			}
+			"2"
+			{
+				"type"		"franchise"
+				"name"		"Dota"
+			}
+		}
+		"primary_genre"		"37"
+		"genres"
+		{
+			"0"		"1"
+			"1"		"2"
+			"2"		"37"
+		}
+		"category"
+		{
+			"category_1"		"1"
+			"category_9"		"1"
+			"category_29"		"1"
+			"category_8"		"1"
+			"category_30"		"1"
+			"category_35"		"1"
+			"category_40"		"1"
+			"category_45"		"1"
+			"category_46"		"1"
+			"category_63"		"1"
+			"category_66"		"1"
+			"category_67"		"1"
+			"category_68"		"1"
+		}
+		"supported_languages"
+		{
+			"bulgarian"
+			{
+				"supported"		"true"
+			}
+			"czech"
+			{
+				"supported"		"true"
+			}
+			"danish"
+			{
+				"supported"		"true"
+			}
+			"dutch"
+			{
+				"supported"		"true"
+			}
+			"english"
+			{
+				"supported"		"true"
+				"full_audio"		"true"
+			}
+			"finnish"
+			{
+				"supported"		"true"
+			}
+			"french"
+			{
+				"supported"		"true"
+			}
+			"german"
+			{
+				"supported"		"true"
+			}
+			"greek"
+			{
+				"supported"		"true"
+			}
+			"hungarian"
+			{
+				"supported"		"true"
+			}
+			"italian"
+			{
+				"supported"		"true"
+			}
+			"japanese"
+			{
+				"supported"		"true"
+			}
+			"koreana"
+			{
+				"supported"		"true"
+				"full_audio"		"true"
+			}
+			"norwegian"
+			{
+				"supported"		"true"
+			}
+			"polish"
+			{
+				"supported"		"true"
+			}
+			"portuguese"
+			{
+				"supported"		"true"
+			}
+			"brazilian"
+			{
+				"supported"		"true"
+			}
+			"romanian"
+			{
+				"supported"		"true"
+			}
+			"russian"
+			{
+				"supported"		"true"
+			}
+			"schinese"
+			{
+				"supported"		"true"
+				"full_audio"		"true"
+			}
+			"spanish"
+			{
+				"supported"		"true"
+			}
+			"swedish"
+			{
+				"supported"		"true"
+			}
+			"thai"
+			{
+				"supported"		"true"
+			}
+			"tchinese"
+			{
+				"supported"		"true"
+			}
+			"turkish"
+			{
+				"supported"		"true"
+			}
+			"ukrainian"
+			{
+				"supported"		"true"
+			}
+			"latam"
+			{
+				"supported"		"true"
+			}
+			"vietnamese"
+			{
+				"supported"		"true"
+			}
+		}
+		"steam_release_date"		"1373389200"
+		"metacritic_score"		"90"
+		"metacritic_fullurl"		"https://www.metacritic.com/game/pc/dota-2?ftag=MCD-06-10aaa1f"
+		"workshop_visible"		"1"
+		"community_hub_visible"		"1"
+		"gameid"		"570"
+		"exfgls"		"3"
+		"content_descriptors_including_dlc"
+		{
+			"0"		"5"
+		}
+		"store_tags"
+		{
+			"0"		"113"
+			"1"		"1718"
+			"2"		"3859"
+			"3"		"9"
+			"4"		"5055"
+			"5"		"5711"
+			"6"		"3878"
+			"7"		"19"
+			"8"		"3843"
+			"9"		"1775"
+			"10"		"4026"
+			"11"		"1685"
+			"12"		"1676"
+			"13"		"122"
+			"14"		"1645"
+			"15"		"1684"
+			"16"		"4747"
+			"17"		"4711"
+			"18"		"4231"
+			"19"		"599"
+		}
+		"review_score"		"8"
+		"review_percentage"		"80"
+	}
+	"extended"
+	{
+		"developer"		"Valve"
+		"dlcavailableonstore"		"1"
+		"gamedir"		"dota"
+		"homepage"		"http://www.dota2.com/"
+		"icon"		""
+		"isfreeapp"		"1"
+		"noservers"		"0"
+		"primarycache"		"571"
+		"sourcegame"		"1"
+		"state"		"eStateAvailable"
+		"minclientversion"		"1738026274"
+		"publisher"		"Valve"
+		"listofdlc"		"576,581,582,583,584,585,586,218571,218572,218573,218574,218575,218576,218577,218578,218579,218582,313250,318940,373300,401530,476580,480610,539760,633890,635080,665530,859040,859041,1082350,1082351,1082352,1082353,1082354,1082355,1082356,1082357,1082358,1082359,1126980,1126981,1838090,1838091,1838092"
+	}
+	"config"
+	{
+		"app_mappings"
+		{
+			"1"
+			{
+				"platform"		"linux"
+				"tool"		"SteamLinuxRuntime_sniper"
+				"comment"		"sniper SLR"
+			}
+		}
+		"systemprofile"		"1"
+		"shortname"		"Dota2Beta"
+		"installdir"		"dota 2 beta"
+		"contenttype"		"3"
+		"verifyupdates"		"0"
+		"checkforupdatesbeforelaunch"		"1"
+		"launch"
+		{
+			"1"
+			{
+				"executable"		"game\\bin\\win64\\dota2.exe"
+				"arguments"		"-steam +voice_fadeouttime 0 -prewarm_panorama +r_legacy_vsync 1"
+				"config"
+				{
+					"oslist"		"windows"
+					"osarch"		"64"
+				}
+				"description_loc"
+				{
+					"english"		"Play Dota 2"
+					"sc_schinese"		"Play Dota 2"
+				}
+				"description"		"Play Dota 2"
+			}
+			"2"
+			{
+				"executable"		"game/dota.sh"
+				"arguments"		"+@panorama_min_comp_layer_dimension 0 -prewarm_panorama"
+				"config"
+				{
+					"oslist"		"macos"
+				}
+				"description_loc"
+				{
+					"english"		"Play Dota 2"
+					"sc_schinese"		"Play Dota 2"
+				}
+				"description"		"Play Dota 2"
+			}
+			"3"
+			{
+				"executable"		"game/dota.sh"
+				"arguments"		"+@panorama_min_comp_layer_dimension 0 -prewarm_panorama"
+				"config"
+				{
+					"oslist"		"linux"
+					"osarch"		"64"
+				}
+				"description_loc"
+				{
+					"english"		"Play Dota 2"
+					"sc_schinese"		"Play Dota 2"
+				}
+				"description"		"Play Dota 2"
+			}
+			"4"
+			{
+				"executable"		"game\\bin\\win64\\dota2cfg.exe"
+				"arguments"		"-steam -dx11"
+				"type"		"none"
+				"config"
+				{
+					"oslist"		"windows"
+					"osarch"		"64"
+					"ownsdlc"		"313250"
+				}
+				"description_loc"
+				{
+					"english"		"Launch Dota 2 - Tools"
+					"sc_schinese"		"Launch Dota 2 - Tools"
+				}
+				"description"		"Launch Dota 2 - Tools"
+			}
+		}
+		"launchwithoutworkshopupdates"		"1"
+		"enable_duration_control"		"1"
+		"duration_control_show_interstitial"		"0"
+		"steam_china_only"
+		{
+			"steam_china_enable_duration_control"		"1"
+		}
+		"sdr-groups-global"		"steam-global,mplay-dota,dota-global"
+		"steamcontrollertemplateindex"		"4"
+		"steamconfigurator3rdpartynative"		"65535"
+		"externalarguments"
+		{
+			"blacklisted"
+			{
+				"0"		"con_logfile_suffix"
+				"1"		"con_logfile"
+			}
+		}
+		"cegpublickey"		"30819D300D06092A864886F70D010101050003818B003081870281810088E3D4C8D5B4123219EF624EAE9D20A654B877E362A74F299DA57C8FF50B2352F909218EF814377CD004AE679183721AD2D28D1A2A3D9794221F83E791F1BE8809ABF655B807C265CEB213D581CA54A3D00D2DEB50DEE43657D16F8BE040723720131A28042AC4AF5BDD9C3B51072F4675A5C7E761FDA2A7FADA810CEBD5CC0F020111"
+		"checkguid"		"client.dll"
+	}
+	"depots"
+	{
+		"228983"
+		{
+			"config"
+			{
+				"oslist"		"windows"
+			}
+			"depotfromapp"		"228980"
+			"sharedinstall"		"1"
+		}
+		"228989"
+		{
+			"config"
+			{
+				"oslist"		"windows"
+			}
+			"depotfromapp"		"228980"
+			"sharedinstall"		"1"
+		}
+		"228990"
+		{
+			"config"
+			{
+				"oslist"		"windows"
+			}
+			"depotfromapp"		"228980"
+			"sharedinstall"		"1"
+		}
+		"overridescddb"		"1"
+		"markdlcdepots"		"1"
+		"workshopdepot"		"570"
+		"373301"
+		{
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"2413546771360826515"
+					"size"		"5583452303"
+					"download"		"3529233744"
+				}
+			}
+		}
+		"381451"
+		{
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"5232075504352746697"
+					"size"		"2106956849"
+					"download"		"983678208"
+				}
+			}
+		}
+		"381452"
+		{
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"8558544619942989121"
+					"size"		"2112748702"
+					"download"		"1328803648"
+				}
+			}
+		}
+		"381453"
+		{
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"4237566417662607732"
+					"size"		"2115437783"
+					"download"		"1309450176"
+				}
+			}
+		}
+		"381454"
+		{
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"7546296608339805685"
+					"size"		"2182603599"
+					"download"		"864565168"
+				}
+			}
+		}
+		"381455"
+		{
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"4953154169869189936"
+					"size"		"66385386187"
+					"download"		"29884954016"
+				}
+			}
+		}
+		"373302"
+		{
+			"config"
+			{
+				"oslist"		"windows"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"8394202397459802149"
+					"size"		"135713376"
+					"download"		"128580752"
+				}
+			}
+		}
+		"373303"
+		{
+			"config"
+			{
+				"oslist"		"windows"
+				"osarch"		"64"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"9052021287888054787"
+					"size"		"689438504"
+					"download"		"203931024"
+				}
+			}
+		}
+		"373304"
+		{
+			"config"
+			{
+				"oslist"		"macos"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"6440910929157482248"
+					"size"		"656638453"
+					"download"		"302467440"
+				}
+			}
+		}
+		"373305"
+		{
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"4435851250675935801"
+					"size"		"0"
+					"download"		"0"
+				}
+			}
+		}
+		"373306"
+		{
+			"config"
+			{
+				"oslist"		"linux"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"7001815349946118651"
+					"size"		"811511163"
+					"download"		"328958960"
+				}
+			}
+		}
+		"373307"
+		{
+			"config"
+			{
+				"lowviolence"		"1"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"6556286734161066079"
+					"size"		"225414642"
+					"download"		"108046848"
+				}
+			}
+		}
+		"373308"
+		{
+			"config"
+			{
+				"language"		"koreana"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"5516512302224472321"
+					"size"		"793267672"
+					"download"		"724198048"
+				}
+			}
+		}
+		"373309"
+		{
+			"config"
+			{
+				"language"		"schinese"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"5095834256142674475"
+					"size"		"5122074864"
+					"download"		"3559284912"
+				}
+			}
+		}
+		"381456"
+		{
+			"config"
+			{
+				"language"		"russian"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"8954184990626614529"
+					"size"		"580546525"
+					"download"		"531016032"
+				}
+			}
+		}
+		"381450"
+		{
+			"config"
+			{
+				"oslist"		"windows"
+				"osarch"		"64"
+				"optionaldlc"		"313250"
+			}
+			"dlcappid"		"313250"
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"1582352179689222325"
+					"size"		"6039801095"
+					"download"		"1651012240"
+				}
+			}
+		}
+		"401531"
+		{
+			"dlcappid"		"401530"
+			"config"
+			{
+				"oslist"		"windows"
+				"optionaldlc"		"401530"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"3442758096700779883"
+					"size"		"23"
+					"download"		"80"
+				}
+			}
+		}
+		"401535"
+		{
+			"dlcappid"		"476580"
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"3811544107280904640"
+					"size"		"230730781"
+					"download"		"184830048"
+				}
+			}
+			"config"
+			{
+				"optionaldlc"		"476580"
+			}
+		}
+		"401536"
+		{
+			"dlcappid"		"476580"
+			"config"
+			{
+				"oslist"		"windows"
+				"osarch"		"64"
+				"optionaldlc"		"476580"
+			}
+			"manifests"
+			{
+				"public"
+				{
+					"gid"		"8626830787987928686"
+					"size"		"0"
+					"download"		"0"
+				}
+			}
+		}
+		"branches"
+		{
+			"public"
+			{
+				"buildid"		"27133699"
+				"timeupdated"		"1796354022"
+				"timebuildupdated"		"1796353771"
+			}
+		}
+		"privatebranches"		"1"
+		"appmanagesdlc"		"1"
+	}
+	"ufs"
+	{
+		"quota"		"2147483647"
+		"maxnumfiles"		"2000"
+	}
+}
+Unloading Steam API...CWorkThreadPool::~CWorkThreadPool: work processing queue not empty: 1 items discarded.
+OK
+Redirecting stderr to 'D:\TestGames\steamcmd\logs\stderr.txt'
+Logging directory: 'D:\TestGames\steamcmd/logs'
+[  0%] Buscando actualizaciones disponibles...
+[----] Verificando instalación...

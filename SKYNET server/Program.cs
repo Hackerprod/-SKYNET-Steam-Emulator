@@ -9,6 +9,7 @@ using SKYNET_server.Services.Captures;
 using SKYNET_server.Services.Diagnostics;
 using SKYNET_server.Services.Mcp;
 using SKYNET_server.Services.Networking;
+using SKYNET_server.Services.Updates;
 using SKYNET_server.Services.Workshop;
 
 // One-shot split migration: app.db/api-state.json/older feature DBs are copied
@@ -126,6 +127,13 @@ if (args.Contains("--verify-workshop"))
     return;
 }
 
+// Self-check of the game update feature: acf/steam.inf/app_info parsing, gates and refusals, phases and cancel, the shared steamcmd gate, admin pages.
+if (args.Contains("--verify-updates"))
+{
+    Environment.ExitCode = GameUpdateSelfCheck.Run(Console.WriteLine) ? 0 : 1;
+    return;
+}
+
 // Self-check of the per-coordinator switch: persistence, silent drop when disabled, lifecycle races, audit, admin gating.
 if (args.Contains("--verify-gc-switch"))
 {
@@ -193,11 +201,25 @@ builder.Services.AddSingleton(sp => new WorkshopImportService(
     () => sp.GetRequiredService<SteamApiStateService>().EnsureWorkshopPseudoOwner(),
     WorkshopLimits.FromConfiguration(builder.Configuration),
     sp.GetRequiredService<ILogger<WorkshopImportService>>()));
+builder.Services.AddSingleton<SteamCmdGate>();
 builder.Services.AddSingleton(sp => new SteamCmdService(
     sp.GetRequiredService<WorkshopImportService>(),
     SteamCmdOptions.FromConfiguration(builder.Configuration),
     new WorkshopProcessRunner(),
-    sp.GetRequiredService<ILogger<SteamCmdService>>()));
+    sp.GetRequiredService<ILogger<SteamCmdService>>(),
+    sp.GetRequiredService<SteamCmdGate>()));
+builder.Services.AddSingleton(sp => new GameUpdateService(
+    GameUpdateOptions.FromConfiguration(builder.Configuration),
+    new WorkshopProcessRunner(),
+    sp.GetRequiredService<SteamCmdGate>(),
+    new GameUpdateStore(dataRoot),
+    new WindowsGameProcessProbe(),
+    () => sp.GetRequiredService<SteamApiStateService>().GetConfiguredDotaPath(),
+    () => sp.GetRequiredService<DotaDedicatedServerSupervisor>().CountLive(),
+    () => { var r = sp.GetRequiredService<SteamApiStateService>().RefreshDotaClientVersionFromSteamInf(); return r.Success ? r.ClientVersion : (uint?)null; },
+    (actor, action, target, detail) => sp.GetRequiredService<AdminAuditService>().Record(actor, action, target, detail),
+    logger: sp.GetRequiredService<ILogger<GameUpdateService>>(),
+    stopping: sp.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping));
 builder.Services.AddSingleton<WorkshopMetadataClient>();
 builder.Services.AddSingleton<WorkshopRateLimiter>();
 builder.Services.AddSingleton(sp => new WorkshopAdminService(

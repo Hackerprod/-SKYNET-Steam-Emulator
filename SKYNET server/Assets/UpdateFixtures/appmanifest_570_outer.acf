@@ -1,0 +1,87 @@
+"AppState"
+{
+	"appid"		"570"
+	"Universe"		"1"
+	"LauncherPath"		"steam.exe"
+	"name"		"Dota 2"
+	"StateFlags"		"4"
+	"installdir"		"dota 2 beta"
+	"lastupdated"		"1796368239"
+	"LastPlayed"		"1796398026"
+	"SizeOnDisk"		"81311737303"
+	"StagingSize"		"0"
+	"buildid"		"27133699"
+	"LastOwner"		"0"
+	"DownloadType"		"3"
+	"UpdateResult"		"0"
+	"BytesToDownload"		"3840"
+	"BytesDownloaded"		"3840"
+	"BytesToStage"		"4493"
+	"BytesStaged"		"4493"
+	"TargetBuildID"		"0"
+	"AutoUpdateBehavior"		"0"
+	"AllowOtherDownloadsWhileRunning"		"0"
+	"ScheduledAutoUpdate"		"0"
+	"InstalledDepots"
+	{
+		"373301"
+		{
+			"manifest"		"2413546771360826515"
+			"size"		"5583452303"
+		}
+		"381451"
+		{
+			"manifest"		"5232075504352746697"
+			"size"		"2106956849"
+		}
+		"381452"
+		{
+			"manifest"		"8558544619942989121"
+			"size"		"2112748702"
+		}
+		"381453"
+		{
+			"manifest"		"4237566417662607732"
+			"size"		"2115437783"
+		}
+		"381454"
+		{
+			"manifest"		"7546296608339805685"
+			"size"		"2182603599"
+		}
+		"381455"
+		{
+			"manifest"		"4953154169869189936"
+			"size"		"66385386187"
+		}
+		"373302"
+		{
+			"manifest"		"8394202397459802149"
+			"size"		"135713376"
+		}
+		"373303"
+		{
+			"manifest"		"9052021287888054787"
+			"size"		"689438504"
+		}
+		"373305"
+		{
+			"manifest"		"4435851250675935801"
+			"size"		"0"
+		}
+	}
+	"SharedDepots"
+	{
+		"228983"		"228980"
+		"228989"		"228980"
+		"228990"		"228980"
+	}
+	"UserConfig"
+	{
+		"language"		"english"
+	}
+	"MountedConfig"
+	{
+		"language"		"english"
+	}
+}

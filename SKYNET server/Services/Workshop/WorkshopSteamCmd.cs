@@ -10,7 +10,10 @@ public sealed record WorkshopProcessRequest(
     IReadOnlyList<string> Arguments,
     string WorkingDirectory,
     TimeSpan Timeout,
-    Func<bool>? ShouldAbort);
+    Func<bool>? ShouldAbort,
+    Action<string>? OnLine = null,
+    Func<bool>? InProtectedPhase = null,
+    TimeSpan ProtectedGrace = default);
 
 public sealed record WorkshopProcessResult(int? ExitCode, bool TimedOut, bool Aborted, string OutputTail);
 
@@ -20,7 +23,11 @@ public interface IWorkshopProcessRunner
     WorkshopProcessResult Run(WorkshopProcessRequest request);
 }
 
-/// <summary>Real runner: no shell, ArgumentList only, whole-tree kill on timeout/abort, capped and filtered output.</summary>
+/// <summary>
+/// Real runner: no shell, ArgumentList only, whole-tree kill on timeout/abort, capped and filtered output. Opt-in extras (the Workshop
+/// uses none): <c>OnLine</c> receives every raw output line (the caller must not log it), and a timeout that falls while
+/// <c>InProtectedPhase</c> is true waits up to <c>ProtectedGrace</c> more before the kill.
+/// </summary>
 public sealed class WorkshopProcessRunner : IWorkshopProcessRunner
 {
     private const int TailBytes = 4096;
@@ -43,8 +50,18 @@ public sealed class WorkshopProcessRunner : IWorkshopProcessRunner
 
         var tail = new SteamCmdOutputTail(TailBytes);
         using var process = new Process { StartInfo = info };
-        process.OutputDataReceived += (_, e) => tail.Add(e.Data);
-        process.ErrorDataReceived += (_, e) => tail.Add(e.Data);
+        var onLine = request.OnLine;
+        void Receive(string? line)
+        {
+            tail.Add(line);
+            if (onLine != null && line != null)
+            {
+                try { onLine(line); } catch { /* a faulty sink never stops the process */ }
+            }
+        }
+
+        process.OutputDataReceived += (_, e) => Receive(e.Data);
+        process.ErrorDataReceived += (_, e) => Receive(e.Data);
         process.Start();
         try { process.StandardInput.Close(); } catch { /* process may already be gone */ }
         process.BeginOutputReadLine();
@@ -57,7 +74,8 @@ public sealed class WorkshopProcessRunner : IWorkshopProcessRunner
         {
             if (stopwatch.Elapsed >= request.Timeout)
             {
-                timedOut = true;
+                var protectedNow = request.InProtectedPhase != null && stopwatch.Elapsed < request.Timeout + request.ProtectedGrace && request.InProtectedPhase();
+                timedOut = !protectedNow;
             }
             else if (request.ShouldAbort != null && request.ShouldAbort())
             {
@@ -135,6 +153,22 @@ public sealed class SteamCmdOptions
     }
 }
 
+/// <summary>
+/// The one-steamcmd-at-a-time gate. One instance is shared by the Workshop service and the game update job, so two steamcmd
+/// processes never run at once against the same steamcmd folder.
+/// </summary>
+public sealed class SteamCmdGate
+{
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    /// <summary>True when the caller now owns the gate (and must call <see cref="Exit"/>); never blocks.</summary>
+    public bool TryEnter() => _gate.Wait(0);
+
+    public void Exit() => _gate.Release();
+
+    public bool IsBusy => _gate.CurrentCount == 0;
+}
+
 public enum SteamCmdOutcome { Imported, NotAllowed, InvalidId, Busy, NotConfigured, Failed, TimedOut, TooLarge, DiskSpace, Rejected, Conflict }
 
 public sealed class SteamCmdFetchResult
@@ -157,10 +191,11 @@ public sealed class SteamCmdService
     private readonly SteamCmdOptions _options;
     private readonly IWorkshopProcessRunner _runner;
     private readonly ILogger _logger;
-    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly SteamCmdGate _gate;
 
-    public SteamCmdService(WorkshopImportService import, SteamCmdOptions options, IWorkshopProcessRunner? runner = null, ILogger? logger = null)
+    public SteamCmdService(WorkshopImportService import, SteamCmdOptions options, IWorkshopProcessRunner? runner = null, ILogger? logger = null, SteamCmdGate? gate = null)
     {
+        _gate = gate ?? new SteamCmdGate();
         _import = import;
         _options = options;
         _runner = runner ?? new WorkshopProcessRunner();
@@ -224,7 +259,7 @@ public sealed class SteamCmdService
             return Fail(SteamCmdOutcome.NotConfigured, "steamcmd was not found at the configured path", id);
         }
 
-        if (!_gate.Wait(0))
+        if (!_gate.TryEnter())
         {
             return Fail(SteamCmdOutcome.Busy, "another steamcmd job is running", id);
         }
@@ -334,7 +369,7 @@ public sealed class SteamCmdService
                 WorkshopStorage.TryDelete(jobDirectory);
             }
 
-            _gate.Release();
+            _gate.Exit();
         }
     }
 

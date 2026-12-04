@@ -591,14 +591,23 @@ public sealed partial class SteamApiStateService
 
     public ApiDotaClientVersionResult AutoDetectDotaClientVersion(string token)
     {
-        string dotaPath;
         lock (_sync)
         {
             if (!IsWebAdmin(token))
             {
                 return new ApiDotaClientVersionResult { Message = "Not authorized." };
             }
+        }
 
+        return RefreshDotaClientVersionFromSteamInf();
+    }
+
+    /// <summary>Same work as Auto Detect, with no web session: used by the server itself after the game was updated.</summary>
+    public ApiDotaClientVersionResult RefreshDotaClientVersionFromSteamInf()
+    {
+        string dotaPath;
+        lock (_sync)
+        {
             dotaPath = GetConfiguredDotaPathLocked();
         }
 

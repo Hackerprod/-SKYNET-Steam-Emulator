@@ -1,0 +1,866 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging.Abstractions;
+using SKYNET_server.Services.Workshop;
+
+namespace SKYNET_server.Services.Updates;
+
+public enum UpdatePhase { Idle, Checking, Starting, Preparing, Downloading, Committing }
+
+public sealed record GameUpdateAcf(ulong BuildId, string Source);
+
+public sealed class GameUpdateSnapshot
+{
+    public uint AppId { get; init; }
+    public bool Supported { get; init; }
+    public string Problem { get; init; } = string.Empty;
+    public bool Running { get; init; }
+    public string Phase { get; init; } = "idle";
+    public string PhaseText { get; init; } = string.Empty;
+    public double Percent { get; init; } = -1;
+    public long BytesDone { get; init; }
+    public long BytesTotal { get; init; }
+    public long SpeedBytesPerSecond { get; init; }
+    public int ElapsedSeconds { get; init; }
+    public bool CanCancel { get; init; }
+    public bool Verify { get; init; }
+    public bool SteamManaged { get; init; }
+    public ulong InstalledInner { get; init; }
+    public ulong InstalledOuter { get; init; }
+    public ulong InstalledUsed { get; init; }
+    public string InstalledUsedSource { get; init; } = string.Empty;
+    public bool InstalledDiffer { get; init; }
+    public uint SteamInfVersion { get; init; }
+    public string SteamInfDate { get; init; } = string.Empty;
+    public ulong Latest { get; init; }
+    public string LatestAt { get; init; } = string.Empty;
+    public string LastCheck { get; init; } = string.Empty;
+    public string UpdateAvailable { get; init; } = "unknown";
+    public long FreeBytes { get; init; } = -1;
+    public long FloorBytes { get; init; }
+    public string LastResultKind { get; init; } = string.Empty;
+    public string LastResultMessage { get; init; } = string.Empty;
+    public string LastResultAt { get; init; } = string.Empty;
+    public string LastUpdate { get; init; } = string.Empty;
+    public string Hint { get; init; } = string.Empty;
+    public bool SteamCmdFound { get; init; }
+    public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
+}
+
+public sealed record GameUpdateStartResult(bool Accepted, string Message);
+
+/// <summary>
+/// Detects a newer public build of a game and updates the server's own copy with steamcmd (anonymous login only, no credentials anywhere).
+/// One steamcmd job at a time, shared with the Workshop through <see cref="SteamCmdGate"/>. The install folder comes from the
+/// configuration (Dota: the Dota path setting), never from a request. steamcmd is never killed during its commit phase; the only abort is
+/// an explicit Cancel while it downloads. Status and result texts are neutral: no absolute paths, no steamcmd output lines.
+/// </summary>
+public sealed class GameUpdateService
+{
+    private static readonly Regex Progress = new(@"Update state \((0x[0-9a-fA-F]+)\) ([^,]+), progress: ([0-9.]+) \((\d+) / (\d+)\)", RegexOptions.Compiled);
+    private static readonly Regex CommitMarker = new(@"commit|staging|staged|verifying update", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex SuccessLine = new(@"^\s*Success! App '(\d+)'", RegexOptions.Compiled);
+    private static readonly Regex DiskFull = new(@"disk write failure|not enough disk space|no space|disk full|insufficient disk", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private const int MaxCheckOutputChars = 2 * 1024 * 1024;
+    private const string CloseGameText = "Close the game and any dedicated servers using this copy first.";
+
+    private readonly GameUpdateOptions _options;
+    private readonly IWorkshopProcessRunner _runner;
+    private readonly SteamCmdGate _gate;
+    private readonly GameUpdateStore _store;
+    private readonly IGameProcessProbe _probe;
+    private readonly Func<string?> _dotaPath;
+    private readonly Func<int> _liveServers;
+    private readonly Func<string, long> _freeSpace;
+    private readonly Func<DateTime> _now;
+    private readonly Func<uint?> _afterUpdate;
+    private readonly Action<AdminActor, string, string, string> _audit;
+    private readonly ILogger _logger;
+    private readonly CancellationToken _stopping;
+    private readonly object _sync = new();
+
+    // current job (all guarded by _sync)
+    private Task? _job;
+    private uint _jobApp;
+    private UpdatePhase _phase = UpdatePhase.Idle;
+    private bool _verify;
+    private bool _cancelRequested;
+    private bool _sawSuccess;
+    private DateTime _jobStarted;
+    private long _bytesDone;
+    private long _bytesTotal;
+    private double _percent = -1;
+    private readonly Queue<(DateTime At, long Bytes)> _samples = new();
+
+    public GameUpdateService(GameUpdateOptions options, IWorkshopProcessRunner runner, SteamCmdGate gate, GameUpdateStore store, IGameProcessProbe probe,
+        Func<string?> dotaPath, Func<int> liveServers, Func<uint?> afterUpdate, Action<AdminActor, string, string, string>? audit = null,
+        Func<string, long>? freeSpace = null, Func<DateTime>? now = null, ILogger? logger = null, CancellationToken stopping = default)
+    {
+        _options = options;
+        _runner = runner;
+        _gate = gate;
+        _store = store;
+        _probe = probe;
+        _dotaPath = dotaPath;
+        _liveServers = liveServers;
+        _afterUpdate = afterUpdate;
+        _audit = audit ?? ((_, _, _, _) => { });
+        _freeSpace = freeSpace ?? DefaultFreeSpace;
+        _now = now ?? (() => DateTime.UtcNow);
+        _logger = logger ?? NullLogger.Instance;
+        _stopping = stopping;
+    }
+
+    /// <summary>The running job, for tests that wait for it.</summary>
+    public Task? CurrentJob { get { lock (_sync) return _job; } }
+
+    public bool SteamCmdConfigured => Path.IsPathFullyQualified(_options.SteamCmdPath) && File.Exists(_options.SteamCmdPath);
+
+    public static long DefaultFreeSpace(string path)
+    {
+        try
+        {
+            return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(path))!).AvailableFreeSpace;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return -1;
+        }
+    }
+
+    // ---- the game this app id stands for -------------------------------------------------------------
+
+    /// <summary>Only a configured app, only its configured folder, which must exist and hold the game exe.</summary>
+    public bool TryResolveApp(uint appId, out GameUpdateApp app, out string error)
+    {
+        app = new GameUpdateApp(appId, string.Empty, string.Empty);
+        error = string.Empty;
+        var configured = _options.Apps.FirstOrDefault(a => a.AppId == appId);
+        if (configured != null)
+        {
+            app = configured;
+        }
+        else if (appId == 570)
+        {
+            app = new GameUpdateApp(570, _dotaPath()?.Trim().Trim('"') ?? string.Empty, GameUpdateOptions.DotaExe);
+        }
+        else
+        {
+            error = "This game is not set up for updates.";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(app.InstallRoot))
+        {
+            error = "The game folder is not configured.";
+            return false;
+        }
+
+        try
+        {
+            if (!Path.IsPathFullyQualified(app.InstallRoot))
+            {
+                error = "The game folder is not a full path.";
+                return false;
+            }
+
+            var root = Path.GetFullPath(app.InstallRoot).TrimEnd('\\', '/');
+            if (Path.GetPathRoot(root)!.TrimEnd('\\', '/').Equals(root, StringComparison.OrdinalIgnoreCase))
+            {
+                error = "The game folder cannot be a whole drive.";
+                return false;
+            }
+
+            var exe = Path.GetFullPath(Path.Combine(root, app.ExeRelativePath));
+            if (!exe.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                error = "The game folder is not valid.";
+                return false;
+            }
+
+            if (!Directory.Exists(root) || !File.Exists(exe))
+            {
+                error = "The game is not installed in the configured folder (installing from scratch is not supported here).";
+                return false;
+            }
+
+            app = app with { InstallRoot = root };
+            return true;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            error = "The game folder is not valid.";
+            return false;
+        }
+    }
+
+    // ---- installed build (acf) ------------------------------------------------------------------------
+
+    public static bool TryReadAcf(string path, out ulong buildId)
+    {
+        buildId = 0;
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length > 1024 * 1024 || info.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                return false;
+            }
+
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return TryParseAcf(reader.ReadToEnd(), out buildId);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    public static bool TryParseAcf(string text, out ulong buildId)
+    {
+        buildId = 0;
+        return ValveKeyValues.TryParse(text, out _, out var root) && root.TryULong(out buildId, "buildid") && buildId != 0;
+    }
+
+    /// <summary>The inner acf (the one steamcmd uses with force_install_dir) and the library acf beside a Steam-style <c>steamapps\common\game</c> folder.</summary>
+    public static (string Inner, string Outer) AcfPaths(string root, uint appId)
+    {
+        var name = $"appmanifest_{appId.ToString(CultureInfo.InvariantCulture)}.acf";
+        var inner = Path.Combine(root, "steamapps", name);
+        var common = Directory.GetParent(root);
+        var outer = common != null && common.Name.Equals("common", StringComparison.OrdinalIgnoreCase) && common.Parent != null
+            ? Path.Combine(common.Parent.FullName, name)
+            : string.Empty;
+        return (inner, outer);
+    }
+
+    private (ulong Inner, ulong Outer, GameUpdateAcf? Used) ReadInstalled(GameUpdateApp app)
+    {
+        var (innerPath, outerPath) = AcfPaths(app.InstallRoot, app.AppId);
+        ulong configured = 0, outer = 0;
+        var hasConfigured = _options.AcfPath.Length > 0 && TryReadAcf(_options.AcfPath, out configured);
+        var hasInner = TryReadAcf(innerPath, out var inner);
+        var hasOuter = outerPath.Length > 0 && TryReadAcf(outerPath, out outer);
+        GameUpdateAcf? used = hasConfigured ? new GameUpdateAcf(configured, "configured") : hasInner ? new GameUpdateAcf(inner, "inner") : hasOuter ? new GameUpdateAcf(outer, "outer") : null;
+        return (hasInner ? inner : 0, outer, used);
+    }
+
+    // ---- steamcmd argument lists and output parsing ------------------------------------------------------
+
+    /// <summary>The public branch of steamcmd's <c>app_info_print</c> output: <c>depots/branches/public/buildid</c> and <c>timeupdated</c> (0 when absent).</summary>
+    public static bool TryParseLatest(string output, out ulong buildId, out ulong timeUpdated)
+    {
+        buildId = 0;
+        timeUpdated = 0;
+        if (!ValveKeyValues.TryParse(output, out _, out var root))
+        {
+            return false;
+        }
+
+        var branches = root.Path("depots", "branches") ?? root.Find("branches");
+        var publicBranch = branches?.Child("public");
+        if (publicBranch == null || !publicBranch.TryULong(out buildId, "buildid") || buildId == 0)
+        {
+            return false;
+        }
+
+        publicBranch.TryULong(out timeUpdated, "timeupdated");
+        return true;
+    }
+
+    public static IReadOnlyList<string> BuildCheckArguments(uint appId) => new[]
+    {
+        "+login", "anonymous",
+        "+app_info_update", "1",
+        "+app_info_print", appId.ToString(CultureInfo.InvariantCulture),
+        "+quit"
+    };
+
+    public static IReadOnlyList<string> BuildUpdateArguments(string installRoot, uint appId, bool verify)
+    {
+        var args = new List<string>
+        {
+            "+force_install_dir", installRoot,
+            "+login", "anonymous",
+            "+app_update", appId.ToString(CultureInfo.InvariantCulture)
+        };
+        if (verify)
+        {
+            args.Add("validate");
+        }
+
+        args.Add("+quit");
+        return args;
+    }
+
+    // ---- snapshot ------------------------------------------------------------------------------------
+
+    public GameUpdateSnapshot GetSnapshot(uint appId)
+    {
+        var state = _store.Load(appId);
+        var resolved = TryResolveApp(appId, out var app, out var problem);
+        UpdatePhase phase;
+        bool cancelRequested, verify, mine;
+        long done, total, speed;
+        double percent;
+        DateTime started;
+        lock (_sync)
+        {
+            mine = _job != null && !_job.IsCompleted && _jobApp == appId;
+            phase = mine ? _phase : UpdatePhase.Idle;
+            cancelRequested = _cancelRequested;
+            verify = _verify;
+            done = _bytesDone;
+            total = _bytesTotal;
+            percent = _percent;
+            started = _jobStarted;
+            speed = ComputeSpeed();
+        }
+
+        var warnings = new List<string>();
+        ulong inner = 0, outer = 0, usedBuild = 0;
+        var usedSource = string.Empty;
+        uint steamInf = 0;
+        var steamInfDate = string.Empty;
+        long free = -1;
+        if (resolved)
+        {
+            var installed = ReadInstalled(app);
+            inner = installed.Inner;
+            outer = installed.Outer;
+            if (installed.Used != null)
+            {
+                usedBuild = installed.Used.BuildId;
+                usedSource = installed.Used.Source;
+            }
+
+            if (outer != 0)
+            {
+                warnings.Add("This copy is also registered in a Steam client library. The update here follows steamcmd's own record of the game, which the Steam client does not track.");
+            }
+
+            if (inner != 0 && outer != 0 && inner != outer)
+            {
+                warnings.Add($"The two records of the installed build disagree ({inner} for steamcmd, {outer} for the Steam library). Detection uses the steamcmd one and is advisory only, because steamcmd decides what to download.");
+            }
+
+            if (app.AppId == 570)
+            {
+                DotaSteamInfReader.TryReadClientVersion(app.InstallRoot, out steamInf, out _, out _);
+                steamInfDate = DotaSteamInfReader.TryReadVersionDate(app.InstallRoot, out var date) ? date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : string.Empty;
+            }
+
+            free = _freeSpace(app.InstallRoot);
+        }
+
+        var steamCmdFound = SteamCmdConfigured;
+        if (!steamCmdFound)
+        {
+            warnings.Add("steamcmd was not found at the configured path, so updates are not available.");
+        }
+
+        var available = "unknown";
+        if (state.LatestBuildId != 0 && usedBuild != 0)
+        {
+            available = state.LatestBuildId == usedBuild ? "no" : "yes";
+        }
+
+        return new GameUpdateSnapshot
+        {
+            AppId = appId,
+            Supported = resolved,
+            Problem = problem,
+            Running = mine,
+            Phase = phase.ToString().ToLowerInvariant(),
+            PhaseText = PhaseText(phase, cancelRequested),
+            Percent = mine ? percent : -1,
+            BytesDone = mine ? done : 0,
+            BytesTotal = mine ? total : 0,
+            SpeedBytesPerSecond = mine ? speed : 0,
+            ElapsedSeconds = mine ? (int)Math.Max(0, (_now() - started).TotalSeconds) : 0,
+            CanCancel = phase == UpdatePhase.Downloading && !cancelRequested,
+            Verify = mine && verify,
+            SteamManaged = outer != 0,
+            InstalledInner = inner,
+            InstalledOuter = outer,
+            InstalledUsed = usedBuild,
+            InstalledUsedSource = usedSource,
+            InstalledDiffer = inner != 0 && outer != 0 && inner != outer,
+            SteamInfVersion = steamInf,
+            SteamInfDate = steamInfDate,
+            Latest = state.LatestBuildId,
+            LatestAt = state.LatestTimeUpdated != 0 ? DateTimeOffset.FromUnixTimeSeconds((long)Math.Min(state.LatestTimeUpdated, 253402300799UL)).UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC" : string.Empty,
+            LastCheck = Local(state.LastCheckUtc),
+            UpdateAvailable = available,
+            FreeBytes = free,
+            FloorBytes = _options.MinFreeBytes,
+            LastResultKind = state.LastResultKind,
+            LastResultMessage = state.LastResultMessage,
+            LastResultAt = Local(state.LastResultAtUtc),
+            LastUpdate = Local(state.LastUpdateUtc),
+            Hint = state.LastResultKind == "success" && state.LastResultMessage.Contains("Update items", StringComparison.Ordinal) ? "Press Update items below to refresh the cosmetic catalog." : string.Empty,
+            SteamCmdFound = steamCmdFound,
+            Warnings = warnings
+        };
+    }
+
+    private static string Local(DateTime? utc) => utc is { } t ? t.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : string.Empty;
+
+    private static string PhaseText(UpdatePhase phase, bool cancelRequested) => phase switch
+    {
+        UpdatePhase.Checking => "Asking Steam for the latest build...",
+        UpdatePhase.Starting => "Starting steamcmd...",
+        UpdatePhase.Preparing => "Preparing the update...",
+        UpdatePhase.Downloading => cancelRequested ? "Cancelling..." : "Downloading...",
+        UpdatePhase.Committing => "Applying the update. Do not close the server; this step cannot be cancelled.",
+        _ => string.Empty
+    };
+
+    // Called under _sync.
+    private long ComputeSpeed()
+    {
+        if (_samples.Count < 2)
+        {
+            return 0;
+        }
+
+        var first = _samples.Peek();
+        var last = _samples.Last();
+        var seconds = (last.At - first.At).TotalSeconds;
+        return seconds >= 2 && last.Bytes >= first.Bytes ? (long)((last.Bytes - first.Bytes) / seconds) : 0;
+    }
+
+    // ---- commands ------------------------------------------------------------------------------------
+
+    public GameUpdateStartResult StartCheck(uint appId)
+    {
+        if (!TryResolveApp(appId, out var app, out var problem))
+        {
+            return Refuse(problem);
+        }
+
+        if (!SteamCmdConfigured)
+        {
+            return Refuse("steamcmd was not found at the configured path.");
+        }
+
+        if (!_gate.TryEnter())
+        {
+            return Refuse(BusyText);
+        }
+
+        Begin(appId, UpdatePhase.Checking, verify: false);
+        SetJob(Task.Factory.StartNew(() => RunCheck(app), TaskCreationOptions.LongRunning));
+        return new GameUpdateStartResult(true, "Checking for a new build...");
+    }
+
+    private const string BusyText = "Another steamcmd job (a Workshop download or an update) is running. Try again when it finishes.";
+
+    public GameUpdateStartResult StartUpdate(uint appId, bool verify, AdminActor actor)
+    {
+        if (!TryResolveApp(appId, out var app, out var problem))
+        {
+            return Refuse(problem);
+        }
+
+        if (!SteamCmdConfigured)
+        {
+            return Refuse("steamcmd was not found at the configured path.");
+        }
+
+        if (!_gate.TryEnter())
+        {
+            return Refuse(BusyText);
+        }
+
+        var started = false;
+        try
+        {
+            var gameBlock = CheckGameNotRunning(app);
+            if (gameBlock != null)
+            {
+                return Refuse(gameBlock);
+            }
+
+            var free = _freeSpace(app.InstallRoot);
+            if (free < 0)
+            {
+                return Refuse("The free space of the drive could not be read, so the update was not started.");
+            }
+
+            if (free < _options.MinFreeBytes)
+            {
+                return Refuse($"Not enough free space to start: {Gb(free)} free, at least {Gb(_options.MinFreeBytes)} needed. Free some space and try again.");
+            }
+
+            Begin(appId, UpdatePhase.Starting, verify);
+            SetJob(Task.Factory.StartNew(() => RunUpdate(app, verify, actor), TaskCreationOptions.LongRunning));
+            started = true;
+            return new GameUpdateStartResult(true, verify ? "Update started (verifying all files, this is slow)." : "Update started.");
+        }
+        finally
+        {
+            if (!started)
+            {
+                _gate.Exit();
+            }
+        }
+    }
+
+    public GameUpdateStartResult Cancel(uint appId)
+    {
+        lock (_sync)
+        {
+            if (_job == null || _job.IsCompleted || _jobApp != appId)
+            {
+                return new GameUpdateStartResult(false, "Nothing is running.");
+            }
+
+            if (_phase != UpdatePhase.Downloading || _cancelRequested)
+            {
+                return new GameUpdateStartResult(false, _phase == UpdatePhase.Committing
+                    ? "The update is being applied and cannot be cancelled now."
+                    : "It can be cancelled once the download has started.");
+            }
+
+            _cancelRequested = true;
+            return new GameUpdateStartResult(true, "Cancelling the download...");
+        }
+    }
+
+    private static GameUpdateStartResult Refuse(string message) => new(false, message);
+
+    private string? CheckGameNotRunning(GameUpdateApp app)
+    {
+        if (_liveServers() > 0)
+        {
+            return CloseGameText;
+        }
+
+        var scan = _probe.Scan(app.InstallRoot, app.ExeRelativePath);
+        if (scan.GameRunning)
+        {
+            return CloseGameText;
+        }
+
+        return scan.CannotVerify ? "Cannot verify that no game is running, so the update was not started. " + CloseGameText : null;
+    }
+
+    private void Begin(uint appId, UpdatePhase phase, bool verify)
+    {
+        lock (_sync)
+        {
+            _jobApp = appId;
+            _phase = phase;
+            _verify = verify;
+            _cancelRequested = false;
+            _sawSuccess = false;
+            _jobStarted = _now();
+            _bytesDone = 0;
+            _bytesTotal = 0;
+            _percent = -1;
+            _samples.Clear();
+            _job = null;
+        }
+    }
+
+    private void SetJob(Task task)
+    {
+        lock (_sync)
+        {
+            _job = task;
+        }
+    }
+
+    private void SetPhase(UpdatePhase phase)
+    {
+        lock (_sync)
+        {
+            _phase = phase;
+        }
+    }
+
+    // ---- check job -----------------------------------------------------------------------------------
+
+    private void RunCheck(GameUpdateApp app)
+    {
+        var steamCmdDirectory = Path.GetDirectoryName(_options.SteamCmdPath) ?? Environment.CurrentDirectory;
+        var output = new StringBuilder();
+        var state = _store.Load(app.AppId);
+        try
+        {
+            var result = _runner.Run(new WorkshopProcessRequest(_options.SteamCmdPath, BuildCheckArguments(app.AppId), steamCmdDirectory, _options.CheckTimeout, () => _stopping.IsCancellationRequested,
+                OnLine: line =>
+                {
+                    lock (output)
+                    {
+                        if (output.Length < MaxCheckOutputChars)
+                        {
+                            output.Append(line).Append('\n');
+                        }
+                    }
+                }));
+            string text;
+            lock (output) text = output.ToString();
+            if (!result.TimedOut && TryParseLatest(text, out var build, out var timeUpdated))
+            {
+                state.LastCheckUtc = _now();
+                state.LatestBuildId = build;
+                state.LatestTimeUpdated = timeUpdated;
+                var installed = ReadInstalled(app).Used;
+                if (installed != null)
+                {
+                    state.InstalledBuildId = installed.BuildId;
+                    state.InstalledSource = installed.Source;
+                }
+
+                state.LastResultKind = "check";
+                state.LastResultMessage = installed == null
+                    ? $"Latest build is {build}. The installed build could not be read."
+                    : build == installed.BuildId
+                        ? $"Up to date (build {build})."
+                        : $"A newer build is available: {build} (installed {installed.BuildId}). This is advisory; the update itself decides what to download.";
+            }
+            else
+            {
+                state.LastResultKind = "failure";
+                state.LastResultMessage = result.TimedOut
+                    ? "Steam did not answer in time. Check the server's internet connection and try again."
+                    : ClassifyCommon(result.OutputTail, "Could not read the latest build from Steam.");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            _logger.LogWarning("update check failed: {Type}", ex.GetType().Name);
+            state.LastResultKind = "failure";
+            state.LastResultMessage = "steamcmd could not be run.";
+        }
+        finally
+        {
+            state.LastResultAtUtc = _now();
+            _store.Save(state);
+            SetPhase(UpdatePhase.Idle);
+            _gate.Exit();
+        }
+    }
+
+    // ---- update job ----------------------------------------------------------------------------------
+
+    private void RunUpdate(GameUpdateApp app, bool verify, AdminActor actor)
+    {
+        var steamCmdDirectory = Path.GetDirectoryName(_options.SteamCmdPath) ?? Environment.CurrentDirectory;
+        var before = ReadInstalled(app).Used;
+        uint versionBefore = 0;
+        if (app.AppId == 570)
+        {
+            DotaSteamInfReader.TryReadClientVersion(app.InstallRoot, out versionBefore, out _, out _);
+        }
+
+        var kind = "failure";
+        var message = "steamcmd could not be run.";
+        try
+        {
+            var request = new WorkshopProcessRequest(
+                _options.SteamCmdPath,
+                BuildUpdateArguments(app.InstallRoot, app.AppId, verify),
+                steamCmdDirectory,
+                _options.Timeout,
+                ShouldAbort: () =>
+                {
+                    lock (_sync)
+                    {
+                        // Only a download may be aborted (the admin's Cancel, or the server stopping); never the commit.
+                        if (_stopping.IsCancellationRequested)
+                        {
+                            return _phase is UpdatePhase.Downloading or UpdatePhase.Starting;
+                        }
+
+                        return _cancelRequested && _phase == UpdatePhase.Downloading;
+                    }
+                },
+                OnLine: line => ParseLine(line, app.AppId),
+                InProtectedPhase: () => { lock (_sync) return _phase == UpdatePhase.Committing; },
+                ProtectedGrace: _options.CommitGrace);
+            var run = _runner.Run(request);
+            bool cancelled, success;
+            lock (_sync)
+            {
+                cancelled = _cancelRequested;
+                success = _sawSuccess;
+            }
+
+            var free = _freeSpace(app.InstallRoot);
+            if (run.Aborted && cancelled)
+            {
+                kind = "cancelled";
+                message = "The update was cancelled during the download. The partial download is kept and continues next time.";
+            }
+            else if (run.Aborted)
+            {
+                message = "The server was stopping; the download was interrupted. Start the update again to continue.";
+            }
+            else if (run.TimedOut)
+            {
+                message = $"steamcmd took longer than {_options.Timeout.TotalHours.ToString("0.#", CultureInfo.InvariantCulture)} hours and was stopped. Start the update again to continue.";
+            }
+            else if (success)
+            {
+                kind = "success";
+                message = AfterSuccess(app, before, versionBefore);
+            }
+            else if (DiskFull.IsMatch(run.OutputTail))
+            {
+                message = "The disk is full: steamcmd could not write the update" + (free >= 0 ? $" ({Gb(free)} free now)" : string.Empty) + ". Free some space and start the update again.";
+            }
+            else
+            {
+                message = ClassifyCommon(run.OutputTail, "The update did not finish.") + (free >= 0 ? $" ({Gb(free)} free on the drive.)" : string.Empty);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            _logger.LogWarning("game update failed: {Type}", ex.GetType().Name);
+        }
+        finally
+        {
+            try
+            {
+                var state = _store.Load(app.AppId);
+                state.LastResultKind = kind;
+                state.LastResultMessage = message;
+                state.LastResultAtUtc = _now();
+                if (kind == "success")
+                {
+                    state.LastUpdateUtc = _now();
+                    var after = ReadInstalled(app).Used;
+                    if (after != null)
+                    {
+                        state.InstalledBuildId = after.BuildId;
+                        state.InstalledSource = after.Source;
+                    }
+                }
+
+                _store.Save(state);
+                try { _audit(actor, "game.update.done", "app:" + app.AppId.ToString(CultureInfo.InvariantCulture), kind); } catch (Exception) { /* an audit failure never blocks the job */ }
+            }
+            finally
+            {
+                SetPhase(UpdatePhase.Idle);
+                _gate.Exit();
+            }
+        }
+    }
+
+    private string AfterSuccess(GameUpdateApp app, GameUpdateAcf? before, uint versionBefore)
+    {
+        var after = ReadInstalled(app).Used;
+        var text = new StringBuilder("Update finished");
+        if (after != null)
+        {
+            text.Append(before != null && before.BuildId != after.BuildId ? $": build {before.BuildId} to {after.BuildId}" : $" (build {after.BuildId})");
+        }
+
+        text.Append('.');
+        if (app.AppId != 570)
+        {
+            return text.ToString();
+        }
+
+        uint version = 0;
+        try { version = _afterUpdate() ?? 0; } catch (Exception ex) when (ex is IOException or InvalidOperationException) { /* reported below */ }
+        if (version != 0)
+        {
+            text.Append($" Client version is now {version}.");
+            if (versionBefore != 0 && versionBefore != version)
+            {
+                text.Append(" The game version changed: press Update items to refresh the cosmetic catalog.");
+            }
+        }
+        else
+        {
+            text.Append(" The client version could not be refreshed automatically; press Auto Detect.");
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>Feeds one steamcmd line to the phase tracker (never stored or shown).</summary>
+    private void ParseLine(string line, uint appId)
+    {
+        var success = SuccessLine.Match(line);
+        var progress = Progress.Match(line);
+        lock (_sync)
+        {
+            if (success.Success)
+            {
+                _sawSuccess = success.Groups[1].Value == appId.ToString(CultureInfo.InvariantCulture);
+                return;
+            }
+
+            if (_phase is UpdatePhase.Committing or UpdatePhase.Idle or UpdatePhase.Checking)
+            {
+                return; // the commit phase is sticky
+            }
+
+            if (CommitMarker.IsMatch(line))
+            {
+                _phase = UpdatePhase.Committing;
+                return;
+            }
+
+            if (!progress.Success)
+            {
+                return;
+            }
+
+            var label = progress.Groups[2].Value.Trim().ToLowerInvariant();
+            if (!label.Contains("download", StringComparison.Ordinal))
+            {
+                _phase = UpdatePhase.Preparing;
+                return;
+            }
+
+            _phase = UpdatePhase.Downloading;
+            if (double.TryParse(progress.Groups[3].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var p))
+            {
+                _percent = Math.Clamp(p, 0, 100);
+            }
+
+            if (long.TryParse(progress.Groups[4].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var done)
+                && long.TryParse(progress.Groups[5].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var total))
+            {
+                _bytesDone = done;
+                _bytesTotal = total;
+                _samples.Enqueue((_now(), done));
+                while (_samples.Count > 1 && (_samples.Last().At - _samples.Peek().At).TotalSeconds > 30)
+                {
+                    _samples.Dequeue();
+                }
+            }
+        }
+    }
+
+    private static string ClassifyCommon(string tail, string fallback)
+    {
+        if (Regex.IsMatch(tail, "no subscription|access denied|not available|license|licence", RegexOptions.IgnoreCase))
+        {
+            return "Steam did not allow an anonymous download of this game.";
+        }
+
+        if (Regex.IsMatch(tail, "no connection|failed to connect|timeout|connection", RegexOptions.IgnoreCase))
+        {
+            return "steamcmd could not reach Steam. Check the server's internet connection.";
+        }
+
+        if (Regex.IsMatch(tail, "login failure|invalid password|failed to log", RegexOptions.IgnoreCase))
+        {
+            return "steamcmd could not log in anonymously.";
+        }
+
+        return fallback;
+    }
+
+    public static string Gb(long bytes) => (bytes / 1073741824.0).ToString("0.#", CultureInfo.InvariantCulture) + " GB";
+}

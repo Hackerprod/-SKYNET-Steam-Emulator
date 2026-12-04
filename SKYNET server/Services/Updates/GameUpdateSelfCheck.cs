@@ -1,0 +1,599 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using SKYNET_server.Persistence;
+using SKYNET_server.Services.Workshop;
+
+namespace SKYNET_server.Services.Updates;
+
+/// <summary>
+/// `--verify-updates`: the game update feature on temporary folders with a fake steamcmd (no network, no real steamcmd, nothing outside the
+/// scratch folder): parsing of the real recorded steamcmd/acf/steam.inf fixtures, detection, the refusals before a start, the phases and the
+/// cancel/commit rule, failure classification, the steamcmd gate shared with the Workshop, the admin pages through the real Razor pipeline.
+/// </summary>
+public static partial class GameUpdateSelfCheck
+{
+    private const long Gib = 1024L * 1024 * 1024;
+    private static readonly AdminActor Alice = new("alice", 76561197960287930UL);
+
+    public static bool Run(Action<string> write)
+    {
+        var failures = 0;
+        void Check(bool ok, string name)
+        {
+            write($"{(ok ? "PASS" : "FAIL")} {name}");
+            if (!ok) failures++;
+        }
+
+        var scratchBase = Environment.GetEnvironmentVariable("SKYNET_VERIFY_SCRATCH");
+        var work = Path.Combine(string.IsNullOrWhiteSpace(scratchBase) ? Path.GetTempPath() : scratchBase, "skynet-verify-updates-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(work);
+        try
+        {
+            RunParsing(work, Check);
+            RunConfig(Check);
+            RunService(work, Check);
+            RunGateWithWorkshop(work, Check);
+            RunRealRunner(work, Check);
+            RunHttp(work, Check);
+        }
+        catch (Exception ex)
+        {
+            Check(false, "self-check crashed: " + ex.GetType().Name + ": " + ex.Message + Environment.NewLine + ex.StackTrace);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            try { Directory.Delete(work, recursive: true); } catch { /* best effort */ }
+        }
+
+        write(failures == 0 ? "Game updates self-check: PASS" : $"Game updates self-check: FAIL ({failures})");
+        return failures == 0;
+    }
+
+    internal static string FixturePath(string name) => Path.Combine(AppContext.BaseDirectory, "Assets", "UpdateFixtures", name);
+
+    // ---- doubles -----------------------------------------------------------------------------------
+
+    /// <summary>A steamcmd stand-in driven by the test: lines and results are queued; every line is drained before the abort flag is polled (worst case for the commit rule).</summary>
+    internal sealed class ScriptedRunner : IWorkshopProcessRunner
+    {
+        public BlockingCollection<object> Queue { get; } = new();
+        public List<WorkshopProcessRequest> Requests { get; } = new();
+        public volatile bool Paused;
+        public bool Started { get { lock (Requests) return Requests.Count > 0; } }
+        public Action<WorkshopProcessRequest>? OnStart { get; set; }
+
+        public WorkshopProcessResult Run(WorkshopProcessRequest request)
+        {
+            lock (Requests) Requests.Add(request);
+            OnStart?.Invoke(request);
+            var deadline = Stopwatch.StartNew();
+            while (deadline.Elapsed < TimeSpan.FromSeconds(60))
+            {
+                while (Queue.TryTake(out var item))
+                {
+                    switch (item)
+                    {
+                        case string line:
+                            request.OnLine?.Invoke(line);
+                            break;
+                        case ManualResetEventSlim pause:
+                            Paused = true;
+                            pause.Wait(TimeSpan.FromSeconds(20));
+                            Paused = false;
+                            break;
+                        case WorkshopProcessResult result:
+                            return result;
+                    }
+                }
+
+                if (request.ShouldAbort?.Invoke() == true)
+                {
+                    return new WorkshopProcessResult(null, false, true, string.Empty);
+                }
+
+                Thread.Sleep(5);
+            }
+
+            return new WorkshopProcessResult(null, true, false, "fake runner expired");
+        }
+
+        public void Lines(params string[] lines) { foreach (var l in lines) Queue.Add(l); }
+        public void Finish(int exit = 0, string tail = "") => Queue.Add(new WorkshopProcessResult(exit, false, false, tail));
+    }
+
+    internal sealed class Rig
+    {
+        public string Dir { get; }
+        public string Root { get; }
+        public string SteamCmd { get; }
+        public string DataRoot { get; }
+        public string InnerAcf => Path.Combine(Root, "steamapps", "appmanifest_570.acf");
+        public string OuterAcf => Path.Combine(Dir, "steamapps", "appmanifest_570.acf");
+        public string SteamInf => Path.Combine(Root, "game", "dota", "steam.inf");
+        public ScriptedRunner Runner { get; } = new();
+        public SteamCmdGate Gate { get; } = new();
+        public GameUpdateService Service { get; }
+        public GameUpdateStore Store { get; }
+        public long Free { get; set; } = 500 * Gib;
+        public int Live { get; set; }
+        public GameProcessScan Scan { get; set; } = new(false, false);
+        public int AfterUpdateCalls { get; private set; }
+        public List<string> Audit { get; } = new();
+        public DateTime Clock { get; set; } = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+        public CancellationTokenSource Stopping { get; } = new();
+        public Action<AdminActor, string, string, string>? Forward { get; set; }
+
+        public Rig(string work, string name, double minFreeGb = 10, bool withOuter = true, bool withSteamCmd = true, Func<string, GameUpdateOptions>? options = null)
+        {
+            Dir = Path.GetFullPath(Path.Combine(work, name));
+            Root = Path.Combine(Dir, "steamapps", "common", "dota 2 beta");
+            Directory.CreateDirectory(Path.Combine(Root, "game", "bin", "win64"));
+            Directory.CreateDirectory(Path.Combine(Root, "game", "dota"));
+            Directory.CreateDirectory(Path.Combine(Root, "steamapps"));
+            File.WriteAllText(Path.Combine(Root, "game", "bin", "win64", "dota2.exe"), "MZ fake");
+            File.Copy(FixturePath("steam.inf"), SteamInf);
+            File.Copy(FixturePath("appmanifest_570_inner.acf"), InnerAcf);
+            if (withOuter)
+            {
+                File.Copy(FixturePath("appmanifest_570_outer.acf"), OuterAcf);
+            }
+
+            var steamCmdDirectory = Path.Combine(Dir, "steamcmd");
+            Directory.CreateDirectory(steamCmdDirectory);
+            SteamCmd = Path.Combine(steamCmdDirectory, "steamcmd.exe");
+            if (withSteamCmd)
+            {
+                File.WriteAllText(SteamCmd, "fake");
+            }
+
+            DataRoot = Path.Combine(Dir, "data");
+            Store = new GameUpdateStore(DataRoot);
+            var o = options?.Invoke(SteamCmd) ?? new GameUpdateOptions { SteamCmdPath = SteamCmd, MinFreeGB = minFreeGb };
+            Service = new GameUpdateService(o, Runner, Gate, Store, new FakeProbe(this), () => Root, () => Live,
+                () =>
+                {
+                    AfterUpdateCalls++;
+                    return DotaSteamInfReader.TryReadClientVersion(Root, out var v, out _, out _) ? v : null;
+                },
+                (actor, action, target, detail) => { Audit.Add($"{actor.Name}|{action}|{target}|{detail}"); Forward?.Invoke(actor, action, target, detail); },
+                _ => Free, () => Clock, null, Stopping.Token);
+        }
+
+        private sealed class FakeProbe : IGameProcessProbe
+        {
+            private readonly Rig _rig;
+            public FakeProbe(Rig rig) => _rig = rig;
+            public GameProcessScan Scan(string installRoot, string exeRelativePath) => _rig.Scan;
+        }
+
+        public void WriteInnerBuild(ulong build) =>
+            File.WriteAllText(InnerAcf, File.ReadAllText(InnerAcf).Replace("27105673", build.ToString(), StringComparison.Ordinal));
+
+        public void WriteClientVersion(uint version) =>
+            File.WriteAllText(SteamInf, File.ReadAllText(SteamInf).Replace("ClientVersion=7007", "ClientVersion=" + version, StringComparison.Ordinal));
+
+        public bool Wait(Func<bool> condition, int milliseconds = 8000)
+        {
+            var sw = Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < milliseconds)
+            {
+                if (condition()) return true;
+                Thread.Sleep(10);
+            }
+
+            return condition();
+        }
+
+        public bool Idle() => Wait(() => Service.CurrentJob == null || Service.CurrentJob.IsCompleted, 10000) && Wait(() => !Gate.IsBusy, 5000);
+    }
+
+    // ---- parsing -----------------------------------------------------------------------------------
+
+    private static void RunParsing(string work, Action<bool, string> check)
+    {
+        var real = File.ReadAllText(FixturePath("app_info_print_570.txt"));
+        check(GameUpdateService.TryParseLatest(real, out var build, out var time) && build == 27133699 && time == 1796354022,
+            "app_info: the real recorded steamcmd output gives the public buildid 27133699 and timeupdated 1796354022 (the banner, the AppID line and the localized trailer are ignored)");
+        check(!GameUpdateService.TryParseLatest(string.Empty, out _, out _) && !GameUpdateService.TryParseLatest("Steam Console Client\nLoading Steam API...OK\n", out _, out _)
+              && !GameUpdateService.TryParseLatest("\"570\"\n{\n\t\"common\"\n\t{\n\t\t\"name\"\t\t\"Dota 2\"\n", out _, out _),
+            "app_info: empty output, a banner only and a truncated block are 'no result', not an error");
+        check(!GameUpdateService.TryParseLatest("\"570\"\n{\n\t\"depots\"\n\t{\n\t\t\"branches\"\n\t\t{\n\t\t\t\"beta\"\n\t\t\t{\n\t\t\t\t\"buildid\"\t\t\"5\"\n\t\t\t}\n\t\t}\n\t}\n}\n", out _, out _)
+              && !GameUpdateService.TryParseLatest("\"570\"\n{\n\t\"depots\"\n\t{\n\t\t\"branches\"\n\t\t{\n\t\t\t\"public\"\n\t\t\t{\n\t\t\t\t\"buildid\"\t\t\"abc\"\n\t\t\t}\n\t\t}\n\t}\n}\n", out _, out _),
+            "app_info: a private branch alone, or a non-numeric buildid, is no result");
+        check(GameUpdateService.TryParseLatest("noise\n\"570\"\n{\n\t\"depots\"\n\t{\n\t\t\"branches\"\n\t\t{\n\t\t\t\"public\"\n\t\t\t{\n\t\t\t\t\"buildid\"\t\t\"9\"\n\t\t\t\t\"buildid\"\t\t\"11\"\n\t\t\t}\n\t\t}\n\t}\n}\ntrailing text \"x\" { \n", out var dup, out var noTime) && dup == 11 && noTime == 0,
+            "app_info: duplicate keys (last wins), a missing timeupdated (0) and trailing text are tolerated");
+        var bomb = "\"570\"\n{\n" + string.Concat(Enumerable.Repeat("\"a\"\n{\n", 200)) + new string('}', 201) + "\n";
+        check(!ValveKeyValues.TryParse(bomb, out _, out _) && !ValveKeyValues.TryParse(new string('x', ValveKeyValues.MaxChars + 1), out _, out _), "kv: a 200-deep nesting and an over-size text are refused");
+
+        var inner = File.ReadAllText(FixturePath("appmanifest_570_inner.acf"));
+        var outer = File.ReadAllText(FixturePath("appmanifest_570_outer.acf"));
+        check(GameUpdateService.TryParseAcf(inner, out var innerBuild) && innerBuild == 27105673 && GameUpdateService.TryParseAcf(outer, out var outerBuild) && outerBuild == 27133699,
+            "acf: the real inner (steamcmd) and outer (Steam library) manifests give 27105673 and 27133699");
+        check(!GameUpdateService.TryParseAcf("\"AppState\"\n{\n\"buildid\"\t\"0\"\n}", out _) && !GameUpdateService.TryParseAcf("\"AppState\"\n{\n}", out _) && !GameUpdateService.TryParseAcf("garbage", out _),
+            "acf: build 0, no build and garbage are 'unknown'");
+
+        var rig = new Rig(work, "parse");
+        var (innerPath, outerPath) = GameUpdateService.AcfPaths(rig.Root, 570);
+        check(innerPath == rig.InnerAcf && outerPath == rig.OuterAcf, "acf: the inner path is <root>\\steamapps and the outer one <library>\\steamapps (the folder above 'common')");
+        var detached = Path.Combine(work, "parse", "elsewhere", "dota");
+        check(GameUpdateService.AcfPaths(detached, 570).Outer.Length == 0, "acf: a folder that is not under steamapps\\common has no library manifest");
+        check(DotaSteamInfReader.TryReadClientVersion(rig.Root, out var version, out _, out _) && version == 7007 && DotaSteamInfReader.TryReadVersionDate(rig.Root, out var date) && date == new DateTime(2026, 12, 3),
+            "steam.inf: the real file gives ClientVersion 7007 and VersionDate Dec 03 2026");
+
+        // Both manifests, disagreement, which one is used.
+        var snapshot = rig.Service.GetSnapshot(570);
+        check(snapshot.InstalledInner == 27105673 && snapshot.InstalledOuter == 27133699 && snapshot.InstalledDiffer && snapshot.InstalledUsed == 27105673 && snapshot.InstalledUsedSource == "inner"
+              && snapshot.SteamInfVersion == 7007 && snapshot.SteamManaged && snapshot.Warnings.Any(w => w.Contains("disagree")) && snapshot.Warnings.Any(w => w.Contains("Steam client library")),
+            "snapshot: both manifests are shown, the inner one is used, the disagreement and the Steam-managed copy are warned about");
+        check(new Rig(work, "parse-noouter", withOuter: false).Service.GetSnapshot(570) is { InstalledOuter: 0, SteamManaged: false, InstalledUsed: 27105673, InstalledDiffer: false },
+            "snapshot: with no library manifest only the inner one is shown and there is no Steam warning");
+        File.Delete(rig.InnerAcf);
+        var outerOnly = rig.Service.GetSnapshot(570);
+        check(outerOnly.InstalledUsed == 27133699 && outerOnly.InstalledUsedSource == "outer", "snapshot: with no inner manifest the library one is used");
+        var configuredAcf = Path.Combine(work, "parse", "configured.acf");
+        File.WriteAllText(configuredAcf, inner.Replace("27105673", "123"));
+        var withConfigured = new Rig(work, "parse-config", options: steamCmd => new GameUpdateOptions { SteamCmdPath = steamCmd, AcfPath = configuredAcf });
+        check(withConfigured.Service.GetSnapshot(570).InstalledUsed == 123 && withConfigured.Service.GetSnapshot(570).InstalledUsedSource == "configured", "snapshot: Updates:AcfPath is searched first");
+        var json = JsonSerializer.Serialize(snapshot);
+        check(!json.Contains(work, StringComparison.OrdinalIgnoreCase) && !json.Contains("steamapps", StringComparison.OrdinalIgnoreCase) && !json.Contains(":\\", StringComparison.Ordinal),
+            "snapshot: the status JSON holds no absolute path");
+    }
+
+    // ---- configuration -----------------------------------------------------------------------------
+
+    private static void RunConfig(Action<bool, string> check)
+    {
+        check(GameUpdateOptions.ClampMinFreeGB(null) == 10 && GameUpdateOptions.ClampMinFreeGB("") == 10 && GameUpdateOptions.ClampMinFreeGB("-5") == 10 && GameUpdateOptions.ClampMinFreeGB("abc") == 10
+              && GameUpdateOptions.ClampMinFreeGB("1e12") == 10 && GameUpdateOptions.ClampMinFreeGB("NaN") == 10 && GameUpdateOptions.ClampMinFreeGB("Infinity") == 10
+              && GameUpdateOptions.ClampMinFreeGB("0") == 0 && GameUpdateOptions.ClampMinFreeGB("25.5") == 25.5 && GameUpdateOptions.ClampMinFreeGB("100000") == 100000 && GameUpdateOptions.ClampMinFreeGB("100001") == 10,
+            "config: MinFreeGB negative, huge, non-numeric, NaN and infinite fall back to 10; 0 and a decimal are accepted");
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Updates:MinFreeGB"] = "-1",
+            ["Updates:TimeoutMinutes"] = "99999999",
+            ["Updates:SteamCmdLogin"] = "someone",
+            ["Updates:Apps:0:AppId"] = "570",
+            ["Updates:Apps:0:InstallRoot"] = @"C:\games\dota",
+            ["Updates:Apps:1:AppId"] = "9",
+            ["Updates:Apps:1:InstallRoot"] = @"C:\games\nine",
+            ["Updates:Apps:2:AppId"] = "abc",
+            ["Updates:Apps:2:InstallRoot"] = @"C:\games\bad"
+        }).Build();
+        var options = GameUpdateOptions.FromConfiguration(configuration);
+        check(options.MinFreeGB == 10 && options.Timeout == TimeSpan.FromMinutes(2880) && options.Apps.Count == 1 && options.Apps[0].AppId == 570 && options.Apps[0].ExeRelativePath == GameUpdateOptions.DotaExe,
+            "config: a huge timeout is clamped, an app without an exe (other than Dota) and a non-numeric app id are dropped, Dota gets its exe");
+        check(new GameUpdateOptions().Timeout == TimeSpan.FromHours(6) && new GameUpdateOptions().MinFreeGB == 10 && new GameUpdateOptions().CheckTimeout == TimeSpan.FromSeconds(90) && new GameUpdateOptions().CommitGrace == TimeSpan.FromMinutes(10),
+            "config: defaults are 6 hours, 10 GB, a 90 s check and a 10 minute commit grace");
+        check(!typeof(GameUpdateOptions).GetProperties().Any(p => p.Name.Contains("Login", StringComparison.OrdinalIgnoreCase) || p.Name.Contains("Password", StringComparison.OrdinalIgnoreCase) || p.Name.Contains("User", StringComparison.OrdinalIgnoreCase)),
+            "config: there is no login, user or password setting");
+        check(GameUpdateService.BuildUpdateArguments(@"C:\g\dota 2 beta", 570, false).SequenceEqual(new[] { "+force_install_dir", @"C:\g\dota 2 beta", "+login", "anonymous", "+app_update", "570", "+quit" })
+              && GameUpdateService.BuildUpdateArguments(@"C:\g", 570, true).SequenceEqual(new[] { "+force_install_dir", @"C:\g", "+login", "anonymous", "+app_update", "570", "validate", "+quit" })
+              && GameUpdateService.BuildCheckArguments(570).SequenceEqual(new[] { "+login", "anonymous", "+app_info_update", "1", "+app_info_print", "570", "+quit" }),
+            "args: update has no 'validate' unless asked, login is anonymous only, the check is +app_info_update 1 +app_info_print");
+    }
+
+    // ---- the service -------------------------------------------------------------------------------
+
+    private static void RunService(string work, Action<bool, string> check)
+    {
+        var real = File.ReadAllText(FixturePath("app_info_print_570.txt"));
+
+        // Detection through the check job.
+        var rig = new Rig(work, "check");
+        var started = rig.Service.StartCheck(570);
+        check(started.Accepted, "check: Check now is accepted");
+        rig.Wait(() => rig.Runner.Started);
+        check(rig.Service.GetSnapshot(570) is { Running: true, Phase: "checking" } && !rig.Service.StartCheck(570).Accepted && !rig.Service.StartUpdate(570, false, Alice).Accepted,
+            "check: while it runs it shows 'checking' and neither another check nor an update can start");
+        rig.Runner.Lines(real.Split('\n'));
+        rig.Runner.Finish();
+        check(rig.Idle(), "check: the job ends and frees the gate");
+        var request = rig.Runner.Requests.Single();
+        check(request.Arguments.SequenceEqual(GameUpdateService.BuildCheckArguments(570)) && request.Timeout == TimeSpan.FromSeconds(90) && request.WorkingDirectory == Path.GetDirectoryName(rig.SteamCmd) && request.ExePath == rig.SteamCmd,
+            "check: steamcmd runs anonymously with +app_info_print, in the steamcmd folder, with a 90 s timeout");
+        var after = rig.Service.GetSnapshot(570);
+        check(after.Latest == 27133699 && after.LatestAt.StartsWith("2026-") && after.InstalledUsed == 27105673 && after.UpdateAvailable == "yes" && after.LastResultKind == "check" && after.LastCheck.Length > 0,
+            "check: latest build 27133699 vs installed 27105673 -> update available (advisory); the check time is kept");
+        var stored = File.ReadAllText(Path.Combine(rig.DataRoot, "updates", "570.json"));
+        check(stored.Contains("27133699") && !stored.Contains(work, StringComparison.OrdinalIgnoreCase) && !stored.Contains(":\\", StringComparison.Ordinal), "check: the state file under Data\\updates holds the builds and times, no path");
+        check(new GameUpdateStore(rig.DataRoot).Load(570).LatestBuildId == 27133699, "check: the state survives a new store instance (a restart)");
+
+        rig.Runner.Requests.Clear();
+        check(rig.Service.StartCheck(570).Accepted, "check: it can be repeated");
+        rig.Runner.Lines("Connecting anonymously to Steam Public...FAILED");
+        rig.Runner.Finish(1, "No connection");
+        rig.Idle();
+        check(rig.Service.GetSnapshot(570) is { LastResultKind: "failure", Latest: 27133699 } s && s.LastResultMessage.Contains("reach Steam"), "check: a failed check says so in plain words and keeps the last known build");
+        File.WriteAllText(rig.OuterAcf, File.ReadAllText(rig.OuterAcf).Replace("27133699", "27105673"));
+        File.WriteAllText(rig.InnerAcf, File.ReadAllText(rig.InnerAcf));
+        check(rig.Service.GetSnapshot(570).UpdateAvailable == "yes", "check: the verdict follows the inner record even when the library record is current");
+
+        // Refusals before a start.
+        var low = new Rig(work, "refuse", minFreeGb: 10);
+        low.Free = 10 * Gib - 1;
+        var refusedLow = low.Service.StartUpdate(570, false, Alice);
+        check(!refusedLow.Accepted && refusedLow.Message.Contains("Not enough free space") && refusedLow.Message.Contains("10 GB") && low.Runner.Requests.Count == 0 && !low.Gate.IsBusy,
+            "free space: one byte under the floor refuses to start, says so with the numbers, never runs steamcmd and frees the gate");
+        low.Free = 10 * Gib;
+        check(low.Service.StartUpdate(570, false, Alice).Accepted, "free space: exactly at the floor starts");
+        low.Runner.Finish(1, "x");
+        low.Idle();
+        low.Free = -1;
+        check(!low.Service.StartUpdate(570, false, Alice).Accepted && !low.Gate.IsBusy, "free space: unreadable free space refuses");
+        low.Free = 500 * Gib;
+        low.Live = 1;
+        check(low.Service.StartUpdate(570, false, Alice) is { Accepted: false } r1 && r1.Message == "Close the game and any dedicated servers using this copy first.", "running: a live dedicated server refuses with the plain message");
+        low.Live = 0;
+        low.Scan = new GameProcessScan(true, false);
+        check(low.Service.StartUpdate(570, false, Alice) is { Accepted: false } r2 && r2.Message == "Close the game and any dedicated servers using this copy first.", "running: a game process under the folder refuses");
+        low.Scan = new GameProcessScan(false, true);
+        check(low.Service.StartUpdate(570, false, Alice) is { Accepted: false } r3 && r3.Message.Contains("Cannot verify that no game is running"), "running: a process whose path cannot be read refuses with 'cannot verify'");
+        check(!low.Gate.IsBusy && low.Runner.Requests.Count == 1, "refusals: none of them leaves the gate held or runs steamcmd");
+        check(!low.Service.StartUpdate(571, false, Alice).Accepted && !low.Service.StartCheck(1).Accepted && !low.Service.StartUpdate(0, true, Alice).Accepted && !low.Service.Cancel(571).Accepted, "hostile: only the configured app id is accepted");
+        var noTool = new Rig(work, "notool", withSteamCmd: false);
+        check(!noTool.Service.StartUpdate(570, false, Alice).Accepted && !noTool.Service.StartCheck(570).Accepted && !noTool.Service.GetSnapshot(570).SteamCmdFound && noTool.Service.GetSnapshot(570).Warnings.Any(w => w.Contains("steamcmd was not found")),
+            "steamcmd missing: update and check are refused and the card says why");
+        var noGame = new Rig(work, "nogame");
+        File.Delete(Path.Combine(noGame.Root, "game", "bin", "win64", "dota2.exe"));
+        check(!noGame.Service.TryResolveApp(570, out _, out var noGameMessage) && noGameMessage.Contains("not installed") && !noGame.Service.StartUpdate(570, false, Alice).Accepted && noGame.Runner.Requests.Count == 0,
+            "install root: a folder without the game exe is refused (no install from scratch)");
+        foreach (var bad in new[] { string.Empty, "relative\\dota", @"C:\", @"\\server\share" })
+        {
+            var hostile = new GameUpdateService(new GameUpdateOptions { SteamCmdPath = rig.SteamCmd }, rig.Runner, new SteamCmdGate(), rig.Store, new StaticProbe(), () => bad, () => 0, () => null);
+            check(!hostile.TryResolveApp(570, out _, out _) && !hostile.StartUpdate(570, false, Alice).Accepted, $"install root: '{(bad.Length == 0 ? "(empty)" : bad)}' is refused");
+        }
+
+        // A normal update: phases, progress, speed, commit, success with the client version refresh.
+        var up = new Rig(work, "update");
+        check(up.Service.StartUpdate(570, false, Alice).Accepted, "update: accepted with the room, no game running");
+        up.Wait(() => up.Runner.Started);
+        var update = up.Runner.Requests.Single();
+        check(update.Arguments.SequenceEqual(GameUpdateService.BuildUpdateArguments(up.Root, 570, false)) && !update.Arguments.Contains("validate") && update.Timeout == TimeSpan.FromHours(6)
+              && update.ProtectedGrace == TimeSpan.FromMinutes(10) && update.WorkingDirectory == Path.GetDirectoryName(up.SteamCmd) && update.Arguments.Count(a => a == "+login") == 1 && update.Arguments[update.Arguments.ToList().IndexOf("+login") + 1] == "anonymous",
+            "update: +force_install_dir <root> +login anonymous +app_update 570 +quit, no validate, a 6 hour timeout, a 10 minute commit grace");
+        check(up.Service.GetSnapshot(570) is { Running: true, Phase: "starting", CanCancel: false }, "update: before steamcmd reports anything the phase is 'starting' and Cancel is not offered");
+        check(!up.Service.Cancel(570).Accepted, "cancel: not accepted before the download");
+        up.Runner.Lines("Update state (0x3) reconfiguring, progress: 0.00 (0 / 0)");
+        up.Wait(() => up.Service.GetSnapshot(570).Phase == "preparing");
+        check(up.Service.GetSnapshot(570) is { Phase: "preparing", CanCancel: false }, "update: 'reconfiguring' is the preparing phase, not cancellable");
+        up.Lines(0, 0, 1000000);
+        up.Lines(0.1, 1000, 1000000);
+        var progress = up.Wait(() => up.Service.GetSnapshot(570).Phase == "downloading" && up.Service.GetSnapshot(570).BytesDone == 1000);
+        up.Clock = up.Clock.AddSeconds(10);
+        up.Runner.Lines("Update state (0x61) downloading, progress: 50.50 (500000000 / 990000000)");
+        up.Wait(() => up.Service.GetSnapshot(570).BytesDone == 500000000);
+        var mid = up.Service.GetSnapshot(570);
+        check(progress && mid.Phase == "downloading" && Math.Abs(mid.Percent - 50.5) < 0.001 && mid.BytesTotal == 990000000 && mid.CanCancel && mid.SpeedBytesPerSecond is > 40_000_000 and < 60_000_000 && mid.ElapsedSeconds == 10,
+            "progress: the progress line gives the percent, bytes, a speed from the clock (about 50 MB/s) and the elapsed time; Cancel is offered while downloading");
+        up.Runner.Lines("Update state (0x101) committing, progress: 0.00 (0 / 4493)");
+        up.Wait(() => up.Service.GetSnapshot(570).Phase == "committing");
+        up.Runner.Lines("Update state (0x61) downloading, progress: 1.00 (10 / 1000)");
+        Thread.Sleep(60);
+        var commit = up.Service.GetSnapshot(570);
+        check(commit.Phase == "committing" && !commit.CanCancel && commit.PhaseText.Contains("cannot be cancelled") && update.InProtectedPhase!() && !up.Service.Cancel(570).Accepted && up.Service.Cancel(570).Message.Contains("cannot be cancelled"),
+            "commit: once committing starts the phase is sticky, Cancel is refused, the timeout is protected (grace) and the text says so");
+        check(update.ShouldAbort!() == false && up.Service.CurrentJob is { IsCompleted: false }, "commit: steamcmd is not aborted");
+        up.WriteInnerBuild(27133699);
+        up.WriteClientVersion(7008);
+        up.Clock = up.Clock.AddMinutes(3);
+        up.Runner.Lines("Success! App '570' fully installed.");
+        up.Runner.Finish(0, "Success! App '570' fully installed.");
+        check(up.Idle(), "update: the job ends and frees the gate");
+        var done = up.Service.GetSnapshot(570);
+        check(done is { Running: false, LastResultKind: "success" } && done.LastResultMessage.Contains("build 27105673 to 27133699") && done.LastResultMessage.Contains("Client version is now 7008") && done.LastResultMessage.Contains("Update items")
+              && done.Hint.Contains("Update items") && up.AfterUpdateCalls == 1 && done.SteamInfVersion == 7008 && done.LastUpdate.Length > 0,
+            "success: the new build is reported, the client version is refreshed once through the Auto Detect path, and a hint says to press Update items (it is not run)");
+        check(up.Audit.Count == 1 && up.Audit[0] == "alice|game.update.done|app:570|success", "audit: one 'game.update.done' row, with the outcome only");
+
+        // Already up to date: success, no hint.
+        up.Audit.Clear();
+        up.Service.StartUpdate(570, false, Alice);
+        up.Runner.Lines("Success! App '570' already up to date.");
+        up.Runner.Finish();
+        up.Idle();
+        var same = up.Service.GetSnapshot(570);
+        check(same.LastResultKind == "success" && !same.LastResultMessage.Contains("Update items") && same.Hint.Length == 0 && up.AfterUpdateCalls == 2, "success: 'already up to date' is a success with no catalog hint when the version is unchanged");
+
+        // Verify option.
+        up.Runner.Requests.Clear();
+        up.Service.StartUpdate(570, true, Alice);
+        up.Wait(() => up.Runner.Started);
+        check(up.Runner.Requests.Last().Arguments.Contains("validate") && up.Service.GetSnapshot(570).Verify, "verify: 'Verify files' adds validate and the card says it is a verification");
+        up.Runner.Finish(1, "x");
+        up.Idle();
+
+        // Cancel during the download.
+        var cancel = new Rig(work, "cancel");
+        cancel.Service.StartUpdate(570, false, Alice);
+        cancel.Lines(10, 100, 10);
+        cancel.Wait(() => cancel.Service.GetSnapshot(570).Phase == "downloading");
+        check(cancel.Service.Cancel(570) is { Accepted: true } && !cancel.Service.Cancel(570).Accepted, "cancel: accepted during the download, a second press is not");
+        check(cancel.Idle(), "cancel: the runner is told to abort and the job ends");
+        var cancelled = cancel.Service.GetSnapshot(570);
+        check(cancelled.LastResultKind == "cancelled" && cancelled.LastResultMessage.Contains("cancelled") && cancel.AfterUpdateCalls == 0 && cancel.Audit.Single() == "alice|game.update.done|app:570|cancelled",
+            "cancel: result 'cancelled' (the partial download is kept), no client-version refresh, one done row");
+
+        // A cancel that was accepted but lost the race with the commit is dropped: steamcmd is not killed.
+        var race = new Rig(work, "race");
+        race.Service.StartUpdate(570, false, Alice);
+        race.Lines(10, 100, 10);
+        race.Wait(() => race.Service.GetSnapshot(570).Phase == "downloading");
+        var pause = new ManualResetEventSlim(false);
+        race.Runner.Queue.Add(pause);
+        race.Wait(() => race.Runner.Paused);
+        race.Service.Cancel(570);
+        race.Runner.Lines("Update state (0x101) committing, progress: 0.00 (0 / 4493)");
+        pause.Set();
+        race.Wait(() => race.Service.GetSnapshot(570).Phase == "committing");
+        Thread.Sleep(80);
+        check(race.Service.CurrentJob is { IsCompleted: false } && race.Runner.Requests.Single().ShouldAbort!() == false, "commit: a pending Cancel never aborts once the commit has started");
+        race.Runner.Lines("Success! App '570' fully installed.");
+        race.Runner.Finish(0, "Success! App '570' fully installed.");
+        race.Idle();
+
+        // Failure classification.
+        var fail = new Rig(work, "fail");
+        fail.Service.StartUpdate(570, false, Alice);
+        fail.Free = 3 * Gib;
+        fail.Runner.Finish(8, "Error! App '570' state is 0x202 after update job.\nDisk write failure\nLogging in user 'secretname' to Steam Public...");
+        fail.Idle();
+        var disk = fail.Service.GetSnapshot(570);
+        check(disk.LastResultKind == "failure" && disk.LastResultMessage.Contains("The disk is full") && disk.LastResultMessage.Contains("3 GB free") && !disk.LastResultMessage.Contains("secretname") && !disk.LastResultMessage.Contains("0x202") && fail.AfterUpdateCalls == 0,
+            "failure: 'Disk write failure' becomes a plain disk-full message with the free space, no steamcmd text, no client-version refresh");
+        fail.Free = 500 * Gib;
+        foreach (var (tail, expect) in new[] { ("No subscription", "anonymous download"), ("Connection timed out", "reach Steam"), ("Login Failure: Invalid Password", "log in anonymously"), ("something odd", "did not finish") })
+        {
+            fail.Service.StartUpdate(570, false, Alice);
+            fail.Runner.Finish(5, tail);
+            fail.Idle();
+            check(fail.Service.GetSnapshot(570).LastResultMessage.Contains(expect, StringComparison.Ordinal), $"failure: '{tail}' is explained as '{expect}'");
+        }
+
+        fail.Service.StartUpdate(570, false, Alice);
+        fail.Runner.Queue.Add(new WorkshopProcessResult(null, true, false, string.Empty));
+        fail.Idle();
+        check(fail.Service.GetSnapshot(570).LastResultMessage.Contains("took longer than 6 hours"), "failure: a timeout says how long it waited");
+        check(JsonSerializer.Serialize(fail.Service.GetSnapshot(570)).IndexOf("secretname", StringComparison.Ordinal) < 0 && string.Join("\n", fail.Audit).IndexOf("secretname", StringComparison.Ordinal) < 0
+              && File.ReadAllText(Path.Combine(fail.DataRoot, "updates", "570.json")).IndexOf("secretname", StringComparison.Ordinal) < 0,
+            "credentials: no steamcmd line, user name or path reaches the status, the audit rows or the state file");
+        check(!JsonSerializer.Serialize(fail.Service.GetSnapshot(570)).Contains(work, StringComparison.OrdinalIgnoreCase), "credentials: the status after failures holds no absolute path");
+
+        // The server stopping aborts a download but not a commit.
+        var stop = new Rig(work, "stop");
+        stop.Service.StartUpdate(570, false, Alice);
+        stop.Lines(10, 100, 10);
+        stop.Wait(() => stop.Service.GetSnapshot(570).Phase == "downloading");
+        stop.Stopping.Cancel();
+        check(stop.Idle() && stop.Service.GetSnapshot(570).LastResultKind == "failure" && stop.Service.GetSnapshot(570).LastResultMessage.Contains("server was stopping"), "stopping: the server stopping interrupts a download and says so");
+        var stop2 = new Rig(work, "stop2");
+        stop2.Service.StartUpdate(570, false, Alice);
+        stop2.Runner.Lines("Update state (0x101) committing, progress: 0.00 (0 / 4493)");
+        stop2.Wait(() => stop2.Service.GetSnapshot(570).Phase == "committing");
+        stop2.Stopping.Cancel();
+        Thread.Sleep(80);
+        check(stop2.Service.CurrentJob is { IsCompleted: false }, "stopping: the server stopping does not interrupt a commit");
+        stop2.Runner.Finish(1, "x");
+        stop2.Idle();
+    }
+
+    private sealed class StaticProbe : IGameProcessProbe
+    {
+        public GameProcessScan Scan(string installRoot, string exeRelativePath) => new(false, false);
+    }
+
+    private static void Lines(this Rig rig, double percent, long done, long total) =>
+        rig.Runner.Lines($"Update state (0x61) downloading, progress: {percent.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} ({done} / {total})");
+
+    // ---- the steamcmd gate is shared with the Workshop -----------------------------------------------
+
+    private static void RunGateWithWorkshop(string work, Action<bool, string> check)
+    {
+        var dir = Path.Combine(work, "gate");
+        Directory.CreateDirectory(dir);
+        var factory = new GameCoordinatorFactory(Path.Combine(dir, "steam.db"));
+        var import = new WorkshopImportService(factory, new WorkshopStorage(dir), () => 76561197960287930UL);
+        var rig = new Rig(work, "gate");
+        var workshopRunner = new ScriptedRunner();
+        var workshopOptions = new SteamCmdOptions { ExePath = rig.SteamCmd, Timeout = TimeSpan.FromSeconds(30), MaxJobBytes = 1024 * 1024 };
+        var workshop = new SteamCmdService(import, workshopOptions, workshopRunner, null, rig.Gate);
+
+        // A Workshop fetch in flight blocks the update and the check.
+        SteamCmdFetchResult? fetched = null;
+        var thread = new Thread(() => fetched = workshop.Fetch(true, 570, "4100001", new WorkshopImportRequest())) { IsBackground = true };
+        thread.Start();
+        rig.Wait(() => workshopRunner.Started);
+        check(rig.Gate.IsBusy && rig.Service.StartUpdate(570, false, Alice) is { Accepted: false } a && a.Message.Contains("Another steamcmd job") && rig.Service.StartCheck(570) is { Accepted: false } && rig.Runner.Requests.Count == 0,
+            "gate: a running Workshop fetch blocks both the update and the check (steamcmd is never started twice)");
+        workshopRunner.Finish(1, "nothing");
+        thread.Join(15000);
+        check(fetched is { Outcome: SteamCmdOutcome.Failed } && !rig.Gate.IsBusy, "gate: the Workshop fetch keeps its own outcome and frees the gate");
+
+        // A running update blocks a Workshop fetch.
+        check(rig.Service.StartUpdate(570, false, Alice).Accepted, "gate: the update starts once the Workshop is done");
+        rig.Wait(() => rig.Runner.Started);
+        var blocked = workshop.Fetch(true, 570, "4100002", new WorkshopImportRequest());
+        check(blocked.Outcome == SteamCmdOutcome.Busy && workshopRunner.Requests.Count == 1, "gate: a running update makes a Workshop fetch answer 'Busy' without running steamcmd");
+        rig.Runner.Finish(1, "x");
+        rig.Idle();
+        workshopRunner.Finish(1, "nothing");
+        check(workshop.Fetch(true, 570, "4100003", new WorkshopImportRequest()).Outcome != SteamCmdOutcome.Busy && workshopRunner.Requests.Count == 2, "gate: after the update the Workshop can fetch again");
+
+        // The Workshop service with no shared gate behaves as before (its own gate).
+        var alone = new SteamCmdService(import, workshopOptions, new ScriptedRunner());
+        check(alone.IsConfigured, "gate: a Workshop service built the old way still works with a private gate");
+    }
+
+    private sealed class GameCoordinatorFactory : IDbContextFactory<SteamDbContext>
+    {
+        private readonly DbContextOptions<SteamDbContext> _options;
+
+        public GameCoordinatorFactory(string path)
+        {
+            _options = new DbContextOptionsBuilder<SteamDbContext>().UseSqlite($"Data Source={path};Pooling=False").Options;
+            using var context = CreateDbContext();
+            context.Database.EnsureCreated();
+            DatabaseSchemaMaintenance.EnsureSteamCurrent(context);
+        }
+
+        public SteamDbContext CreateDbContext() => new(_options);
+    }
+
+    // ---- the real runner and the real process probe -----------------------------------------------------
+
+    private static void RunRealRunner(string work, Action<bool, string> check)
+    {
+        var ping = Path.Combine(Environment.SystemDirectory, "PING.EXE");
+        if (!File.Exists(ping))
+        {
+            check(true, "runner: PING.EXE not available, the real-process checks are skipped");
+            return;
+        }
+
+        var runner = new WorkshopProcessRunner();
+        var lines = new ConcurrentQueue<string>();
+        var plain = runner.Run(new WorkshopProcessRequest(ping, new[] { "-n", "2", "127.0.0.1" }, work, TimeSpan.FromSeconds(20), null));
+        check(plain.ExitCode == 0 && !plain.TimedOut && plain.OutputTail.Contains("127.0.0.1"), "runner: the Workshop way (no sink) still returns the output tail");
+        var sunk = runner.Run(new WorkshopProcessRequest(ping, new[] { "-n", "2", "127.0.0.1" }, work, TimeSpan.FromSeconds(20), null, OnLine: lines.Enqueue));
+        check(sunk.ExitCode == 0 && lines.Any(l => l.Contains("127.0.0.1")), "runner: the opt-in line sink receives the output lines");
+        var timed = runner.Run(new WorkshopProcessRequest(ping, new[] { "-n", "5", "127.0.0.1" }, work, TimeSpan.FromSeconds(1), null));
+        check(timed.TimedOut, "runner: a timeout still kills the process tree");
+        var protectedRun = runner.Run(new WorkshopProcessRequest(ping, new[] { "-n", "3", "127.0.0.1" }, work, TimeSpan.FromSeconds(1), null, InProtectedPhase: () => true, ProtectedGrace: TimeSpan.FromSeconds(20)));
+        check(!protectedRun.TimedOut && protectedRun.ExitCode == 0, "runner: a timeout that falls in a protected phase waits (up to the grace) instead of killing");
+        var graceOver = runner.Run(new WorkshopProcessRequest(ping, new[] { "-n", "20", "127.0.0.1" }, work, TimeSpan.FromSeconds(1), null, InProtectedPhase: () => true, ProtectedGrace: TimeSpan.FromSeconds(2)));
+        check(graceOver.TimedOut, "runner: the grace is bounded, a stuck protected process is killed after it");
+        var aborted = runner.Run(new WorkshopProcessRequest(ping, new[] { "-n", "20", "127.0.0.1" }, work, TimeSpan.FromSeconds(30), () => true));
+        check(aborted.Aborted && !aborted.TimedOut, "runner: the abort callback still kills the process");
+
+        // The process probe against a real process running from a fake game folder.
+        var rig = new Rig(work, "probe");
+        var exe = Path.Combine(rig.Root, "game", "bin", "win64", "dota2.exe");
+        var probe = new WindowsGameProcessProbe();
+        var idle = probe.Scan(rig.Root, GameUpdateOptions.DotaExe);
+        check(!idle.GameRunning && !idle.CannotVerify, "probe: no process runs from the folder -> not running");
+        File.Copy(ping, exe, overwrite: true);
+        using var game = Process.Start(new ProcessStartInfo(exe, "-n 12 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
+        try
+        {
+            Thread.Sleep(400);
+            var running = probe.Scan(rig.Root, GameUpdateOptions.DotaExe);
+            check(running.GameRunning, "probe: a process whose image lies in the folder is found by its image path (QueryFullProcessImageName)");
+            var sibling = probe.Scan(Path.Combine(work, "probe", "steamapps", "common", "dota 2 beta2"), GameUpdateOptions.DotaExe);
+            check(!sibling.GameRunning, "probe: a sibling folder with a similar name is not confused with it");
+        }
+        finally
+        {
+            try { game.Kill(entireProcessTree: true); } catch { /* gone */ }
+            game.WaitForExit(5000);
+        }
+
+        check(!probe.Scan(rig.Root, GameUpdateOptions.DotaExe).GameRunning, "probe: once the process has exited the folder is free again (and the exclusive open of the exe succeeds)");
+        using (new FileStream(exe, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            check(probe.Scan(rig.Root, GameUpdateOptions.DotaExe).GameRunning, "probe: an exe that refuses a write open counts as running");
+        }
+    }
+}

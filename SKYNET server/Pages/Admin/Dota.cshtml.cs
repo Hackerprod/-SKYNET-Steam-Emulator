@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SKYNET_server.Models;
 using SKYNET_server.Services;
+using SKYNET_server.Services.Updates;
 using SKYNET_server.Services.Workshop;
 
 namespace SKYNET_server.Pages.Admin;
@@ -15,7 +16,11 @@ public class DotaModel : PageModel
 {
     public const long MaxBodyBytes = 16 * 1024;
 
+    public const uint UpdateAppId = 570;
+
     private readonly SteamApiStateService _state;
+    private readonly GameUpdateService _updates;
+    private readonly AdminAuditService _audit;
 
     public ApiAdminOverview Overview { get; private set; } = new();
     public string DotaRoot { get; private set; } = string.Empty;
@@ -33,9 +38,13 @@ public class DotaModel : PageModel
     [TempData]
     public string StatusMessage { get; set; } = string.Empty;
 
-    public DotaModel(SteamApiStateService state)
+    public GameUpdateSnapshot UpdateSnapshot { get; private set; } = new();
+
+    public DotaModel(SteamApiStateService state, GameUpdateService updates, AdminAuditService audit)
     {
         _state = state;
+        _updates = updates;
+        _audit = audit;
     }
 
     public IActionResult OnGet()
@@ -130,6 +139,55 @@ public class DotaModel : PageModel
             : $"Could not save ClientVersion: {result.Message}");
     }
 
+    // ---- game updates (admin only through the page gate; the game is always app 570, the folder comes from the Dota setting) ----
+
+    public IActionResult OnGetUpdateStatus()
+    {
+        Response.Headers["Cache-Control"] = "no-store";
+        return new JsonResult(new { success = true, status = _updates.GetSnapshot(UpdateAppId) });
+    }
+
+    public IActionResult OnPostCheckUpdate() => UpdateAction("game.update.check", _updates.StartCheck(UpdateAppId), string.Empty);
+
+    public IActionResult OnPostStartUpdate(bool verify) =>
+        UpdateAction("game.update.start", _updates.StartUpdate(UpdateAppId, verify, CurrentActor()), verify ? "verify" : "normal");
+
+    public IActionResult OnPostCancelUpdate() => UpdateAction("game.update.cancel", _updates.Cancel(UpdateAppId), string.Empty);
+
+    private IActionResult UpdateAction(string action, GameUpdateStartResult result, string mode)
+    {
+        Audit(action, result.Accepted, mode);
+        var isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
+        if (!isAjax)
+        {
+            StatusMessage = result.Accepted ? result.Message : "Could not start: " + result.Message;
+            return RedirectToPage();
+        }
+
+        Response.Headers["Cache-Control"] = "no-store";
+        return new JsonResult(new { success = result.Accepted, message = result.Message, status = _updates.GetSnapshot(UpdateAppId) });
+    }
+
+    private AdminActor CurrentActor() =>
+        _state.TryGetWebAdmin(GetToken(), out var username, out var steamId) ? new AdminActor(username, steamId) : new AdminActor(string.Empty, 0);
+
+    // One audit row per action: the app and the outcome only (no paths, no steamcmd text).
+    private void Audit(string action, bool accepted, string mode)
+    {
+        try
+        {
+            var actor = CurrentActor();
+            if (actor.IsValid)
+            {
+                _audit.Record(actor, action, "app:" + UpdateAppId, (accepted ? "ok" : "refused") + (mode.Length > 0 ? " " + mode : string.Empty));
+            }
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or InvalidOperationException)
+        {
+            // an audit failure never blocks the action
+        }
+    }
+
     private IActionResult LoadPage()
     {
         var token = GetToken();
@@ -151,6 +209,7 @@ public class DotaModel : PageModel
         }
 
         DotaClientVersion = overview.DotaCosmetics.ClientVersion;
+        UpdateSnapshot = _updates.GetSnapshot(UpdateAppId);
         return Page();
     }
 
