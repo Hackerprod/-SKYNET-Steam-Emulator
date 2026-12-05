@@ -50,7 +50,7 @@ internal static class LocStrings
     internal static readonly IReadOnlyDictionary<string, string> Es = new Dictionary<string, string>
     {
         ["Loc.NativeName"] = "Espa\u00f1ol",
-        ["Common.Ok"] = "Aceptar",
+        ["Common.Ok"] = "ACEPTAR",
         ["Common.Cancel"] = "CANCELAR",
         ["Common.Confirm"] = "CONFIRMAR",
         ["Common.Save"] = "GUARDAR",
@@ -64,7 +64,7 @@ internal static class LocStrings
         ["Options.CloseToTray"] = "El bot\u00f3n de cerrar minimiza a la bandeja en lugar de salir",
         ["Options.InterfaceLanguage"] = "IDIOMA DE LA INTERFAZ",
         ["Options.ClientData"] = "DATOS DEL CLIENTE",
-        ["Options.ClientDataHint"] = "Restablece los datos temporales del cliente. Los archivos de los juegos y los datos del servidor SKYNET nunca se modifican.",
+        ["Options.ClientDataHint"] = "Restablece los datos temporales del cliente. Los archivos de los juegos y los datos de SKYNET Server nunca se modifican.",
         ["Options.ResetClient"] = "RESTABLECER CLIENTE",
         ["Options.Searching"] = "Buscando el servidor en la red...",
         ["Options.Found"] = "Encontrado: {0}",
@@ -72,7 +72,7 @@ internal static class LocStrings
         ["Options.InvalidUrl.Title"] = "URL no v\u00e1lida",
         ["Options.InvalidUrl.Text"] = "La URL del servidor no puede estar vac\u00eda.",
         ["Options.Reset.Title"] = "Restablecer cliente",
-        ["Options.Reset.Text"] = "\u00bfEliminar los datos temporales de SKYNET Steam Client? Los archivos de los juegos y los datos del servidor SKYNET no se modificar\u00e1n.",
+        ["Options.Reset.Text"] = "\u00bfEliminar los datos temporales de SKYNET Steam Client? Los archivos de los juegos y los datos de SKYNET Server no se modificar\u00e1n.",
         ["Options.RemoveSettings.Title"] = "\u00bfEliminar los ajustes?",
         ["Options.RemoveSettings.Text"] = "\u00bfEliminar tambi\u00e9n la configuraci\u00f3n del cliente y launcher.log? Elige CANCELAR para conservar los ajustes.",
         ["Options.RemoveSettings.Button"] = "ELIMINAR AJUSTES",

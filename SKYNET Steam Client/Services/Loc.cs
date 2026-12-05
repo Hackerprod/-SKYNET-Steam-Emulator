@@ -33,10 +33,10 @@ public static class Loc
     /// <summary>Raised after the language really changed (not when set to the current value), on the thread that called <see cref="SetLanguage"/>, in the order the languages were set.</summary>
     public static event Action? LanguageChanged;
 
-    /// <summary>Selects the language; anything but "es" (any case) is English. Returns true when it changed.</summary>
+    /// <summary>Selects the language: "es", "es-*" and "es_*" (any case) are Spanish, anything else English (same rule as <see cref="Detect(string?)"/>). Returns true when it changed.</summary>
     public static bool SetLanguage(string? language)
     {
-        var next = string.Equals(language?.Trim(), Spanish, StringComparison.OrdinalIgnoreCase) ? Spanish : English;
+        var next = Detect(language);
         // One lock covers the swap and the notification, so events arrive in the order the languages were set (a handler that sets the language
         // again on its own thread re-enters it). Each subscriber is isolated: one that throws never stops the others.
         lock (_gate)
@@ -84,7 +84,7 @@ public static class Loc
     public static string NativeName(string? language)
     {
         var c = _catalog;
-        var t = string.Equals(language?.Trim(), Spanish, StringComparison.OrdinalIgnoreCase) ? c.Es : c.En;
+        var t = Detect(language) == Spanish ? c.Es : c.En;
         return t.TryGetValue("Loc.NativeName", out var n) && n.Length > 0 ? n : (language ?? English);
     }
 
@@ -98,7 +98,7 @@ public static class Loc
     {
         if (string.IsNullOrWhiteSpace(cultureName)) return English;
         var name = cultureName.Trim();
-        var dash = name.IndexOf('-');
+        var dash = name.IndexOfAny(new[] { '-', '_' });
         var first = dash < 0 ? name : name.Substring(0, dash);
         return string.Equals(first, Spanish, StringComparison.OrdinalIgnoreCase) ? Spanish : English;
     }

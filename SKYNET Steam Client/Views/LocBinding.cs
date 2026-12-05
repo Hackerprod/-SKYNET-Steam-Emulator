@@ -54,7 +54,13 @@ public sealed class TExtension : MarkupExtension
     [ConstructorArgument("key")]
     public string Key { get; set; } = "";
 
-    public Binding ToBinding() => new("[" + Key + "]") { Source = LocSource.Instance, Mode = BindingMode.OneWay };
+    public Binding ToBinding()
+    {
+        // The indexer path "[key]" cannot carry ']' '[' ',' '^' or other path syntax; such a key goes through a converter instead of throwing.
+        if (Key.Length > 0 && Key.All(c => char.IsLetterOrDigit(c) || c == '.' || c == '_' || c == '-'))
+            return new Binding("[" + Key + "]") { Source = LocSource.Instance, Mode = BindingMode.OneWay };
+        return new Binding(nameof(LocSource.Language)) { Source = LocSource.Instance, Mode = BindingMode.OneWay, Converter = LocKeyConverter.Instance, ConverterParameter = Key };
+    }
 
     public override object ProvideValue(IServiceProvider serviceProvider) => ToBinding().ProvideValue(serviceProvider);
 }
@@ -99,4 +105,11 @@ internal sealed class LocFormatConverter : IMultiValueConverter
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
+internal sealed class LocKeyConverter : IValueConverter
+{
+    public static LocKeyConverter Instance { get; } = new();
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => Loc.T((string)parameter);
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }

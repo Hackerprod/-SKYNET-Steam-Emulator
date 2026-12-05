@@ -50,6 +50,15 @@ internal static partial class I18nSelfCheck
             Check(t.Wait(5000), "xaml: switching the language from a worker thread returns at once (the notification is queued to the UI thread)");
             Flush();
             Check(tb.Text == "Hello" && tf.Text == "2 of 5", "xaml: the queued notification applies the language that is current when it runs");
+            using (Loc.OverrideForCheck(D("a[b]c", "EN br", "x,y^z", "EN odd", "p]", "EN p"), D("a[b]c", "ES br", "x,y^z", "ES odd", "p]", "ES p")))
+            {
+                Loc.SetLanguage("en");
+                var odd = new[] { "a[b]c", "x,y^z", "p]", "[", "" }.Select(k => { var t = new TextBlock(); t.SetBinding(TextBlock.TextProperty, new TExtension(k).ToBinding()); return t; }).ToArray();
+                Flush();
+                Check(odd[0].Text == "EN br" && odd[1].Text == "EN odd" && odd[2].Text == "EN p" && odd[3].Text == "[" , "xaml: keys containing [ ] , ^ do not throw when bound and still resolve");
+                Loc.SetLanguage("es"); Flush();
+                Check(odd[0].Text == "ES br" && odd[1].Text == "ES odd" && odd[2].Text == "ES p", "xaml: such keys follow a language change too");
+            }
             var miss = new TextBlock(); miss.SetBinding(TextBlock.TextProperty, new TExtension("no.such.key").ToBinding()); Flush();
             Check(miss.Text == "no.such.key", "xaml: an unknown key shows the key, never throws");
         }
@@ -128,36 +137,42 @@ internal static partial class I18nSelfCheck
         // each call site that passes arguments: the highest placeholder must have an argument is checked by the tables' placeholder-set equality above; Loc.T never throws on a mismatch.
 
         // hard-coded text left in the translated files
-        var attr = new Regex("\\b(Text|Content|ToolTip|Title|Header)=\"([^\"]*)\"");
+        var attr = new Regex("\\b(Text|Content|ToolTip|Title|Header|AutomationProperties\\.Name|Watermark)=\"([^\"]*)\"");
+        var elem = new Regex(">([^<>]*)<");
+        bool HasWords(string v) => Regex.IsMatch(Regex.Replace(v, "&#?\\w+;", "").Replace("SKYNET", ""), "[A-Za-z]");
         var bad = new List<string>();
         foreach (var rel in TranslatedXaml)
         {
             var path = Path.Combine(src, rel.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(path)) { bad.Add(rel + ": file not found"); continue; }
-            foreach (Match m in attr.Matches(File.ReadAllText(path)))
+            var xaml = Regex.Replace(File.ReadAllText(path), "<!--.*?-->", "", RegexOptions.Singleline);
+            foreach (Match m in attr.Matches(xaml))
+                if (!m.Groups[2].Value.StartsWith("{") && HasWords(m.Groups[2].Value)) bad.Add(rel + ": " + m.Value);
+            foreach (Match m in elem.Matches(xaml))
             {
-                var v = m.Groups[2].Value;
-                if (v.StartsWith("{")) continue;
-                v = Regex.Replace(v, "&#?\\w+;", "").Replace("SKYNET", "");
-                if (Regex.IsMatch(v, "[A-Za-z]")) bad.Add(rel + ": " + m.Value);
+                var v = m.Groups[1].Value.Trim();
+                if (v.Length > 0 && !v.StartsWith("{") && HasWords(v)) bad.Add(rel + ": element text '" + v + "'");
             }
         }
-        Check(bad.Count == 0, "lint: no hard-coded Text/Content/ToolTip/Title/Header left in the translated XAML files" + (bad.Count == 0 ? "" : " (" + string.Join("; ", bad) + ")"));
-        var ctx = new Regex("(Dialog\\.(?:Info|Confirm)\\s*\\(|\\.Text\\s*=|\\.Content\\s*=|Items\\.Add\\s*\\()");
+        Check(bad.Count == 0, "lint: no hard-coded Text/Content/ToolTip/Title/Header/AutomationProperties.Name attribute or element text left in the translated XAML files" + (bad.Count == 0 ? "" : " (" + string.Join("; ", bad) + ")"));
+        // C#: statements are cut at ; { } so a call spread over several lines is one statement; comments are dropped
+        var ctx = new Regex("(Dialog\\.(?:Info|Confirm)\\s*\\(|MessageBox\\.Show\\s*\\(|\\.Text\\s*=(?!=)|\\.Content\\s*=(?!=)|\\bToolTip\\s*=(?!=)|AutomationProperties\\.SetName|Items\\.Add\\s*\\(|\\.Header\\s*=(?!=)|\\.Title\\s*=(?!=))");
         var lit = new Regex("\"[^\"]*[A-Za-z]{2}[^\"]*\"");
         var badCs = new List<string>();
         foreach (var rel in TranslatedCs)
         {
             var path = Path.Combine(src, rel.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(path)) { badCs.Add(rel + ": file not found"); continue; }
-            foreach (var line in File.ReadAllLines(path))
+            var code = Regex.Replace(File.ReadAllText(path), "//[^\\r\\n]*", "");
+            foreach (var stmt in Regex.Split(code, "[;{}]"))
             {
-                var t = line.Trim(); if (t.StartsWith("//") || t.StartsWith("///") || !ctx.IsMatch(line)) continue;
-                var rest = Regex.Replace(line, "Loc\\.[TN]\\(\\s*\"[^\"]*\"(\\s*,\\s*\"[^\"]*\")?", "Loc.T(").Replace("\"SKYNET\"", "\"\"");
-                if (lit.IsMatch(rest)) badCs.Add(rel + ": " + t);
+                var flat = Regex.Replace(stmt, "\\s+", " ").Trim();
+                if (!ctx.IsMatch(flat)) continue;
+                var rest = Regex.Replace(flat, "Loc\\.[TN]\\(\\s*\"[^\"]*\"(\\s*,\\s*\"[^\"]*\")?", "Loc.T(").Replace("\"SKYNET\"", "\"\"");
+                if (lit.IsMatch(rest)) badCs.Add(rel + ": " + flat);
             }
         }
-        Check(badCs.Count == 0, "lint: no hard-coded user text in the dialog/label statements of the translated C# files" + (badCs.Count == 0 ? "" : " (" + string.Join("; ", badCs) + ")"));
+        Check(badCs.Count == 0, "lint: no hard-coded user text in dialog/label/tooltip statements (multi-line included) of the translated C# files" + (badCs.Count == 0 ? "" : " (" + string.Join("; ", badCs) + ")"));
     }
 
     // ---- renders (Spanish at the windows' minimum sizes: both are fixed width, Options 480 px and Dialog 420 px)

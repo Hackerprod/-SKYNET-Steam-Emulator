@@ -178,6 +178,20 @@ internal static partial class I18nSelfCheck
         cfg = new AppConfig { UiLanguage = "klingon" }; saves = 0;
         Loc.ApplyStartup(cfg, new CultureInfo("es-ES"), () => saves++);
         Check(cfg.UiLanguage == "klingon" && saves == 0 && Loc.Language == "en", "startup: an unknown hand-edited value means English and is left alone");
+        foreach (var hand in new[] { "es-MX", "ES_es", "ES", " es " })
+        {
+            Loc.SetLanguage("en"); cfg = new AppConfig { UiLanguage = hand }; saves = 0;
+            Loc.ApplyStartup(cfg, new CultureInfo("en-US"), () => saves++);
+            Check(cfg.UiLanguage == hand && saves == 0 && Loc.Language == "es", "startup: a hand-edited '" + hand + "' means Spanish and is left alone");
+        }
+        foreach (var junk in new[] { "esperanto", "e", "en-ES", "_es", "xx_es" })
+        {
+            Loc.SetLanguage("en"); cfg = new AppConfig { UiLanguage = junk }; saves = 0;
+            Loc.ApplyStartup(cfg, new CultureInfo("es-ES"), () => saves++);
+            Check(cfg.UiLanguage == junk && saves == 0 && Loc.Language == "en", "startup: a hand-edited '" + junk + "' means English and is left alone");
+        }
+        Check(Loc.Detect("es_MX") == "es" && Loc.Detect("ES_es") == "es" && Loc.Detect("en_US") == "en", "detect: an underscore separator is accepted like the dash");
+        Loc.SetLanguage("en");
         cfg = new AppConfig { UiLanguage = "es" };
         Loc.ApplyStartup(cfg, null, () => throw new IOException("disk"));
         Check(Loc.Language == "es", "startup: a failing save does not stop the language from applying");
