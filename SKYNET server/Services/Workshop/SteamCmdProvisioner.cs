@@ -38,7 +38,7 @@ public sealed class SteamCmdProvisioner
     private string _state = "notinstalled";
     private string _reason = string.Empty;
 
-    public TimeSpan DownloadTimeout { get; init; } = TimeSpan.FromMinutes(2);
+    public TimeSpan DownloadTimeout { get; set; } = TimeSpan.FromMinutes(2);
     public TimeSpan BootstrapTimeout { get; init; } = TimeSpan.FromMinutes(15);
 
     public SteamCmdProvisioner(SteamCmdLocator locator, IWorkshopProcessRunner runner, SteamCmdGate gate, Func<HttpMessageHandler>? handler = null, ILogger? logger = null, CancellationToken stopping = default)
@@ -169,11 +169,11 @@ public sealed class SteamCmdProvisioner
                 throw new ProvisionException(ReasonTooLarge);
             }
 
-            using var stream = response.Content.ReadAsStream(cts.Token);
+            using var stream = response.Content.ReadAsStreamAsync(cts.Token).GetAwaiter().GetResult();
             using var buffer = new MemoryStream();
             var chunk = new byte[81920];
             int read;
-            while ((read = stream.Read(chunk, 0, chunk.Length)) > 0)
+            while ((read = stream.ReadAsync(chunk.AsMemory(), cts.Token).AsTask().GetAwaiter().GetResult()) > 0) // the token also bounds a stalled body
             {
                 if (buffer.Length + read > MaxZipBytes)
                 {

@@ -24,6 +24,25 @@ public sealed partial class SteamApiStateService
         }
     }
 
+    private sealed class StallStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) { Thread.Sleep(Timeout.Infinite); return 0; }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+    }
+
     private static byte[] MakeZip(params (string Name, byte[] Data)[] entries)
     {
         using var memory = new MemoryStream();
@@ -66,13 +85,16 @@ public sealed partial class SteamApiStateService
         }
 
         void Touch(string f) => File.WriteAllBytes(f, FakeExe());
-        SteamCmdLocator Make(string? explicitPath) => new(explicitPath, managedFolder, settings, () => pathDir + ";" + "relative;" + "\"" + Path.Combine(root, "nope") + "\"", null, legacyExe);
+        var clock = DateTime.UtcNow;
+        SteamCmdLocator Make(string? explicitPath) => new(explicitPath, managedFolder, settings, () => pathDir + ";" + "relative;" + "\"" + Path.Combine(root, "nope") + "\"", null, legacyExe, () => clock);
 
         var locator = Make(explicitExe);
         check(!locator.Resolve().Found && locator.MissingMessage().Contains(managedFolder, StringComparison.OrdinalIgnoreCase), "steamcmd resolver: nothing found names the managed folder in the message");
         Touch(legacyExe);
         check(locator.Resolve().Path == legacyExe && locator.Resolve().Source == "default", "steamcmd resolver: the developer default is the last resort");
         Touch(pathExe);
+        check(locator.Resolve().Path == legacyExe, "steamcmd resolver: a PATH answer is reused for a short time");
+        clock += SteamCmdLocator.PathCacheTime + TimeSpan.FromSeconds(1);
         check(locator.Resolve().Path == pathExe && locator.Resolve().Source == "PATH", "steamcmd resolver: PATH comes before the developer default (relative and missing PATH entries ignored)");
         Touch(Path.Combine(managedFolder, "steamcmd.exe"));
         check(new SteamCmdLocator(null, managedFolder, settings, () => "", null, null).Resolve() is { Found: false, Unprepared: true } && locator.Resolve().Path == pathExe, "steamcmd resolver: a managed exe that never had its first run is not used yet");
@@ -105,6 +127,26 @@ public sealed partial class SteamApiStateService
         check(!File.Exists(settings), "steamcmd path: a refused value saves nothing");
         check(SteamCmdLocator.TryValidate("\"" + savedExe + "\"", null, null, out var accepted, out _) && accepted == savedExe, "steamcmd path: the exe is accepted (quotes trimmed)");
         check(SteamCmdLocator.TryValidate(Path.Combine(root, "saved"), null, null, out accepted, out _) && accepted == savedExe, "steamcmd path: the folder that holds the exe is accepted");
+
+        // PATH entries that are network or device paths are never probed; a probe is reused for 30 s
+        var probed = new List<string>();
+        var uncLocator = new SteamCmdLocator(null, managedFolder + "-none", null, () => @"\\deadhost\share;//deadhost/share;\\?\C:\x;" + pathDir, p => { probed.Add(p); return p == pathExe; }, null, () => clock);
+        var firstHit = uncLocator.Resolve();
+        var probesAfterFirst = probed.Count(p => p == pathExe);
+        uncLocator.Resolve();
+        check(firstHit.Path == pathExe && !probed.Any(p => p.StartsWith(@"\\") || p.StartsWith("//")) && probed.Count(p => p == pathExe) == probesAfterFirst, "steamcmd resolver: UNC and device PATH entries are skipped and the PATH probe is cached");
+        clock += SteamCmdLocator.PathCacheTime + TimeSpan.FromSeconds(1);
+        uncLocator.Resolve();
+        check(probed.Count(p => p == pathExe) > probesAfterFirst, "steamcmd resolver: the PATH probe is repeated after the cache time");
+
+        // a damaged or hostile saved-path file never crashes and is ignored
+        var badSettings = Path.Combine(root, "badsettings.json");
+        foreach (var content in new[] { "{not json", "{\"path\":\"..\\\\x\\\\steamcmd.exe\"}", "{\"path\":\"\\\\\\\\srv\\\\s\\\\steamcmd.exe\"}", "{\"path\":\"" + notepad.Replace("\\", "\\\\") + "\"}", "{\"path\":5}", "[]" })
+        {
+            File.WriteAllText(badSettings, content);
+            var damaged = new SteamCmdLocator(null, managedFolder, badSettings, () => "", null, null);
+            check(damaged.SavedPath.Length == 0 && damaged.Resolve().Path == Path.Combine(managedFolder, "steamcmd.exe"), $"steamcmd resolver: an invalid saved path file is ignored ({WorkshopPathRules.Printable(content)[..Math.Min(24, content.Length)]})");
+        }
 
         // ---- messages and Spanish ----
         var previous = CultureInfo.CurrentUICulture;
@@ -183,6 +225,24 @@ public sealed partial class SteamApiStateService
         Refused("wrong3", _ => new HttpResponseMessage(HttpStatusCode.Found), SteamCmdProvisioner.ReasonOffline, "a redirect or an error status is a failed download");
         Refused("big1", _ => Ok(new byte[(int)SteamCmdProvisioner.MaxZipBytes + 1]), SteamCmdProvisioner.ReasonTooLarge, "an oversize download is refused");
         Refused("big2", _ => Ok(MakeZip(("steamcmd.exe", new byte[(int)SteamCmdProvisioner.MaxExeBytes + 1024]))), SteamCmdProvisioner.ReasonTooLarge, "an archive that expands beyond the cap is refused");
+
+        // a body that stalls after the headers must still end: by the timeout, and quickly by a stop
+        var stall = new StubHttpHandler { Respond = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StallStream()) } };
+        var stalled = Make("stall", stall, new FakeRunner());
+        stalled.DownloadTimeout = TimeSpan.FromSeconds(1);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        stalled.Start();
+        Wait(stalled);
+        check(stalled.GetStatus().State == "failed" && stalled.GetStatus().Reason == SteamCmdProvisioner.ReasonTimeout && watch.Elapsed < TimeSpan.FromSeconds(10), "steamcmd provision: a download that stalls after the headers fails by the timeout");
+        using var stopStall = new CancellationTokenSource();
+        var stoppable = Make("stall2", stall, new FakeRunner(), null, stopStall.Token);
+        stoppable.DownloadTimeout = TimeSpan.FromSeconds(60);
+        watch.Restart();
+        stoppable.Start();
+        Thread.Sleep(300);
+        stopStall.Cancel();
+        Wait(stoppable);
+        check(stoppable.GetStatus().Reason == SteamCmdProvisioner.ReasonStopping && watch.Elapsed < TimeSpan.FromSeconds(10), "steamcmd provision: a stop ends a stalled download quickly");
 
         // bootstrap failures
         var failRunner = new FakeRunner { Behavior = _ => new WorkshopProcessResult(1, false, false, string.Empty) };

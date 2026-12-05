@@ -25,13 +25,18 @@ public sealed class SteamCmdLocator
     private readonly Func<string?> _pathVariable;
     private readonly Func<string, bool> _fileExists;
     private readonly string _legacy;
+    private readonly Func<DateTime> _now;
+    private string? _pathHit;
+    private DateTime _pathHitAt = DateTime.MinValue;
+    public static readonly TimeSpan PathCacheTime = TimeSpan.FromSeconds(30);
     private readonly object _lock = new();
     private string? _saved;
     private bool _loaded;
 
     public SteamCmdLocator(string? explicitPath, string managedFolder, string? settingsFile = null,
-        Func<string?>? pathVariable = null, Func<string, bool>? fileExists = null, string? legacyDefault = LegacyDevDefault)
+        Func<string?>? pathVariable = null, Func<string, bool>? fileExists = null, string? legacyDefault = LegacyDevDefault, Func<DateTime>? now = null)
     {
+        _now = now ?? (() => DateTime.UtcNow);
         _explicit = explicitPath?.Trim() ?? string.Empty;
         ManagedFolder = managedFolder;
         _settingsFile = settingsFile ?? string.Empty;
@@ -76,7 +81,9 @@ public sealed class SteamCmdLocator
                 using var doc = JsonDocument.Parse(File.ReadAllText(_settingsFile));
                 if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("path", out var p) && p.ValueKind == JsonValueKind.String)
                 {
-                    _saved = p.GetString();
+                    var text = p.GetString();
+                    // a hand-edited or stale file: only a well-formed absolute local path is kept (existence is checked at use)
+                    _saved = TryValidate(text, _ => true, _ => false, out _, out _) ? text : null;
                 }
             }
         }
@@ -107,7 +114,7 @@ public sealed class SteamCmdLocator
             try
             {
                 var trimmed = directory.Trim('"');
-                if (System.IO.Path.IsPathFullyQualified(trimmed))
+                if (System.IO.Path.IsPathFullyQualified(trimmed) && !trimmed.StartsWith(@"\\", StringComparison.Ordinal) && !trimmed.StartsWith("//", StringComparison.Ordinal))
                 {
                     list.Add(("PATH", System.IO.Path.Combine(trimmed, FileName)));
                 }
@@ -131,8 +138,24 @@ public sealed class SteamCmdLocator
     public SteamCmdResolution Resolve()
     {
         var unprepared = false;
+        var pathChecked = false;
         foreach (var (source, path) in Candidates())
         {
+            if (source == "PATH")
+            {
+                if (!pathChecked)
+                {
+                    pathChecked = true;
+                    var hit = PathHit();
+                    if (hit != null)
+                    {
+                        return new SteamCmdResolution(hit, "PATH");
+                    }
+                }
+
+                continue;
+            }
+
             if (!System.IO.Path.IsPathFullyQualified(path) || !_fileExists(path))
             {
                 continue;
@@ -148,6 +171,22 @@ public sealed class SteamCmdLocator
         }
 
         return new SteamCmdResolution(null, string.Empty, unprepared);
+    }
+
+    // The PATH probe can be slow (a dead drive entry), so its answer is reused for a short time.
+    private string? PathHit()
+    {
+        lock (_lock)
+        {
+            if (_now() - _pathHitAt < PathCacheTime)
+            {
+                return _pathHit;
+            }
+
+            _pathHit = Candidates().Where(c => c.Source == "PATH").Select(c => c.Path).FirstOrDefault(_fileExists);
+            _pathHitAt = _now();
+            return _pathHit;
+        }
     }
 
     /// <summary>The resolved file, or the managed path when nothing was found (a caller that skipped the check still gets a sensible path).</summary>
