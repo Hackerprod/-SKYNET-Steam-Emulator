@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using SKYNET_server.Models;
 using SKYNET_server.Persistence;
 using SKYNET_server.Services.Workshop;
 
@@ -126,6 +127,8 @@ public static partial class GameUpdateSelfCheck
         public GameProcessScan Scan { get; set; } = new(false, false);
         public GameProcessScan SteamCmdScan { get; set; } = new(false, false);
         public int AfterUpdateCalls { get; private set; }
+        public int CatalogCalls { get; private set; }
+        public Func<ApiDotaItemImportResult> Catalog { get; set; } = () => new ApiDotaItemImportResult { Success = true, ItemCount = 13709, HeroCount = 124 };
         public List<string> Audit { get; } = new();
         public DateTime Clock { get; set; } = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
         public CancellationTokenSource Stopping { get; } = new();
@@ -164,7 +167,8 @@ public static partial class GameUpdateSelfCheck
                     return DotaSteamInfReader.TryReadClientVersion(Root, out var v, out _, out _) ? v : null;
                 },
                 (actor, action, target, detail) => { Audit.Add($"{actor.Name}|{action}|{target}|{detail}"); Forward?.Invoke(actor, action, target, detail); },
-                _ => Free, () => Clock, null, Stopping.Token);
+                _ => Free, () => Clock, null, Stopping.Token,
+                refreshCatalog: () => { CatalogCalls++; return Catalog(); });
         }
 
         private sealed class FakeProbe : IGameProcessProbe
@@ -437,10 +441,10 @@ public static partial class GameUpdateSelfCheck
         up.Runner.Finish(0, "Success! App '570' fully installed.");
         check(up.Idle(), "update: the job ends and frees the gate");
         var done = up.Service.GetSnapshot(570);
-        check(done is { Running: false, LastResultKind: "success" } && done.LastResultMessage.Contains("build 27105673 to 27133699") && done.LastResultMessage.Contains("Client version is now 7008") && done.LastResultMessage.Contains("Update items")
-              && done.Hint.Contains("Update items") && up.AfterUpdateCalls == 1 && done.SteamInfVersion == 7008 && done.LastUpdate.Length > 0,
-            "success: the new build is reported, the client version is refreshed once through the Auto Detect path, and a hint says to press Update items (it is not run)");
-        check(up.Audit.Count == 1 && up.Audit[0] == "alice|game.update.done|app:570|success", "audit: one 'game.update.done' row, with the outcome only");
+        check(done is { Running: false, LastResultKind: "success" } && done.LastResultMessage.Contains("build 27105673 to 27133699") && done.LastResultMessage.Contains("Client version is now 7008") && done.LastResultMessage.Contains("The cosmetic catalog was refreshed (13709 items, 124 heroes).") && !done.LastResultMessage.Contains("press Update items")
+              && done.Hint.Length == 0 && up.CatalogCalls == 1 && up.AfterUpdateCalls == 1 && done.SteamInfVersion == 7008 && done.LastUpdate.Length > 0,
+            "success: the new build is reported, the client version is refreshed once through the Auto Detect path, and the cosmetic catalog is refreshed once automatically (no hint)");
+        check(up.Audit.Count == 2 && up.Audit[0] == "alice|game.update.done|app:570|success" && up.Audit[1] == "alice|game.update.catalog|app:570|refreshed", "audit: a 'game.update.done' row with the outcome only, then a 'game.update.catalog' row");
 
         // Already up to date: success, no hint.
         up.Audit.Clear();
@@ -449,7 +453,7 @@ public static partial class GameUpdateSelfCheck
         up.Runner.Finish();
         up.Idle();
         var same = up.Service.GetSnapshot(570);
-        check(same.LastResultKind == "success" && !same.LastResultMessage.Contains("Update items") && same.Hint.Length == 0 && up.AfterUpdateCalls == 2, "success: 'already up to date' is a success with no catalog hint when the version is unchanged");
+        check(same.LastResultKind == "success" && !same.LastResultMessage.Contains("Update items") && same.Hint.Length == 0 && up.AfterUpdateCalls == 2 && up.CatalogCalls == 1, "success: 'already up to date' is a success with no catalog hint when the version is unchanged");
 
         // Verify option.
         up.Runner.Requests.Clear();
@@ -467,7 +471,7 @@ public static partial class GameUpdateSelfCheck
         check(cancel.Service.Cancel(570) is { Accepted: true } && !cancel.Service.Cancel(570).Accepted, "cancel: accepted during the download, a second press is not");
         check(cancel.Idle(), "cancel: the runner is told to abort and the job ends");
         var cancelled = cancel.Service.GetSnapshot(570);
-        check(cancelled.LastResultKind == "cancelled" && cancelled.LastResultMessage.Contains("cancelled") && cancel.AfterUpdateCalls == 0 && cancel.Audit.Single() == "alice|game.update.done|app:570|cancelled",
+        check(cancelled.LastResultKind == "cancelled" && cancelled.LastResultMessage.Contains("cancelled") && cancel.AfterUpdateCalls == 0 && cancel.CatalogCalls == 0 && cancel.Audit.Single() == "alice|game.update.done|app:570|cancelled",
             "cancel: result 'cancelled' (the partial download is kept), no client-version refresh, one done row");
 
         // A cancel that was accepted but lost the race with the commit is dropped: steamcmd is not killed.
@@ -487,6 +491,24 @@ public static partial class GameUpdateSelfCheck
         race.Runner.Lines("Success! App '570' fully installed.");
         race.Runner.Finish(0, "Success! App '570' fully installed.");
         race.Idle();
+        check(race.CatalogCalls == 0 && race.Service.GetSnapshot(570).LastResultKind == "success" && race.Service.GetSnapshot(570).Hint.Length == 0, "catalog: a success that did not change the build does not run the import");
+
+        // The automatic import failing (a result or an exception) leaves the update a success and says so.
+        foreach (var throws in new[] { false, true })
+        {
+            var cat = new Rig(work, throws ? "catalog-throw" : "catalog-fail");
+            cat.Catalog = throws ? () => throw new InvalidOperationException("boom") : () => new ApiDotaItemImportResult { Success = false, Message = "another catalog import is running" };
+            cat.Service.StartUpdate(570, false, Alice);
+            cat.Wait(() => cat.Runner.Started);
+            cat.WriteInnerBuild(27133699);
+            cat.Runner.Lines("Success! App '570' fully installed.");
+            cat.Runner.Finish(0, "Success! App '570' fully installed.");
+            cat.Idle();
+            var cs = cat.Service.GetSnapshot(570);
+            check(cs.LastResultKind == "success" && cat.CatalogCalls == 1 && cs.LastResultMessage.Contains("The cosmetic catalog could not be refreshed automatically (" + (throws ? "unexpected error" : "another catalog import is running") + "); press Update items.")
+                  && cs.Hint.Contains("Update items") && cat.Audit.Last() == "alice|game.update.catalog|app:570|failed",
+                throws ? "catalog: an exception in the automatic import keeps the update a success and is reported with a manual fallback" : "catalog: a failed or clashing automatic import keeps the update a success and is reported with a manual fallback");
+        }
 
         // Failure classification.
         var fail = new Rig(work, "fail");
@@ -495,7 +517,7 @@ public static partial class GameUpdateSelfCheck
         fail.Runner.Finish(8, "Error! App '570' state is 0x202 after update job.\nDisk write failure\nLogging in user 'secretname' to Steam Public...");
         fail.Idle();
         var disk = fail.Service.GetSnapshot(570);
-        check(disk.LastResultKind == "failure" && disk.LastResultMessage.Contains("The disk is full") && disk.LastResultMessage.Contains("3 GB free") && !disk.LastResultMessage.Contains("secretname") && !disk.LastResultMessage.Contains("0x202") && fail.AfterUpdateCalls == 0,
+        check(disk.LastResultKind == "failure" && disk.LastResultMessage.Contains("The disk is full") && disk.LastResultMessage.Contains("3 GB free") && !disk.LastResultMessage.Contains("secretname") && !disk.LastResultMessage.Contains("0x202") && fail.AfterUpdateCalls == 0 && fail.CatalogCalls == 0,
             "failure: 'Disk write failure' becomes a plain disk-full message with the free space, no steamcmd text, no client-version refresh");
         fail.Free = 500 * Gib;
         foreach (var (tail, expect) in new[] { ("No subscription", "anonymous download"), ("Connection timed out", "reach Steam"), ("Login Failure: Invalid Password", "log in anonymously"), ("something odd", "did not finish"),

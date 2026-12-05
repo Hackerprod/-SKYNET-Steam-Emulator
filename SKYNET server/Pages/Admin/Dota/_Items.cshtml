@@ -6,18 +6,18 @@
         <p class="mt-1 text-xs text-skynet-muted">Catalog of items and heroes read from the Dota install.</p>
     </div>
     <div class="p-5 space-y-4">
-        <div class="grid grid-cols-3 gap-2 max-w-md">
-            <div class="rounded-xl border border-skynet-border bg-skynet-black px-3 py-3 text-center">
-                <p id="dotaItemCount" class="text-2xl font-black text-white">@Model.Overview.DotaCosmetics.ItemCount</p>
-                <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Items</p>
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:max-w-md">
+            <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-3 py-3 text-center">
+                <p id="dotaItemCount" class="break-all text-2xl font-black leading-tight text-white sm:text-3xl">@Model.Overview.DotaCosmetics.ItemCount</p>
+                <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">Items</p>
             </div>
-            <div class="rounded-xl border border-skynet-border bg-skynet-black px-3 py-3 text-center">
-                <p id="dotaHeroCount" class="text-2xl font-black text-white">@Model.Overview.DotaCosmetics.HeroCount</p>
-                <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Heroes</p>
+            <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-3 py-3 text-center">
+                <p id="dotaHeroCount" class="break-all text-2xl font-black leading-tight text-white sm:text-3xl">@Model.Overview.DotaCosmetics.HeroCount</p>
+                <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">Heroes</p>
             </div>
-            <div class="rounded-xl border border-skynet-border bg-skynet-black px-3 py-3 text-center">
-                <p id="dotaEquippedCount" class="text-2xl font-black text-white">@Model.Overview.DotaCosmetics.EquippedCount</p>
-                <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Equipped</p>
+            <div class="col-span-2 min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-3 py-3 text-center sm:col-span-1">
+                <p id="dotaEquippedCount" class="break-all text-2xl font-black leading-tight text-white sm:text-3xl">@Model.Overview.DotaCosmetics.EquippedCount</p>
+                <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">Equipped</p>
             </div>
         </div>
         <div class="space-y-1 text-xs text-skynet-muted">
@@ -25,7 +25,7 @@
             <p>Last import: <span id="dotaImportAt">@(Model.Overview.DotaCosmetics.LastImportAt == DateTime.MinValue ? "never" : Model.Overview.DotaCosmetics.LastImportAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</span></p>
         </div>
         <form method="post" asp-page-handler="ImportDotaItems" OnComplete="onDotaCatalogImport">
-            <button type="submit" id="dotaUpdateBtn" @(Model.DotaPakFound ? "" : "disabled") class="h-11 w-full rounded-lg bg-skynet-accent px-5 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">Update items</button>
+            <button type="submit" id="dotaUpdateBtn" @(Model.DotaPakFound ? "" : "disabled") class="min-h-11 py-2 w-full rounded-lg bg-skynet-accent px-5 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">Update items</button>
         </form>
     </div>
 </section>

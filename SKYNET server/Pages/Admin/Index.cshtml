@@ -26,21 +26,21 @@
                         : $"{uptime.Minutes}m {uptime.Seconds}s";
             }
                 <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
-                    <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
-                        <p class="text-2xl font-black text-white">@Model.Overview.Users.Count</p>
-                        <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Users</p>
+                    <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
+                        <p class="break-words text-xl font-black leading-tight text-white sm:text-2xl">@Model.Overview.Users.Count</p>
+                        <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">Users</p>
                     </div>
-                    <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
-                        <p class="text-2xl font-black text-white">@Model.Overview.Lobbies.Count</p>
-                        <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Lobbies</p>
+                    <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
+                        <p class="break-words text-xl font-black leading-tight text-white sm:text-2xl">@Model.Overview.Lobbies.Count</p>
+                        <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">Lobbies</p>
                     </div>
-                    <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
-                        <p class="text-2xl font-black text-white">@Model.Overview.GameServers.Count</p>
-                        <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Servers</p>
+                    <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
+                        <p class="break-words text-xl font-black leading-tight text-white sm:text-2xl">@Model.Overview.GameServers.Count</p>
+                        <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">Servers</p>
                     </div>
-                    <div class="rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
-                        <p class="text-2xl font-black text-white">@uptimeStr</p>
-                        <p class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">Uptime</p>
+                    <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
+                        <p class="break-words text-xl font-black leading-tight text-white sm:text-2xl">@uptimeStr</p>
+                        <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">Uptime</p>
                     </div>
                 </div>
         </div>
@@ -53,7 +53,7 @@
                     <h2 class="text-sm font-black uppercase tracking-widest text-white">Users</h2>
                     <p class="mt-1 text-xs text-skynet-muted">Accounts registered on this server.</p>
                 </div>
-                <button type="button" onclick="openUserModal('create')" class="h-10 shrink-0 rounded-lg bg-skynet-accent px-4 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all"><i class="fas fa-plus mr-1"></i> New user</button>
+                <button type="button" onclick="openUserModal('create')" class="min-h-10 py-2 shrink-0 rounded-lg bg-skynet-accent px-4 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all"><i class="fas fa-plus mr-1"></i> New user</button>
             </div>
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-skynet-border text-sm max-sm:block">
@@ -191,7 +191,7 @@
                     <label for="CreatePassword" class="block text-[10px] font-black uppercase tracking-widest text-skynet-muted">Password</label>
                     <input asp-for="CreatePassword" type="password" autocomplete="new-password" class="mt-2 w-full h-11 px-4 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="••••••••" />
                 </div>
-                <button type="submit" class="h-11 w-full rounded-lg bg-white text-skynet-black px-4 text-xs font-black uppercase tracking-widest hover:bg-gray-200 transition-all">Create</button>
+                <button type="submit" class="min-h-11 py-2 w-full rounded-lg bg-white text-skynet-black px-4 text-xs font-black uppercase tracking-widest hover:bg-gray-200 transition-all">Create</button>
             </form>
 
             <form id="adminFormRename" method="post" asp-page-handler="Persona" OnComplete="onAdminRename" class="hidden mt-4 space-y-4">
@@ -200,7 +200,7 @@
                     <label for="TargetPersonaName" class="block text-[10px] font-black uppercase tracking-widest text-skynet-muted">New name</label>
                     <input asp-for="TargetPersonaName" autocomplete="off" class="mt-2 w-full h-11 px-4 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="Persona name" />
                 </div>
-                <button type="submit" class="h-11 w-full rounded-lg bg-white text-skynet-black px-4 text-xs font-black uppercase tracking-widest hover:bg-gray-200 transition-all">Rename</button>
+                <button type="submit" class="min-h-11 py-2 w-full rounded-lg bg-white text-skynet-black px-4 text-xs font-black uppercase tracking-widest hover:bg-gray-200 transition-all">Rename</button>
             </form>
 
             <form id="adminFormPassword" method="post" asp-page-handler="ResetPassword" OnComplete="onAdminResetPassword" class="hidden mt-4 space-y-4">
@@ -209,7 +209,7 @@
                     <label for="NewAdminPassword" class="block text-[10px] font-black uppercase tracking-widest text-skynet-muted">New password</label>
                     <input asp-for="NewAdminPassword" type="password" autocomplete="new-password" class="mt-2 w-full h-11 px-4 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="New password" />
                 </div>
-                <button type="submit" class="h-11 w-full rounded-lg bg-white text-skynet-black px-4 text-xs font-black uppercase tracking-widest hover:bg-gray-200 transition-all">Change password</button>
+                <button type="submit" class="min-h-11 py-2 w-full rounded-lg bg-white text-skynet-black px-4 text-xs font-black uppercase tracking-widest hover:bg-gray-200 transition-all">Change password</button>
             </form>
         </div>
     </div>

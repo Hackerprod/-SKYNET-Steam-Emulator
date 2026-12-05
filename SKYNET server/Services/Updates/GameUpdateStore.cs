@@ -13,6 +13,8 @@ public sealed class GameUpdateState
     public string InstalledSource { get; set; } = string.Empty;
     public string LastResultKind { get; set; } = string.Empty;
     public string LastResultMessage { get; set; } = string.Empty;
+    /// <summary>What the update did about the cosmetic catalog: empty (nothing), refreshed, failed or manual (the admin must press Update items).</summary>
+    public string LastResultCatalog { get; set; } = string.Empty;
     public DateTime? LastResultAtUtc { get; set; }
     public DateTime? LastUpdateUtc { get; set; }
 }

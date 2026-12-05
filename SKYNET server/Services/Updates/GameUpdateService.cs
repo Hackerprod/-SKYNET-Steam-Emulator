@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging.Abstractions;
+using SKYNET_server.Models;
 using SKYNET_server.Services.Workshop;
 
 namespace SKYNET_server.Services.Updates;
@@ -68,6 +69,9 @@ public sealed class GameUpdateService
     private const int MaxCheckOutputChars = 2 * 1024 * 1024;
     /// <summary>steamcmd's piped output arrives late and in blocks, so a kill is only allowed with a download line delivered this recently.</summary>
     public static readonly TimeSpan FreshEvidence = TimeSpan.FromSeconds(20);
+    private const string CatalogRefreshed = "refreshed";
+    private const string CatalogFailed = "failed";
+    private const string CatalogManual = "manual";
     private const string NotCancellableText = "Cannot cancel right now (steamcmd may be applying the changes); wait for it to finish.";
     private const string CloseGameText = "Close the game and any dedicated servers using this copy first.";
 
@@ -81,6 +85,7 @@ public sealed class GameUpdateService
     private readonly Func<string, long> _freeSpace;
     private readonly Func<DateTime> _now;
     private readonly Func<uint?> _afterUpdate;
+    private readonly Func<ApiDotaItemImportResult>? _refreshCatalog;
     private readonly Action<AdminActor, string, string, string> _audit;
     private readonly ILogger _logger;
     private readonly CancellationToken _stopping;
@@ -213,7 +218,8 @@ public sealed class GameUpdateService
 
     public GameUpdateService(GameUpdateOptions options, IWorkshopProcessRunner runner, SteamCmdGate gate, GameUpdateStore store, IGameProcessProbe probe,
         Func<string?> dotaPath, Func<int> liveServers, Func<uint?> afterUpdate, Action<AdminActor, string, string, string>? audit = null,
-        Func<string, long>? freeSpace = null, Func<DateTime>? now = null, ILogger? logger = null, CancellationToken stopping = default)
+        Func<string, long>? freeSpace = null, Func<DateTime>? now = null, ILogger? logger = null, CancellationToken stopping = default,
+        Func<ApiDotaItemImportResult>? refreshCatalog = null)
     {
         _options = options;
         _runner = runner;
@@ -223,6 +229,7 @@ public sealed class GameUpdateService
         _dotaPath = dotaPath;
         _liveServers = liveServers;
         _afterUpdate = afterUpdate;
+        _refreshCatalog = refreshCatalog;
         _audit = audit ?? ((_, _, _, _) => { });
         _freeSpace = freeSpace ?? DefaultFreeSpace;
         _now = now ?? (() => DateTime.UtcNow);
@@ -534,7 +541,7 @@ public sealed class GameUpdateService
             LastResultMessage = state.LastResultMessage,
             LastResultAt = Local(state.LastResultAtUtc),
             LastUpdate = Local(state.LastUpdateUtc),
-            Hint = state.LastResultKind == "success" && state.LastResultMessage.Contains("Update items", StringComparison.Ordinal) ? "Press Update items below to refresh the cosmetic catalog." : string.Empty,
+            Hint = state.LastResultKind == "success" && state.LastResultCatalog is CatalogManual or CatalogFailed ? "Press Update items below to refresh the cosmetic catalog." : string.Empty,
             SteamCmdFound = steamCmdFound,
             Warnings = warnings
         };
@@ -841,6 +848,7 @@ public sealed class GameUpdateService
 
         var kind = "failure";
         var message = "steamcmd could not be run.";
+        var catalog = string.Empty;
         using var sampler = new CancellationTokenSource();
         var sampling = Task.Factory.StartNew(() => SampleDisk(app.InstallRoot, app.AppId, sampler.Token), TaskCreationOptions.LongRunning);
         try
@@ -896,7 +904,7 @@ public sealed class GameUpdateService
             else if (success)
             {
                 kind = "success";
-                message = AfterSuccess(app, before, versionBefore);
+                message = AfterSuccess(app, before, versionBefore, out catalog);
             }
             else if (DiskFull.IsMatch(run.OutputTail))
             {
@@ -923,6 +931,7 @@ public sealed class GameUpdateService
                 var state = _store.Load(app.AppId);
                 state.LastResultKind = kind;
                 state.LastResultMessage = message;
+                state.LastResultCatalog = kind == "success" ? catalog : string.Empty;
                 state.LastResultAtUtc = _now();
                 if (kind == "success")
                 {
@@ -937,6 +946,10 @@ public sealed class GameUpdateService
 
                 _store.Save(state);
                 try { _audit(actor, "game.update.done", "app:" + app.AppId.ToString(CultureInfo.InvariantCulture), kind); } catch (Exception) { /* an audit failure never blocks the job */ }
+                if (catalog is CatalogRefreshed or CatalogFailed)
+                {
+                    try { _audit(actor, "game.update.catalog", "app:" + app.AppId.ToString(CultureInfo.InvariantCulture), catalog); } catch (Exception) { /* an audit failure never blocks the job */ }
+                }
             }
             finally
             {
@@ -947,8 +960,9 @@ public sealed class GameUpdateService
         }
     }
 
-    private string AfterSuccess(GameUpdateApp app, GameUpdateAcf? before, uint versionBefore)
+    private string AfterSuccess(GameUpdateApp app, GameUpdateAcf? before, uint versionBefore, out string catalog)
     {
+        catalog = string.Empty;
         var after = ReadInstalled(app).Used;
         var text = new StringBuilder("Update finished");
         if (after != null)
@@ -967,14 +981,44 @@ public sealed class GameUpdateService
         if (version != 0)
         {
             text.Append($" Client version is now {version}.");
-            if (versionBefore != 0 && versionBefore != version)
-            {
-                text.Append(" The game version changed: press Update items to refresh the cosmetic catalog.");
-            }
         }
         else
         {
             text.Append(" The client version could not be refreshed automatically; press Auto Detect.");
+        }
+
+        var buildChanged = after != null && (before == null || before.BuildId != after.BuildId);
+        if (buildChanged && _refreshCatalog != null)
+        {
+            // A failed refresh never turns the successful update into a failure: it is only reported.
+            string reason;
+            try
+            {
+                var import = _refreshCatalog();
+                if (import.Success)
+                {
+                    catalog = CatalogRefreshed;
+                    text.Append($" The cosmetic catalog was refreshed ({import.ItemCount} items, {import.HeroCount} heroes).");
+                    return text.ToString();
+                }
+
+                reason = import.Message;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning("catalog refresh after update failed: {Type}", ex.GetType().Name);
+                reason = "unexpected error";
+            }
+
+            catalog = CatalogFailed;
+            text.Append($" The cosmetic catalog could not be refreshed automatically ({(string.IsNullOrWhiteSpace(reason) ? "unknown reason" : reason.Trim().TrimEnd('.'))}); press Update items.");
+            return text.ToString();
+        }
+
+        if (version != 0 && versionBefore != 0 && versionBefore != version)
+        {
+            catalog = CatalogManual;
+            text.Append(" The game version changed: press Update items to refresh the cosmetic catalog.");
         }
 
         return text.ToString();

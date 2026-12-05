@@ -85,7 +85,42 @@ public sealed partial class SteamApiStateService
             }
         }
 
-        var requestedPath = string.IsNullOrWhiteSpace(request.DotaPath) ? GetConfiguredDotaPath() : request.DotaPath;
+        lock (_importLock)
+        {
+            return ImportDotaCosmeticsCore(request.DotaPath);
+        }
+    }
+
+    /// <summary>
+    /// The same import as the admin button, run by the server itself after a game update (no token). Never waits: if an import
+    /// is already running it reports that instead of queueing, and it never throws.
+    /// </summary>
+    public ApiDotaItemImportResult ImportDotaCosmeticsAfterUpdate()
+    {
+        if (!Monitor.TryEnter(_importLock))
+        {
+            return new ApiDotaItemImportResult { Success = false, Message = "another catalog import is running" };
+        }
+
+        try
+        {
+            return ImportDotaCosmeticsCore(null);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return new ApiDotaItemImportResult { Success = false, Message = ex.GetType().Name };
+        }
+        finally
+        {
+            Monitor.Exit(_importLock);
+        }
+    }
+
+    private readonly object _importLock = new();
+
+    private ApiDotaItemImportResult ImportDotaCosmeticsCore(string? dotaPath)
+    {
+        var requestedPath = string.IsNullOrWhiteSpace(dotaPath) ? GetConfiguredDotaPath() : dotaPath;
         if (string.IsNullOrWhiteSpace(requestedPath))
         {
             return new ApiDotaItemImportResult { Success = false, Message = "Dota 2 was not found automatically. Enter the Dota 2 folder path." };

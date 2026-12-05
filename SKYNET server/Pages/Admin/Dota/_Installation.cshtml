@@ -19,7 +19,7 @@
                         <p id="dotaExeText" class="mt-1 break-all text-xs text-yellow-500">@(string.IsNullOrWhiteSpace(Model.DotaRoot) ? "Not configured." : "dota2.exe not found.") Press Change to select it.</p>
                     }
                 </div>
-                <button type="button" onclick="openDotaBrowse()" class="h-11 shrink-0 rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all">Change</button>
+                <button type="button" onclick="openDotaBrowse()" class="min-h-11 py-2 shrink-0 rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all">Change</button>
             </div>
             @if (Model.DotaExeFound)
             {

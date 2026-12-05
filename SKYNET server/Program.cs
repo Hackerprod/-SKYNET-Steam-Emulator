@@ -227,7 +227,8 @@ builder.Services.AddSingleton(sp => new GameUpdateService(
     () => { var r = sp.GetRequiredService<SteamApiStateService>().RefreshDotaClientVersionFromSteamInf(); return r.Success ? r.ClientVersion : (uint?)null; },
     (actor, action, target, detail) => sp.GetRequiredService<AdminAuditService>().Record(actor, action, target, detail),
     logger: sp.GetRequiredService<ILogger<GameUpdateService>>(),
-    stopping: sp.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping)
+    stopping: sp.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping,
+    refreshCatalog: () => sp.GetRequiredService<SteamApiStateService>().ImportDotaCosmeticsAfterUpdate())
 {
     ContentGate = sp.GetRequiredService<ContentGate>()
 });
