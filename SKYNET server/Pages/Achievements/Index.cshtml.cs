@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SKYNET_server.Models;
 using SKYNET_server.Services;
+using SKYNET_server.Services.Localization;
 
 namespace SKYNET_server.Pages.Achievements;
 
@@ -19,7 +20,7 @@ public class IndexModel : PageModel
 
     public IActionResult OnGet()
     {
-        ViewData["Title"] = "Stats";
+        ViewData["Title"] = UiText.T("Layout.Nav.Stats");
         var token = Request.Cookies[SteamApiStateService.WebSessionCookieName] ?? string.Empty;
         var user = _state.GetWebUser(token);
         if (user == null)

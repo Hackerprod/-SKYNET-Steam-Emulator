@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SKYNET_server.Models;
 using SKYNET_server.Services;
+using SKYNET_server.Services.Localization;
 
 namespace SKYNET_server.Pages.Friends;
 
@@ -27,7 +28,7 @@ public class IndexModel : StatusPageModel
 
     public IActionResult OnGet()
     {
-        ViewData["Title"] = "Friends";
+        ViewData["Title"] = UiText.T("Layout.Nav.Friends");
         return LoadPage();
     }
 
@@ -36,7 +37,8 @@ public class IndexModel : StatusPageModel
         var token = GetToken();
         return AjaxResult(
             _state.AddFriend(token, FriendIdentifier),
-            "Request sent.");
+            UiText.T("Msg.Friends.Sent"),
+            UiText.T("Msg.Friends.SendFailed"));
     }
 
     public IActionResult OnPostRemove()
@@ -44,7 +46,8 @@ public class IndexModel : StatusPageModel
         var token = GetToken();
         return AjaxResult(
             _state.RemoveFriend(token, FriendSteamId),
-            "Relationship updated.");
+            UiText.T("Msg.Friends.Updated"),
+            UiText.T("Msg.Friends.RemoveFailed"));
     }
 
     private IActionResult LoadPage()
@@ -66,8 +69,9 @@ public class IndexModel : StatusPageModel
 
     private string GetToken() => Request.Cookies[SteamApiStateService.WebSessionCookieName] ?? string.Empty;
 
-    private IActionResult AjaxResult(bool success, string message)
+    private IActionResult AjaxResult(bool success, string message, string failure)
     {
+        if (!success) message = failure;
         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
             return new JsonResult(new { success, message });
         SetStatus(message, success);

@@ -248,6 +248,17 @@ public sealed class SkynetClientText
         return JsonSerializer.Serialize(map);
     }
 
+    /// <summary>Every English resource (key and text), for code that indexes the texts.</summary>
+    internal static IEnumerable<KeyValuePair<string, string>> EnglishEntries()
+    {
+        var set = Resources.GetResourceSet(CultureInfo.GetCultureInfo(SkynetLocalization.DefaultLanguage), true, true);
+        if (set == null) yield break;
+        foreach (System.Collections.DictionaryEntry entry in set)
+        {
+            if (entry.Key is string key && entry.Value is string value) yield return new KeyValuePair<string, string>(key, value);
+        }
+    }
+
     /// <summary>Text for code that runs outside a request (English unless a culture is passed). Missing keys return the key; never throws.</summary>
     public static string Text(string key, CultureInfo? culture = null)
     {

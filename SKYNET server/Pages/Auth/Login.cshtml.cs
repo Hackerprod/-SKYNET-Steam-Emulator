@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SKYNET_server.Services;
+using SKYNET_server.Services.Localization;
 
 namespace SKYNET_server.Pages.Auth;
 
@@ -29,20 +30,20 @@ public class LoginModel : PageModel
     public void OnGet()
     {
         ViewData["UseAppShell"] = false;
-        ViewData["Title"] = "Login";
+        ViewData["Title"] = UiText.T("Auth.Login.PageTitle");
     }
 
     public IActionResult OnPost()
     {
         ViewData["UseAppShell"] = false;
-        ViewData["Title"] = "Login";
+        ViewData["Title"] = UiText.T("Auth.Login.PageTitle");
 
         var result = _state.LoginWeb(Username, Password, RememberMe, SteamApiStateService.GetClientIp(Request));
         if (result == null)
         {
             if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
-                return new JsonResult(new { success = false, message = "Invalid credentials." });
-            ErrorMessage = "Invalid credentials.";
+                return new JsonResult(new { success = false, message = UiText.T("Msg.Auth.InvalidCredentials") });
+            ErrorMessage = UiText.T("Msg.Auth.InvalidCredentials");
             return Page();
         }
 
@@ -57,7 +58,7 @@ public class LoginModel : PageModel
         Response.Cookies.Append(SteamApiStateService.WebSessionCookieName, result.AccessToken, cookieOptions);
 
         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
-            return new JsonResult(new { success = true, message = "Welcome back!", redirect = Url.Page("/Index") });
+            return new JsonResult(new { success = true, message = UiText.T("Msg.Auth.Welcome"), redirect = Url.Page("/Index") });
 
         return RedirectToPage("/Index");
     }

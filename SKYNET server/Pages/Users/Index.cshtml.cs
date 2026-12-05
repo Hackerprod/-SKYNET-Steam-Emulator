@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SKYNET_server.Models;
 using SKYNET_server.Services;
+using SKYNET_server.Services.Localization;
 
 namespace SKYNET_server.Pages.Users;
 
@@ -23,7 +24,7 @@ public class IndexModel : StatusPageModel
 
     public IActionResult OnGet()
     {
-        ViewData["Title"] = "Users";
+        ViewData["Title"] = UiText.T("Layout.Nav.Users");
         return LoadPage();
     }
 
@@ -41,7 +42,7 @@ public class IndexModel : StatusPageModel
         var relationships = _state.GetWebRelationships(GetToken());
         if (relationships == null)
         {
-            return new JsonResult(new { success = false, message = "Session expired. Sign in again." }) { StatusCode = 401 };
+            return new JsonResult(new { success = false, message = UiText.T("Svc.Friends.SessionExpired") }) { StatusCode = 401 };
         }
 
         return new JsonResult(new { success = true, relationships });
@@ -71,13 +72,13 @@ public class IndexModel : StatusPageModel
         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
         {
             // relationship = what the viewer really has now; the page renders its buttons from it.
-            return new JsonResult(new { success = result.Success, message = result.Message, relationship = result.Relationship })
+            return new JsonResult(new { success = result.Success, message = UiText.Message(result.Message), relationship = result.Relationship })
             {
                 StatusCode = result.Status
             };
         }
 
-        SetStatus(result.Success ? result.Message : "Could not update the relationship. " + result.Message, result.Success);
+        SetStatus(result.Success ? UiText.Message(result.Message) : UiText.T("Msg.Friends.ActionFailed", UiText.Message(result.Message)), result.Success);
         return RedirectToPage();
     }
 }

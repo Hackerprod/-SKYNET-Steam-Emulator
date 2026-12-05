@@ -127,3 +127,7 @@ input::-webkit-inner-spin-button {
 .sn-lang-opt-box { flex: 1 1 0; justify-content: center; border: 1px solid #222222; }
 .sn-lang-opt-box[aria-current="true"] { border-color: rgba(59, 130, 246, 0.5); }
 @media (min-width: 768px) and (max-width: 1299px) { .sn-lang-btn span { display: none; } .sn-lang-btn { padding: 0 8px; } }
+/* Pages without the app shell (login, register, setup): the language menu sits alone in a bar above the page and keeps its name at every width. */
+.sn-lang-bar { display: flex; justify-content: flex-end; padding: 10px 16px 0; flex-shrink: 0; }
+.sn-lang-bar .sn-lang-btn span { display: inline; }
+.sn-lang-bar .sn-lang-btn { padding: 0 12px; }

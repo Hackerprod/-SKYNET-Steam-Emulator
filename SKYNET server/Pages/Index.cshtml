@@ -1,5 +1,6 @@
 @page
 @model IndexModel
+@using SKYNET_server.Services.Localization
 @{
     var friendOnline = Model.Snapshot.Friends.Count(f => f.Status != "Offline");
 }
@@ -29,26 +30,26 @@
             <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-3">
                     <h1 data-persona-name class="text-3xl font-black text-white truncate">@Model.CurrentUser.PersonaName</h1>
-                    <button onclick="openNameModal()" class="text-skynet-muted hover:text-white transition shrink-0" title="Edit name">
+                    <button onclick="openNameModal()" class="text-skynet-muted hover:text-white transition shrink-0" title="@L["Home.Hero.EditName"]" aria-label="@L["Home.Hero.EditName"]">
                         <i class="fas fa-pen text-xs"></i>
                     </button>
                 </div>
                 <div class="flex items-center mt-1">
                     <p class="text-sm text-skynet-muted">SteamID @Model.CurrentUser.SteamId</p>
                     <span class="text-sm text-skynet-muted mx-3 leading-none">&#183;</span>
-                    <p class="text-sm text-skynet-muted">Account @Model.CurrentUser.AccountId</p>
+                    <p class="text-sm text-skynet-muted">@L["Common.Label.Account", Model.CurrentUser.AccountId]</p>
                 </div>
                 <div class="flex flex-wrap gap-3 mt-4">
                     <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-muted">
-                        <i class="fas fa-circle text-[6px] text-green-500"></i> Online
+                        <i class="fas fa-circle text-[6px] text-green-500"></i> @L["Common.Status.Online"]
                     </span>
                     <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-accent">
-                        <i class="fas fa-layer-group text-[8px]"></i> Level @Model.CurrentUser.PlayerLevel
+                        <i class="fas fa-layer-group text-[8px]"></i> @L["Common.Label.Level", Model.CurrentUser.PlayerLevel]
                     </span>
                     @if (Model.CurrentUser.AppId > 0)
                     {
                         <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-muted">
-                            <i class="fas fa-gamepad text-[8px]"></i> App @Model.CurrentUser.AppId
+                            <i class="fas fa-gamepad text-[8px]"></i> @L["Common.Label.AppId", Model.CurrentUser.AppId]
                         </span>
                     }
                 </div>
@@ -72,26 +73,26 @@
                 <div class="flex-1 text-left min-w-0">
                     <div class="flex items-center gap-1">
                         <h1 data-persona-name class="min-w-0 text-2xl leading-tight font-black text-white break-words">@Model.CurrentUser.PersonaName</h1>
-                        <button onclick="openNameModal()" class="w-11 h-11 flex items-center justify-center text-skynet-muted hover:text-white transition shrink-0" title="Edit name">
+                        <button onclick="openNameModal()" class="w-11 h-11 flex items-center justify-center text-skynet-muted hover:text-white transition shrink-0" title="@L["Home.Hero.EditName"]" aria-label="@L["Home.Hero.EditName"]">
                             <i class="fas fa-pen text-xs"></i>
                         </button>
                     </div>
                     <p class="text-xs text-skynet-muted mt-1 break-all">SteamID <span class="font-mono">@Model.CurrentUser.SteamId</span></p>
-                    <p class="text-xs text-skynet-muted mt-1 break-all">Account <span class="font-mono">@Model.CurrentUser.AccountId</span></p>
+                    <p class="text-xs text-skynet-muted mt-1 break-all">@L["Common.Label.Account", ""]<span class="font-mono">@Model.CurrentUser.AccountId</span></p>
                 </div>
             </div>
 
             <div class="flex flex-wrap gap-2">
                 <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-muted">
-                    <i class="fas fa-circle text-[6px] text-green-500"></i> Online
+                    <i class="fas fa-circle text-[6px] text-green-500"></i> @L["Common.Status.Online"]
                 </span>
                 <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-accent">
-                    <i class="fas fa-layer-group text-[8px]"></i> Level @Model.CurrentUser.PlayerLevel
+                    <i class="fas fa-layer-group text-[8px]"></i> @L["Common.Label.Level", Model.CurrentUser.PlayerLevel]
                 </span>
                 @if (Model.CurrentUser.AppId > 0)
                 {
                     <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-muted">
-                        <i class="fas fa-gamepad text-[8px]"></i> App @Model.CurrentUser.AppId
+                        <i class="fas fa-gamepad text-[8px]"></i> @L["Common.Label.AppId", Model.CurrentUser.AppId]
                     </span>
                 }
             </div>
@@ -106,7 +107,7 @@
             @if (Model.IncomingFriendRequests.Count > 0)
             {
                 <div class="rounded-2xl border border-skynet-accent/30 bg-skynet-accent/5 p-5">
-                    <h2 class="text-sm font-black uppercase tracking-widest text-skynet-accent mb-4">Incoming Requests</h2>
+                    <h2 class="text-sm font-black uppercase tracking-widest text-skynet-accent mb-4">@L["Home.Requests.Incoming"]</h2>
                     <div class="space-y-3">
                         @foreach (var request in Model.IncomingFriendRequests)
                         {
@@ -133,7 +134,7 @@
             @if (Model.OutgoingFriendRequests.Count > 0)
             {
                 <div class="rounded-2xl border border-skynet-border bg-skynet-card p-5">
-                    <h2 class="text-sm font-black uppercase tracking-widest text-skynet-muted mb-4">Outgoing Requests</h2>
+                    <h2 class="text-sm font-black uppercase tracking-widest text-skynet-muted mb-4">@L["Home.Requests.Outgoing"]</h2>
                     <div class="space-y-3">
                         @foreach (var request in Model.OutgoingFriendRequests)
                         {
@@ -144,7 +145,7 @@
                                 </div>
                                 <form method="post" asp-page-handler="CancelFriend" OnComplete="onDashFriendAction" class="shrink-0">
                                     <input type="hidden" name="RequestId" value="@request.Id" />
-                                    <button class="w-11 h-11 md:w-8 md:h-8 rounded-lg border border-skynet-border text-skynet-muted flex items-center justify-center hover:text-white hover:border-skynet-accent transition text-xs" title="Cancel"><i class="fas fa-times"></i></button>
+                                    <button class="w-11 h-11 md:w-8 md:h-8 rounded-lg border border-skynet-border text-skynet-muted flex items-center justify-center hover:text-white hover:border-skynet-accent transition text-xs" title="@L["Common.Action.Cancel"]" aria-label="@L["Common.Action.Cancel"]"><i class="fas fa-times"></i></button>
                                 </form>
                             </div>
                         }
@@ -157,12 +158,12 @@
     <!-- Friends Online -->
     <section class="rounded-2xl border border-skynet-border bg-skynet-card">
         <div class="flex items-center justify-between border-b border-skynet-border px-5 py-4">
-            <h2 class="text-sm font-black uppercase tracking-widest text-white">Friends</h2>
-            <span class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">@friendOnline online</span>
+            <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Home.Friends.Title"]</h2>
+            <span class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">@L["Home.Friends.OnlineCount", friendOnline]</span>
         </div>
         @if (Model.Snapshot.Friends.Count == 0)
         {
-            <p class="px-5 py-6 text-sm text-skynet-muted">No friends linked yet.</p>
+            <p class="px-5 py-6 text-sm text-skynet-muted">@L["Home.Friends.None"]</p>
         }
         else
         {
@@ -176,11 +177,11 @@
                         </div>
                         <div class="min-w-0 flex-1">
                             <a asp-page="/Users/Profile" asp-route-steamId="@friend.SteamId" class="text-sm font-bold text-white truncate block hover:text-skynet-accent transition">@friend.DisplayName</a>
-                            <p class="text-[10px] text-skynet-muted truncate">@friend.Status</p>
+                            <p class="text-[10px] text-skynet-muted truncate">@UiText.Known(friend.Status)</p>
                         </div>
                         <form method="post" asp-page-handler="RemoveFriend" OnComplete="onDashRemoveFriend" class="shrink-0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition">
                             <input type="hidden" name="FriendSteamId" value="@friend.SteamId" />
-                            <button type="submit" class="w-11 h-11 lg:w-8 lg:h-8 rounded-lg bg-red-500/10 text-red-500 border border-red-500/20 flex items-center justify-center hover:bg-red-500 hover:text-white transition" title="Remove friend">
+                            <button type="submit" class="w-11 h-11 lg:w-8 lg:h-8 rounded-lg bg-red-500/10 text-red-500 border border-red-500/20 flex items-center justify-center hover:bg-red-500 hover:text-white transition" title="@L["Home.Friends.RemoveTitle"]" aria-label="@L["Home.Friends.RemoveTitle"]">
                                 <i class="fas fa-user-minus text-[10px]"></i>
                             </button>
                         </form>
@@ -196,13 +197,13 @@
     <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeNameModal()"></div>
     <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md px-4">
         <div class="rounded-2xl border border-skynet-border bg-skynet-card p-6 shadow-2xl">
-            <h3 class="text-lg font-black text-white mb-1">Edit Display Name</h3>
-            <p class="text-xs text-skynet-muted mb-5">This is the name other users will see.</p>
+            <h3 class="text-lg font-black text-white mb-1">@L["Home.Modal.Title"]</h3>
+            <p class="text-xs text-skynet-muted mb-5">@L["Home.Modal.Hint"]</p>
             <form method="post" asp-page-handler="Persona" OnComplete="onPersonaComplete">
                 <input asp-for="PersonaName" class="w-full px-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" />
                 <div class="flex gap-3 mt-5">
-                    <button type="button" onclick="closeNameModal()" class="flex-1 rounded-lg border border-skynet-border px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-skynet-muted hover:text-white hover:border-skynet-accent transition">Cancel</button>
-                    <button type="submit" class="flex-1 rounded-lg bg-white text-skynet-black px-4 py-2.5 text-xs font-black uppercase tracking-widest hover:bg-gray-200 transition">Save</button>
+                    <button type="button" onclick="closeNameModal()" class="flex-1 rounded-lg border border-skynet-border px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-skynet-muted hover:text-white hover:border-skynet-accent transition">@L["Common.Action.Cancel"]</button>
+                    <button type="submit" class="flex-1 rounded-lg bg-white text-skynet-black px-4 py-2.5 text-xs font-black uppercase tracking-widest hover:bg-gray-200 transition">@L["Common.Action.Save"]</button>
                 </div>
             </form>
         </div>
@@ -225,7 +226,7 @@
                 img.src = '/api/users/' + img.src.split('/api/users/')[1].split('?')[0] + '?v=' + Date.now();
             });
         } else {
-            showToast(data && data.message ? data.message : 'Could not process image.', 'error');
+            showToast(data && data.message ? data.message : SN.t('Js.Home.ImageFailed'), 'error');
         }
     }
     function onPersonaComplete(data, form) {
@@ -237,7 +238,7 @@
                 document.querySelectorAll('h1[data-persona-name]').forEach(function(h1) { h1.textContent = input.value.trim(); });
             }
         } else {
-            showToast(data && data.message ? data.message : 'Could not update name.', 'error');
+            showToast(data && data.message ? data.message : SN.t('Js.Home.NameFailed'), 'error');
         }
     }
     function onDashFriendAction(data, form) {
@@ -262,7 +263,7 @@
                 }, 300);
             }
         } else {
-            showToast(data && data.message ? data.message : 'Action failed.', 'error');
+            showToast(data && data.message ? data.message : SN.t('Js.Home.ActionFailed'), 'error');
         }
     }
     function onDashRemoveFriend(data, form) {
@@ -276,10 +277,10 @@
                 setTimeout(function() { card.remove(); }, 300);
             }
         } else {
-            showToast(data && data.message ? data.message : 'Could not remove friend.', 'error');
+            showToast(data && data.message ? data.message : SN.t('Js.Home.RemoveFailed'), 'error');
         }
     }
     document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') closeNameModal();
+        if (e.key === 'Escape') closeNameModal(); // i18n-ignore: keyboard key name
     });
 </script>

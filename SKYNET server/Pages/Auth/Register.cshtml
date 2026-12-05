@@ -10,12 +10,12 @@
         <div class="text-center">
             <img src="~/img/skynet-logo.png" alt="SKYNET" class="w-16 h-16 object-contain" />
             <h1 class="text-3xl font-bold tracking-tighter">SKYNET<span class="text-skynet-accent">EMU</span></h1>
-            <p class="text-skynet-muted text-[11px] uppercase tracking-[0.3em] mt-2">Control panel</p>
+            <p class="text-skynet-muted text-[11px] uppercase tracking-[0.3em] mt-2">@L["Auth.Common.Subtitle"]</p>
         </div>
 
         <!-- Register Card -->
         <div class="border border-skynet-border bg-skynet-dark p-8 rounded-2xl shadow-2xl">
-            <h2 class="text-xl font-semibold mb-6">Create Account</h2>
+            <h2 class="text-xl font-semibold mb-6">@L["Auth.Register.Title"]</h2>
 
             @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
             {
@@ -24,26 +24,26 @@
 
             <form method="post" OnComplete="onAuthComplete" class="space-y-4">
                 <div>
-                    <label asp-for="Username" class="block text-xs font-medium text-skynet-muted uppercase tracking-widest mb-2">Username</label>
+                    <label asp-for="Username" class="block text-xs font-medium text-skynet-muted uppercase tracking-widest mb-2">@L["Auth.Common.Username"]</label>
                     <input asp-for="Username" autocomplete="username" class="w-full px-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="johndoe">
                 </div>
                 <div>
-                    <label asp-for="Password" class="block text-xs font-medium text-skynet-muted uppercase tracking-widest mb-2">Password</label>
+                    <label asp-for="Password" class="block text-xs font-medium text-skynet-muted uppercase tracking-widest mb-2">@L["Auth.Common.Password"]</label>
                     <input asp-for="Password" type="password" autocomplete="new-password" class="w-full px-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="••••••••">
                 </div>
                 <div>
-                    <label asp-for="ConfirmPassword" class="block text-xs font-medium text-skynet-muted uppercase tracking-widest mb-2">Confirm password</label>
+                    <label asp-for="ConfirmPassword" class="block text-xs font-medium text-skynet-muted uppercase tracking-widest mb-2">@L["Auth.Register.Confirm"]</label>
                     <input asp-for="ConfirmPassword" type="password" autocomplete="new-password" class="w-full px-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="••••••••">
                 </div>
                 <button type="submit" class="w-full bg-skynet-accent text-white font-bold py-3 rounded-lg hover:bg-blue-600 transition-all duration-200 mt-6">
-                    Create Account
+                    @L["Auth.Register.Title"]
                 </button>
             </form>
 
             <div class="mt-8 pt-6 border-t border-skynet-border text-center">
                 <p class="text-sm text-skynet-muted">
-                    Already a member?
-                    <a asp-page="/Auth/Login" class="text-skynet-accent font-semibold hover:underline">Sign in</a>
+                    @L["Auth.Register.HaveAccount"]
+                    <a asp-page="/Auth/Login" class="text-skynet-accent font-semibold hover:underline">@L["Auth.Register.SignIn"]</a>
                 </p>
             </div>
         </div>
@@ -56,7 +56,7 @@
             showToast(data.message, 'success');
             setTimeout(function () { window.location.href = data.redirect || '/'; }, 600);
         } else {
-            showToast(data && data.message ? data.message : 'Could not create account.', 'error');
+            showToast(data && data.message ? data.message : SN.t('Js.Auth.RegisterFailed'), 'error');
         }
     }
 </script>

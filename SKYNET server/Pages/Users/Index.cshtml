@@ -8,12 +8,12 @@
 
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-            <h1 class="text-3xl font-bold tracking-tight">User Network</h1>
-            <p class="text-skynet-muted mt-1">Browse players connected to the SKYNET network.</p>
+            <h1 class="text-3xl font-bold tracking-tight">@L["Users.Index.Title"]</h1>
+            <p class="text-skynet-muted mt-1">@L["Users.Index.Subtitle"]</p>
         </div>
         <div class="relative w-full md:w-80">
             <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-skynet-muted text-xs"></i>
-            <input type="text" id="userSearch" class="w-full pl-10 pr-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="Search by username or ID..." oninput="filterUsers(this.value)">
+            <input type="text" id="userSearch" class="w-full pl-10 pr-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="@L["Users.Index.SearchPlaceholder"]" aria-label="@L["Users.Index.SearchPlaceholder"]" oninput="filterUsers(this.value)">
         </div>
     </div>
 
@@ -21,8 +21,8 @@
         @if (Model.Users.Count == 0)
         {
             <div class="bg-skynet-card border border-skynet-border rounded-xl p-6">
-                <h2 class="font-bold">No other users</h2>
-                <p class="text-[10px] text-skynet-muted uppercase tracking-widest mt-1">Register another web account or launch Dota with a different AccountID.</p>
+                <h2 class="font-bold">@L["Users.Index.NoneTitle"]</h2>
+                <p class="text-[10px] text-skynet-muted uppercase tracking-widest mt-1">@L["Users.Index.NoneHint"]</p>
             </div>
         }
         @foreach (var user in Model.Users)
@@ -30,7 +30,7 @@
             var isOnline = user.PersonaState != 0;
 
             string statusDotColor = isOnline ? "bg-green-500" : "bg-gray-500";
-            string statusText = isOnline ? "Online" : "Offline";
+            string statusText = isOnline ? L["Common.Status.Online"].Value : L["Common.Status.Offline"].Value;
 
             <article data-user="@user.PersonaName @user.SteamId @user.AccountId" class="bg-skynet-card border border-skynet-border rounded-xl p-4 md:p-6 flex items-center space-x-3 md:space-x-4 hover:bg-skynet-dark transition group">
                 <div class="relative shrink-0">

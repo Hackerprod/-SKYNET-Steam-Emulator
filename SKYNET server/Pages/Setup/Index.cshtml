@@ -2,7 +2,8 @@
 @model SKYNET_server.Pages.Setup.IndexModel
 @{
     ViewData["UseAppShell"] = false;
-    var steps = new[] { "Code", "Administrator", "Network", "Review" };
+    var steps = new[] { L["Setup.Step.Code"].Value, L["Setup.Step.Admin"].Value, L["Setup.Step.Network"].Value, L["Setup.Step.Review"].Value };
+    var codeFile = "<span class=\"text-gray-300 font-mono break-all\">setup-code.txt</span>";
     const string labelClass = "block text-[10px] font-black uppercase tracking-widest text-skynet-muted mb-2";
     const string inputClass = "wiz-input w-full h-[44px] px-4 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border text-gray-200 transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] placeholder:text-skynet-muted/60";
     const string primaryClass = "wiz-btn h-[44px] px-6 rounded-lg bg-skynet-accent text-white text-xs font-black uppercase tracking-widest hover:bg-blue-500 transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-skynet-accent";
@@ -20,26 +21,26 @@
             <img src="~/img/skynet-logo.png" alt="SKYNET" class="w-14 h-14 sm:w-16 sm:h-16 object-contain" />
             <div class="text-left">
                 <h1 class="text-3xl sm:text-4xl font-bold tracking-tighter leading-none">SKYNET<span class="text-skynet-accent">EMU</span></h1>
-                <p class="text-skynet-muted text-[11px] uppercase tracking-[0.3em] mt-2">First-run setup</p>
+                <p class="text-skynet-muted text-[11px] uppercase tracking-[0.3em] mt-2">@L["Setup.Page.Subtitle"]</p>
             </div>
         </div>
 
         <!-- Stepper -->
-        <nav aria-label="Setup progress" class="px-1">
+        <nav id="wizStepper" aria-label="@L["Setup.Stepper.Label"]" class="px-1">
             <div class="relative">
                 <div class="wiz-track" aria-hidden="true"><div id="wizFill" class="wiz-fill"></div></div>
                 <ol class="relative flex justify-between">
                     @for (var i = 0; i < steps.Length; i++)
                     {
-                        <li data-dot="@(i + 1)" data-state="@(i == 0 ? "current" : "todo")" @(i == 0 ? "aria-current=step" : "") class="wiz-dotitem flex flex-col items-center w-8">
+                        <li data-dot="@(i + 1)" data-name="@steps[i]" data-state="@(i == 0 ? "current" : "todo")" @(i == 0 ? "aria-current=step" : "") class="wiz-dotitem flex flex-col items-center w-8">
                             <span class="wiz-dot" aria-hidden="true"><span class="wiz-dot-n">@(i + 1)</span><i class="fas fa-check wiz-dot-check"></i></span>
                             <span class="hidden sm:block mt-2 text-[10px] font-black uppercase tracking-widest whitespace-nowrap wiz-dot-label">@steps[i]</span>
-                            <span class="sr-only">Step @(i + 1): @steps[i]</span>
+                            <span class="sr-only">@L["Setup.Stepper.StepSr", i + 1, steps[i]]</span>
                         </li>
                     }
                 </ol>
             </div>
-            <p id="wizCaption" class="sm:hidden mt-3 text-center text-[11px] font-black uppercase tracking-widest text-skynet-muted">Step 1 of 4 &middot; Code</p>
+            <p id="wizCaption" class="sm:hidden mt-3 text-center text-[11px] font-black uppercase tracking-widest text-skynet-muted">@L["Setup.Stepper.Caption", 1, 4, steps[0]]</p>
         </nav>
         <div id="wizLive" class="sr-only" aria-live="polite" role="status"></div>
 
@@ -48,13 +49,13 @@
             <!-- Step 1: code -->
             <section id="step-1" data-step="1" aria-labelledby="h-1" class="wiz-step">
                 <form id="codeForm" novalidate>
-                    <h2 id="h-1" tabindex="-1" class="text-xl font-semibold mb-2 outline-none">Welcome</h2>
-                    <p class="text-sm text-skynet-muted mb-6">This server has no administrator yet. Enter the one-time setup code that the server printed in its console, or saved as <span class="text-gray-300 font-mono break-all">setup-code.txt</span> in its data folder.</p>
-                    <label for="codeInput" class="@labelClass">Setup code</label>
+                    <h2 id="h-1" tabindex="-1" class="text-xl font-semibold mb-2 outline-none">@L["Setup.Code.Title"]</h2>
+                    <p class="text-sm text-skynet-muted mb-6">@Html.Raw(string.Format(System.Net.WebUtility.HtmlEncode(L["Setup.Code.Intro"].Value), codeFile))</p>
+                    <label for="codeInput" class="@labelClass">@L["Setup.Code.Label"]</label>
                     <input id="codeInput" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="XXXX-XXXX" aria-describedby="codeError" class="@inputClass font-mono uppercase tracking-[0.3em] text-center sm:text-left" />
                     <p id="codeError" role="alert" class="@errorClass"><i class="fas fa-circle-exclamation mt-0.5 shrink-0" aria-hidden="true"></i><span></span></p>
                     <div class="mt-8">
-                        <button type="submit" id="codeBtn" class="@primaryClass w-full">Verify code</button>
+                        <button type="submit" id="codeBtn" class="@primaryClass w-full">@L["Setup.Code.Verify"]</button>
                     </div>
                 </form>
             </section>
@@ -64,39 +65,39 @@
                 <!-- Step 2: administrator -->
                 <section id="step-2" data-step="2" aria-labelledby="h-2" class="wiz-step" hidden>
                     <form id="adminForm" novalidate>
-                        <h2 id="h-2" tabindex="-1" class="text-xl font-semibold mb-2 outline-none">Administrator</h2>
-                        <p class="text-sm text-skynet-muted mb-6">This account manages the server. There is no default account; you choose the name and password here.</p>
+                        <h2 id="h-2" tabindex="-1" class="text-xl font-semibold mb-2 outline-none">@L["Setup.Step.Admin"]</h2>
+                        <p class="text-sm text-skynet-muted mb-6">@L["Setup.Admin.Intro"]</p>
                         <div class="space-y-5">
                             <div>
-                                <label for="usernameInput" class="@labelClass">Username</label>
+                                <label for="usernameInput" class="@labelClass">@L["Auth.Common.Username"]</label>
                                 <input id="usernameInput" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" aria-describedby="usernameHint usernameError" class="@inputClass" placeholder="admin" />
-                                <p id="usernameHint" class="mt-2 text-[11px] text-skynet-muted">3 to 32 characters: letters, digits, dot, underscore, dash.</p>
+                                <p id="usernameHint" class="mt-2 text-[11px] text-skynet-muted">@L["Setup.Admin.UsernameHint"]</p>
                                 <p id="usernameError" role="alert" class="@errorClass"><i class="fas fa-circle-exclamation mt-0.5 shrink-0" aria-hidden="true"></i><span></span></p>
                             </div>
                             <div>
-                                <label for="passwordInput" class="@labelClass">Password</label>
+                                <label for="passwordInput" class="@labelClass">@L["Auth.Common.Password"]</label>
                                 <div class="relative">
-                                    <input id="passwordInput" name="password" type="password" autocomplete="new-password" maxlength="128" aria-describedby="passwordMeter passwordError" class="@inputClass pr-12" placeholder="At least 10 characters" />
-                                    <button type="button" data-reveal="passwordInput" aria-pressed="false" aria-label="Show password" class="wiz-reveal absolute right-0 top-0 h-[44px] w-[44px] flex items-center justify-center text-skynet-muted hover:text-white rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-skynet-accent"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                                    <input id="passwordInput" name="password" type="password" autocomplete="new-password" maxlength="128" aria-describedby="passwordMeter passwordError" class="@inputClass pr-12" placeholder="@L["Setup.Admin.PasswordPlaceholder"]" />
+                                    <button type="button" data-reveal="passwordInput" aria-pressed="false" aria-label="@L["Setup.Admin.ShowPassword"]" class="wiz-reveal absolute right-0 top-0 h-[44px] w-[44px] flex items-center justify-center text-skynet-muted hover:text-white rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-skynet-accent"><i class="fas fa-eye" aria-hidden="true"></i></button>
                                 </div>
                                 <div id="passwordMeter" class="mt-3" aria-live="polite">
                                     <div class="wiz-meter" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-                                    <p id="meterText" class="mt-2 text-[11px] text-skynet-muted">10 to 128 characters. A phrase of several words works well.</p>
+                                    <p id="meterText" class="mt-2 text-[11px] text-skynet-muted">@L["Setup.Admin.PasswordHint"]</p>
                                 </div>
                                 <p id="passwordError" role="alert" class="@errorClass"><i class="fas fa-circle-exclamation mt-0.5 shrink-0" aria-hidden="true"></i><span></span></p>
                             </div>
                             <div>
-                                <label for="confirmInput" class="@labelClass">Repeat password</label>
+                                <label for="confirmInput" class="@labelClass">@L["Setup.Admin.Repeat"]</label>
                                 <div class="relative">
                                     <input id="confirmInput" name="confirm" type="password" autocomplete="new-password" maxlength="128" aria-describedby="confirmError" class="@inputClass pr-12" />
-                                    <button type="button" data-reveal="confirmInput" aria-pressed="false" aria-label="Show password" class="wiz-reveal absolute right-0 top-0 h-[44px] w-[44px] flex items-center justify-center text-skynet-muted hover:text-white rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-skynet-accent"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                                    <button type="button" data-reveal="confirmInput" aria-pressed="false" aria-label="@L["Setup.Admin.ShowPassword"]" class="wiz-reveal absolute right-0 top-0 h-[44px] w-[44px] flex items-center justify-center text-skynet-muted hover:text-white rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-skynet-accent"><i class="fas fa-eye" aria-hidden="true"></i></button>
                                 </div>
                                 <p id="confirmError" role="alert" class="@errorClass"><i class="fas fa-circle-exclamation mt-0.5 shrink-0" aria-hidden="true"></i><span></span></p>
                             </div>
                         </div>
                         <div class="@footerClass">
                             <span class="hidden sm:block"></span>
-                            <button type="submit" class="@primaryClass w-full sm:w-auto">Next</button>
+                            <button type="submit" class="@primaryClass w-full sm:w-auto">@L["Setup.Nav.Next"]</button>
                         </div>
                     </form>
                 </section>
@@ -104,47 +105,47 @@
                 <!-- Step 3: network -->
                 <section id="step-3" data-step="3" aria-labelledby="h-3" class="wiz-step" hidden>
                     <form id="networkForm" novalidate>
-                        <h2 id="h-3" tabindex="-1" class="text-xl font-semibold mb-2 outline-none">Network <span class="ml-2 align-middle text-[10px] font-black uppercase tracking-widest text-skynet-muted border border-skynet-border rounded px-2 py-0.5">Optional</span></h2>
-                        <p class="text-sm text-skynet-muted mb-6">What game clients are told about this server. The values below are the ones in use now; leave them as they are if the defaults work for you. Everything can be changed later in the admin panel.</p>
+                        <h2 id="h-3" tabindex="-1" class="text-xl font-semibold mb-2 outline-none">@L["Setup.Step.Network"] <span class="ml-2 align-middle text-[10px] font-black uppercase tracking-widest text-skynet-muted border border-skynet-border rounded px-2 py-0.5">@L["Setup.Network.Optional"]</span></h2>
+                        <p class="text-sm text-skynet-muted mb-6">@L["Setup.Network.Intro"]</p>
 
                         <div class="space-y-5">
                             <div>
-                                <label for="advertisedInput" class="@labelClass">Advertised IP</label>
-                                <input id="advertisedInput" name="advertisedIp" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="advertisedHint advertisedError" class="@inputClass font-mono" placeholder="Automatic" />
-                                <p id="advertisedHint" class="mt-2 text-[11px] text-skynet-muted">Empty means automatic: the address of the network each client comes from.</p>
-                                <div id="ipChips" class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Addresses of this machine"></div>
+                                <label for="advertisedInput" class="@labelClass">@L["Setup.Network.Advertised"]</label>
+                                <input id="advertisedInput" name="advertisedIp" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="advertisedHint advertisedError" class="@inputClass font-mono" placeholder="@L["Setup.Network.AdvertisedPlaceholder"]" />
+                                <p id="advertisedHint" class="mt-2 text-[11px] text-skynet-muted">@L["Setup.Network.AdvertisedHint"]</p>
+                                <div id="ipChips" class="mt-3 flex flex-wrap gap-2" role="group" aria-label="@L["Setup.Network.Addresses"]"></div>
                                 <p id="advertisedError" role="alert" class="@errorClass"><i class="fas fa-circle-exclamation mt-0.5 shrink-0" aria-hidden="true"></i><span></span></p>
                             </div>
 
                             <div class="flex items-center justify-between gap-4 rounded-xl border border-skynet-border bg-skynet-black p-4">
                                 <div class="min-w-0">
-                                    <p id="dedicatedLabel" class="text-sm font-semibold">Dedicated Dota servers</p>
-                                    <p class="text-xs text-skynet-muted mt-1">Start a dedicated game server for each Dota lobby.</p>
+                                    <p id="dedicatedLabel" class="text-sm font-semibold">@L["Setup.Network.DedicatedTitle"]</p>
+                                    <p class="text-xs text-skynet-muted mt-1">@L["Setup.Network.DedicatedHint"]</p>
                                 </div>
                                 <button type="button" id="dedicatedSwitch" role="switch" aria-checked="true" aria-labelledby="dedicatedLabel" class="wiz-switch shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-skynet-accent"><span class="wiz-switch-knob"></span></button>
                             </div>
 
                             <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                                 <div class="rounded-lg border border-skynet-border p-3 min-w-0">
-                                    <dt class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">Dedicated bind</dt>
+                                    <dt class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Setup.Network.Bind"]</dt>
                                     <dd id="netBind" class="mt-1 font-mono text-gray-300 break-all">-</dd>
                                 </div>
                                 <div class="rounded-lg border border-skynet-border p-3 min-w-0">
-                                    <dt class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">First port</dt>
+                                    <dt class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Setup.Network.FirstPort"]</dt>
                                     <dd id="netPort" class="mt-1 font-mono text-gray-300">-</dd>
                                 </div>
                                 <div class="rounded-lg border border-skynet-border p-3 min-w-0 sm:col-span-2">
-                                    <dt class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">steamcmd (Workshop downloads)</dt>
+                                    <dt class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Setup.Network.SteamCmd"]</dt>
                                     <dd id="netSteamCmd" class="mt-1 text-gray-300 break-all">-</dd>
                                 </div>
                             </dl>
                         </div>
 
                         <div class="@footerClass">
-                            <button type="button" data-back class="@ghostClass">Back</button>
+                            <button type="button" data-back class="@ghostClass">@L["Setup.Nav.Back"]</button>
                             <div class="flex flex-col-reverse gap-3 sm:flex-row">
-                                <button type="button" id="networkSkip" class="@ghostClass">Skip</button>
-                                <button type="submit" class="@primaryClass">Next</button>
+                                <button type="button" id="networkSkip" class="@ghostClass">@L["Setup.Nav.Skip"]</button>
+                                <button type="submit" class="@primaryClass">@L["Setup.Nav.Next"]</button>
                             </div>
                         </div>
                     </form>
@@ -153,44 +154,44 @@
                 <!-- Step 4: review -->
                 <section id="step-4" data-step="4" aria-labelledby="h-4" class="wiz-step" hidden>
                     <div id="reviewView">
-                        <h2 id="h-4" tabindex="-1" class="text-xl font-semibold mb-2 outline-none">Review</h2>
-                        <p class="text-sm text-skynet-muted mb-6">Check the summary, then finish. You will be signed in as the administrator.</p>
+                        <h2 id="h-4" tabindex="-1" class="text-xl font-semibold mb-2 outline-none">@L["Setup.Step.Review"]</h2>
+                        <p class="text-sm text-skynet-muted mb-6">@L["Setup.Review.Intro"]</p>
 
                         <dl class="divide-y divide-skynet-border rounded-xl border border-skynet-border bg-skynet-black">
                             <div class="p-4 flex items-start justify-between gap-4">
                                 <div class="min-w-0">
-                                    <dt class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">Administrator</dt>
+                                    <dt class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Setup.Step.Admin"]</dt>
                                     <dd id="sumUser" class="mt-1 text-sm text-gray-200 break-all"></dd>
-                                    <dd class="mt-0.5 text-xs text-skynet-muted">Password set (not shown)</dd>
+                                    <dd class="mt-0.5 text-xs text-skynet-muted">@L["Setup.Review.PasswordSet"]</dd>
                                 </div>
-                                <button type="button" data-edit="2" class="wiz-edit shrink-0 h-[44px] px-3 -my-2 text-xs font-black uppercase tracking-widest text-skynet-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-skynet-accent rounded">Edit<span class="sr-only"> administrator</span></button>
+                                <button type="button" data-edit="2" class="wiz-edit shrink-0 h-[44px] px-3 -my-2 text-xs font-black uppercase tracking-widest text-skynet-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-skynet-accent rounded">@L["Setup.Review.Edit"]<span class="sr-only">@L["Setup.Review.EditAdminSr"]</span></button>
                             </div>
                             <div class="p-4 flex items-start justify-between gap-4">
                                 <div class="min-w-0">
-                                    <dt class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">Network</dt>
+                                    <dt class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Setup.Step.Network"]</dt>
                                     <dd id="sumNet" class="mt-1 text-sm text-gray-200 break-all"></dd>
                                 </div>
-                                <button type="button" data-edit="3" class="wiz-edit shrink-0 h-[44px] px-3 -my-2 text-xs font-black uppercase tracking-widest text-skynet-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-skynet-accent rounded">Edit<span class="sr-only"> network</span></button>
+                                <button type="button" data-edit="3" class="wiz-edit shrink-0 h-[44px] px-3 -my-2 text-xs font-black uppercase tracking-widest text-skynet-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-skynet-accent rounded">@L["Setup.Review.Edit"]<span class="sr-only">@L["Setup.Review.EditNetworkSr"]</span></button>
                             </div>
                         </dl>
 
                         <p id="finishError" role="alert" class="@errorClass"><i class="fas fa-circle-exclamation mt-0.5 shrink-0" aria-hidden="true"></i><span></span></p>
 
                         <div class="@footerClass">
-                            <button type="button" data-back class="@ghostClass">Back</button>
-                            <button type="button" id="finishBtn" class="@primaryClass">Finish setup</button>
+                            <button type="button" data-back class="@ghostClass">@L["Setup.Nav.Back"]</button>
+                            <button type="button" id="finishBtn" class="@primaryClass">@L["Setup.Review.Finish"]</button>
                         </div>
                     </div>
 
                     <div id="doneView" class="hidden text-center py-6" aria-live="polite">
                         <div class="wiz-done mx-auto mb-5"><i class="fas fa-check" aria-hidden="true"></i></div>
-                        <h2 id="h-done" tabindex="-1" class="text-xl font-semibold mb-2 outline-none">All set</h2>
-                        <p class="text-sm text-skynet-muted">The administrator account was created. You can go to the panel now.</p>
+                        <h2 id="h-done" tabindex="-1" class="text-xl font-semibold mb-2 outline-none">@L["Setup.Done.Title"]</h2>
+                        <p class="text-sm text-skynet-muted">@L["Setup.Done.Body"]</p>
                         <div class="mt-8 flex flex-col gap-3 sm:items-center">
-                            <a href="/admin" id="goPanel" class="@primaryClass inline-flex items-center justify-center w-full sm:w-auto">Go to the panel</a>
+                            <a href="/admin" id="goPanel" class="@primaryClass inline-flex items-center justify-center w-full sm:w-auto">@L["Setup.Done.GoPanel"]</a>
                             <div class="mt-3 w-full sm:max-w-sm rounded-xl border border-skynet-border bg-skynet-black p-4 text-left">
-                                <p class="text-xs text-skynet-muted">Only if you are going to use Dota 2 on this server.</p>
-                                <a href="/admin/dota" id="goDota" class="@ghostClass mt-3 inline-flex items-center justify-center w-full">Configure Dota 2</a>
+                                <p class="text-xs text-skynet-muted">@L["Setup.Done.DotaHint"]</p>
+                                <a href="/admin/dota" id="goDota" class="@ghostClass mt-3 inline-flex items-center justify-center w-full">@L["Setup.Done.GoDota"]</a>
                             </div>
                         </div>
                     </div>
@@ -198,7 +199,7 @@
             }
         </div>
 
-        <p class="text-center text-[11px] text-skynet-muted px-4">The code and the password travel unencrypted on a plain http connection. Do this on the server itself or on a network you trust.</p>
+        <p class="text-center text-[11px] text-skynet-muted px-4">@L["Setup.Footer.Plain"]</p>
     </div>
 </div>
 

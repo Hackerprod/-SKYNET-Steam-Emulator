@@ -22,14 +22,14 @@
 
     // Buttons per relationship. Cancel / Decline / Remove all post to the Remove handler (the server tells them apart).
     var PLAN = {
-        0: [{ handler: 'Request', kind: 'primary', icon: 'fa-user-plus', title: 'Add friend', label: 'Add Friend' }],
-        2: [{ handler: 'Accept', kind: 'primary', icon: 'fa-user-check', title: 'Accept request', label: 'Accept' },
-            { handler: 'Remove', kind: 'danger', icon: 'fa-user-times', title: 'Decline request', label: 'Decline' }],
-        3: [{ handler: 'Remove', kind: 'danger', icon: 'fa-user-minus', title: 'Remove friend', label: 'Remove' }],
-        4: [{ handler: 'Remove', kind: 'pending', icon: 'fa-clock', title: 'Cancel request', label: 'Cancel Request' }]
+        0: [{ handler: 'Request', kind: 'primary', icon: 'fa-user-plus', title: 'Js.Friends.Add.Title', label: 'Js.Friends.Add.Label' }], // i18n-ignore: handler names are code, title and label are resource keys
+        2: [{ handler: 'Accept', kind: 'primary', icon: 'fa-user-check', title: 'Js.Friends.Accept.Title', label: 'Js.Friends.Accept.Label' }, // i18n-ignore: handler names are code, title and label are resource keys
+            { handler: 'Remove', kind: 'danger', icon: 'fa-user-times', title: 'Js.Friends.Decline.Title', label: 'Js.Friends.Decline.Label' }], // i18n-ignore: handler names are code, title and label are resource keys
+        3: [{ handler: 'Remove', kind: 'danger', icon: 'fa-user-minus', title: 'Js.Friends.Remove.Title', label: 'Js.Friends.Remove.Label' }], // i18n-ignore: handler names are code, title and label are resource keys
+        4: [{ handler: 'Remove', kind: 'pending', icon: 'fa-clock', title: 'Js.Friends.Cancel.Title', label: 'Js.Friends.Cancel.Label' }] // i18n-ignore: handler names are code, title and label are resource keys
     };
 
-    var STATUS = { 0: 'Not connected', 2: 'Request received', 3: 'Friend', 4: 'Request sent' };
+    var STATUS = { 0: 'Js.Friends.Status.None', 2: 'Js.Friends.Status.Received', 3: 'Js.Friends.Status.Friend', 4: 'Js.Friends.Status.Sent' };
 
     var version = 0; // bumped on every submit/answer so a poll that started earlier cannot overwrite a newer state
 
@@ -59,11 +59,11 @@
         var button = document.createElement('button');
         button.type = 'submit';
         button.className = CLS[variant][step.kind];
-        button.title = step.title;
+        button.title = SN.t(step.title);
         var icon = document.createElement('i');
         icon.className = 'fas ' + step.icon + (variant === 'card' ? ' text-xs' : ' mr-2');
         button.appendChild(icon);
-        if (variant === 'profile') button.appendChild(document.createTextNode(step.label));
+        if (variant === 'profile') button.appendChild(document.createTextNode(SN.t(step.label)));
         form.appendChild(button);
         return form;
     }
@@ -77,7 +77,7 @@
         plan.forEach(function (step) { box.appendChild(buildForm(box, step)); });
         var id = box.getAttribute('data-steam-id');
         document.querySelectorAll('[data-friend-status]').forEach(function (el) {
-            if (el.getAttribute('data-friend-status') === id) el.textContent = STATUS[rel];
+            if (el.getAttribute('data-friend-status') === id) el.textContent = SN.t(STATUS[rel]);
         });
     }
 
@@ -88,7 +88,7 @@
     window.onFriendAction = function (data, form) {
         version++;
         var ok = !!(data && data.success);
-        showToast(data && data.message ? data.message : 'Action failed.', ok ? 'success' : 'error');
+        showToast(data && data.message ? data.message : SN.t('Js.Friends.ActionFailed'), ok ? 'success' : 'error');
         var box = form.closest('[data-friend-actions]');
         // Also on failure: the server says what the relationship really is, so a stale card heals itself.
         if (box && data && typeof data.relationship === 'number') render(box, data.relationship);

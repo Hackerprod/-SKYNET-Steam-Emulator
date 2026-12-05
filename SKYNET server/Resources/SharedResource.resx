@@ -23,4 +23,248 @@
   <data name="Error.Page.Title" xml:space="preserve"><value>Error</value></data>
   <data name="Error.Page.Message" xml:space="preserve"><value>An error occurred while processing your request.</value></data>
   <data name="Error.Page.RequestId" xml:space="preserve"><value>Request ID</value></data>
+  <data name="Common.Status.Online" xml:space="preserve"><value>Online</value></data>
+  <data name="Common.Status.Offline" xml:space="preserve"><value>Offline</value></data>
+  <data name="Common.Action.Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Common.Action.Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Common.Action.Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Common.Label.Level" xml:space="preserve"><value>Level {0}</value></data>
+  <data name="Common.Label.AppId" xml:space="preserve"><value>App {0}</value></data>
+  <data name="Common.Label.Account" xml:space="preserve"><value>Account {0}</value></data>
+  <data name="Common.Presence.None" xml:space="preserve"><value>No rich presence</value></data>
+  <data name="Data.Value.ServerOnline" xml:space="preserve"><value>Server online</value></data>
+  <data name="Data.Value.Idle" xml:space="preserve"><value>Idle</value></data>
+  <data name="Data.Value.Ready" xml:space="preserve"><value>Ready</value></data>
+  <data name="Data.Value.Waiting" xml:space="preserve"><value>Waiting</value></data>
+  <data name="Data.Value.Unlocked" xml:space="preserve"><value>Unlocked</value></data>
+  <data name="Data.Value.Locked" xml:space="preserve"><value>Locked</value></data>
+  <data name="Data.Value.InProgress" xml:space="preserve"><value>In progress</value></data>
+  <data name="Data.Value.FeaturedDescription" xml:space="preserve"><value>Steam API session backed by SKYNET server state.</value></data>
+  <data name="Data.Value.GameDescription" xml:space="preserve"><value>Steamworks calls, GC routing and local profile state.</value></data>
+  <data name="Msg.Auth.InvalidCredentials" xml:space="preserve"><value>Invalid credentials.</value></data>
+  <data name="Msg.Auth.Welcome" xml:space="preserve"><value>Welcome back!</value></data>
+  <data name="Msg.Auth.PasswordsDiffer" xml:space="preserve"><value>Passwords do not match.</value></data>
+  <data name="Msg.Auth.CreateFailed" xml:space="preserve"><value>Could not create account. Check your data or try a different name.</value></data>
+  <data name="Msg.Auth.Created" xml:space="preserve"><value>Account created!</value></data>
+  <data name="Msg.Home.NameUpdated" xml:space="preserve"><value>Name updated.</value></data>
+  <data name="Msg.Home.NameFailed" xml:space="preserve"><value>Could not update name.</value></data>
+  <data name="Msg.Home.SelectImage" xml:space="preserve"><value>Select an image.</value></data>
+  <data name="Msg.Home.ImageTooLarge" xml:space="preserve"><value>Image is too large (max 20 MB).</value></data>
+  <data name="Msg.Home.AvatarUpdated" xml:space="preserve"><value>Avatar updated.</value></data>
+  <data name="Msg.Home.AvatarFailed" xml:space="preserve"><value>Could not process image. Use a valid format (PNG, JPG, WEBP...).</value></data>
+  <data name="Msg.Home.StatFailed" xml:space="preserve"><value>Could not save stat.</value></data>
+  <data name="Msg.Home.StatUpdated" xml:space="preserve"><value>Stat updated.</value></data>
+  <data name="Msg.Home.RequestAccepted" xml:space="preserve"><value>Request accepted.</value></data>
+  <data name="Msg.Home.RequestDeclined" xml:space="preserve"><value>Request declined.</value></data>
+  <data name="Msg.Home.RequestCancelled" xml:space="preserve"><value>Request cancelled.</value></data>
+  <data name="Msg.Home.FriendRemoved" xml:space="preserve"><value>Friend removed.</value></data>
+  <data name="Msg.Friends.Sent" xml:space="preserve"><value>Request sent.</value></data>
+  <data name="Msg.Friends.SendFailed" xml:space="preserve"><value>Could not send the request.</value></data>
+  <data name="Msg.Friends.RemoveFailed" xml:space="preserve"><value>Could not remove friend.</value></data>
+  <data name="Msg.Friends.Updated" xml:space="preserve"><value>Relationship updated.</value></data>
+  <data name="Msg.Friends.ActionFailed" xml:space="preserve"><value>Could not update the relationship. {0}</value></data>
+  <data name="Svc.Friends.SessionExpired" xml:space="preserve"><value>Session expired. Sign in again.</value></data>
+  <data name="Svc.Friends.UserNotFound" xml:space="preserve"><value>User not found.</value></data>
+  <data name="Svc.Friends.UnknownAction" xml:space="preserve"><value>Unknown action.</value></data>
+  <data name="Svc.Friends.AlreadyFriends" xml:space="preserve"><value>You are already friends.</value></data>
+  <data name="Svc.Friends.AlreadySent" xml:space="preserve"><value>A request was already sent.</value></data>
+  <data name="Svc.Friends.NoPending" xml:space="preserve"><value>There is no pending request from this user.</value></data>
+  <data name="Svc.Friends.NothingToRemove" xml:space="preserve"><value>There is nothing to remove.</value></data>
+  <data name="Svc.Friends.Accepted" xml:space="preserve"><value>Request accepted.</value></data>
+  <data name="Svc.Friends.Sent" xml:space="preserve"><value>Request sent.</value></data>
+  <data name="Svc.Friends.SendFailed" xml:space="preserve"><value>Could not send the request.</value></data>
+  <data name="Svc.Friends.Removed" xml:space="preserve"><value>Friend removed.</value></data>
+  <data name="Svc.Friends.Cancelled" xml:space="preserve"><value>Request cancelled.</value></data>
+  <data name="Svc.Friends.Declined" xml:space="preserve"><value>Request declined.</value></data>
+  <data name="Svc.Setup.UsernameLength" xml:space="preserve"><value>Use {0} to {1} characters for the username.</value></data>
+  <data name="Svc.Setup.UsernameChars" xml:space="preserve"><value>The username can only contain letters, digits, dot, underscore and dash.</value></data>
+  <data name="Svc.Setup.PasswordMin" xml:space="preserve"><value>Use at least {0} characters for the password.</value></data>
+  <data name="Svc.Setup.PasswordMax" xml:space="preserve"><value>Use at most {0} characters for the password.</value></data>
+  <data name="Svc.Setup.PasswordVisible" xml:space="preserve"><value>The password needs at least one visible character.</value></data>
+  <data name="Svc.Setup.PasswordIsUsername" xml:space="preserve"><value>The password cannot be the same as the username.</value></data>
+  <data name="Svc.Setup.PasswordCommon" xml:space="preserve"><value>That password is too common. Choose another one.</value></data>
+  <data name="Svc.Setup.UsernameTaken" xml:space="preserve"><value>That username is already taken.</value></data>
+  <data name="Svc.Setup.PasswordsDiffer" xml:space="preserve"><value>The two passwords do not match.</value></data>
+  <data name="Svc.Setup.SessionEnded" xml:space="preserve"><value>The setup session ended. Enter the code again.</value></data>
+  <data name="Svc.Setup.InvalidIp" xml:space="preserve"><value>'{0}' is not a valid IP address (four decimal numbers 0-255, or IPv6).</value></data>
+  <data name="Svc.Setup.InvalidIpShort" xml:space="preserve"><value>'{0}' is not a valid IP address.</value></data>
+  <data name="Svc.Setup.InvalidBind" xml:space="preserve"><value>Bind IP '{0}' is not a valid IPv4 address.</value></data>
+  <data name="Svc.Setup.WriteFailed" xml:space="preserve"><value>Could not write appsettings.json. Check the folder permissions and try again.</value></data>
+  <data name="Svc.Setup.AlreadyDone" xml:space="preserve"><value>Setup is already complete.</value></data>
+  <data name="Svc.Setup.DatabaseFailed" xml:space="preserve"><value>The database could not be written. Nothing was created; check the disk and try again.</value></data>
+  <data name="Msg.Setup.TooManyCodes" xml:space="preserve"><value>Too many wrong codes from this address. Wait a few minutes and try again.</value></data>
+  <data name="Msg.Setup.WrongCode" xml:space="preserve"><value>That code is not correct.</value></data>
+  <data name="Msg.Setup.UnknownStep" xml:space="preserve"><value>Unknown step.</value></data>
+  <data name="Auth.Common.Subtitle" xml:space="preserve"><value>Control panel</value></data>
+  <data name="Auth.Common.Username" xml:space="preserve"><value>Username</value></data>
+  <data name="Auth.Common.Password" xml:space="preserve"><value>Password</value></data>
+  <data name="Auth.Login.PageTitle" xml:space="preserve"><value>Login</value></data>
+  <data name="Auth.Login.Title" xml:space="preserve"><value>Sign In</value></data>
+  <data name="Auth.Login.UsernamePlaceholder" xml:space="preserve"><value>Your username</value></data>
+  <data name="Auth.Login.Remember" xml:space="preserve"><value>Remember me for 30 days</value></data>
+  <data name="Auth.Login.NoAccount" xml:space="preserve"><value>Don't have an account?</value></data>
+  <data name="Auth.Login.SignUp" xml:space="preserve"><value>Sign up</value></data>
+  <data name="Js.Auth.LoginFailed" xml:space="preserve"><value>Authentication failed.</value></data>
+  <data name="Auth.Register.PageTitle" xml:space="preserve"><value>Register</value></data>
+  <data name="Auth.Register.Title" xml:space="preserve"><value>Create Account</value></data>
+  <data name="Auth.Register.Confirm" xml:space="preserve"><value>Confirm password</value></data>
+  <data name="Auth.Register.HaveAccount" xml:space="preserve"><value>Already a member?</value></data>
+  <data name="Auth.Register.SignIn" xml:space="preserve"><value>Sign in</value></data>
+  <data name="Js.Auth.RegisterFailed" xml:space="preserve"><value>Could not create account.</value></data>
+  <data name="Home.Hero.EditName" xml:space="preserve"><value>Edit name</value></data>
+  <data name="Home.Requests.Incoming" xml:space="preserve"><value>Incoming Requests</value></data>
+  <data name="Home.Requests.Outgoing" xml:space="preserve"><value>Outgoing Requests</value></data>
+  <data name="Home.Friends.Title" xml:space="preserve"><value>Friends</value></data>
+  <data name="Home.Friends.OnlineCount" xml:space="preserve"><value>{0} online</value></data>
+  <data name="Home.Friends.None" xml:space="preserve"><value>No friends linked yet.</value></data>
+  <data name="Home.Friends.RemoveTitle" xml:space="preserve"><value>Remove friend</value></data>
+  <data name="Home.Modal.Title" xml:space="preserve"><value>Edit Display Name</value></data>
+  <data name="Home.Modal.Hint" xml:space="preserve"><value>This is the name other users will see.</value></data>
+  <data name="Js.Home.ImageFailed" xml:space="preserve"><value>Could not process image.</value></data>
+  <data name="Js.Home.NameFailed" xml:space="preserve"><value>Could not update name.</value></data>
+  <data name="Js.Home.ActionFailed" xml:space="preserve"><value>Action failed.</value></data>
+  <data name="Js.Home.RemoveFailed" xml:space="preserve"><value>Could not remove friend.</value></data>
+  <data name="Users.Index.Title" xml:space="preserve"><value>User Network</value></data>
+  <data name="Users.Index.Subtitle" xml:space="preserve"><value>Browse players connected to the SKYNET network.</value></data>
+  <data name="Users.Index.SearchPlaceholder" xml:space="preserve"><value>Search by username or ID...</value></data>
+  <data name="Users.Index.NoneTitle" xml:space="preserve"><value>No other users</value></data>
+  <data name="Users.Index.NoneHint" xml:space="preserve"><value>Register another web account or launch Dota with a different AccountID.</value></data>
+  <data name="Users.Profile.PageTitle" xml:space="preserve"><value>Profile</value></data>
+  <data name="Users.Profile.Self" xml:space="preserve"><value>Your profile</value></data>
+  <data name="Js.Friends.Status.None" xml:space="preserve"><value>Not connected</value></data>
+  <data name="Js.Friends.Status.Received" xml:space="preserve"><value>Request received</value></data>
+  <data name="Js.Friends.Status.Friend" xml:space="preserve"><value>Friend</value></data>
+  <data name="Js.Friends.Status.Sent" xml:space="preserve"><value>Request sent</value></data>
+  <data name="Js.Friends.Add.Title" xml:space="preserve"><value>Add friend</value></data>
+  <data name="Js.Friends.Add.Label" xml:space="preserve"><value>Add Friend</value></data>
+  <data name="Js.Friends.Accept.Title" xml:space="preserve"><value>Accept request</value></data>
+  <data name="Js.Friends.Accept.Label" xml:space="preserve"><value>Accept</value></data>
+  <data name="Js.Friends.Decline.Title" xml:space="preserve"><value>Decline request</value></data>
+  <data name="Js.Friends.Decline.Label" xml:space="preserve"><value>Decline</value></data>
+  <data name="Js.Friends.Remove.Title" xml:space="preserve"><value>Remove friend</value></data>
+  <data name="Js.Friends.Remove.Label" xml:space="preserve"><value>Remove</value></data>
+  <data name="Js.Friends.Cancel.Title" xml:space="preserve"><value>Cancel request</value></data>
+  <data name="Js.Friends.Cancel.Label" xml:space="preserve"><value>Cancel Request</value></data>
+  <data name="Js.Friends.ActionFailed" xml:space="preserve"><value>Action failed.</value></data>
+  <data name="Friends.Index.Eyebrow" xml:space="preserve"><value>Social</value></data>
+  <data name="Friends.Index.Title" xml:space="preserve"><value>Real friends</value></data>
+  <data name="Friends.Index.Subtitle" xml:space="preserve"><value>These relationships come from the server's persisted state and are the same ones consumed by the Steam API.</value></data>
+  <data name="Friends.Index.Total" xml:space="preserve"><value>Total</value></data>
+  <data name="Friends.Index.Online" xml:space="preserve"><value>Online</value></data>
+  <data name="Friends.Index.InGame" xml:space="preserve"><value>In game</value></data>
+  <data name="Friends.Index.SendLabel" xml:space="preserve"><value>Send request</value></data>
+  <data name="Friends.Index.SendPlaceholder" xml:space="preserve"><value>Username, SteamID, AccountID or name</value></data>
+  <data name="Friends.Index.Send" xml:space="preserve"><value>Send</value></data>
+  <data name="Friends.Index.Available" xml:space="preserve"><value>Available users</value></data>
+  <data name="Friends.Index.NoneTitle" xml:space="preserve"><value>No linked friends</value></data>
+  <data name="Friends.Index.NoneHint" xml:space="preserve"><value>Send a request from Users or the form above.</value></data>
+  <data name="Js.Friends.SendFailed" xml:space="preserve"><value>Could not send request.</value></data>
+  <data name="Js.Friends.RemoveFailed" xml:space="preserve"><value>Could not remove friend.</value></data>
+  <data name="Games.Index.Eyebrow" xml:space="preserve"><value>Library</value></data>
+  <data name="Games.Index.Title" xml:space="preserve"><value>Your game collection.</value></data>
+  <data name="Games.Index.Subtitle" xml:space="preserve"><value>Explore your installed titles, track your achievement progress and play hours synchronized with the server.</value></data>
+  <data name="Games.Index.Filter.All" xml:space="preserve"><value>All</value></data>
+  <data name="Games.Index.Filter.Installed" xml:space="preserve"><value>Installed</value></data>
+  <data name="Games.Index.Filter.Playing" xml:space="preserve"><value>Playing</value></data>
+  <data name="Games.Index.Filter.Cloud" xml:space="preserve"><value>Cloud</value></data>
+  <data name="Games.Index.Hours" xml:space="preserve"><value>Hours</value></data>
+  <data name="Games.Index.HoursValue" xml:space="preserve"><value>{0} h</value></data>
+  <data name="Games.Index.Achievements" xml:space="preserve"><value>Achievements</value></data>
+  <data name="Games.Index.Progress" xml:space="preserve"><value>Progress</value></data>
+  <data name="Games.Index.Sync" xml:space="preserve"><value>Campaign Synchronization</value></data>
+  <data name="Stats.Index.Eyebrow" xml:space="preserve"><value>Achievement Matrix</value></data>
+  <data name="Stats.Index.Title" xml:space="preserve"><value>Rarity and Unlocks.</value></data>
+  <data name="Stats.Index.Subtitle" xml:space="preserve"><value>Track your completion progress, view the rarity of your achievements and review the most important milestones of your career on the server.</value></data>
+  <data name="Stats.Index.Unlocked" xml:space="preserve"><value>Unlocked</value></data>
+  <data name="Stats.Index.InProgress" xml:space="preserve"><value>In Progress</value></data>
+  <data name="Stats.Index.Legendary" xml:space="preserve"><value>Legendary</value></data>
+  <data name="Stats.Index.CompletionRate" xml:space="preserve"><value>Completion Rate</value></data>
+  <data name="Stats.Index.GlobalProgress" xml:space="preserve"><value>Global Progress</value></data>
+  <data name="Stats.Index.StatsTitle" xml:space="preserve"><value>Stats</value></data>
+  <data name="Stats.Index.NoStats" xml:space="preserve"><value>No saved stats.</value></data>
+  <data name="Stats.Index.BadgeOk" xml:space="preserve"><value>OK</value></data>
+  <data name="Stats.Index.BadgeLock" xml:space="preserve"><value>LOCK</value></data>
+  <data name="Privacy.Page.Title" xml:space="preserve"><value>Privacy Policy</value></data>
+  <data name="Privacy.Page.Body" xml:space="preserve"><value>This page details the site's privacy policy.</value></data>
+  <data name="Setup.Page.Title" xml:space="preserve"><value>First-run setup</value></data>
+  <data name="Setup.Page.Subtitle" xml:space="preserve"><value>First-run setup</value></data>
+  <data name="Setup.Stepper.Label" xml:space="preserve"><value>Setup progress</value></data>
+  <data name="Setup.Stepper.StepSr" xml:space="preserve"><value>Step {0}: {1}</value></data>
+  <data name="Setup.Stepper.Caption" xml:space="preserve"><value>Step {0} of {1} · {2}</value></data>
+  <data name="Setup.Step.Code" xml:space="preserve"><value>Code</value></data>
+  <data name="Setup.Step.Admin" xml:space="preserve"><value>Administrator</value></data>
+  <data name="Setup.Step.Network" xml:space="preserve"><value>Network</value></data>
+  <data name="Setup.Step.Review" xml:space="preserve"><value>Review</value></data>
+  <data name="Setup.Code.Title" xml:space="preserve"><value>Welcome</value></data>
+  <data name="Setup.Code.Intro" xml:space="preserve"><value>This server has no administrator yet. Enter the one-time setup code that the server printed in its console, or saved as {0} in its data folder.</value></data>
+  <data name="Setup.Code.Label" xml:space="preserve"><value>Setup code</value></data>
+  <data name="Setup.Code.Verify" xml:space="preserve"><value>Verify code</value></data>
+  <data name="Setup.Admin.Intro" xml:space="preserve"><value>This account manages the server. There is no default account; you choose the name and password here.</value></data>
+  <data name="Setup.Admin.UsernameHint" xml:space="preserve"><value>3 to 32 characters: letters, digits, dot, underscore, dash.</value></data>
+  <data name="Setup.Admin.PasswordPlaceholder" xml:space="preserve"><value>At least 10 characters</value></data>
+  <data name="Setup.Admin.ShowPassword" xml:space="preserve"><value>Show password</value></data>
+  <data name="Setup.Admin.PasswordHint" xml:space="preserve"><value>10 to 128 characters. A phrase of several words works well.</value></data>
+  <data name="Setup.Admin.Repeat" xml:space="preserve"><value>Repeat password</value></data>
+  <data name="Setup.Nav.Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Setup.Nav.Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Setup.Nav.Skip" xml:space="preserve"><value>Skip</value></data>
+  <data name="Setup.Network.Optional" xml:space="preserve"><value>Optional</value></data>
+  <data name="Setup.Network.Intro" xml:space="preserve"><value>What game clients are told about this server. The values below are the ones in use now; leave them as they are if the defaults work for you. Everything can be changed later in the admin panel.</value></data>
+  <data name="Setup.Network.Advertised" xml:space="preserve"><value>Advertised IP</value></data>
+  <data name="Setup.Network.AdvertisedPlaceholder" xml:space="preserve"><value>Automatic</value></data>
+  <data name="Setup.Network.AdvertisedHint" xml:space="preserve"><value>Empty means automatic: the address of the network each client comes from.</value></data>
+  <data name="Setup.Network.Addresses" xml:space="preserve"><value>Addresses of this machine</value></data>
+  <data name="Setup.Network.DedicatedTitle" xml:space="preserve"><value>Dedicated Dota servers</value></data>
+  <data name="Setup.Network.DedicatedHint" xml:space="preserve"><value>Start a dedicated game server for each Dota lobby.</value></data>
+  <data name="Setup.Network.Bind" xml:space="preserve"><value>Dedicated bind</value></data>
+  <data name="Setup.Network.FirstPort" xml:space="preserve"><value>First port</value></data>
+  <data name="Setup.Network.SteamCmd" xml:space="preserve"><value>steamcmd (Workshop downloads)</value></data>
+  <data name="Setup.Review.Intro" xml:space="preserve"><value>Check the summary, then finish. You will be signed in as the administrator.</value></data>
+  <data name="Setup.Review.PasswordSet" xml:space="preserve"><value>Password set (not shown)</value></data>
+  <data name="Setup.Review.Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Setup.Review.EditAdminSr" xml:space="preserve"><value> administrator</value></data>
+  <data name="Setup.Review.EditNetworkSr" xml:space="preserve"><value> network</value></data>
+  <data name="Setup.Review.Finish" xml:space="preserve"><value>Finish setup</value></data>
+  <data name="Setup.Done.Title" xml:space="preserve"><value>All set</value></data>
+  <data name="Setup.Done.Body" xml:space="preserve"><value>The administrator account was created. You can go to the panel now.</value></data>
+  <data name="Setup.Done.GoPanel" xml:space="preserve"><value>Go to the panel</value></data>
+  <data name="Setup.Done.DotaHint" xml:space="preserve"><value>Only if you are going to use Dota 2 on this server.</value></data>
+  <data name="Setup.Done.GoDota" xml:space="preserve"><value>Configure Dota 2</value></data>
+  <data name="Setup.Footer.Plain" xml:space="preserve"><value>The code and the password travel unencrypted on a plain http connection. Do this on the server itself or on a network you trust.</value></data>
+  <data name="Js.Setup.CaptionDone" xml:space="preserve"><value>Setup complete</value></data>
+  <data name="Js.Setup.Caption" xml:space="preserve"><value>Step {0} of {1} · {2}</value></data>
+  <data name="Js.Setup.Announce" xml:space="preserve"><value>Step {0} of {1}: {2}</value></data>
+  <data name="Js.Setup.Unreachable" xml:space="preserve"><value>Cannot reach the server. Check that it is running and try again.</value></data>
+  <data name="Js.Setup.SessionEnded" xml:space="preserve"><value>The setup session ended. Enter the code again.</value></data>
+  <data name="Js.Setup.Expired" xml:space="preserve"><value>This page expired. Reloading...</value></data>
+  <data name="Js.Setup.PasswordAgain" xml:space="preserve"><value>Enter the password again (it is never kept).</value></data>
+  <data name="Js.Setup.CodeLength" xml:space="preserve"><value>The code has 8 characters, for example ABCD-2345.</value></data>
+  <data name="Js.Setup.Checking" xml:space="preserve"><value>Checking...</value></data>
+  <data name="Js.Setup.TooManyCodes" xml:space="preserve"><value>Too many wrong codes. Wait a few minutes.</value></data>
+  <data name="Js.Setup.WrongCode" xml:space="preserve"><value>That code is not correct.</value></data>
+  <data name="Js.Setup.Strength.Empty" xml:space="preserve"><value>10 to 128 characters. A phrase of several words works well.</value></data>
+  <data name="Js.Setup.Strength.Short.One" xml:space="preserve"><value>Too short: {0} more character.</value></data>
+  <data name="Js.Setup.Strength.Short.Other" xml:space="preserve"><value>Too short: {0} more characters.</value></data>
+  <data name="Js.Setup.Strength.Strong" xml:space="preserve"><value>Strong.</value></data>
+  <data name="Js.Setup.Strength.Good" xml:space="preserve"><value>Good.</value></data>
+  <data name="Js.Setup.Strength.Ok" xml:space="preserve"><value>Acceptable. Longer is better.</value></data>
+  <data name="Js.Setup.HidePassword" xml:space="preserve"><value>Hide password</value></data>
+  <data name="Js.Setup.ShowPassword" xml:space="preserve"><value>Show password</value></data>
+  <data name="Js.Setup.UsernameRule" xml:space="preserve"><value>Use 3 to 32 characters: letters, digits, dot, underscore, dash.</value></data>
+  <data name="Js.Setup.PasswordRule" xml:space="preserve"><value>Use at least 10 characters for the password.</value></data>
+  <data name="Js.Setup.PasswordMismatch" xml:space="preserve"><value>The two passwords do not match.</value></data>
+  <data name="Js.Setup.ReadFailed" xml:space="preserve"><value>Could not read the current settings. Reload the page.</value></data>
+  <data name="Js.Setup.SteamCmdFound" xml:space="preserve"><value>Found: {0}</value></data>
+  <data name="Js.Setup.SteamCmdMissing" xml:space="preserve"><value>Not found: {0}</value></data>
+  <data name="Js.Setup.AddressRejected" xml:space="preserve"><value>That address cannot be used.</value></data>
+  <data name="Js.Setup.NetworkUnchanged" xml:space="preserve"><value>Unchanged from the current settings</value></data>
+  <data name="Js.Setup.NetworkSummary" xml:space="preserve"><value>Advertised IP: {0}. Dedicated servers: {1}</value></data>
+  <data name="Js.Setup.Automatic" xml:space="preserve"><value>automatic</value></data>
+  <data name="Js.Setup.On" xml:space="preserve"><value>on</value></data>
+  <data name="Js.Setup.Off" xml:space="preserve"><value>off</value></data>
+  <data name="Js.Setup.Creating" xml:space="preserve"><value>Creating...</value></data>
+  <data name="Js.Setup.FinishedAnnounce" xml:space="preserve"><value>Setup finished. You can go to the panel now.</value></data>
+  <data name="Js.Setup.FinishFailed" xml:space="preserve"><value>Setup could not be completed.</value></data>
+  <data name="Stats.Index.StateUnlocked" xml:space="preserve"><value>Unlocked</value></data>
+  <data name="Stats.Index.StateInProgress" xml:space="preserve"><value>In Progress</value></data>
 </root>

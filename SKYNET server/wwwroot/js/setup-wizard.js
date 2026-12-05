@@ -7,7 +7,8 @@
     if (!root) { return; }
 
     var STORE = 'skynet.setup.v1';
-    var STEP_NAMES = ['Code', 'Administrator', 'Network', 'Review'];
+    // The step names come from the page (already in the user's language).
+    var STEP_NAMES = Array.prototype.map.call(document.querySelectorAll('.wiz-dotitem'), function (li) { return li.getAttribute('data-name'); });
     var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
         var verified = root.getAttribute('data-verified') === 'true';
 
@@ -65,20 +66,20 @@
     // Generic reactions every call shares. Returns true when the page is being replaced and the caller must stop.
     function handleCommon(result, method) {
         if (result.status === 0) {
-            return { stop: false, message: 'Cannot reach the server. Check that it is running and try again.' };
+            return { stop: false, message: SN.t('Js.Setup.Unreachable') };
         }
         if (result.status === 404) {
             if (finished) { window.location.replace('/admin'); } else { window.location.reload(); }
             return { stop: true };
         }
         if (result.status === 401) {
-            announce('The setup session ended. Enter the code again.');
+            announce(SN.t('Js.Setup.SessionEnded'));
             setTimeout(function () { window.location.reload(); }, 1200);
-            return { stop: true, message: 'The setup session ended. Enter the code again.' };
+            return { stop: true, message: SN.t('Js.Setup.SessionEnded') };
         }
         if (method === 'POST' && result.status === 400 && !result.data) {
             setTimeout(function () { window.location.reload(); }, 1500);
-            return { stop: true, message: 'This page expired. Reloading...' };
+            return { stop: true, message: SN.t('Js.Setup.Expired') };
         }
         return { stop: false };
     }
@@ -143,7 +144,7 @@
         var fill = $('wizFill');
         if (fill) { fill.style.width = ((n - 1) / 3 * 100) + '%'; }
         var caption = $('wizCaption');
-        if (caption) { caption.textContent = 'Step ' + n + ' of 4 · ' + STEP_NAMES[n - 1]; }
+        if (caption) { caption.textContent = SN.t('Js.Setup.Caption', n, 4, STEP_NAMES[n - 1]); }
     }
 
     function show(n, focus) {
@@ -151,7 +152,7 @@
         if (n >= 4 && !$('passwordInput').value && verified) {
             // After a reload the password is gone on purpose.
             n = 2;
-            setTimeout(function () { setError('passwordError', 'Enter the password again (it is never kept).'); }, 0);
+            setTimeout(function () { setError('passwordError', SN.t('Js.Setup.PasswordAgain')); }, 0);
         }
         currentStep = n;
         for (var i = 1; i <= 4; i++) {
@@ -166,7 +167,7 @@
         saveStore();
         if (n === 3) { enterNetwork(); }
         if (n === 4) { fillReview(); }
-        announce('Step ' + n + ' of 4: ' + STEP_NAMES[n - 1]);
+        announce(SN.t('Js.Setup.Announce', n, 4, STEP_NAMES[n - 1]));
         if (focus) {
             var heading = section.querySelector('h2');
             if (heading) { heading.focus({ preventScroll: false }); }
@@ -189,11 +190,11 @@
             if (busy) { return; }
             setError('codeError', '');
             if (input.value.replace(/-/g, '').length !== 8) {
-                setError('codeError', 'The code has 8 characters, for example ABCD-2345.');
+                setError('codeError', SN.t('Js.Setup.CodeLength'));
                 input.focus();
                 return;
             }
-            setBusy(button, true, 'Checking...');
+            setBusy(button, true, SN.t('Js.Setup.Checking'));
             api('POST', '?handler=Verify', { code: input.value }).then(function (result) {
                 setBusy(button, false);
                 var common = handleCommon(result, 'POST');
@@ -206,13 +207,13 @@
                     return;
                 }
                 if (result.status === 429) {
-                    setError('codeError', (result.data && result.data.message) || 'Too many wrong codes. Wait a few minutes.');
+                    setError('codeError', (result.data && result.data.message) || SN.t('Js.Setup.TooManyCodes'));
                     button.disabled = true;
                     setTimeout(function () { button.disabled = false; }, 30000);
                     return;
                 }
                 input.value = '';
-                setError('codeError', (result.data && result.data.message) || 'That code is not correct.');
+                setError('codeError', (result.data && result.data.message) || SN.t('Js.Setup.WrongCode'));
                 input.focus();
             });
         });
@@ -223,12 +224,12 @@
 
     function strength(password) {
         var len = password.length;
-        if (len === 0) { return { level: 0, text: '10 to 128 characters. A phrase of several words works well.' }; }
-        if (len < 10) { return { level: 1, text: 'Too short: ' + (10 - len) + ' more character' + (10 - len === 1 ? '' : 's') + '.' }; }
+        if (len === 0) { return { level: 0, text: SN.t('Js.Setup.Strength.Empty') }; }
+        if (len < 10) { return { level: 1, text: SN.t(10 - len === 1 ? 'Js.Setup.Strength.Short.One' : 'Js.Setup.Strength.Short.Other', 10 - len) }; }
         var classes = (/[a-z]/.test(password) ? 1 : 0) + (/[A-Z]/.test(password) ? 1 : 0) + (/[0-9]/.test(password) ? 1 : 0) + (/[^A-Za-z0-9]/.test(password) ? 1 : 0);
-        if (len >= 16 || (len >= 12 && classes >= 3)) { return { level: 4, text: 'Strong.' }; }
-        if (len >= 12) { return { level: 3, text: 'Good.' }; }
-        return { level: 2, text: 'Acceptable. Longer is better.' };
+        if (len >= 16 || (len >= 12 && classes >= 3)) { return { level: 4, text: SN.t('Js.Setup.Strength.Strong') }; }
+        if (len >= 12) { return { level: 3, text: SN.t('Js.Setup.Strength.Good') }; }
+        return { level: 2, text: SN.t('Js.Setup.Strength.Ok') };
     }
 
     function wireAdmin() {
@@ -254,7 +255,7 @@
                 var showIt = target.type === 'password';
                 target.type = showIt ? 'text' : 'password';
                 button.setAttribute('aria-pressed', showIt ? 'true' : 'false');
-                button.setAttribute('aria-label', showIt ? 'Hide password' : 'Show password');
+                button.setAttribute('aria-label', showIt ? SN.t('Js.Setup.HidePassword') : SN.t('Js.Setup.ShowPassword'));
                 button.firstElementChild.className = showIt ? 'fas fa-eye-slash' : 'fas fa-eye';
             });
         }
@@ -266,13 +267,13 @@
             clearErrors(section);
             var username = user.value.trim();
             var local = null;
-            if (!/^[A-Za-z0-9._-]{3,32}$/.test(username)) { local = ['usernameError', 'Use 3 to 32 characters: letters, digits, dot, underscore, dash.', user]; }
-            else if (pass.value.length < 10) { local = ['passwordError', 'Use at least 10 characters for the password.', pass]; }
-            else if (pass.value !== confirm.value) { local = ['confirmError', 'The two passwords do not match.', confirm]; }
+            if (!/^[A-Za-z0-9._-]{3,32}$/.test(username)) { local = ['usernameError', SN.t('Js.Setup.UsernameRule'), user]; }
+            else if (pass.value.length < 10) { local = ['passwordError', SN.t('Js.Setup.PasswordRule'), pass]; }
+            else if (pass.value !== confirm.value) { local = ['confirmError', SN.t('Js.Setup.PasswordMismatch'), confirm]; }
             if (local) { setError(local[0], local[1]); local[2].focus(); return; }
 
             var button = section.querySelector('button[type=submit]');
-            setBusy(button, true, 'Checking...');
+            setBusy(button, true, SN.t('Js.Setup.Checking'));
             api('POST', '?handler=Validate', { step: 'admin', username: username, password: pass.value, confirm: confirm.value }).then(function (result) {
                 setBusy(button, false);
                 var common = handleCommon(result, 'POST');
@@ -286,7 +287,8 @@
                 var errors = (result.data && result.data.errors) || {};
                 var first = null;
                 ['username', 'password', 'confirm'].forEach(function (k) {
-                    if (errors[k]) { setError(k + 'Error', errors[k]); first = first || $(k + 'Input'); }
+                    var errorId = k + 'Error', inputId = k + 'Input'; // i18n-ignore: element id suffixes
+                    if (errors[k]) { setError(errorId, errors[k]); first = first || $(inputId); }
                 });
                 if (first) { first.focus(); }
             });
@@ -323,13 +325,13 @@
         if (networkEntered) { return; }
         networkEntered = true;
         ensureInit().then(function (data) {
-            if (!data) { setError('advertisedError', 'Could not read the current settings. Reload the page.'); return; }
+            if (!data) { setError('advertisedError', SN.t('Js.Setup.ReadFailed')); return; }
             var net = data.network;
             $('advertisedInput').value = state.advertisedIp !== null ? state.advertisedIp : net.advertisedIp;
             setSwitch(state.dedicatedEnabled !== null ? state.dedicatedEnabled : net.dedicatedEnabled);
             $('netBind').textContent = net.bindIp;
             $('netPort').textContent = String(net.portStart);
-            $('netSteamCmd').textContent = (data.steamCmd.found ? 'Found: ' : 'Not found: ') + data.steamCmd.path;
+            $('netSteamCmd').textContent = SN.t(data.steamCmd.found ? 'Js.Setup.SteamCmdFound' : 'Js.Setup.SteamCmdMissing', data.steamCmd.path);
             var chips = $('ipChips');
             chips.textContent = '';
             data.hostIps.forEach(function (ip) {
@@ -365,7 +367,7 @@
             var ip = $('advertisedInput').value.trim();
             var button = $('step-3').querySelector('button[type=submit]');
             setError('advertisedError', '');
-            setBusy(button, true, 'Checking...');
+            setBusy(button, true, SN.t('Js.Setup.Checking'));
             api('POST', '?handler=Validate', { step: 'network', advertisedIp: ip }).then(function (result) {
                 setBusy(button, false);
                 var common = handleCommon(result, 'POST');
@@ -377,7 +379,7 @@
                     show(4, true);
                     return;
                 }
-                setError('advertisedError', (result.data && result.data.message) || 'That address cannot be used.');
+                setError('advertisedError', (result.data && result.data.message) || SN.t('Js.Setup.AddressRejected'));
                 $('advertisedInput').focus();
             });
         });
@@ -392,9 +394,9 @@
 
     function fillReview() {
         $('sumUser').textContent = $('usernameInput').value.trim();
-        var net = 'Unchanged from the current settings';
+        var net = SN.t('Js.Setup.NetworkUnchanged');
         if (init && state.advertisedIp !== null && networkDiffers()) {
-            net = 'Advertised IP: ' + (state.advertisedIp || 'automatic') + '. Dedicated servers: ' + (state.dedicatedEnabled ? 'on' : 'off');
+            net = SN.t('Js.Setup.NetworkSummary', state.advertisedIp || SN.t('Js.Setup.Automatic'), SN.t(state.dedicatedEnabled ? 'Js.Setup.On' : 'Js.Setup.Off'));
         }
         $('sumNet').textContent = net;
         setError('finishError', '');
@@ -422,7 +424,7 @@
                 advertisedIp: state.advertisedIp === null ? '' : state.advertisedIp,
                 dedicatedEnabled: state.dedicatedEnabled ? '1' : '0'
             };
-            setBusy(button, true, 'Creating...');
+            setBusy(button, true, SN.t('Js.Setup.Creating'));
             api('POST', '?handler=Finish', fields).then(function (result) {
                 var common = handleCommon(result, 'POST');
                 if (common.stop) { return; }
@@ -432,14 +434,14 @@
                     clearStore();
                     $('reviewView').classList.add('hidden');
                     $('doneView').classList.remove('hidden');
-                    var stepper = document.querySelector('nav[aria-label="Setup progress"]');
-                    if (stepper) { paintStepper(4); var cap = $('wizCaption'); if (cap) { cap.textContent = 'Setup complete'; } var items = document.querySelectorAll('.wiz-dotitem'); for (var k = 0; k < items.length; k++) { items[k].setAttribute('data-state', 'done'); items[k].removeAttribute('aria-current'); } $('wizFill').style.width = '100%'; }
-                    announce('Setup finished. You can go to the panel now.');
+                    var stepper = $('wizStepper');
+                    if (stepper) { paintStepper(4); var cap = $('wizCaption'); if (cap) { cap.textContent = SN.t('Js.Setup.CaptionDone'); } var items = document.querySelectorAll('.wiz-dotitem'); for (var k = 0; k < items.length; k++) { items[k].setAttribute('data-state', 'done'); items[k].removeAttribute('aria-current'); } $('wizFill').style.width = '100%'; }
+                    announce(SN.t('Js.Setup.FinishedAnnounce'));
                     $('h-done').focus();
                     return;
                 }
                 setBusy(button, false);
-                var message = (result.data && result.data.message) || 'Setup could not be completed.';
+                var message = (result.data && result.data.message) || SN.t('Js.Setup.FinishFailed');
                 var field = result.data && result.data.field;
                 var map = { username: 2, password: 2, confirm: 2, network: 3 };
                 if (field && map[field]) {

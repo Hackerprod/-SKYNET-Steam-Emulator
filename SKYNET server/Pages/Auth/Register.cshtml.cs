@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SKYNET_server.Services;
+using SKYNET_server.Services.Localization;
 
 namespace SKYNET_server.Pages.Auth;
 
@@ -29,19 +30,19 @@ public class RegisterModel : PageModel
     public void OnGet()
     {
         ViewData["UseAppShell"] = false;
-        ViewData["Title"] = "Register";
+        ViewData["Title"] = UiText.T("Auth.Register.PageTitle");
     }
 
     public IActionResult OnPost()
     {
         ViewData["UseAppShell"] = false;
-        ViewData["Title"] = "Register";
+        ViewData["Title"] = UiText.T("Auth.Register.PageTitle");
 
         if (!string.Equals(Password, ConfirmPassword, StringComparison.Ordinal))
         {
             if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
-                return new JsonResult(new { success = false, message = "Passwords do not match." });
-            ErrorMessage = "Passwords do not match.";
+                return new JsonResult(new { success = false, message = UiText.T("Msg.Auth.PasswordsDiffer") });
+            ErrorMessage = UiText.T("Msg.Auth.PasswordsDiffer");
             return Page();
         }
 
@@ -49,8 +50,8 @@ public class RegisterModel : PageModel
         if (result == null)
         {
             if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
-                return new JsonResult(new { success = false, message = "Could not create account. Check your data or try a different name." });
-            ErrorMessage = "Could not create account. Check your data or try a different name.";
+                return new JsonResult(new { success = false, message = UiText.T("Msg.Auth.CreateFailed") });
+            ErrorMessage = UiText.T("Msg.Auth.CreateFailed");
             return Page();
         }
 
@@ -62,7 +63,7 @@ public class RegisterModel : PageModel
         });
 
         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
-            return new JsonResult(new { success = true, message = "Account created!", redirect = Url.Page("/Index") });
+            return new JsonResult(new { success = true, message = UiText.T("Msg.Auth.Created"), redirect = Url.Page("/Index") });
 
         return RedirectToPage("/Index");
     }

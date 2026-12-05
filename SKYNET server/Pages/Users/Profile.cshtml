@@ -27,22 +27,22 @@
                 <div class="flex items-center justify-center md:justify-start gap-3 min-w-0">
                     <h1 class="text-2xl md:text-3xl font-black text-white break-words md:truncate">@user.PersonaName</h1>
                 </div>
-                <p class="text-sm text-skynet-muted mt-1 break-all">SteamID @user.SteamId<span class="hidden md:inline"> &middot; </span><br class="md:hidden" />Account @user.AccountId</p>
+                <p class="text-sm text-skynet-muted mt-1 break-all">SteamID @user.SteamId<span class="hidden md:inline"> &middot; </span><br class="md:hidden" />@L["Common.Label.Account", user.AccountId]</p>
                 <div class="flex flex-wrap justify-center md:justify-start gap-3 mt-4">
                     <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest @(user.PersonaState != 0 ? "text-green-500" : "text-skynet-muted")">
-                        <i class="fas fa-circle text-[6px]"></i> @(user.PersonaState != 0 ? "Online" : "Offline")
+                        <i class="fas fa-circle text-[6px]"></i> @(user.PersonaState != 0 ? L["Common.Status.Online"].Value : L["Common.Status.Offline"].Value)
                     </span>
                     <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-accent">
-                        <i class="fas fa-layer-group text-[8px]"></i> Level @user.PlayerLevel
+                        <i class="fas fa-layer-group text-[8px]"></i> @L["Common.Label.Level", user.PlayerLevel]
                     </span>
                     @if (user.AppId > 0)
                     {
                         <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-muted">
-                            <i class="fas fa-gamepad text-[8px]"></i> App @user.AppId
+                            <i class="fas fa-gamepad text-[8px]"></i> @L["Common.Label.AppId", user.AppId]
                         </span>
                     }
                     <span data-friend-status="@user.SteamId" class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-muted">
-                        @(relationship switch { 2 => "Request received", 3 => "Friend", 4 => "Request sent", _ => isSelf ? "Your profile" : "Not connected" })
+                        @(relationship switch { 2 => L["Js.Friends.Status.Received"].Value, 3 => L["Js.Friends.Status.Friend"].Value, 4 => L["Js.Friends.Status.Sent"].Value, _ => isSelf ? L["Users.Profile.Self"].Value : L["Js.Friends.Status.None"].Value })
                     </span>
                 </div>
             </div>

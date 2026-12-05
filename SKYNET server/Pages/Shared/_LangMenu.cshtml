@@ -1,0 +1,23 @@
+@using System.Globalization
+@using Microsoft.AspNetCore.Http.Extensions
+@using SKYNET_server.Services.Localization
+@model string
+@* The language menu (names shown in their own language, never translated). Used by the app shell header and, alone, by the pages that have no shell (login, register, setup). The model is an extra CSS class. *@
+@{
+    var lang = SkynetLocalization.NormalizeLanguage(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) ?? SkynetLocalization.DefaultLanguage;
+    var currentUrl = Context.Request.GetEncodedPathAndQuery();
+    var returnUrl = Uri.EscapeDataString(currentUrl.Length <= 1500 ? currentUrl : "/");
+    Func<string, string> langHref = code => SkynetLocalization.LangPath + "?lang=" + code + "&returnUrl=" + returnUrl;
+    Func<string, string> langName = code => code == "es" ? "Español" : "English";
+}
+<details class="sn-lang @Model">
+    <summary class="sn-lang-btn" title="@L["Layout.Lang.Change"]" aria-label="@L["Layout.Lang.Change"]">
+        <i class="fas fa-globe" aria-hidden="true"></i><span>@langName(lang)</span><i class="fas fa-chevron-down sn-lang-chev" aria-hidden="true"></i>
+    </summary>
+    <div class="sn-lang-menu">
+        @foreach (var code in SkynetLocalization.Languages)
+        {
+            <a href="@langHref(code)" lang="@code" hreflang="@code" class="sn-lang-opt" aria-current="@(code == lang ? "true" : null)">@langName(code)</a>
+        }
+    </div>
+</details>

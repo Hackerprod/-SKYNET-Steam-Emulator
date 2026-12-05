@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SKYNET_server.Services;
+using SKYNET_server.Services.Localization;
 using SKYNET_server.Services.Workshop;
 
 namespace SKYNET_server.Pages.Setup;
@@ -38,7 +39,7 @@ public class IndexModel : PageModel
         }
 
         ViewData["UseAppShell"] = false;
-        ViewData["Title"] = "First-run setup";
+        ViewData["Title"] = UiText.T("Setup.Page.Title");
         Response.Headers["Cache-Control"] = "no-store";
         Verified = HasSession;
         return Page();
@@ -74,7 +75,7 @@ public class IndexModel : PageModel
         {
             case SetupVerifyStatus.Blocked:
                 Response.Headers["Retry-After"] = ((int)SetupGate.FailureWindow.TotalSeconds).ToString();
-                return Json(StatusCodes.Status429TooManyRequests, new { success = false, message = "Too many wrong codes from this address. Wait a few minutes and try again." });
+                return Json(StatusCodes.Status429TooManyRequests, new { success = false, message = UiText.T("Msg.Setup.TooManyCodes") });
             case SetupVerifyStatus.Ok:
                 Response.Cookies.Append(SetupGate.SessionCookieName, outcome.SessionId!, new CookieOptions
                 {
@@ -87,7 +88,7 @@ public class IndexModel : PageModel
                 });
                 return new JsonResult(new { success = true, verified = true });
             default:
-                return Json(StatusCodes.Status400BadRequest, new { success = false, message = "That code is not correct." });
+                return Json(StatusCodes.Status400BadRequest, new { success = false, message = UiText.T("Msg.Setup.WrongCode") });
         }
     }
 
@@ -146,17 +147,17 @@ public class IndexModel : PageModel
             {
                 var username = form["username"].ToString();
                 var errors = AdminErrors(username, form["password"].ToString(), form["confirm"].ToString());
-                return new JsonResult(new { success = errors.Count == 0, errors });
+                return new JsonResult(new { success = errors.Count == 0, errors = errors.ToDictionary(e => e.Key, e => UiText.Message(e.Value)) });
             }
             case "network":
             {
                 var ip = form["advertisedIp"].ToString();
                 return GameServerSettingsService.IsValidAdvertisedIp(ip)
                     ? new JsonResult(new { success = true })
-                    : Json(StatusCodes.Status400BadRequest, new { success = false, message = $"'{ip.Trim()}' is not a valid IP address (four decimal numbers 0-255, or IPv6)." });
+                    : Json(StatusCodes.Status400BadRequest, new { success = false, message = UiText.Message($"'{ip.Trim()}' is not a valid IP address (four decimal numbers 0-255, or IPv6).") });
             }
             default:
-                return Json(StatusCodes.Status400BadRequest, new { success = false, message = "Unknown step." });
+                return Json(StatusCodes.Status400BadRequest, new { success = false, message = UiText.T("Msg.Setup.UnknownStep") });
         }
     }
 
@@ -181,11 +182,11 @@ public class IndexModel : PageModel
             case FirstRunFinishOutcome.Gone:
                 return NotFound();
             case FirstRunFinishOutcome.SessionEnded:
-                return Json(StatusCodes.Status401Unauthorized, new { success = false, code = "session", message = result.Message });
+                return Json(StatusCodes.Status401Unauthorized, new { success = false, code = "session", message = UiText.Message(result.Message) });
             case FirstRunFinishOutcome.Invalid:
-                return Json(StatusCodes.Status400BadRequest, new { success = false, field = result.Field, message = result.Message });
+                return Json(StatusCodes.Status400BadRequest, new { success = false, field = result.Field, message = UiText.Message(result.Message) });
             case FirstRunFinishOutcome.Failed:
-                return Json(StatusCodes.Status500InternalServerError, new { success = false, field = result.Field, message = result.Message });
+                return Json(StatusCodes.Status500InternalServerError, new { success = false, field = result.Field, message = UiText.Message(result.Message) });
         }
 
         // Same options Login uses for a session without "remember me".

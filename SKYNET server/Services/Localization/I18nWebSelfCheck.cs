@@ -21,10 +21,10 @@ namespace SKYNET_server.Services.Localization;
 /// background threads staying English, and number/date formatting that does not change with the language.
 /// Uses its own temporary data and a loopback port; never a running server.
 /// </summary>
-public static class I18nWebSelfCheck
+public static partial class I18nWebSelfCheck
 {
     // Keys whose Spanish text is legitimately identical to the English one (a name or a loanword shared by both).
-    private static readonly HashSet<string> SameInBoth = new(StringComparer.Ordinal) { "Layout.Nav.Admin", "Error.Page.Title" };
+    private static readonly HashSet<string> SameInBoth = new(StringComparer.Ordinal) { "Layout.Nav.Admin", "Error.Page.Title", "Friends.Index.Eyebrow", "Friends.Index.Total", "Games.Index.HoursValue", "Stats.Index.BadgeOk" };
 
     public static bool Run(Action<string> write)
     {
@@ -43,6 +43,8 @@ public static class I18nWebSelfCheck
             ChooseTable(Check);
             ReturnUrlRules(Check);
             CheckResources(Check);
+            ServiceTexts(Check);
+            Lint(Check);
             Background(Check);
             RunHttp(work, Check);
         }
@@ -187,12 +189,19 @@ public static class I18nWebSelfCheck
         var used = new HashSet<string>(StringComparer.Ordinal);
         var usedByScript = new HashSet<string>(StringComparer.Ordinal);
         var razorKey = new Regex(@"\bL\[\s*""([^""]+)""");
-        var scriptKey = new Regex(@"SN\.t\(\s*['""]([^'""]+)['""]");
+        var codeKey = new Regex(@"\bUiText\.T\(\s*""([^""]+)""");
+        var scriptKey = new Regex(@"['""](Js\.[A-Za-z0-9.]+)['""]");
         foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "Pages"), "*.cshtml", SearchOption.AllDirectories))
         {
             var content = File.ReadAllText(file);
             foreach (Match m in razorKey.Matches(content)) used.Add(m.Groups[1].Value);
             foreach (Match m in scriptKey.Matches(content)) usedByScript.Add(m.Groups[1].Value);
+        }
+
+        // Keys that page models and services ask for in code (messages, titles).
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "Pages"), "*.cs", SearchOption.AllDirectories).Concat(Directory.EnumerateFiles(Path.Combine(root, "Services", "Localization"), "*.cs")))
+        {
+            foreach (Match m in codeKey.Matches(File.ReadAllText(file))) used.Add(m.Groups[1].Value);
         }
 
         foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "wwwroot", "js"), "*.js", SearchOption.TopDirectoryOnly))
@@ -202,8 +211,10 @@ public static class I18nWebSelfCheck
 
         var missing = used.Concat(usedByScript).Where(k => !enMap.ContainsKey(k)).Distinct().ToList();
         check(missing.Count == 0, $"key usage: every key used in pages and scripts exists{(missing.Count > 0 ? " (missing: " + string.Join(", ", missing) + ")" : "")} ({used.Count} in pages, {usedByScript.Count} in scripts)");
-        var unusedJs = enMap.Keys.Where(k => k.StartsWith("Js.", StringComparison.Ordinal) && !usedByScript.Contains(k)).ToList();
-        var unusedPage = enMap.Keys.Where(k => !k.StartsWith("Js.", StringComparison.Ordinal) && !used.Contains(k)).ToList();
+        // Svc.* (English service texts) and Data.Value.* (state values) are looked up by their English text at display, so no source names them.
+        bool Dynamic(string k) => k.StartsWith("Svc.", StringComparison.Ordinal) || k.StartsWith("Data.Value.", StringComparison.Ordinal);
+        var unusedJs = enMap.Keys.Where(k => k.StartsWith("Js.", StringComparison.Ordinal) && !usedByScript.Contains(k) && !used.Contains(k)).ToList();
+        var unusedPage = enMap.Keys.Where(k => !k.StartsWith("Js.", StringComparison.Ordinal) && !used.Contains(k) && !Dynamic(k)).ToList();
         check(unusedJs.Count == 0 && unusedPage.Count == 0, $"key usage: no orphan keys{(unusedJs.Count + unusedPage.Count > 0 ? " (" + string.Join(", ", unusedJs.Concat(unusedPage)) + ")" : "")}");
         check(usedByScript.All(k => k.StartsWith("Js.", StringComparison.Ordinal)), "key usage: scripts only ask for Js.* keys");
     }
@@ -261,12 +272,19 @@ public static class I18nWebSelfCheck
         lock (fixture.StateSync)
         {
             apiState.Users[76561197960287930UL] = new ApiUser { SteamId = 76561197960287930UL, PersonaName = "alice" };
+            apiState.Users[76561197960287931UL] = new ApiUser { SteamId = 76561197960287931UL, PersonaName = "carol", PersonaState = 1 };
+            apiState.Users[76561197960287932UL] = new ApiUser { SteamId = 76561197960287932UL, PersonaName = "dave" };
+            apiState.Users[76561197960287933UL] = new ApiUser { SteamId = 76561197960287933UL, PersonaName = "erin" };
         }
 
         builder.Services.AddSkynetLocalization();
         builder.Services.AddRazorPages();
         builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(work, "dpkeys")));
         builder.Services.AddSingleton(fixture.State);
+        var setupGate = new SetupGate(work);
+        setupGate.Evaluate(() => false); // pending: the wizard page is served and a code exists
+        builder.Services.AddSingleton(setupGate);
+        builder.Services.AddSingleton(new GameServerSettingsService(builder.Environment, builder.Configuration, Microsoft.Extensions.Logging.Abstractions.NullLogger<GameServerSettingsService>.Instance));
         builder.Services.AddSingleton(fixture.Catalog);
         builder.Services.AddSingleton(fixture.Audit);
         var app = builder.Build();
@@ -414,6 +432,8 @@ public static class I18nWebSelfCheck
                 var result = Send(request);
                 return result.Status == HttpStatusCode.OK ? Regex.Replace(result.Body, "\"nowUtc\":\"[^\"]*\"", "\"nowUtc\":\"-\"") : $"HTTP {(int)result.Status}"; // the clock is the only volatile field
             }
+
+            RenderPages(http, fixture, setupGate, check);
 
             var jsonEn = AdminState("en");
             var jsonEs = AdminState("es");

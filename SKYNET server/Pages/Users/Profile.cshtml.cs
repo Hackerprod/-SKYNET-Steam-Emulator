@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SKYNET_server.Models;
 using SKYNET_server.Services;
+using SKYNET_server.Services.Localization;
 
 namespace SKYNET_server.Pages.Users;
 
@@ -22,7 +23,7 @@ public class ProfileModel : StatusPageModel
 
     public IActionResult OnGet()
     {
-        ViewData["Title"] = "Profile";
+        ViewData["Title"] = UiText.T("Users.Profile.PageTitle");
         return LoadPage();
     }
 
@@ -54,13 +55,13 @@ public class ProfileModel : StatusPageModel
         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
         {
             // relationship = what the viewer really has now; the page renders its buttons from it.
-            return new JsonResult(new { success = result.Success, message = result.Message, relationship = result.Relationship })
+            return new JsonResult(new { success = result.Success, message = UiText.Message(result.Message), relationship = result.Relationship })
             {
                 StatusCode = result.Status
             };
         }
 
-        SetStatus(result.Success ? result.Message : "Could not update the relationship. " + result.Message, result.Success);
+        SetStatus(result.Success ? UiText.Message(result.Message) : UiText.T("Msg.Friends.ActionFailed", UiText.Message(result.Message)), result.Success);
         return RedirectToPage(new { steamId = SteamId });
     }
 }

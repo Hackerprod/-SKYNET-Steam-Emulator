@@ -1,5 +1,6 @@
 @page "/achievements"
 @model SKYNET_server.Pages.Achievements.IndexModel
+@using SKYNET_server.Services.Localization
 @{
     var unlockedCount = Model.Achievements.Count(achievement => achievement.Unlocked);
     var inProgressCount = Model.Achievements.Count(achievement => !achievement.Unlocked && achievement.Progress > 0);
@@ -12,21 +13,21 @@
         <header class="relative overflow-hidden rounded-2xl border border-skynet-border bg-skynet-card p-5 md:p-8">
             <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(59,130,246,0.08),transparent_70%)] z-0"></div>
             <div class="relative z-10 space-y-4">
-                <span class="text-[10px] px-2.5 py-1 rounded-full font-black bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/30 uppercase tracking-[0.2em]">Achievement Matrix</span>
-                <h1 class="text-3xl md:text-4xl font-black text-white leading-tight md:leading-tight">Rarity and Unlocks.</h1>
-                <p class="max-w-2xl text-skynet-muted text-sm leading-relaxed">Track your completion progress, view the rarity of your achievements and review the most important milestones of your career on the server.</p>
+                <span class="text-[10px] px-2.5 py-1 rounded-full font-black bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/30 uppercase tracking-[0.2em]">@L["Stats.Index.Eyebrow"]</span>
+                <h1 class="text-3xl md:text-4xl font-black text-white leading-tight md:leading-tight">@L["Stats.Index.Title"]</h1>
+                <p class="max-w-2xl text-skynet-muted text-sm leading-relaxed">@L["Stats.Index.Subtitle"]</p>
 
                 <div class="grid grid-cols-3 gap-2 md:gap-4 mt-6 md:mt-8">
                     <div class="p-3 md:p-4 rounded-xl bg-skynet-black border border-skynet-border text-center">
-                        <p class="text-[9px] font-black text-skynet-accent uppercase tracking-widest mb-1">Unlocked</p>
+                        <p class="text-[9px] font-black text-skynet-accent uppercase tracking-widest mb-1">@L["Stats.Index.Unlocked"]</p>
                         <p class="text-2xl md:text-3xl font-black text-white">@unlockedCount</p>
                     </div>
                     <div class="p-3 md:p-4 rounded-xl bg-skynet-black border border-skynet-border text-center">
-                        <p class="text-[9px] font-black text-purple-500 uppercase tracking-widest mb-1">In Progress</p>
+                        <p class="text-[9px] font-black text-purple-500 uppercase tracking-widest mb-1">@L["Stats.Index.InProgress"]</p>
                         <p class="text-2xl md:text-3xl font-black text-white">@inProgressCount</p>
                     </div>
                     <div class="p-3 md:p-4 rounded-xl bg-skynet-black border border-skynet-border text-center">
-                        <p class="text-[9px] font-black text-yellow-500 uppercase tracking-widest mb-1">Legendary</p>
+                        <p class="text-[9px] font-black text-yellow-500 uppercase tracking-widest mb-1">@L["Stats.Index.Legendary"]</p>
                         <p class="text-2xl md:text-3xl font-black text-white">@legendaryCount</p>
                     </div>
                 </div>
@@ -35,10 +36,10 @@
 
         <aside class="relative overflow-hidden rounded-2xl border border-skynet-border bg-skynet-card p-5 md:p-8 flex flex-col justify-center">
             <div class="relative z-10">
-                <span class="text-[10px] font-black text-skynet-muted uppercase tracking-widest mb-4 block">Completion Rate</span>
+                <span class="text-[10px] font-black text-skynet-muted uppercase tracking-widest mb-4 block">@L["Stats.Index.CompletionRate"]</span>
                 <div class="p-6 rounded-2xl bg-skynet-black border border-skynet-border text-center">
                     <p class="text-5xl md:text-6xl font-black text-white tracking-tighter">@completionRate<span class="text-2xl text-skynet-muted">%</span></p>
-                    <p class="text-xs font-bold text-skynet-muted mt-2 uppercase tracking-widest">Global Progress</p>
+                    <p class="text-xs font-bold text-skynet-muted mt-2 uppercase tracking-widest">@L["Stats.Index.GlobalProgress"]</p>
                     <div class="mt-6 h-3 rounded-full bg-skynet-dark overflow-hidden">
                         <div class="h-full bg-skynet-accent transition-all duration-1000" style="width: @completionRate%"></div>
                     </div>
@@ -49,12 +50,12 @@
 
     <section class="rounded-2xl border border-skynet-border bg-skynet-card">
         <div class="border-b border-skynet-border px-4 md:px-5 py-4">
-            <h2 class="text-sm font-black uppercase tracking-widest text-white">Stats</h2>
+            <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Stats.Index.StatsTitle"]</h2>
         </div>
         <div class="divide-y divide-skynet-border">
             @if (Model.Stats.Stats.Count == 0)
             {
-                <p class="px-4 md:px-5 py-6 text-sm text-skynet-muted">No saved stats.</p>
+                <p class="px-4 md:px-5 py-6 text-sm text-skynet-muted">@L["Stats.Index.NoStats"]</p>
             }
             @foreach (var stat in Model.Stats.Stats.OrderBy(s => s.Name))
             {
@@ -74,21 +75,21 @@
                     <div class="flex items-start justify-between gap-3 mb-4">
                         <div class="flex items-center gap-3 md:gap-4 min-w-0">
                             <div class="w-12 h-12 shrink-0 rounded-xl bg-skynet-black border border-skynet-border flex items-center justify-center text-xs font-black uppercase tracking-widest group-hover:scale-110 transition-transform @(achievement.Unlocked ? "text-skynet-accent opacity-100" : "text-skynet-muted opacity-60")">
-                                @(achievement.Unlocked ? "OK" : "LOCK")
+                                @(achievement.Unlocked ? L["Stats.Index.BadgeOk"].Value : L["Stats.Index.BadgeLock"].Value)
                             </div>
                             <div class="min-w-0">
                                 <span class="text-[9px] font-black text-skynet-muted uppercase tracking-widest">@achievement.Game</span>
                                 <h2 class="text-lg md:text-xl break-words font-black text-white mt-0.5 group-hover:text-skynet-accent transition-colors">@achievement.Title</h2>
                             </div>
                         </div>
-                        <span class="shrink-0 text-[9px] px-2 py-1 rounded bg-skynet-black text-skynet-accent border border-skynet-accent/30 font-black uppercase tracking-widest">@achievement.Rarity</span>
+                        <span class="shrink-0 text-[9px] px-2 py-1 rounded bg-skynet-black text-skynet-accent border border-skynet-accent/30 font-black uppercase tracking-widest">@UiText.Known(achievement.Rarity)</span>
                     </div>
 
-                    <p class="text-sm text-skynet-muted leading-relaxed mb-6 h-10 line-clamp-2">@achievement.Description</p>
+                    <p class="text-sm text-skynet-muted leading-relaxed mb-6 h-10 line-clamp-2">@UiText.Known(achievement.Description)</p>
 
                     <div class="space-y-2">
                         <div class="flex items-center justify-between text-[10px] font-black uppercase tracking-widest">
-                            <span class="@(achievement.Unlocked ? "text-green-500" : "text-skynet-muted")">@(achievement.Unlocked ? "Unlocked" : "In Progress")</span>
+                            <span class="@(achievement.Unlocked ? "text-green-500" : "text-skynet-muted")">@(achievement.Unlocked ? L["Stats.Index.StateUnlocked"].Value : L["Stats.Index.StateInProgress"].Value)</span>
                             <span class="text-skynet-accent">@achievement.Progress%</span>
                         </div>
                         <div class="h-1.5 rounded-full bg-skynet-dark overflow-hidden">

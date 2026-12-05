@@ -1,12 +1,12 @@
 ﻿@page
 @model PrivacyModel
 @{
-    ViewData["Title"] = "Privacy Policy";
+    ViewData["Title"] = L["Privacy.Page.Title"].Value;
 }
 
 <div class="space-y-6">
     <div class="rounded-2xl border border-skynet-border bg-skynet-card p-8">
-        <h1 class="text-3xl font-black text-white">Privacy Policy</h1>
-        <p class="mt-4 text-skynet-muted">This page details the site's privacy policy.</p>
+        <h1 class="text-3xl font-black text-white">@L["Privacy.Page.Title"]</h1>
+        <p class="mt-4 text-skynet-muted">@L["Privacy.Page.Body"]</p>
     </div>
 </div>
