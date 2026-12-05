@@ -624,6 +624,23 @@ internal static partial class UpdateSelfCheck
         r = await h.Go(fake, root1c);
         Check(r.Ok && InstallRecord.ReadHeader(root1c)?.State == "clean", "adv1: when the server serves the right build again, UPDATE finishes the repair");
 
+        // adv5: no usable record while the files are the server's version
+        var damaged = new[] { "absent", "garbage" };
+        foreach (var kind in damaged)
+        {
+            var root5 = NewInstall(work, "adv5" + kind, B);
+            File.WriteAllBytes(P(root5, "game/dota/pak01_dir.vpk"), A[2].Data);
+            if (kind == "garbage") { Directory.CreateDirectory(InstallRecord.Folder(root5)); File.WriteAllText(Path.Combine(InstallRecord.Folder(root5), "install.json"), "{{ not json"); }
+            var st = await Run(fake, Exe(root5), full: true);
+            Check(st.State == UpdateState.UpdateAvailable && st.Verified && st.LocalVersion == st.ServerVersion && UpdateGate.CanUpdate(st, out _) && st.Headline.Contains("repairs"), "adv5 (" + kind + " record): a full check that finds changed files enables UPDATE even at the same version");
+            r = await h.Go(fake, root5);
+            Check(r.Ok && TreeIs(root5, B) && InstallRecord.ReadHeader(root5)?.State == "clean", "adv5 (" + kind + " record): UPDATE hashes the install, repairs the file and writes a clean record (" + r.Message + ")");
+        }
+        var root5c = NewInstall(work, "adv5clean", B);
+        var snap5 = Snapshot(root5c);
+        r = await h.Go(fake, root5c);
+        Check(r.Outcome == ApplyOutcome.AlreadyCurrent && Snapshot(root5c) == snap5 && NoUpdateFolder(root5c), "adv5: with no record and nothing different, UPDATE says current and writes nothing");
+
         // adv2: read-only files
         var root2 = NewInstall(work, "adv2", A);
         var pak = P(root2, "game/dota/pak01_dir.vpk");

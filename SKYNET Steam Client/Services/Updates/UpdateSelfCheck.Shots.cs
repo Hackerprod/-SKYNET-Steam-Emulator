@@ -32,6 +32,7 @@ internal static class UpdateSelfCheckShots
             ("update-nospace", null, false),
             ("update-newer", null, false),
             ("update-done", null, false),
+            ("unfinished", new UpdateStatus { State = UpdateState.UpToDate, Unfinished = true, LocalVersion = 7007, ServerVersion = 7007 }, false),
         };
         foreach (var scale in new[] { 1.0, 1.5 })
         {
@@ -58,6 +59,7 @@ internal static class UpdateSelfCheckShots
                 switch (c.Name)
                 {
                     case "update-available":
+                    case "unfinished":
                         update.IsEnabled = true;
                         break;
                     case "update-running":
@@ -101,6 +103,34 @@ internal static class UpdateSelfCheckShots
                 using (var fs = File.Create(Path.Combine(dir, c.Name + "-" + (int)(scale * 100) + ".png"))) enc.Save(fs);
                 win.Close();
             }
+
+            // the confirmation the Play button shows for an unfinished update
+            var dlg = Dialog.ForPicture("Unfinished update", InstallRecord.UnfinishedMessage(UnfinishedExe) ?? "", "LAUNCH ANYWAY");
+            dlg.WindowStartupLocation = WindowStartupLocation.Manual; dlg.Left = 40; dlg.Top = 40;
+            dlg.Show();
+            dlg.UpdateLayout();
+            Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.ApplicationIdle, new Action(() => { }));
+            var dw = (int)Math.Ceiling(dlg.ActualWidth * scale); var dh = (int)Math.Ceiling(dlg.ActualHeight * scale);
+            var dbmp = new RenderTargetBitmap(dw, dh, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+            dbmp.Render(dlg);
+            var denc = new PngBitmapEncoder();
+            denc.Frames.Add(BitmapFrame.Create(dbmp));
+            using (var dfs = File.Create(Path.Combine(dir, "launch-anyway-" + (int)(scale * 100) + ".png"))) denc.Save(dfs);
+            dlg.Close();
+            try { Directory.Delete(Path.Combine(Path.GetTempPath(), "skynet-shot-" + System.Diagnostics.Process.GetCurrentProcess().Id), true); } catch (Exception) { }
+        }
+    }
+
+    // a throw-away install whose record says the update was not finished, so the dialog shows the real text
+    private static string UnfinishedExe
+    {
+        get
+        {
+            var root = Path.Combine(Path.GetTempPath(), "skynet-shot-" + System.Diagnostics.Process.GetCurrentProcess().Id);
+            Directory.CreateDirectory(Path.Combine(root, "game", "dota"));
+            File.WriteAllText(Path.Combine(root, "game", "dota", "steam.inf"), "ClientVersion=7007");
+            InstallRecord.WriteHeader(root, 570, new InstallHeader { State = "updating" });
+            return Path.Combine(root, "game", "bin", "win64", "dota2.exe");
         }
     }
 

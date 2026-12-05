@@ -27,6 +27,18 @@ public partial class Dialog : Window
         return d.ShowDialog() == true;
     }
 
+    /// <summary>A confirmation window that is not shown modally (the self-check renders it to a picture).</summary>
+    internal static Window ForPicture(string title, string message, string okText)
+    {
+        var d = new Dialog();
+        d.TitleText.Text = title;
+        d.MessageText.Text = message;
+        d.OkBtn.Content = okText;
+        d.CancelBtn.Visibility = Visibility.Visible;
+        d.CancelBtn.IsDefault = true;
+        return d;
+    }
+
     /// <summary>Single-button information dialog.</summary>
     public static void Info(Window? owner, string title, string message)
     {

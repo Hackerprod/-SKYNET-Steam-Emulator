@@ -58,6 +58,8 @@ internal static class UpdateGate
         reason = "";
         if (s == null) { reason = "Run a check first."; return false; }
         if (s.Unfinished && !s.ManagedBySteam && (s.State == UpdateState.UpToDate || s.State == UpdateState.UpdateAvailable) && !(s.LocalVersion > s.ServerVersion && s.ServerVersion != 0)) return true;
+        // same version but a full check found different files (a damaged install, or a record that was lost): UPDATE repairs them
+        if (!s.ManagedBySteam && s.State == UpdateState.UpdateAvailable && s.Verified && s.ChangedFiles > 0 && s.ServerVersion != 0 && s.LocalVersion == s.ServerVersion) return true;
         if (s.ManagedBySteam) { reason = "This install belongs to Steam: update it from Steam. SKYNET only checks."; return false; }
         if (s.State != UpdateState.UpdateAvailable) { reason = s.State == UpdateState.UpToDate ? "Nothing to update." : "Not available right now."; return false; }
         if (s.LocalVersion != 0 && s.ServerVersion != 0 && s.LocalVersion >= s.ServerVersion)

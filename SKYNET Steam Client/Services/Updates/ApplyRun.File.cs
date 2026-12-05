@@ -256,6 +256,7 @@ internal sealed partial class ApplyRun
             {
                 var busy = Busy(false);
                 if (busy != null) throw new ApplyStop(R(ApplyOutcome.GameRunning, "The game was started while updating (" + busy + "). Close it and press UPDATE to continue.", true));
+                // Known limit: a folder could still be swapped for a link in the few milliseconds between this check and the Replace/Move below.
                 RecheckPath(file.Path, dest);
                 try
                 {

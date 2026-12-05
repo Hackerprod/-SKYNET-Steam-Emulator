@@ -136,15 +136,23 @@ internal sealed partial class ApplyRun
 
     private static int Backoff(int attempt) => attempt <= 1 ? 1000 : attempt == 2 ? 3000 : 9000;
 
-    private bool _repair;
+    // No usable record while the install is the server's version: nothing is known about how it got there.
+    private bool _recordUnknown;
 
-    // An unfinished earlier update (steam.inf may already be the new one) is never "already current": it is verified and finished.
+    // Criterion for "already current". A readable, clean record plus an equal steam.inf is enough. An unfinished record (steam.inf may already be the
+    // new one) or a missing/unreadable record is not: the files are then compared by hash (repair mode), because a size or version look cannot prove them.
+    // The by-size check of the settings window stays the quick first look; when a full check finds differences UPDATE is enabled whatever the record says.
+    // With nothing found by that hash pass a record-less install is reported as current without writing anything.
     private GuardResult Guard(uint serverVersion, ulong serverBuild)
     {
         var header = InstallRecord.ReadHeader(_root);
         var g = VersionGuard.Evaluate(UpdateLayout.ReadClientVersion(_root), header?.ClientVersion ?? 0, header?.BuildId ?? 0, serverVersion, serverBuild);
         var unfinished = header != null && (header.State == "updating" || header.State == "needs-repair");
-        if (unfinished && g.Verdict == GuardVerdict.AlreadyCurrent) { _repair = true; return new GuardResult { Verdict = GuardVerdict.Proceed }; }
+        if (g.Verdict == GuardVerdict.AlreadyCurrent && (unfinished || header == null))
+        {
+            _recordUnknown = header == null;
+            return new GuardResult { Verdict = GuardVerdict.Proceed };
+        }
         if (unfinished && g.Verdict == GuardVerdict.LocalNewer) g.Message += " An earlier update was not finished and cannot be completed from this server; you can still launch the game anyway.";
         return g;
     }
@@ -203,6 +211,8 @@ internal sealed partial class ApplyRun
         var plan = await Task.Run(() => UpdatePlanner.PlanByHash(_manifest, _root, (d, t) => { _bytesDone = d; Report(false); }, ct), ct).ConfigureAwait(false);
         if (plan == null) return R(ApplyOutcome.UnsafePath, "A path of the file list does not fit in this folder, so nothing was changed.");
         _bytesDone = 0;
+        if (_recordUnknown && plan.ChangedList.Count == 0)
+            return R(ApplyOutcome.AlreadyCurrent, "You already have the server's version, and every file matches it.");
 
         var staging = Path.Combine(InstallRecord.Folder(_root), "staging");
         long existing = 0;

@@ -52,6 +52,7 @@ internal sealed class UpdateStatus
                 default: text = "The check failed."; break;
             }
             if (Detail.Length > 0 && (State == UpdateState.Error || State == UpdateState.Unsupported)) text += " " + Detail;
+            if (State == UpdateState.UpdateAvailable && Verified && ChangedFiles > 0 && LocalVersion != 0 && LocalVersion == ServerVersion && !ManagedBySteam) text += " The version matches but files differ: UPDATE repairs them.";
             if (Unfinished && !ManagedBySteam && (State == UpdateState.UpToDate || State == UpdateState.UpdateAvailable)) text += " A previous update was not finished: UPDATE checks every file against the server and finishes it.";
             if (ManagedBySteam && State != UpdateState.Unsupported) text += " This install belongs to Steam: update it from Steam; SKYNET only checks.";
             return text;
