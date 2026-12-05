@@ -33,8 +33,8 @@ Launcher CLI: `"SKYNET Steam Client.exe" --launch <game exe|game id> [--role cli
 
 Build `DeveloperTools/SkynetHookCheck` (Release, net472), then:
 
-- `SkynetHookCheck.exe selftest`: builds every embedded spec offline and exercises small interfaces through native vtables; expect the totals shown in the self-test step of `.github/workflows/ci.yml`. It also covers stall diagnostics, the net relay (`NetRelayChecks`) and the GC bridge (`GcBridgeChecks`).
-- `SkynetHookCheck.exe stall`, `iat <steam_api64.dll>` (lists the 14 patched imports of a game's DLL).
+- `SkynetHookCheck.exe selftest`: builds every embedded spec offline and exercises small interfaces through native vtables; expect the totals shown in the self-test step of `.github/workflows/ci.yml`. It also covers the net relay (`NetRelayChecks`) and the GC bridge (`GcBridgeChecks`).
+- `SkynetHookCheck.exe iat <steam_api64.dll>` (lists the 14 patched imports of a game's DLL).
 - `SkynetHookCheck.exe slots --baseline DeveloperTools\SkynetHookCheck\baseline\slots.txt --hits <client hits.tsv> --hits <dedicated hits.tsv>`: every baseline slot must be hit again and overrides still active. There is one `slots*.txt` baseline per game. Slots a run never reached print as `MISSING`. Re-record a baseline only from real runs and on explicit decision, never to make a failure disappear.
 
 ## The game does not open (diagnosis)
@@ -42,12 +42,13 @@ Build `DeveloperTools/SkynetHookCheck` (Release, net472), then:
 Read evidence before theorising; read logs before blaming the network.
 
 1. Launcher: `%AppData%\SKYNET\client\launcher.log` says whether the launch was refused (no AppID, 32-bit exe, server unreachable, game already running).
-2. Hook: `<game exe folder>\SKYNET\steam_api.log` (and `steam_api.<suffix>.log`, `steam_api.pid<pid>.log` for children). Look for the last lines, `shim stats:` (every minute), and the stall lines `STALL <ms> ms in <call>`, `STALL-GAP`, `STALL-PROCESS`. A gap is not always a fault: level loads can pause a game for seconds.
+2. Hook: `<game exe folder>\SKYNET\steam_api.log` (and `steam_api.<suffix>.log`, `steam_api.pid<pid>.log` for children). Look at the last lines of the log and the `shim stats:` line (written every minute).
 3. `SKYNET\steam_api.hits.tsv`: the interface slots the game reached and the first caller; a slot the game needs but nothing answers shows as not overridden. `iface_nospec` in the stats line means an interface version has no spec.
 4. `SKYNET\steam_api.ini`: correct `AppId` (from `steam_appid.txt` next to the exe, else the library entry) and `ServerUrl`; the server answers on that URL (UDP discovery on 27081 when the URL is not set).
 5. Timing-sensitive games: `GET /api/games/{appId}/compat` and the launcher environment `SKYNET_INJECT_WAIT_MODULE` / `SKYNET_INJECT_DELAY_MS` (inject after a module loads, plus a settle time).
 6. Workshop issues: `SKYNET_UGC_TRACE=1` writes a redacted `ugc-trace.log` beside the hook log.
 7. A dedicated server: read its own console/log first (`.tmp\dota_dedicated_*` for Dota) before suspecting the network.
 
-Ask the user for: the game and its version, whether its exe is 64-bit, the contents of the hook log (last 100 lines and any STALL lines), the launcher log, and whether the same game runs on another machine.
+Ask the user for: the game and its version, whether its exe is 64-bit, the contents of the hook log (its last 100 lines), the launcher log, and whether the same game runs on another machine.
+If you change emulation and the evidence needs a capture of the real Steam behaviour, ask the user to record it (see `skynet-dota-gc`, Learning the real flow) instead of guessing the values.
 Do not state that a particular game works or fails unless a log or run proves it.

@@ -16,20 +16,22 @@ Pick the checks from what you touched, run them, and report what you could not r
 | `SKYNET Steam Client/` | `dotnet build "SKYNET Steam Client/SKYNET Steam Client.csproj" -c Release` (also builds the hook) |
 | `SKYNET server/GC/570` | `npm test` in that folder, rebuild the server, `--verify-gc-ts` |
 | `SKYNET server/Backends` | `npm test` in that folder, `--verify-backends`, `--verify-netrelay` |
-| Razor pages / `wwwroot` | build; `npm run css:build` in `SKYNET server` only if Tailwind classes changed; `node tools/verify-setup-http.mjs` / `verify-setup-ui.mjs` / `verify-coordinators-ui.mjs` for setup and admin pages |
+| Razor pages / `wwwroot` | build; `npm run css:build` (inside `SKYNET server`) only if Tailwind classes changed; from `<repo>`: `node tools/verify-setup-http.mjs` / `verify-setup-ui.mjs` / `verify-coordinators-ui.mjs` for setup and admin pages |
 | `.github/workflows/ci.yml` | keep it consistent with the commands below; CI is the minimum bar |
 
 The CI workflow (`.github/workflows/ci.yml`) is the reference list of what must stay green: server build plus self-checks, launcher build, hook build plus `selftest`. The `selftest` totals (interface objects, slots, problems) are printed in the workflow's self-test step; compare against that line, do not memorize a number.
 
 ## Server self-checks
 
-Run from the build output; each exits non-zero on failure and binds no port:
+Build first (`dotnet build "SKYNET server/SKYNET server.csproj" -c Debug`; use `-c Release` and `bin\Release\net8.0` if that is the configuration you built). Launch from `SKYNET server` (`cd "<repo>/SKYNET server"`); each check exits non-zero on failure and binds no port:
 
 ```powershell
-dotnet "SKYNET server\bin\Debug\net8.0\SKYNET server.dll" --verify-<name>
+dotnet "bin\Debug\net8.0\SKYNET server.dll" --verify-<name>
 ```
 
-Names present in `SKYNET server/Program.cs`: `persistence`, `presence`, `identity`, `friends`, `compat`, `workshop`, `setup`, `updates`, `client-updates`, `gc-switch`, `gc-ts`, `dota-cosmetics`, `backends`, `netrelay`, `webapi`, `p2p`. Confirm with `grep -n '"--verify-' "SKYNET server/Program.cs"` since flags are added over time. Run the ones for the area you touched plus `persistence` and `identity` when state or IDs are involved. Run them from `SKYNET server` with `SKYNET_GC_ROOT` unset (that variable repoints the GC catalog and hides the fixture's sample coordinator).
+Names present in `SKYNET server/Program.cs`: `persistence`, `presence`, `identity`, `friends`, `compat`, `workshop`, `setup`, `updates`, `client-updates`, `gc-switch`, `gc-ts`, `dota-cosmetics`, `backends`, `netrelay`, `webapi`, `p2p`. Confirm with `grep -n '"--verify-' "SKYNET server/Program.cs"` since flags are added over time. Run the ones for the area you touched plus `persistence` and `identity` when state or IDs are involved. Keep `SKYNET_GC_ROOT` unset (that variable repoints the GC catalog and hides the fixture's sample coordinator).
+
+Where each command runs from: `dotnet build` and the git-level commands from `<repo>`; `--verify-*` and `npm run css:build` from `SKYNET server`; `npm test` from `SKYNET server/Backends` or `SKYNET server/GC/570`; `node tools/verify-*.mjs` from `<repo>` (the scripts are in the root `tools/` folder).
 
 ## Safe execution
 

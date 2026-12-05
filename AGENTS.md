@@ -36,6 +36,7 @@ Use four roles for any non-trivial change. Each role is a separate agent (or a s
 | D, result validator | Reviews the diff and regressions in other areas, runs the checks, and writes adversarial tests (inputs the author did not think of; try to break it). | PASS or FAIL of the result. |
 
 - Nothing lands without D at PASS.
+- The collaborating agent never merges or lands a change. After D passes it opens or updates the pull request and the maintainer decides. Only whoever the maintainer explicitly delegates for that task may merge.
 - If a role pair does not converge after 3 rounds, stop and escalate to the maintainer with both positions.
 - A trivial, obvious task (typo, one-line fix) may skip A and B, never C then D.
 - A and B must leave a written record of the files they read; "looked fine" is not a validation.
