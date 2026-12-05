@@ -145,6 +145,7 @@ internal sealed partial class ApplyRun
         _stats.Remove(rel); _verifiedAt.Remove(rel);
         _preMatch = (-1, -1);
         await CommitAsync(file, full, partPath, ct).ConfigureAwait(false);
+        _written.Add(rel);
         // the stamp counts only if the file is still what it was when the read-back started: stat, read-back, stat again
         try
         {

@@ -202,6 +202,10 @@ internal sealed partial class ApplyRun
 
     // No usable record while the install is the server's version: nothing is known about how it got there.
     private bool _recordUnknown;
+    // the header says an update was not finished: it is completed by the normal path, never answered "already current"
+    private bool _unfinished;
+    // files this run swapped in (the launcher installed them)
+    private readonly HashSet<string> _written = new(StringComparer.OrdinalIgnoreCase);
 
     // Criterion for "already current". A readable, clean record plus an equal steam.inf is enough. An unfinished record (steam.inf may already be the
     // new one) or a missing/unreadable record is not: the files are then compared by hash (repair mode), because a size or version look cannot prove them.
@@ -212,6 +216,7 @@ internal sealed partial class ApplyRun
         var header = InstallRecord.ReadHeader(_root);
         var g = VersionGuard.Evaluate(UpdateLayout.ReadClientVersion(_root), header?.ClientVersion ?? 0, header?.BuildId ?? 0, serverVersion, serverBuild);
         var unfinished = header != null && (header.State == "updating" || header.State == "needs-repair");
+        _unfinished = unfinished;
         if (g.Verdict == GuardVerdict.AlreadyCurrent && (unfinished || header == null || _req.ForceCompare))
         {
             _recordUnknown = header == null;
@@ -286,12 +291,12 @@ internal sealed partial class ApplyRun
         _bytesDone = 0;
         _stats = plan.Matched;
         _verifiedAt = plan.VerifiedAt;
-        if (plan.ChangedList.Count == 0 && (_recordUnknown || _acfOnly || _req.ForceCompare))
+        if (plan.ChangedList.Count == 0 && (_recordUnknown || _acfOnly || (_req.ForceCompare && !_unfinished)))
         {
             // every file matches: keep what was learned (the record only, never game files or the install header), when no other launcher holds the folder
             if (TakeLock() == null)
             {
-                try { InstallRecord.WriteFiles(_root, InstallRecord.VerifiedRows(_root, _manifest.Files, _stats, _verifiedAt, InstallRecord.ReadRecord(_root))); } catch (Exception) { }
+                try { InstallRecord.SaveObservedRows(_root, InstallRecord.VerifiedRows(_root, _manifest.Files, _stats, _verifiedAt, InstallRecord.ReadRecord(_root))); } catch (Exception) { }
             }
             if (!_acfOnly) return R(ApplyOutcome.AlreadyCurrent, "You already have the server's version, and every file matches it.");
             // every file matches (just hashed): only Steam's state file lags
@@ -463,13 +468,15 @@ internal sealed partial class ApplyRun
     {
         // delete only what an earlier update of this launcher installed and the new manifest no longer lists
         var previous = InstallRecord.ReadFiles(_root);
-        if (previous != null)
+        // rows a check wrote were never installed by an update: they are not deleted (unreadable marks: nothing is deleted)
+        var observed = InstallRecord.ReadObserved(_root);
+        if (previous != null && observed != null)
         {
             var current = new HashSet<string>(full.Files.Select(f => f.Path), StringComparer.OrdinalIgnoreCase);
             var cache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             foreach (var kv in previous)
             {
-                if (current.Contains(kv.Key) || ContentExclusions.IsExcluded(kv.Key) || !ContentPathRules.TryResolve(_root, kv.Key, out var path)) continue;
+                if (current.Contains(kv.Key) || observed.Contains(kv.Key) || ContentExclusions.IsExcluded(kv.Key) || !ContentPathRules.TryResolve(_root, kv.Key, out var path)) continue;
                 try
                 {
                     var fi = new FileInfo(path);
@@ -482,6 +489,9 @@ internal sealed partial class ApplyRun
         }
 
         var list = InstallRecord.VerifiedRows(_root, _manifest.Files, _stats, _verifiedAt, null);
+        // a mark stays unless this update wrote the file itself
+        var listed = new HashSet<string>(_manifest.Files.Select(f => f.Path), StringComparer.OrdinalIgnoreCase);
+        InstallRecord.WriteObserved(_root, (observed ?? listed).Where(p => !_written.Contains(p) && listed.Contains(p)).ToList());
         InstallRecord.WriteFiles(_root, list);
 
         header.ManifestId = _manifest.ManifestId;

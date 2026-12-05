@@ -92,7 +92,7 @@ internal static partial class UpdateSelfCheck
         var stQ = await Run(fake, Exe(root1));
         Check(stQ.ExactByRecord && !stQ.Verified && stQ.State == UpdateState.UpdateAvailable && stQ.ChangedFiles == 2 && stQ.UnchangedFiles == B.Count - 2 && stQ.UnverifiedFiles == 0,
             "quick check: with the record it sees the server's same-size change in pak01 and the new steam.inf (2 differ, " + (B.Count - 2) + " unchanged) without reading a file (" + stQ.Headline + ")");
-        Check(Directory.GetFiles(InstallRecord.Folder(root1)).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(new[] { "files.json", "lock" }), "quick check: wrote nothing");
+        Check(Directory.GetFiles(InstallRecord.Folder(root1)).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(new[] { "files.json", "lock", "observed.json" }), "quick check: wrote nothing");
         n = await Reads(async () => r = await h.Go(fake, root1));
         Check(r.Ok && TreeIs(root1, V2) && n == 2, "fast UPDATE: only steam.inf and pak01 (same size, new content) were read, the other " + (B.Count - 2) + " files were not (" + n + " read; " + r.Outcome + " " + r.Message + ")");
         var rows2 = InstallRecord.ReadRecord(root1)!;
@@ -286,6 +286,63 @@ internal static partial class UpdateSelfCheck
             Check(stL.Verified && !stL.RecordWritten && !File.Exists(FilesJson(rootF3)), "full check: while another launcher holds the update folder it writes nothing");
         }
         Check(fake.Methods.All(m => m == "GET"), "the new paths only issue GET requests");
+
+        // ---------- ForceCompare never leaves an unfinished header behind
+        foreach (var st in new[] { "updating", "needs-repair" })
+        {
+            var rootFc = await RecordedInstall(work, "rec-fc-" + st, fake, h);
+            InstallRecord.WriteHeader(rootFc, 570, new InstallHeader { ManifestId = "mB", ClientVersion = 7007, State = st });
+            Serve(fake, B, 7007, "mB", 1);
+            h.Force = true;
+            r = await h.Go(fake, rootFc);
+            h.Force = false;
+            Check(r.Ok && InstallRecord.ReadHeader(rootFc)?.State == "clean", "ForceCompare with a '" + st + "' header and every file matching completes it to clean, as without the flag (" + r.Outcome + ")");
+        }
+
+        // ---------- rows a check wrote are never deleted; rows an update wrote keep today's rule
+        List<Entry> Spec(uint ver, params string[] extra)
+        {
+            var l = VerB();
+            l[0] = new Entry("game/dota/steam.inf", Encoding.ASCII.GetBytes(SteamInf(ver)));
+            foreach (var x in extra) l.Add(new Entry("legacy/" + x + ".bin", Noise(40 + x.Length, x.Length)));
+            return l;
+        }
+        // a record made by a full check, then an update whose manifest drops the file
+        var rootO = NewInstall(work, "rec-obs", Spec(7007, "obs1"));
+        Age(rootO);
+        Serve(fake, Spec(7007, "obs1"), 7007, "mO1", 1);
+        UpdateChecker.ForgetCache();
+        var stO = await Run(fake, Exe(rootO), full: true);
+        Check(stO.RecordWritten && InstallRecord.ReadObserved(rootO)!.Contains("legacy/obs1.bin") && InstallRecord.ReadRecord(rootO)!.ContainsKey("legacy/obs1.bin"), "observed: a full check marks every row it wrote as not installed by an update");
+        Serve(fake, Spec(7010), 7010, "mO2", 1);
+        r = await h.Go(fake, rootO);
+        Check(r.Ok && File.Exists(P(rootO, "legacy/obs1.bin")), "observed: an update whose manifest drops a file that only a check recorded does not delete it (" + r.Outcome + ")");
+        // a record made by an update: the dropped file is deleted when unchanged
+        var oldInst = Spec(7004, "upd1");
+        var rootN = NewInstall(work, "rec-upd", oldInst);
+        Serve(fake, Spec(7007, "upd1"), 7007, "mU1", 1);
+        r = await h.Go(fake, rootN);
+        Check(r.Ok && InstallRecord.ReadObserved(rootN)!.Count == 0, "observed: a record made by an update marks nothing");
+        Serve(fake, Spec(7010), 7010, "mU2", 1);
+        r = await h.Go(fake, rootN);
+        Check(r.Ok && !File.Exists(P(rootN, "legacy/upd1.bin")), "observed: with a record made by an update the dropped, unedited file is deleted as before (" + r.Outcome + ")");
+        // mixed: one file only recorded by a check, one the next update wrote itself
+        var rootM = NewInstall(work, "rec-mix", Spec(7007, "mixa", "mixb"));
+        Age(rootM);
+        Serve(fake, Spec(7007, "mixa", "mixb"), 7007, "mM1", 1);
+        UpdateChecker.ForgetCache();
+        await Run(fake, Exe(rootM), full: true);
+        var m2 = Spec(7010, "mixa", "mixb");
+        m2[m2.Count - 1] = new Entry("legacy/mixb.bin", Noise(77, 5));
+        Serve(fake, m2, 7010, "mM2", 1);
+        r = await h.Go(fake, rootM);
+        var obsM = InstallRecord.ReadObserved(rootM)!;
+        Check(r.Ok && obsM.Contains("legacy/mixa.bin") && !obsM.Contains("legacy/mixb.bin"), "observed: a mark stays on a carried file and goes away for a file the update wrote itself");
+        Serve(fake, Spec(7011), 7011, "mM3", 1);
+        r = await h.Go(fake, rootM);
+        Check(r.Ok && File.Exists(P(rootM, "legacy/mixa.bin")) && !File.Exists(P(rootM, "legacy/mixb.bin")), "observed: mixed record, the dropped file a check recorded stays, the one an update wrote is deleted (" + r.Outcome + ")");
+        File.WriteAllText(Path.Combine(InstallRecord.Folder(rootM), "observed.json"), "{{");
+        Check(InstallRecord.ReadObserved(rootM) == null, "observed: an unreadable mark file reads as unknown (nothing is deleted)");
 
         // ---------- Steam install: trusted files, and the check before the state file
         fake.SteamInfo = SteamJson(27133699);

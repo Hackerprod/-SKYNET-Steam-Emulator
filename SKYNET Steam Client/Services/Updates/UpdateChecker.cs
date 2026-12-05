@@ -210,7 +210,7 @@ internal static class UpdateChecker
             Directory.CreateDirectory(folder);
             using var gate = new FileStream(Path.Combine(folder, "lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             var files = manifest.Files.Where(f => !SKYNET.Content.ContentExclusions.IsExcluded(f.Path)).ToList();
-            InstallRecord.WriteFiles(root, InstallRecord.VerifiedRows(root, files, plan.Matched, plan.VerifiedAt, InstallRecord.ReadRecord(root)));
+            InstallRecord.SaveObservedRows(root, InstallRecord.VerifiedRows(root, files, plan.Matched, plan.VerifiedAt, InstallRecord.ReadRecord(root)));
             return true;
         }
         catch (Exception) { return false; }

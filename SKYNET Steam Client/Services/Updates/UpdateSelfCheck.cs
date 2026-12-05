@@ -319,7 +319,7 @@ internal static partial class UpdateSelfCheck
         s = await Run(fake, exe, full: true, progress: (a, b) => progressCalls++);
         Check(s.State == UpdateState.UpToDate && s.Verified && progressCalls > 0, "full check: every chunk matches => up to date and verified, with progress");
         Check(fake.Methods.All(m => m == "GET") && fake.Auth.All(a => a == "Bearer tok-1") && fake.OtherHits == 0, "client: only GET requests, always with the Bearer token, only info and manifest");
-        Check(SnapshotGame(root) == SnapshotGame2(before) && Directory.GetFiles(Path.Combine(root, ".skynet-update"), "*", SearchOption.AllDirectories).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(new[] { "files.json", "lock" }) && !File.Exists(Path.Combine(root, ".skynet-update", "install.json")),
+        Check(SnapshotGame(root) == SnapshotGame2(before) && Directory.GetFiles(Path.Combine(root, ".skynet-update"), "*", SearchOption.AllDirectories).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(new[] { "files.json", "lock", "observed.json" }) && !File.Exists(Path.Combine(root, ".skynet-update", "install.json")),
             "read-only: after the checks the game files are bit-for-bit unchanged; the one full check that found nothing wrong saved files.json (and its lock), no install header");
 
         // differences

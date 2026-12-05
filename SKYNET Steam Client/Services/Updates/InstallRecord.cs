@@ -183,6 +183,53 @@ internal static class InstallRecord
         return rec != null && rec.Values.Any(r => r.Fp != null) ? rec : null;
     }
 
+    /// <summary>
+    /// <c>observed.json</c>: paths whose rows were written by a check (or by the record-less all-match run) rather than by an update, so the launcher did not install them and never
+    /// deletes them. Missing file: none. Present but unreadable: null (the caller deletes nothing). An earlier launcher ignores the file and reads no 4-item row, so it deletes nothing either.
+    /// </summary>
+    public static HashSet<string>? ReadObserved(string root)
+    {
+        var path = Path.Combine(Folder(root), "observed.json");
+        try
+        {
+            if (!File.Exists(path)) return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in doc.RootElement.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.String) return null;
+                set.Add(item.GetString() ?? "");
+            }
+            return set;
+        }
+        catch (Exception) { return null; }
+    }
+
+    public static void WriteObserved(string root, IEnumerable<string> paths)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms))
+        {
+            w.WriteStartArray();
+            foreach (var p in paths) w.WriteStringValue(p);
+            w.WriteEndArray();
+        }
+        AtomicWrite(Path.Combine(Folder(root), "observed.json"), ms.ToArray());
+    }
+
+    /// <summary>
+    /// Saves rows learned by a check: every path is marked observed (never deleted by the launcher) except a path an earlier update recorded
+    /// (it had a row and was not marked), which keeps its meaning. The marks go first, so a cut never leaves unmarked rows.
+    /// </summary>
+    internal static void SaveObservedRows(string root, List<(string Path, long Size, long Ticks, string? Fp)> rows)
+    {
+        var prev = ReadRecord(root);
+        var prevObs = ReadObserved(root);
+        WriteObserved(root, rows.Select(r => r.Path).Where(p => !(prev != null && prevObs != null && prev.ContainsKey(p) && !prevObs.Contains(p))));
+        WriteFiles(root, rows);
+    }
+
     public static bool IsFingerprint(string t)
     {
         if (t.Length != 32) return false;
