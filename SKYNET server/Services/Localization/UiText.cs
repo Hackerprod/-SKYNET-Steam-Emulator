@@ -135,6 +135,7 @@ public static class UiText
                 new Regex(@"\G" + body + "(?=[ ]|$)", RegexOptions.CultureInvariant | RegexOptions.Singleline)));
         }
 
-        return (exact, templates);
+        // A template with fewer placeholders is the more specific one ("(1 files)" before "({2} files)"): it is tried first.
+        return (exact, templates.OrderBy(t => Regex.Matches(t.Pattern.ToString(), Regex.Escape("(.+?)") + "|" + Regex.Escape("((?:(?!")).Count).ToList());
     }
 }

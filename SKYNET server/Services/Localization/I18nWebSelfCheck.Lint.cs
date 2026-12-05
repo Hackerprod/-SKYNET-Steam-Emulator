@@ -350,6 +350,13 @@ public static partial class I18nWebSelfCheck
         ["Svc.Update.TimedOutUnknown"] = new[] { "steamcmd took longer than ", " hours and was stopped", ", but it could not be confirmed which step it was in. Run Verify files before starting the game." },
         ["Svc.Workshop.Imported"] = new[] { "Imported item ", " as revision ", "). It is hidden until you show it." },
         ["Svc.Workshop.ImportedDropped"] = new[] { "Imported item ", " as revision ", "). It is hidden until you show it." },
+        ["Svc.Workshop.Imported1"] = new[] { "Imported item ", " as revision ", "). It is hidden until you show it." },
+        ["Svc.Workshop.ImportedDropped1"] = new[] { "Imported item ", " as revision ", "). It is hidden until you show it." },
+        ["Svc.Workshop.Fetched1"] = new[] { "Fetched item ", " as revision ", "). It is hidden until you show it." },
+        ["Svc.Workshop.FetchedDropped1"] = new[] { "Fetched item ", " as revision ", "). It is hidden until you show it." },
+        ["Svc.Workshop.HeadPublic1"] = new[] { "Fetched item ", " as revision " },
+        ["Svc.Workshop.HeadPublicDropped1"] = new[] { "Fetched item ", " as revision " },
+        ["Svc.Workshop.DroppedOne"] = new[] { "; ", " skipped (type not allowed): " },
         ["Svc.Workshop.Fetched"] = new[] { "Fetched item ", " as revision ", "). It is hidden until you show it." },
         ["Svc.Workshop.FetchedDropped"] = new[] { "Fetched item ", " as revision ", "). It is hidden until you show it." },
         // The head of a fetched item's message: the service cuts the last sentence of Svc.Workshop.Fetched (checked below).

@@ -104,7 +104,8 @@ public static partial class I18nWebSelfCheck
         var indexEs = Html("es", "/admin");
         var indexParts = new[] { "Panel de control local", "Nuevo usuario", "aria-label=\"Renombrar a ", "data-role=\"admin\"" };
         check(indexParts.All(indexEs.Contains), $"admin /admin: Spanish dashboard, role badges keep a code the script reads (data-role) (missing: {string.Join(" | ", indexParts.Where(p => !indexEs.Contains(p)))})");
-        check(!indexEs.Contains("ZeroTier") && !Html("en", "/admin").Contains("ZeroTier"), "admin /admin: no ZeroTier mention");
+        var banned = "Zero" + "Tier";
+        check(!indexEs.Contains(banned) && !Html("en", "/admin").Contains(banned), "admin /admin: the advertised-IP help names no particular network product");
 
         // ---- Dota: every state of the update card ------------------------------------------------------------------------------
         var game = rig.Game;
@@ -141,6 +142,14 @@ public static partial class I18nWebSelfCheck
         }
 
         State("idle", true);
+
+        // The snapshot embedded in the page for its first paint is the translated copy, not the service's English one.
+        foreach (var (lang, expectedStart) in new[] { ("en", "This copy is also registered"), ("es", "Esta copia también está registrada") })
+        {
+            var m = Regex.Match(Html(lang, "/admin/dota"), @"var initial = (\{.*?\});", RegexOptions.Singleline);
+            var embedded = m.Success ? Pj(m.Groups[1].Value)["warnings"]!.AsArray().Select(w => w!.GetValue<string>()).FirstOrDefault() ?? string.Empty : string.Empty;
+            check(embedded.StartsWith(expectedStart, StringComparison.Ordinal), $"admin Dota ({lang}): the update snapshot embedded in the page is in {lang} ({embedded[..Math.Min(40, embedded.Length)]})");
+        }
 
         var real = File.ReadAllText(GameUpdateSelfCheck.FixturePath("app_info_print_570.txt"));
         check(game.Service.StartCheck(570).Accepted, "admin Dota: a check starts");
@@ -316,6 +325,7 @@ public static partial class I18nWebSelfCheck
                 same &= AdminText.Compatibility(unix, b) == WorkshopCompatibility.Describe(unix, b);
                 System.Globalization.CultureInfo.CurrentUICulture = es;
                 var spanish = AdminText.Compatibility(unix, b);
+                spanishOk &= unix == 0 || !Regex.IsMatch(spanish, @"\d{2}/\d{2}/\d{4}"); // one date format in the sentence
                 spanishOk &= unix == 0 ? spanish.Length == 0 : spanish.StartsWith("Elemento actualizado por última vez el 2025-05-", StringComparison.Ordinal) && !EnglishWords.IsMatch(spanish) && !spanish.Contains('{') && !spanish.Contains("May");
             }
         }
@@ -326,6 +336,28 @@ public static partial class I18nWebSelfCheck
 
         check(same, "admin Workshop: the item sentence in English is the service's own sentence (before, around, after, no build, no client version)");
         check(spanishOk, "admin Workshop: the item sentence in Spanish has no English words and a numeric build date");
+
+        // Counts of one: the services write "1 files" and "1 skipped"; the Spanish reads "1 archivo" and "1 omitido".
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = es;
+            string T(string s) => UiText.Message(s);
+            const string Tail = ". It is hidden until you show it.";
+            var one = T("Imported item 5 as revision 1 (1 files)" + Tail);
+            var many = T("Imported item 5 as revision 1 (3 files)" + Tail);
+            var droppedOne = T("Imported item 5 as revision 1 (2 files; 1 skipped (type not allowed): a.exe)" + Tail);
+            var droppedMany = T("Fetched item 5 as revision 1 (1 files; 2 skipped (type not allowed): a.exe, b.exe)" + Tail);
+            var head = T("Fetched item 5 as revision 1 (1 files). It is public now.");
+            check(one.Contains("(1 archivo)") && many.Contains("(3 archivos)") && droppedOne.Contains("2 archivos") && droppedOne.Contains("; 1 omitido (tipo") && droppedMany.Contains("(1 archivo; 2 omitidos (tipo") && head.Contains("(1 archivo).") && head.EndsWith("Ahora es público.", StringComparison.Ordinal),
+                $"admin Spanish plurals: one reads 1 archivo / 1 omitido, many keep the plural ({one} / {droppedOne} / {droppedMany} / {head})");
+            var ids = SkynetClientText.EnglishEntries().Select(e => (e.Key, Text: rm.GetString(e.Key, es) ?? string.Empty)).Where(e => Regex.IsMatch(e.Text, @"\bids?\b")).Select(e => e.Key).ToList();
+            check(ids.Count == 0, $"Spanish writes ID in capitals everywhere{(ids.Count > 0 ? " (" + string.Join(", ", ids.Take(5)) + ")" : "")}");
+            check(T("steamcmd was not found at the configured path.") == "No se encontró steamcmd en la ruta configurada." && T("Import refused: only app 570 is supported") == "Importación rechazada: solo se admite la app 570" && T("The last index failed (A file disappeared while indexing: x.pak) and the previous one is still served. You can try again.").Contains("Un archivo desapareció durante la indexación: x.pak"), "admin Spanish: fixed service sentences and reasons nested in a sentence are translated");
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = before;
+        }
 
         // ---- no read of English text left in the admin scripts (source) -------------------------------------------------------------
         var root = FindSourceRoot();
@@ -339,7 +371,7 @@ public static partial class I18nWebSelfCheck
                 foreach (var line in File.ReadAllLines(Path.Combine(root, "Pages", relative.Replace('/', Path.DirectorySeparatorChar))))
                 {
                     lineNo++;
-                    if (Regex.IsMatch(line, @"\b(message|textContent|text)\b[^;]*\.(indexOf|includes|startsWith|endsWith|match|search)\(") || Regex.IsMatch(line, @"\.(message|textContent|lastImportAt|lastResultMessage|phaseText)\s*(===|!==|==|!=)\s*['""]"))
+                    if (Regex.IsMatch(line, @"\b(message|textContent|text)\b[^;]*\.(indexOf|includes|startsWith|endsWith|match|search)\(") || Regex.IsMatch(line, @"\.(message|textContent|lastImportAt|lastResultMessage|phaseText)\s*(===|!==|==|!=)\s*['""]") || Regex.IsMatch(line, @"\b(textContent|innerText)\b(\.\w+\([^)]*\))*\s*(===|!==|==|!=)\s*['""]"))
                     {
                         textReads.Add($"{relative}:{lineNo}");
                     }
@@ -347,7 +379,7 @@ public static partial class I18nWebSelfCheck
             }
 
             check(textReads.Count == 0, $"admin scripts: nothing reads a message or a displayed text to decide what to do{(textReads.Count > 0 ? " (" + string.Join(", ", textReads) + ")" : "")}");
-            check(Regex.IsMatch("if (x.message.indexOf('a') >= 0) {", @"\b(message|textContent|text)\b[^;]*\.(indexOf|includes|startsWith|endsWith|match|search)\(") && Regex.IsMatch("x.lastImportAt !== 'never'", @"\.(message|textContent|lastImportAt|lastResultMessage|phaseText)\s*(===|!==|==|!=)\s*['""]"), "admin scripts: the text-read rule sees what it is for");
+            check(Regex.IsMatch("if (x.message.indexOf('a') >= 0) {", @"\b(message|textContent|text)\b[^;]*\.(indexOf|includes|startsWith|endsWith|match|search)\(") && Regex.IsMatch("x.lastImportAt !== 'never'", @"\.(message|textContent|lastImportAt|lastResultMessage|phaseText)\s*(===|!==|==|!=)\s*['""]") && Regex.IsMatch("var wasAdmin = badge && badge.textContent.trim() === 'Admin';", @"\b(textContent|innerText)\b(\.\w+\([^)]*\))*\s*(===|!==|==|!=)\s*['""]") && Regex.IsMatch("if (el.innerText == 'x') {", @"\b(textContent|innerText)\b(\.\w+\([^)]*\))*\s*(===|!==|==|!=)\s*['""]"), "admin scripts: the text-read rule sees what it is for (a badge text compared with a literal too)");
         }
 
         // ---- the launcher API is the same under both languages ----------------------------------------------------------------------

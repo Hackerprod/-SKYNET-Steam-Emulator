@@ -702,4 +702,32 @@
   <data name="Svc.Browse.PakMissing" xml:space="preserve"><value>game\dota\pak01_dir.vpk was not found next to this dota2.exe.</value></data>
   <data name="Msg.Admin.ZipOnly" xml:space="preserve"><value>Only .zip files are accepted.</value></data>
   <data name="Msg.Admin.NotZip" xml:space="preserve"><value>That file is not a zip archive.</value></data>
+  <data name="Svc.Workshop.Imported1" xml:space="preserve"><value>Imported item {0} as revision {1} (1 files). It is hidden until you show it.</value></data>
+  <data name="Svc.Workshop.ImportedDropped1" xml:space="preserve"><value>Imported item {0} as revision {1} (1 files{2}). It is hidden until you show it.</value></data>
+  <data name="Svc.Workshop.Fetched1" xml:space="preserve"><value>Fetched item {0} as revision {1} (1 files). It is hidden until you show it.</value></data>
+  <data name="Svc.Workshop.FetchedDropped1" xml:space="preserve"><value>Fetched item {0} as revision {1} (1 files{2}). It is hidden until you show it.</value></data>
+  <data name="Svc.Workshop.HeadPublic1" xml:space="preserve"><value>Fetched item {0} as revision {1} (1 files).</value></data>
+  <data name="Svc.Workshop.HeadPublicDropped1" xml:space="preserve"><value>Fetched item {0} as revision {1} (1 files{2}).</value></data>
+  <data name="Svc.Workshop.DroppedOne" xml:space="preserve"><value>; 1 skipped (type not allowed): {0}</value></data>
+  <data name="Svc.Update.SteamCmdNotFound" xml:space="preserve"><value>steamcmd was not found at the configured path.</value></data>
+  <data name="Svc.Workshop.SteamCmdNotFoundShort" xml:space="preserve"><value>steamcmd was not found at the configured path</value></data>
+  <data name="Svc.Workshop.OnlyApp570" xml:space="preserve"><value>only app 570 is supported</value></data>
+  <data name="Svc.Workshop.IdOutOfRange" xml:space="preserve"><value>the item id is out of range</value></data>
+  <data name="Svc.Workshop.OnlyBotScripts" xml:space="preserve"><value>only the bot script kind is supported</value></data>
+  <data name="Svc.Workshop.ImportOfIdRunning" xml:space="preserve"><value>an import of this id is already running</value></data>
+  <data name="Svc.Workshop.ChangedDuringImport" xml:space="preserve"><value>the item changed during the import, try again</value></data>
+  <data name="Svc.Workshop.PreviewTooLarge" xml:space="preserve"><value>preview image too large</value></data>
+  <data name="Svc.Workshop.AliasExhausted" xml:space="preserve"><value>the alias id range (2000000001..2147483647) is exhausted; delete hosted items to free ids</value></data>
+  <data name="Svc.Workshop.ForeignRowExists" xml:space="preserve"><value>a row registered by a client already exists at this id; delete it or adopt it first (nothing was changed)</value></data>
+  <data name="Svc.Workshop.IdMustBeNumber" xml:space="preserve"><value>the item id must be a number</value></data>
+  <data name="Svc.Workshop.ServerStopping" xml:space="preserve"><value>the server is stopping; the job was cancelled</value></data>
+  <data name="Svc.Workshop.SteamCmdTookTooLong" xml:space="preserve"><value>steamcmd took too long and was stopped</value></data>
+  <data name="Svc.Workshop.DownloadTooBig" xml:space="preserve"><value>the download exceeded the size limit and was stopped</value></data>
+  <data name="Svc.Workshop.NeedsLogin" xml:space="preserve"><value>steamcmd could not download this item anonymously (it probably needs a Steam login); try again later or import it from a local folder</value></data>
+  <data name="Svc.Workshop.NoContent" xml:space="preserve"><value>steamcmd produced no content for this item</value></data>
+  <data name="Svc.Content.FolderMissing" xml:space="preserve"><value>The game folder does not exist.</value></data>
+  <data name="Svc.Content.FolderUnreadable" xml:space="preserve"><value>A folder could not be read: {0}</value></data>
+  <data name="Svc.Content.FileGone" xml:space="preserve"><value>A file disappeared while indexing: {0}</value></data>
+  <data name="Svc.Content.FilesChanging" xml:space="preserve"><value>The game files are changing while they are indexed: {0}</value></data>
+  <data name="Svc.Content.FileLocked" xml:space="preserve"><value>A file could not be read (is it locked?): {0}</value></data>
 </root>

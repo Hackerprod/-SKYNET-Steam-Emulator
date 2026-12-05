@@ -469,7 +469,7 @@
   <data name="Admin.Workshop.Add.FetchButton" xml:space="preserve"><value>Obtener con steamcmd</value></data>
   <data name="Admin.Workshop.Add.FetchHint" xml:space="preserve"><value>steamcmd anónimo, solo elementos de Dota 2, un trabajo a la vez. Los elementos que necesitan iniciar sesión fallan: impórtalos desde una carpeta.</value></data>
   <data name="Admin.Workshop.Fields.SteamId" xml:space="preserve"><value>ID de Steam</value></data>
-  <data name="Admin.Workshop.Fields.EmptyLocal" xml:space="preserve"><value>(vacío = id local)</value></data>
+  <data name="Admin.Workshop.Fields.EmptyLocal" xml:space="preserve"><value>(vacío = ID local)</value></data>
   <data name="Admin.Workshop.Fields.Title" xml:space="preserve"><value>Título</value></data>
   <data name="Admin.Workshop.Fields.Source" xml:space="preserve"><value>Nota de origen</value></data>
   <data name="Admin.Workshop.Fields.SourcePlaceholder" xml:space="preserve"><value>de dónde viene</value></data>
@@ -490,7 +490,7 @@
   <data name="Admin.Workshop.Compat.Before" xml:space="preserve"><value>antes de</value></data>
   <data name="Admin.Workshop.Compat.After" xml:space="preserve"><value>después de</value></data>
   <data name="Admin.Workshop.Compat.Around" xml:space="preserve"><value>alrededor de</value></data>
-  <data name="Admin.Workshop.Compat.BuildDate" xml:space="preserve"><value>dd/MM/yyyy</value></data>
+  <data name="Admin.Workshop.Compat.BuildDate" xml:space="preserve"><value>yyyy-MM-dd</value></data>
   <data name="Admin.Workshop.Compat.Client" xml:space="preserve"><value> (cliente {0})</value></data>
   <data name="Admin.Workshop.Snapshot.Label" xml:space="preserve"><value>Datos de Steam:</value></data>
   <data name="Admin.Workshop.Snapshot.Body" xml:space="preserve"><value>{0} suscriptores, {1} favoritos, {2} visitas (cifras de solo lectura de {3}; no son votos de SKYNET)</value></data>
@@ -518,7 +518,7 @@
   <data name="Js.Admin.Workshop.DeleteTitle" xml:space="preserve"><value>Eliminar elemento</value></data>
   <data name="Js.Admin.Workshop.DeleteBody" xml:space="preserve"><value>¿Eliminar {0} y su paquete? Los clientes suscritos lo pierden.</value></data>
   <data name="Admin.Workshop.Foreign.Title" xml:space="preserve"><value>Filas registradas por clientes</value></data>
-  <data name="Admin.Workshop.Foreign.Intro" xml:space="preserve"><value>Filas creadas por clientes en la app 570. Si una importación avisa de un conflicto con uno de estos ids, elimina la fila (sus suscripciones se van con ella) o adóptala (pasa a ser un elemento alojado oculto; las suscripciones se conservan).</value></data>
+  <data name="Admin.Workshop.Foreign.Intro" xml:space="preserve"><value>Filas creadas por clientes en la app 570. Si una importación avisa de un conflicto con uno de estos ID, elimina la fila (sus suscripciones se van con ella) o adóptala (pasa a ser un elemento alojado oculto; las suscripciones se conservan).</value></data>
   <data name="Admin.Workshop.Foreign.Showing" xml:space="preserve"><value>Se muestran las primeras {0} de {1} filas. Resuélvelas para ver el resto.</value></data>
   <data name="Admin.Workshop.Foreign.NoTitle" xml:space="preserve"><value>(sin título)</value></data>
   <data name="Admin.Workshop.Foreign.LineOne" xml:space="preserve"><value>{0} · propietario {1} · {2} suscriptor</value></data>
@@ -549,13 +549,13 @@
   <data name="Js.Admin.Workshop.SteamId" xml:space="preserve"><value>ID de Steam {0}</value></data>
   <data name="Js.Admin.Workshop.SaveFailed" xml:space="preserve"><value>No se pudo guardar.</value></data>
   <data name="Svc.Workshop.ChooseFolder" xml:space="preserve"><value>Elige primero una carpeta.</value></data>
-  <data name="Svc.Workshop.IdNumber" xml:space="preserve"><value>El id del elemento debe ser un número (déjalo vacío para un id local).</value></data>
-  <data name="Svc.Workshop.IdNumberShort" xml:space="preserve"><value>El id del elemento debe ser un número.</value></data>
+  <data name="Svc.Workshop.IdNumber" xml:space="preserve"><value>El ID del elemento debe ser un número (déjalo vacío para un ID local).</value></data>
+  <data name="Svc.Workshop.IdNumberShort" xml:space="preserve"><value>El ID del elemento debe ser un número.</value></data>
   <data name="Svc.Workshop.Imported" xml:space="preserve"><value>Elemento {0} importado como revisión {1} ({2} archivos). Permanece oculto hasta que lo muestres.</value></data>
   <data name="Svc.Workshop.ImportedDropped" xml:space="preserve"><value>Elemento {0} importado como revisión {1} ({2} archivos{3}). Permanece oculto hasta que lo muestres.</value></data>
   <data name="Svc.Workshop.Dropped" xml:space="preserve"><value>; {0} omitidos (tipo no permitido): {1}</value></data>
   <data name="Svc.Workshop.IdAliased" xml:space="preserve"><value>ID de Steam {0}, alojado como {1}</value></data>
-  <data name="Svc.Workshop.Conflict" xml:space="preserve"><value>Elemento {0}: una fila registrada por un cliente ya usa este id. Elimínala o adóptala en la lista de abajo; no se cambió nada.</value></data>
+  <data name="Svc.Workshop.Conflict" xml:space="preserve"><value>Elemento {0}: una fila registrada por un cliente ya usa este ID. Elimínala o adóptala en la lista de abajo; no se cambió nada.</value></data>
   <data name="Svc.Workshop.ImportRefused" xml:space="preserve"><value>Importación rechazada: {0}</value></data>
   <data name="Svc.Workshop.TitleEmpty" xml:space="preserve"><value>El título no puede estar vacío.</value></data>
   <data name="Svc.Workshop.NotFound" xml:space="preserve"><value>Elemento no encontrado.</value></data>
@@ -566,9 +566,9 @@
   <data name="Svc.Workshop.NowHidden" xml:space="preserve"><value>El elemento está oculto.</value></data>
   <data name="Svc.Workshop.ImportRunning" xml:space="preserve"><value>Hay una importación de este elemento en curso; inténtalo de nuevo cuando termine.</value></data>
   <data name="Svc.Workshop.ImportRunningComma" xml:space="preserve"><value>Hay una importación de este elemento en curso, inténtalo de nuevo cuando termine.</value></data>
-  <data name="Svc.Workshop.DeletedPartial" xml:space="preserve"><value>Elemento eliminado, pero no se pudieron borrar algunos archivos; se limpian en la próxima importación de este id.</value></data>
+  <data name="Svc.Workshop.DeletedPartial" xml:space="preserve"><value>Elemento eliminado, pero no se pudieron borrar algunos archivos; se limpian en la próxima importación de este ID.</value></data>
   <data name="Svc.Workshop.Deleted" xml:space="preserve"><value>Elemento eliminado.</value></data>
-  <data name="Svc.Workshop.NoForeignRow" xml:space="preserve"><value>No hay ninguna fila registrada por un cliente con este id.</value></data>
+  <data name="Svc.Workshop.NoForeignRow" xml:space="preserve"><value>No hay ninguna fila registrada por un cliente con este ID.</value></data>
   <data name="Svc.Workshop.ForeignDeleted" xml:space="preserve"><value>La fila registrada por el cliente y sus suscripciones se eliminaron.</value></data>
   <data name="Svc.Workshop.Adopted" xml:space="preserve"><value>Adoptada: la fila ahora está alojada y oculta. Importa su paquete y luego muéstrala.</value></data>
   <data name="Svc.Workshop.NotSuggested" xml:space="preserve"><value>Este elemento no está en la lista de sugeridos.</value></data>
@@ -597,7 +597,7 @@
   <data name="Svc.Workshop.TooLarge" xml:space="preserve"><value>Demasiado grande: {0}</value></data>
   <data name="Svc.Workshop.TimedOut" xml:space="preserve"><value>Tiempo agotado: {0}</value></data>
   <data name="Svc.Workshop.NotConfigured" xml:space="preserve"><value>steamcmd no está configurado: {0}</value></data>
-  <data name="Svc.Workshop.FetchConflict" xml:space="preserve"><value>Elemento {0}: una fila registrada por un cliente usa este id. Elimínala o adóptala en la lista de abajo y vuelve a obtenerlo.</value></data>
+  <data name="Svc.Workshop.FetchConflict" xml:space="preserve"><value>Elemento {0}: una fila registrada por un cliente usa este ID. Elimínala o adóptala en la lista de abajo y vuelve a obtenerlo.</value></data>
   <data name="Svc.Workshop.ContentRefused" xml:space="preserve"><value>Se rechazó el contenido descargado: {0}</value></data>
   <data name="Svc.Workshop.FetchFailed" xml:space="preserve"><value>La obtención falló: {0}</value></data>
   <data name="Svc.Workshop.CouldNotAdd" xml:space="preserve"><value>No se pudo añadir este elemento: steamcmd no pudo descargarlo; inténtalo más tarde.</value></data>
@@ -702,4 +702,32 @@
   <data name="Svc.Browse.PakMissing" xml:space="preserve"><value>No se encontró game\dota\pak01_dir.vpk junto a este dota2.exe.</value></data>
   <data name="Msg.Admin.ZipOnly" xml:space="preserve"><value>Solo se aceptan archivos .zip.</value></data>
   <data name="Msg.Admin.NotZip" xml:space="preserve"><value>Ese archivo no es un archivo zip.</value></data>
+  <data name="Svc.Workshop.Imported1" xml:space="preserve"><value>Elemento {0} importado como revisión {1} (1 archivo). Permanece oculto hasta que lo muestres.</value></data>
+  <data name="Svc.Workshop.ImportedDropped1" xml:space="preserve"><value>Elemento {0} importado como revisión {1} (1 archivo{2}). Permanece oculto hasta que lo muestres.</value></data>
+  <data name="Svc.Workshop.Fetched1" xml:space="preserve"><value>Elemento {0} obtenido como revisión {1} (1 archivo). Permanece oculto hasta que lo muestres.</value></data>
+  <data name="Svc.Workshop.FetchedDropped1" xml:space="preserve"><value>Elemento {0} obtenido como revisión {1} (1 archivo{2}). Permanece oculto hasta que lo muestres.</value></data>
+  <data name="Svc.Workshop.HeadPublic1" xml:space="preserve"><value>Elemento {0} obtenido como revisión {1} (1 archivo).</value></data>
+  <data name="Svc.Workshop.HeadPublicDropped1" xml:space="preserve"><value>Elemento {0} obtenido como revisión {1} (1 archivo{2}).</value></data>
+  <data name="Svc.Workshop.DroppedOne" xml:space="preserve"><value>; 1 omitido (tipo no permitido): {0}</value></data>
+  <data name="Svc.Update.SteamCmdNotFound" xml:space="preserve"><value>No se encontró steamcmd en la ruta configurada.</value></data>
+  <data name="Svc.Workshop.SteamCmdNotFoundShort" xml:space="preserve"><value>No se encontró steamcmd en la ruta configurada</value></data>
+  <data name="Svc.Workshop.OnlyApp570" xml:space="preserve"><value>solo se admite la app 570</value></data>
+  <data name="Svc.Workshop.IdOutOfRange" xml:space="preserve"><value>el ID del elemento está fuera de rango</value></data>
+  <data name="Svc.Workshop.OnlyBotScripts" xml:space="preserve"><value>solo se admite el tipo script de bot</value></data>
+  <data name="Svc.Workshop.ImportOfIdRunning" xml:space="preserve"><value>ya hay una importación de este ID en curso</value></data>
+  <data name="Svc.Workshop.ChangedDuringImport" xml:space="preserve"><value>el elemento cambió durante la importación; inténtalo de nuevo</value></data>
+  <data name="Svc.Workshop.PreviewTooLarge" xml:space="preserve"><value>la imagen de vista previa es demasiado grande</value></data>
+  <data name="Svc.Workshop.AliasExhausted" xml:space="preserve"><value>el rango de ID alias (2000000001..2147483647) está agotado; elimina elementos alojados para liberar ID</value></data>
+  <data name="Svc.Workshop.ForeignRowExists" xml:space="preserve"><value>ya existe una fila registrada por un cliente con este ID; elimínala o adóptala primero (no se cambió nada)</value></data>
+  <data name="Svc.Workshop.IdMustBeNumber" xml:space="preserve"><value>el ID del elemento debe ser un número</value></data>
+  <data name="Svc.Workshop.ServerStopping" xml:space="preserve"><value>el servidor se está deteniendo; se canceló el trabajo</value></data>
+  <data name="Svc.Workshop.SteamCmdTookTooLong" xml:space="preserve"><value>steamcmd tardó demasiado y se detuvo</value></data>
+  <data name="Svc.Workshop.DownloadTooBig" xml:space="preserve"><value>la descarga superó el límite de tamaño y se detuvo</value></data>
+  <data name="Svc.Workshop.NeedsLogin" xml:space="preserve"><value>steamcmd no pudo descargar este elemento de forma anónima (probablemente necesita iniciar sesión en Steam); inténtalo más tarde o impórtalo desde una carpeta local</value></data>
+  <data name="Svc.Workshop.NoContent" xml:space="preserve"><value>steamcmd no produjo contenido para este elemento</value></data>
+  <data name="Svc.Content.FolderMissing" xml:space="preserve"><value>La carpeta del juego no existe.</value></data>
+  <data name="Svc.Content.FolderUnreadable" xml:space="preserve"><value>No se pudo leer una carpeta: {0}</value></data>
+  <data name="Svc.Content.FileGone" xml:space="preserve"><value>Un archivo desapareció durante la indexación: {0}</value></data>
+  <data name="Svc.Content.FilesChanging" xml:space="preserve"><value>Los archivos del juego cambian mientras se indexan: {0}</value></data>
+  <data name="Svc.Content.FileLocked" xml:space="preserve"><value>No se pudo leer un archivo (¿está bloqueado?): {0}</value></data>
 </root>

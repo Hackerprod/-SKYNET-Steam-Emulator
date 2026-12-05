@@ -1806,7 +1806,7 @@ function lobbyHasTeamDetails(details: CLobbyTeamDetails[]): boolean {
     );
 }
 
-// HOW A PLAYER WHO IS NOT THE HOST CONNECTS TO A LOCAL GAME (verified on two PCs, Dota 10982, LAN/ZeroTier)
+// HOW A PLAYER WHO IS NOT THE HOST CONNECTS TO A LOCAL GAME (verified on two PCs, Dota 10982, LAN)
 //
 // The host is a client that also runs the game server, so its lobby says "local": lan=true, server_region=0, and it
 // connects to its own server by itself. Every OTHER member must see an ordinary remote server instead: lan=false and

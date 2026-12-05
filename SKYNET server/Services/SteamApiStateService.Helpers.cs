@@ -18,7 +18,7 @@ public sealed partial class SteamApiStateService
             : null;
     }
 
-    // Identity of the machine that made the request. On a LAN / ZeroTier network
+    // Identity of the machine that made the request. On a LAN or a virtual network
     // each PC has a distinct address, so this is what ties a game client to the
     // web session the same PC logged in with.
     public static string? GetClientIp(HttpRequest request)
@@ -860,10 +860,10 @@ public sealed partial class SteamApiStateService
         }
 
         // Prefer a host-local interface on the same subnet as the requesting client.
-        // A multi-homed host (WiFi + ZeroTier) must advertise the address that client
+        // A multi-homed host (WiFi + a virtual adapter) must advertise the address that client
         // can actually route to, not a single hardcoded interface. This takes priority
-        // over the configured/advertised IP precisely so ZeroTier peers (10.0.0.x) get
-        // the host's ZeroTier address instead of the WiFi one.
+        // over the configured/advertised IP precisely so peers on the virtual network (10.0.0.x) get
+        // the host's virtual-network address instead of the WiFi one.
         if (TryPickHostIpForClientSubnet(clientIp, out var sameSubnetHostIp))
         {
             return sameSubnetHostIp;
@@ -899,7 +899,7 @@ public sealed partial class SteamApiStateService
 
     // Builds a space-separated pair "primaryIp secondaryIp" for the Dota connect
     // field. The dedicated server binds every interface (0.0.0.0), so we advertise
-    // the two most useful host addresses (e.g. WiFi + ZeroTier); the client tries
+    // the two most useful host addresses (e.g. WiFi + a virtual adapter); the client tries
     // both endpoints and connects over whichever one it can route to.
     private string ResolveDotaGameServerConnectIps(
         string clientIp,
@@ -945,7 +945,7 @@ public sealed partial class SteamApiStateService
             Add(ToIPv4String(configured));
         }
 
-        // 3) Every other usable host interface (covers ZeroTier / overlay NICs).
+        // 3) Every other usable host interface (covers virtual / overlay NICs).
         foreach (var ip in EnumerateUsableHostIPv4())
         {
             Add(ip);

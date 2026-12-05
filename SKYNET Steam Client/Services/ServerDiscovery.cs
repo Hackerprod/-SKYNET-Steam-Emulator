@@ -6,11 +6,11 @@ using System.Text;
 namespace SKYNET.Client.Services;
 
 /// <summary>
-/// Discovers the SKYNET server on the LAN / ZeroTier network by UDP broadcast,
+/// Discovers the SKYNET server on the LAN or a virtual network by UDP broadcast,
 /// by sending "SKYNET_DISCOVER" to the discovery port and
 /// wait for a "SKYNET_SERVER &lt;url&gt;" reply. Broadcasts on every up interface
-/// (including virtual ones like ZeroTier), since 255.255.255.255 alone often does
-/// not cross a ZeroTier adapter.
+/// (including virtual ones), since 255.255.255.255 alone often does
+/// not cross a virtual adapter.
 /// </summary>
 public static class ServerDiscovery
 {
@@ -29,7 +29,7 @@ public static class ServerDiscovery
 
             // Global broadcast.
             TrySend(udp, payload, IPAddress.Broadcast, discoveryPort);
-            // Per-interface directed broadcasts (covers ZeroTier / multi-homed hosts).
+            // Per-interface directed broadcasts (covers virtual adapters / multi-homed hosts).
             foreach (var bcast in InterfaceBroadcasts())
                 TrySend(udp, payload, bcast, discoveryPort);
 

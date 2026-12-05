@@ -289,7 +289,7 @@ public sealed class GameServerSettingsService
 
     /// <summary>
     /// Usable IPv4 addresses of the host's up interfaces (skips loopback/APIPA), so
-    /// the admin UI can offer the real candidates (WiFi, ZeroTier, etc.) to advertise.
+    /// the admin UI can offer the real candidates (WiFi, virtual adapters, etc.) to advertise.
     /// </summary>
     public static IReadOnlyList<string> GetHostIPv4Addresses()
     {
