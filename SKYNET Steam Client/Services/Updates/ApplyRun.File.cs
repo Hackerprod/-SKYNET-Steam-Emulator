@@ -134,6 +134,7 @@ internal sealed partial class ApplyRun
         ct.ThrowIfCancellationRequested();
 
         await CommitAsync(file, full, partPath, ct).ConfigureAwait(false);
+        try { var fi = new FileInfo(full); _stats[rel] = (fi.Length, fi.LastWriteTimeUtc.Ticks); } catch (Exception) { }
         _journal.Remove(rel);
         _journal.Flush(true);
     }

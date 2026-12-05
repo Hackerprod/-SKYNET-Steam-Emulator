@@ -149,7 +149,9 @@ internal static class AcfText
         try
         {
             var bytes = File.ReadAllBytes(acfPath);
-            if (!TryParse(Encoding.GetEncoding(28591).GetString(bytes), out var root) || root == null) return false;
+            var text = Encoding.GetEncoding(28591).GetString(bytes);
+            if (text.StartsWith("\u00EF\u00BB\u00BF", StringComparison.Ordinal)) text = text.Substring(3); // a BOM file is recognised here and refused with its own message when patched
+            if (!TryParse(text, out var root) || root == null) return false;
             var dir = root.Child("installdir")?.Value;
             if (dir == null) return false;
             // the file is UTF-8: compare as bytes so a name with non-ASCII letters matches too

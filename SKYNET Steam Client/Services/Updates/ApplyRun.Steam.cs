@@ -15,6 +15,8 @@ internal sealed partial class ApplyRun
     private SteamAcfWriter? _writer;
     private InfoResult? _info;
     private bool _acfOnly;
+    // length and write time of every manifest file at the moment it was last verified (hashed when planned, or after its own swap)
+    private Dictionary<string, (long Size, long Ticks)> _stats = new(StringComparer.OrdinalIgnoreCase);
 
     private const string SteamOpenMessage = "Close Steam and press UPDATE again. Steam's helper (steamwebhelper) can take a few seconds to exit after the window closes.";
 
@@ -71,10 +73,23 @@ internal sealed partial class ApplyRun
         {
             _req.BeforeAcf?.Invoke();
             CheckSteam();
+            var busy = Busy(true);
+            if (busy != null) return R(ApplyOutcome.GameRunning, "The game was started while updating (" + busy + "). Close it and press UPDATE to continue.", true);
+            // every file must still be what was verified: same length and write time (a stat), and a file that differs is hashed again
             foreach (var f in _manifest.Files)
             {
-                if (!ContentPathRules.TryResolve(_root, f.Path, out var path) || !File.Exists(path) || new FileInfo(path).Length != f.Size)
-                    return R(ApplyOutcome.SteamRecordFailed, "A file changed while updating (" + ShortPath(f.Path) + "), so Steam's state file was left alone. Press UPDATE again.", true);
+                var ok = false;
+                if (ContentPathRules.TryResolve(_root, f.Path, out var path))
+                {
+                    try
+                    {
+                        var fi = new FileInfo(path);
+                        if (fi.Exists && fi.Length == f.Size)
+                            ok = (_stats.TryGetValue(f.Path, out var s) && s.Size == fi.Length && s.Ticks == fi.LastWriteTimeUtc.Ticks) || Matches(path, f);
+                    }
+                    catch (Exception) { ok = false; }
+                }
+                if (!ok) return R(ApplyOutcome.SteamRecordFailed, "A file changed while updating (" + ShortPath(f.Path) + "), so Steam's state file was left alone. Press UPDATE again.", true);
             }
             var wr = _writer!.Write(_acfPath!, Path.Combine(InstallRecord.Folder(_root), "acf-backup"), _info!.Steam!);
             if (!wr.Ok)

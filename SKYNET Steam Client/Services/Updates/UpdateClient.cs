@@ -38,6 +38,8 @@ internal sealed class SteamDepotInfo
 internal sealed class SteamInfo
 {
     public const int MaxDepots = 64;
+    /// <summary>No depot, nor all of them together, can be larger than this (1 PiB): an absurd value is a refusal, not a number to write.</summary>
+    public const long MaxSize = 1L << 50;
     public SteamInfo(ulong buildId, IReadOnlyList<SteamDepotInfo> depots) { BuildId = buildId; Depots = depots; }
     public ulong BuildId { get; }
     public IReadOnlyList<SteamDepotInfo> Depots { get; }
@@ -63,6 +65,7 @@ internal sealed class SteamInfo
         if (count == 0 || count > MaxDepots) return null;
         var list = new List<SteamDepotInfo>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        long sum = 0;
         foreach (var d in arr.EnumerateArray())
         {
             if (d.ValueKind != JsonValueKind.Object) return null;
@@ -70,7 +73,9 @@ internal sealed class SteamInfo
             var idText = Text(id); var mText = Text(mf); var sText = Text(sz);
             if (!IsDecimal(idText, 10) || !IsDecimal(mText, 20) || !IsDecimal(sText, 18)) return null;
             if (!ulong.TryParse(mText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _)) return null;
-            if (!long.TryParse(sText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var size)) return null;
+            if (!long.TryParse(sText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var size) || size > MaxSize) return null;
+            try { sum = checked(sum + size); } catch (OverflowException) { return null; }
+            if (sum > MaxSize) return null;
             idText = idText!.TrimStart('0'); if (idText.Length == 0) return null;
             if (!seen.Add(idText)) return null;
             list.Add(new SteamDepotInfo(idText, mText!.TrimStart('0').Length == 0 ? "0" : mText.TrimStart('0'), size));

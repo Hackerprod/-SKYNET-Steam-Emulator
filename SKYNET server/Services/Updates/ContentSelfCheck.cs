@@ -377,6 +377,9 @@ public static partial class ContentSelfCheck
         check(hostile.All(h => ContentSteamState.Parse(h, 27105673UL) == null), "steam state: " + hostile.Length + " hostile depot values (quote, sign, overflow, exponent, brace, non-decimal id) make the whole state unpublished");
         var many = inner.Replace("\t\"InstalledDepots\"\n\t{", "\t\"InstalledDepots\"\n\t{" + string.Concat(Enumerable.Range(1, 70).Select(i => "\n\t\t\"" + (900000 + i) + "\"\n\t\t{\n\t\t\t\"manifest\"\t\t\"1\"\n\t\t\t\"size\"\t\t\"1\"\n\t\t}")));
         check(many.Length > inner.Length && ContentSteamState.Parse(many, 27105673UL) == null, "steam state: more depots than the limit is not published");
+        check(ContentSteamState.Parse(inner.Replace("\"5036119865\"", "\"1125899906842625\""), 27105673UL) == null
+              && ContentSteamState.Parse(inner.Replace("\"5036119865\"", "\"562949953421313\"").Replace("\"2106956849\"", "\"562949953421313\""), 27105673UL) == null
+              && ContentSteamState.Parse(inner.Replace("\"5036119865\"", "\"999999999999999999\""), 27105673UL) == null, "steam state: a depot over 2^50 bytes, or sizes whose sum passes it, are not published");
         var dir = Path.Combine(work, "steamstate"); Directory.CreateDirectory(dir);
         var fi = Path.Combine(dir, "inner.acf"); var fo = Path.Combine(dir, "outer.acf");
         File.WriteAllText(fi, inner); File.WriteAllText(fo, outer);

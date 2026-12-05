@@ -20,6 +20,8 @@ internal sealed class UpdatePlan
     /// <summary>Upper bound of what a download would take: whole files by size, or only the differing 1 MiB chunks after a full check.</summary>
     public long DownloadBytes { get; set; }
     public bool Hashed { get; set; }
+    /// <summary>Length and last-write ticks of every file that matched when it was hashed (path -> stat); the Steam step looks at these again before it writes.</summary>
+    public Dictionary<string, (long Size, long Ticks)> Matched { get; } = new(StringComparer.OrdinalIgnoreCase);
     public int Changed => Missing + Different;
 }
 
@@ -60,7 +62,9 @@ internal static class UpdatePlanner
                 try
                 {
                     using var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.SequentialScan);
+                    var stamp = File.GetLastWriteTimeUtc(full).Ticks;
                     local = ContentHasher.HashChunks(stream, size, n => { done += n; progress?.Invoke(done, total); }, () => ct.IsCancellationRequested);
+                    if (SameBytes(local, file.Chunks)) plan.Matched[file.Path] = (size, stamp);
                 }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception) { local = null; done += file.Size; }

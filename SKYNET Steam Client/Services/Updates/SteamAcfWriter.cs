@@ -30,18 +30,35 @@ internal static class SteamAcfPatcher
         return Build(original, steam, lastUpdated);
     }
 
+    private static int Count(AcfNode parent, string key)
+    {
+        if (key.Length == 0 || parent.Children == null) return 0;
+        var n = 0;
+        foreach (var c in parent.Children) if (string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase)) n++;
+        return n;
+    }
+
     private sealed class Edit { public int Start, End; public string With = ""; }
 
     private static AcfPatch Refuse(string reason) => new AcfPatch { Status = AcfPatchStatus.Refused, Reason = reason };
 
     private static AcfPatch Build(string original, SteamInfo steam, long? lastUpdated)
     {
+        if (original.StartsWith("\u00EF\u00BB\u00BF", StringComparison.Ordinal)) return Refuse("Steam's state file starts with a byte-order mark (BOM), which SKYNET does not handle, so it was left alone.");
         if (!AcfText.TryParse(original, out var root) || root == null || !string.Equals(root.Key, "AppState", StringComparison.OrdinalIgnoreCase))
             return Refuse("Steam's state file could not be read.");
         var build = root.Child("buildid");
         var flags = root.Child("StateFlags");
         var depots = root.Child("InstalledDepots");
         if (build?.Value == null || flags?.Value == null || depots?.Children == null) return Refuse("Steam's state file does not look like a game's.");
+        foreach (var key in new[] { "buildid", "StateFlags", "InstalledDepots", "StagedDepots", "SizeOnDisk", "LastUpdated" }.Concat(ZeroKeys))
+            if (Count(root, key) > 1) return Refuse("Steam's state file repeats the key " + key + ", so it was left alone.");
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in depots.Children)
+        {
+            if (!seen.Add(d.Key.TrimStart('0'))) return Refuse("Steam's state file repeats a depot, so it was left alone.");
+            if (Count(d, "manifest") > 1 || Count(d, "size") > 1) return Refuse("Steam's state file repeats a depot value, so it was left alone.");
+        }
         if (!ulong.TryParse(build.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var current)) return Refuse("Steam's state file has no readable build.");
         if (current > steam.BuildId) return Refuse("Steam's state file is already at a newer build than the server's.");
 

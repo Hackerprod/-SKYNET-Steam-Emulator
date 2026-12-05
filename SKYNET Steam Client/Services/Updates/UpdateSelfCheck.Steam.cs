@@ -108,6 +108,14 @@ internal static partial class UpdateSelfCheck
         Check(pm.Status == AcfPatchStatus.Refused && pm.Reason.Contains("lacks"), "acf: a depot the server expects and the file lacks refuses (none is inserted)");
         Check(SteamAcfPatcher.Compute("\"AppState\" { \"appid\" \"570\" }", Served(), 1).Status == AcfPatchStatus.Refused && SteamAcfPatcher.Compute("garbage", Served(), 1).Status == AcfPatchStatus.Refused && SteamAcfPatcher.Compute(before.Replace("{\n\t\t\"373301\"", "{\n\t\t\"373301\" bare"), Served(), 1).Status == AcfPatchStatus.Refused, "acf: a file that is not a game's, or does not parse, refuses");
 
+        // duplicate keys and a BOM are refused, never guessed at
+        Check(SteamAcfPatcher.Compute(before.Replace("\t\"LastOwner\"", "\t\"buildid\"\t\t\"1\"\n\t\"LastOwner\""), Served(), 1).Status == AcfPatchStatus.Refused
+              && SteamAcfPatcher.Compute(before.Replace("\t\"UpdateResult\"\t\t\"4\"", "\t\"UpdateResult\"\t\t\"4\"\n\t\"UpdateResult\"\t\t\"0\""), Served(), 1).Status == AcfPatchStatus.Refused
+              && SteamAcfPatcher.Compute(before.Replace("\t\t\"373301\"\n\t\t{\n\t\t\t\"manifest\"", "\t\t\"373301\"\n\t\t{\n\t\t\t\"manifest\"\t\t\"5\"\n\t\t\t\"manifest\""), Served(), 1).Status == AcfPatchStatus.Refused
+              && SteamAcfPatcher.Compute(before.Replace("\t\t\"373302\"", "\t\t\"373301\""), Served(), 1).Status == AcfPatchStatus.Refused, "acf: a repeated key (buildid, UpdateResult), a repeated depot or a repeated depot value refuses");
+        var bom = SteamAcfPatcher.Compute("\u00EF\u00BB\u00BF" + before, Served(), 1);
+        Check(bom.Status == AcfPatchStatus.Refused && bom.Reason.Contains("byte-order mark"), "acf: a file with a BOM is refused with a message that says so");
+
         // the server's real library fixture (found beside the repository when this runs from a build folder)
         var fixtures = FindFixtures();
         if (fixtures != null)
@@ -137,6 +145,7 @@ internal static partial class UpdateSelfCheck
             With(d => d["stateFlags"] = 1062), With(d => d["targetBuildId"] = "200"), With(d => d["buildId"] = "2\"00")
         };
         Check(bad.All(b => ParseSteam(b, 27133699) == null), "server values: " + bad.Count + " hostile objects (quote, brace, line break, sign, hex, overflow, fraction, duplicate id, too many depots, an update in progress, a target build) are all rejected");
+        Check(ParseSteam(With(d => Depot(d, 0)["size"] = 1L << 51), 27133699) == null && ParseSteam(With(d => { Depot(d, 0)["size"] = (1L << 49) + 1; Depot(d, 1)["size"] = (1L << 49) + 1; }), 27133699) == null && ParseSteam(With(d => Depot(d, 0)["size"] = "99999999999999999"), 27133699) == null, "server values: a depot over 2^50 bytes, or sizes whose sum passes it, are rejected");
         Check(Served().Depots.All(x => SteamInfo.IsDecimal(x.Id, 10) && SteamInfo.IsDecimal(x.Manifest, 20)), "server values: what is accepted is digits only, so no value can break out of a quoted string");
 
         // ---------- the layout
@@ -183,6 +192,27 @@ internal static partial class UpdateSelfCheck
         hits = fake.FileHits;
         r = await h.Go(fake, rootCut);
         Check(r.Ok && fake.FileHits == hits && L1.GetString(Bytes(acfCut)).Contains("\"buildid\"\t\t\"27133699\"") && InstallRecord.ReadHeader(rootCut)?.SteamPending == false, "cut: with steam.inf already new the version guard does not skip the state file; it is written after the hash check and nothing is downloaded again");
+        // a file that changed after it was verified: the state file is not written; a file only touched is hashed again and passes
+        var rootEdit = SteamInstall(work, "edited", A, LaptopAcf(), out var acfEdit);
+        var editOriginal = Bytes(acfEdit);
+        var exeEdit = P(rootEdit, "game/bin/win64/dota2.exe");
+        h.BeforeAcf = () => { var b = File.ReadAllBytes(exeEdit); b[5] ^= 0xFF; File.WriteAllBytes(exeEdit, b); };
+        r = await h.Go(fake, rootEdit);
+        h.BeforeAcf = null;
+        Check(r.Outcome == ApplyOutcome.SteamRecordFailed && r.Message.Contains("changed while updating") && Bytes(acfEdit).SequenceEqual(editOriginal), "recheck: a verified file whose bytes changed (same length, new write time) before the write stops it: Steam's state file is untouched");
+        r = await h.Go(fake, rootEdit);
+        Check(r.Ok && TreeIs(rootEdit, B) && !Bytes(acfEdit).SequenceEqual(editOriginal), "recheck: the next UPDATE hashes it again, repairs it and records Steam");
+        var rootTouch = SteamInstall(work, "touched", A, LaptopAcf(), out var acfTouch);
+        h.BeforeAcf = () => File.SetLastWriteTimeUtc(P(rootTouch, "game/bin/win64/dota2.exe"), new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc));
+        r = await h.Go(fake, rootTouch);
+        h.BeforeAcf = null;
+        Check(r.Ok && !Bytes(acfTouch).SequenceEqual(L1.GetBytes(LaptopAcf())), "recheck: a file whose write time changed but whose bytes are the same is hashed again and passes");
+        var rootBusyAcf = SteamInstall(work, "busyacf", A, LaptopAcf(), out var acfBusyAcf);
+        ApplyRun.BusyThrottleMs = 0;
+        h.BeforeAcf = () => h.Procs = new List<ProcessEntry> { new ProcessEntry("dota2", Exe(rootBusyAcf)) };
+        r = await h.Go(fake, rootBusyAcf);
+        h.BeforeAcf = null; h.Procs = new List<ProcessEntry>();
+        Check(r.Outcome == ApplyOutcome.GameRunning && Bytes(acfBusyAcf).SequenceEqual(L1.GetBytes(LaptopAcf())), "recheck: the game started before the write: the state file is not written");
         var rootBehind = SteamInstall(work, "behind", B, LaptopAcf(), out var acfBehind);
         InstallRecord.WriteHeader(rootBehind, 570, new InstallHeader { ManifestId = "mB", ClientVersion = 7007, BuildId = 27133699, State = "clean" });
         r = await h.Go(fake, rootBehind);
@@ -306,6 +336,11 @@ internal static partial class UpdateSelfCheck
             Check(ClientManifest.TryParse(ManifestOf(B, 7007, "mB"), out var man, out _) && man != null, "cross: the fixture manifest parses");
             var plan = UpdatePlanner.PlanByHash(man!, probe, (a, b) => { }, default)!;
             var req = DiskSpace.Required(plan, 0, 1024 * 1024); var crossNeed = DiskSpace.RequiredCross(plan, 0, 1024 * 1024);
+            var ranked = new UpdatePlan();
+            ranked.ChangedList.Add(new PlannedFile(new ManifestFile("a.bin", 10, new byte[0]), 0));
+            ranked.ChangedList.Add(new PlannedFile(new ManifestFile("b.bin", 5, new byte[0]), 100));
+            ranked.ChangedList.Add(new PlannedFile(new ManifestFile("game/dota/steam.inf", 1, new byte[0]), 1));
+            Check(DiskSpace.RequiredCross(ranked, 0, 1) == 15 + 1 && DiskSpace.InApplyOrder(ranked.ChangedList).Last().File.Path == "game/dota/steam.inf", "cross: the need is the largest prefix of growth plus the file being staged, in apply order (15, not total growth + biggest = 10), steam.inf last");
             Check(crossNeed < req && DiskSpace.LargestLocal(plan) > 0, "cross: growth + biggest file + margin is below growth + twice the biggest + margin (" + crossNeed + " < " + req + ")");
             long FreeAt(string path, long game) => path.StartsWith(altBase, StringComparison.OrdinalIgnoreCase) ? 10L * 1024 * 1024 * 1024 : game;
 
@@ -345,6 +380,17 @@ internal static partial class UpdateSelfCheck
             r = await h.Go(fake, rootT);
             Check(r.Outcome == ApplyOutcome.NotEnoughSpace && Snapshot(rootT) == snapT, "cross: no other drive with room means the same refusal");
             Check(AltBackup.Find(rootT, 1024, new TestOps { Free = Plenty }, new[] { Path.Combine(work, "samedrive") }) == null, "cross: a candidate on the game's own drive is never chosen");
+            // the folders made for the other drive go away with the backups (and the drive-root one too)
+            var tmpTop = Path.Combine(altBase, "SKYNET-update-tmp");
+            var nested = Path.Combine(tmpTop, "skynet-update-backup", "abcd1234");
+            var rootEmpty = NewInstall(work, "xclean", A);
+            h.Ops = new TestOps { FreeByPath = pth => FreeAt(pth, crossNeed + 1024) }; h.Alt = (root, need) => { Directory.CreateDirectory(nested); return nested; };
+            r = await h.Go(fake, rootEmpty);
+            Check(r.Ok && !Directory.Exists(tmpTop), "cross: after the run no empty skynet-update-backup or SKYNET-update-tmp folder is left on the other drive");
+            var rootEmpty2 = NewInstall(work, "xclean2", A);
+            h.Ops = new TestOps { FreeByPath = pth => FreeAt(pth, crossNeed + 1024), CorruptAfterReplace = true };
+            r = await h.Go(fake, rootEmpty2);
+            Check(r.Outcome == ApplyOutcome.Failed && !Directory.Exists(tmpTop), "cross: and also after a rollback");
             if (real) Check(AltBackup.Find(rootT, 1024, new TestOps { Free = Plenty }, new[] { altBase }) is { } f && f.StartsWith(altBase, StringComparison.OrdinalIgnoreCase) && Directory.Exists(f), "cross: a folder on another drive is chosen and created");
         }
         finally

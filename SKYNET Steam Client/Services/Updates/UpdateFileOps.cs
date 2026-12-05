@@ -86,16 +86,21 @@ internal static class DiskSpace
     /// </summary>
     public static long RequiredCross(UpdatePlan plan, long existingPartBytes, long minMargin)
     {
-        long growth = 0, largest = 0, changed = 0;
-        foreach (var p in plan.ChangedList)
+        // in the order the files are applied (steam.inf last): while file i is staged the earlier files have already grown or shrunk
+        long growth = 0, peak = 0, changed = 0;
+        foreach (var p in InApplyOrder(plan.ChangedList))
         {
+            peak = Math.Max(peak, growth + p.File.Size);
             growth += p.File.Size - Math.Max(0, p.LocalSize);
-            largest = Math.Max(largest, p.File.Size);
             changed += p.File.Size;
         }
-        var need = Math.Max(0, growth) + largest - existingPartBytes;
-        return Math.Max(0, need) + Margin(changed, minMargin);
+        return Math.Max(0, peak - existingPartBytes) + Margin(changed, minMargin);
     }
+
+    /// <summary>The order the applier swaps files in: by path, game\dota\steam.inf last (a cut leaves an install that still reads as old).</summary>
+    public static List<PlannedFile> InApplyOrder(IEnumerable<PlannedFile> files) => files
+        .OrderBy(p => string.Equals(p.File.Path, "game/dota/steam.inf", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+        .ThenBy(p => p.File.Path, StringComparer.Ordinal).ToList();
 
     /// <summary>The biggest local file the update replaces: the largest backup the other drive must hold.</summary>
     public static long LargestLocal(UpdatePlan plan)

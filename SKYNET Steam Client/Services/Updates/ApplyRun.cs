@@ -215,6 +215,7 @@ internal sealed partial class ApplyRun
         var plan = await Task.Run(() => UpdatePlanner.PlanByHash(_manifest, _root, (d, t) => { _bytesDone = d; Report(false); }, ct), ct).ConfigureAwait(false);
         if (plan == null) return R(ApplyOutcome.UnsafePath, "A path of the file list does not fit in this folder, so nothing was changed.");
         _bytesDone = 0;
+        _stats = plan.Matched;
         if (plan.ChangedList.Count == 0 && (_recordUnknown || _acfOnly))
         {
             if (!_acfOnly) return R(ApplyOutcome.AlreadyCurrent, "You already have the server's version, and every file matches it.");
@@ -278,9 +279,7 @@ internal sealed partial class ApplyRun
         Directory.CreateDirectory(Path.Combine(InstallRecord.Folder(_root), "backup"));
 
         // steam.inf is the last file confirmed: a cut leaves an install that still reads as behind and can resume
-        var ordered = plan.ChangedList
-            .OrderBy(p => string.Equals(p.File.Path, "game/dota/steam.inf", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
-            .ThenBy(p => p.File.Path, StringComparer.Ordinal).ToList();
+        var ordered = DiskSpace.InApplyOrder(plan.ChangedList);
         _filesTotal = ordered.Count;
         _bytesTotal = ordered.Sum(p => p.File.Size);
         _phase = "Updating";
@@ -334,6 +333,18 @@ internal sealed partial class ApplyRun
     {
         if (_altDir == null) return;
         try { Directory.Delete(_altDir, true); } catch (Exception) { }
+        // the folders made for it go too when nothing else is in them (skynet-update-backup, and SKYNET-update-tmp on a drive root)
+        try
+        {
+            var parent = Path.GetDirectoryName(_altDir);
+            if (parent != null && string.Equals(Path.GetFileName(parent), "skynet-update-backup", StringComparison.OrdinalIgnoreCase))
+            {
+                Directory.Delete(parent, false);
+                var top = Path.GetDirectoryName(parent);
+                if (top != null && string.Equals(Path.GetFileName(top), "SKYNET-update-tmp", StringComparison.OrdinalIgnoreCase)) Directory.Delete(top, false);
+            }
+        }
+        catch (Exception) { }
         _altDir = null;
     }
 
