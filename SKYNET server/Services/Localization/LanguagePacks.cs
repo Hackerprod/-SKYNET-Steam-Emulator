@@ -74,11 +74,12 @@ public static class LanguagePacks
                 }
             }
 
+            var seenPacks = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var dirs = new List<string> { Path.Combine(baseDir, FolderName) };
             if (extraPackDirectories != null) dirs.AddRange(extraPackDirectories);
             foreach (var dir in dirs.Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                LoadDirectory(dir, languages, packs, log);
+                LoadDirectory(dir, languages, packs, seenPacks, log);
             }
 
             var ordered = languages.Values
@@ -118,7 +119,7 @@ public static class LanguagePacks
         return found;
     }
 
-    private static void LoadDirectory(string dir, Dictionary<string, LanguageInfo> languages, Dictionary<string, IReadOnlyDictionary<string, string>> packs, Action<string>? log)
+    private static void LoadDirectory(string dir, Dictionary<string, LanguageInfo> languages, Dictionary<string, IReadOnlyDictionary<string, string>> packs, HashSet<string> seenPacks, Action<string>? log)
     {
         string[] files;
         try
@@ -140,9 +141,12 @@ public static class LanguagePacks
             try
             {
                 if (!CodePattern.IsMatch(code)) { log?.Invoke($"Language pack skipped ({shortName}): the file name must be a language code such as ru or pt-BR."); continue; }
+                if (string.Equals(code, SkynetLocalization.DefaultLanguage, StringComparison.OrdinalIgnoreCase)) { log?.Invoke($"Language pack skipped ({shortName}): English is built in and cannot be replaced."); continue; }
                 CultureInfo culture;
-                try { culture = CultureInfo.GetCultureInfo(code); }
+                try { culture = CultureInfo.GetCultureInfo(code, predefinedOnly: true); }
                 catch (CultureNotFoundException) { log?.Invoke($"Language pack skipped ({shortName}): '{code}' is not a known language code."); continue; }
+                if (culture.LCID == CultureInfo.InvariantCulture.LCID || culture.EnglishName.StartsWith("Unknown", StringComparison.OrdinalIgnoreCase)) { log?.Invoke($"Language pack skipped ({shortName}): '{code}' is not a known language code."); continue; }
+                if (seenPacks.Contains(culture.Name)) { log?.Invoke($"Language pack skipped ({shortName}): another file already provides {culture.Name} (the first one in name order wins)."); continue; }
                 if (new FileInfo(file).Length > MaxPackBytes) { log?.Invoke($"Language pack skipped ({shortName}): larger than {MaxPackBytes / 1024} KB."); continue; }
 
                 var map = Parse(File.ReadAllText(file), out var problem);
@@ -159,6 +163,7 @@ public static class LanguagePacks
                 map.TryGetValue(EnglishNameKey, out var englishName);
                 languages[culture.Name] = new LanguageInfo(culture.Name, native, string.IsNullOrWhiteSpace(englishName) ? existing?.EnglishName ?? culture.EnglishName : englishName.Trim(), culture, builtIn && existing!.BuiltIn);
                 packs[culture.Name] = map;
+                seenPacks.Add(culture.Name);
                 log?.Invoke($"Language pack loaded: {culture.Name} ({native}), {map.Count} texts.");
             }
             catch (Exception ex)

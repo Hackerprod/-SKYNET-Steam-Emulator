@@ -50,7 +50,7 @@
             <section id="step-1" data-step="1" aria-labelledby="h-1" class="wiz-step">
                 <form id="codeForm" novalidate>
                     <h2 id="h-1" tabindex="-1" class="text-xl font-semibold mb-2 outline-none">@L["Setup.Code.Title"]</h2>
-                    <p class="text-sm text-skynet-muted mb-6">@Html.Raw(string.Format(System.Net.WebUtility.HtmlEncode(L["Setup.Code.Intro"].Value), codeFile))</p>
+                    <p class="text-sm text-skynet-muted mb-6">@Html.Raw(SKYNET_server.Services.Localization.LanguagePacks.Format("Setup.Code.Intro", System.Net.WebUtility.HtmlEncode(L["Setup.Code.Intro"].Value), new object[] { codeFile }, System.Globalization.CultureInfo.CurrentCulture))</p>
                     <label for="codeInput" class="@labelClass">@L["Setup.Code.Label"]</label>
                     <input id="codeInput" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="XXXX-XXXX" aria-describedby="codeError" class="@inputClass font-mono uppercase tracking-[0.3em] text-center sm:text-left" />
                     <p id="codeError" role="alert" class="@errorClass"><i class="fas fa-circle-exclamation mt-0.5 shrink-0" aria-hidden="true"></i><span></span></p>

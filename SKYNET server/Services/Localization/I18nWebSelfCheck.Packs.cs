@@ -23,6 +23,8 @@ public static partial class I18nWebSelfCheck
             ["Layout.Lang.Change"] = RuChange,
             ["Layout.Nav.Users"] = RuUsers,
             ["Js.Layout.ConfirmDefault"] = "Подтвердить",
+            ["Setup.Code.Intro"] = "Код {5} {0", // a bad placeholder on a page that formats its text
+            ["Common.Label.Level"] = "Уровень {1}",
             ["Auth.Login.Title"] = "Вход {0}", // a broken template (an argument the English text does not take) must never crash a page
         };
         File.WriteAllText(Path.Combine(dir, "ru.json"), JsonSerializer.Serialize(ru));
@@ -30,8 +32,13 @@ public static partial class I18nWebSelfCheck
         File.WriteAllText(Path.Combine(dir, "de.json"), JsonSerializer.Serialize(new Dictionary<string, string> { ["Layout.Nav.Users"] = "Benutzer" })); // no native name: skipped
         File.WriteAllText(Path.Combine(dir, "zz-evil-name.json"), JsonSerializer.Serialize(new Dictionary<string, string> { [LanguagePacks.NativeNameKey] = "Evil" })); // not a language code
         File.WriteAllText(Path.Combine(dir, "x.json"), JsonSerializer.Serialize(new Dictionary<string, string> { [LanguagePacks.NativeNameKey] = "Nowhere" })); // not a language code (one letter)
+        var named = JsonSerializer.Serialize(new Dictionary<string, string> { [LanguagePacks.NativeNameKey] = "Hostile" });
+        foreach (var bad in new[] { "en", "con", "xyz", "dup", "Not A Code" }) File.WriteAllText(Path.Combine(dir, bad + ".json"), named);
+        var second = Path.Combine(work, "packs2");
+        Directory.CreateDirectory(second);
+        File.WriteAllText(Path.Combine(second, "ru.json"), JsonSerializer.Serialize(new Dictionary<string, string> { [LanguagePacks.NativeNameKey] = "Second", ["Layout.Nav.Users"] = "Второй" })); // same code again: the first one wins
         var log = new List<string>();
-        LanguagePacks.Initialize(extraPackDirectories: new[] { dir }, log: log.Add);
+        LanguagePacks.Initialize(extraPackDirectories: new[] { dir, second }, log: log.Add);
         return log;
     }
 
@@ -44,6 +51,9 @@ public static partial class I18nWebSelfCheck
             check(codes.SequenceEqual(new[] { "en", "es", "ru" }), $"language packs: discovered en, es and the drop-in ru ({string.Join(",", codes)})");
             check(LanguagePacks.NativeName("ru") == RuNative && LanguagePacks.NativeName("es") == "Español" && LanguagePacks.NativeName("en") == "English", "language packs: native names (built-in and drop-in)");
             check(log.Any(l => l.Contains("broken.json")) && log.Any(l => l.Contains("de.json")) && log.Any(l => l.Contains("zz-evil-name.json")) && log.Any(l => l.Contains("x.json")), $"language packs: malformed, nameless, misnamed and one-letter-code packs are skipped with a log line ({log.Count} lines)");
+            check(log.Any(l => l.Contains("en.json") && l.Contains("cannot be replaced")) && SkynetClientText.Text("Layout.Nav.Games", CultureInfo.GetCultureInfo("en")) == "Games", "language packs: an en.json pack is skipped, English cannot be replaced");
+            check(new[] { "con.json", "xyz.json", "dup.json", "Not A Code.json" }.All(f => log.Any(l => l.Contains(f) && l.Contains("skipped"))) && !codes.Any(c => c is "con" or "xyz" or "dup"), "language packs: codes that are not real languages are rejected (con, xyz, dup, a name with spaces)");
+            check(log.Any(l => l.Contains("ru.json") && l.Contains("already provides")) && LanguagePacks.NativeName("ru") == RuNative && SkynetClientText.Text("Layout.Nav.Users", CultureInfo.GetCultureInfo("ru")) == RuUsers, "language packs: two files for one code log a line and the first wins");
             check(SkynetLocalization.NormalizeLanguage(" RU ") == "ru" && SkynetLocalization.NormalizeLanguage("de") == null && SkynetLocalization.NormalizeLanguage("fr") == null, "language packs: only discovered codes are valid");
             foreach (var hostile in new[] { "../es", "ru/..", "..\\ru", "ru\0", "ru%2f..", "r u", "ru-", "con:", new string('r', 30), "/etc/passwd", "ru.json", "ru\r\nSet-Cookie: x=1" })
             {
@@ -72,6 +82,8 @@ public static partial class I18nWebSelfCheck
             check(jsRu["Js.Layout.ConfirmDefault"] == "Подтвердить" && jsRu.Keys.SequenceEqual(jsEn.Keys), "language packs: the script dictionary uses the pack with the same keys as English");
             using (new CultureScope(ru))
             {
+                var level = new SkynetStringLocalizer<SKYNET_server.Resources.SharedResource>()["Common.Label.Level", 7].Value;
+                check(level == "Level 7", $"language packs: a bad placeholder in a pack falls back to the English template ({level})");
                 var broken = UiText.T("Auth.Login.Title");
                 check(broken.Length > 0, $"language packs: a pack text with a bad placeholder never throws ({broken})");
             }
@@ -125,6 +137,8 @@ public static partial class I18nWebSelfCheck
         check(byCookie.Contains(SkynetClientText.Text("Auth.Common.Subtitle")), "language packs page: a text the pack lacks stays English on the Russian page");
         check(Page("es", "ru").Contains("<html lang=\"es\">"), "language packs page: Spanish still works beside the pack");
 
+        var setup = send(req(HttpMethod.Get, "/setup", "ru", null, null, null));
+        check(setup.Status == HttpStatusCode.OK && WebUtility.HtmlDecode(setup.Body).Contains("<html lang=\"ru\">"), $"language packs page: /setup with a hostile placeholder in the pack still renders ({(int)setup.Status})");
         var set = send(req(HttpMethod.Get, "/lang?lang=ru&returnUrl=%2Flogin", null, null, null, null));
         check(set.Status == HttpStatusCode.Redirect && set.Response.Headers.TryGetValues("Set-Cookie", out var c) && c.First().StartsWith("skynet_lang=ru;"), "language packs /lang: ru stores the cookie");
         var upper = send(req(HttpMethod.Get, "/lang?lang=RU", null, null, null, null));

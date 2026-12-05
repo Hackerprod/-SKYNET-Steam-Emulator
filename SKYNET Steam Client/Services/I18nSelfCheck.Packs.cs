@@ -52,6 +52,13 @@ internal static partial class I18nSelfCheck
                 var exported = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(template, Encoding.UTF8))!;
                 Check(exported.Count == en.Count && en.All(kv => exported.TryGetValue(kv.Key, out var v) && v == kv.Value), "packs: the exported template is the complete English table (" + exported.Count + " keys)");
 
+                // A bad placeholder in a pack shows the English text, never a literal {0}.
+                File.WriteAllText(Path.Combine(dir, "sv.json"), Json("Loc.NativeName", "Svenska", "Options.Found", "Hittade {0} {1}"));
+                Loc.LoadDropIns(dir);
+                Loc.SetLanguage("sv");
+                Check(Loc.Language == "sv" && Loc.T("Options.Found", "x") == "Found: x", "packs: a bad placeholder in a pack falls back to the English template (" + Loc.T("Options.Found", "x") + ")");
+                Loc.SetLanguage("en");
+
                 // A pack for a built-in code overrides only the keys it has.
                 File.WriteAllText(Path.Combine(dir, "es.json"), Json(someKey, "Opciones propias"));
                 Loc.LoadDropIns(dir);

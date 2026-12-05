@@ -84,7 +84,15 @@ public static class Loc
         var text = T(key);
         if (args == null || args.Length == 0) return text;
         try { return string.Format(CultureInfo.InvariantCulture, text, Resolve(args, false)); }
-        catch (Exception) { return text; }   // malformed template or an argument whose ToString() throws
+        catch (Exception)
+        {
+            // A broken translation (bad placeholders) shows the English text instead; only when that fails too is the unformatted text returned.
+            if (_language != English && _catalog.En.TryGetValue(key, out var en))
+            {
+                try { return string.Format(CultureInfo.InvariantCulture, en, Resolve(args, false)); } catch (Exception) { }
+            }
+            return text;   // malformed template or an argument whose ToString() throws
+        }
     }
 
     /// <summary>
