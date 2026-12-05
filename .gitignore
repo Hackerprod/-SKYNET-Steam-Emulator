@@ -350,9 +350,21 @@ __pycache__/
 # Common local editor folders
 .idea/
 .vscode/
+# Local agent tool folders (installed skills, settings, caches); skills/ is the versioned source
 .agents/
 skills-lock.json
 .claude/
+.cursor/
+.windsurf/
+.codex/
+.gemini/
+.continue/
+.roo/
+.cline/
+.kiro/
+.trae/
+.opencode/
+.aider*
 GC-JS-Migration-Roadmap.md
 graphify-out/
 .codegraph/
