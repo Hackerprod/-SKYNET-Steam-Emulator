@@ -92,6 +92,7 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
                 _trace.Record("error", context.AppId, context.SteamId, request.MessageType, 0, catalogError);
             }
 
+            ClearFailure(context.AppId);
             return new ApiGCExchangeResponse { Handled = false };
         }
 
@@ -173,6 +174,8 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
                     _logger.LogWarning("GC app {AppId} tick skipped: {Reason}", appId, catalogError);
                 }
 
+                // The app is gone from the catalog: forget a pending rebuild of its discarded runtime.
+                ClearFailure(appId);
                 continue;
             }
 
@@ -684,6 +687,7 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
         lock (_cacheSync)
         {
             _unloaded.Add(appId);
+            _failures.Remove(appId);
             _cache.TryGetValue(appId, out entry);
         }
 

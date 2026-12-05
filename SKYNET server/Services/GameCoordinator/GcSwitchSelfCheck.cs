@@ -250,18 +250,74 @@ public static partial class GcSwitchSelfCheck
         check(okReply.Handled && okSecond.Handled && plugin.TestCacheState(Healthy) is { Cached: true, FailureRecorded: false } && logger.Errors == errorsBefore && plugin.GetRuntimeInfo(Healthy)!.ErrorCount == 0,
             "init failure: without a failure nothing changes (runtime kept, nothing recorded, nothing logged)");
         try { Directory.Delete(healthy, recursive: true); } catch { /* best effort */ }
+
+        // Unload and a vanished catalog entry forget the pending rebuild of a discarded runtime.
+        File.WriteAllText(main, "const config: any = null;\nconfig.third;\nexport function handle(): boolean {\n    return true;\n}\n");
+        File.SetLastWriteTimeUtc(main, new DateTime(2026, 1, 1, 0, 0, 5, DateTimeKind.Utc));
+        plugin.Exchange(f.Context(App, PlayerSteamId), f.Request(App, 1, PlayerSteamId));
+        var recorded = plugin.TestCacheState(App).FailureRecorded;
+        plugin.Unload(App);
+        check(recorded && !plugin.TestCacheState(App).FailureRecorded, "init failure: Unload clears the pending rebuild");
+        plugin.Reload(App);
+        plugin.Exchange(f.Context(App, PlayerSteamId), f.Request(App, 1, PlayerSteamId));
+        var recordedAgain = plugin.TestCacheState(App).FailureRecorded;
         try { Directory.Delete(folder, recursive: true); } catch { /* best effort */ }
+        plugin.Tick();
+        check(recordedAgain && !plugin.TestCacheState(App).FailureRecorded, "init failure: an app that left the catalog is forgotten by the tick");
+
+        // A module whose first run (a tick) fails, hit by concurrent exchanges and ticks: one eviction, one host log, no exception escapes, and the repaired sources run afterwards.
+        const uint Racing = 4245;
+        var racingFolder = Path.Combine(f.GcRoot, Racing.ToString());
+        Directory.CreateDirectory(racingFolder);
+        File.WriteAllText(Path.Combine(racingFolder, "gc.json"), "{ \"appId\": 4245, \"name\": \"Racing\" }");
+        var racingMain = Path.Combine(racingFolder, "main.ts");
+        File.WriteAllText(racingMain, "const config: any = null;\nconfig.name;\nexport function handle(): boolean {\n    return true;\n}\n\nexport function tick(): void {\n}\n");
+        File.SetLastWriteTimeUtc(racingMain, new DateTime(2026, 1, 1, 0, 0, 6, DateTimeKind.Utc));
+        plugin.Exchange(f.Context(Racing, PlayerSteamId), f.Request(Racing, 1, PlayerSteamId)); // brings the app into the tick set (fails, discarded)
+        var evictionsBefore = logger.Evictions;
+        File.WriteAllText(racingMain, "const config: any = null;\nconfig.other;\nexport function handle(): boolean {\n    return true;\n}\n\nexport function tick(): void {\n}\n");
+        File.SetLastWriteTimeUtc(racingMain, new DateTime(2026, 1, 1, 0, 0, 7, DateTimeKind.Utc));
+        var escaped = 0;
+        using (var gate = new Barrier(8))
+        {
+            var threads = Enumerable.Range(0, 8).Select(i => new Thread(() =>
+            {
+                try
+                {
+                    gate.SignalAndWait();
+                    for (var n = 0; n < 5; n++)
+                    {
+                        if (i % 2 == 0) plugin.Tick();
+                        else plugin.Exchange(f.Context(Racing, PlayerSteamId), f.Request(Racing, 1, PlayerSteamId));
+                    }
+                }
+                catch { Interlocked.Increment(ref escaped); }
+            })).ToList();
+            threads.ForEach(t => t.Start());
+            check(threads.All(t => t.Join(TimeSpan.FromSeconds(60))), "init failure: concurrent exchanges and ticks on a failing module finish");
+        }
+
+        var racingState = plugin.TestCacheState(Racing);
+        check(escaped == 0 && logger.Evictions - evictionsBefore == 1 && !racingState.Cached && racingState.FailureRecorded,
+            $"init failure: concurrent callers cause one eviction and one host log, nothing escapes ({logger.Evictions - evictionsBefore} eviction log(s), {escaped} escaped)");
+        File.WriteAllText(racingMain, "export function handle(): boolean {\n    return true;\n}\n\nexport function tick(): void {\n}\n");
+        File.SetLastWriteTimeUtc(racingMain, new DateTime(2026, 1, 1, 0, 0, 8, DateTimeKind.Utc));
+        plugin.Tick();
+        check(plugin.TestCacheState(Racing) is { Cached: true, FailureRecorded: false }, "init failure: the repaired module runs again after the race");
+        try { Directory.Delete(racingFolder, recursive: true); } catch { /* best effort */ }
         write("init failure checks done");
     }
 
     private sealed class CountingLogger<T> : ILogger<T>
     {
         public int Errors;
+        public int Evictions;
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => true;
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             if (logLevel >= LogLevel.Error) Interlocked.Increment(ref Errors);
+            if (logLevel >= LogLevel.Error && formatter(state, exception).Contains("initialization failed", StringComparison.Ordinal)) Interlocked.Increment(ref Evictions);
         }
     }
 
