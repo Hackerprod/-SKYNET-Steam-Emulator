@@ -358,14 +358,14 @@ internal static partial class UpdateSelfCheck
 
         Reset();
         o = await SteamCloser.CloseAsync(FakeClose(new[] { C }, shut, delays, probes), default, null);
-        Check(o.Result == SteamCloseResult.TimedOut && shut.Count == 1 && delays.Count == 120 && o.Message.Contains("60 seconds") && o.Message.Contains("never forces") && o.Message.Contains("Nothing in the install was changed") && o.Message.Contains("may still be closing"), "close: Steam that never closes: one request, 60 s of waiting (120 polls on the fake clock), then a message that says nothing was forced or changed (" + delays.Count + ")");
+        Check(o.Result == SteamCloseResult.TimedOut && shut.Count == 1 && delays.Count == 120 && o.Message.Contains("60 seconds") && o.Message.Contains("never forces") && o.Message.Contains("No game file was changed") && o.Message.Contains("may still be closing"), "close: Steam that never closes: one request, 60 s of waiting (120 polls on the fake clock), then a message that says nothing was forced or changed (" + delays.Count + ")");
 
         Reset();
         using (var cts = new CancellationTokenSource())
         {
             o = await SteamCloser.CloseAsync(FakeClose(new[] { C }, shut, delays, probes, delay: (ms, c) => { delays.Add(ms); if (delays.Count == 3) cts.Cancel(); c.ThrowIfCancellationRequested(); return Task.CompletedTask; }), cts.Token, null);
         }
-        Check(o.Result == SteamCloseResult.Cancelled && shut.Count == 1 && delays.Count == 3 && o.Message.Contains("may still be closing") && o.Message.Contains("Nothing in the install was changed"), "close: cancelled during the wait: the wait stops, the message says the request was sent");
+        Check(o.Result == SteamCloseResult.Cancelled && shut.Count == 1 && delays.Count == 3 && o.Message.Contains("may still be closing") && o.Message.Contains("No game file was changed"), "close: cancelled during the wait: the wait stops, the message says the request was sent");
 
         Reset();
         o = await SteamCloser.CloseAsync(FakeClose(new[] { C }, shut, delays, probes, exe: null), default, null);
@@ -380,6 +380,30 @@ internal static partial class UpdateSelfCheck
         Reset();
         o = await SteamCloser.CloseAsync(FakeClose(new[] { U }, shut, delays, probes), default, null);
         Check(o.Result == SteamCloseResult.CannotAsk && shut.Count == 0, "close: processes that cannot be listed: no request is sent");
+
+        // a token that is already cancelled: nothing is sent
+        Reset();
+        using (var pre = new CancellationTokenSource())
+        {
+            pre.Cancel();
+            o = await SteamCloser.CloseAsync(FakeClose(new[] { C }, shut, delays, probes), pre.Token, null);
+        }
+        Check(o.Result == SteamCloseResult.Cancelled && shut.Count == 0 && delays.Count == 0, "close: a token already cancelled: Cancelled, no shutdown is sent");
+        // a probe that throws in the middle of the wait never escapes
+        Reset();
+        var calls0 = 0;
+        var thrower = FakeClose(new[] { C }, shut, delays, probes); thrower.Probe = () => { if (++calls0 == 3) throw new InvalidOperationException("probe broke"); return C; };
+        o = await SteamCloser.CloseAsync(thrower, default, null);
+        Check(o.Result == SteamCloseResult.CannotAsk && shut.Count == 1 && o.Message.Contains("probe broke") && o.Message.Contains("may still be closing"), "close: a probe that throws mid-wait is a result with a message, not an exception");
+        // a progress callback that throws is only a lost display
+        Reset();
+        o = await SteamCloser.CloseAsync(FakeClose(new[] { C, C, N, N }, shut, delays, probes), default, s => throw new InvalidOperationException("ui"));
+        Check(o.Result == SteamCloseResult.Closed && shut.Count == 1, "close: a progress callback that throws does not stop the close");
+        // which steam.exe may be asked
+        Check(SteamCloser.PickSteamExe(new string?[] { null }, _ => true) == null && SteamCloser.PickSteamExe(new string?[0], _ => true) == null
+            && SteamCloser.PickSteamExe(new string?[] { null, "C:\\s\\steam.exe" }, _ => true) == "C:\\s\\steam.exe" && SteamCloser.PickSteamExe(new string?[] { "C:\\s\\steam.exe" }, _ => false) == null
+            && SteamCloser.PickSteamExe(new string?[] { "C:\\s\\steam.exe.bat", "C:\\s\\steam.exe " }, _ => true) == null,
+            "close: a running steam whose path cannot be read (elevated, another session) is never replaced by the registry path: nothing is started; only an existing file named steam.exe counts");
 
         // ---- inside a run (Steam installs; the closer is a fake that flips the fake Steam)
         var libC = Path.Combine(work, "closeA");
@@ -411,6 +435,15 @@ internal static partial class UpdateSelfCheck
         r = await h.Go(fake, rootRe);
         restart = false;
         Check(r.Outcome == ApplyOutcome.SteamOpen && calls == 1 && Bytes(acfRe).SequenceEqual(acfRe0) && !TreeIs(rootRe, B), "run: Steam started again after the close step: SteamOpen before the first swap, the state file is untouched");
+
+        // a game started after the run began (from Steam): Steam is not closed under it
+        var rootLate = SteamInstall(work, "closeLate", A, LaptopAcf(), out _);
+        steamUp = true; calls = 0; restart = false; result = () => new SteamCloseOutcome { Result = SteamCloseResult.Closed };
+        var lateStarted = false;
+        h.SteamRunning = () => { if (!lateStarted) { lateStarted = true; h.Procs = new List<ProcessEntry> { new ProcessEntry("dota2", Exe(rootLate)) }; } return true; };
+        r = await h.Go(fake, rootLate);
+        h.Procs = new List<ProcessEntry>(); h.SteamRunning = () => steamUp || (restart && ++after > 3);
+        Check(r.Outcome == ApplyOutcome.GameRunning && calls == 0 && TreeIs(rootLate, A), "run: the game started just before the close step: Steam is not closed, nothing changed");
 
         // the closer is not called for a run that will not write
         steamUp = true; calls = 0; result = () => new SteamCloseOutcome { Result = SteamCloseResult.Closed };

@@ -16,7 +16,7 @@ public partial class GameSettingsWindow : Window
     {
         InitializeComponent();
         _game = game;
-        Closed += (_, _) => { try { _checkCts?.Cancel(); } catch { } try { _updateCts?.Cancel(); } catch { } };
+        Closed += (_, _) => { _closed = true; try { _checkCts?.Cancel(); } catch { } try { _updateCts?.Cancel(); } catch { } };
 
         Load();
     }
@@ -200,6 +200,7 @@ public partial class GameSettingsWindow : Window
     }
 
     private bool _preparingUpdate;
+    private bool _closed;
 
     internal const string CloseSteamText = "Steam is running. To update this game SKYNET asks Steam to close, once the update is ready to change files; if the update stops before that, Steam stays open. "
         + "Downloads in progress in Steam are paused and resume when you open it again; a game started from Steam must be closed first. Save anything open in Steam. "
@@ -208,12 +209,25 @@ public partial class GameSettingsWindow : Window
     private async void Update_Click(object sender, RoutedEventArgs e)
     {
         if (_updateCts != null || _checkCts != null || _preparingUpdate || PUpdates.Visibility != Visibility.Visible) return;
+        // an async void must never throw (closing the window while the pre-checks run, a dialog that cannot open)
+        try { await UpdateFlowAsync(); }
+        catch (Exception ex)
+        {
+            try { _preparingUpdate = false; if (!_closed) { TUpdateStatus.Text = "The update failed: " + ex.Message; } } catch { }
+        }
+    }
+
+    private async Task UpdateFlowAsync()
+    {
         // A Steam install with Steam running: ask first (modal, nothing changes on Cancel), and never when the game itself is running or the layout is unsupported.
         var closeSteam = false;
         if (_lastStatus?.ManagedBySteam == true)
         {
             _preparingUpdate = true;
             BUpdate.IsEnabled = false;
+            BCheck.IsEnabled = false;
+            BCheckFull.IsEnabled = false;
+            var proceed = false;
             try
             {
                 var exe = TExe.Text.Trim();
@@ -223,6 +237,7 @@ public partial class GameSettingsWindow : Window
                     var root = r ? SKYNET.Client.Services.Updates.UpdateLayout.FindRoot(exe) : null;
                     return (r && root != null, root == null ? null : GameBusyGuard.FindBusy(root, GameBusyGuard.Real()));
                 });
+                if (_closed || _updateCts != null || _checkCts != null) return;
                 if (running && busy != null)
                 {
                     TUpdateStatus.Text = "Close the game or the dedicated server first (" + busy + " is running). Steam was not closed.";
@@ -230,14 +245,18 @@ public partial class GameSettingsWindow : Window
                 }
                 if (running)
                 {
-                    if (!Dialog.Confirm(this, "Close Steam", CloseSteamText, "CLOSE STEAM", cancelIsDefault: true)) return;
+                    bool ok;
+                    try { ok = Dialog.Confirm(this, "Close Steam", CloseSteamText, "CLOSE STEAM", cancelIsDefault: true); }
+                    catch (InvalidOperationException) { return; }
+                    if (!ok || _closed || _updateCts != null || _checkCts != null) return;
                     closeSteam = true;
                 }
+                proceed = true;
             }
             finally
             {
                 _preparingUpdate = false;
-                RefreshUpdateButton();
+                if (!proceed && !_closed) { BCheck.IsEnabled = true; BCheckFull.IsEnabled = true; RefreshUpdateButton(); }
             }
         }
         var cts = _updateCts = new System.Threading.CancellationTokenSource();

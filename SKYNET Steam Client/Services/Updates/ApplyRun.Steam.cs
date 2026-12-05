@@ -45,6 +45,9 @@ internal sealed partial class ApplyRun
     private async Task<ApplyResult?> EnsureSteamClosedAsync(CancellationToken ct)
     {
         if (!SteamMode || _req.EnsureSteamClosed == null || !_req.SteamRunning()) return null;
+        // a game started from Steam since the start of the run: Steam is not closed under it
+        var busy = Busy(true);
+        if (busy != null) return R(ApplyOutcome.GameRunning, "The game was started (" + busy + "), so Steam was not closed. Close the game and press UPDATE again.", true);
         var o = await _req.EnsureSteamClosed(ct).ConfigureAwait(false);
         switch (o.Result)
         {

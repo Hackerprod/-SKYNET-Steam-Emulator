@@ -50,6 +50,7 @@ internal static class SteamCloser
                 string? exe = null;
                 try { exe = d.SteamExe(); } catch (Exception) { }
                 if (exe == null || !string.Equals(Path.GetFileName(exe), "steam.exe", StringComparison.OrdinalIgnoreCase)) return Out(SteamCloseResult.CannotAsk, CannotAskText);
+                ct.ThrowIfCancellationRequested();
                 try { d.Shutdown(exe); asked = true; }
                 catch (Exception) { return Out(SteamCloseResult.CannotAsk, CannotAskText); }
             }
@@ -63,24 +64,28 @@ internal static class SteamCloser
                 clean = d.Probe() == SteamPresence.None ? clean + 1 : 0;
                 if (clean >= 2) return Out(SteamCloseResult.Closed, "");
                 if (elapsed >= d.TimeoutMs) return Out(SteamCloseResult.TimedOut, TimedOutText(d.TimeoutMs / 1000, asked));
-                progress?.Invoke(elapsed / 1000);
+                try { progress?.Invoke(elapsed / 1000); } catch (Exception) { } // only a display
                 await d.Delay(d.PollMs, ct).ConfigureAwait(false);
                 elapsed += d.PollMs;
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
         {
-            return Out(SteamCloseResult.Cancelled, "Closing Steam was cancelled. " + (asked ? "The request to close it was already sent, so Steam may still be closing: wait for it, then press UPDATE again. " : "") + "Nothing in the install was changed.");
+            return Out(SteamCloseResult.CannotAsk, "Closing Steam failed (" + ex.Message + "). " + (asked ? "The request to close it was already sent, so Steam may still be closing: wait for it, then press UPDATE again. " : "Close Steam yourself and press UPDATE again. ") + "No game file was changed.");
+        }
+        catch (OperationCanceledException)
+        {
+            return Out(SteamCloseResult.Cancelled, "Closing Steam was cancelled. " + (asked ? "The request to close it was already sent, so Steam may still be closing: wait for it, then press UPDATE again. " : "") + "No game file was changed.");
         }
     }
 
     private static SteamCloseOutcome Out(SteamCloseResult r, string m) => new SteamCloseOutcome { Result = r, Message = m };
 
-    private const string CannotAskText = "SKYNET could not ask Steam to close (steam.exe was not found or could not be started, or Steam cannot be seen from here, for example when it runs as administrator or in another Windows session). Close Steam yourself and press UPDATE again. Nothing in the install was changed.";
+    private const string CannotAskText = "SKYNET could not ask Steam to close (steam.exe was not found or could not be started, or Steam cannot be seen from here, for example when it runs as administrator or in another Windows session). Close Steam yourself and press UPDATE again. No game file was changed.";
 
     internal static string TimedOutText(int seconds, bool asked) =>
         "Steam did not close in " + seconds + " seconds. " + (asked ? "The request to close it was sent and Steam may still be closing (it can be waiting for a prompt or for downloads to pause): wait for it, or close it yourself. " : "Close it yourself. ")
-        + "SKYNET never forces Steam to close. Then press UPDATE again. Nothing in the install was changed.";
+        + "SKYNET never forces Steam to close. Then press UPDATE again. No game file was changed.";
 
     // ---- the real thing (never used by the self-check) ----
 
@@ -106,20 +111,27 @@ internal static class SteamCloser
     /// <summary>The steam.exe that is running (the install and elevation it talks to), else the one of the registered install.</summary>
     internal static string? RealSteamExe()
     {
-        foreach (var p in Process.GetProcessesByName("steam"))
+        var paths = new List<string?>();
+        var list = Process.GetProcessesByName("steam");
+        try
         {
-            try
+            foreach (var p in list)
             {
-                var path = p.MainModule?.FileName;
-                if (path != null && string.Equals(Path.GetFileName(path), "steam.exe", StringComparison.OrdinalIgnoreCase) && File.Exists(path)) return path;
+                string? path = null;
+                try { path = p.MainModule?.FileName; } catch (Exception) { }
+                paths.Add(path);
             }
-            catch (Exception) { }
-            finally { p.Dispose(); }
         }
-        var dir = SKYNET.Client.Services.SteamEnvironment.ResolveSteamPath();
-        if (dir == null) return null;
-        var exe = Path.Combine(dir, "steam.exe");
-        return File.Exists(exe) ? exe : null;
+        finally { foreach (var p in list) p.Dispose(); }
+        return PickSteamExe(paths, File.Exists);
+    }
+
+    /// <summary>The steam.exe to ask: one that runs and whose path could be read. A Steam whose path cannot be read (elevated, another session) cannot be reached by a plain -shutdown, so nothing is started for it.</summary>
+    internal static string? PickSteamExe(IEnumerable<string?> runningPaths, Func<string, bool> exists)
+    {
+        foreach (var path in runningPaths)
+            if (path != null && string.Equals(Path.GetFileName(path), "steam.exe", StringComparison.OrdinalIgnoreCase) && exists(path)) return path;
+        return null;
     }
 
     internal static void RealShutdown(string steamExe)
