@@ -1,6 +1,15 @@
 # AGENTS.md
 
-Guide for AI agents (and humans) working on SKYNET. It is deliberately short; area details live in the skills under `.claude/skills/`.
+Guide for AI agents (and humans) working on SKYNET. It is deliberately short; area details live in the skills under `skills/`.
+
+## Install the skills
+
+The skills are plain folders (`skills/<name>/SKILL.md`, with `name` and `description` in the frontmatter). Before working, install them into the skills location of your agent tool so they load by their description; where your tool has no skills feature, open the files from `skills/` when the table below tells you to. Keep `skills/` as the single source: copy or link the folders, never edit the installed copies.
+
+| Tool | Install |
+| --- | --- |
+| Claude Code | copy or link each `skills/<name>` into `.claude/skills/` (project) or `~/.claude/skills/` (user) |
+| Other tools | follow that tool's own skills or rules mechanism; if it has none, read `skills/<name>/SKILL.md` directly |
 
 ## What SKYNET is
 

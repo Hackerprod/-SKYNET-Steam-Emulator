@@ -352,8 +352,7 @@ __pycache__/
 .vscode/
 .agents/
 skills-lock.json
-.claude/*
-!.claude/skills/
+.claude/
 GC-JS-Migration-Roadmap.md
 graphify-out/
 .codegraph/
