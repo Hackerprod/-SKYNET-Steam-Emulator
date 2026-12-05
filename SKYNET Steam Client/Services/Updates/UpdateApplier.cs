@@ -20,9 +20,12 @@ internal sealed class ApplyResult
     public bool Ok => Outcome == ApplyOutcome.Done;
 }
 
+/// <summary>Stable code of the step an apply run is in; UI text is derived from it, never compared.</summary>
+internal enum ApplyPhase { None, Comparing, Updating, Done }
+
 internal sealed class ApplyProgress
 {
-    public string Phase { get; set; } = "";
+    public ApplyPhase Phase { get; set; } = ApplyPhase.None;
     public int FileIndex { get; set; }
     public int FileCount { get; set; }
     public string CurrentFile { get; set; } = "";

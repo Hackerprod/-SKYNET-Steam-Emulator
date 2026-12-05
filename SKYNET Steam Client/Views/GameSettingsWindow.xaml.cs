@@ -316,7 +316,7 @@ public partial class GameSettingsWindow : Window
     {
         if (_updateCts == null || !BUpdateCancel.IsEnabled) return;
         if (p.BytesTotal > 0) PUpdate.Value = Math.Min(1.0, (double)p.BytesDone / p.BytesTotal);
-        if (p.Phase == "Reading files")
+        if (p.Phase == ApplyPhase.Comparing)
         {
             TUpdateStatus.Text = "Comparing your files with the server's...";
             TUpdateDetail.Text = p.Notice;

@@ -34,7 +34,7 @@ internal sealed partial class ApplyRun
     private int _filesTotal, _fileIndex;
     private long _bytesTotal, _bytesDone, _downloaded;
     private string _current = "";
-    private string _phase = "";
+    private ApplyPhase _phase = ApplyPhase.None;
     private bool _headerWritten;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private long _lastReportMs = -1000, _speedAtMs;
@@ -185,7 +185,7 @@ internal sealed partial class ApplyRun
     // The next thing the person sees is the comparison again: no file or size line of the earlier download is left behind.
     private void BeginReading(string notice)
     {
-        _phase = "Reading files";
+        _phase = ApplyPhase.Comparing;
         _notice = notice;
         _current = ""; _fileIndex = 0; _filesTotal = 0; _bytesDone = 0;
         Report(true);
@@ -275,7 +275,7 @@ internal sealed partial class ApplyRun
                 return R(ApplyOutcome.UnsafePath, "A folder of the install is a link or junction, so nothing was changed.");
         }
 
-        _phase = "Reading files";
+        _phase = ApplyPhase.Comparing;
         _current = ""; _fileIndex = 0; _filesTotal = 0;
         _bytesTotal = _manifest.TotalBytes;
         _bytesDone = 0;
@@ -372,7 +372,7 @@ internal sealed partial class ApplyRun
         var ordered = DiskSpace.InApplyOrder(plan.ChangedList);
         _filesTotal = ordered.Count;
         _bytesTotal = ordered.Sum(p => p.File.Size);
-        _phase = "Updating";
+        _phase = ApplyPhase.Updating;
         _notice = "";
         try
         {
@@ -511,7 +511,7 @@ internal sealed partial class ApplyRun
         }
         try { File.Delete(Path.Combine(InstallRecord.Folder(_root), "journal.json")); } catch (Exception) { }
 
-        _phase = "Done";
+        _phase = ApplyPhase.Done;
         Report(true);
         return new ApplyResult
         {
@@ -534,6 +534,6 @@ internal sealed partial class ApplyRun
             _speedAtMs = now;
             _speedAtBytes = _downloaded;
         }
-        cb(new ApplyProgress { Phase = _phase, FileIndex = _fileIndex, FileCount = _filesTotal, CurrentFile = _current, BytesDone = _bytesDone, BytesTotal = _bytesTotal, BytesDownloaded = _downloaded, BytesPerSecond = _speed, Notice = _phase == "Reading files" ? _notice : "" });
+        cb(new ApplyProgress { Phase = _phase, FileIndex = _fileIndex, FileCount = _filesTotal, CurrentFile = _current, BytesDone = _bytesDone, BytesTotal = _bytesTotal, BytesDownloaded = _downloaded, BytesPerSecond = _speed, Notice = _phase == ApplyPhase.Comparing ? _notice : "" });
     }
 }

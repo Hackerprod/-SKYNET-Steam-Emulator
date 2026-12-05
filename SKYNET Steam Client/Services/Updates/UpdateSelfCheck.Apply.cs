@@ -351,7 +351,7 @@ internal static partial class UpdateSelfCheck
         ApplyRun.BusyThrottleMs = 0;
         var rootMid = NewInstall(work, "busymid", A);
         var started = false;
-        h.OnProgress = p => { if (p.Phase == "Updating" && p.FileIndex >= 2 && !started) { started = true; h.Procs = new List<ProcessEntry> { new ProcessEntry("dota2", Exe(rootMid)) }; } };
+        h.OnProgress = p => { if (p.Phase == ApplyPhase.Updating && p.FileIndex >= 2 && !started) { started = true; h.Procs = new List<ProcessEntry> { new ProcessEntry("dota2", Exe(rootMid)) }; } };
         r = await h.Go(fake, rootMid);
         h.OnProgress = null; h.Procs = new List<ProcessEntry>();
         Check(r.Outcome == ApplyOutcome.GameRunning && r.Resumable && Is(rootMid, A[0]), "busy: a game started mid-update stops it before the next replacement; steam.inf is still the old one");
@@ -362,7 +362,7 @@ internal static partial class UpdateSelfCheck
         // ---------- second launcher on the same install
         var rootLock = NewInstall(work, "lock", A);
         var gate = new ManualResetEventSlim(false); var reached = new ManualResetEventSlim(false);
-        h.OnProgress = p => { if (p.Phase == "Updating" && !reached.IsSet) { reached.Set(); gate.Wait(10000); } };
+        h.OnProgress = p => { if (p.Phase == ApplyPhase.Updating && !reached.IsSet) { reached.Set(); gate.Wait(10000); } };
         var first = Task.Run(() => h.Go(fake, rootLock));
         reached.Wait(10000);
         var second = await new Harness().Go(fake, rootLock);
@@ -531,8 +531,8 @@ internal static partial class UpdateSelfCheck
         Check(logs.Any(l => l.Contains("replan 1") && l.Contains("HTTP 410") && l.Contains("held manifest mB") && l.Contains("mB-newer")) && logs.All(l => !l.Contains("tok-1")), "replan 410: the log names the status, the held and the served manifest, and no token (" + string.Join(" | ", logs) + ")");
         lock (seen)
         {
-            Check(seen.Any(p => p.Phase == "Reading files" && p.Notice.Contains("file list changed")), "replan 410: the comparing phase carries the reason");
-            Check(seen.Where(p => p.Phase == "Updating").All(p => p.Notice.Length == 0) && seen.Where(p => p.Phase == "Reading files").All(p => p.CurrentFile.Length == 0 && p.FileIndex == 0), "replan 410: no notice while updating, and no file or index left over in the comparing phase");
+            Check(seen.Any(p => p.Phase == ApplyPhase.Comparing && p.Notice.Contains("file list changed")), "replan 410: the comparing phase carries the reason");
+            Check(seen.Where(p => p.Phase == ApplyPhase.Updating).All(p => p.Notice.Length == 0) && seen.Where(p => p.Phase == ApplyPhase.Comparing).All(p => p.CurrentFile.Length == 0 && p.FileIndex == 0), "replan 410: no notice while updating, and no file or index left over in the comparing phase");
         }
         h.Log = null; h.OnProgress = null;
 
@@ -610,7 +610,7 @@ internal static partial class UpdateSelfCheck
         r = await h.Go(fake, rootIx);
         fake.OnInfo = null; fake.FileStatusTimes = 0; fake.InfoState = "ready";
         Check(r.Ok && TreeIs(rootIx, B) && InstallRecord.ReadHeader(rootIx)?.ManifestId == "mB2" && h.Delays.SequenceEqual(new[] { 1000, 5000, 5000 }) && UpdatePlanner.FilesHashed == hashedBase, "indexing after a 410: the run polls (5 s) until the server is ready, then applies the new manifest without hashing again (" + string.Join(",", h.Delays) + ")");
-        lock (seen) Check(seen.Any(p => p.Phase == "Reading files" && p.Notice.Contains("re-reading")), "indexing: the wait is shown as a notice");
+        lock (seen) Check(seen.Any(p => p.Phase == ApplyPhase.Comparing && p.Notice.Contains("re-reading")), "indexing: the wait is shown as a notice");
         h.OnProgress = null;
         Serve(fake, B, 7007, "mB", 200);
 
