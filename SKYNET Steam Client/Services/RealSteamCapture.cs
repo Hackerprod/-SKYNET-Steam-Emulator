@@ -198,7 +198,7 @@ public sealed class RealSteamCapture
             parts.Add(n < 2 ? Loc.T("Capture.Counts.WaitingGc") : Loc.N("Capture.Counts.Gc.one", "Capture.Counts.Gc.other", n - 2));
         }
         if (_net)
-            parts.Add(Loc.T("Capture.Counts.Net", _info?.Records("net") ?? 0, _info?.Records("flows") ?? 0));
+            parts.Add(Loc.N("Capture.Counts.Records.one", "Capture.Counts.Records.other", _info?.Records("net") ?? 0) + ", " + Loc.N("Capture.Counts.Requests.one", "Capture.Counts.Requests.other", _info?.Records("flows") ?? 0));
         return Loc.T("Capture.Counts.OnServer", string.Join("; ", parts));
     }
 

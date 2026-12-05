@@ -90,6 +90,10 @@ internal static partial class I18nSelfCheck
         var games = App.Store.Config.Games;
         var saved = games.ToList();
         games.Clear(); games.AddRange(DesignGames());
+        var cfg = App.Store.Config;
+        var oldTray = cfg.CloseMinimizesToTray; var oldNet = cfg.NetworkCapture;
+        cfg.CloseMinimizesToTray = false;   // Close() really closes (no hide to tray), so the window's own clean-up can be checked
+        var subscribers = Loc.SubscriberCount;
         MainWindow? w = null;
         try
         {
@@ -101,8 +105,8 @@ internal static partial class I18nSelfCheck
             var cards = new[] { games[0], games[1], games[2] }.Select(g => w.Cards.First(c => c.Game == g)).ToList();   // the dashboard sorts them; the checks follow the design order
             Check(cards[0].Subtitle == "AppID 570" && cards[2].Subtitle == "No AppID" && cards[2].Name == "Unnamed game" && cards[0].PlayLabel.EndsWith("PLAY"), "main window (English): card texts");
             cards[0].IsRunning = true;
-            w.OnDiagStatus(games[0], new Diag.VerdictResult { State = "hung", Confidence = "high", Summary = "no window answers" }); Flush();
-            Check(cards[0].DiagStatus == "no window answers (high, a hypothesis)", "main window (English): the diagnostics line keeps the verdict wording");
+            w.OnDiagStatus(games[0], new Diag.VerdictResult { State = "hung", Confidence = "likely", Summary = "no window answers" }); Flush();
+            Check(cards[0].DiagStatus == "no window answers (likely, a hypothesis)", "main window (English): the diagnostics line keeps the verdict wording");
 
             SetView(w, "Users"); Flush();
             var userTexts = ScreenTexts(w);
@@ -111,15 +115,21 @@ internal static partial class I18nSelfCheck
             var adminEn = ScreenTexts(w);
             Check(adminEn.Contains("Started: " + ov.ServerStartTime.ToLocalTime().ToString("g")) && adminEn.Contains("Uptime: 1d 6h 30m") && adminEn.Contains("Dedicated servers enabled: Yes") && adminEn.Contains("Advertised IP: (not set)") && adminEn.Contains("2 users") && adminEn.Contains("2 active lobbies") && adminEn.Contains("1 registered server") && adminEn.Contains("1 member - owner 76561198000000002 - AppID 570") && adminEn.Contains("2 members - owner 76561198000000003 - AppID 570") && adminEn.Contains("Dedicated - map ? - port 27015 - AppID 570") && adminEn.Contains("No capture running."), "main window (English): the admin overview, its plurals and the capture status");
 
+            // text set in code by the capture lines (not bound in XAML): it must be produced again on the switch
+            cfg.NetworkCapture = true; w.RefreshCaptureUi(); Flush();
+            Check(tb("NetworkStatus").StartsWith("Network capture is on") && tb("CaptureStatus") == "No capture running.", "main window (English): the capture lines are set in code");
+
             // switch to Spanish while everything is open: no window is rebuilt, nothing English stays
             var same = w;
             Loc.SetLanguage("es"); Flush();
             Check(ReferenceEquals(same, w) && w.IsLoaded, "language switch: the main window is the same instance (no rebuild)");
             var adminEs = ScreenTexts(w);
             Check(adminEs.Contains("Iniciado: " + ov.ServerStartTime.ToLocalTime().ToString("g")) && adminEs.Contains("Tiempo activo: 1 d 6 h 30 min") && adminEs.Contains("Servidores dedicados habilitados: S\u00ed") && adminEs.Contains("IP anunciada: (sin definir)") && adminEs.Contains("2 usuarios") && adminEs.Contains("2 salas activas") && adminEs.Contains("1 servidor registrado") && adminEs.Contains("1 miembro - propietario 76561198000000002 - AppID 570") && adminEs.Contains("2 miembros - propietario 76561198000000003 - AppID 570") && adminEs.Contains("Dedicado - mapa ? - puerto 27015 - AppID 570") && adminEs.Contains("No hay ninguna captura en curso."), "language switch: the admin overview (StringFormat replacements, plurals, view-model texts) and the capture status relabel live");
+            Check(tb("NetworkStatus").StartsWith("La captura de red est\u00e1 activada") && tb("CaptureStatus") == "No hay ninguna captura en curso.", "language switch: the capture lines set in code are produced again in Spanish");
             Check(StaleEnglish(w).Length == 0, "language switch: no English text of the table left on the Admin view in Spanish" + Stale(w));
+            Check(MainWindow.ConfidenceWord("likely") == "probable" && MainWindow.ConfidenceWord("possible") == "posible" && MainWindow.ConfidenceWord("low") == "baja" && MainWindow.ConfidenceWord("odd") == "odd" && Loc.T("Problem.Head", "G", "S", MainWindow.ConfidenceWord("possible")) == "G: S (confianza: posible)", "language switch: the confidence words and an unknown code (shown as written)");
             Check(tb("NavDashboard") == "INICIO" && tb("NavAdmin") == "ADMINISTRACI\u00d3N" && tb("LibraryCount") == "3 juegos" && tb("UsersCount") == "4 usuarios", "language switch: navigation and the counts set in code");
-            Check(cards[0].Subtitle == "AppID 570" && cards[2].Subtitle == "Sin AppID" && cards[2].Name == "Juego sin nombre" && cards[0].PlayLabel.EndsWith("DETENER") && cards[0].DiagStatus == "no window answers (alta, una hip\u00f3tesis)", "language switch: card view-model texts, the stop label and the diagnostics line");
+            Check(cards[0].Subtitle == "AppID 570" && cards[2].Subtitle == "Sin AppID" && cards[2].Name == "Juego sin nombre" && cards[0].PlayLabel.EndsWith("DETENER") && cards[0].DiagStatus == "no window answers (probable, una hip\u00f3tesis)", "language switch: card view-model texts, the stop label and the diagnostics line");
             SetView(w, "Users"); Flush();
             userTexts = ScreenTexts(w);
             Check(userTexts.Contains("EN L\u00cdNEA") && userTexts.Contains("DESCONECTADO") && userTexts.Contains("JUGANDO A Dota 2 - In lobby") && userTexts.Contains("JUGANDO A App 730") && userTexts.Contains("Jugador") && StaleEnglish(w).Length == 0, "language switch: user cards relabel (status, fallback name)" + Stale(w));
@@ -153,9 +163,11 @@ internal static partial class I18nSelfCheck
         {
             Loc.SetLanguage("en");
             try { w?.Close(); } catch { }
+            cfg.CloseMinimizesToTray = oldTray; cfg.NetworkCapture = oldNet;
             games.Clear(); games.AddRange(saved);
             Flush();
         }
+        Check(Loc.SubscriberCount == subscribers, "main window: closing it leaves no Loc.LanguageChanged subscriber behind (" + subscribers + " before, " + Loc.SubscriberCount + " after)");
         Check(App.Store.Config.Games.Count == saved.Count, "main window: the design data left the in-memory config as it was (nothing was saved)");
     }
 
@@ -204,7 +216,7 @@ internal static partial class I18nSelfCheck
                         w.ShowDesignData(session, users, ov); SetView(w, view);
                         ((TextBlock)w.FindName("NavDashboard")).Foreground = (Brush)w.FindResource(view == "Dashboard" ? "SkynetAccent" : "SkynetMuted");
                         w.Cards.First().IsRunning = name == "main-dashboard";
-                        if (name == "main-dashboard") w.OnDiagStatus(games[0], new Diag.VerdictResult { State = "hung", Confidence = "high", Summary = "no window answers" });
+                        if (name == "main-dashboard") w.OnDiagStatus(games[0], new Diag.VerdictResult { State = "hung", Confidence = "likely", Summary = "no window answers" });
                         Flush();
                         Snap(w, Path.Combine(dir, name + "-" + tag + ".png"), scale);
                         w.Close();

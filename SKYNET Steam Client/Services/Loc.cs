@@ -122,6 +122,9 @@ public static class Loc
 
     // ---- checks
 
+    /// <summary>Self-check only: how many handlers are subscribed to <see cref="LanguageChanged"/> (a closed window must leave none behind).</summary>
+    internal static int SubscriberCount => LanguageChanged?.GetInvocationList().Length ?? 0;
+
     internal static IReadOnlyDictionary<string, string> EnglishTable => _catalog.En;
     internal static IReadOnlyDictionary<string, string> SpanishTable => _catalog.Es;
 

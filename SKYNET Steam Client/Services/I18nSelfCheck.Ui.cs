@@ -18,7 +18,7 @@ internal static partial class I18nSelfCheck
     private static readonly string[] TranslatedCs = { "Views/OptionsWindow.xaml.cs", "Views/Dialog.xaml.cs", "Services/TrayIconService.cs", "MainWindow.xaml.cs", "Views/GameSettingsWindow.xaml.cs", "Views/PlayFlow.cs" };
     private static readonly string[] TranslatedVmCs = { "ViewModels/GameCardVm.cs", "ViewModels/UserItemVm.cs", "ViewModels/AdminOverviewVm.cs" };
     // Texts that are the same in both languages on purpose (names, file names, a word that is identical in Spanish).
-    private static readonly HashSet<string> SameInBoth = new() { "Common.No", "Settings.AppId", "Settings.IniHeader", "Library.Sort.AppId", "Card.AppId", "User.App", "Problem.HeadNoConf" };
+    private static readonly HashSet<string> SameInBoth = new() { "Common.No", "Settings.IniHeader", "Library.Sort.AppId", "Card.AppId", "User.App", "Problem.HeadNoConf" };
 
     private static readonly Regex KeyLiteral = new("\"[A-Z][A-Za-z0-9]*(?:\\.[A-Za-z0-9]+)+\"");
 
@@ -136,6 +136,18 @@ internal static partial class I18nSelfCheck
             else foreach (var k in xk.Matches(text).Cast<Match>().Select(m => m.Groups[1].Value)) seen.Add(k);
         }
         Check(missing.Count == 0, "scan: every key used by a {loc:T}/{loc:F}/Loc.T/Loc.N call site or key literal exists in English and in Spanish" + (missing.Count == 0 ? "" : " (missing: " + string.Join("; ", missing.Distinct()) + ")"));
+        // the confidence codes the diagnostics really produce (read from the producer, not typed here) each have a word in both languages
+        var verdictSrc = Path.Combine(src, "Services", "Diag", "RunVerdict.cs");
+        if (File.Exists(verdictSrc))
+        {
+            var codes = Regex.Matches(File.ReadAllText(verdictSrc), "Make\\(VerdictState\\.\\w+,\\s*\"([a-z]+)\"").Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
+            var unmapped = new List<string>();
+            Loc.SetLanguage("es");
+            foreach (var c in codes) if (MainWindow.ConfidenceWord(c) == c || !en.ContainsKey("Conf." + c) || !es.ContainsKey("Conf." + c)) unmapped.Add(c);
+            Loc.SetLanguage("en");
+            Check(codes.Count >= 3 && unmapped.Count == 0, "scan: every confidence code RunVerdict produces (" + string.Join(", ", codes) + ") has a Spanish word" + (unmapped.Count == 0 ? "" : " (missing: " + string.Join(", ", unmapped) + ")"));
+        }
+        else Check(false, "scan: RunVerdict.cs not found, the confidence codes could not be read");
         var orphans = en.Keys.Where(k => !seen.Contains(k) && !used.Contains(k)).ToList();
         Check(orphans.Count == 0, "scan: no key of the tables is unused" + (orphans.Count == 0 ? "" : " (unused: " + string.Join(", ", orphans) + ")"));
         Check(en.Keys.All(es.ContainsKey) && es.Keys.All(en.ContainsKey), "tables: the English and Spanish key sets are identical (no orphan Spanish key, no untranslated key)");
@@ -166,7 +178,7 @@ internal static partial class I18nSelfCheck
         }
         Check(bad.Count == 0, "lint: no hard-coded Text/Content/ToolTip/Title/Header/AutomationProperties.Name attribute or element text left in the translated XAML files" + (bad.Count == 0 ? "" : " (" + string.Join("; ", bad) + ")"));
         // C#: statements are cut at ; { } so a call spread over several lines is one statement; comments are dropped
-        var ctx = new Regex("(Dialog\\.(?:Info|Confirm)\\s*\\(|MessageBox\\.Show\\s*\\(|\\.Text\\s*=(?!=)|\\.Content\\s*=(?!=)|\\bToolTip\\s*=(?!=)|AutomationProperties\\.SetName|Items\\.Add\\s*\\(|\\.Header\\s*=(?!=)|\\.Title\\s*=(?!=))");
+        var ctx = new Regex("(Dialog\\.(?:Info|Confirm)\\s*\\(|MessageBox\\.Show\\s*\\(|\\.Text\\s*=(?!=)|\\.Content\\s*=(?!=)|\\bToolTip\\s*=(?!=)|AutomationProperties\\.SetName|Items\\.Add\\s*\\(|\\.Header\\s*=(?!=)|\\.Title\\s*=(?!=)|\\.DiagStatus\\s*=(?!=)|SetDiagStatus\\s*\\()");
         var lit = new Regex("\"[^\"]*[A-Za-z]{2}[^\"]*\"");
         var badCs = new List<string>();
         foreach (var rel in TranslatedCs)
@@ -179,8 +191,7 @@ internal static partial class I18nSelfCheck
                 var flat = Regex.Replace(stmt, "\\s+", " ").Trim();
                 if (!ctx.IsMatch(flat)) continue;
                 if (Regex.IsMatch(flat, "\\b(TUpdateStatus|TUpdateDetail|BUpdate\\w*|CloseSteamText)\\b")) continue;   // the UPDATES section and the Steam close dialog: L2
-                var rest = Regex.Replace(flat, "Loc\\.[TN]\\(\\s*\"[^\"]*\"(\\s*,\\s*\"[^\"]*\")?", "Loc.T(").Replace("\"SKYNET\"", "\"\"");
-                rest = KeyLiteral.Replace(rest, "\"\"");   // a key inside a conditional: Loc.T(x ? "A.B" : "C.D")
+                var rest = flat;   // HasText lets Loc keys and the product name through; any other literal in the statement is a text
                 if (HasText(rest)) badCs.Add(rel + ": " + flat);
             }
         }
@@ -198,6 +209,39 @@ internal static partial class I18nSelfCheck
                 rest = Regex.Replace(rest, "\\{[^{}]*\\}", "");
                 rest = KeyLiteral.Replace(rest, "\"\"");
                 if (HasText(rest)) badCs.Add(rel + ": " + flat);
+            }
+        }
+        // all statements of the translated C# files: a text moved into a local, or a literal handed to Loc.T/Loc.N as a value, is still a hard-coded text
+        var local = new Regex("^(?:var|string)\\s+\\w+\\s*=\\s*\\$?\"");   // a local that starts as a literal
+        var extraT = new Regex("Loc\\.T\\(\\s*\"[^\"]+\"\\s*,\\s*(\"(?:[^\"\\\\]|\\\\.)*\")");
+        foreach (var rel in TranslatedCs.Concat(TranslatedVmCs).Concat(new[] { "Services/RealSteamCapture.cs" }))
+        {
+            var path = Path.Combine(src, rel.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(path)) continue;
+            var code = Regex.Replace(File.ReadAllText(path), "//[^\\r\\n]*", "");
+            foreach (var stmt in Regex.Split(code, "[;{}]"))
+            {
+                var flat = Regex.Replace(stmt, "\\s+", " ").Trim();
+                if (Regex.IsMatch(flat, "\\b(TUpdateStatus|TUpdateDetail|BUpdate\\w*|CloseSteamText)\\b")) continue;
+                if (local.IsMatch(flat) && !rel.EndsWith("RealSteamCapture.cs") && HasText(flat)) badCs.Add(rel + ": text in a local variable: " + flat);
+                foreach (Match m in extraT.Matches(flat))
+                    if (Regex.IsMatch(m.Groups[1].Value, "[A-Za-z]{2}")) badCs.Add(rel + ": literal text passed as a Loc argument: " + flat);
+            }
+        }
+        // the capture status lines RealSteamCapture shows in the Admin tab: every literal there must be a key
+        {
+            var path = Path.Combine(src, "Services", "RealSteamCapture.cs");
+            if (!File.Exists(path)) badCs.Add("Services/RealSteamCapture.cs: file not found");
+            else
+            {
+                var all = File.ReadAllText(path);
+                var from = all.IndexOf("public string Status()", StringComparison.Ordinal); var to = all.IndexOf("private void RefreshInfo()", StringComparison.Ordinal);
+                if (from < 0 || to < from) badCs.Add("Services/RealSteamCapture.cs: Status()/Counts() not found");
+                else foreach (var stmt in Regex.Split(all.Substring(from, to - from), "[;{}]"))
+                {
+                    var flat = Regex.Replace(stmt, "\\s+", " ").Trim();
+                    if (HasText(Regex.Replace(flat, "Records\\(\"[a-z]+\"\\)", "Records()"))) badCs.Add("Services/RealSteamCapture.cs: " + flat);
+                }
             }
         }
         Check(badCs.Count == 0, "lint: no hard-coded user text in dialog/label/tooltip statements (multi-line included) of the translated C# files and in any literal of the translated view models" + (badCs.Count == 0 ? "" : " (" + string.Join("; ", badCs) + ")"));

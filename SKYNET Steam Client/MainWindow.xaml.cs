@@ -290,7 +290,7 @@ public partial class MainWindow : Window
     private int _relayBusy;
     private bool _syncingToggles;
 
-    private void RefreshCaptureUi()
+    internal void RefreshCaptureUi()
     {
         var cfg = App.Store.Config;
         _syncingToggles = true;
@@ -783,12 +783,12 @@ public partial class MainWindow : Window
     }
 
     /// <summary>The report's confidence code ("low", "medium", "high") in the current language; an unknown code is shown as it is.</summary>
-    private static string ConfidenceWord(string confidence) => confidence switch
+    internal static string ConfidenceWord(string confidence) => confidence switch
     {
+        "likely" => Loc.T("Conf.likely"),
+        "possible" => Loc.T("Conf.possible"),
         "low" => Loc.T("Conf.low"),
-        "medium" => Loc.T("Conf.medium"),
-        "high" => Loc.T("Conf.high"),
-        _ => confidence
+        _ => confidence   // a code this window does not know is shown as the report wrote it
     };
 
     private void Settings_Click(object sender, RoutedEventArgs e)
