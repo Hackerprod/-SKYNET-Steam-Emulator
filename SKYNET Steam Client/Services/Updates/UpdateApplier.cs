@@ -84,6 +84,8 @@ internal static class UpdateGate
         if (s.Unfinished && (s.State == UpdateState.UpToDate || s.State == UpdateState.UpdateAvailable) && !(s.LocalVersion > s.ServerVersion && s.ServerVersion != 0)) return true;
         // same version but a full check found different files (a damaged install, or a record that was lost): UPDATE repairs them
         if (s.State == UpdateState.UpdateAvailable && s.Verified && s.ChangedFiles > 0 && s.ServerVersion != 0 && s.LocalVersion == s.ServerVersion) return true;
+        // same version, but the server has a newer build than the recorded one (a hotfix): a normal check is enough
+        if (s.State == UpdateState.UpdateAvailable && s.HotfixBuild) return true;
         if (s.State != UpdateState.UpdateAvailable) { reason = s.State == UpdateState.UpToDate ? "Nothing to update." : "Not available right now."; return false; }
         if (s.LocalVersion != 0 && s.ServerVersion != 0 && s.LocalVersion >= s.ServerVersion)
         {

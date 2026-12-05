@@ -294,6 +294,20 @@ internal static partial class UpdateSelfCheck
         Check(!new GameIniSettings().AllowSteamUpdate && !JsonSerializer.Deserialize<GameIniSettings>("{\"serverUrl\":\"x\"}")!.AllowSteamUpdate, "option: off by default, and an old config reads it as off");
         Check(Views.GameSettingsWindow.IsUpdatable(570) && !Views.GameSettingsWindow.IsUpdatable(480) && !Views.GameSettingsWindow.IsUpdatable(0), "option: only Dota 2 (570) is updatable");
 
+        // ---------- a hotfix build (same ClientVersion, higher build id) in a Steam install: files and the state file are updated
+        var Dh = VerB(); Dh[2] = new Entry("game/dota/pak01_dir.vpk", Blocks(4321, 110, 311, 12));
+        var rootHot = SteamInstall(work, "hotfixsteam", B, LaptopAcf(build: "27133699"), out var acfHot);
+        InstallRecord.WriteHeader(rootHot, 570, new InstallHeader { ManifestId = "mB", ClientVersion = 7007, BuildId = 27133699, State = "clean" });
+        Serve(fake, Dh, 7007, "mD", 27160998);
+        fake.SteamInfo = SteamJson(27160998);
+        h.Allow = true; h.SteamRunning = () => false; h.BeforeAcf = null;
+        UpdateChecker.ForgetCache();
+        var stHot = await UpdateChecker.CheckAsync(new UpdateCheckRequest { ExePath = Exe(rootHot), AppId = 570, BaseUrl = fake.BaseUrl, AllowSteamUpdate = true }, Tok, null, default);
+        Check(stHot.State == UpdateState.UpdateAvailable && stHot.HotfixBuild && stHot.SteamUpdateOffered && UpdateGate.CanUpdate(stHot, out _) && stHot.Headline.Contains("(hotfix)"), "hotfix steam: a normal check offers UPDATE");
+        r = await h.Go(fake, rootHot);
+        Check(r.Ok && TreeIs(rootHot, Dh) && InstallRecord.ReadHeader(rootHot)?.BuildId == 27160998 && InstallRecord.ReadHeader(rootHot)?.State == "clean" && L1.GetString(Bytes(acfHot)).Contains("\"buildid\"\t\t\"27160998\""), "hotfix steam: the files are the hotfix build, the record and Steam's state file say the new build (" + r.Outcome + " " + r.Message + ")");
+        fake.SteamInfo = null;
+
         await CrossDriveChecks(work, fake, h);
     }
 

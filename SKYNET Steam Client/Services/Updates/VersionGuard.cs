@@ -11,7 +11,7 @@ internal sealed class GuardResult
 
 /// <summary>
 /// Never installs an older or equal version. Pure: it takes what is known and decides. A same-version server whose build id is higher
-/// (a hotfix) is also "nothing to do". The record of the last update only stands in for steam.inf when steam.inf cannot be read.
+/// than the recorded one (a hotfix build of the same ClientVersion) is an update; equal or unknown (zero) builds are not. The record of the last update only stands in for steam.inf when steam.inf cannot be read.
 /// </summary>
 internal static class VersionGuard
 {
@@ -26,6 +26,9 @@ internal static class VersionGuard
 
         if (local > serverVersion || (recordedBuild != 0 && serverBuild != 0 && recordedBuild > serverBuild))
             return new GuardResult { Verdict = GuardVerdict.LocalNewer, Message = "Your install (" + local + ") is newer than the server's (" + serverVersion + "). SKYNET does not install older versions." };
+
+        if (local == serverVersion && recordedBuild != 0 && serverBuild != 0 && recordedBuild < serverBuild)
+            return new GuardResult { Verdict = GuardVerdict.Proceed };
 
         if (local == serverVersion)
             return new GuardResult { Verdict = GuardVerdict.AlreadyCurrent, Message = "You already have the server's version (" + serverVersion + ")." };

@@ -22,6 +22,12 @@ internal sealed class UpdateStatus
     public int MissingFiles { get; set; }
     public int ChangedFiles { get; set; }
     public long DownloadBytes { get; set; }
+    /// <summary>The build id install.json recorded for the applied update (0: no record or unknown).</summary>
+    public ulong RecordedBuild { get; set; }
+    /// <summary>The build id the server publishes (0: unknown).</summary>
+    public ulong ServerBuild { get; set; }
+    /// <summary>Same ClientVersion, but the server has a newer build than the one this launcher applied (a hotfix). Needs known builds and a finished record.</summary>
+    public bool HotfixBuild => !Unfinished && LocalVersion != 0 && LocalVersion == ServerVersion && RecordedBuild != 0 && ServerBuild != 0 && RecordedBuild < ServerBuild;
     public string Detail { get; set; } = "";
     public string Root { get; set; } = "";
     public bool Behind => LocalVersion != 0 && ServerVersion != 0 && LocalVersion < ServerVersion;
@@ -40,6 +46,12 @@ internal sealed class UpdateStatus
         {
             var versions = LocalVersion != 0 && ServerVersion != 0 ? " (yours " + LocalVersion + ", server " + ServerVersion + ")" : "";
             string text;
+            if (State == UpdateState.UpdateAvailable && HotfixBuild)
+            {
+                text = "Update available: the server has a newer build of version " + ServerVersion + " (hotfix)."
+                    + (ChangedFiles > 0 ? " " + ChangedFiles + (ChangedFiles == 1 ? " file differs" : " files differ") + ", up to " + Size(DownloadBytes) + " to download" + (Verified ? "." : " (by file sizes).") : "");
+                return text + Tail();
+            }
             switch (State)
             {
                 case UpdateState.Unsupported: text = "Updates are not supported for this install."; break;
@@ -57,15 +69,21 @@ internal sealed class UpdateStatus
                 case UpdateState.NotSignedIn: text = "Sign in on the SKYNET web page to check for updates."; break;
                 default: text = "The check failed."; break;
             }
-            if (Detail.Length > 0 && (State == UpdateState.Error || State == UpdateState.Unsupported)) text += " " + Detail;
-            if (State == UpdateState.UpdateAvailable && Verified && ChangedFiles > 0 && LocalVersion != 0 && LocalVersion == ServerVersion && (!ManagedBySteam || SteamUpdateOffered)) text += " The version matches but files differ: UPDATE repairs them.";
-            if (Unfinished && (!ManagedBySteam || SteamUpdateOffered) && (State == UpdateState.UpToDate || State == UpdateState.UpdateAvailable)) text += " A previous update was not finished: UPDATE checks every file against the server and finishes it.";
-            if (ManagedBySteam && State != UpdateState.Unsupported)
-                text += SteamUpdateOffered ? " This install belongs to Steam: close Steam before UPDATE; SKYNET changes the files and records it in Steam."
-                    : SteamOptionOn ? " This install belongs to Steam and SKYNET cannot record an update in it here: update it from Steam; SKYNET only checks."
-                    : " This install belongs to Steam: update it from Steam; SKYNET only checks.";
-            return text;
+            return text + Tail();
         }
+    }
+
+    private string Tail()
+    {
+        var text = "";
+        if (Detail.Length > 0 && (State == UpdateState.Error || State == UpdateState.Unsupported)) text += " " + Detail;
+        if (State == UpdateState.UpdateAvailable && Verified && ChangedFiles > 0 && LocalVersion != 0 && LocalVersion == ServerVersion && !HotfixBuild && (!ManagedBySteam || SteamUpdateOffered)) text += " The version matches but files differ: UPDATE repairs them.";
+        if (Unfinished && (!ManagedBySteam || SteamUpdateOffered) && (State == UpdateState.UpToDate || State == UpdateState.UpdateAvailable)) text += " A previous update was not finished: UPDATE checks every file against the server and finishes it.";
+        if (ManagedBySteam && State != UpdateState.Unsupported)
+            text += SteamUpdateOffered ? " This install belongs to Steam: close Steam before UPDATE; SKYNET changes the files and records it in Steam."
+                : SteamOptionOn ? " This install belongs to Steam and SKYNET cannot record an update in it here: update it from Steam; SKYNET only checks."
+                : " This install belongs to Steam: update it from Steam; SKYNET only checks.";
+        return text;
     }
 }
 
@@ -103,7 +121,9 @@ internal static class UpdateChecker
         status.SteamOptionOn = status.ManagedBySteam && req.AllowSteamUpdate;
         status.SteamAcfSupported = status.SteamOptionOn && UpdateLayout.FindSteamAcf(root, req.AppId) != null;
         status.LocalVersion = UpdateLayout.ReadClientVersion(root);
-        var recordState = InstallRecord.ReadHeader(root)?.State;
+        var recHeader = InstallRecord.ReadHeader(root);
+        var recordState = recHeader?.State;
+        status.RecordedBuild = recHeader?.BuildId ?? 0;
         status.Unfinished = recordState == "updating" || recordState == "needs-repair";
 
         var bearer = await token(ct).ConfigureAwait(false);
@@ -115,6 +135,7 @@ internal static class UpdateChecker
             var info = await client.GetInfoAsync(req.AppId, bearer!, ct).ConfigureAwait(false);
             if (Fail(status, info.Answer)) return status;
             status.ServerVersion = info.ClientVersion;
+            status.ServerBuild = info.BuildId;
             status.SteamUpdateOffered = status.SteamAcfSupported && info.Steam != null;
             if (info.State == "refreshing") { status.State = UpdateState.ServerUpdating; return status; }
             if (info.ManifestId.Length == 0 || (info.State != "ready" && info.State != "indexing")) { status.State = UpdateState.NoIndex; status.Detail = info.Message; return status; }
@@ -139,6 +160,7 @@ internal static class UpdateChecker
             status.DownloadBytes = plan.DownloadBytes;
             var recorded = InstallRecord.ReadManifestId(root);
             if (plan.Changed > 0) status.State = UpdateState.UpdateAvailable;
+            else if (!plan.Hashed && status.HotfixBuild) status.State = UpdateState.UpdateAvailable;
             else if (!plan.Hashed && status.Behind && !string.Equals(recorded, info.ManifestId, StringComparison.Ordinal)) status.State = UpdateState.UpdateAvailable;
             else status.State = UpdateState.UpToDate;
             return status;

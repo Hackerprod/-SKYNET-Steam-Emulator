@@ -210,7 +210,17 @@ internal static partial class UpdateSelfCheck
         var newer = VersionGuard.Evaluate(7010, 0, 0, 7007, 0);
         Check(newer.Verdict == GuardVerdict.LocalNewer && newer.Message.Contains("7010") && newer.Message.Contains("older"), "guard: local newer => nothing, says so");
         Check(VersionGuard.Evaluate(7007, 0, 0, 7007, 0).Verdict == GuardVerdict.AlreadyCurrent, "guard: equal => already current");
-        Check(VersionGuard.Evaluate(7007, 0, 5, 7007, 9).Verdict == GuardVerdict.AlreadyCurrent, "guard: same version with a higher server build (hotfix) => nothing to do");
+        Check(VersionGuard.Evaluate(7007, 0, 5, 7007, 9).Proceed && VersionGuard.Evaluate(0, 7007, 5, 7007, 9).Proceed, "guard: same version with a higher server build than the recorded one (hotfix) => proceed");
+        Check(VersionGuard.Evaluate(7007, 0, 9, 7007, 9).Verdict == GuardVerdict.AlreadyCurrent && VersionGuard.Evaluate(7007, 0, 9, 7007, 5).Verdict == GuardVerdict.LocalNewer, "guard: same version, equal build => already current; lower server build => local newer");
+        Check(VersionGuard.Evaluate(7007, 0, 0, 7007, 9).Verdict == GuardVerdict.AlreadyCurrent && VersionGuard.Evaluate(7007, 0, 5, 7007, 0).Verdict == GuardVerdict.AlreadyCurrent && VersionGuard.Evaluate(7010, 0, 5, 7007, 9).Verdict == GuardVerdict.LocalNewer, "guard: an unknown (zero) build on either side is unchanged; a higher local version never proceeds");
+        Check(!UpdateGate.CanUpdate(new UpdateStatus { State = UpdateState.UpdateAvailable, LocalVersion = 7007, ServerVersion = 7007 }, out _)
+              && !UpdateGate.CanUpdate(new UpdateStatus { State = UpdateState.UpdateAvailable, LocalVersion = 7007, ServerVersion = 7007, RecordedBuild = 9, ServerBuild = 9 }, out _)
+              && !UpdateGate.CanUpdate(new UpdateStatus { State = UpdateState.UpdateAvailable, LocalVersion = 7007, ServerVersion = 7007, RecordedBuild = 9, ServerBuild = 5 }, out _)
+              && !UpdateGate.CanUpdate(new UpdateStatus { State = UpdateState.UpdateAvailable, LocalVersion = 7007, ServerVersion = 7007, RecordedBuild = 0, ServerBuild = 9 }, out _)
+              && !UpdateGate.CanUpdate(new UpdateStatus { State = UpdateState.UpdateAvailable, LocalVersion = 7007, ServerVersion = 7007, RecordedBuild = 5, ServerBuild = 0 }, out _)
+              && !UpdateGate.CanUpdate(new UpdateStatus { State = UpdateState.UpdateAvailable, LocalVersion = 7010, ServerVersion = 7007, RecordedBuild = 5, ServerBuild = 9 }, out _)
+              && !UpdateGate.CanUpdate(new UpdateStatus { State = UpdateState.UpToDate, LocalVersion = 7007, ServerVersion = 7007, RecordedBuild = 5, ServerBuild = 9 }, out _)
+              && UpdateGate.CanUpdate(new UpdateStatus { State = UpdateState.UpdateAvailable, LocalVersion = 7007, ServerVersion = 7007, RecordedBuild = 5, ServerBuild = 9 }, out _), "gate: a same-version hotfix build enables UPDATE after a normal check; equal, lower, unknown builds and a higher local version do not");
         Check(VersionGuard.Evaluate(0, 0, 0, 7007, 0).Verdict == GuardVerdict.Unknown, "guard: steam.inf unreadable and no record => refused");
         Check(VersionGuard.Evaluate(0, 7010, 0, 7007, 0).Verdict == GuardVerdict.LocalNewer && VersionGuard.Evaluate(0, 7004, 0, 7007, 0).Proceed, "guard: the record stands in only when steam.inf is unreadable");
         Check(VersionGuard.Evaluate(7004, 0, 500, 7007, 400).Verdict == GuardVerdict.LocalNewer, "guard: a recorded build newer than the server's refuses even with an older steam.inf");
@@ -280,6 +290,35 @@ internal static partial class UpdateSelfCheck
         var snapBuild = Snapshot(rootBuild);
         r = await h.Go(fake, rootBuild);
         Check(r.Outcome == ApplyOutcome.LocalNewer && Snapshot(rootBuild) == snapBuild, "downgrade: a server that publishes a lower build than the record => refused, nothing written");
+
+        // ---------- hotfix: the same ClientVersion, a higher build id and one differing file
+        var D = VerB(); D[2] = new Entry("game/dota/pak01_dir.vpk", Blocks(4321, 110, 311, 12));
+        var rootHf = NewInstall(work, "hotfix", B);
+        InstallRecord.WriteHeader(rootHf, 570, new InstallHeader { ManifestId = "mB", ClientVersion = 7007, BuildId = 100, State = "clean" });
+        Serve(fake, D, 7007, "mD", 200);
+        UpdateChecker.ForgetCache();
+        var stHf = await Run(fake, Exe(rootHf));
+        Check(stHf.State == UpdateState.UpdateAvailable && !stHf.Verified && stHf.HotfixBuild && stHf.RecordedBuild == 100 && stHf.ServerBuild == 200 && UpdateGate.CanUpdate(stHf, out _)
+              && stHf.Headline.StartsWith("Update available: the server has a newer build of version 7007 (hotfix).") && !stHf.Headline.Contains("repairs"), "hotfix: a normal check offers UPDATE and says so (" + stHf.Headline + ")");
+        r = await h.Go(fake, rootHf);
+        var hdrHf = InstallRecord.ReadHeader(rootHf);
+        Check(r.Ok && TreeIs(rootHf, D) && hdrHf != null && hdrHf.State == "clean" && hdrHf.BuildId == 200 && hdrHf.ManifestId == "mD" && hdrHf.ClientVersion == 7007, "hotfix: UPDATE applies the differing file; the record ends clean with the new build (" + r.Outcome + " " + r.Message + ")");
+        r = await h.Go(fake, rootHf);
+        Check(r.Outcome == ApplyOutcome.AlreadyCurrent, "hotfix: pressing UPDATE again says it is already current");
+        UpdateChecker.ForgetCache();
+        var stHf2 = await Run(fake, Exe(rootHf));
+        Check(stHf2.State == UpdateState.UpToDate && !stHf2.HotfixBuild && !UpdateGate.CanUpdate(stHf2, out _), "hotfix: after the update the check says up to date");
+        var rootHfEq = NewInstall(work, "hotfixeq", B);
+        InstallRecord.WriteHeader(rootHfEq, 570, new InstallHeader { ManifestId = "mB", ClientVersion = 7007, BuildId = 200, State = "clean" });
+        var snapEq = Snapshot(rootHfEq);
+        r = await h.Go(fake, rootHfEq);
+        Check(r.Outcome == ApplyOutcome.AlreadyCurrent && Snapshot(rootHfEq) == snapEq, "hotfix: the recorded build equal to the server's => nothing");
+        var rootHfNew = NewInstall(work, "hotfixnewer", B);
+        InstallRecord.WriteHeader(rootHfNew, 570, new InstallHeader { ManifestId = "mB", ClientVersion = 7007, BuildId = 300, State = "clean" });
+        var snapNewer = Snapshot(rootHfNew);
+        r = await h.Go(fake, rootHfNew);
+        Check(r.Outcome == ApplyOutcome.LocalNewer && Snapshot(rootHfNew) == snapNewer, "hotfix: a recorded build higher than the server's => refused, nothing written");
+        Serve(fake, B, 7007, "mB", 200);
 
         // ---------- steam managed: check only
         var steamLib = Path.Combine(work, "steamlib");
