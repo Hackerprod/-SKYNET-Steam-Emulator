@@ -22,6 +22,9 @@ public sealed class AppConfig
     /// exiting the app. Exit is still available from the tray icon menu.</summary>
     public bool CloseMinimizesToTray { get; set; } = true;
 
+    /// <summary>Interface language of the launcher: "en" or "es" (config.json: uiLanguage). Null/empty = never chosen: the first start detects it from the Windows display language and saves it. Unrelated to the per-game steam_api.ini Language.</summary>
+    public string? UiLanguage { get; set; }
+
     /// <summary>Library sort field: "RecentlyPlayed" (default), "Name", "DateAdded", or "AppId".</summary>
     public string LibrarySortMode { get; set; } = "RecentlyPlayed";
 

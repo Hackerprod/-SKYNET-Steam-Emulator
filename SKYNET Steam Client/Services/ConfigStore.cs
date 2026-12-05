@@ -6,7 +6,7 @@ namespace SKYNET.Client.Services;
 /// <summary>Loads and saves <see cref="AppConfig"/> to %AppData%\SKYNET\client\config.json.</summary>
 public sealed class ConfigStore
 {
-    private static readonly JsonSerializerOptions JsonOpts = new()
+    internal static readonly JsonSerializerOptions JsonOpts = new()
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -18,6 +18,9 @@ public sealed class ConfigStore
     private static string ConfigPath => Path.Combine(RootDir, "config.json");
 
     public AppConfig Config { get; private set; } = new();
+
+    /// <summary>True when config.json existed but could not be read (defaults are in use); start-up housekeeping must not overwrite the unreadable file.</summary>
+    public bool LoadFailed { get; private set; }
 
     public void Load()
     {
@@ -36,6 +39,7 @@ public sealed class ConfigStore
         }
         catch
         {
+            LoadFailed = true;
             Config = new AppConfig();
         }
     }

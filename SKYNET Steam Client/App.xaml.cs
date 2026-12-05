@@ -94,6 +94,9 @@ public partial class App : Application
         // Self-check of the problem diagnosis (no window, no config load): SKYNET Steam Client.exe --verify-diag --fixture <SkynetDiagFixture.exe> [--out <file>]
         if (e.Args.Any(a => string.Equals(a, "--verify-diag", StringComparison.OrdinalIgnoreCase))) { Environment.Exit(Diag.DiagSelfCheck.Run(e.Args)); return; }
 
+        // Self-check of the interface language infrastructure (no window, no config load): SKYNET Steam Client.exe --verify-i18n [--out <file>]
+        if (e.Args.Any(a => string.Equals(a, "--verify-i18n", StringComparison.OrdinalIgnoreCase))) { Environment.Exit(Services.I18nSelfCheck.Run(e.Args)); return; }
+
         // Self-check of the read-only update check (no window, no config load): SKYNET Steam Client.exe --verify-launcher-updates [--out <file>]
         if (e.Args.Any(a => string.Equals(a, "--verify-launcher-updates", StringComparison.OrdinalIgnoreCase))) { Environment.Exit(Services.Updates.UpdateSelfCheck.Run(e.Args)); return; }
 
@@ -118,6 +121,9 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        // Interface language: detected once when never chosen, before any window or tray exists (not in the headless launch, not in the self-checks).
+        Loc.ApplyStartup(Store.Config, System.Globalization.CultureInfo.CurrentUICulture, () => { if (!Store.LoadFailed) Store.Save(); });
+
         _singleInstance.StartListening(() => Dispatcher.Invoke(RestoreMainWindow));
 
         _mainWindow = new MainWindow();
