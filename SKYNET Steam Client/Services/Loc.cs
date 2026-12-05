@@ -30,20 +30,27 @@ public static class Loc
     /// <summary>"en" or "es".</summary>
     public static string Language => _language;
 
-    /// <summary>Raised after the language really changed (not when set to the current value), on the thread that called <see cref="SetLanguage"/>.</summary>
+    /// <summary>Raised after the language really changed (not when set to the current value), on the thread that called <see cref="SetLanguage"/>, in the order the languages were set.</summary>
     public static event Action? LanguageChanged;
 
     /// <summary>Selects the language; anything but "es" (any case) is English. Returns true when it changed.</summary>
     public static bool SetLanguage(string? language)
     {
         var next = string.Equals(language?.Trim(), Spanish, StringComparison.OrdinalIgnoreCase) ? Spanish : English;
+        // One lock covers the swap and the notification, so events arrive in the order the languages were set (a handler that sets the language
+        // again on its own thread re-enters it). Each subscriber is isolated: one that throws never stops the others.
         lock (_gate)
         {
             if (_language == next) return false;
             _language = next;
+            var handlers = LanguageChanged;
+            if (handlers != null)
+                foreach (var h in handlers.GetInvocationList())
+                {
+                    try { ((Action)h)(); } catch { /* a bad subscriber never breaks the switch */ }
+                }
+            return true;
         }
-        try { LanguageChanged?.Invoke(); } catch { /* a bad subscriber never breaks the switch */ }
-        return true;
     }
 
     /// <summary>Text of a key in the current language: Spanish when selected and present, else English, else the key itself. Never throws.</summary>
@@ -61,7 +68,7 @@ public static class Loc
         var text = T(key);
         if (args == null || args.Length == 0) return text;
         try { return string.Format(CultureInfo.InvariantCulture, text, args); }
-        catch (FormatException) { return text; }
+        catch (Exception) { return text; }   // malformed template or an argument whose ToString() throws
     }
 
     /// <summary>Plural pair (one/other, both languages): <paramref name="n"/> == 1 picks <paramref name="keyOne"/>, anything else (0 included) <paramref name="keyOther"/>. {0} is the count; extra arguments follow as {1}...</summary>

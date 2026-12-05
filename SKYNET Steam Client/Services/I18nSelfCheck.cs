@@ -17,6 +17,8 @@ internal static class I18nSelfCheck
 
     private static void Check(bool ok, string what) { _n++; if (!ok) _bad++; _out.WriteLine((ok ? "i18n ok: " : "i18n FAIL: ") + what); _out.Flush(); }
 
+    private sealed class Throwing { public override string ToString() => throw new InvalidOperationException("boom"); }
+
     private static Dictionary<string, string> D(params string[] kv)
     {
         var d = new Dictionary<string, string>();
@@ -29,12 +31,20 @@ internal static class I18nSelfCheck
         string? outFile = null;
         for (var i = 0; i < args.Length - 1; i++) if (args[i] == "--out") outFile = args[i + 1];
         _out = outFile != null ? new StreamWriter(outFile, false, new UTF8Encoding(false)) { AutoFlush = true } : new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
+        var real = Path.Combine(ConfigStore.RootDir, "config.json");
+        var before = Stamp(real);
         try { All(); }
         catch (Exception ex) { Check(false, "the check itself threw: " + ex); }
         finally { Loc.SetLanguage("en"); }
+        Check(Stamp(real) == before, "guard: the real launcher config path was not touched (this check never uses ConfigStore.Load/Save, only its JSON options)");
         _out.WriteLine("i18n: " + _n + " checks, " + _bad + " problems");
         _out.Flush();
         return _bad == 0 ? 0 : 1;
+    }
+
+    private static string Stamp(string path)
+    {
+        try { var f = new FileInfo(path); return f.Exists ? f.Length + "/" + f.LastWriteTimeUtc.Ticks : "absent"; } catch { return "unreadable"; }
     }
 
     private static void All()
@@ -75,6 +85,7 @@ internal static class I18nSelfCheck
             Check(Loc.T("k.fmt") == "{0} de {1}" && Loc.T("k.fmt", 1) == "{0} de {1}", "format: fewer arguments than placeholders does not throw");
             Loc.SetLanguage("en");
             Check(Loc.T("k.bad", 1) == "oops {", "format: a malformed template returns the unformatted text");
+            Check(Loc.T("k.fmt", new Throwing(), 1) == "{0} of {1}", "format: an argument whose ToString() throws returns the unformatted text, never throws");
             Check(Loc.T("k.fmt", 1234567.5, "x") == "1234567.5 of x", "format: numbers are invariant (no thousands separator or culture decimal)");
             var old = CultureInfo.CurrentCulture;
             try { CultureInfo.CurrentCulture = new CultureInfo("es-ES"); Check(Loc.T("k.fmt", 1.5, 2) == "1.5 of 2", "format: a Spanish thread culture does not change the output"); }
@@ -94,8 +105,28 @@ internal static class I18nSelfCheck
                 Check(fired == 1 && Loc.Language == "es", "event: switching to es fires once, setting es again does not");
                 Loc.SetLanguage("fr"); Loc.SetLanguage(null);
                 Check(fired == 2 && Loc.Language == "en", "event: an unsupported or null language means en and fires once");
-                Loc.LanguageChanged += () => throw new InvalidOperationException("bad subscriber");
-                Check(Loc.SetLanguage("es") && Loc.Language == "es", "event: a throwing subscriber does not break the switch");
+                Action bad = () => throw new InvalidOperationException("bad subscriber");
+                var after = 0; Action later = () => after++;
+                Loc.LanguageChanged += bad; Loc.LanguageChanged += later;
+                try
+                {
+                    Check(Loc.SetLanguage("es") && Loc.Language == "es" && after == 1, "event: a throwing subscriber does not break the switch nor stop the later subscribers");
+                }
+                finally { Loc.LanguageChanged -= bad; Loc.LanguageChanged -= later; }
+                Loc.SetLanguage("en");
+
+                // ordering: concurrent setters, the events arrive as the languages were applied
+                var seq = new List<string>(); Action rec = () => { lock (seq) seq.Add(Loc.Language); };
+                Loc.LanguageChanged += rec;
+                try
+                {
+                    var setters = Enumerable.Range(0, 4).Select(t => Task.Run(() => { for (var i = 0; i < 2000; i++) Loc.SetLanguage(((i + t) & 1) == 0 ? "es" : "en"); })).ToArray();
+                    var ok = Task.WaitAll(setters, 20000);
+                    List<string> copy; lock (seq) copy = new List<string>(seq);
+                    var alternates = true; for (var i = 1; i < copy.Count; i++) if (copy[i] == copy[i - 1]) alternates = false;
+                    Check(ok && copy.Count > 0 && alternates && copy[copy.Count - 1] == Loc.Language, "event: concurrent SetLanguage calls raise events in order (strictly alternating, last one matches the final language)");
+                }
+                finally { Loc.LanguageChanged -= rec; }
                 Loc.SetLanguage("en");
             }
             finally { Loc.LanguageChanged -= h; }
