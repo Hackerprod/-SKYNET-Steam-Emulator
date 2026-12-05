@@ -1,0 +1,96 @@
+using SKYNET.Content;
+
+namespace SKYNET.Client.Services.Updates;
+
+internal sealed class UpdatePlan
+{
+    public int Missing { get; set; }
+    public int Different { get; set; }
+    public int Compared { get; set; }
+    /// <summary>Upper bound of what a download would take: whole files by size, or only the differing 1 MiB chunks after a full check.</summary>
+    public long DownloadBytes { get; set; }
+    public bool Hashed { get; set; }
+    public int Changed => Missing + Different;
+}
+
+/// <summary>Manifest against the local folder, read-only. The size pass is cheap; the hash pass reads every file and is cancelable.</summary>
+internal static class UpdatePlanner
+{
+    /// <summary>Returns null when a manifest path does not resolve inside the root (the caller treats the manifest as invalid).</summary>
+    public static UpdatePlan? PlanBySize(ClientManifest manifest, string root, CancellationToken ct)
+    {
+        var plan = new UpdatePlan();
+        foreach (var file in manifest.Files)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!ContentPathRules.TryResolve(root, file.Path, out var full)) return null;
+            plan.Compared++;
+            var size = LocalSize(full);
+            if (size < 0) { plan.Missing++; plan.DownloadBytes += file.Size; }
+            else if (size != file.Size) { plan.Different++; plan.DownloadBytes += file.Size; }
+        }
+        return plan;
+    }
+
+    public static UpdatePlan? PlanByHash(ClientManifest manifest, string root, Action<long, long> progress, CancellationToken ct)
+    {
+        var plan = new UpdatePlan { Hashed = true };
+        long total = manifest.TotalBytes, done = 0;
+        foreach (var file in manifest.Files)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!ContentPathRules.TryResolve(root, file.Path, out var full)) return null;
+            plan.Compared++;
+            var size = LocalSize(full);
+            if (size < 0) { plan.Missing++; plan.DownloadBytes += file.Size; done += file.Size; progress?.Invoke(done, total); continue; }
+
+            byte[]? local = null;
+            if (size == file.Size)
+            {
+                try
+                {
+                    using var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.SequentialScan);
+                    local = ContentHasher.HashChunks(stream, size, n => { done += n; progress?.Invoke(done, total); }, () => ct.IsCancellationRequested);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception) { local = null; done += file.Size; }
+            }
+            else done += file.Size;
+
+            if (local != null && SameBytes(local, file.Chunks)) continue;
+            plan.Different++;
+            plan.DownloadBytes += local == null ? file.Size : DifferingBytes(file, local);
+        }
+        return plan;
+    }
+
+    public static long DifferingBytes(ManifestFile file, byte[] local)
+    {
+        long bytes = 0;
+        var count = ContentHasher.ChunkCount(file.Size);
+        for (var i = 0; i < count; i++)
+        {
+            var same = i * ContentHasher.HashSize + ContentHasher.HashSize <= local.Length;
+            for (var b = 0; same && b < ContentHasher.HashSize; b++) same = local[i * ContentHasher.HashSize + b] == file.Chunks[i * ContentHasher.HashSize + b];
+            if (!same) bytes += Math.Min(ContentHasher.ChunkSize, file.Size - (long)i * ContentHasher.ChunkSize);
+        }
+        return bytes;
+    }
+
+    private static bool SameBytes(byte[] a, byte[] b)
+    {
+        if (a.Length != b.Length) return false;
+        for (var i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+        return true;
+    }
+
+    private static long LocalSize(string full)
+    {
+        try
+        {
+            var info = new FileInfo(full);
+            return info.Exists ? info.Length : -1;
+        }
+        catch (Exception) { return -1; }
+    }
+}

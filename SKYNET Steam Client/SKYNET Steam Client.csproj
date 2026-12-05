@@ -25,6 +25,9 @@
   <ItemGroup>
     <!-- The hook log-line prefixes the diagnosis reads, shared with the hook (internal constants only). -->
     <Compile Include="..\Shared\DiagMarkers.cs" Link="Services\Diag\DiagMarkers.cs" />
+    <!-- Path rules and chunk hashing of the content manifest, the same files the server builds the index with. -->
+    <Compile Include="..\Shared\ContentPathRules.cs" Link="Services\Updates\ContentPathRules.cs" />
+    <Compile Include="..\Shared\ContentHasher.cs" Link="Services\Updates\ContentHasher.cs" />
     <PackageReference Include="EasyHook" Version="2.7.7097" />
     <!-- SKYNET.Hook.dll is built into the launcher folder and injected into the game. -->
     <ProjectReference Include="..\SKYNET.Hook\SKYNET.Hook.csproj" />

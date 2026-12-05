@@ -4,6 +4,7 @@ using System.Windows.Input;
 using Microsoft.Win32;
 using SKYNET.Client.Models;
 using SKYNET.Client.Services;
+using SKYNET.Client.Services.Updates;
 
 namespace SKYNET.Client.Views;
 
@@ -15,6 +16,7 @@ public partial class GameSettingsWindow : Window
     {
         InitializeComponent();
         _game = game;
+        Closed += (_, _) => { try { _checkCts?.Cancel(); } catch { } };
 
         Load();
     }
@@ -101,6 +103,69 @@ public partial class GameSettingsWindow : Window
     {
         var dir = Diag.DiagBundles.NewestFor(_game.Id);
         if (dir != null) try { System.Diagnostics.Process.Start("explorer.exe", "\"" + dir + "\""); } catch { }
+    }
+
+
+    // ---- Updates: read-only check against the server's content index ----
+    private System.Threading.CancellationTokenSource? _checkCts;
+
+    private void Check_Click(object sender, RoutedEventArgs e) => _ = RunCheckAsync(false);
+
+    private void CheckFull_Click(object sender, RoutedEventArgs e) => _ = RunCheckAsync(true);
+
+    private void CheckCancel_Click(object sender, RoutedEventArgs e)
+    {
+        try { _checkCts?.Cancel(); } catch { }
+    }
+
+    private async Task RunCheckAsync(bool full)
+    {
+        if (_checkCts != null) return;
+        var cts = _checkCts = new System.Threading.CancellationTokenSource();
+        BCheck.IsEnabled = false;
+        BCheckFull.IsEnabled = false;
+        BCheckCancel.Visibility = Visibility.Visible;
+        PUpdate.Value = 0;
+        PUpdate.Visibility = full ? Visibility.Visible : Visibility.Collapsed;
+        TUpdateStatus.Text = full ? "Reading files..." : "Checking...";
+        try
+        {
+            var req = new UpdateCheckRequest { ExePath = TExe.Text.Trim(), BaseUrl = App.Server.BaseUrl, FullCheck = full };
+            if (!uint.TryParse(TAppId.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var appId)) appId = _game.AppId;
+            req.AppId = appId;
+            Action<long, long> progress = (done, total) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (total > 0) PUpdate.Value = Math.Min(1.0, (double)done / total);
+            }));
+            var status = await UpdateChecker.CheckAsync(req, SessionTokenAsync, progress, cts.Token);
+            TUpdateStatus.Text = status.Headline;
+        }
+        catch (OperationCanceledException)
+        {
+            TUpdateStatus.Text = "Check cancelled.";
+        }
+        catch (Exception ex)
+        {
+            TUpdateStatus.Text = "The check failed: " + ex.Message;
+        }
+        finally
+        {
+            _checkCts = null;
+            cts.Dispose();
+            BCheck.IsEnabled = true;
+            BCheckFull.IsEnabled = true;
+            BCheckCancel.Visibility = Visibility.Collapsed;
+            PUpdate.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    // The launcher's own session token; without one, a probe session (identity only, no presence) is opened.
+    private static async Task<string?> SessionTokenAsync(System.Threading.CancellationToken ct)
+    {
+        var token = App.Server.CurrentToken;
+        if (!string.IsNullOrEmpty(token)) return token;
+        var result = await App.Server.ResolveSessionAsync(App.Store.Config, presence: false);
+        return result.Status == SessionStatus.Authenticated ? result.AccessToken : null;
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;

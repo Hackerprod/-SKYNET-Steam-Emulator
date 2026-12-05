@@ -390,11 +390,11 @@ public static partial class ContentSelfCheck
         SetField("_logger", NullLogger<SteamApiStateService>.Instance);
         SetField("_state", apiState);
         SetField("_nextEventSequence", 1000L);
-        void AddSession(string token, ulong steamId, uint appId, bool web = false)
+        void AddSession(string token, ulong steamId, uint appId, bool web = false, string role = "client")
         {
             lock (sync)
             {
-                sessions[token] = new ApiSession { AccessToken = token, SteamId = steamId, WebSession = web, ProcessRole = "client", AppId = appId, ExpiresAtUtc = DateTime.UtcNow.AddHours(1), LastSeenUtc = DateTime.UtcNow };
+                sessions[token] = new ApiSession { AccessToken = token, SteamId = steamId, WebSession = web, ProcessRole = role, AppId = appId, ExpiresAtUtc = DateTime.UtcNow.AddHours(1), LastSeenUtc = DateTime.UtcNow };
             }
         }
 
@@ -405,6 +405,8 @@ public static partial class ContentSelfCheck
         AddSession("tok-999", 76561197960300005UL, 999);
         AddSession("tok-web", 76561197960300006UL, 570, web: true);
         AddSession("tok-rate", 76561197960300007UL, 570);
+        AddSession("tok-launcher", 76561197960300008UL, 0, role: "launcher");
+        AddSession("tok-dedicated", 76561197960300009UL, 570, role: "dedicated");
 
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");

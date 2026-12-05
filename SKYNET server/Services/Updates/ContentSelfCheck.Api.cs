@@ -52,9 +52,13 @@ public static partial class ContentSelfCheck
         var wrongApp = Send("/api/updates/570/info", "tok-480");
         var unknownGame = Send("/api/updates/999/info", "tok-999");
         var none = Send("/api/updates/570/info", "tok-a");
+        var launcherInfo = Send("/api/updates/570/info", "tok-launcher");
+        var dedicatedInfo = Send("/api/updates/570/info", "tok-dedicated");
         check(unauth.Status == 401 && bad.Status == 401 && web.Status == 403 && wrongApp.Status == 403 && unknownGame.Status == 404, "api: no token and an unknown token are 401; a web session and a session of another game are 403; a game that is not set up is 404");
         check(none.Status == 200 && Text(none).Contains("\"state\":\"unavailable\"") && Send("/api/updates/570/manifest/0000000000000000", "tok-a").Status == 503 && Send(FileUrl("0000000000000000", "a"), "tok-a", "bytes=0-1").Status == 503,
             "api: before the first index the state is unavailable and the manifest and file answer 503");
+
+        check(launcherInfo.Status == 200 && dedicatedInfo.Status == 403, "api: the launcher session (no game of its own) may ask about the game it shows; a dedicated-server session may not");
 
         // an index with a game open needs a confirmation
         rig.Scan = new GameProcessScan(true, false);

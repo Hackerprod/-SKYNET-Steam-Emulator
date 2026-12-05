@@ -16,7 +16,10 @@ public sealed partial class SteamApiStateService
                 return WorkshopAccess.Unauthorized;
             }
 
-            if (!string.Equals(session.ProcessRole, "client", StringComparison.Ordinal) || session.WebSession || session.AppId != appId || IsWorkshopPseudoOwner(session.SteamId))
+            // A game process must belong to the game it asks about; the launcher (or its probe) has no game and asks on behalf of the game it shows.
+            var launcherLevel = IsLauncherLevelRole(session.ProcessRole);
+            var roleOk = launcherLevel || (string.Equals(session.ProcessRole, "client", StringComparison.Ordinal) && session.AppId == appId);
+            if (!roleOk || session.WebSession || IsWorkshopPseudoOwner(session.SteamId))
             {
                 return WorkshopAccess.Forbidden;
             }
