@@ -30,6 +30,8 @@ internal sealed class ApplyProgress
     public long BytesTotal { get; set; }
     public long BytesDownloaded { get; set; }
     public double BytesPerSecond { get; set; }
+    /// <summary>One sentence on why the files are being compared again (a replan or a wait for the server); empty otherwise and while updating.</summary>
+    public string Notice { get; set; } = "";
 }
 
 internal sealed class ApplyRequest
@@ -49,6 +51,8 @@ internal sealed class ApplyRequest
     public int LockWaitMs { get; set; } = 30000;
     /// <summary>Called when the files are all in place and the record is about to be finished (the self-check cuts here).</summary>
     public Action? BeforeFinish { get; set; }
+    /// <summary>Receives one line per replan or wait (status, file, manifest ids, elapsed time; never the token). Null in the self-check.</summary>
+    public Action<string>? Log { get; set; }
     /// <summary>The per-game option: lets a Steam library install be updated and recorded in Steam's state file. Off means check only.</summary>
     public bool AllowSteamUpdate { get; set; }
     /// <summary>Is Steam (steam.exe or steamwebhelper.exe) running? Replaced by the self-check.</summary>

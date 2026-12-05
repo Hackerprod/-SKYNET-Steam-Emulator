@@ -12,7 +12,12 @@ internal sealed class ApplyStop : Exception
 
 internal sealed class ReplanException : Exception
 {
-    public ReplanException(string why) : base(why) { }
+    public ReplanException(string why, ServerAnswer answer = ServerAnswer.Gone, int status = 0, string served = "") : base(why) { Answer = answer; Status = status; Served = served; }
+    public ServerAnswer Answer { get; }
+    /// <summary>The HTTP status that caused it (0 when it was not a single response).</summary>
+    public int Status { get; }
+    /// <summary>The manifest id the server said it serves now, when it said.</summary>
+    public string Served { get; }
 }
 
 /// <summary>One execution of an update: guards, plan, files in order, finish. Everything that can stop it throws <see cref="ApplyStop"/>.</summary>
@@ -37,6 +42,15 @@ internal sealed partial class ApplyRun
     private double _speed;
     private long _lastBusyMs = -10000;
     private string _lastReplan = "";
+    private string _notice = "";
+    // between the files being compared (cached per run, so a replan reads only what changed)
+    private readonly HashCache _hashes = new();
+    private int _replans;
+    private int _indexWaitedMs;
+
+    /// <summary>How long a replan waits for the server to finish re-reading its files, and how often it asks (the self-check shortens them).</summary>
+    internal static int IndexWaitMs = 10 * 60 * 1000;
+    internal static int IndexPollMs = 5000;
 
     /// <summary>How often the process list is read while files are being replaced (the self-check sets 0).</summary>
     internal static int BusyThrottleMs = 2000;
@@ -95,6 +109,7 @@ internal sealed partial class ApplyRun
     private async Task<ApplyResult> RunAsync(CancellationToken ct)
     {
         var replans = 0;
+        _replans = 0;
         while (true)
         {
             ct.ThrowIfCancellationRequested();
@@ -105,13 +120,28 @@ internal sealed partial class ApplyRun
             if (info.State == "refreshing") return R(ApplyOutcome.ServerBusy, "The server is updating the game. Try again in a few minutes.");
             if (info.ManifestId.Length == 0 || (info.State != "ready" && info.State != "indexing")) return R(ApplyOutcome.NoIndex, "The server has not indexed this game yet.");
 
+            // after a replan the server may still be re-reading its files (the manifest id is about to change again): wait, do not hash against it
+            if (replans > 0 && info.State == "indexing")
+            {
+                if (_indexWaitedMs >= IndexWaitMs) return R(ApplyOutcome.ServerBusy, "The server is still re-reading its files. Try again in a few minutes.", true);
+                BeginReading("The server is re-reading its files; waiting for it.");
+                if (_indexWaitedMs == 0) LogLine("waiting for the server to finish indexing (manifest " + info.ManifestId + ")");
+                await _req.Delay(IndexPollMs, ct).ConfigureAwait(false);
+                _indexWaitedMs += IndexPollMs;
+                continue;
+            }
+
             var g = Guard(info.ClientVersion, info.BuildId);
             if (!g.Proceed) return FromGuard(g);
 
             var m = await _client.GetManifestAsync(_req.AppId, info.ManifestId, _bearer, ct).ConfigureAwait(false);
             if (m.Answer == ServerAnswer.Gone || m.Answer == ServerAnswer.NotFound || m.Answer == ServerAnswer.Busy || m.Answer == ServerAnswer.RateLimited)
             {
+                _lastReplan = "manifest " + info.ManifestId + " answered " + m.Answer;
                 if (++replans > 3) return R(ApplyOutcome.ServerBusy, "The server is updating the game. Try again in a few minutes.");
+                _replans = replans;
+                LogLine("replan " + replans + ": " + _lastReplan);
+                BeginReading(ReplanNotice(m.Answer));
                 await _req.Delay(Backoff(replans), ct).ConfigureAwait(false);
                 continue;
             }
@@ -131,10 +161,41 @@ internal sealed partial class ApplyRun
             {
                 _lastReplan = rex.Message;
                 if (++replans > 3) return R(ApplyOutcome.ServerBusy, "The server is updating the game. Try again in a few minutes.", true);
+                _replans = replans;
+                LogLine("replan " + replans + ": " + rex.Message + (rex.Status != 0 ? " (HTTP " + rex.Status + ")" : "") + "; held manifest " + _manifest.ManifestId
+                    + (rex.Served.Length > 0 ? ", server now serves " + rex.Served : ""));
                 try { _journal?.Flush(true); } catch (Exception) { }
+                BeginReading(ReplanNotice(rex.Answer));
                 await _req.Delay(Backoff(replans), ct).ConfigureAwait(false);
             }
         }
+    }
+
+    private static string ReplanNotice(ServerAnswer answer)
+    {
+        switch (answer)
+        {
+            case ServerAnswer.Gone: return "The server's file list changed; comparing again.";
+            case ServerAnswer.Busy: return "The server was busy re-reading its files; comparing again.";
+            case ServerAnswer.RateLimited: return "The server asked to slow down; comparing again.";
+            default: return "The server no longer lists a file; comparing again.";
+        }
+    }
+
+    // The next thing the person sees is the comparison again: no file or size line of the earlier download is left behind.
+    private void BeginReading(string notice)
+    {
+        _phase = "Reading files";
+        _notice = notice;
+        _current = ""; _fileIndex = 0; _filesTotal = 0; _bytesDone = 0;
+        Report(true);
+    }
+
+    private void LogLine(string text)
+    {
+        var log = _req.Log;
+        if (log == null) return;
+        try { log("update " + _req.AppId + " " + text + " [" + _clock.ElapsedMilliseconds + " ms]"); } catch (Exception) { }
     }
 
     private static int Backoff(int attempt) => attempt <= 1 ? 1000 : attempt == 2 ? 3000 : 9000;
@@ -210,9 +271,10 @@ internal sealed partial class ApplyRun
         }
 
         _phase = "Reading files";
+        _current = ""; _fileIndex = 0; _filesTotal = 0;
         _bytesTotal = _manifest.TotalBytes;
         _bytesDone = 0;
-        var plan = await Task.Run(() => UpdatePlanner.PlanByHash(_manifest, _root, (d, t) => { _bytesDone = d; Report(false); }, ct), ct).ConfigureAwait(false);
+        var plan = await Task.Run(() => UpdatePlanner.PlanByHash(_manifest, _root, (d, t) => { _bytesDone = d; Report(false); }, ct, _hashes), ct).ConfigureAwait(false);
         if (plan == null) return R(ApplyOutcome.UnsafePath, "A path of the file list does not fit in this folder, so nothing was changed.");
         _bytesDone = 0;
         _stats = plan.Matched;
@@ -251,6 +313,12 @@ internal sealed partial class ApplyRun
                 return R(ApplyOutcome.NotEnoughSpace, "The update needs " + UpdateStatus.Size(required) + " free on " + DriveName() + " and there is " + UpdateStatus.Size(free) + ". Free some space and try again.");
         }
 
+        // The server may have re-read its files while they were compared (a long hash): a changed manifest id is a replan now, cheap thanks to the cache,
+        // not a cut in the middle of the download.
+        var served = await _client.GetInfoAsync(_req.AppId, _bearer, ct).ConfigureAwait(false);
+        if (served.Answer == ServerAnswer.Ok && served.ManifestId.Length > 0 && !string.Equals(served.ManifestId, _manifest.ManifestId, StringComparison.Ordinal))
+            throw new ReplanException("the server now serves manifest " + served.ManifestId + " instead of " + _manifest.ManifestId, ServerAnswer.Gone, 0, served.ManifestId);
+
         // before anything is written: the version guard once more, with the manifest that will be applied
         var g = Guard(_manifest.ClientVersion != 0 ? _manifest.ClientVersion : info.ClientVersion, info.BuildId);
         if (!g.Proceed) return FromGuard(g);
@@ -283,6 +351,7 @@ internal sealed partial class ApplyRun
         _filesTotal = ordered.Count;
         _bytesTotal = ordered.Sum(p => p.File.Size);
         _phase = "Updating";
+        _notice = "";
         try
         {
             for (var i = 0; i < ordered.Count; i++)
@@ -445,6 +514,6 @@ internal sealed partial class ApplyRun
             _speedAtMs = now;
             _speedAtBytes = _downloaded;
         }
-        cb(new ApplyProgress { Phase = _phase, FileIndex = _fileIndex, FileCount = _filesTotal, CurrentFile = _current, BytesDone = _bytesDone, BytesTotal = _bytesTotal, BytesDownloaded = _downloaded, BytesPerSecond = _speed });
+        cb(new ApplyProgress { Phase = _phase, FileIndex = _fileIndex, FileCount = _filesTotal, CurrentFile = _current, BytesDone = _bytesDone, BytesTotal = _bytesTotal, BytesDownloaded = _downloaded, BytesPerSecond = _speed, Notice = _phase == "Reading files" ? _notice : "" });
     }
 }

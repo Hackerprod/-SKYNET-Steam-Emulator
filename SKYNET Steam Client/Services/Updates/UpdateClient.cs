@@ -264,8 +264,11 @@ internal sealed class UpdateClient : IDisposable
             if (resp.StatusCode != HttpStatusCode.PartialContent)
             {
                 var answer = Map(resp.StatusCode);
+                var status = (int)resp.StatusCode;
+                var served = "";
+                try { if (resp.Headers.TryGetValues("X-Content-Manifest", out var vals)) served = vals.FirstOrDefault() ?? ""; } catch (Exception) { }
                 resp.Dispose();
-                return new RangeResponse(answer, null, StallTimeout, ct);
+                return new RangeResponse(answer, null, StallTimeout, ct, null, status, served);
             }
             var range = resp.Content.Headers.ContentRange;
             if (range == null || range.From != start || range.To != end || resp.Content.Headers.ContentLength != end - start + 1)
@@ -301,9 +304,11 @@ internal sealed class RangeResponse : IDisposable
     private readonly int _stallSeconds;
     private readonly CancellationToken _ct;
 
-    public RangeResponse(ServerAnswer answer, HttpResponseMessage? resp, int stallSeconds, CancellationToken ct, Stream? stream = null)
+    public RangeResponse(ServerAnswer answer, HttpResponseMessage? resp, int stallSeconds, CancellationToken ct, Stream? stream = null, int status = 0, string served = "")
     {
         Answer = answer;
+        Status = status;
+        ServedManifest = served;
         _resp = resp;
         _stream = stream;
         _stallSeconds = stallSeconds;
@@ -311,6 +316,10 @@ internal sealed class RangeResponse : IDisposable
     }
 
     public ServerAnswer Answer { get; }
+    /// <summary>The HTTP status of a refused range (409 and 503 both map to Busy); 0 when there was none.</summary>
+    public int Status { get; }
+    /// <summary>The manifest id the server named in X-Content-Manifest on a refusal; empty when it did not.</summary>
+    public string ServedManifest { get; }
 
     public async Task<int> ReadAsync(byte[] buffer, int offset, int count)
     {

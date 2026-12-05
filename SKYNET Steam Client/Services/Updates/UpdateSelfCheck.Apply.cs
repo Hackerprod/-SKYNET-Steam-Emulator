@@ -168,6 +168,7 @@ internal static partial class UpdateSelfCheck
         public Func<CancellationToken, Task<string?>> Token = Tok;
         public Func<int, CancellationToken, Task>? DelayFn;
         public Action? BeforeFinish;
+        public Action<string>? Log;
         public bool Allow;
         public Func<bool> SteamRunning = () => false;
         public Action? BeforeAcf;
@@ -178,7 +179,7 @@ internal static partial class UpdateSelfCheck
             return UpdateApplier.ApplyAsync(new ApplyRequest
             {
                 ExePath = Exe(root), AppId = 570, BaseUrl = f.BaseUrl, Token = Token, Ops = Ops, Client = Client,
-                Processes = () => Procs, MinMargin = 1024 * 1024, BeforeFinish = BeforeFinish,
+                Processes = () => Procs, MinMargin = 1024 * 1024, BeforeFinish = BeforeFinish, Log = Log,
                 Delay = DelayFn ?? ((ms, c) => { lock (Delays) Delays.Add(ms); c.ThrowIfCancellationRequested(); return Task.CompletedTask; }),
                 Progress = p => OnProgress?.Invoke(p),
                 AllowSteamUpdate = Allow, SteamRunning = SteamRunning, BeforeAcf = BeforeAcf, AcfHook = AcfHook, AltBackupFolder = Alt,
@@ -465,16 +466,161 @@ internal static partial class UpdateSelfCheck
             fake.CutAfter = 0;
         }
         Check(cutsOk, "cut: 12 random cut points each recover to the exact tree");
+        // ---------- a replan is cheap (the hashes of one run are kept), visible and bounded
+        var manB = ClientManifest.TryParse(ManifestOf(B, 7007, "mB"), out var parsedB, out _) ? parsedB! : null;
+        Check(manB != null, "replan: the fixture manifest parses");
+        var rootRef = NewInstall(work, "replan-ref", A);
+        UpdatePlanner.FilesHashed = 0;
+        r = await h.Go(fake, rootRef);
+        var hashedBase = UpdatePlanner.FilesHashed;
+        Check(r.Ok && TreeIs(rootRef, B) && hashedBase >= 5, "replan: one plain run hashes every same-size file once (" + hashedBase + " files)");
+
+        var logs = new List<string>(); var seen = new List<ApplyProgress>();
+        h.Log = l => { lock (logs) logs.Add(l); };
+        h.OnProgress = p => { lock (seen) seen.Add(p); };
+        var rootR1 = NewInstall(work, "replan1", A);
+        h.Delays.Clear(); UpdatePlanner.FilesHashed = 0;
+        fake.FileStatus = 410; fake.FileStatusTimes = 1; fake.RangeServed = "mB-newer";
+        r = await h.Go(fake, rootR1);
+        fake.FileStatusTimes = 0; fake.RangeServed = "";
+        Check(r.Ok && TreeIs(rootR1, B) && h.Delays.SequenceEqual(new[] { 1000 }), "replan 410: one replan after 1 s, the update completes (" + r.Outcome + " " + r.Message + ")");
+        Check(UpdatePlanner.FilesHashed == hashedBase, "replan 410: the second comparison reads no file again (" + UpdatePlanner.FilesHashed + " vs " + hashedBase + ")");
+        Check(logs.Any(l => l.Contains("replan 1") && l.Contains("HTTP 410") && l.Contains("held manifest mB") && l.Contains("mB-newer")) && logs.All(l => !l.Contains("tok-1")), "replan 410: the log names the status, the held and the served manifest, and no token (" + string.Join(" | ", logs) + ")");
+        lock (seen)
+        {
+            Check(seen.Any(p => p.Phase == "Reading files" && p.Notice.Contains("file list changed")), "replan 410: the comparing phase carries the reason");
+            Check(seen.Where(p => p.Phase == "Updating").All(p => p.Notice.Length == 0) && seen.Where(p => p.Phase == "Reading files").All(p => p.CurrentFile.Length == 0 && p.FileIndex == 0), "replan 410: no notice while updating, and no file or index left over in the comparing phase");
+        }
+        h.Log = null; h.OnProgress = null;
+
+        // a file touched between the two comparisons is hashed again, whatever the kind of change; a file the run replaced is never taken from the cache
+        foreach (var kind in new[] { "content", "mtime", "size" })
+        {
+            var rootT = NewInstall(work, "replan-touch-" + kind, A);
+            var once = 0; h.Delays.Clear(); UpdatePlanner.FilesHashed = 0;
+            fake.OnFile = _ =>
+            {
+                if (once++ != 0) return;
+                var f = P(rootT, "legacy/a.bin"); var old = File.GetLastWriteTimeUtc(f);
+                if (kind == "content") { var d = File.ReadAllBytes(f); d[7] ^= 0x55; File.WriteAllBytes(f, d); File.SetLastWriteTimeUtc(f, old.AddSeconds(7)); }
+                else if (kind == "mtime") File.SetLastWriteTimeUtc(f, old.AddSeconds(7));
+                else File.AppendAllText(f, "x");
+                fake.FileStatus = 410; fake.FileStatusTimes = 1;
+            };
+            r = await h.Go(fake, rootT);
+            fake.OnFile = null; fake.FileStatusTimes = 0;
+            var expectHashed = hashedBase + (kind == "size" ? 0 : 1);
+            Check(r.Ok && TreeIs(rootT, B) && UpdatePlanner.FilesHashed == expectHashed, "replan: a file changed between the comparisons (" + kind + ") is hashed again and the tree ends equal to B (" + UpdatePlanner.FilesHashed + " vs " + expectHashed + ", " + r.Message + ")");
+        }
+        var rootR3 = NewInstall(work, "replan-later", A);
+        var laterCalls = 0; h.Delays.Clear(); UpdatePlanner.FilesHashed = 0;
+        fake.OnFile = _ => { if (++laterCalls == 4) { fake.FileStatus = 410; fake.FileStatusTimes = 1; } };
+        r = await h.Go(fake, rootR3);
+        fake.OnFile = null; fake.FileStatusTimes = 0;
+        Check(r.Ok && TreeIs(rootR3, B) && UpdatePlanner.FilesHashed == hashedBase + 3 && h.Delays.SequenceEqual(new[] { 1000 }), "replan after files were replaced: the three replaced files are hashed again, the rest comes from the cache (" + UpdatePlanner.FilesHashed + " vs " + (hashedBase + 3) + ")");
+        var verify = UpdatePlanner.PlanByHash(manB!, rootR3, (a, b) => { }, default)!;
+        Check(verify.ChangedList.Count == 0 && verify.Matched.Count == B.Count, "replan after files were replaced: every file of the final tree hashes equal to the manifest");
+
+        // 409 (the file differs from the server's index): replans, three times at most, and the hashes survive each one
+        var rootR4 = NewInstall(work, "replan-409", A);
+        h.Delays.Clear(); UpdatePlanner.FilesHashed = 0; logs.Clear(); h.Log = l => { lock (logs) logs.Add(l); };
+        fake.FileStatus = 409; fake.FileStatusTimes = 100;
+        r = await h.Go(fake, rootR4);
+        fake.FileStatusTimes = 0; h.Log = null;
+        Check(r.Outcome == ApplyOutcome.ServerBusy && r.Resumable && TreeIs(rootR4, A) && h.Delays.SequenceEqual(new[] { 1000, 3000, 9000 }) && UpdatePlanner.FilesHashed == hashedBase, "server 409 x100: three replans at 1, 3 and 9 s, then the server is busy; originals intact; the files were hashed once (" + string.Join(",", h.Delays) + ", " + UpdatePlanner.FilesHashed + ")");
+        Check(logs.Count(l => l.Contains("HTTP 409")) == 3, "server 409: every replan is logged with its status");
+        fake.FileStatus = 409; fake.FileStatusTimes = 1; h.Delays.Clear();
+        r = await h.Go(fake, rootR4);
+        fake.FileStatusTimes = 0;
+        Check(r.Ok && TreeIs(rootR4, B) && h.Delays.SequenceEqual(new[] { 1000 }), "server 409 once, then ready with the same manifest: the replan goes on, it does not wait for an id change");
+
+        // 503 and 429 are waited out on the range; no replan, no new comparison
         var rootOut = NewInstall(work, "outage", A);
-        h.Delays.Clear();
+        h.Delays.Clear(); UpdatePlanner.FilesHashed = 0;
         fake.FileStatus = 503; fake.FileStatusTimes = 100;
         r = await h.Go(fake, rootOut);
         fake.FileStatusTimes = 0;
-        Check(r.Outcome == ApplyOutcome.ServerBusy && r.Resumable && TreeIs(rootOut, A) && h.Delays.Count >= 3, "server 503: waits and replans three times, then says the server is busy; originals intact");
+        Check(r.Outcome == ApplyOutcome.ServerBusy && r.Resumable && TreeIs(rootOut, A) && h.Delays.SequenceEqual(new[] { 1000, 3000, 9000 }) && UpdatePlanner.FilesHashed == hashedBase, "server 503 x100: retried 3 times at 1, 3 and 9 s without a new comparison, then the server is busy; originals intact (" + string.Join(",", h.Delays) + ")");
+        h.Delays.Clear();
+        fake.FileStatus = 429; fake.FileStatusTimes = 100;
+        r = await h.Go(fake, rootOut);
+        fake.FileStatusTimes = 0;
+        Check(r.Outcome == ApplyOutcome.ServerBusy && r.Resumable && r.Message.Contains("slow down") && TreeIs(rootOut, A) && h.Delays.SequenceEqual(new[] { 5000, 5000, 9000 }) && UpdatePlanner.FilesHashed == hashedBase * 2, "server 429 x100: waits at least 5 s each time, no replan, ends as 'slow down', resumable; originals intact (" + string.Join(",", h.Delays) + ")");
+        h.Delays.Clear();
         fake.FileStatus = 429; fake.FileStatusTimes = 1;
         r = await h.Go(fake, rootOut);
-        Check(r.Ok && TreeIs(rootOut, B), "server 429/503: a short pause is waited out and the update finishes");
+        Check(r.Ok && TreeIs(rootOut, B) && h.Delays.SequenceEqual(new[] { 5000 }), "server 429 once: one wait of 5 s and the update finishes without a replan (" + string.Join(",", h.Delays) + ")");
         fake.FileStatusTimes = 0;
+        var rootOut503 = NewInstall(work, "outage503", A);
+        h.Delays.Clear();
+        fake.FileStatus = 503; fake.FileStatusTimes = 1;
+        r = await h.Go(fake, rootOut503);
+        fake.FileStatusTimes = 0;
+        Check(r.Ok && TreeIs(rootOut503, B) && h.Delays.SequenceEqual(new[] { 1000 }), "server 503 once: waited out at the normal 1 s step");
+
+        // after a replan the server may still be re-reading its files: wait for it, then use the new manifest
+        var rootIx = NewInstall(work, "replan-index", A);
+        h.Delays.Clear(); UpdatePlanner.FilesHashed = 0; seen.Clear(); h.OnProgress = p => { lock (seen) seen.Add(p); };
+        var polls = 0;
+        fake.OnFile = _ => { fake.OnFile = null; fake.FileStatus = 410; fake.FileStatusTimes = 1; fake.InfoState = "indexing"; };
+        fake.OnInfo = () => { if (fake.InfoState == "indexing" && ++polls >= 3) { Serve(fake, B, 7007, "mB2", 200); fake.InfoState = "ready"; } };
+        r = await h.Go(fake, rootIx);
+        fake.OnInfo = null; fake.FileStatusTimes = 0; fake.InfoState = "ready";
+        Check(r.Ok && TreeIs(rootIx, B) && InstallRecord.ReadHeader(rootIx)?.ManifestId == "mB2" && h.Delays.SequenceEqual(new[] { 1000, 5000, 5000 }) && UpdatePlanner.FilesHashed == hashedBase, "indexing after a 410: the run polls (5 s) until the server is ready, then applies the new manifest without hashing again (" + string.Join(",", h.Delays) + ")");
+        lock (seen) Check(seen.Any(p => p.Phase == "Reading files" && p.Notice.Contains("re-reading")), "indexing: the wait is shown as a notice");
+        h.OnProgress = null;
+        Serve(fake, B, 7007, "mB", 200);
+
+        var rootIx2 = NewInstall(work, "replan-index2", A);
+        h.Delays.Clear();
+        var capWas = ApplyRun.IndexWaitMs; ApplyRun.IndexWaitMs = 30000;
+        fake.OnFile = _ => { fake.OnFile = null; fake.FileStatus = 410; fake.FileStatusTimes = 1; fake.InfoState = "indexing"; };
+        r = await h.Go(fake, rootIx2);
+        fake.FileStatusTimes = 0; fake.InfoState = "ready"; ApplyRun.IndexWaitMs = capWas;
+        Check(r.Outcome == ApplyOutcome.ServerBusy && r.Resumable && r.Message.Contains("re-reading") && TreeIs(rootIx2, A) && h.Delays.Count == 1 + 6 && h.Delays.Skip(1).All(d => d == 5000), "indexing that never ends: the wait is capped by time, then a resumable 'server busy'; nothing replaced (" + h.Delays.Count + " waits)");
+
+        var rootIx3 = NewInstall(work, "replan-index3", A);
+        h.Delays.Clear();
+        using (var cts = new CancellationTokenSource())
+        {
+            fake.OnFile = _ => { fake.OnFile = null; fake.FileStatus = 410; fake.FileStatusTimes = 1; fake.InfoState = "indexing"; };
+            h.DelayFn = (ms, c) => { if (ms == 5000) cts.Cancel(); c.ThrowIfCancellationRequested(); return Task.CompletedTask; };
+            r = await h.Go(fake, rootIx3, cts.Token);
+            h.DelayFn = null;
+        }
+        fake.FileStatusTimes = 0; fake.InfoState = "ready";
+        Check(r.Outcome == ApplyOutcome.Cancelled && r.Resumable && TreeIs(rootIx3, A), "indexing: cancelling during the wait pauses the update, nothing replaced");
+
+        // the server moved to a new manifest while the files were compared: a replan before the download, not a cut in the middle of it
+        var rootPre = NewInstall(work, "replan-pre", A);
+        h.Delays.Clear(); UpdatePlanner.FilesHashed = 0; var infoHits = 0;
+        fake.OnInfo = () => { if (++infoHits == 2) Serve(fake, B, 7007, "mB2", 200); };
+        r = await h.Go(fake, rootPre);
+        fake.OnInfo = null;
+        Check(r.Ok && TreeIs(rootPre, B) && InstallRecord.ReadHeader(rootPre)?.ManifestId == "mB2" && h.Delays.SequenceEqual(new[] { 1000 }) && UpdatePlanner.FilesHashed == hashedBase, "a manifest change during the comparison is a replan before any download, and the hashes are kept (" + string.Join(",", h.Delays) + ")");
+        Serve(fake, B, 7007, "mB", 200);
+
+        // PlanByHash with the cache gives the same plan as without; a file written while it was read is not cached
+        var rootU = NewInstall(work, "plan-cache", A);
+        var plain = UpdatePlanner.PlanByHash(manB!, rootU, (a, b) => { }, default)!;
+        var cache = new HashCache();
+        UpdatePlanner.FilesHashed = 0;
+        long coldDone = 0;
+        var cold = UpdatePlanner.PlanByHash(manB!, rootU, (a, b) => coldDone = a, default, cache)!;
+        var coldHashed = UpdatePlanner.FilesHashed;
+        long lastDone = 0;
+        var warm = UpdatePlanner.PlanByHash(manB!, rootU, (a, b) => lastDone = a, default, cache)!;
+        bool SamePlan(UpdatePlan x, UpdatePlan y) => x.DownloadBytes == y.DownloadBytes && x.Missing == y.Missing && x.Different == y.Different && x.Compared == y.Compared
+            && x.ChangedList.Select(c => c.File.Path + "/" + c.LocalSize).SequenceEqual(y.ChangedList.Select(c => c.File.Path + "/" + c.LocalSize))
+            && x.Matched.Count == y.Matched.Count && x.Matched.All(kv => y.Matched.TryGetValue(kv.Key, out var v) && v == kv.Value);
+        Check(SamePlan(plain, cold) && SamePlan(plain, warm) && UpdatePlanner.FilesHashed == coldHashed && lastDone == coldDone, "plan: with and without the cache the plan is equal, and a warm pass reads nothing but still reports full progress");
+        var cache2 = new HashCache();
+        UpdatePlanner.FilesHashed = 0; var touches = 0;
+        UpdatePlanner.PlanByHash(manB!, rootU, (a, b) => File.SetLastWriteTimeUtc(P(rootU, "game/dota/maps/dota.vpk"), DateTime.UtcNow.AddDays(-3 - touches++)), default, cache2);
+        var hashedOnce = UpdatePlanner.FilesHashed;
+        UpdatePlanner.PlanByHash(manB!, rootU, (a, b) => { }, default, cache2);
+        Check(UpdatePlanner.FilesHashed - hashedOnce >= 1, "plan: a file whose time changed while it was being read is not kept in the cache");
+
         var rootOut2 = NewInstall(work, "outage2", A);
         var cutTimes = 0;
         fake.OnFile = _ => { if (cutTimes++ >= 1) fake.CutAfter = 300 * 1024; };

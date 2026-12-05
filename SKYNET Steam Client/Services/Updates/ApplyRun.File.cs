@@ -9,6 +9,13 @@ internal sealed class ChunkMismatchException : Exception
     public ChunkMismatchException(int index) : base("chunk " + index + " did not match the manifest") { }
 }
 
+/// <summary>The server refused a range for a reason that waiting can fix (429, 503). Retried like a cut connection; a replan would only repeat the hashing.</summary>
+internal sealed class SlowDownException : IOException
+{
+    public SlowDownException(string why, bool rateLimited) : base(why) { RateLimited = rateLimited; }
+    public bool RateLimited { get; }
+}
+
 internal sealed partial class ApplyRun
 {
     private const int MaxRunChunks = 8;
@@ -133,6 +140,8 @@ internal sealed partial class ApplyRun
         _journal.Flush(true);
         ct.ThrowIfCancellationRequested();
 
+        // before the swap starts: whatever happens inside the commit, no hash of the old file stays for a replan
+        _hashes.Remove(rel);
         await CommitAsync(file, full, partPath, ct).ConfigureAwait(false);
         try { var fi = new FileInfo(full); _stats[rel] = (fi.Length, fi.LastWriteTimeUtc.Ticks); } catch (Exception) { }
         _journal.Remove(rel);
@@ -163,10 +172,13 @@ internal sealed partial class ApplyRun
                     case ServerAnswer.Ok: break;
                     case ServerAnswer.Unauthorized: throw new ApplyStop(R(ApplyOutcome.NotSignedIn, "Sign in on the SKYNET web page first.", true));
                     case ServerAnswer.Forbidden: throw new ApplyStop(R(ApplyOutcome.Failed, "The server refused this session.", true));
+                    // 429 and 503 are transient (another stream of this token, a file that could not be opened just now): waiting helps, a new comparison does not
+                    case ServerAnswer.RateLimited: throw new SlowDownException("the server asked to slow down", true);
+                    case ServerAnswer.Busy when rr.Status == 503: throw new SlowDownException("the server could not open a file just now", false);
+                    // 409: the file differs from the server's index, which it then re-reads; 410: the manifest is not the served one any more; 404: not listed
                     case ServerAnswer.Busy:
                     case ServerAnswer.Gone:
-                    case ServerAnswer.RateLimited:
-                    case ServerAnswer.NotFound: throw new ReplanException("server " + rr.Answer + " for " + file.Path + " " + start + "-" + end);
+                    case ServerAnswer.NotFound: throw new ReplanException("server " + rr.Answer + " for " + file.Path + " " + start + "-" + end, rr.Answer, rr.Status, rr.ServedManifest);
                     default: throw new IOException("the server did not answer the range request");
                 }
 
@@ -197,13 +209,19 @@ internal sealed partial class ApplyRun
             {
                 ct.ThrowIfCancellationRequested();
                 mismatch = ex is ChunkMismatchException;
+                var slow = ex as SlowDownException;
                 if (++attempt > Retries)
                 {
+                    if (slow != null)
+                        throw new ApplyStop(R(ApplyOutcome.ServerBusy, slow.RateLimited ? "The server asked to slow down. Wait a moment and try again." : "The server could not read a file right now. Try again in a few minutes.", true));
                     throw new ApplyStop(mismatch
                         ? R(ApplyOutcome.Failed, "The data the server sent for " + file.Path + " did not verify. Nothing was replaced; try again later.", true)
                         : R(ApplyOutcome.NoNetwork, "The connection to the server was lost. Press UPDATE to continue.", true));
                 }
-                await _req.Delay(attempt == 1 ? 1000 : attempt == 2 ? 3000 : 9000, ct).ConfigureAwait(false);
+                var wait = attempt == 1 ? 1000 : attempt == 2 ? 3000 : 9000;
+                if (slow != null && slow.RateLimited) wait = Math.Max(wait, 5000); // Retry-After of the server
+                LogLine("retry " + attempt + " of " + Retries + " for " + file.Path + ": " + ex.Message + ", waiting " + wait + " ms");
+                await _req.Delay(wait, ct).ConfigureAwait(false);
             }
         }
     }

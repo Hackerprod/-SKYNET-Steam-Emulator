@@ -43,6 +43,8 @@ internal static partial class UpdateSelfCheck
         public long CutAfter, BytesServed;      // CutAfter: abort the connection once after that many body bytes (0 = never)
         public string FileMode = "normal";       // normal | mute | noresponse
         public Action<string>? OnFile;
+        public Action? OnInfo;
+        public string RangeServed = "";
         public readonly List<(string Path, long Start, long End)> Ranges = new();
         public readonly ManualResetEventSlim Unmute = new(false);
         public readonly List<string> Methods = new();
@@ -87,6 +89,7 @@ internal static partial class UpdateSelfCheck
             if (path.EndsWith("/info"))
             {
                 InfoHits++;
+                OnInfo?.Invoke();
                 if (InfoStatus != 200) { res.StatusCode = InfoStatus; if (RetryAfter.Length > 0) res.Headers["Retry-After"] = RetryAfter; res.Close(); return; }
                 var body = new Dictionary<string, object> { ["appId"] = 570, ["state"] = InfoState, ["manifestId"] = InfoState == "ready" || InfoState == "indexing" || InfoState == "refreshing" ? ManifestId : "", ["clientVersion"] = Version, ["buildId"] = BuildId.ToString(), ["totalBytes"] = 1, ["fileCount"] = 1, ["message"] = "" };
                 if (SteamInfo != null) body["steam"] = SteamInfo;
@@ -123,7 +126,7 @@ internal static partial class UpdateSelfCheck
             }
             var rel = query.TryGetValue("path", out var qp) ? qp : "";
             OnFile?.Invoke(rel);
-            if (FileStatusTimes > 0) { FileStatusTimes--; res.StatusCode = FileStatus; res.Close(); return; }
+            if (FileStatusTimes > 0) { FileStatusTimes--; res.StatusCode = FileStatus; if (RangeServed.Length > 0) res.Headers["X-Content-Manifest"] = RangeServed; res.Close(); return; }
             if (FileMode == "noresponse") { Unmute.Wait(30000); try { res.Abort(); } catch { } return; }
             if ((query.TryGetValue("manifest", out var qm) ? qm : "") != ManifestId) { res.StatusCode = 410; res.Close(); return; }
             if (!Files.TryGetValue(rel, out var data)) { res.StatusCode = 404; res.Close(); return; }

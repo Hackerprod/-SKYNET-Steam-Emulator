@@ -227,7 +227,8 @@ public partial class GameSettingsWindow : Window
             var req = new ApplyRequest
             {
                 ExePath = TExe.Text.Trim(), AppId = appId, BaseUrl = App.Server.BaseUrl, Token = SessionTokenAsync, AllowSteamUpdate = CSteamUpdate.IsChecked == true,
-                Progress = p => Dispatcher.BeginInvoke(new Action(() => ShowApplyProgress(p)))
+                Progress = p => Dispatcher.BeginInvoke(new Action(() => ShowApplyProgress(p))),
+                Log = App.LogToFile
             };
             var result = await Task.Run(() => UpdateApplier.ApplyAsync(req, cts.Token));
             TUpdateStatus.Text = result.Message;
@@ -257,6 +258,8 @@ public partial class GameSettingsWindow : Window
         if (p.Phase == "Reading files")
         {
             TUpdateStatus.Text = "Comparing your files with the server's...";
+            TUpdateDetail.Text = p.Notice;
+            TUpdateDetail.Visibility = p.Notice.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             return;
         }
         TUpdateStatus.Text = "Updating: file " + p.FileIndex + " of " + p.FileCount + ".";
