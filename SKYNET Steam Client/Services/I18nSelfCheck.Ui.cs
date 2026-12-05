@@ -13,8 +13,14 @@ namespace SKYNET.Client.Services;
 internal static partial class I18nSelfCheck
 {
     // The files translated so far (relative to the project folder); each later slice adds its own here.
-    private static readonly string[] TranslatedXaml = { "Views/OptionsWindow.xaml", "Views/Dialog.xaml" };
-    private static readonly string[] TranslatedCs = { "Views/OptionsWindow.xaml.cs", "Views/Dialog.xaml.cs", "Services/TrayIconService.cs" };
+    private static readonly string[] TranslatedXaml = { "Views/OptionsWindow.xaml", "Views/Dialog.xaml", "MainWindow.xaml", "Views/GameSettingsWindow.xaml" };
+    // Dialog/label/tooltip statements are linted in these; the view models are linted for every sentence-like literal.
+    private static readonly string[] TranslatedCs = { "Views/OptionsWindow.xaml.cs", "Views/Dialog.xaml.cs", "Services/TrayIconService.cs", "MainWindow.xaml.cs", "Views/GameSettingsWindow.xaml.cs", "Views/PlayFlow.cs" };
+    private static readonly string[] TranslatedVmCs = { "ViewModels/GameCardVm.cs", "ViewModels/UserItemVm.cs", "ViewModels/AdminOverviewVm.cs" };
+    // Texts that are the same in both languages on purpose (names, file names, a word that is identical in Spanish).
+    private static readonly HashSet<string> SameInBoth = new() { "Common.No", "Settings.AppId", "Settings.IniHeader", "Library.Sort.AppId", "Card.AppId", "User.App", "Problem.HeadNoConf" };
+
+    private static readonly Regex KeyLiteral = new("\"[A-Z][A-Za-z0-9]*(?:\\.[A-Za-z0-9]+)+\"");
 
     private sealed class Row { public int A { get; } = 2; public int B { get; } = 5; }
 
@@ -26,8 +32,10 @@ internal static partial class I18nSelfCheck
         Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         Mechanism();
         Windows();
+        MainWindowChecks();
+        SettingsChecks();
         Scan(srcDir);
-        if (shotsDir != null) { try { Shots(shotsDir); Check(true, "visual: the translated windows were rendered to " + shotsDir); } catch (Exception ex) { Check(false, "visual: " + ex); } }
+        if (shotsDir != null) { try { Shots(shotsDir); ShotsMain(shotsDir); Check(true, "visual: the translated windows were rendered to " + shotsDir); } catch (Exception ex) { Check(false, "visual: " + ex); } }
     }
 
     // ---- the XAML mechanism, on a synthetic catalog
@@ -131,7 +139,7 @@ internal static partial class I18nSelfCheck
         var orphans = en.Keys.Where(k => !seen.Contains(k) && !used.Contains(k)).ToList();
         Check(orphans.Count == 0, "scan: no key of the tables is unused" + (orphans.Count == 0 ? "" : " (unused: " + string.Join(", ", orphans) + ")"));
         Check(en.Keys.All(es.ContainsKey) && es.Keys.All(en.ContainsKey), "tables: the English and Spanish key sets are identical (no orphan Spanish key, no untranslated key)");
-        var same = en.Where(kv => es.TryGetValue(kv.Key, out var v) && v == kv.Value).Select(kv => kv.Key).ToList();
+        var same = en.Where(kv => es.TryGetValue(kv.Key, out var v) && v == kv.Value && !SameInBoth.Contains(kv.Key)).Select(kv => kv.Key).ToList();
         Check(same.Count == 0, "tables: no Spanish text equals the English one (nothing left untranslated)" + (same.Count == 0 ? "" : " (same: " + string.Join(", ", same) + ")"));
         Check(es.Keys.Where(k => k.EndsWith(".one")).All(k => es.ContainsKey(k.Substring(0, k.Length - 4) + ".other")) && es.Keys.Where(k => k.EndsWith(".other")).All(k => es.ContainsKey(k.Substring(0, k.Length - 6) + ".one")), "tables: Spanish plural keys come in .one/.other pairs");
         // each call site that passes arguments: the highest placeholder must have an argument is checked by the tables' placeholder-set equality above; Loc.T never throws on a mismatch.
@@ -139,19 +147,21 @@ internal static partial class I18nSelfCheck
         // hard-coded text left in the translated files
         var attr = new Regex("\\b(Text|Content|ToolTip|Title|Header|AutomationProperties\\.Name|Watermark)=\"([^\"]*)\"");
         var elem = new Regex(">([^<>]*)<");
-        bool HasWords(string v) => Regex.IsMatch(Regex.Replace(v, "&#?\\w+;", "").Replace("SKYNET", ""), "[A-Za-z]");
+        bool HasWords(string v) => Regex.IsMatch(Regex.Replace(Regex.Replace(v, "&#?\\w+;", ""), "\\b(SKYNET|EMU)\\b", ""), "[A-Za-z]");
         var bad = new List<string>();
         foreach (var rel in TranslatedXaml)
         {
             var path = Path.Combine(src, rel.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(path)) { bad.Add(rel + ": file not found"); continue; }
             var xaml = Regex.Replace(File.ReadAllText(path), "<!--.*?-->", "", RegexOptions.Singleline);
+            // the UPDATES section of the game settings keeps its English texts until the update messages are translated (L2)
+            xaml = Regex.Replace(xaml, "<StackPanel x:Name=\"PUpdates\".*?</WrapPanel>", "", RegexOptions.Singleline);
             foreach (Match m in attr.Matches(xaml))
-                if (!m.Groups[2].Value.StartsWith("{") && HasWords(m.Groups[2].Value)) bad.Add(rel + ": " + m.Value);
+                if (!m.Groups[2].Value.StartsWith("{") && m.Groups[2].Value != "SKYNET Steam Client" && HasWords(m.Groups[2].Value)) bad.Add(rel + ": " + m.Value);
             foreach (Match m in elem.Matches(xaml))
             {
                 var v = m.Groups[1].Value.Trim();
-                if (v.Length > 0 && !v.StartsWith("{") && HasWords(v)) bad.Add(rel + ": element text '" + v + "'");
+                if (v.Length > 0 && !v.StartsWith("{") && v != "SKYNET Steam Client" && HasWords(v)) bad.Add(rel + ": element text '" + v + "'");
             }
         }
         Check(bad.Count == 0, "lint: no hard-coded Text/Content/ToolTip/Title/Header/AutomationProperties.Name attribute or element text left in the translated XAML files" + (bad.Count == 0 ? "" : " (" + string.Join("; ", bad) + ")"));
@@ -168,11 +178,43 @@ internal static partial class I18nSelfCheck
             {
                 var flat = Regex.Replace(stmt, "\\s+", " ").Trim();
                 if (!ctx.IsMatch(flat)) continue;
+                if (Regex.IsMatch(flat, "\\b(TUpdateStatus|TUpdateDetail|BUpdate\\w*|CloseSteamText)\\b")) continue;   // the UPDATES section and the Steam close dialog: L2
                 var rest = Regex.Replace(flat, "Loc\\.[TN]\\(\\s*\"[^\"]*\"(\\s*,\\s*\"[^\"]*\")?", "Loc.T(").Replace("\"SKYNET\"", "\"\"");
-                if (lit.IsMatch(rest)) badCs.Add(rel + ": " + flat);
+                rest = KeyLiteral.Replace(rest, "\"\"");   // a key inside a conditional: Loc.T(x ? "A.B" : "C.D")
+                if (HasText(rest)) badCs.Add(rel + ": " + flat);
             }
         }
-        Check(badCs.Count == 0, "lint: no hard-coded user text in dialog/label/tooltip statements (multi-line included) of the translated C# files" + (badCs.Count == 0 ? "" : " (" + string.Join("; ", badCs) + ")"));
+        // view models: any literal with words is a text (interpolation holes and Loc keys are not)
+        foreach (var rel in TranslatedVmCs)
+        {
+            var path = Path.Combine(src, rel.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(path)) { badCs.Add(rel + ": file not found"); continue; }
+            var code = Regex.Replace(File.ReadAllText(path), "//[^\\r\\n]*", "");
+            foreach (var stmt in Regex.Split(code, "[;{}]"))
+            {
+                var flat = Regex.Replace(stmt, "\\s+", " ").Trim();
+                if (flat.Contains("StringComparison") || flat.Contains("ConvertFromString")) continue;   // the "offline" code the server sends and colour names are data, not texts
+                var rest = Regex.Replace(flat, "Loc\\.[TN]\\(\\s*\"[^\"]*\"(\\s*,\\s*\"[^\"]*\")?", "Loc.T(");
+                rest = Regex.Replace(rest, "\\{[^{}]*\\}", "");
+                rest = KeyLiteral.Replace(rest, "\"\"");
+                if (HasText(rest)) badCs.Add(rel + ": " + flat);
+            }
+        }
+        Check(badCs.Count == 0, "lint: no hard-coded user text in dialog/label/tooltip statements (multi-line included) of the translated C# files and in any literal of the translated view models" + (badCs.Count == 0 ? "" : " (" + string.Join("; ", badCs) + ")"));
+    }
+
+    private static readonly Regex StringLiteral = new("\"(?:[^\"\\\\]|\\\\.)*\"");
+
+    /// <summary>True when a C# statement holds a string literal that reads like text: two letters in a row, and not a Loc key or the product name.</summary>
+    private static bool HasText(string statement)
+    {
+        foreach (Match m in StringLiteral.Matches(statement))
+        {
+            var inner = m.Value.Substring(1, m.Value.Length - 2);
+            if (KeyLiteral.IsMatch(m.Value) || inner == "SKYNET") continue;
+            if (Regex.IsMatch(inner, "[A-Za-z]{2}")) return true;
+        }
+        return false;
     }
 
     // ---- renders (Spanish at the windows' minimum sizes: both are fixed width, Options 480 px and Dialog 420 px)
