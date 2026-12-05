@@ -191,7 +191,7 @@ public static class ContentIndexer
             }
             catch (InvalidDataException)
             {
-                if (attempt >= 1)
+                if (attempt >= 3)
                 {
                     throw new ContentIndexException("The game files are changing while they are indexed: " + c.Rel);
                 }

@@ -11,6 +11,8 @@ public static partial class ContentSelfCheck
 {
     private sealed record Answer(int Status, HttpResponseHeaders Headers, HttpContentHeaders ContentHeaders, byte[] Body);
 
+    private static bool gateFree(ContentService c) => c.Gate.Owner(570).Length == 0;
+
     private static void WaitReady(ContentService content, string what, Action<bool, string> check, string? differentFrom = null, int ms = 30000)
     {
         var sw = Stopwatch.StartNew();
@@ -105,6 +107,18 @@ public static partial class ContentSelfCheck
         check(beyond.Status == 416 && Header(beyond, "Content-Range", $"bytes */{pak.Length}"), "file: a range starting at the end is 416 with the size");
         check(Send(FileUrl(id1, Pak), "tok-a", "bytes=0-1,5-6").Status == 400 && Send(FileUrl(id1, Pak), "tok-a", "bytes=-5").Status == 400 && Send(FileUrl(id1, Pak), "tok-a", "items=0-5").Status == 400
               && Send(FileUrl(id1, Pak), "tok-a", "bytes=9-3").Status == 416 && Send(FileUrl(id1, Pak), "tok-a", "bytes=a-b").Status == 400, "file: multi-range, suffix, a foreign unit and a non-numeric range are 400; a reversed range is 416");
+        // huge numbers in Range: no overflow, an open range to the end, or 416 past the end
+        var hugeEnd = Send(FileUrl(id1, Pak), "tok-a", "bytes=0-99999999999999999999");
+        var hugeEnd2 = Send(FileUrl(id1, Pak), "tok-a", "bytes=5-" + new string('9', 35));
+        var hugeStart = Send(FileUrl(id1, Pak), "tok-a", "bytes=99999999999999999999-");
+        var maxStart = Send(FileUrl(id1, Pak), "tok-a", "bytes=9223372036854775807-9223372036854775807");
+        check(hugeEnd.Status == 206 && hugeEnd.Body.AsSpan().SequenceEqual(pak) && hugeEnd2.Status == 206 && hugeEnd2.Body.AsSpan().SequenceEqual(pak.AsSpan(5)) && hugeStart.Status == 416 && maxStart.Status == 416,
+            "file: bytes=0-99999999999999999999 is an open range to the end (206), a huge start is 416");
+        var huge = ContentClientApi.TryParseRange("bytes=9223372036854775800-", long.MaxValue, out var hs, out var he, out _) && hs == 9223372036854775800 && he == long.MaxValue - 1
+                   && ContentClientApi.TryParseRange("bytes=0-", long.MaxValue, out hs, out he, out _) && he == ContentClientApi.MaxRangeBytes - 1
+                   && ContentClientApi.TryParseRange("bytes=9223372036854775000-99999999999999999999", long.MaxValue, out hs, out he, out _) && he - hs + 1 <= ContentClientApi.MaxRangeBytes && he >= hs;
+        check(huge, "file: start + the request cap never overflows, even for files near the largest size");
+
         check(Send(FileUrl(id1, "game/dota/empty.txt"), "tok-a", "bytes=0-0").Status == 416, "file: any range of an empty file is 416");
 
         // traversal and keys
@@ -138,6 +152,57 @@ public static partial class ContentSelfCheck
         var oldFile = Send(FileUrl(id1, Pak), "tok-a", "bytes=0-10");
         check(oldFile.Status == 410 && Text(oldFile).Contains(id3) && Send($"/api/updates/570/manifest/{id1}", "tok-a").Status == 404 && Send(FileUrl(id3, Pak), "tok-a", "bytes=0-10").Status == 206,
             "file: a request for an older manifest id is 410 with the current id; the new id serves");
+
+        // a failed re-index keeps the published manifest serving (ready with a warning); with no manifest it is an error
+        File.AppendAllText(serverCfg, "locked change");
+        var content2 = new ContentService(Path.Combine(work, "content2data"), new ContentOptions { ProbeCache = TimeSpan.Zero }, new ContentGate(), rig.Service, new RigProbe(rig), () => 0, _ => ("100", 7007, "x"));
+        using (var locked = new FileStream(serverCfg, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            check(content.StartIndex(570, false, Alice).Accepted, "index: a re-index starts while a file is locked");
+            content.IndexThread(570)?.Join(20000);
+            var failed = content.GetSnapshot(570);
+            var infoFailed = Text(Send("/api/updates/570/info", "tok-a"));
+            check(failed.State == "ready" && failed.LastIndexFailed && failed.ManifestId == id3 && failed.Message.Contains("failed", StringComparison.Ordinal) && !failed.Message.Contains(work, StringComparison.OrdinalIgnoreCase)
+                  && infoFailed.Contains("\"state\":\"ready\"") && infoFailed.Contains("last index failed", StringComparison.Ordinal), "index: a failed re-index leaves the state ready with a 'last index failed' notice and the previous manifest published");
+            check(Send(FileUrl(id3, Pak), "tok-a", "bytes=0-10").Status == 206 && Send($"/api/updates/570/manifest/{id3}", "tok-a").Status == 200, "index: the previous manifest keeps serving after a failed re-index");
+            check(content2.StartIndex(570, false, Alice).Accepted, "index: a first index also starts while the file is locked");
+            content2.IndexThread(570)?.Join(20000);
+            check(content2.GetSnapshot(570, forAdmin: false).State == "error" && !content2.TryGetServing(570, out _, out _, out _) && gateFree(content2), "index: with no manifest ever, a failed index is an error, serves nothing and frees the gate");
+        }
+
+        check(content.StartIndex(570, false, Alice).Accepted, "index: after the failure a new index can be started");
+        WaitReady(content, "index: the retry publishes a new manifest and clears the notice", check, differentFrom: id3);
+        check(!content.GetSnapshot(570).LastIndexFailed, "index: the failure notice is gone after a successful index");
+        id3 = content.GetSnapshot(570).ManifestId;
+
+        // a damaged current.json counts as "no manifest" and a new index can be built
+        var damaged = new (string Name, string Json)[]
+        {
+            ("null id", "{\"ManifestId\":null}"), ("json null", "null"), ("truncated", "{\"Manifes"), ("not hex", "{\"ManifestId\":\"zzzzzzzzzzzzzzzz\"}"),
+            ("missing gz", "{\"ManifestId\":\"0123456789abcdef\"}"), ("garbage gz", "{\"ManifestId\":\"fedcba9876543210\"}"), ("wrong type", "{\"ManifestId\":5,\"DurationSeconds\":\"x\"}")
+        };
+        var badLoads = 0;
+        var dn = 0;
+        foreach (var (name, body) in damaged)
+        {
+            var dataDir = Path.Combine(work, "damaged" + dn++);
+            Directory.CreateDirectory(Path.Combine(dataDir, "updates", "570"));
+            File.WriteAllText(Path.Combine(dataDir, "updates", "570", "current.json"), body);
+            File.WriteAllText(Path.Combine(dataDir, "updates", "570", "manifest-fedcba9876543210.json.gz"), "not gzip");
+            var svc = new ContentService(dataDir, new ContentOptions { ProbeCache = TimeSpan.Zero }, new ContentGate(), rig.Service, new RigProbe(rig), () => 0, _ => ("100", 7007, "x"));
+            try
+            {
+                var s = svc.GetSnapshot(570, forAdmin: false);
+                if (s.State != "unavailable" || s.Published || svc.TryGetServing(570, out _, out _, out _)) badLoads++;
+            }
+            catch (Exception) { badLoads++; }
+        }
+
+        check(badLoads == 0, $"load: {damaged.Length} damaged current.json files (null fields, JSON null, truncated, non-hex id, missing or garbage manifest, wrong types) read as 'no manifest' without an exception");
+        var healedSvc = new ContentService(Path.Combine(work, "damaged0"), new ContentOptions { ProbeCache = TimeSpan.Zero }, new ContentGate(), rig.Service, new RigProbe(rig), () => 0, _ => ("100", 7007, "x"));
+        check(healedSvc.StartIndex(570, false, Alice).Accepted, "load: after a damaged current.json an index can be built on request");
+        healedSvc.IndexThread(570)?.Join(30000);
+        check(healedSvc.GetSnapshot(570, forAdmin: false).State == "ready", "load: and it ends ready");
 
         // ranges above 4 GiB and the per-request cap, on a sparse file
         var bigPath = Path.Combine(root, "game", "dota", "big.bin");

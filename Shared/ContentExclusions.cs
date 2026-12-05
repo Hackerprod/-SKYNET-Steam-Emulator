@@ -10,6 +10,7 @@ namespace SKYNET.Content
     {
         private static readonly string[] ExcludedFolders =
         {
+            "addons",             // addons the user adds under the game folder
             "steamapps",          // Steam's own bookkeeping and workshop content
             "SKYNET",             // the launcher's folder next to the exe (steam_api.ini and its log)
             "skynet_ws",          // hosted workshop packages unpacked for the game

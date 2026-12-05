@@ -87,6 +87,7 @@ public sealed class ContentSnapshot
     public bool GameOpen { get; set; }
     public bool UpdateRunning { get; init; }
     public bool Stale { get; init; }
+    public bool LastIndexFailed { get; init; }
     public string Message { get; init; } = string.Empty;
     public long FreeBytes { get; set; } = -1;
 }
@@ -190,7 +191,7 @@ public sealed class ContentService
                 }
 
                 var current = JsonSerializer.Deserialize<Current>(File.ReadAllText(currentPath));
-                if (current == null || current.ManifestId.Length != 16 || !current.ManifestId.All(Uri.IsHexDigit))
+                if (current == null || current.ManifestId == null || current.ManifestId.Length != 16 || !current.ManifestId.All(Uri.IsHexDigit))
                 {
                     return app;
                 }
@@ -211,8 +212,10 @@ public sealed class ContentService
                     app.DurationSeconds = current.DurationSeconds;
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
+                app.Manifest = null;
+                app.Gzip = Array.Empty<byte>();
                 _logger.LogWarning("content manifest could not be loaded: {Type}", ex.GetType().Name);
             }
         }
@@ -230,7 +233,7 @@ public sealed class ContentService
             return "refreshing";
         }
 
-        if (app.Error.Length > 0)
+        if (app.Error.Length > 0 && app.Manifest == null)
         {
             return "error";
         }
@@ -284,7 +287,7 @@ public sealed class ContentService
             var scan = _probe.Scan(game.InstallRoot, game.ExeRelativePath);
             open = scan.GameRunning || scan.CannotVerify || _liveServers() > 0;
         }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             open = true;
         }
@@ -335,7 +338,8 @@ public sealed class ContentService
                 CanCancel = app.Indexing && app.Cancel is { IsCancellationRequested: false },
                 UpdateRunning = Gate.Owner(appId) == ContentGate.Update,
                 Stale = app.Stale,
-                Message = app.Error.Length > 0 ? app.Error : app.Message
+                LastIndexFailed = app.Error.Length > 0 && app.Manifest != null,
+                Message = app.Error.Length > 0 ? (app.Manifest != null ? "The last index failed (" + app.Error + ") and the previous one is still served. You can try again." : app.Error) : app.Message
             };
         }
 
@@ -447,6 +451,8 @@ public sealed class ContentService
         {
             _ = Task.Run(() =>
             {
+                try
+                {
                 for (var i = 0; i < 40 && !_stopping.IsCancellationRequested; i++)
                 {
                     var result = StartIndex(appId, allowGameOpen: false, new AdminActor(string.Empty, 0));
@@ -456,6 +462,11 @@ public sealed class ContentService
                     }
 
                     Thread.Sleep(250);
+                }
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    _logger.LogWarning("content re-index after update failed: {Type}", ex.GetType().Name);
                 }
             });
         }
@@ -511,7 +522,7 @@ public sealed class ContentService
             message = ex.Message;
             lock (app.Sync) app.Error = message;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or OutOfMemoryException)
+        catch (Exception ex)
         {
             _logger.LogWarning("content index failed: {Type}", ex.GetType().Name);
             message = "The index could not be built.";

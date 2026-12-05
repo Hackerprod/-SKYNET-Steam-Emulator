@@ -87,7 +87,7 @@ public static class ContentClientApi
             chunkSize = ContentHasher.ChunkSize,
             chunkHash = "sha256",
             largestFileBytes = s.LargestFileBytes,
-            message = s.State == "ready" ? string.Empty : s.State == "refreshing" ? "The server is updating the game. Try again in a few minutes." : s.Message
+            message = s.State == "ready" ? (s.LastIndexFailed ? "The last index failed; the previous one is still served." : string.Empty) : s.State == "refreshing" ? "The server is updating the game. Try again in a few minutes." : s.Message
         });
     }
 
@@ -280,7 +280,7 @@ public static class ContentClientApi
 
         var spec = header.Substring(6).Trim();
         var dash = spec.IndexOf('-');
-        if (dash <= 0 || !long.TryParse(spec.AsSpan(0, dash), NumberStyles.None, CultureInfo.InvariantCulture, out start))
+        if (dash <= 0 || !TryDigits(spec.Substring(0, dash), out start))
         {
             return false;
         }
@@ -289,7 +289,12 @@ public static class ContentClientApi
         long last = size - 1;
         if (tail.Length > 0)
         {
-            if (!long.TryParse(tail, NumberStyles.None, CultureInfo.InvariantCulture, out var requested) || requested < start)
+            if (!TryDigits(tail, out var requested))
+            {
+                return false;
+            }
+
+            if (requested < start)
             {
                 problem = StatusCodes.Status416RangeNotSatisfiable;
                 return false;
@@ -304,8 +309,33 @@ public static class ContentClientApi
             return false;
         }
 
-        end = Math.Min(last, start + MaxRangeBytes - 1);
+        end = last - start >= MaxRangeBytes ? start + (MaxRangeBytes - 1) : last;
         problem = 0;
+        return true;
+    }
+
+    // Digits only; a number too large for a long saturates (so a huge end is an open range and a huge start is past the end).
+    private static bool TryDigits(string text, out long value)
+    {
+        value = 0;
+        if (text.Length == 0 || text.Length > 40)
+        {
+            return false;
+        }
+
+        foreach (var c in text)
+        {
+            if (c < '0' || c > '9')
+            {
+                return false;
+            }
+        }
+
+        if (!long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value))
+        {
+            value = long.MaxValue;
+        }
+
         return true;
     }
 

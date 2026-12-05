@@ -124,14 +124,14 @@ public static partial class ContentSelfCheck
             "game/bin/win64/SKYNET_hook.dll", "game/bin/win64/skynet.dll", "game/dota/scripts/vscripts/skynet_ws/a.lua", "game/dota/scripts/vscripts/SKYNET_WS/a/b.lua", "game/dota_addons/foo/addon.txt",
             "dota_addons/x", ".skynet-update/journal.json", ".skynet-update/staging/0.part", "game/dota/logs/console.log", "game/dota/console.log", "game/dota/crash.dmp",
             "game/dota/cfg/user_convars_1.vcfg", "game/dota/cfg/config.cfg", "game/dota/cfg/autoexec.cfg", "game/dota/cfg/machine_convars.vcfg", "game/dota/cfg/video.txt", "game/dota/cfg/anything.vcfg",
-            "game/dota/replays/1.dem", "game/dota/screenshots/a.jpg", "game/dota/save/x", "game/dota/shadercache/a.bin", "game/dota/foo.tmp", "game/dota/x.part", "steam_api.ini", "game/bin/win64/steam_api.ini", "SKYNET.txt"
+            "game/dota/addons/x.txt", "game/dota/addons/sub/y.vpk", "game/dota/replays/1.dem", "game/dota/screenshots/a.jpg", "game/dota/save/x", "game/dota/shadercache/a.bin", "game/dota/foo.tmp", "game/dota/x.part", "steam_api.ini", "game/bin/win64/steam_api.ini", "SKYNET.txt"
         };
         var included = new[]
         {
             "game/dota/pak01_000.vpk", "game/bin/win64/dota2.exe", "game/bin/win64/steam_api64.dll", "game/bin/win64/engine2.dll", "game/dota/steam.inf", "game/dota/cfg/server.cfg", "game/dota/cfg/gameinfo.txt",
             "game/dota/scripts/vscripts/ai.lua", "game/dota/scripts/vscripts/bots/bot_x.lua", "game/dota/maps/dota.vpk", "game/core/pak01_dir.vpk", "game/dota/resource/localization/dota_english.txt",
             "skynetwork/readme.txt", "game/dota/skynet_readme.txt", "game/dota/cfg/user.txt", "game/dota/cfg/configs/x", "game/dota/logsnot/x.txt", "game/dota/saved/a", "game/dota/replay_viewer/a",
-            "game/dota/panorama/videos/events/a.webm", "steamapps_extra/x", "a/b/c.txt", "game/dota/panorama/layout/x.xml", "game/dota/addons/x.txt", "dota_addons_x/y", "game/dota/pak01_446.vpk"
+            "game/dota/panorama/videos/events/a.webm", "steamapps_extra/x", "a/b/c.txt", "game/dota/panorama/layout/x.xml", "dota_addons_x/y", "game/dota/pak01_446.vpk"
         };
         var wrongExcluded = excluded.Where(p => !ContentExclusions.IsExcluded(p)).ToList();
         var wrongIncluded = included.Where(ContentExclusions.IsExcluded).ToList();
@@ -283,36 +283,30 @@ public static partial class ContentSelfCheck
         try { Index(root, null, () => ++polls > 3); } catch (OperationCanceledException) { cancelled = true; }
         check(cancelled, "index: cancelling stops the run");
 
-        // a file that changes while it is read
-        var live = Path.Combine(root, "game", "dota", "live.bin");
-        Put(root, "game/dota/live.bin", Random(31, 3 * Mib));
-        var calls = 0;
-        var changing = false;
-        try
+        // a file that changes while it is read: one-file tree, so the polls are predictable (walk 1, file loop 1, then 3 chunks per attempt)
+        var root2 = Path.Combine(work, "tree2");
+        var live = Path.Combine(root2, "live.bin");
+        (bool Ok, string Message) Churn(int[] touchAt)
         {
-            Index(root, null, () =>
+            Put(root2, "live.bin", Random(31, 3 * Mib - 100));
+            var calls = 0;
+            try
             {
-                if (++calls > 2 && calls < 200) File.AppendAllText(live, "x");
-                return false;
-            });
+                var result = Index(root2, null, () =>
+                {
+                    if (touchAt.Contains(++calls)) File.AppendAllText(live, "x");
+                    return false;
+                });
+                return (result.Manifest.Files.Count == 1 && result.Manifest.Files[0].Size == new FileInfo(live).Length, string.Empty);
+            }
+            catch (ContentIndexException ex) { return (false, ex.Message); }
         }
-        catch (ContentIndexException ex) { changing = ex.Message.Contains("changing", StringComparison.Ordinal) && ex.Message.Contains("live.bin", StringComparison.Ordinal) && !ex.Message.Contains(work, StringComparison.OrdinalIgnoreCase); }
-        check(changing, "index: a file that keeps changing while it is read fails the index with its relative name after one retry");
-        File.WriteAllBytes(live, Random(31, 3 * Mib));
-        calls = 0;
-        var healed = false;
-        try
-        {
-            var result = Index(root, null, () =>
-            {
-                if (++calls == 5) File.AppendAllText(live, "y");
-                return false;
-            });
-            healed = result.Manifest.Files.Any(f => f.Path == "game/dota/live.bin");
-        }
-        catch (ContentIndexException) { healed = false; }
-        check(healed, "index: a file that changed once while it was read is read again and indexed");
-        File.Delete(live);
+
+        var forever = Churn(new[] { 4, 7, 10, 13 });
+        check(!forever.Ok && forever.Message.Contains("changing", StringComparison.Ordinal) && forever.Message.Contains("live.bin", StringComparison.Ordinal) && !forever.Message.Contains(work, StringComparison.OrdinalIgnoreCase),
+            "index: a file that changes during all four reads fails the index with a clear message naming it (relative name), and nothing half-read is kept");
+        check(Churn(new[] { 4, 7, 10 }).Ok, "index: a file that changed during three reads is read a fourth time and indexed with its final size and hash");
+        check(Churn(new[] { 4 }).Ok, "index: a file that changed once while it was read is read again and indexed");
 
         // reparse points and unsafe names
         var outside = Path.Combine(work, "outside");
