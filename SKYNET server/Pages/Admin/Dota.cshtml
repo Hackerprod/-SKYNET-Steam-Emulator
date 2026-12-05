@@ -84,7 +84,7 @@
             set('dotaImportSkipped', data.importSkipped);
             show('dotaSourceRow', data.hasImportDetails && !!data.importSource);
             show('dotaSkippedRow', data.hasImportDetails && data.importSkipped > 0);
-            show('dotaImportNeutral', !data.hasImportDetails && data.lastImportAt !== 'never');
+            show('dotaImportNeutral', !data.hasImportDetails && !data.importNever);
             var err = byId('dotaImportError');
             if (err) {
                 err.textContent = data.importError ? (err.getAttribute('data-prefix') || '') + data.importError : '';

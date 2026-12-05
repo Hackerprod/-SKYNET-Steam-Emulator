@@ -224,7 +224,7 @@ public class WorkshopModel : StatusPageModel
     {
         if (IsAjax())
         {
-            return new JsonResult(new { success = result.Success, message = result.Message, id = result.PublishedFileId.ToString() });
+            return new JsonResult(new { success = result.Success, message = result.Message, id = result.PublishedFileId.ToString(), conflict = result.Conflict });
         }
 
         SetStatus((result.Success ? string.Empty : "Could not complete: ") + result.Message, result.Success);

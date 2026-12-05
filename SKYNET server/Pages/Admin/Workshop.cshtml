@@ -378,7 +378,7 @@
             wsReload(data.message);
         } else {
             showToast(data && data.message ? data.message : 'Could not complete the action.', 'error');
-            if (data && data.message && data.message.indexOf('client registered') >= 0) {
+            if (data && data.conflict) {
                 var c = document.getElementById('wsConflicts');
                 if (c) c.scrollIntoView({ behavior: 'smooth' });
             }

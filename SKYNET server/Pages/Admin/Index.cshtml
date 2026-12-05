@@ -85,11 +85,11 @@
                                 <td class="px-4 py-3 max-sm:self-start max-sm:p-0 max-sm:pt-0.5">
                                     @if (isAdminUser)
                                     {
-                                        <span class="rounded bg-skynet-accent/10 border border-skynet-accent/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-accent">Admin</span>
+                                        <span data-role="admin" class="rounded bg-skynet-accent/10 border border-skynet-accent/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-accent">Admin</span>
                                     }
                                     else
                                     {
-                                        <span class="rounded border border-skynet-border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-muted">User</span>
+                                        <span data-role="user" class="rounded border border-skynet-border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-muted">User</span>
                                     }
                                 </td>
                                 <td class="px-4 py-3 max-sm:w-full max-sm:p-0">
@@ -304,14 +304,16 @@
             if (!row) return;
             var badge = row.querySelector('td:nth-child(4) span');
             var btn = form.querySelector('button');
-            var wasAdmin = badge && badge.textContent.trim() === 'Admin';
+            var wasAdmin = badge && badge.dataset.role === 'admin';
             if (badge) {
                 if (wasAdmin) {
                     badge.className = 'rounded border border-skynet-border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-muted';
                     badge.textContent = 'User';
+                    badge.dataset.role = 'user';
                 } else {
                     badge.className = 'rounded bg-skynet-accent/10 border border-skynet-accent/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-accent';
                     badge.textContent = 'Admin';
+                    badge.dataset.role = 'admin';
                 }
             }
             if (btn) {

@@ -118,6 +118,7 @@ public sealed partial class SteamApiStateService
         check(!admin.Delete(5050601).Success && !admin.Update(5050601, "x", "", "", "").Success && !admin.SetVisibility(5050601, true).Success && GetRow(factory, 5050601).Title == "Client row", "admin: the hosted actions never touch a client-registered row");
         var conflict = admin.ImportFolder(source, "5050601", "t", "", "");
         check(!conflict.Success && conflict.Message.Contains("client", StringComparison.OrdinalIgnoreCase) && conflict.PublishedFileId == 5050601 && !GetRow(factory, 5050601).Hosted, "admin: importing over a client row reports the conflict and changes nothing");
+        check(conflict.Conflict && !admin.ImportFolder(source, "", "t", "", "").Conflict && !admin.Delete(5050601).Conflict, "admin: only an import over a client row sets the conflict flag the page scrolls on (no text is read)");
         check(admin.AdoptForeignRow(5050601).Success && GetRow(factory, 5050601).Hosted && admin.ListHosted().Any(i => i.Id == 5050601 && !i.Public && !i.PackagePresent), "admin: adopt turns the row into a hidden hosted item without a package");
         check(!admin.SetVisibility(5050601, true).Success, "admin: an adopted item without a package cannot be shown");
         check(!admin.AdoptForeignRow(5050601).Success && !admin.DeleteForeignRow(5050601).Success, "admin: adopt/delete-foreign refuse a hosted row");

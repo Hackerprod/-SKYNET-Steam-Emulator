@@ -4,7 +4,8 @@ using SKYNET_server.Persistence.Entities;
 
 namespace SKYNET_server.Services.Workshop;
 
-public sealed record WorkshopAdminResult(bool Success, string Message, ulong PublishedFileId = 0);
+/// <summary><paramref name="Conflict"/> is set only when an import stopped on a row a client registered at the same id (the page then scrolls to that list).</summary>
+public sealed record WorkshopAdminResult(bool Success, string Message, ulong PublishedFileId = 0, bool Conflict = false);
 
 public sealed class WorkshopAdminItem
 {
@@ -330,7 +331,7 @@ public sealed class WorkshopAdminService
         WorkshopImportStatus.Imported => new WorkshopAdminResult(true,
             $"Imported item {DescribeId(result.PublishedFileId, result.SourceId)} as revision {result.Revision} ({result.Package?.FileCount ?? 0} files{DescribeDropped(result.Package)}). It is hidden until you show it.", result.PublishedFileId),
         WorkshopImportStatus.Conflict => new WorkshopAdminResult(false,
-            $"Item {result.PublishedFileId}: a row a client registered already uses this id. Delete it or adopt it in the list below; nothing was changed.", result.PublishedFileId),
+            $"Item {result.PublishedFileId}: a row a client registered already uses this id. Delete it or adopt it in the list below; nothing was changed.", result.PublishedFileId, Conflict: true),
         _ => new WorkshopAdminResult(false, "Import refused: " + result.Message, result.PublishedFileId)
     };
 

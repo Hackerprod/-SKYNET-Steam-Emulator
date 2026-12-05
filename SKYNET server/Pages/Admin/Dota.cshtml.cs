@@ -74,6 +74,7 @@ public class DotaModel : StatusPageModel
             heroCount = summary.HeroCount,
             status = summary.LastImportStatus,
             lastImportAt = FormatImportTime(summary.LastImportAt),
+            importNever = summary.LastImportAt == DateTime.MinValue,
             hasImportDetails = summary.HasImportDetails,
             importSource = summary.LastImportSource,
             importSkipped = summary.LastImportSkipped,
