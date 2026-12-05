@@ -17,6 +17,10 @@ foreach ($businessRoot in $businessRoots) {
         $matches = Select-String -LiteralPath $file.FullName -Pattern $forbiddenPattern -AllMatches
         foreach ($match in $matches) {
             $line = $match.Line.Trim()
+            # Date.now() is the language's own clock, not the host global now().
+            if (($match.Line -replace 'Date\.now\s*\(', 'DATE_NOW(') -notmatch $forbiddenPattern) {
+                continue
+            }
             if ($line -match '\bctx\.(send|clock\.now|logger\.info|encode|decode)\s*\(') {
                 continue
             }
