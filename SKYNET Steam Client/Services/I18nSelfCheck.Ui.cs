@@ -18,7 +18,7 @@ internal static partial class I18nSelfCheck
     private static readonly string[] TranslatedCs = { "Views/OptionsWindow.xaml.cs", "Views/Dialog.xaml.cs", "Services/TrayIconService.cs", "MainWindow.xaml.cs", "Views/GameSettingsWindow.xaml.cs", "Views/PlayFlow.cs" };
     private static readonly string[] TranslatedVmCs = { "ViewModels/GameCardVm.cs", "ViewModels/UserItemVm.cs", "ViewModels/AdminOverviewVm.cs" };
     // Texts that are the same in both languages on purpose (names, file names, a word that is identical in Spanish).
-    private static readonly HashSet<string> SameInBoth = new() { "Common.No", "Settings.IniHeader", "Library.Sort.AppId", "Card.AppId", "User.App", "Problem.HeadNoConf" };
+    private static readonly HashSet<string> SameInBoth = new() { "Common.No", "Settings.IniHeader", "Hs.Basis.Verified", "Upd.Speed", "Library.Sort.AppId", "Card.AppId", "User.App", "Problem.HeadNoConf" };
 
     private static readonly Regex KeyLiteral = new("\"[A-Z][A-Za-z0-9]*(?:\\.[A-Za-z0-9]+)+\"");
 
@@ -34,8 +34,9 @@ internal static partial class I18nSelfCheck
         Windows();
         MainWindowChecks();
         SettingsChecks();
+        UpdatesChecks();
         Scan(srcDir);
-        if (shotsDir != null) { try { Shots(shotsDir); ShotsMain(shotsDir); Check(true, "visual: the translated windows were rendered to " + shotsDir); } catch (Exception ex) { Check(false, "visual: " + ex); } }
+        if (shotsDir != null) { try { Shots(shotsDir); ShotsMain(shotsDir); ShotsUpdates(shotsDir); Check(true, "visual: the translated windows were rendered to " + shotsDir); } catch (Exception ex) { Check(false, "visual: " + ex); } }
     }
 
     // ---- the XAML mechanism, on a synthetic catalog
@@ -166,8 +167,6 @@ internal static partial class I18nSelfCheck
             var path = Path.Combine(src, rel.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(path)) { bad.Add(rel + ": file not found"); continue; }
             var xaml = Regex.Replace(File.ReadAllText(path), "<!--.*?-->", "", RegexOptions.Singleline);
-            // the UPDATES section of the game settings keeps its English texts until the update messages are translated (L2)
-            xaml = Regex.Replace(xaml, "<StackPanel x:Name=\"PUpdates\".*?</WrapPanel>", "", RegexOptions.Singleline);
             foreach (Match m in attr.Matches(xaml))
                 if (!m.Groups[2].Value.StartsWith("{") && m.Groups[2].Value != "SKYNET Steam Client" && HasWords(m.Groups[2].Value)) bad.Add(rel + ": " + m.Value);
             foreach (Match m in elem.Matches(xaml))
@@ -178,19 +177,18 @@ internal static partial class I18nSelfCheck
         }
         Check(bad.Count == 0, "lint: no hard-coded Text/Content/ToolTip/Title/Header/AutomationProperties.Name attribute or element text left in the translated XAML files" + (bad.Count == 0 ? "" : " (" + string.Join("; ", bad) + ")"));
         // C#: statements are cut at ; { } so a call spread over several lines is one statement; comments are dropped
-        var ctx = new Regex("(Dialog\\.(?:Info|Confirm)\\s*\\(|MessageBox\\.Show\\s*\\(|\\.Text\\s*=(?!=)|\\.Content\\s*=(?!=)|\\bToolTip\\s*=(?!=)|AutomationProperties\\.SetName|Items\\.Add\\s*\\(|\\.Header\\s*=(?!=)|\\.Title\\s*=(?!=)|\\.DiagStatus\\s*=(?!=)|SetDiagStatus\\s*\\()");
+        var ctx = new Regex("(Dialog\\.(?:Info|Confirm)\\s*\\(|MessageBox\\.Show\\s*\\(|\\.Text\\s*=(?!=)|\\.Content\\s*=(?!=)|\\bToolTip\\s*=(?!=)|AutomationProperties\\.SetName|Items\\.Add\\s*\\(|\\.Header\\s*=(?!=)|\\.Title\\s*=(?!=)|\\.DiagStatus\\s*=(?!=)|SetDiagStatus\\s*\\(|(?:^|,\\s*)(?:Text|Content|ToolTip|Title|Header)\\s*=(?!=)|\\bSet(?:Tool)?Tip\\s*\\(|\\bSet(?:Status|Detail)\\s*\\()");
         var lit = new Regex("\"[^\"]*[A-Za-z]{2}[^\"]*\"");
         var badCs = new List<string>();
         foreach (var rel in TranslatedCs)
         {
             var path = Path.Combine(src, rel.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(path)) { badCs.Add(rel + ": file not found"); continue; }
-            var code = Regex.Replace(File.ReadAllText(path), "//[^\\r\\n]*", "");
+            var code = ReadCode(path);
             foreach (var stmt in Regex.Split(code, "[;{}]"))
             {
                 var flat = Regex.Replace(stmt, "\\s+", " ").Trim();
                 if (!ctx.IsMatch(flat)) continue;
-                if (Regex.IsMatch(flat, "\\b(TUpdateStatus|TUpdateDetail|BUpdate\\w*|CloseSteamText)\\b")) continue;   // the UPDATES section and the Steam close dialog: L2
                 var rest = flat;   // HasText lets Loc keys and the product name through; any other literal in the statement is a text
                 if (HasText(rest)) badCs.Add(rel + ": " + flat);
             }
@@ -200,7 +198,7 @@ internal static partial class I18nSelfCheck
         {
             var path = Path.Combine(src, rel.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(path)) { badCs.Add(rel + ": file not found"); continue; }
-            var code = Regex.Replace(File.ReadAllText(path), "//[^\\r\\n]*", "");
+            var code = ReadCode(path);
             foreach (var stmt in Regex.Split(code, "[;{}]"))
             {
                 var flat = Regex.Replace(stmt, "\\s+", " ").Trim();
@@ -218,11 +216,10 @@ internal static partial class I18nSelfCheck
         {
             var path = Path.Combine(src, rel.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(path)) continue;
-            var code = Regex.Replace(File.ReadAllText(path), "//[^\\r\\n]*", "");
+            var code = ReadCode(path);
             foreach (var stmt in Regex.Split(code, "[;{}]"))
             {
                 var flat = Regex.Replace(stmt, "\\s+", " ").Trim();
-                if (Regex.IsMatch(flat, "\\b(TUpdateStatus|TUpdateDetail|BUpdate\\w*|CloseSteamText)\\b")) continue;
                 if (local.IsMatch(flat) && !rel.EndsWith("RealSteamCapture.cs") && HasText(flat)) badCs.Add(rel + ": text in a local variable: " + flat);
                 foreach (Match m in extraT.Matches(flat))
                     if (Regex.IsMatch(m.Groups[1].Value, "[A-Za-z]{2}")) badCs.Add(rel + ": literal text passed as a Loc argument: " + flat);
@@ -244,7 +241,26 @@ internal static partial class I18nSelfCheck
                 }
             }
         }
-        Check(badCs.Count == 0, "lint: no hard-coded user text in dialog/label/tooltip statements (multi-line included) of the translated C# files and in any literal of the translated view models" + (badCs.Count == 0 ? "" : " (" + string.Join("; ", badCs) + ")"));
+        // the update layer (WPF-free): any literal that reads like a sentence is a text that belongs in the tables; protocol words (updating, ready, steam.exe) are single lowercase tokens
+        foreach (var rel in new[] { "Services/Updates/UpdateChecker.cs", "Services/Updates/UpdateApplier.cs", "Services/Updates/SteamCloser.cs", "Services/Updates/UpdateGate.cs" })
+        {
+            var path = Path.Combine(src, rel.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(path)) { if (!rel.EndsWith("UpdateGate.cs")) badCs.Add(rel + ": file not found"); continue; }
+            foreach (Match m in StringLiteral.Matches(ReadCode(path)))
+            {
+                var inner = m.Value.Substring(1, m.Value.Length - 2);
+                if (KeyLiteral.IsMatch(m.Value) || !Regex.IsMatch(inner, "[A-Za-z]{2}")) continue;
+                if (inner.Contains(' ') || char.IsUpper(inner[0]) || inner.EndsWith(".") && !inner.Contains("exe")) badCs.Add(rel + ": text literal " + m.Value);
+            }
+        }
+        Check(badCs.Count == 0, "lint: no hard-coded user text in dialog/label/tooltip statements (multi-line included) of the translated C# files (the UPDATES block and the update/Steam-close layer included) and in any literal of the translated view models" + (badCs.Count == 0 ? "" : " (" + string.Join("; ", badCs) + ")"));
+    }
+
+    /// <summary>A source file as the lint reads it: a line carrying the marker <c>i18n-ignore</c> (in a trailing comment) is dropped, for a literal that is not user text (a file name, a protocol word); comments are removed.</summary>
+    private static string ReadCode(string path)
+    {
+        var lines = File.ReadAllLines(path).Select(l => l.Contains("i18n-ignore") ? "" : l);
+        return Regex.Replace(string.Join("\n", lines), "//[^\\r\\n]*", "");
     }
 
     private static readonly Regex StringLiteral = new("\"(?:[^\"\\\\]|\\\\.)*\"");

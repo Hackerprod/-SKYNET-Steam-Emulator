@@ -186,11 +186,11 @@ internal static partial class I18nSelfCheck
         Check(StaleEnglish(w).Length == 0, "game settings: no English text of the table left in Spanish" + Stale(w));
         Check(Loc.T("Settings.GameLanguage") != Loc.T("Options.InterfaceLanguage") && Loc.T("Settings.GameLanguage").Contains("JUEGO") && Loc.T("Options.InterfaceLanguage").Contains("INTERFAZ"), "game settings: the game language label is clearly distinct from the interface language label (both languages)");
         w.Close();
-        // a Dota install shows the UPDATES section, which stays English until L2
+        // a Dota install shows the UPDATES section: translated too (its own checks are in I18nSelfCheck.Updates.cs)
         var dota = new GameEntry { Name = "Dota 2", AppId = 570, ExecutablePath = @"D:\Games\Dota 2 beta\game\bin\win64\dota2.exe" };
         var wd = new GameSettingsWindow(dota) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 20, Top = 20 };
         wd.Show(); Flush();
-        Check(((UIElement)wd.FindName("PUpdates")).IsVisible && ScreenTexts(wd).Contains("UPDATES") && ScreenTexts(wd).Contains("CHECK"), "game settings: the UPDATES section (still English, phase L2) is untouched");
+        Check(((UIElement)wd.FindName("PUpdates")).IsVisible && ScreenTexts(wd).Contains("ACTUALIZACIONES") && ScreenTexts(wd).Contains("COMPROBAR") && StaleEnglish(wd).Length == 0, "game settings: the UPDATES section is on screen in Spanish with no English left" + Stale(wd));
         wd.Close();
         Loc.SetLanguage("en");
     }
