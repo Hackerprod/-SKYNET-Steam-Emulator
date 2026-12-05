@@ -1,0 +1,361 @@
+using System.Diagnostics;
+using System.Globalization;
+using SKYNET.Content;
+
+namespace SKYNET.Client.Services.Updates;
+
+internal sealed class ApplyStop : Exception
+{
+    public ApplyStop(ApplyResult result) : base(result.Message) { Result = result; }
+    public ApplyResult Result { get; }
+}
+
+internal sealed class ReplanException : Exception
+{
+    public ReplanException(string why) : base(why) { }
+}
+
+/// <summary>One execution of an update: guards, plan, files in order, finish. Everything that can stop it throws <see cref="ApplyStop"/>.</summary>
+internal sealed partial class ApplyRun
+{
+    private readonly ApplyRequest _req;
+    private readonly IUpdateFileOps _ops;
+    private string _root = "";
+    private string _bearer = "";
+    private UpdateClient _client = null!;
+    private FileStream? _lock;
+    private ApplyJournal? _journal;
+    private ClientManifest _manifest = null!;
+    private int _filesTotal, _fileIndex;
+    private long _bytesTotal, _bytesDone, _downloaded;
+    private string _current = "";
+    private string _phase = "";
+    private bool _headerWritten;
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private long _lastReportMs = -1000, _speedAtMs;
+    private long _speedAtBytes;
+    private double _speed;
+    private long _lastBusyMs = -10000;
+    private string _lastReplan = "";
+
+    /// <summary>How often the process list is read while files are being replaced (the self-check sets 0).</summary>
+    internal static int BusyThrottleMs = 2000;
+
+    public ApplyRun(ApplyRequest req) { _req = req; _ops = req.Ops; }
+
+    private static ApplyResult R(ApplyOutcome o, string message, bool resumable = false) => new ApplyResult { Outcome = o, Message = message, Resumable = resumable };
+
+    public ApplyResult CancelledResult()
+    {
+        try { _journal?.Flush(true); } catch (Exception) { }
+        return R(ApplyOutcome.Cancelled, "Update paused. Press UPDATE to continue where it stopped.", true);
+    }
+
+    public async Task<ApplyResult> ExecuteAsync(CancellationToken ct)
+    {
+        var root = _req.AppId == 0 ? null : UpdateLayout.FindRoot(_req.ExePath);
+        if (root == null) return R(ApplyOutcome.Unsupported, "Only a Dota 2 install (a folder with game\\dota\\steam.inf above the exe) can be updated.");
+        _root = root;
+        if (UpdateLayout.IsSteamManaged(root, _req.AppId)) return R(ApplyOutcome.SteamManaged, "This install belongs to Steam: update it from Steam. SKYNET only checks.");
+        var busy = Busy(true);
+        if (busy != null) return R(ApplyOutcome.GameRunning, "Close the game or the dedicated server first (" + busy + " is running).");
+
+        var bearer = await _req.Token(ct).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(bearer)) return R(ApplyOutcome.NotSignedIn, "Sign in on the SKYNET web page first.");
+        _bearer = bearer!;
+
+        var own = _req.Client == null ? new UpdateClient(_req.BaseUrl) : null;
+        _client = _req.Client ?? own!;
+        try
+        {
+            return await RunAsync(ct).ConfigureAwait(false);
+        }
+        catch (ApplyStop stop)
+        {
+            try { _journal?.Flush(true); } catch (Exception) { }
+            if (stop.Result.NeedsRepair) MarkState("needs-repair");
+            return stop.Result;
+        }
+        finally
+        {
+            own?.Dispose();
+            try { _lock?.Dispose(); } catch (Exception) { }
+        }
+    }
+
+    private string? Busy(bool force)
+    {
+        if (!force && _clock.ElapsedMilliseconds - _lastBusyMs < BusyThrottleMs) return null;
+        _lastBusyMs = _clock.ElapsedMilliseconds;
+        return GameBusyGuard.FindBusy(_root, _req.Processes());
+    }
+
+    private async Task<ApplyResult> RunAsync(CancellationToken ct)
+    {
+        var replans = 0;
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            var info = await _client.GetInfoAsync(_req.AppId, _bearer, ct).ConfigureAwait(false);
+            var answer = FromAnswer(info.Answer, out var stopResult);
+            if (stopResult != null) return stopResult;
+            if (info.State == "refreshing") return R(ApplyOutcome.ServerBusy, "The server is updating the game. Try again in a few minutes.");
+            if (info.ManifestId.Length == 0 || (info.State != "ready" && info.State != "indexing")) return R(ApplyOutcome.NoIndex, "The server has not indexed this game yet.");
+
+            var g = Guard(info.ClientVersion, info.BuildId);
+            if (!g.Proceed) return FromGuard(g);
+
+            var m = await _client.GetManifestAsync(_req.AppId, info.ManifestId, _bearer, ct).ConfigureAwait(false);
+            if (m.Answer == ServerAnswer.Gone || m.Answer == ServerAnswer.NotFound || m.Answer == ServerAnswer.Busy || m.Answer == ServerAnswer.RateLimited)
+            {
+                if (++replans > 3) return R(ApplyOutcome.ServerBusy, "The server is updating the game. Try again in a few minutes.");
+                await _req.Delay(Backoff(replans), ct).ConfigureAwait(false);
+                continue;
+            }
+            if (m.Answer == ServerAnswer.Bad && m.Error.Length > 0) return R(ApplyOutcome.BadManifest, "The server's file list was refused: " + m.Error + ".");
+            answer = FromAnswer(m.Answer, out stopResult);
+            if (stopResult != null) return stopResult;
+
+            var manifest = m.Manifest!;
+            g = Guard(manifest.ClientVersion != 0 ? manifest.ClientVersion : info.ClientVersion, info.BuildId);
+            if (!g.Proceed) return FromGuard(g);
+
+            try
+            {
+                return await ApplyManifestAsync(info, manifest, ct).ConfigureAwait(false);
+            }
+            catch (ReplanException rex)
+            {
+                _lastReplan = rex.Message;
+                if (++replans > 3) return R(ApplyOutcome.ServerBusy, "The server is updating the game. Try again in a few minutes.", true);
+                try { _journal?.Flush(true); } catch (Exception) { }
+                await _req.Delay(Backoff(replans), ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static int Backoff(int attempt) => attempt <= 1 ? 1000 : attempt == 2 ? 3000 : 9000;
+
+    private GuardResult Guard(uint serverVersion, ulong serverBuild)
+    {
+        var header = InstallRecord.ReadHeader(_root);
+        return VersionGuard.Evaluate(UpdateLayout.ReadClientVersion(_root), header?.ClientVersion ?? 0, header?.BuildId ?? 0, serverVersion, serverBuild);
+    }
+
+    private static ApplyResult FromGuard(GuardResult g)
+    {
+        switch (g.Verdict)
+        {
+            case GuardVerdict.AlreadyCurrent: return R(ApplyOutcome.AlreadyCurrent, g.Message);
+            case GuardVerdict.LocalNewer: return R(ApplyOutcome.LocalNewer, g.Message);
+            default: return R(ApplyOutcome.CannotDetermine, g.Message);
+        }
+    }
+
+    private static ServerAnswer FromAnswer(ServerAnswer a, out ApplyResult? stop)
+    {
+        stop = null;
+        switch (a)
+        {
+            case ServerAnswer.Ok: break;
+            case ServerAnswer.Offline: stop = R(ApplyOutcome.NoNetwork, "Cannot reach the server.", true); break;
+            case ServerAnswer.Unauthorized: stop = R(ApplyOutcome.NotSignedIn, "Sign in on the SKYNET web page first."); break;
+            case ServerAnswer.Busy:
+            case ServerAnswer.Gone: stop = R(ApplyOutcome.ServerBusy, "The server is updating the game. Try again in a few minutes."); break;
+            case ServerAnswer.NotFound: stop = R(ApplyOutcome.NoIndex, "The server does not offer this game."); break;
+            case ServerAnswer.RateLimited: stop = R(ApplyOutcome.ServerBusy, "The server asked to slow down. Wait a moment and try again.", true); break;
+            case ServerAnswer.Forbidden: stop = R(ApplyOutcome.Failed, "The server refused this session."); break;
+            default: stop = R(ApplyOutcome.Failed, "The server sent an answer the launcher cannot use."); break;
+        }
+        return a;
+    }
+
+    private async Task<ApplyResult> ApplyManifestAsync(InfoResult info, ClientManifest full, CancellationToken ct)
+    {
+        _manifest = full.Without(f => ContentExclusions.IsExcluded(f.Path));
+        var cache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        if (PathSafety.HasReparse(_root, InstallRecord.Folder(_root)))
+            return R(ApplyOutcome.UnsafePath, "The update folder is a link or junction, so nothing was changed.");
+        foreach (var f in _manifest.Files)
+        {
+            if (!ContentPathRules.TryResolve(_root, f.Path, out var path) || PathSafety.HasReparse(_root, path, cache))
+                return R(ApplyOutcome.UnsafePath, "A folder of the install is a link or junction (or a path is too long), so nothing was changed.");
+        }
+
+        _phase = "Reading files";
+        _bytesTotal = _manifest.TotalBytes;
+        _bytesDone = 0;
+        var plan = await Task.Run(() => UpdatePlanner.PlanByHash(_manifest, _root, (d, t) => { _bytesDone = d; Report(false); }, ct), ct).ConfigureAwait(false);
+        if (plan == null) return R(ApplyOutcome.UnsafePath, "A path of the file list does not fit in this folder, so nothing was changed.");
+        _bytesDone = 0;
+
+        var staging = Path.Combine(InstallRecord.Folder(_root), "staging");
+        long existing = 0;
+        foreach (var p in plan.ChangedList)
+        {
+            try
+            {
+                var part = new FileInfo(Path.Combine(staging, ApplyJournal.PartId(p.File.Path) + ".part"));
+                if (part.Exists) existing += part.Length;
+            }
+            catch (Exception) { }
+        }
+        var required = DiskSpace.Required(plan, existing, _req.MinMargin);
+        var free = _ops.FreeSpace(_root);
+        if (free < required)
+            return R(ApplyOutcome.NotEnoughSpace, "The update needs " + UpdateStatus.Size(required) + " free on " + DriveName() + " and there is " + UpdateStatus.Size(free) + ". Free some space and try again.");
+
+        // before anything is written: the version guard once more, with the manifest that will be applied
+        var g = Guard(_manifest.ClientVersion != 0 ? _manifest.ClientVersion : info.ClientVersion, info.BuildId);
+        if (!g.Proceed) return FromGuard(g);
+
+        try
+        {
+            Directory.CreateDirectory(InstallRecord.Folder(_root));
+            _lock ??= new FileStream(Path.Combine(InstallRecord.Folder(_root), "lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+        {
+            var code = ex.HResult & 0xFFFF;
+            if (code == 32 || code == 33) return R(ApplyOutcome.AnotherUpdate, "Another launcher is updating this install.");
+            return R(ApplyOutcome.Failed, "The update folder could not be prepared: " + ex.Message);
+        }
+
+        var prev = InstallRecord.ReadHeader(_root) ?? new InstallHeader();
+        var fromVersion = UpdateLayout.ReadClientVersion(_root);
+        var header = new InstallHeader
+        {
+            ManifestId = prev.ManifestId, ClientVersion = prev.ClientVersion, BuildId = prev.BuildId,
+            FromVersion = prev.State == "updating" && prev.FromVersion != 0 ? prev.FromVersion : fromVersion,
+            State = "updating", TargetManifestId = _manifest.ManifestId, TargetVersion = _manifest.ClientVersion != 0 ? _manifest.ClientVersion : info.ClientVersion,
+            UpdatedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)
+        };
+        InstallRecord.WriteHeader(_root, _req.AppId, header);
+        _headerWritten = true;
+
+        _journal = new ApplyJournal(_root);
+        _journal.Load();
+        Directory.CreateDirectory(staging);
+        var keep = new HashSet<string>(plan.ChangedList.Select(p => ApplyJournal.PartId(p.File.Path) + ".part"), StringComparer.OrdinalIgnoreCase);
+        foreach (var leftover in Directory.GetFiles(staging, "*.part"))
+            if (!keep.Contains(Path.GetFileName(leftover))) { try { _ops.Delete(leftover); } catch (Exception) { } }
+        Directory.CreateDirectory(Path.Combine(InstallRecord.Folder(_root), "backup"));
+
+        // steam.inf is the last file confirmed: a cut leaves an install that still reads as behind and can resume
+        var ordered = plan.ChangedList
+            .OrderBy(p => string.Equals(p.File.Path, "game/dota/steam.inf", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+            .ThenBy(p => p.File.Path, StringComparer.Ordinal).ToList();
+        _filesTotal = ordered.Count;
+        _bytesTotal = ordered.Sum(p => p.File.Size);
+        _phase = "Updating";
+        try
+        {
+            for (var i = 0; i < ordered.Count; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                _fileIndex = i + 1;
+                await ProcessFileAsync(ordered[i], ct).ConfigureAwait(false);
+            }
+            return Finish(info, full, header, ordered.Count);
+        }
+        finally
+        {
+            try { _journal.Flush(true); } catch (Exception) { }
+        }
+    }
+
+    private string DriveName()
+    {
+        try { return Path.GetPathRoot(_root) ?? _root; } catch (Exception) { return _root; }
+    }
+
+    private void MarkState(string state)
+    {
+        if (!_headerWritten) return;
+        try
+        {
+            var h = InstallRecord.ReadHeader(_root) ?? new InstallHeader();
+            h.State = state;
+            h.UpdatedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+            InstallRecord.WriteHeader(_root, _req.AppId, h);
+        }
+        catch (Exception) { }
+    }
+
+    private ApplyResult Finish(InfoResult info, ClientManifest full, InstallHeader header, int changed)
+    {
+        // delete only what an earlier update of this launcher installed and the new manifest no longer lists
+        var previous = InstallRecord.ReadFiles(_root);
+        if (previous != null)
+        {
+            var current = new HashSet<string>(full.Files.Select(f => f.Path), StringComparer.OrdinalIgnoreCase);
+            var cache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in previous)
+            {
+                if (current.Contains(kv.Key) || ContentExclusions.IsExcluded(kv.Key) || !ContentPathRules.TryResolve(_root, kv.Key, out var path)) continue;
+                try
+                {
+                    var fi = new FileInfo(path);
+                    if (!fi.Exists || (fi.Attributes & FileAttributes.Directory) != 0 || PathSafety.HasReparse(_root, path, cache)) continue;
+                    if (fi.Length != kv.Value.Size || fi.LastWriteTimeUtc.Ticks != kv.Value.Ticks) continue; // changed by the user since: not ours to delete
+                    _ops.Delete(path);
+                }
+                catch (Exception) { }
+            }
+        }
+
+        var list = new List<(string, long, long)>();
+        foreach (var f in _manifest.Files)
+        {
+            if (!ContentPathRules.TryResolve(_root, f.Path, out var path)) continue;
+            try
+            {
+                var fi = new FileInfo(path);
+                if (fi.Exists) list.Add((f.Path, fi.Length, fi.LastWriteTimeUtc.Ticks));
+            }
+            catch (Exception) { }
+        }
+        InstallRecord.WriteFiles(_root, list);
+
+        header.ManifestId = _manifest.ManifestId;
+        header.ClientVersion = _manifest.ClientVersion != 0 ? _manifest.ClientVersion : info.ClientVersion;
+        header.BuildId = info.BuildId;
+        header.State = "clean";
+        header.TargetManifestId = "";
+        header.TargetVersion = 0;
+        header.UpdatedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        InstallRecord.WriteHeader(_root, _req.AppId, header);
+
+        try { _journal?.Flush(true); } catch (Exception) { }
+        foreach (var name in new[] { "staging", "backup" })
+        {
+            try { Directory.Delete(Path.Combine(InstallRecord.Folder(_root), name), true); } catch (Exception) { }
+        }
+        try { File.Delete(Path.Combine(InstallRecord.Folder(_root), "journal.json")); } catch (Exception) { }
+
+        _phase = "Done";
+        Report(true);
+        return new ApplyResult
+        {
+            Outcome = ApplyOutcome.Done, FilesChanged = changed, BytesDownloaded = _downloaded,
+            Message = "Updated to version " + header.ClientVersion + ": " + changed + (changed == 1 ? " file" : " files") + " changed, " + UpdateStatus.Size(_downloaded) + " downloaded."
+        };
+    }
+
+    private void Report(bool force)
+    {
+        var cb = _req.Progress;
+        if (cb == null) return;
+        var now = _clock.ElapsedMilliseconds;
+        if (!force && now - _lastReportMs < 100) return;
+        _lastReportMs = now;
+        if (now - _speedAtMs >= 1000)
+        {
+            var inst = (_downloaded - _speedAtBytes) * 1000.0 / Math.Max(1, now - _speedAtMs);
+            _speed = _speed == 0 ? inst : _speed * 0.5 + inst * 0.5;
+            _speedAtMs = now;
+            _speedAtBytes = _downloaded;
+        }
+        cb(new ApplyProgress { Phase = _phase, FileIndex = _fileIndex, FileCount = _filesTotal, CurrentFile = _current, BytesDone = _bytesDone, BytesTotal = _bytesTotal, BytesDownloaded = _downloaded, BytesPerSecond = _speed });
+    }
+}

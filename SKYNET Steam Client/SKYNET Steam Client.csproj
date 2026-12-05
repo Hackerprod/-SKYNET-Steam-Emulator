@@ -28,6 +28,7 @@
     <!-- Path rules and chunk hashing of the content manifest, the same files the server builds the index with. -->
     <Compile Include="..\Shared\ContentPathRules.cs" Link="Services\Updates\ContentPathRules.cs" />
     <Compile Include="..\Shared\ContentHasher.cs" Link="Services\Updates\ContentHasher.cs" />
+    <Compile Include="..\Shared\ContentExclusions.cs" Link="Services\Updates\ContentExclusions.cs" />
     <PackageReference Include="EasyHook" Version="2.7.7097" />
     <!-- SKYNET.Hook.dll is built into the launcher folder and injected into the game. -->
     <ProjectReference Include="..\SKYNET.Hook\SKYNET.Hook.csproj" />

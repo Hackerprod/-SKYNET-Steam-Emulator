@@ -10,7 +10,7 @@ namespace SKYNET.Client.Services.Updates;
 /// `SKYNET Steam Client.exe --verify-launcher-updates [--out file]`: self-check of the read-only update check. Fixture folders under the temp
 /// directory and a fake HTTP server in this process; no real game, no real server, no Steam. Nothing outside the temp folder is touched.
 /// </summary>
-internal static class UpdateSelfCheck
+internal static partial class UpdateSelfCheck
 {
     private static int _n, _bad;
     private static TextWriter _out = Console.Out;
@@ -35,6 +35,14 @@ internal static class UpdateSelfCheck
         public byte[] ManifestJson = new byte[0];
         public int InfoHits, ManifestHits, OtherHits, SlowMs;
         public volatile bool Mute;
+        public ulong BuildId = 1;
+        // file endpoint
+        public Dictionary<string, byte[]> Files = new();
+        public int FileHits, FileStatus, FileStatusTimes, FlipTimes, DripMs;
+        public long CutAfter, BytesServed;      // CutAfter: abort the connection once after that many body bytes (0 = never)
+        public string FileMode = "normal";       // normal | mute | noresponse
+        public Action<string>? OnFile;
+        public readonly List<(string Path, long Start, long End)> Ranges = new();
         public readonly ManualResetEventSlim Unmute = new(false);
         public readonly List<string> Methods = new();
         public readonly List<string> Auth = new();
@@ -79,7 +87,7 @@ internal static class UpdateSelfCheck
             {
                 InfoHits++;
                 if (InfoStatus != 200) { res.StatusCode = InfoStatus; if (RetryAfter.Length > 0) res.Headers["Retry-After"] = RetryAfter; res.Close(); return; }
-                var json = JsonSerializer.Serialize(new { appId = 570, state = InfoState, manifestId = InfoState == "ready" || InfoState == "indexing" || InfoState == "refreshing" ? ManifestId : "", clientVersion = Version, totalBytes = 1, fileCount = 1, message = "" });
+                var json = JsonSerializer.Serialize(new { appId = 570, state = InfoState, manifestId = InfoState == "ready" || InfoState == "indexing" || InfoState == "refreshing" ? ManifestId : "", clientVersion = Version, buildId = BuildId.ToString(), totalBytes = 1, fileCount = 1, message = "" });
                 Send(res, 200, Encoding.UTF8.GetBytes(json), false);
             }
             else if (path.Contains("/manifest/"))
@@ -97,7 +105,55 @@ internal static class UpdateSelfCheck
                 }
                 Send(res, 200, ManifestJson, true);
             }
+            else if (path.EndsWith("/file")) { FileHits++; ServeFile(ctx); }
             else { OtherHits++; res.StatusCode = 404; res.Close(); }
+        }
+
+        private void ServeFile(HttpListenerContext ctx)
+        {
+            var res = ctx.Response;
+            var query = new Dictionary<string, string>();
+            foreach (var pair in ctx.Request.Url!.Query.TrimStart('?').Split('&'))
+            {
+                var eq = pair.IndexOf('=');
+                if (eq > 0) query[pair.Substring(0, eq)] = Uri.UnescapeDataString(pair.Substring(eq + 1));
+            }
+            var rel = query.TryGetValue("path", out var qp) ? qp : "";
+            OnFile?.Invoke(rel);
+            if (FileStatusTimes > 0) { FileStatusTimes--; res.StatusCode = FileStatus; res.Close(); return; }
+            if (FileMode == "noresponse") { Unmute.Wait(30000); try { res.Abort(); } catch { } return; }
+            if ((query.TryGetValue("manifest", out var qm) ? qm : "") != ManifestId) { res.StatusCode = 410; res.Close(); return; }
+            if (!Files.TryGetValue(rel, out var data)) { res.StatusCode = 404; res.Close(); return; }
+            var spec = (ctx.Request.Headers["Range"] ?? "").Replace("bytes=", "").Split('-');
+            var a = long.Parse(spec[0]); var b = Math.Min(long.Parse(spec[1]), data.Length - 1);
+            lock (Ranges) Ranges.Add((rel, a, b));
+            var len = (int)(b - a + 1);
+            res.StatusCode = 206;
+            res.ContentLength64 = len;
+            res.Headers["Content-Range"] = "bytes " + a + "-" + b + "/" + data.Length;
+            res.ContentType = "application/octet-stream";
+            if (FileMode == "mute") { res.OutputStream.Write(new byte[1], 0, 1); res.OutputStream.Flush(); Unmute.Wait(30000); try { res.Abort(); } catch { } return; }
+            var body = new byte[len];
+            Buffer.BlockCopy(data, (int)a, body, 0, len);
+            if (FlipTimes > 0 && len > 0) { FlipTimes--; body[len / 2] ^= 0x5A; }
+            var block = DripMs > 0 ? 1024 : 65536;
+            for (var off = 0; off < len; off += block)
+            {
+                var n = Math.Min(block, len - off);
+                if (CutAfter > 0 && BytesServed + n >= CutAfter)
+                {
+                    var part = (int)Math.Max(0, CutAfter - BytesServed);
+                    if (part > 0) res.OutputStream.Write(body, off, part);
+                    res.OutputStream.Flush();
+                    BytesServed += part; CutAfter = 0;
+                    res.Abort();
+                    return;
+                }
+                res.OutputStream.Write(body, off, n);
+                BytesServed += n;
+                if (DripMs > 0) { res.OutputStream.Flush(); Thread.Sleep(DripMs); }
+            }
+            res.Close();
         }
 
         private static void Send(HttpListenerResponse res, int code, byte[] body, bool gzip)
@@ -121,6 +177,7 @@ internal static class UpdateSelfCheck
 
     public static int Run(string[] args)
     {
+        if (Array.IndexOf(args, "--apply-child") >= 0) return ApplyChild(args);
         string? outFile = null, shots = null;
         for (var i = 0; i < args.Length - 1; i++) { if (args[i] == "--out") outFile = args[i + 1]; if (args[i] == "--shots") shots = args[i + 1]; }
         _out = outFile != null ? new StreamWriter(outFile, false, new UTF8Encoding(false)) { AutoFlush = true } : new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
@@ -387,5 +444,7 @@ internal static class UpdateSelfCheck
         s = await Run(fake, Path.Combine(steamRoot, "game", "bin", "win64", "dota2.exe"));
         Check(s.ManagedBySteam && s.State == UpdateState.UpdateAvailable && s.Headline.Contains("update it from Steam"), "steam: a difference is reported on a Steam install but the advice is to use Steam");
         Check(!File.Exists(Path.Combine(steamRoot, "readme.txt")), "steam: the missing file was not restored");
+
+        await ApplyChecks(work);
     }
 }

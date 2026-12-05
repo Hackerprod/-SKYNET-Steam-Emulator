@@ -75,6 +75,11 @@ public sealed class GameLauncher
         if (!game.ExeExists)
             return LaunchResult.Fail($"Executable not found:\n{game.ExecutablePath}");
 
+        // An update that was started and not finished leaves a mix of old and new files: it is not played until it is finished or repaired.
+        var unfinished = Updates.InstallRecord.UnfinishedMessage(game.ExecutablePath);
+        if (unfinished != null)
+            return LaunchResult.Fail(unfinished);
+
         // The only gate: SKYNET.Hook is x64 only.
         var archError = CheckX64(game.ExecutablePath);
         if (archError != null)

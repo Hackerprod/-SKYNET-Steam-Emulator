@@ -2,8 +2,18 @@ using SKYNET.Content;
 
 namespace SKYNET.Client.Services.Updates;
 
+internal sealed class PlannedFile
+{
+    public PlannedFile(ManifestFile file, long localSize) { File = file; LocalSize = localSize; }
+    public ManifestFile File { get; }
+    /// <summary>Bytes of the current local file; -1 when it does not exist.</summary>
+    public long LocalSize { get; }
+}
+
 internal sealed class UpdatePlan
 {
+    /// <summary>The files that differ, in manifest order (filled by both passes).</summary>
+    public List<PlannedFile> ChangedList { get; } = new();
     public int Missing { get; set; }
     public int Different { get; set; }
     public int Compared { get; set; }
@@ -26,8 +36,8 @@ internal static class UpdatePlanner
             if (!ContentPathRules.TryResolve(root, file.Path, out var full)) return null;
             plan.Compared++;
             var size = LocalSize(full);
-            if (size < 0) { plan.Missing++; plan.DownloadBytes += file.Size; }
-            else if (size != file.Size) { plan.Different++; plan.DownloadBytes += file.Size; }
+            if (size < 0) { plan.Missing++; plan.DownloadBytes += file.Size; plan.ChangedList.Add(new PlannedFile(file, size)); }
+            else if (size != file.Size) { plan.Different++; plan.DownloadBytes += file.Size; plan.ChangedList.Add(new PlannedFile(file, size)); }
         }
         return plan;
     }
@@ -42,7 +52,7 @@ internal static class UpdatePlanner
             if (!ContentPathRules.TryResolve(root, file.Path, out var full)) return null;
             plan.Compared++;
             var size = LocalSize(full);
-            if (size < 0) { plan.Missing++; plan.DownloadBytes += file.Size; done += file.Size; progress?.Invoke(done, total); continue; }
+            if (size < 0) { plan.Missing++; plan.DownloadBytes += file.Size; plan.ChangedList.Add(new PlannedFile(file, size)); done += file.Size; progress?.Invoke(done, total); continue; }
 
             byte[]? local = null;
             if (size == file.Size)
@@ -59,6 +69,7 @@ internal static class UpdatePlanner
 
             if (local != null && SameBytes(local, file.Chunks)) continue;
             plan.Different++;
+            plan.ChangedList.Add(new PlannedFile(file, size));
             plan.DownloadBytes += local == null ? file.Size : DifferingBytes(file, local);
         }
         return plan;

@@ -16,7 +16,7 @@ public partial class GameSettingsWindow : Window
     {
         InitializeComponent();
         _game = game;
-        Closed += (_, _) => { try { _checkCts?.Cancel(); } catch { } };
+        Closed += (_, _) => { try { _checkCts?.Cancel(); } catch { } try { _updateCts?.Cancel(); } catch { } };
 
         Load();
     }
@@ -71,6 +71,8 @@ public partial class GameSettingsWindow : Window
         };
         if (dlg.ShowDialog(this) != true) return;
         TExe.Text = dlg.FileName;
+        _lastStatus = null;
+        RefreshUpdateButton();
         _game.IconPng = IconExtractor.ExtractPng(dlg.FileName);
     }
 
@@ -82,6 +84,11 @@ public partial class GameSettingsWindow : Window
 
     private async void Launch_Click(object sender, RoutedEventArgs e)
     {
+        if (_updateCts != null)
+        {
+            Dialog.Info(this, "Update in progress", "Wait for the update to finish, or cancel it, before starting the game.");
+            return;
+        }
         if (!Apply()) return;
         App.Store.Save();
 
@@ -138,6 +145,7 @@ public partial class GameSettingsWindow : Window
                 if (total > 0) PUpdate.Value = Math.Min(1.0, (double)done / total);
             }));
             var status = await UpdateChecker.CheckAsync(req, SessionTokenAsync, progress, cts.Token);
+            _lastStatus = status;
             TUpdateStatus.Text = status.Headline;
         }
         catch (OperationCanceledException)
@@ -156,8 +164,87 @@ public partial class GameSettingsWindow : Window
             BCheckFull.IsEnabled = true;
             BCheckCancel.Visibility = Visibility.Collapsed;
             PUpdate.Visibility = Visibility.Collapsed;
+            RefreshUpdateButton();
         }
     }
+
+    // ---- Updates: apply the server's version (never on a Steam-managed install, never to an older version) ----
+    private System.Threading.CancellationTokenSource? _updateCts;
+    private UpdateStatus? _lastStatus;
+
+    private void RefreshUpdateButton()
+    {
+        var can = UpdateGate.CanUpdate(_lastStatus, out var reason);
+        BUpdate.IsEnabled = can && _updateCts == null && _checkCts == null;
+        BUpdate.ToolTip = can ? "Downloads only the files that differ from the server, checks every piece and replaces files one by one." : reason;
+    }
+
+    private void UpdateCancel_Click(object sender, RoutedEventArgs e)
+    {
+        BUpdateCancel.IsEnabled = false;
+        TUpdateStatus.Text = "Stopping...";
+        try { _updateCts?.Cancel(); } catch { }
+    }
+
+    private async void Update_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updateCts != null || _checkCts != null) return;
+        var cts = _updateCts = new System.Threading.CancellationTokenSource();
+        BUpdate.IsEnabled = false;
+        BCheck.IsEnabled = false;
+        BCheckFull.IsEnabled = false;
+        BUpdateCancel.IsEnabled = true;
+        BUpdateCancel.Visibility = Visibility.Visible;
+        PUpdate.Value = 0;
+        PUpdate.Visibility = Visibility.Visible;
+        TUpdateDetail.Text = "";
+        TUpdateDetail.Visibility = Visibility.Collapsed;
+        TUpdateStatus.Text = "Starting the update...";
+        try
+        {
+            if (!uint.TryParse(TAppId.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var appId)) appId = _game.AppId;
+            var req = new ApplyRequest
+            {
+                ExePath = TExe.Text.Trim(), AppId = appId, BaseUrl = App.Server.BaseUrl, Token = SessionTokenAsync,
+                Progress = p => Dispatcher.BeginInvoke(new Action(() => ShowApplyProgress(p)))
+            };
+            var result = await Task.Run(() => UpdateApplier.ApplyAsync(req, cts.Token));
+            TUpdateStatus.Text = result.Message;
+            TUpdateDetail.Visibility = Visibility.Collapsed;
+            if (result.Ok) { UpdateChecker.ForgetCache(); _lastStatus = null; }
+        }
+        catch (Exception ex)
+        {
+            TUpdateStatus.Text = "The update failed: " + ex.Message;
+        }
+        finally
+        {
+            _updateCts = null;
+            cts.Dispose();
+            BCheck.IsEnabled = true;
+            BCheckFull.IsEnabled = true;
+            BUpdateCancel.Visibility = Visibility.Collapsed;
+            PUpdate.Visibility = Visibility.Collapsed;
+            RefreshUpdateButton();
+        }
+    }
+
+    private void ShowApplyProgress(ApplyProgress p)
+    {
+        if (_updateCts == null || !BUpdateCancel.IsEnabled) return;
+        if (p.BytesTotal > 0) PUpdate.Value = Math.Min(1.0, (double)p.BytesDone / p.BytesTotal);
+        if (p.Phase == "Reading files")
+        {
+            TUpdateStatus.Text = "Comparing your files with the server's...";
+            return;
+        }
+        TUpdateStatus.Text = "Updating: file " + p.FileIndex + " of " + p.FileCount + ".";
+        var speed = p.BytesPerSecond > 1024 ? "  -  " + UpdateStatus.Size((long)p.BytesPerSecond) + "/s" : "";
+        TUpdateDetail.Text = UpdateStatus.Size(p.BytesDone) + " of " + UpdateStatus.Size(p.BytesTotal) + speed + "\n" + ShortName(p.CurrentFile);
+        TUpdateDetail.Visibility = Visibility.Visible;
+    }
+
+    private static string ShortName(string rel) => rel.Length <= 60 ? rel : "..." + rel.Substring(rel.Length - 57);
 
     // The launcher's own session token; without one, a probe session (identity only, no presence) is opened.
     private static async Task<string?> SessionTokenAsync(System.Threading.CancellationToken ct)

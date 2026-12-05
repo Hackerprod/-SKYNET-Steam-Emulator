@@ -1,0 +1,316 @@
+using System.Net;
+using System.Net.Http;
+using SKYNET.Content;
+
+namespace SKYNET.Client.Services.Updates;
+
+internal sealed class ChunkMismatchException : Exception
+{
+    public ChunkMismatchException(int index) : base("chunk " + index + " did not match the manifest") { }
+}
+
+internal sealed partial class ApplyRun
+{
+    private const int MaxRunChunks = 8;
+    private const int Retries = 3;
+
+    private static bool SameHash(byte[] buffer, int length, byte[] chunks, int index)
+    {
+        var h = ContentHasher.HashChunk(buffer, 0, length);
+        for (var b = 0; b < ContentHasher.HashSize; b++)
+            if (h[b] != chunks[index * ContentHasher.HashSize + b]) return false;
+        return true;
+    }
+
+    private static int ExpectedLength(ManifestFile f, int index) => (int)Math.Min(ContentHasher.ChunkSize, f.Size - (long)index * ContentHasher.ChunkSize);
+
+    private static bool ReadFull(Stream s, byte[] buffer, int length)
+    {
+        var filled = 0;
+        while (filled < length)
+        {
+            var n = s.Read(buffer, filled, length - filled);
+            if (n <= 0) return false;
+            filled += n;
+        }
+        return true;
+    }
+
+    private ApplyStop FromIo(Exception ex, string what)
+    {
+        if (DiskSpace.IsDiskFull(ex))
+            return new ApplyStop(R(ApplyOutcome.DiskFull, "The disk is full while " + what + ". Free some space on " + DriveName() + " and press UPDATE to continue.", true));
+        return new ApplyStop(R(ApplyOutcome.Failed, "Could not write while " + what + ": " + ex.Message, true));
+    }
+
+    private async Task ProcessFileAsync(PlannedFile pf, CancellationToken ct)
+    {
+        var file = pf.File;
+        var rel = file.Path;
+        ContentPathRules.TryResolve(_root, rel, out var full);
+        _current = rel;
+        Report(true);
+        var count = ContentHasher.ChunkCount(file.Size);
+        var staging = Path.Combine(InstallRecord.Folder(_root), "staging");
+        var partPath = Path.Combine(staging, ApplyJournal.PartId(rel) + ".part");
+        long existing = 0;
+        try { if (File.Exists(partPath)) existing = new FileInfo(partPath).Length; } catch (Exception) { }
+        var needFree = 2 * file.Size + DiskSpace.PerFileSlack - existing;
+        var free = _ops.FreeSpace(staging);
+        if (free < needFree)
+            throw new ApplyStop(R(ApplyOutcome.NotEnoughSpace, "The next file needs " + UpdateStatus.Size(needFree) + " free on " + DriveName() + " and there is " + UpdateStatus.Size(free) + ". Free some space and press UPDATE to continue.", true));
+
+        FileStream part;
+        try { part = _ops.OpenPart(partPath, file.Size); }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { throw FromIo(ex, "preparing " + rel); }
+
+        var map = _journal!.Map(rel, file.Size, count);
+        using (part)
+        {
+            var buf = new byte[ContentHasher.ChunkSize];
+            // what the journal says is verified is hashed again before it is trusted; a staging file that already existed is probed
+            // chunk by chunk as well, so progress made after the journal's last save is not lost
+            var resumed = existing > 0;
+            for (var i = 0; i < count; i++)
+            {
+                if (!map[i] && !resumed) continue;
+                ct.ThrowIfCancellationRequested();
+                var len = ExpectedLength(file, i);
+                part.Seek((long)i * ContentHasher.ChunkSize, SeekOrigin.Begin);
+                if (ReadFull(part, buf, len) && SameHash(buf, len, file.Chunks, i)) { map[i] = true; _bytesDone += len; Report(false); }
+                else map[i] = false;
+            }
+
+            // the same chunk at the same offset of the old file needs no download
+            if (pf.LocalSize > 0)
+            {
+                FileStream? local = null;
+                try { local = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16); } catch (Exception) { }
+                if (local != null)
+                {
+                    using (local)
+                    {
+                        for (var i = 0; i < count; i++)
+                        {
+                            if (map[i]) continue;
+                            ct.ThrowIfCancellationRequested();
+                            var len = ExpectedLength(file, i);
+                            var off = (long)i * ContentHasher.ChunkSize;
+                            if (off + len > local.Length) break;
+                            try
+                            {
+                                local.Seek(off, SeekOrigin.Begin);
+                                if (!ReadFull(local, buf, len) || !SameHash(buf, len, file.Chunks, i)) continue;
+                            }
+                            catch (IOException) { continue; }
+                            WriteChunk(part, off, buf, len);
+                            map[i] = true;
+                            _journal.Touch();
+                            _bytesDone += len;
+                            Report(false);
+                            _journal.Flush(false);
+                        }
+                    }
+                }
+            }
+
+            // the rest comes from the server, consecutive chunks in one range
+            var next = 0;
+            while (next < count)
+            {
+                if (map[next]) { next++; continue; }
+                var last = next;
+                while (last + 1 < count && !map[last + 1] && last + 1 - next < MaxRunChunks) last++;
+                await DownloadRunAsync(file, next, last, part, map, buf, ct).ConfigureAwait(false);
+                next = last + 1;
+            }
+
+            try { part.Flush(true); }
+            catch (IOException ex) { throw FromIo(ex, "saving " + rel); }
+        }
+        _journal.Flush(true);
+        ct.ThrowIfCancellationRequested();
+
+        await CommitAsync(file, full, partPath, ct).ConfigureAwait(false);
+        _journal.Remove(rel);
+        _journal.Flush(true);
+    }
+
+    private void WriteChunk(FileStream part, long offset, byte[] buffer, int length)
+    {
+        try { _ops.Write(part, offset, buffer, length); }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { throw FromIo(ex, "writing " + _current); }
+    }
+
+    private async Task DownloadRunAsync(ManifestFile file, int first, int last, FileStream part, bool[] map, byte[] buf, CancellationToken ct)
+    {
+        var next = first;
+        var attempt = 0;
+        var mismatch = false;
+        while (next <= last)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                var start = (long)next * ContentHasher.ChunkSize;
+                var end = Math.Min(file.Size, (long)(last + 1) * ContentHasher.ChunkSize) - 1;
+                using var rr = await _client.OpenRangeAsync(_req.AppId, _manifest.ManifestId, file.Path, start, end, _bearer, ct).ConfigureAwait(false);
+                switch (rr.Answer)
+                {
+                    case ServerAnswer.Ok: break;
+                    case ServerAnswer.Unauthorized: throw new ApplyStop(R(ApplyOutcome.NotSignedIn, "Sign in on the SKYNET web page first.", true));
+                    case ServerAnswer.Forbidden: throw new ApplyStop(R(ApplyOutcome.Failed, "The server refused this session.", true));
+                    case ServerAnswer.Busy:
+                    case ServerAnswer.Gone:
+                    case ServerAnswer.RateLimited:
+                    case ServerAnswer.NotFound: throw new ReplanException("server " + rr.Answer + " for " + file.Path + " " + start + "-" + end);
+                    default: throw new IOException("the server did not answer the range request");
+                }
+
+                while (next <= last)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var len = ExpectedLength(file, next);
+                    var filled = 0;
+                    while (filled < len)
+                    {
+                        var n = await rr.ReadAsync(buf, filled, len - filled).ConfigureAwait(false);
+                        if (n <= 0) throw new EndOfStreamException("the download ended early");
+                        filled += n;
+                        _downloaded += n;
+                        Report(false);
+                    }
+                    if (!SameHash(buf, len, file.Chunks, next)) { _downloaded -= len; throw new ChunkMismatchException(next); }
+                    WriteChunk(part, (long)next * ContentHasher.ChunkSize, buf, len);
+                    map[next] = true;
+                    _journal!.Touch();
+                    _bytesDone += len;
+                    _journal.Flush(false);
+                    Report(true);
+                    next++;
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is TimeoutException || ex is HttpRequestException || ex is WebException || ex is ObjectDisposedException || ex is ChunkMismatchException || ex is InvalidOperationException)
+            {
+                ct.ThrowIfCancellationRequested();
+                mismatch = ex is ChunkMismatchException;
+                if (++attempt > Retries)
+                {
+                    throw new ApplyStop(mismatch
+                        ? R(ApplyOutcome.Failed, "The data the server sent for " + file.Path + " did not verify. Nothing was replaced; try again later.", true)
+                        : R(ApplyOutcome.NoNetwork, "The connection to the server was lost. Press UPDATE to continue.", true));
+                }
+                await _req.Delay(attempt == 1 ? 1000 : attempt == 2 ? 3000 : 9000, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static bool Matches(string path, ManifestFile file)
+    {
+        try
+        {
+            using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.SequentialScan);
+            if (s.Length != file.Size) return false;
+            var local = ContentHasher.HashChunks(s, file.Size, null!, null!);
+            if (local.Length != file.Chunks.Length) return false;
+            for (var i = 0; i < local.Length; i++) if (local[i] != file.Chunks[i]) return false;
+            return true;
+        }
+        catch (Exception) { return false; }
+    }
+
+    private static bool IsBusyFileError(Exception ex)
+    {
+        if (ex is UnauthorizedAccessException) return true;
+        var code = ex.HResult & 0xFFFF;
+        return code == 32 || code == 33 || code == 5 || code == 1224 || ex is IOException;
+    }
+
+    private async Task CommitAsync(ManifestFile file, string dest, string partPath, CancellationToken ct)
+    {
+        var backup = Path.Combine(InstallRecord.Folder(_root), "backup", ApplyJournal.PartId(file.Path) + ".bak");
+        var existed = File.Exists(dest);
+        var waited = 0;
+        var step = 200;
+        var committed = false;
+        while (!committed)
+        {
+            var busy = Busy(false);
+            if (busy != null) throw new ApplyStop(R(ApplyOutcome.GameRunning, "The game was started while updating (" + busy + "). Close it and press UPDATE to continue.", true));
+            try
+            {
+                var dir = Path.GetDirectoryName(dest)!;
+                if (!Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                    if (PathSafety.HasReparse(_root, dest)) throw new ApplyStop(R(ApplyOutcome.UnsafePath, "A folder for " + file.Path + " is a link or junction, so it was not written.", true));
+                }
+                if (existed)
+                {
+                    _ops.ProbeExclusive(dest);
+                    if (File.Exists(backup)) _ops.Delete(backup);
+                    _ops.Replace(partPath, dest, backup);
+                }
+                else _ops.Move(partPath, dest);
+                committed = true;
+            }
+            catch (ApplyStop) { throw; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                if (DiskSpace.IsDiskFull(ex)) throw FromIo(ex, "replacing " + file.Path);
+                var code = ex.HResult & 0xFFFF;
+                if (code >= 1175 && code <= 1177 && RecoverAfterReplace(file, dest, partPath, backup, existed, out var done))
+                {
+                    if (done) { committed = true; break; }
+                }
+                if (waited >= _req.LockWaitMs)
+                    throw new ApplyStop(R(ApplyOutcome.FileInUse, file.Path + " is in use by another program (an antivirus or indexer?). The original is untouched; close it and press UPDATE to continue.", true));
+                await _req.Delay(step, ct).ConfigureAwait(false);
+                waited += step;
+                step = Math.Min(5000, step * 2);
+            }
+        }
+
+        if (!Matches(dest, file))
+        {
+            // the new file did not read back right: put the previous one back
+            var restored = false;
+            try
+            {
+                if (existed && File.Exists(backup))
+                {
+                    if (File.Exists(dest)) _ops.Delete(dest);
+                    _ops.Move(backup, dest);
+                    restored = true;
+                }
+                else if (!existed)
+                {
+                    if (File.Exists(dest)) _ops.Delete(dest);
+                    restored = true;
+                }
+            }
+            catch (Exception) { }
+            var stop = R(ApplyOutcome.Failed, file.Path + " did not read back correctly after it was written" + (restored ? "; the previous copy was put back." : "; restoring the previous copy failed, the install needs a repair."), true);
+            stop.NeedsRepair = !restored;
+            throw new ApplyStop(stop);
+        }
+        try { if (File.Exists(backup)) _ops.Delete(backup); } catch (Exception) { }
+    }
+
+    // File.Replace can fail half way (1175-1177). Look at what is left: put the original back, or accept a destination that already is the new file.
+    private bool RecoverAfterReplace(ManifestFile file, string dest, string partPath, string backup, bool existed, out bool done)
+    {
+        done = false;
+        try
+        {
+            var destExists = File.Exists(dest);
+            if (destExists && !File.Exists(partPath) && Matches(dest, file)) { done = true; return true; }
+            if (!destExists && File.Exists(backup)) { _ops.Move(backup, dest); }
+            else if (destExists && File.Exists(backup) && !File.Exists(partPath) && !Matches(dest, file)) { _ops.Delete(dest); _ops.Move(backup, dest); }
+            if (!File.Exists(partPath)) throw new ApplyStop(R(ApplyOutcome.Failed, file.Path + " could not be replaced; the previous copy was kept. Press UPDATE to try again.", true));
+            return true;
+        }
+        catch (ApplyStop) { throw; }
+        catch (Exception) { return false; }
+    }
+}

@@ -2,24 +2,140 @@ using System.Text.Json;
 
 namespace SKYNET.Client.Services.Updates;
 
+internal sealed class InstallHeader
+{
+    public string ManifestId { get; set; } = "";
+    public uint ClientVersion { get; set; }
+    public ulong BuildId { get; set; }
+    public uint FromVersion { get; set; }
+    /// <summary>clean, updating (resumable) or needs-repair.</summary>
+    public string State { get; set; } = "clean";
+    public string UpdatedUtc { get; set; } = "";
+    /// <summary>What an unfinished update is heading for; the fields above keep describing the last finished state.</summary>
+    public string TargetManifestId { get; set; } = "";
+    public uint TargetVersion { get; set; }
+}
+
 /// <summary>
-/// The launcher's own record of the last update it applied (<c>.skynet-update\install.json</c> under the update root). Only read here:
-/// a later slice writes it. Absent or unreadable simply means "no record".
+/// The launcher's own record under the update root: <c>.skynet-update\install.json</c> (small header) and <c>files.json</c> (the files of the last
+/// applied manifest, used to delete only what an earlier update installed). Absent or unreadable simply means "no record".
 /// </summary>
 internal static class InstallRecord
 {
-    public static string? ReadManifestId(string root)
+    public const string FolderName = ".skynet-update";
+    private const long MaxHeaderBytes = 1024 * 1024;
+    private const long MaxFilesBytes = 512L * 1024 * 1024;
+
+    public static string Folder(string root) => Path.Combine(root, FolderName);
+
+    /// <summary>Why the game should not start (an update begun here was not finished), or null.</summary>
+    public static string? UnfinishedMessage(string exePath)
     {
         try
         {
-            var path = Path.Combine(root, ".skynet-update", "install.json");
-            var info = new FileInfo(path);
-            if (!info.Exists || info.Length > 1024 * 1024) return null;
-            using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
-            if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
-            if (doc.RootElement.TryGetProperty("manifestId", out var id) && id.ValueKind == JsonValueKind.String) return id.GetString();
+            var root = UpdateLayout.FindRoot(exePath);
+            var state = root == null ? null : ReadHeader(root)?.State;
+            if (state == "updating") return "The update from the server was not finished, so the game files are a mix of two versions." + Environment.NewLine + "Open the game's settings and press UPDATE to finish it.";
+            if (state == "needs-repair") return "A file could not be restored after a failed update, so the game needs a repair." + Environment.NewLine + "Open the game's settings and press UPDATE to try again.";
         }
         catch (Exception) { }
         return null;
+    }
+
+    public static string? ReadManifestId(string root) => ReadHeader(root)?.ManifestId;
+
+    public static InstallHeader? ReadHeader(string root)
+    {
+        try
+        {
+            var path = Path.Combine(Folder(root), "install.json");
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length > MaxHeaderBytes) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
+            var r = doc.RootElement;
+            if (r.ValueKind != JsonValueKind.Object) return null;
+            var h = new InstallHeader();
+            if (r.TryGetProperty("manifestId", out var id) && id.ValueKind == JsonValueKind.String) h.ManifestId = id.GetString() ?? "";
+            if (r.TryGetProperty("clientVersion", out var cv) && cv.ValueKind == JsonValueKind.Number && cv.TryGetUInt32(out var v)) h.ClientVersion = v;
+            if (r.TryGetProperty("fromVersion", out var fv) && fv.ValueKind == JsonValueKind.Number && fv.TryGetUInt32(out var f)) h.FromVersion = f;
+            if (r.TryGetProperty("buildId", out var bi) && bi.ValueKind == JsonValueKind.Number && bi.TryGetUInt64(out var b)) h.BuildId = b;
+            if (r.TryGetProperty("state", out var st) && st.ValueKind == JsonValueKind.String) h.State = st.GetString() ?? "clean";
+            if (r.TryGetProperty("targetManifestId", out var tm) && tm.ValueKind == JsonValueKind.String) h.TargetManifestId = tm.GetString() ?? "";
+            if (r.TryGetProperty("targetVersion", out var tv) && tv.ValueKind == JsonValueKind.Number && tv.TryGetUInt32(out var t)) h.TargetVersion = t;
+            if (r.TryGetProperty("updatedUtc", out var u) && u.ValueKind == JsonValueKind.String) h.UpdatedUtc = u.GetString() ?? "";
+            return h;
+        }
+        catch (Exception) { return null; }
+    }
+
+    public static void WriteHeader(string root, uint appId, InstallHeader h)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("v", 1);
+            w.WriteNumber("appId", appId);
+            w.WriteString("manifestId", h.ManifestId);
+            w.WriteNumber("clientVersion", h.ClientVersion);
+            w.WriteNumber("buildId", h.BuildId);
+            w.WriteNumber("fromVersion", h.FromVersion);
+            w.WriteString("state", h.State);
+            w.WriteString("targetManifestId", h.TargetManifestId);
+            w.WriteNumber("targetVersion", h.TargetVersion);
+            w.WriteString("updatedUtc", h.UpdatedUtc);
+            w.WriteEndObject();
+        }
+        AtomicWrite(Path.Combine(Folder(root), "install.json"), ms.ToArray());
+    }
+
+    /// <summary>Relative path -> (size, mtime ticks) of the last applied manifest; null when there is no usable record.</summary>
+    public static Dictionary<string, (long Size, long Ticks)>? ReadFiles(string root)
+    {
+        try
+        {
+            var path = Path.Combine(Folder(root), "files.json");
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length > MaxFilesBytes) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
+            var map = new Dictionary<string, (long, long)>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in doc.RootElement.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Array || item.GetArrayLength() != 3) return null;
+                map[item[0].GetString() ?? ""] = (item[1].GetInt64(), item[2].GetInt64());
+            }
+            return map;
+        }
+        catch (Exception) { return null; }
+    }
+
+    public static void WriteFiles(string root, IEnumerable<(string Path, long Size, long Ticks)> files)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms))
+        {
+            w.WriteStartArray();
+            foreach (var f in files)
+            {
+                w.WriteStartArray();
+                w.WriteStringValue(f.Path);
+                w.WriteNumberValue(f.Size);
+                w.WriteNumberValue(f.Ticks);
+                w.WriteEndArray();
+            }
+            w.WriteEndArray();
+        }
+        AtomicWrite(Path.Combine(Folder(root), "files.json"), ms.ToArray());
+    }
+
+    /// <summary>Writes beside the target and swaps it in, so a cut never leaves a half-written record.</summary>
+    public static void AtomicWrite(string path, byte[] data)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".tmp";
+        File.WriteAllBytes(tmp, data);
+        if (File.Exists(path)) File.Replace(tmp, path, null, true);
+        else File.Move(tmp, path);
     }
 }

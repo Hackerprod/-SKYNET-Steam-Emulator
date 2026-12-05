@@ -21,6 +21,19 @@ internal sealed class ClientManifest
     public List<ManifestFile> Files { get; } = new();
     public long TotalBytes { get; private set; }
 
+    /// <summary>A copy without the entries <paramref name="drop"/> selects (the exclusion rules); ids and version are kept.</summary>
+    public ClientManifest Without(Func<ManifestFile, bool> drop)
+    {
+        var copy = new ClientManifest { ManifestId = ManifestId, ClientVersion = ClientVersion };
+        foreach (var f in Files)
+        {
+            if (drop(f)) continue;
+            copy.Files.Add(f);
+            copy.TotalBytes += f.Size;
+        }
+        return copy;
+    }
+
     public static bool TryParse(byte[] json, out ClientManifest? manifest, out string error)
     {
         manifest = null;
