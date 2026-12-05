@@ -111,7 +111,7 @@ internal static class UpdateChecker
             if (manifest.ClientVersion != 0) status.ServerVersion = manifest.ClientVersion;
 
             var plan = await Task.Run(() => req.FullCheck ? UpdatePlanner.PlanByHash(manifest, root, progress ?? ((a, b) => { }), ct) : UpdatePlanner.PlanBySize(manifest, root, ct), ct).ConfigureAwait(false);
-            if (plan == null) { status.State = UpdateState.Error; status.Detail = "The manifest names a path outside the game folder."; return status; }
+            if (plan == null) { status.State = UpdateState.Error; status.Detail = "A path in the manifest is too long for this folder."; return status; }
 
             status.Verified = plan.Hashed;
             status.MissingFiles = plan.Missing;

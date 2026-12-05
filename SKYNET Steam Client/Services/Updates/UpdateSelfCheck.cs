@@ -34,6 +34,8 @@ internal static class UpdateSelfCheck
         public uint Version = 7007;
         public byte[] ManifestJson = new byte[0];
         public int InfoHits, ManifestHits, OtherHits, SlowMs;
+        public volatile bool Mute;
+        public readonly ManualResetEventSlim Unmute = new(false);
         public readonly List<string> Methods = new();
         public readonly List<string> Auth = new();
         private volatile bool _stop;
@@ -84,6 +86,15 @@ internal static class UpdateSelfCheck
             {
                 ManifestHits++;
                 if (ManifestStatus != 200) { res.StatusCode = ManifestStatus; res.Close(); return; }
+                if (Mute)
+                {
+                    // headers and a few bytes of a large body, then silence until released
+                    res.StatusCode = 200; res.ContentLength64 = 1 << 20;
+                    res.OutputStream.Write(new byte[10], 0, 10); res.OutputStream.Flush();
+                    Unmute.Wait(30000);
+                    try { res.Abort(); } catch { }
+                    return;
+                }
                 Send(res, 200, ManifestJson, true);
             }
             else { OtherHits++; res.StatusCode = 404; res.Close(); }
@@ -105,7 +116,7 @@ internal static class UpdateSelfCheck
             res.Close();
         }
 
-        public void Dispose() { _stop = true; try { _listener.Close(); } catch { } }
+        public void Dispose() { _stop = true; Unmute.Set(); try { _listener.Close(); } catch { } }
     }
 
     public static int Run(string[] args)
@@ -336,6 +347,27 @@ internal static class UpdateSelfCheck
             Check(cancelled && sw.ElapsedMilliseconds < 2500, "request: cancelling while the server is slow returns at once");
         }
         Check(UpdateClient.InfoTimeoutSeconds <= 30 && UpdateClient.ManifestTimeoutSeconds == 60, "client: per-request deadlines are 15 s for info and 60 s for the manifest");
+
+        // a server that sends headers and then goes silent
+        fake.Mute = true;
+        using (var cts = new CancellationTokenSource())
+        {
+            cts.CancelAfter(3000);
+            var cancelled = false;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try { await Run(fake, exe, ct: cts.Token); } catch (OperationCanceledException) { cancelled = true; }
+            Check(cancelled && sw.ElapsedMilliseconds < 5000, "mute server: cancelling at 3 s ends the check (took " + sw.ElapsedMilliseconds + " ms)");
+        }
+        fake.Unmute.Set(); Thread.Sleep(200); fake.Unmute.Reset();
+        {
+            UpdateChecker.ForgetCache();
+            using var quick = new UpdateClient(fake.BaseUrl) { ManifestTimeout = 2 };
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var r = await UpdateChecker.CheckAsync(new UpdateCheckRequest { ExePath = exe, AppId = 570, BaseUrl = fake.BaseUrl }, Tok, null, default, quick);
+            Check(r.State == UpdateState.NoNetwork && sw.ElapsedMilliseconds < 5000, "mute server: the manifest deadline fires (took " + sw.ElapsedMilliseconds + " ms) and reads as no answer");
+        }
+        fake.Unmute.Set(); fake.Mute = false; Thread.Sleep(200);
+        var after = await Run(fake, Path.Combine(bigRoot, "game", "bin", "win64", "dota2.exe")); Check(after.State == UpdateState.UpToDate, "mute server: the next check works once the server answers again (" + after.State + " " + after.Detail + ")");
 
         // not supported, and a real Steam install
         var lone = Path.Combine(work, "lone"); Directory.CreateDirectory(lone); File.WriteAllText(Path.Combine(lone, "game.exe"), "x");

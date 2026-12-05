@@ -33,7 +33,11 @@ internal sealed class UpdateClient : IDisposable
 {
     public const int InfoTimeoutSeconds = 15;
     public const int ManifestTimeoutSeconds = 60;
-    public const long MaxManifestJsonBytes = 256L * 1024 * 1024;
+    public const long MaxManifestJsonBytes = 64L * 1024 * 1024;
+
+    /// <summary>Per-request deadlines; the self-check shortens them.</summary>
+    public int InfoTimeout { get; set; } = InfoTimeoutSeconds;
+    public int ManifestTimeout { get; set; } = ManifestTimeoutSeconds;
 
     private readonly HttpClient _http;
     private readonly string _baseUrl;
@@ -73,16 +77,19 @@ internal sealed class UpdateClient : IDisposable
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode) return (Map(resp.StatusCode), null);
-            using var stream = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false);
-            using var buffer = new MemoryStream();
-            var chunk = new byte[81920];
-            int read;
-            while ((read = await stream.ReadAsync(chunk, 0, chunk.Length, cts.Token).ConfigureAwait(false)) > 0)
+            // Reading the body does not observe the token on .NET Framework: disposing the response on cancel/timeout is what aborts a server that sent headers and went quiet.
+            using (cts.Token.Register(() => { try { resp.Dispose(); } catch (Exception) { } }))
             {
-                buffer.Write(chunk, 0, read);
-                if (buffer.Length > maxBytes) return (ServerAnswer.Bad, null);
+                var read = ReadBodyAsync(resp, maxBytes, cts.Token);
+                var gone = Task.Delay(System.Threading.Timeout.Infinite, cts.Token);
+                if (await Task.WhenAny(read, gone).ConfigureAwait(false) != read)
+                {
+                    _ = read.ContinueWith(t => { var ignored = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+                    cts.Token.ThrowIfCancellationRequested();
+                }
+                var body = await read.ConfigureAwait(false);
+                return body == null ? (ServerAnswer.Bad, null) : (ServerAnswer.Ok, body);
             }
-            return (ServerAnswer.Ok, buffer.ToArray());
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -90,13 +97,28 @@ internal sealed class UpdateClient : IDisposable
         }
         catch (Exception)
         {
+            // a deadline that expired (or a connection that failed) reads as "cannot reach the server"
             return (ServerAnswer.Offline, null);
         }
     }
 
+    private static async Task<byte[]?> ReadBodyAsync(HttpResponseMessage resp, long maxBytes, CancellationToken token)
+    {
+        using var stream = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int n;
+        while ((n = await stream.ReadAsync(chunk, 0, chunk.Length, token).ConfigureAwait(false)) > 0)
+        {
+            buffer.Write(chunk, 0, n);
+            if (buffer.Length > maxBytes) return null;
+        }
+        return buffer.ToArray();
+    }
+
     public async Task<InfoResult> GetInfoAsync(uint appId, string token, CancellationToken ct)
     {
-        var (answer, body) = await GetAsync("api/updates/" + appId + "/info", token, InfoTimeoutSeconds, 1024 * 1024, ct).ConfigureAwait(false);
+        var (answer, body) = await GetAsync("api/updates/" + appId + "/info", token, InfoTimeout, 1024 * 1024, ct).ConfigureAwait(false);
         var result = new InfoResult { Answer = answer };
         if (answer != ServerAnswer.Ok || body == null) return result;
         try
@@ -120,7 +142,7 @@ internal sealed class UpdateClient : IDisposable
 
     public async Task<ManifestResult> GetManifestAsync(uint appId, string manifestId, string token, CancellationToken ct)
     {
-        var (answer, body) = await GetAsync("api/updates/" + appId + "/manifest/" + Uri.EscapeDataString(manifestId), token, ManifestTimeoutSeconds, MaxManifestJsonBytes, ct).ConfigureAwait(false);
+        var (answer, body) = await GetAsync("api/updates/" + appId + "/manifest/" + Uri.EscapeDataString(manifestId), token, ManifestTimeout, MaxManifestJsonBytes, ct).ConfigureAwait(false);
         var result = new ManifestResult { Answer = answer };
         if (answer != ServerAnswer.Ok || body == null) return result;
         if (!ClientManifest.TryParse(body, out var manifest, out var error) || manifest == null)
