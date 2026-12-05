@@ -280,6 +280,11 @@ internal static partial class UpdateSelfCheck
         return sb.ToString();
     }
 
+    /// <summary>The folder without the launcher's own record folder.</summary>
+    private static string SnapshotGame(string root) => SnapshotGame2(Snapshot(root));
+
+    private static string SnapshotGame2(string snap) => string.Concat(snap.Split('\n').Where(l => l.Length > 0 && !l.Contains(".skynet-update")).Select(l => l + "\n"));
+
     private static Task<string?> Tok(CancellationToken ct) => Task.FromResult<string?>("tok-1");
 
     private static Task<UpdateStatus> Run(Fake f, string exe, bool full = false, uint app = 570, Func<CancellationToken, Task<string?>>? token = null, Action<long, long>? progress = null, CancellationToken ct = default)
@@ -314,7 +319,8 @@ internal static partial class UpdateSelfCheck
         s = await Run(fake, exe, full: true, progress: (a, b) => progressCalls++);
         Check(s.State == UpdateState.UpToDate && s.Verified && progressCalls > 0, "full check: every chunk matches => up to date and verified, with progress");
         Check(fake.Methods.All(m => m == "GET") && fake.Auth.All(a => a == "Bearer tok-1") && fake.OtherHits == 0, "client: only GET requests, always with the Bearer token, only info and manifest");
-        Check(Snapshot(root) == before, "read-only: the game folder is bit-for-bit unchanged after the checks (names, sizes, times)");
+        Check(SnapshotGame(root) == SnapshotGame2(before) && Directory.GetFiles(Path.Combine(root, ".skynet-update"), "*", SearchOption.AllDirectories).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(new[] { "files.json", "lock" }) && !File.Exists(Path.Combine(root, ".skynet-update", "install.json")),
+            "read-only: after the checks the game files are bit-for-bit unchanged; the one full check that found nothing wrong saved files.json (and its lock), no install header");
 
         // differences
         var changed = Build(7007);
@@ -454,5 +460,6 @@ internal static partial class UpdateSelfCheck
 
         await ApplyChecks(work);
         await SteamChecks(work);
+        await RecordChecks(work);
     }
 }

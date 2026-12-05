@@ -212,7 +212,7 @@ internal sealed partial class ApplyRun
         var header = InstallRecord.ReadHeader(_root);
         var g = VersionGuard.Evaluate(UpdateLayout.ReadClientVersion(_root), header?.ClientVersion ?? 0, header?.BuildId ?? 0, serverVersion, serverBuild);
         var unfinished = header != null && (header.State == "updating" || header.State == "needs-repair");
-        if (g.Verdict == GuardVerdict.AlreadyCurrent && (unfinished || header == null))
+        if (g.Verdict == GuardVerdict.AlreadyCurrent && (unfinished || header == null || _req.ForceCompare))
         {
             _recordUnknown = header == null;
             g = new GuardResult { Verdict = GuardVerdict.Proceed };
@@ -274,12 +274,25 @@ internal sealed partial class ApplyRun
         _current = ""; _fileIndex = 0; _filesTotal = 0;
         _bytesTotal = _manifest.TotalBytes;
         _bytesDone = 0;
-        var plan = await Task.Run(() => UpdatePlanner.PlanByHash(_manifest, _root, (d, t) => { _bytesDone = d; Report(false); }, ct, _hashes), ct).ConfigureAwait(false);
+        var record = TrustedRecord();
+        if (record == null && _req.TrustRecord && _notice.Length == 0) _notice = "Comparing every file with the server's list (the first comparison of an install reads all of them; later ones skip files that did not change).";
+        var plan = await Task.Run(() => UpdatePlanner.PlanByHash(_manifest, _root, (d, t) => { _bytesDone = d; Report(false); }, ct, _hashes, record, (trusted, files, bytes) =>
+        {
+            _bytesTotal = bytes;
+            if (trusted > 0) { _notice = trusted + " of " + files + " files are unchanged since they were last verified (size and modification time) and are not read."; Report(true); }
+        }), ct).ConfigureAwait(false);
         if (plan == null) return R(ApplyOutcome.UnsafePath, "A path of the file list does not fit in this folder, so nothing was changed.");
+        LogLine("compare: " + plan.Trusted + " unchanged since last verified (not read), " + plan.Read + " read, " + plan.Changed + " differ" + (record == null ? ", no usable record" : ""));
         _bytesDone = 0;
         _stats = plan.Matched;
-        if (plan.ChangedList.Count == 0 && (_recordUnknown || _acfOnly))
+        _verifiedAt = plan.VerifiedAt;
+        if (plan.ChangedList.Count == 0 && (_recordUnknown || _acfOnly || _req.ForceCompare))
         {
+            // every file matches: keep what was learned (the record only, never game files or the install header), when no other launcher holds the folder
+            if (TakeLock() == null)
+            {
+                try { InstallRecord.WriteFiles(_root, InstallRecord.VerifiedRows(_root, _manifest.Files, _stats, _verifiedAt, InstallRecord.ReadRecord(_root))); } catch (Exception) { }
+            }
             if (!_acfOnly) return R(ApplyOutcome.AlreadyCurrent, "You already have the server's version, and every file matches it.");
             // every file matches (just hashed): only Steam's state file lags
             var again = Guard(_manifest.ClientVersion != 0 ? _manifest.ClientVersion : info.ClientVersion, info.BuildId);
@@ -383,6 +396,9 @@ internal sealed partial class ApplyRun
         }
     }
 
+    // An interrupted update is fine for trust (every row is judged by its own file); a repair-needed or unreadable install reads everything.
+    private IReadOnlyDictionary<string, InstallRecord.RecordRow>? TrustedRecord() => _req.TrustRecord ? InstallRecord.ReadTrusted(_root, true) : null;
+
     private ApplyResult? TakeLock()
     {
         try
@@ -465,17 +481,7 @@ internal sealed partial class ApplyRun
             }
         }
 
-        var list = new List<(string, long, long)>();
-        foreach (var f in _manifest.Files)
-        {
-            if (!ContentPathRules.TryResolve(_root, f.Path, out var path)) continue;
-            try
-            {
-                var fi = new FileInfo(path);
-                if (fi.Exists) list.Add((f.Path, fi.Length, fi.LastWriteTimeUtc.Ticks));
-            }
-            catch (Exception) { }
-        }
+        var list = InstallRecord.VerifiedRows(_root, _manifest.Files, _stats, _verifiedAt, null);
         InstallRecord.WriteFiles(_root, list);
 
         header.ManifestId = _manifest.ManifestId;

@@ -19,6 +19,16 @@ internal sealed class UpdateStatus
     public uint ServerVersion { get; set; }
     public int MissingFiles { get; set; }
     public int ChangedFiles { get; set; }
+    /// <summary>The quick check compared the files with the record of what was last verified (fingerprints, sizes, write times) instead of only their sizes. Verified stays false.</summary>
+    public bool ExactByRecord { get; set; }
+    /// <summary>Exact quick check: files unchanged since they were last verified and equal to the server's.</summary>
+    public int UnchangedFiles { get; set; }
+    /// <summary>Exact quick check: files that cannot be judged without reading them (no row, or a size or write time other than recorded).</summary>
+    public int UnverifiedFiles { get; set; }
+    /// <summary>Of the unverified files, those whose recorded content is not the server's.</summary>
+    public int ProbablyDifferFiles { get; set; }
+    /// <summary>A full check that found nothing wrong saved what it verified in the launcher's own record (under .skynet-update, never game files).</summary>
+    public bool RecordWritten { get; set; }
     public long DownloadBytes { get; set; }
     /// <summary>The build id install.json recorded for the applied update (0: no record or unknown).</summary>
     public ulong RecordedBuild { get; set; }
@@ -47,19 +57,25 @@ internal sealed class UpdateStatus
             if (State == UpdateState.UpdateAvailable && HotfixBuild)
             {
                 text = "Update available: the server has a newer build of version " + ServerVersion + " (hotfix)."
-                    + (ChangedFiles > 0 ? " " + ChangedFiles + (ChangedFiles == 1 ? " file differs" : " files differ") + ", up to " + Size(DownloadBytes) + " to download" + (Verified ? "." : " (by file sizes).") : "");
+                    + (ChangedFiles > 0 ? " " + ChangedFiles + (ChangedFiles == 1 ? " file differs" : " files differ") + ", up to " + Size(DownloadBytes) + " to download" + Basis() : "") + UnverifiedNote();
                 return text + Tail();
             }
             switch (State)
             {
                 case UpdateState.Unsupported: text = "Updates are not supported for this install."; break;
                 case UpdateState.UpToDate:
-                    text = Verified ? "Up to date: every file matches the server." : "Up to date by file sizes" + (LocalVersion != 0 ? " (version " + LocalVersion + ")" : "") + ". Run a full check to compare contents.";
+                    if (Verified) text = "Up to date: every file matches the server.";
+                    else if (ExactByRecord && UnverifiedFiles > 0)
+                        text = "No difference found, but " + UnverifiedFiles + (UnverifiedFiles == 1 ? " file cannot" : " files cannot") + " be compared without reading " + (UnverifiedFiles == 1 ? "it" : "them")
+                            + (ProbablyDifferFiles > 0 ? " (" + ProbablyDifferFiles + " probably differ)" : "") + "; " + UnchangedFiles + " are unchanged since they were last verified (size and modification time). Run a full check to read the files.";
+                    else if (ExactByRecord)
+                        text = "Up to date by the last record" + (LocalVersion != 0 ? " (version " + LocalVersion + ")" : "") + ": " + UnchangedFiles + " files are unchanged since they were last verified (size and modification time). Run a full check to compare contents.";
+                    else text = "Up to date by file sizes" + (LocalVersion != 0 ? " (version " + LocalVersion + ")" : "") + ". Run a full check to compare contents.";
                     break;
                 case UpdateState.UpdateAvailable:
                     text = ChangedFiles > 0
-                        ? "Update available" + versions + ": " + ChangedFiles + (ChangedFiles == 1 ? " file differs" : " files differ") + ", up to " + Size(DownloadBytes) + " to download" + (Verified ? "." : " (by file sizes).")
-                        : "Your version is behind the server" + versions + ". File sizes match: run a full check to see what changed.";
+                        ? "Update available" + versions + ": " + ChangedFiles + (ChangedFiles == 1 ? " file differs" : " files differ") + ", up to " + Size(DownloadBytes) + " to download" + Basis() + UnverifiedNote()
+                        : "Your version is behind the server" + versions + (ExactByRecord ? ". No file differs by the last record: run a full check to see what changed." : ". File sizes match: run a full check to see what changed.");
                     break;
                 case UpdateState.NoIndex: text = "The server has not indexed this game yet."; break;
                 case UpdateState.ServerUpdating: text = "The server is updating the game. Try again in a few minutes."; break;
@@ -71,11 +87,17 @@ internal sealed class UpdateStatus
         }
     }
 
+    private string Basis() => Verified ? "." : ExactByRecord ? " (by the last record)." : " (by file sizes).";
+
+    private string UnverifiedNote() => ExactByRecord && UnverifiedFiles > 0
+        ? " " + UnverifiedFiles + (UnverifiedFiles == 1 ? " other file cannot" : " other files cannot") + " be compared without reading " + (UnverifiedFiles == 1 ? "it" : "them") + (ProbablyDifferFiles > 0 ? " (" + ProbablyDifferFiles + " probably differ)" : "") + ": run a full check."
+        : "";
+
     private string Tail()
     {
         var text = "";
         if (Detail.Length > 0 && (State == UpdateState.Error || State == UpdateState.Unsupported)) text += " " + Detail;
-        if (State == UpdateState.UpdateAvailable && Verified && ChangedFiles > 0 && LocalVersion != 0 && LocalVersion == ServerVersion && !HotfixBuild && (!ManagedBySteam || SteamUpdateOffered)) text += " The version matches but files differ: UPDATE repairs them.";
+        if (State == UpdateState.UpdateAvailable && (Verified || ExactByRecord) && ChangedFiles > 0 && LocalVersion != 0 && LocalVersion == ServerVersion && !HotfixBuild && (!ManagedBySteam || SteamUpdateOffered)) text += " The version matches but files differ: UPDATE repairs them.";
         if (Unfinished && (!ManagedBySteam || SteamUpdateOffered) && (State == UpdateState.UpToDate || State == UpdateState.UpdateAvailable)) text += " A previous update was not finished: UPDATE checks every file against the server and finishes it.";
         if (ManagedBySteam && State != UpdateState.Unsupported)
         {
@@ -149,10 +171,16 @@ internal static class UpdateChecker
             }
             if (manifest.ClientVersion != 0) status.ServerVersion = manifest.ClientVersion;
 
-            var plan = await Task.Run(() => req.FullCheck ? UpdatePlanner.PlanByHash(manifest, root, progress ?? ((a, b) => { }), ct) : UpdatePlanner.PlanBySize(manifest, root, ct), ct).ConfigureAwait(false);
+            // the quick check is exact when the launcher's record says what every file looked like when it was last verified
+            var record = req.FullCheck || status.Unfinished ? null : InstallRecord.ReadTrusted(root, false);
+            var plan = await Task.Run(() => req.FullCheck ? UpdatePlanner.PlanByHash(manifest, root, progress ?? ((a, b) => { }), ct) : record != null ? UpdatePlanner.PlanByRecord(manifest, root, record, ct) : UpdatePlanner.PlanBySize(manifest, root, ct), ct).ConfigureAwait(false);
             if (plan == null) { status.State = UpdateState.Error; status.Detail = "A path in the manifest is too long for this folder."; return status; }
 
             status.Verified = plan.Hashed;
+            status.ExactByRecord = plan.ByRecord;
+            status.UnchangedFiles = plan.Unchanged;
+            status.UnverifiedFiles = plan.Unverified;
+            status.ProbablyDifferFiles = plan.ProbablyDiffers;
             status.MissingFiles = plan.Missing;
             status.ChangedFiles = plan.Changed;
             status.DownloadBytes = plan.DownloadBytes;
@@ -161,12 +189,31 @@ internal static class UpdateChecker
             else if (!plan.Hashed && status.HotfixBuild) status.State = UpdateState.UpdateAvailable;
             else if (!plan.Hashed && status.Behind && !string.Equals(recorded, info.ManifestId, StringComparison.Ordinal)) status.State = UpdateState.UpdateAvailable;
             else status.State = UpdateState.UpToDate;
+            // a full pass that found nothing wrong is worth keeping: the record (only inside .skynet-update) lets later updates and checks skip unchanged files
+            if (req.FullCheck && plan.Changed == 0 && !status.Unfinished && (!status.ManagedBySteam || status.SteamUpdateOffered))
+                status.RecordWritten = SaveRecord(root, manifest, plan);
             return status;
         }
         finally
         {
             if (clientOverride == null) client.Dispose();
         }
+    }
+
+    // Writes files.json (and nothing else) from a full pass that found no difference; skipped when another launcher holds the folder or the folder is a link.
+    private static bool SaveRecord(string root, ClientManifest manifest, UpdatePlan plan)
+    {
+        try
+        {
+            var folder = InstallRecord.Folder(root);
+            if (PathSafety.HasReparse(root, folder)) return false;
+            Directory.CreateDirectory(folder);
+            using var gate = new FileStream(Path.Combine(folder, "lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            var files = manifest.Files.Where(f => !SKYNET.Content.ContentExclusions.IsExcluded(f.Path)).ToList();
+            InstallRecord.WriteFiles(root, InstallRecord.VerifiedRows(root, files, plan.Matched, plan.VerifiedAt, InstallRecord.ReadRecord(root)));
+            return true;
+        }
+        catch (Exception) { return false; }
     }
 
     // Maps a non-Ok answer onto the status; true when the check cannot go on.

@@ -21,6 +21,8 @@ internal static partial class UpdateSelfCheck
         public string PartialReplace = "";           // a File.Replace error code: really moves dest to backup, then throws it
         public bool CorruptAfterReplace;
         public bool FailBackupRestore;
+        public Action<string>? OnBackupDelete;        // called when a finished swap deletes its backup: after the read-back, before the stamp is taken
+        public override void Delete(string path) { base.Delete(path); if (OnBackupDelete != null && path.Contains("backup")) OnBackupDelete(path); }
         public Func<string, long>? FreeByPath;
         public int Copies;
         public override long FreeSpace(string path) => FreeByPath != null ? FreeByPath(path) : FreeFn != null ? FreeFn() : Free ?? base.FreeSpace(path);
@@ -174,6 +176,7 @@ internal static partial class UpdateSelfCheck
         public Action? BeforeAcf;
         public Action<string>? AcfHook;
         public Func<string, long, string?>? Alt;
+        public bool Trust = true, Force;
         public Task<ApplyResult> Go(Fake f, string root, CancellationToken ct = default)
         {
             return UpdateApplier.ApplyAsync(new ApplyRequest
@@ -183,7 +186,8 @@ internal static partial class UpdateSelfCheck
                 Delay = DelayFn ?? ((ms, c) => { lock (Delays) Delays.Add(ms); c.ThrowIfCancellationRequested(); return Task.CompletedTask; }),
                 Progress = p => OnProgress?.Invoke(p),
                 EnsureSteamClosed = EnsureClosed, SteamRunning = SteamRunning, BeforeAcf = BeforeAcf, AcfHook = AcfHook, AltBackupFolder = Alt,
-                Now = () => new DateTimeOffset(2026, 12, 4, 13, 0, 0, TimeSpan.Zero)
+                Now = () => new DateTimeOffset(2026, 12, 4, 13, 0, 0, TimeSpan.Zero),
+                TrustRecord = Trust, ForceCompare = Force
             }, ct);
         }
     }
@@ -269,10 +273,10 @@ internal static partial class UpdateSelfCheck
         Check(r.Outcome == ApplyOutcome.LocalNewer && r.Message.Contains("7010") && r.Message.Contains("7007") && Snapshot(rootNew) == snapNew && fake.FileHits == hitsBefore && NoUpdateFolder(rootNew), "downgrade: local 7010 vs server 7007 => nothing written, nothing requested, message names both");
         Serve(fake, C, 7010, "mC", 300);
         r = await h.Go(fake, rootNew);
-        Check(r.Outcome == ApplyOutcome.AlreadyCurrent && Snapshot(rootNew) == snapNew, "downgrade: equal version => nothing, says you already have it");
+        Check(r.Outcome == ApplyOutcome.AlreadyCurrent && SnapshotGame(rootNew) == SnapshotGame2(snapNew), "downgrade: equal version => no game file touched, says you already have it");
         Serve(fake, C, 7010, "mC2", 999);
         r = await h.Go(fake, rootNew);
-        Check(r.Outcome == ApplyOutcome.AlreadyCurrent && Snapshot(rootNew) == snapNew, "downgrade: same version, higher server build (hotfix) => nothing");
+        Check(r.Outcome == ApplyOutcome.AlreadyCurrent && SnapshotGame(rootNew) == SnapshotGame2(snapNew), "downgrade: same version, higher server build (hotfix) => no game file touched");
         Serve(fake, B, 7007, "mB", 200);
         var rootBlind = NewInstall(work, "blind", A);
         File.WriteAllText(P(rootBlind, "game/dota/steam.inf"), "garbage");
@@ -834,7 +838,8 @@ internal static partial class UpdateSelfCheck
         var root5c = NewInstall(work, "adv5clean", B);
         var snap5 = Snapshot(root5c);
         r = await h.Go(fake, root5c);
-        Check(r.Outcome == ApplyOutcome.AlreadyCurrent && Snapshot(root5c) == snap5 && NoUpdateFolder(root5c), "adv5: with no record and nothing different, UPDATE says current and writes nothing");
+        Check(r.Outcome == ApplyOutcome.AlreadyCurrent && SnapshotGame(root5c) == SnapshotGame2(snap5) && InstallRecord.ReadHeader(root5c) == null && InstallRecord.ReadRecord(root5c)?.Count == B.Count && !Directory.Exists(P(root5c, ".skynet-update/staging")),
+            "adv5: with no record and nothing different, UPDATE says current and writes only files.json (no install header, no game file)");
 
         // adv2: read-only files
         var root2 = NewInstall(work, "adv2", A);

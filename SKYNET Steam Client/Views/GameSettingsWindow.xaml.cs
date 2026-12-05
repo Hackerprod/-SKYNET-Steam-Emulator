@@ -273,8 +273,12 @@ public partial class GameSettingsWindow : Window
         try
         {
             if (!uint.TryParse(TAppId.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var appId)) appId = _game.AppId;
+            // the last check found differing files: compare even when the version says "already current"; after a full check do not let the record vouch for any file
+            var last = _lastStatus;
+            var foundDiffs = last != null && last.State == UpdateState.UpdateAvailable && last.ChangedFiles > 0;
             var req = new ApplyRequest
             {
+                ForceCompare = foundDiffs && (last!.Verified || last.ExactByRecord), TrustRecord = !(foundDiffs && last!.Verified),
                 ExePath = TExe.Text.Trim(), AppId = appId, BaseUrl = App.Server.BaseUrl, Token = SessionTokenAsync,
                 EnsureSteamClosed = closeSteam ? (ct => SteamCloser.CloseAsync(new SteamCloseDeps(), ct, sec => Dispatcher.BeginInvoke(new Action(() => ShowClosingSteam(sec))))) : null,
                 Progress = p => Dispatcher.BeginInvoke(new Action(() => ShowApplyProgress(p))),

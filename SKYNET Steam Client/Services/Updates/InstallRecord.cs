@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SKYNET.Content;
 
 namespace SKYNET.Client.Services.Updates;
 
@@ -93,8 +94,20 @@ internal static class InstallRecord
         AtomicWrite(Path.Combine(Folder(root), "install.json"), ms.ToArray());
     }
 
-    /// <summary>Relative path -> (size, mtime ticks) of the last applied manifest; null when there is no usable record.</summary>
-    public static Dictionary<string, (long Size, long Ticks)>? ReadFiles(string root)
+    /// <summary>One row of files.json: what a file looked like when the launcher last verified it. Fp is null for a row without a content fingerprint (never trusted).</summary>
+    internal readonly struct RecordRow
+    {
+        public RecordRow(long size, long ticks, string? fp) { Size = size; Ticks = ticks; Fp = fp; }
+        public long Size { get; }
+        public long Ticks { get; }
+        public string? Fp { get; }
+    }
+
+    /// <summary>
+    /// The rows of files.json. Rows are [path, size, ticks] or [path, size, ticks, fp]; a row whose fp is not exactly 32 hex characters is read as one
+    /// without fp. Anything else (another length, a wrong type, a repeated path, text that is not a JSON array) means there is no usable record.
+    /// </summary>
+    public static Dictionary<string, RecordRow>? ReadRecord(string root)
     {
         try
         {
@@ -103,18 +116,94 @@ internal static class InstallRecord
             if (!info.Exists || info.Length > MaxFilesBytes) return null;
             using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
             if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
-            var map = new Dictionary<string, (long, long)>(StringComparer.OrdinalIgnoreCase);
+            var map = new Dictionary<string, RecordRow>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in doc.RootElement.EnumerateArray())
             {
-                if (item.ValueKind != JsonValueKind.Array || item.GetArrayLength() != 3) return null;
-                map[item[0].GetString() ?? ""] = (item[1].GetInt64(), item[2].GetInt64());
+                if (item.ValueKind != JsonValueKind.Array) return null;
+                var n = item.GetArrayLength();
+                if (n != 3 && n != 4) return null;
+                if (item[0].ValueKind != JsonValueKind.String || item[1].ValueKind != JsonValueKind.Number || item[2].ValueKind != JsonValueKind.Number) return null;
+                string? fp = null;
+                if (n == 4)
+                {
+                    if (item[3].ValueKind != JsonValueKind.String) return null;
+                    var t = item[3].GetString() ?? "";
+                    if (IsFingerprint(t)) fp = t;
+                }
+                var key = item[0].GetString() ?? "";
+                if (map.ContainsKey(key)) return null;
+                map[key] = new RecordRow(item[1].GetInt64(), item[2].GetInt64(), fp);
             }
             return map;
         }
         catch (Exception) { return null; }
     }
 
+    /// <summary>
+    /// The rows for the files of a manifest: a file with a verified stamp gets its fingerprint (only when the stamp passes the racy rule), any other existing file a
+    /// row without one (so a later update still knows it may delete it). Rows of <paramref name="carry"/> for paths the manifest does not list are kept as they were.
+    /// </summary>
+    internal static List<(string Path, long Size, long Ticks, string? Fp)> VerifiedRows(string root, IEnumerable<ManifestFile> files, IReadOnlyDictionary<string, (long Size, long Ticks)> stats,
+        IReadOnlyDictionary<string, long> verifiedAt, IReadOnlyDictionary<string, RecordRow>? carry)
+    {
+        var list = new List<(string, long, long, string?)>();
+        var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in files)
+        {
+            listed.Add(f.Path);
+            if (stats.TryGetValue(f.Path, out var st))
+            {
+                var ok = verifiedAt.TryGetValue(f.Path, out var at) && UpdatePlanner.Recordable(st.Ticks, at);
+                list.Add((f.Path, st.Size, st.Ticks, ok ? f.Fingerprint : null));
+                continue;
+            }
+            if (!ContentPathRules.TryResolve(root, f.Path, out var path)) continue;
+            try
+            {
+                var fi = new FileInfo(path);
+                if (fi.Exists) list.Add((f.Path, fi.Length, fi.LastWriteTimeUtc.Ticks, null));
+            }
+            catch (Exception) { }
+        }
+        if (carry != null)
+            foreach (var kv in carry)
+                if (!listed.Contains(kv.Key)) list.Add((kv.Key, kv.Value.Size, kv.Value.Ticks, kv.Value.Fp));
+        return list;
+    }
+
+    /// <summary>
+    /// The record, only when it may vouch for files: it is readable and holds at least one fingerprint, and the header is absent, clean or (with
+    /// <paramref name="allowUpdating"/>) an interrupted update. An install that needs repair, or whose header exists but cannot be read, has none.
+    /// </summary>
+    public static Dictionary<string, RecordRow>? ReadTrusted(string root, bool allowUpdating)
+    {
+        var h = ReadHeader(root);
+        if (h == null ? File.Exists(Path.Combine(Folder(root), "install.json")) : (h.State != "clean" && !(allowUpdating && h.State == "updating"))) return null;
+        var rec = ReadRecord(root);
+        return rec != null && rec.Values.Any(r => r.Fp != null) ? rec : null;
+    }
+
+    public static bool IsFingerprint(string t)
+    {
+        if (t.Length != 32) return false;
+        foreach (var c in t) if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) return false;
+        return true;
+    }
+
+    /// <summary>Relative path -> (size, mtime ticks) of the last applied manifest; null when there is no usable record.</summary>
+    public static Dictionary<string, (long Size, long Ticks)>? ReadFiles(string root)
+    {
+        var rec = ReadRecord(root);
+        if (rec == null) return null;
+        var map = new Dictionary<string, (long, long)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in rec) map[kv.Key] = (kv.Value.Size, kv.Value.Ticks);
+        return map;
+    }
+
     public static void WriteFiles(string root, IEnumerable<(string Path, long Size, long Ticks)> files)
+        => WriteFiles(root, files.Select(f => (f.Path, f.Size, f.Ticks, (string?)null)));
+
+    public static void WriteFiles(string root, IEnumerable<(string Path, long Size, long Ticks, string? Fp)> files)
     {
         using var ms = new MemoryStream();
         using (var w = new Utf8JsonWriter(ms))
@@ -126,6 +215,7 @@ internal static class InstallRecord
                 w.WriteStringValue(f.Path);
                 w.WriteNumberValue(f.Size);
                 w.WriteNumberValue(f.Ticks);
+                if (f.Fp != null) w.WriteStringValue(f.Fp);
                 w.WriteEndArray();
             }
             w.WriteEndArray();
@@ -138,7 +228,11 @@ internal static class InstallRecord
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var tmp = path + ".tmp";
-        File.WriteAllBytes(tmp, data);
+        using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            fs.Write(data, 0, data.Length);
+            fs.Flush(true);
+        }
         if (File.Exists(path)) File.Replace(tmp, path, null, true);
         else File.Move(tmp, path);
     }

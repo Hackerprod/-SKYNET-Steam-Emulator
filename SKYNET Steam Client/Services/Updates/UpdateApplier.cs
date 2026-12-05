@@ -64,6 +64,10 @@ internal sealed class ApplyRequest
     public Action<string>? AcfHook { get; set; }
     /// <summary>Folder for per-file backups on another drive, given the bytes it must hold; null when none. The default looks at the temp folder and other fixed drives.</summary>
     public Func<string, long, string?>? AltBackupFolder { get; set; }
+    /// <summary>Files the last record vouches for (the same size and write time, and a fingerprint equal to the server's) are not read. False reads every file (the window sets it after a full check found differences).</summary>
+    public bool TrustRecord { get; set; } = true;
+    /// <summary>Compare the files even when the version and the record say "already current" (the window sets it when the last check found differing files).</summary>
+    public bool ForceCompare { get; set; }
 }
 
 /// <summary>The settings window's decision on whether UPDATE can be offered, from the last check. Final authority stays with the runner.</summary>
@@ -81,8 +85,8 @@ internal static class UpdateGate
             return false;
         }
         if (s.Unfinished && (s.State == UpdateState.UpToDate || s.State == UpdateState.UpdateAvailable) && !(s.LocalVersion > s.ServerVersion && s.ServerVersion != 0)) return true;
-        // same version but a full check found different files (a damaged install, or a record that was lost): UPDATE repairs them
-        if (s.State == UpdateState.UpdateAvailable && s.Verified && s.ChangedFiles > 0 && s.ServerVersion != 0 && s.LocalVersion == s.ServerVersion) return true;
+        // same version but a full check (or the exact check by the last record) found different files (a damaged install, or a record that was lost): UPDATE repairs them
+        if (s.State == UpdateState.UpdateAvailable && (s.Verified || s.ExactByRecord) && s.ChangedFiles > 0 && s.ServerVersion != 0 && s.LocalVersion == s.ServerVersion) return true;
         // same version, but the server has a newer build than the recorded one (a hotfix): a normal check is enough
         if (s.State == UpdateState.UpdateAvailable && s.HotfixBuild) return true;
         if (s.State != UpdateState.UpdateAvailable) { reason = s.State == UpdateState.UpToDate ? "Nothing to update." : "Not available right now."; return false; }

@@ -142,8 +142,16 @@ internal sealed partial class ApplyRun
 
         // before the swap starts: whatever happens inside the commit, no hash of the old file stays for a replan
         _hashes.Remove(rel);
+        _stats.Remove(rel); _verifiedAt.Remove(rel);
+        _preMatch = (-1, -1);
         await CommitAsync(file, full, partPath, ct).ConfigureAwait(false);
-        try { var fi = new FileInfo(full); _stats[rel] = (fi.Length, fi.LastWriteTimeUtc.Ticks); } catch (Exception) { }
+        // the stamp counts only if the file is still what it was when the read-back started: stat, read-back, stat again
+        try
+        {
+            var fi = new FileInfo(full);
+            if (fi.Exists && _preMatch.Size == fi.Length && _preMatch.Ticks == fi.LastWriteTimeUtc.Ticks) { _stats[rel] = _preMatch; _verifiedAt[rel] = _preMatchAt; }
+        }
+        catch (Exception) { }
         _journal.Remove(rel);
         _journal.Flush(true);
     }
@@ -225,6 +233,10 @@ internal sealed partial class ApplyRun
             }
         }
     }
+
+    // length and write time of the swapped-in file just before it was read back, and the clock then (see ProcessFileAsync)
+    private (long Size, long Ticks) _preMatch;
+    private long _preMatchAt;
 
     private static bool Matches(string path, ManifestFile file)
     {
@@ -332,6 +344,8 @@ internal sealed partial class ApplyRun
                 }
             }
 
+            try { var pre = new FileInfo(dest); _preMatch = pre.Exists ? (pre.Length, pre.LastWriteTimeUtc.Ticks) : (-1, -1); } catch (Exception) { _preMatch = (-1, -1); }
+            _preMatchAt = UpdatePlanner.NowTicks();
             if (!Matches(dest, file))
             {
                 // the new file did not read back right: put the previous one back

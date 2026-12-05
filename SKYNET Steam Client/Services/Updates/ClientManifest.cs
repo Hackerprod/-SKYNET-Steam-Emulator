@@ -9,6 +9,21 @@ internal sealed class ManifestFile
     public string Path { get; }
     public long Size { get; }
     public byte[] Chunks { get; }
+
+    private string? _fp;
+    /// <summary>The server's description of this file's content in 32 hex characters (SHA-256 of the chunk-hash list, first 16 bytes).</summary>
+    public string Fingerprint
+    {
+        get
+        {
+            if (_fp != null) return _fp;
+            byte[] h;
+            using (var sha = System.Security.Cryptography.SHA256.Create()) h = sha.ComputeHash(Chunks);
+            var sb = new System.Text.StringBuilder(32);
+            for (var i = 0; i < 16; i++) sb.Append(h[i].ToString("x2"));
+            return _fp = sb.ToString();
+        }
+    }
 }
 
 /// <summary>The server's content manifest as the launcher needs it. Every path goes through the shared rules; anything doubtful rejects the whole manifest.</summary>

@@ -17,6 +17,8 @@ internal sealed partial class ApplyRun
     private bool _acfOnly;
     // length and write time of every manifest file at the moment it was last verified (hashed when planned, or after its own swap)
     private Dictionary<string, (long Size, long Ticks)> _stats = new(StringComparer.OrdinalIgnoreCase);
+    // when each of those was verified (clock ticks before the read; long.MaxValue for a file an earlier record vouches for)
+    private Dictionary<string, long> _verifiedAt = new(StringComparer.OrdinalIgnoreCase);
 
     private const string SteamOpenMessage = "Close Steam and press UPDATE again. Steam's helper (steamwebhelper) can take a few seconds to exit after the window closes.";
 
