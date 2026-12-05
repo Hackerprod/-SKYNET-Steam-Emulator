@@ -10,6 +10,9 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\P2PTransportProtocol.cs" Link="Protocol\P2PTransportProtocol.cs" />
+    <Compile Include="..\Shared\ContentPathRules.cs" Link="ContentShared\ContentPathRules.cs" />
+    <Compile Include="..\Shared\ContentExclusions.cs" Link="ContentShared\ContentExclusions.cs" />
+    <Compile Include="..\Shared\ContentHasher.cs" Link="ContentShared\ContentHasher.cs" />
     <Compile Remove="GC\**\tools\**\*.cs" />
     <Content Remove="GC\**\tools\**\bin\**\*" />
     <Content Remove="GC\**\tools\**\obj\**\*" />

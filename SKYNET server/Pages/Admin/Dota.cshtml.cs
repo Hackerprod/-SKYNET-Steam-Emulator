@@ -20,6 +20,7 @@ public class DotaModel : PageModel
 
     private readonly SteamApiStateService _state;
     private readonly GameUpdateService _updates;
+    private readonly ContentService _content;
     private readonly AdminAuditService _audit;
 
     public ApiAdminOverview Overview { get; private set; } = new();
@@ -40,8 +41,11 @@ public class DotaModel : PageModel
 
     public GameUpdateSnapshot UpdateSnapshot { get; private set; } = new();
 
-    public DotaModel(SteamApiStateService state, GameUpdateService updates, AdminAuditService audit)
+    public ContentSnapshot ContentSnapshot { get; private set; } = new();
+
+    public DotaModel(SteamApiStateService state, GameUpdateService updates, ContentService content, AdminAuditService audit)
     {
+        _content = content;
         _state = state;
         _updates = updates;
         _audit = audit;
@@ -154,6 +158,31 @@ public class DotaModel : PageModel
 
     public IActionResult OnPostCancelUpdate() => UpdateAction("game.update.cancel", _updates.Cancel(UpdateAppId), string.Empty);
 
+    // ---- content index (what the launchers download from; built only on request) ----
+
+    public IActionResult OnGetContentStatus()
+    {
+        Response.Headers["Cache-Control"] = "no-store";
+        return new JsonResult(new { success = true, status = _content.GetSnapshot(UpdateAppId) });
+    }
+
+    public IActionResult OnPostBuildIndex(bool force) => ContentAction("game.index.start", _content.StartIndex(UpdateAppId, force, CurrentActor()), force ? "confirmed" : string.Empty);
+
+    public IActionResult OnPostCancelIndex() => ContentAction("game.index.cancel", _content.CancelIndex(UpdateAppId), string.Empty);
+
+    private IActionResult ContentAction(string action, GameUpdateStartResult result, string mode)
+    {
+        Audit(action, result.Accepted, mode);
+        if (Request.Headers["X-Requested-With"] != "XMLHttpRequest")
+        {
+            StatusMessage = result.Accepted ? result.Message : "Could not start: " + result.Message;
+            return RedirectToPage();
+        }
+
+        Response.Headers["Cache-Control"] = "no-store";
+        return new JsonResult(new { success = result.Accepted, message = result.Message, status = _content.GetSnapshot(UpdateAppId) });
+    }
+
     private IActionResult UpdateAction(string action, GameUpdateStartResult result, string mode)
     {
         Audit(action, result.Accepted, mode);
@@ -210,6 +239,7 @@ public class DotaModel : PageModel
 
         DotaClientVersion = overview.DotaCosmetics.ClientVersion;
         UpdateSnapshot = _updates.GetSnapshot(UpdateAppId);
+        ContentSnapshot = _content.GetSnapshot(UpdateAppId);
         return Page();
     }
 

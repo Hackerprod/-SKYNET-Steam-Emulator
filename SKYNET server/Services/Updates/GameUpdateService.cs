@@ -190,6 +190,12 @@ public sealed class GameUpdateService
         }
     }
 
+    /// <summary>Shared with the content index: an update owns the folder from its first moment, so the index never runs with it and clients see "refreshing".</summary>
+    public ContentGate? ContentGate { get; set; }
+
+    /// <summary>Called with the app id and the result kind when an update job ends (before the folder is released).</summary>
+    public Action<uint, string>? UpdateFinished { get; set; }
+
     // current job (all guarded by _sync)
     private Task? _job;
     private uint _jobApp;
@@ -641,6 +647,11 @@ public sealed class GameUpdateService
                 return Refuse($"Not enough free space to start: {Gb(free)} free, at least {Gb(_options.MinFreeBytes)} needed. Free some space and try again.");
             }
 
+            if (ContentGate != null && !ContentGate.TryEnter(appId, ContentGate.Update))
+            {
+                return Refuse("The content index is being built. Try again when it finishes.");
+            }
+
             Begin(appId, UpdatePhase.Starting, verify);
             SetJob(Task.Factory.StartNew(() => RunUpdate(app, verify, actor), TaskCreationOptions.LongRunning));
             started = true;
@@ -650,6 +661,7 @@ public sealed class GameUpdateService
         {
             if (!started)
             {
+                ContentGate?.Exit(appId, ContentGate.Update);
                 _gate.Exit();
             }
         }
@@ -896,6 +908,7 @@ public sealed class GameUpdateService
             try { sampling.Wait(TimeSpan.FromSeconds(2)); } catch (AggregateException) { /* display only */ }
             try
             {
+                try { UpdateFinished?.Invoke(app.AppId, kind); } catch (Exception ex) when (ex is not OutOfMemoryException) { _logger.LogWarning("update follow-up failed: {Type}", ex.GetType().Name); }
                 var state = _store.Load(app.AppId);
                 state.LastResultKind = kind;
                 state.LastResultMessage = message;
@@ -916,6 +929,7 @@ public sealed class GameUpdateService
             }
             finally
             {
+                ContentGate?.Exit(app.AppId, ContentGate.Update);
                 SetPhase(UpdatePhase.Idle);
                 _gate.Exit();
             }

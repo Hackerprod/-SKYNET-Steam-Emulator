@@ -134,6 +134,13 @@ if (args.Contains("--verify-updates"))
     return;
 }
 
+// Self-check of the game content index and its client API: incremental index, exclusions, path rules, ranges, refreshing state, concurrency.
+if (args.Contains("--verify-client-updates"))
+{
+    Environment.ExitCode = ContentSelfCheck.Run(Console.WriteLine) ? 0 : 1;
+    return;
+}
+
 // Self-check of the per-coordinator switch: persistence, silent drop when disabled, lifecycle races, audit, admin gating.
 if (args.Contains("--verify-gc-switch"))
 {
@@ -208,6 +215,7 @@ builder.Services.AddSingleton(sp => new SteamCmdService(
     new WorkshopProcessRunner(),
     sp.GetRequiredService<ILogger<SteamCmdService>>(),
     sp.GetRequiredService<SteamCmdGate>()));
+builder.Services.AddSingleton<ContentGate>();
 builder.Services.AddSingleton(sp => new GameUpdateService(
     GameUpdateOptions.FromConfiguration(builder.Configuration),
     new WorkshopProcessRunner(),
@@ -219,6 +227,24 @@ builder.Services.AddSingleton(sp => new GameUpdateService(
     () => { var r = sp.GetRequiredService<SteamApiStateService>().RefreshDotaClientVersionFromSteamInf(); return r.Success ? r.ClientVersion : (uint?)null; },
     (actor, action, target, detail) => sp.GetRequiredService<AdminAuditService>().Record(actor, action, target, detail),
     logger: sp.GetRequiredService<ILogger<GameUpdateService>>(),
+    stopping: sp.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping)
+{
+    ContentGate = sp.GetRequiredService<ContentGate>()
+});
+builder.Services.AddSingleton(sp => new ContentService(
+    dataRoot,
+    new ContentOptions(),
+    sp.GetRequiredService<ContentGate>(),
+    sp.GetRequiredService<GameUpdateService>(),
+    new WindowsGameProcessProbe(),
+    () => sp.GetRequiredService<DotaDedicatedServerSupervisor>().CountLive(),
+    appId =>
+    {
+        var snapshot = sp.GetRequiredService<GameUpdateService>().GetSnapshot(appId);
+        return (snapshot.InstalledUsed.ToString(System.Globalization.CultureInfo.InvariantCulture), snapshot.SteamInfVersion, snapshot.SteamInfDate);
+    },
+    (actor, action, target, detail) => sp.GetRequiredService<AdminAuditService>().Record(actor, action, target, detail),
+    logger: sp.GetRequiredService<ILogger<ContentService>>(),
     stopping: sp.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping));
 builder.Services.AddSingleton<WorkshopMetadataClient>();
 builder.Services.AddSingleton<WorkshopRateLimiter>();
@@ -272,6 +298,10 @@ app.MapMcp("/mcp");
 }
 
 app.Services.GetRequiredService<WorkshopStorage>().CleanupStaleWorkAreas();
+{
+    var contentService = app.Services.GetRequiredService<ContentService>();
+    app.Services.GetRequiredService<GameUpdateService>().UpdateFinished = contentService.OnUpdateFinished;
+}
 _ = app.Services.GetRequiredService<DotaDB>();
 _ = app.Services.GetRequiredService<DedicatedServerService>();
 
@@ -740,6 +770,7 @@ api.MapGet("/workshop/items/{publishedFileId}", (
 });
 
 WorkshopClientApi.Map(api, app);
+ContentClientApi.Map(api);
 
 api.MapPut("/workshop/items/{publishedFileId}", (
     HttpRequest request,

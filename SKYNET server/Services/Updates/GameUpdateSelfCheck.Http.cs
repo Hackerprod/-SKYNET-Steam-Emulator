@@ -79,6 +79,7 @@ public static partial class GameUpdateSelfCheck
         builder.Services.AddSingleton(state);
         builder.Services.AddSingleton(audit);
         builder.Services.AddSingleton(rig.Service);
+        builder.Services.AddSingleton(new ContentService(Path.Combine(dir, "contentdata"), new ContentOptions(), new ContentGate(), rig.Service, new StaticProbe(), () => 0, _ => ("1", 1, string.Empty)));
         var app = builder.Build();
         app.MapRazorPages();
         app.MapGet("/_token", (HttpContext context, IAntiforgery antiforgery) => Results.Text(antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty));
