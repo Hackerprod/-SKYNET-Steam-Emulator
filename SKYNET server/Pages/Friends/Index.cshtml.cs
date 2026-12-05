@@ -6,7 +6,7 @@ using SKYNET_server.Services;
 
 namespace SKYNET_server.Pages.Friends;
 
-public class IndexModel : PageModel
+public class IndexModel : StatusPageModel
 {
     private readonly SteamApiStateService _state;
 
@@ -19,9 +19,6 @@ public class IndexModel : PageModel
 
     [BindProperty]
     public ulong FriendSteamId { get; set; }
-
-    [TempData]
-    public string StatusMessage { get; set; } = string.Empty;
 
     public IndexModel(SteamApiStateService state)
     {
@@ -73,7 +70,7 @@ public class IndexModel : PageModel
     {
         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
             return new JsonResult(new { success, message });
-        StatusMessage = message;
+        SetStatus(message, success);
         return RedirectToPage();
     }
 }

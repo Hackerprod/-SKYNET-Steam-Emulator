@@ -13,7 +13,7 @@ namespace SKYNET_server.Pages.Admin;
 /// through <see cref="GcCatalogService"/>; no game is named here.
 /// </summary>
 [AdminRequestGate(IndexModel.MaxBodyBytes)]
-public class IndexModel : PageModel
+public class IndexModel : StatusPageModel
 {
     public const long MaxBodyBytes = 8 * 1024;
     private const int RecentChanges = 20;
@@ -60,9 +60,6 @@ public class IndexModel : PageModel
 
     [BindProperty]
     public int GsPortStart { get; set; } = 27025;
-
-    [TempData]
-    public string StatusMessage { get; set; } = string.Empty;
 
     public object CoordinatorsState { get; private set; } = new { };
 
@@ -261,7 +258,7 @@ public class IndexModel : PageModel
     {
         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
             return new JsonResult(new { success, message });
-        StatusMessage = message;
+        SetStatus(message, success);
         return RedirectToPage();
     }
 

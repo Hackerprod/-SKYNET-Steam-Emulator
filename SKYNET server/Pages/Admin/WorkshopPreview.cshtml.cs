@@ -11,16 +11,13 @@ namespace SKYNET_server.Pages.Admin;
 /// the client file name and type are never used (the bytes are checked by header and stored under a fixed name).
 /// </summary>
 [AdminRequestGate(WorkshopPreviewModel.MaxBodyBytes, MaxMultipartBytes = WorkshopPreviewModel.MaxBodyBytes)]
-public class WorkshopPreviewModel : PageModel
+public class WorkshopPreviewModel : StatusPageModel
 {
     public const long MaxBodyBytes = 2L * 1024 * 1024 + 64 * 1024;
 
     private readonly SteamApiStateService _state;
     private readonly WorkshopAdminService _workshop;
     private readonly AdminAuditService _audit;
-
-    [TempData]
-    public string StatusMessage { get; set; } = string.Empty;
 
     public WorkshopPreviewModel(SteamApiStateService state, WorkshopAdminService workshop, AdminAuditService audit)
     {
@@ -80,7 +77,7 @@ public class WorkshopPreviewModel : PageModel
             return new JsonResult(new { success = result.Success, message = result.Message, id = result.PublishedFileId.ToString() });
         }
 
-        StatusMessage = (result.Success ? string.Empty : "Could not complete: ") + result.Message;
+        SetStatus((result.Success ? string.Empty : "Could not complete: ") + result.Message, result.Success);
         return RedirectToPage("/Admin/Workshop");
     }
 }

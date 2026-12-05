@@ -10,16 +10,13 @@ namespace SKYNET_server.Pages.Admin;
 /// no bound parameters on purpose (binding would read the form before the checks); it reads the form itself.
 /// </summary>
 [AdminRequestGate(WorkshopUploadModel.MaxBodyBytes, MaxMultipartBytes = WorkshopUploadModel.MaxBodyBytes)]
-public class WorkshopUploadModel : PageModel
+public class WorkshopUploadModel : StatusPageModel
 {
     public const long MaxUploadBytes = 256L * 1024 * 1024;
     public const long MaxBodyBytes = MaxUploadBytes + 1024 * 1024;
 
     private readonly WorkshopAdminService _workshop;
     private readonly WorkshopStorage _storage;
-
-    [TempData]
-    public string StatusMessage { get; set; } = string.Empty;
 
     public WorkshopUploadModel(WorkshopAdminService workshop, WorkshopStorage storage)
     {
@@ -81,7 +78,7 @@ public class WorkshopUploadModel : PageModel
             return new JsonResult(new { success = result.Success, message = result.Message, id = result.PublishedFileId.ToString() });
         }
 
-        StatusMessage = (result.Success ? string.Empty : "Could not complete: ") + result.Message;
+        SetStatus((result.Success ? string.Empty : "Could not complete: ") + result.Message, result.Success);
         return RedirectToPage("/Admin/Workshop");
     }
 }

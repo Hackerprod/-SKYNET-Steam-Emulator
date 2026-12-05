@@ -12,7 +12,7 @@ namespace SKYNET_server.Pages.Admin;
 /// refuses non-admins before any body is read and caps the request body (these forms carry a path or a number).
 /// </summary>
 [AdminRequestGate(DotaModel.MaxBodyBytes)]
-public class DotaModel : PageModel
+public class DotaModel : StatusPageModel
 {
     public const long MaxBodyBytes = 16 * 1024;
 
@@ -35,9 +35,6 @@ public class DotaModel : PageModel
 
     [BindProperty]
     public uint DotaClientVersion { get; set; }
-
-    [TempData]
-    public string StatusMessage { get; set; } = string.Empty;
 
     public GameUpdateSnapshot UpdateSnapshot { get; private set; } = new();
 
@@ -64,7 +61,7 @@ public class DotaModel : PageModel
         var message = result.Success ? $"Catalog updated: {result.ItemCount} items, {result.HeroCount} heroes." : $"Could not import catalog: {result.Message}";
         if (Request.Headers["X-Requested-With"] != "XMLHttpRequest")
         {
-            StatusMessage = message;
+            SetStatus(message, result.Success);
             return RedirectToPage();
         }
 
@@ -91,7 +88,7 @@ public class DotaModel : PageModel
         var message = result.Success ? result.Message : $"Could not set Dota path: {result.Message}";
         if (Request.Headers["X-Requested-With"] != "XMLHttpRequest")
         {
-            StatusMessage = message;
+            SetStatus(message, result.Success);
             return RedirectToPage();
         }
 
@@ -179,7 +176,7 @@ public class DotaModel : PageModel
         Audit(action, result.Accepted, mode);
         if (Request.Headers["X-Requested-With"] != "XMLHttpRequest")
         {
-            StatusMessage = result.Accepted ? result.Message : "Could not start: " + result.Message;
+            SetStatus(result.Accepted ? result.Message : "Could not start: " + result.Message, result.Accepted);
             return RedirectToPage();
         }
 
@@ -193,7 +190,7 @@ public class DotaModel : PageModel
         var isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
         if (!isAjax)
         {
-            StatusMessage = result.Accepted ? result.Message : "Could not start: " + result.Message;
+            SetStatus(result.Accepted ? result.Message : "Could not start: " + result.Message, result.Accepted);
             return RedirectToPage();
         }
 
@@ -256,7 +253,7 @@ public class DotaModel : PageModel
             return new JsonResult(new { success = result.Success, message, clientVersion = result.ClientVersion });
         }
 
-        StatusMessage = message;
+        SetStatus(message, result.Success);
         return RedirectToPage();
     }
 }

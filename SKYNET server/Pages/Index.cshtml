@@ -4,11 +4,7 @@
     var friendOnline = Model.Snapshot.Friends.Count(f => f.Status != "Offline");
 }
 
-@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
-{
-    var isError = Model.StatusMessage.StartsWith("Could not") || Model.StatusMessage.StartsWith("Invalid") || Model.StatusMessage.StartsWith("Select");
-    <script>showToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.StatusMessage)), '@(isError ? "error" : "success")')</script>
-}
+<partial name="_StatusToast" model="Model" />
 
 <div class="space-y-6">
     <!-- Profile Hero -->

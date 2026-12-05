@@ -1,0 +1,6 @@
+@model SKYNET_server.Pages.StatusPageModel
+@* The toast of a message left by the previous request. The style comes from Model.StatusKind, never from the message text. *@
+@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+{
+    <script>showToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.StatusMessage)), '@(Model.StatusKind == StatusKind.Error ? "error" : "success")')</script>
+}

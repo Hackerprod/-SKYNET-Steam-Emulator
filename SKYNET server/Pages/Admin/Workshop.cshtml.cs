@@ -11,7 +11,7 @@ namespace SKYNET_server.Pages.Admin;
 /// caps the request body.
 /// </summary>
 [AdminRequestGate(WorkshopModel.MaxBodyBytes)]
-public class WorkshopModel : PageModel
+public class WorkshopModel : StatusPageModel
 {
     /// <summary>Every handler of this page takes small forms; the zip upload has its own page (<see cref="WorkshopUploadModel"/>).</summary>
     public const long MaxBodyBytes = 256 * 1024;
@@ -26,9 +26,6 @@ public class WorkshopModel : PageModel
     public WorkshopFetchStatus Fetch { get; private set; } = new();
     public WorkshopDotaBuild? DotaBuild { get; private set; }
     public IReadOnlyList<WorkshopSuggestionState> Suggestions { get; private set; } = Array.Empty<WorkshopSuggestionState>();
-
-    [TempData]
-    public string StatusMessage { get; set; } = string.Empty;
 
     public WorkshopModel(SteamApiStateService state, WorkshopAdminService workshop, AdminAuditService audit)
     {
@@ -104,7 +101,7 @@ public class WorkshopModel : PageModel
             return new JsonResult(new { success = result.Success, message = result.Message, started = result.Success });
         }
 
-        StatusMessage = (result.Success ? string.Empty : "Could not start: ") + result.Message;
+        SetStatus((result.Success ? string.Empty : "Could not start: ") + result.Message, result.Success);
         return RedirectToPage();
     }
 
@@ -119,7 +116,7 @@ public class WorkshopModel : PageModel
             return new JsonResult(new { success = result.Success, message = result.Message, started = result.Success, id = itemId });
         }
 
-        StatusMessage = (result.Success ? string.Empty : "Could not start: ") + result.Message;
+        SetStatus((result.Success ? string.Empty : "Could not start: ") + result.Message, result.Success);
         return RedirectToPage();
     }
 
@@ -142,7 +139,7 @@ public class WorkshopModel : PageModel
             return new JsonResult(new { success = result.Success, message = result.Message, started = result.Success, id = id.ToString() });
         }
 
-        StatusMessage = (result.Success ? string.Empty : "Could not start: ") + result.Message;
+        SetStatus((result.Success ? string.Empty : "Could not start: ") + result.Message, result.Success);
         return RedirectToPage();
     }
 
@@ -230,7 +227,7 @@ public class WorkshopModel : PageModel
             return new JsonResult(new { success = result.Success, message = result.Message, id = result.PublishedFileId.ToString() });
         }
 
-        StatusMessage = (result.Success ? string.Empty : "Could not complete: ") + result.Message;
+        SetStatus((result.Success ? string.Empty : "Could not complete: ") + result.Message, result.Success);
         return RedirectToPage();
     }
 

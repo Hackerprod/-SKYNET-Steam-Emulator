@@ -11,11 +11,7 @@
 }
 
 <div class="space-y-6">
-@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
-{
-    var isError = Model.StatusMessage.StartsWith("Could not");
-    <script>showToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.StatusMessage)), '@(isError ? "error" : "success")')</script>
-}
+<partial name="_StatusToast" model="Model" />
 
     <section class="rounded-2xl border border-skynet-border bg-skynet-card p-6">
         <p class="text-[10px] font-black uppercase tracking-[0.22em] text-skynet-accent">Admin</p>

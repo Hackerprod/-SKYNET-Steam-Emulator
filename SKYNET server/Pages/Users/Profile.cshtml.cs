@@ -6,7 +6,7 @@ using SKYNET_server.Services;
 
 namespace SKYNET_server.Pages.Users;
 
-public class ProfileModel : PageModel
+public class ProfileModel : StatusPageModel
 {
     private readonly SteamApiStateService _state;
 
@@ -14,9 +14,6 @@ public class ProfileModel : PageModel
 
     [BindProperty(SupportsGet = true)]
     public ulong SteamId { get; set; }
-
-    [TempData]
-    public string StatusMessage { get; set; } = string.Empty;
 
     public ProfileModel(SteamApiStateService state)
     {
@@ -63,7 +60,7 @@ public class ProfileModel : PageModel
             };
         }
 
-        StatusMessage = result.Success ? result.Message : "Could not update the relationship. " + result.Message;
+        SetStatus(result.Success ? result.Message : "Could not update the relationship. " + result.Message, result.Success);
         return RedirectToPage(new { steamId = SteamId });
     }
 }
