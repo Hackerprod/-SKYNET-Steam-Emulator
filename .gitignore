@@ -352,7 +352,8 @@ __pycache__/
 .vscode/
 .agents/
 skills-lock.json
-.claude/
+.claude/*
+!.claude/skills/
 GC-JS-Migration-Roadmap.md
 graphify-out/
 .codegraph/
@@ -362,7 +363,6 @@ graphify-out/
 !/.github/ISSUE_TEMPLATE/
 !/.github/workflows/
 /.codex/
-AGENTS.md
 # Bundled third-party tools / SDK (kept out of the repo, matches upstream trim)
 /Tools/
 # !tools/packages.config
