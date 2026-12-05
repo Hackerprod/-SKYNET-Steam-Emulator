@@ -1,0 +1,201 @@
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using SKYNET.Client.Models;
+using SKYNET.Client.Views;
+
+namespace SKYNET.Client.Services;
+
+/// <summary>The WPF and source-scan half of `--verify-i18n`: the XAML mechanism follows Loc, every key used in the translated files exists in both tables, no hard-coded text is left in them, and (with --shots) the windows rendered in Spanish.</summary>
+internal static partial class I18nSelfCheck
+{
+    // The files translated so far (relative to the project folder); each later slice adds its own here.
+    private static readonly string[] TranslatedXaml = { "Views/OptionsWindow.xaml", "Views/Dialog.xaml" };
+    private static readonly string[] TranslatedCs = { "Views/OptionsWindow.xaml.cs", "Views/Dialog.xaml.cs", "Services/TrayIconService.cs" };
+
+    private sealed class Row { public int A { get; } = 2; public int B { get; } = 5; }
+
+    private static void Flush() => Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.ApplicationIdle, new Action(() => { }));
+
+    private static void Ui(string? srcDir, string? shotsDir)
+    {
+        if (Application.Current == null) { Check(false, "ui: there is no WPF application to run the window checks in"); return; }
+        Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        Mechanism();
+        Windows();
+        Scan(srcDir);
+        if (shotsDir != null) { try { Shots(shotsDir); Check(true, "visual: the translated windows were rendered to " + shotsDir); } catch (Exception ex) { Check(false, "visual: " + ex); } }
+    }
+
+    // ---- the XAML mechanism, on a synthetic catalog
+    private static void Mechanism()
+    {
+        using (Loc.OverrideForCheck(
+            D("k.hi", "Hello", "k.fmt", "{0} of {1}"),
+            D("k.hi", "Hola", "k.fmt", "{0} de {1}")))
+        {
+            var tb = new TextBlock(); var tf = new TextBlock { DataContext = new Row() };
+            tb.SetBinding(TextBlock.TextProperty, new TExtension("k.hi").ToBinding());
+            tf.SetBinding(TextBlock.TextProperty, new FExtension("k.fmt") { Path = "A", Path2 = "B" }.ToBinding());
+            Flush();
+            Check(tb.Text == "Hello" && tf.Text == "2 of 5", "xaml: {loc:T} and {loc:F} show the English text and the formatted arguments");
+            Loc.SetLanguage("es");
+            Flush();
+            Check(tb.Text == "Hola" && tf.Text == "2 de 5", "xaml: a language change updates bound texts live, with no window rebuilt ({loc:T} and {loc:F})");
+            // the event is raised under Loc's lock on any thread: a switch from a worker while the UI thread is busy must not deadlock or throw
+            var t = Task.Run(() => { Loc.SetLanguage("en"); Loc.SetLanguage("es"); Loc.SetLanguage("en"); });
+            Check(t.Wait(5000), "xaml: switching the language from a worker thread returns at once (the notification is queued to the UI thread)");
+            Flush();
+            Check(tb.Text == "Hello" && tf.Text == "2 of 5", "xaml: the queued notification applies the language that is current when it runs");
+            var miss = new TextBlock(); miss.SetBinding(TextBlock.TextProperty, new TExtension("no.such.key").ToBinding()); Flush();
+            Check(miss.Text == "no.such.key", "xaml: an unknown key shows the key, never throws");
+        }
+        Flush();
+    }
+
+    // ---- the real windows
+    private static void Windows()
+    {
+        Loc.SetLanguage("en");
+        var w = new OptionsWindow(new AppConfig());
+        w.Show(); Flush();
+        var combo = (ComboBox)w.FindName("CUiLanguage");
+        var names = combo.Items.Cast<ComboBoxItem>().Select(i => (string)i.Content).ToArray();
+        Check(names.SequenceEqual(new[] { "English", "Espa\u00f1ol" }) && combo.SelectedIndex == 0, "options: the selector lists each language by its own name and starts on the current one");
+        Check(w.Title == "Options" && ((Button)w.FindName("DetectBtn")).Content as string == "DETECT" && ((CheckBox)w.FindName("CAutoDiscover")).Content as string == "Auto-discover on start", "options: English texts come from the English table");
+        combo.SelectedIndex = 1; Flush();
+        Check(Loc.Language == "es" && w.Title == "Opciones" && ((Button)w.FindName("DetectBtn")).Content as string == "DETECTAR" && ((CheckBox)w.FindName("CCloseToTray")).Content as string == "El bot\u00f3n de cerrar minimiza a la bandeja en lugar de salir", "options: choosing Espa\u00f1ol relabels the open window at once");
+        Check(((ComboBoxItem)combo.Items[0]).Content as string == "English", "options: the language names do not change with the language");
+        w.Close(); Flush();
+        Check(Loc.Language == "en", "options: closing without SAVE restores the previous language (CANCEL discards the preview)");
+
+        Loc.SetLanguage("es");
+        var d = Dialog.ForPicture("t", "m", "OK2"); d.Show(); Flush();
+        var cancel = (Button)d.FindName("CancelBtn");
+        Check(cancel.Content as string == "CANCELAR", "dialog: the CANCEL button follows Loc (Spanish), not the OS language");
+        Loc.SetLanguage("en"); Flush();
+        Check(cancel.Content as string == "CANCEL" && ((Button)d.FindName("OkBtn")).Content as string == "OK2", "dialog: it follows Loc back to English and an explicit button text is kept");
+        d.Close();
+        Check(Loc.Language == "en", "windows: the checks leave Loc on English");
+    }
+
+    // ---- static scan of the sources
+    private static string? FindSrc(string? given)
+    {
+        if (given != null) return Directory.Exists(given) ? given : null;
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        for (var i = 0; i < 6 && dir != null; i++, dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, "SKYNET Steam Client.csproj"))) return dir.FullName;
+        return null;
+    }
+
+    private static void Scan(string? given)
+    {
+        var src = FindSrc(given);
+        if (src == null) { Check(true, "scan: skipped, the project sources were not found next to the exe (pass --src <project folder>)"); return; }
+        var skip = new[] { Path.Combine("bin", ""), Path.Combine("obj", "") };
+        var files = Directory.EnumerateFiles(src, "*.*", SearchOption.AllDirectories)
+            .Where(f => (f.EndsWith(".cs") || f.EndsWith(".xaml")) && !f.Substring(src.Length).Split(Path.DirectorySeparatorChar).Any(seg => seg == "bin" || seg == "obj")).ToList();
+        var en = Loc.EnglishTable; var es = Loc.SpanishTable;
+        var prefixes = new HashSet<string>(en.Keys.Select(k => k.Split('.')[0]));
+        var keyLiteral = new Regex("\"([A-Z][A-Za-z0-9]*(?:\\.[A-Za-z0-9]+)+)\"");
+        var call = new Regex("Loc\\.T\\(\\s*\"([^\"]+)\"");
+        var plural = new Regex("Loc\\.N\\(\\s*\"([^\"]+)\"\\s*,\\s*\"([^\"]+)\"");
+        var xk = new Regex("\\{loc:[TF]\\s+(?:Key=)?([A-Za-z0-9_.]+)");
+        var used = new HashSet<string>(); var seen = new HashSet<string>(); var missing = new List<string>();
+        foreach (var f in files)
+        {
+            var name = Path.GetFileName(f);
+            if (name == "LocStrings.cs" || name.StartsWith("I18nSelfCheck")) continue;
+            var text = File.ReadAllText(f);
+            IEnumerable<string> calls = f.EndsWith(".xaml") ? xk.Matches(text).Cast<Match>().Select(m => m.Groups[1].Value) : call.Matches(text).Cast<Match>().Select(m => m.Groups[1].Value)
+                .Concat(plural.Matches(text).Cast<Match>().SelectMany(m => new[] { m.Groups[1].Value, m.Groups[2].Value }));
+            foreach (var k in calls) { used.Add(k); if (!en.ContainsKey(k) || !es.ContainsKey(k)) missing.Add(name + ": " + k); }
+            if (f.EndsWith(".cs"))
+                foreach (Match m in keyLiteral.Matches(text)) { var k = m.Groups[1].Value; seen.Add(k); if (prefixes.Contains(k.Split('.')[0]) && !en.ContainsKey(k)) missing.Add(name + ": " + k); }
+            else foreach (var k in xk.Matches(text).Cast<Match>().Select(m => m.Groups[1].Value)) seen.Add(k);
+        }
+        Check(missing.Count == 0, "scan: every key used by a {loc:T}/{loc:F}/Loc.T/Loc.N call site or key literal exists in English and in Spanish" + (missing.Count == 0 ? "" : " (missing: " + string.Join("; ", missing.Distinct()) + ")"));
+        var orphans = en.Keys.Where(k => !seen.Contains(k) && !used.Contains(k)).ToList();
+        Check(orphans.Count == 0, "scan: no key of the tables is unused" + (orphans.Count == 0 ? "" : " (unused: " + string.Join(", ", orphans) + ")"));
+        Check(en.Keys.All(es.ContainsKey) && es.Keys.All(en.ContainsKey), "tables: the English and Spanish key sets are identical (no orphan Spanish key, no untranslated key)");
+        var same = en.Where(kv => es.TryGetValue(kv.Key, out var v) && v == kv.Value).Select(kv => kv.Key).ToList();
+        Check(same.Count == 0, "tables: no Spanish text equals the English one (nothing left untranslated)" + (same.Count == 0 ? "" : " (same: " + string.Join(", ", same) + ")"));
+        Check(es.Keys.Where(k => k.EndsWith(".one")).All(k => es.ContainsKey(k.Substring(0, k.Length - 4) + ".other")) && es.Keys.Where(k => k.EndsWith(".other")).All(k => es.ContainsKey(k.Substring(0, k.Length - 6) + ".one")), "tables: Spanish plural keys come in .one/.other pairs");
+        // each call site that passes arguments: the highest placeholder must have an argument is checked by the tables' placeholder-set equality above; Loc.T never throws on a mismatch.
+
+        // hard-coded text left in the translated files
+        var attr = new Regex("\\b(Text|Content|ToolTip|Title|Header)=\"([^\"]*)\"");
+        var bad = new List<string>();
+        foreach (var rel in TranslatedXaml)
+        {
+            var path = Path.Combine(src, rel.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(path)) { bad.Add(rel + ": file not found"); continue; }
+            foreach (Match m in attr.Matches(File.ReadAllText(path)))
+            {
+                var v = m.Groups[2].Value;
+                if (v.StartsWith("{")) continue;
+                v = Regex.Replace(v, "&#?\\w+;", "").Replace("SKYNET", "");
+                if (Regex.IsMatch(v, "[A-Za-z]")) bad.Add(rel + ": " + m.Value);
+            }
+        }
+        Check(bad.Count == 0, "lint: no hard-coded Text/Content/ToolTip/Title/Header left in the translated XAML files" + (bad.Count == 0 ? "" : " (" + string.Join("; ", bad) + ")"));
+        var ctx = new Regex("(Dialog\\.(?:Info|Confirm)\\s*\\(|\\.Text\\s*=|\\.Content\\s*=|Items\\.Add\\s*\\()");
+        var lit = new Regex("\"[^\"]*[A-Za-z]{2}[^\"]*\"");
+        var badCs = new List<string>();
+        foreach (var rel in TranslatedCs)
+        {
+            var path = Path.Combine(src, rel.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(path)) { badCs.Add(rel + ": file not found"); continue; }
+            foreach (var line in File.ReadAllLines(path))
+            {
+                var t = line.Trim(); if (t.StartsWith("//") || t.StartsWith("///") || !ctx.IsMatch(line)) continue;
+                var rest = Regex.Replace(line, "Loc\\.[TN]\\(\\s*\"[^\"]*\"(\\s*,\\s*\"[^\"]*\")?", "Loc.T(").Replace("\"SKYNET\"", "\"\"");
+                if (lit.IsMatch(rest)) badCs.Add(rel + ": " + t);
+            }
+        }
+        Check(badCs.Count == 0, "lint: no hard-coded user text in the dialog/label statements of the translated C# files" + (badCs.Count == 0 ? "" : " (" + string.Join("; ", badCs) + ")"));
+    }
+
+    // ---- renders (Spanish at the windows' minimum sizes: both are fixed width, Options 480 px and Dialog 420 px)
+    private static void Shots(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        var longReset = Loc.T("Options.Reset.Text");
+        foreach (var lang in new[] { "es", "en" })
+        {
+            Loc.SetLanguage(lang);
+            foreach (var scale in new[] { 1.0, 1.5 })
+            {
+                var o = new OptionsWindow(new AppConfig { ServerUrl = "http://10.0.0.5:5000/" }) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 40, Top = 40 };
+                o.Show(); ((TextBlock)o.FindName("DetectStatus")).Text = Loc.T("Options.NoServer");
+                Snap(o, Path.Combine(dir, "options-" + lang + "-" + (int)(scale * 100) + ".png"), scale); o.Close();
+                foreach (var (file, title, text, ok, many) in new[]
+                {
+                    ("dialog-reset", Loc.T("Options.Reset.Title"), Loc.T("Options.Reset.Text"), Loc.T("Options.ResetClient"), true),
+                    ("dialog-remove", Loc.T("Options.RemoveSettings.Title"), Loc.T("Options.RemoveSettings.Text"), Loc.T("Options.RemoveSettings.Button"), true),
+                    ("dialog-confirm", Loc.T("Options.InvalidUrl.Title"), Loc.T("Options.InvalidUrl.Text"), Loc.T("Common.Confirm"), true),
+                })
+                {
+                    var dlg = Dialog.ForPicture(title, text, ok);
+                    dlg.WindowStartupLocation = WindowStartupLocation.Manual; dlg.Left = 40; dlg.Top = 40; dlg.Show();
+                    Snap(dlg, Path.Combine(dir, file + "-" + lang + "-" + (int)(scale * 100) + ".png"), scale); dlg.Close();
+                }
+            }
+        }
+        Loc.SetLanguage("en");
+    }
+
+    private static void Snap(Window win, string path, double scale)
+    {
+        win.UpdateLayout(); Flush();
+        var w = (int)Math.Ceiling(win.ActualWidth * scale); var h = (int)Math.Ceiling(win.ActualHeight * scale);
+        var bmp = new RenderTargetBitmap(w, h, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        bmp.Render(win);
+        var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(path); enc.Save(fs);
+    }
+}

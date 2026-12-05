@@ -23,16 +23,16 @@ public partial class App : Application
 
         TryDeleteDirectory(
             Path.Combine(Path.GetTempPath(), "SKYNETSteamClient"),
-            "Temporary client data",
+            "Reset.TempData",
             report);
 
         if (removeConfiguration)
         {
-            TryDeleteDirectory(ConfigStore.RootDir, "Client configuration and logs", report);
+            TryDeleteDirectory(ConfigStore.RootDir, "Reset.ConfigLogs", report);
         }
         else
         {
-            report.Add("Client configuration and logs: kept.");
+            report.Add(Loc.T("Reset.Kept", Loc.T("Reset.ConfigLogs")));
         }
 
         return string.Join(Environment.NewLine, report);
@@ -44,20 +44,20 @@ public partial class App : Application
         Current.Shutdown();
     }
 
-    private static void TryDeleteDirectory(string path, string description, ICollection<string> report)
+    private static void TryDeleteDirectory(string path, string descriptionKey, ICollection<string> report)
     {
         try
         {
             Directory.Delete(path, recursive: true);
-            report.Add($"{description}: removed.");
+            report.Add(Loc.T("Reset.Removed", Loc.T(descriptionKey)));
         }
         catch (DirectoryNotFoundException)
         {
-            report.Add($"{description}: not found.");
+            report.Add(Loc.T("Reset.NotFound", Loc.T(descriptionKey)));
         }
         catch (Exception ex)
         {
-            report.Add($"{description}: cleanup failed; skipped. {ex.Message}");
+            report.Add(Loc.T("Reset.Failed", Loc.T(descriptionKey), ex.Message));
         }
     }
 

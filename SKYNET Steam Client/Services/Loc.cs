@@ -80,6 +80,14 @@ public static class Loc
         return T(n == 1 ? keyOne : keyOther, args);
     }
 
+    /// <summary>Name of a language in that language itself ("English", "Espa\u00f1ol"), the same text whichever language is active; for the language selector. Unknown codes give English.</summary>
+    public static string NativeName(string? language)
+    {
+        var c = _catalog;
+        var t = string.Equals(language?.Trim(), Spanish, StringComparison.OrdinalIgnoreCase) ? c.Es : c.En;
+        return t.TryGetValue("Loc.NativeName", out var n) && n.Length > 0 ? n : (language ?? English);
+    }
+
     // ---- first-launch detection
 
     /// <summary>
