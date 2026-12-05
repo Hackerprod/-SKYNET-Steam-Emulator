@@ -2,7 +2,7 @@
 @model SKYNET_server.Pages.Captures.ViewModel
 @{
     ViewData["Title"] = Model.SessionName;
-    var labels = new Dictionary<string, string> { ["flows"] = "Flows", ["gc"] = "GC", ["net"] = "Net" };
+    var labels = new Dictionary<string, string> { ["flows"] = L["Captures.Source.Flows"].Value, ["gc"] = L["Captures.Source.Gc"].Value, ["net"] = L["Captures.Source.Net"].Value };
     var icons = new Dictionary<string, string> { ["flows"] = "fa-network-wired", ["gc"] = "fa-comments", ["net"] = "fa-plug" };
 }
 
@@ -67,7 +67,7 @@
 <div class="space-y-6">
     <header class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="flex items-center gap-4 min-w-0">
-            <a asp-page="/Captures/Index" class="w-10 h-10 rounded-lg border border-skynet-border flex items-center justify-center text-skynet-muted hover:text-white hover:border-skynet-accent transition-all shrink-0" title="Captures">
+            <a asp-page="/Captures/Index" class="w-10 h-10 rounded-lg border border-skynet-border flex items-center justify-center text-skynet-muted hover:text-white hover:border-skynet-accent transition-all shrink-0" title="@L["Layout.Nav.Captures"]">
                 <i class="fas fa-arrow-left text-sm"></i>
             </a>
             <div class="min-w-0">
@@ -82,8 +82,8 @@
                 <button type="button" class="cap-tab" data-source="@source"><i class="fas @icons[source] mr-1.5"></i>@labels[source]</button>
             }
         </div>
-            <button type="button" id="capDelete" title="Delete capture" class="cap-danger">
-                <i class="fas fa-trash mr-1.5"></i>Delete
+            <button type="button" id="capDelete" title="@L["Captures.Index.DeleteTitle"]" class="cap-danger">
+                <i class="fas fa-trash mr-1.5"></i>@L["Captures.View.Delete"]
             </button>
         </div>
     </header>
@@ -91,7 +91,7 @@
     @if (Model.Sources.Count == 0)
     {
         <div class="bg-skynet-card border border-skynet-border rounded-xl p-6">
-            <h2 class="font-bold">Empty session</h2>
+            <h2 class="font-bold">@L["Captures.View.EmptySession"]</h2>
         </div>
     }
     else
@@ -99,19 +99,19 @@
         <div class="cap-bar bg-skynet-black/90 custom-blur py-2 flex flex-wrap items-center gap-2">
             <div class="relative flex-1 min-w-[12rem]">
                 <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-skynet-muted text-xs"></i>
-                <input type="text" id="fText" class="cap-input w-full" style="padding-left: 2.25rem" placeholder="Search">
+                <input type="text" id="fText" class="cap-input w-full" style="padding-left: 2.25rem" placeholder="@L["Captures.View.SearchPlaceholder"]">
             </div>
             <select id="fDir" class="cap-input skynet-select" data-for="gc net">
-                <option value="">Any direction</option>
-                <option value="send">send</option>
-                <option value="recv">recv</option>
-                <option value="meta">meta</option>
+                <option value="">@L["Captures.View.AnyDirection"]</option>
+                <option value="send">@("send")</option>
+                <option value="recv">@("recv")</option>
+                <option value="meta">@("meta")</option>
             </select>
-            <input type="text" id="fHost" class="cap-input" style="width: 11rem" placeholder="Host" data-for="flows net">
-            <input type="text" id="fStatus" class="cap-input" style="width: 7rem" placeholder="Status" data-for="flows">
+            <input type="text" id="fHost" class="cap-input" style="width: 11rem" placeholder="@L["Captures.View.HostPlaceholder"]" data-for="flows net">
+            <input type="text" id="fStatus" class="cap-input" style="width: 7rem" placeholder="@L["Captures.View.StatusPlaceholder"]" data-for="flows">
             <select id="fApp" class="cap-input skynet-select" data-for="gc"></select>
             <span id="capCount" class="cap-chip blue"></span>
-            <button type="button" class="cap-btn" id="capRefresh" title="Refresh"><i class="fas fa-rotate"></i></button>
+            <button type="button" class="cap-btn" id="capRefresh" title="@L["Captures.View.Refresh"]"><i class="fas fa-rotate"></i></button>
         </div>
 
         <div class="cap-panes">
@@ -139,10 +139,24 @@
     var API = '/api/captures/' + encodeURIComponent(SESSION);
     var ROW_H = 34, CHUNK = 100;
     var WIDTHS = {
-        '#': '64px', 'Time': '96px', 'Dir': '64px', 'Msg': '64px', 'Method': '72px', 'Status': '64px',
-        'Req': '72px', 'Res': '72px', 'Size': '72px', 'Type': '140px', 'Layer': '60px', 'Call': '110px', 'Thread': '90px'
+        '#': '64px', 'Time': '96px', 'Dir': '64px', 'Msg': '64px', 'Method': '72px', 'Status': '64px', // i18n-ignore: server column and field names, never shown as they are
+        'Req': '72px', 'Res': '72px', 'Size': '72px', 'Type': '140px', 'Layer': '60px', 'Call': '110px', 'Thread': '90px' // i18n-ignore: server column and field names, never shown as they are
     };
-    var SIZE_COLUMNS = { 'Req': 1, 'Res': 1, 'Size': 1 };
+    var SIZE_COLUMNS = { 'Req': 1, 'Res': 1, 'Size': 1 }; // i18n-ignore: server column and field names, never shown as they are
+    var COLUMN_LABEL = { Time: 'Js.Captures.ColTime', Method: 'Js.Captures.ColMethod', 'Host / Path': 'Js.Captures.ColHostPath', Status: 'Js.Captures.ColStatus', Req: 'Js.Captures.ColReq', Res: 'Js.Captures.ColRes', Type: 'Js.Captures.ColType', Dir: 'Js.Captures.ColDir', Msg: 'Js.Captures.ColMsg', Name: 'Js.Captures.ColName', Size: 'Js.Captures.ColSize', Layer: 'Js.Captures.ColLayer', Call: 'Js.Captures.ColCall', Peer: 'Js.Captures.ColPeer', Thread: 'Js.Captures.ColThread' }; // i18n-ignore: server column and field names, never shown as they are
+    var FIELD_LABEL = { Flow: 'Js.Captures.FieldFlow', Client: 'Js.Captures.FieldClient', Process: 'Js.Captures.FieldProcess', Destination: 'Js.Captures.FieldDestination', 'Upstream TLS': 'Js.Captures.FieldUpstreamTls', 'Request time': 'Js.Captures.FieldRequestTime', Method: 'Js.Captures.FieldMethod', Version: 'Js.Captures.FieldVersion', 'Backend module': 'Js.Captures.FieldBackendModule', 'Backend mode': 'Js.Captures.FieldBackendMode', Status: 'Js.Captures.FieldStatus', 'Response time': 'Js.Captures.FieldResponseTime', Duration: 'Js.Captures.FieldDuration', Sent: 'Js.Captures.FieldSent', Received: 'Js.Captures.FieldReceived', Records: 'Js.Captures.FieldRecords', Line: 'Js.Captures.FieldLine', Time: 'Js.Captures.FieldTime', Direction: 'Js.Captures.FieldDirection', 'Message type': 'Js.Captures.FieldMessageType', Name: 'Js.Captures.FieldName', Size: 'Js.Captures.FieldSize', Note: 'Js.Captures.FieldNote', Decode: 'Js.Captures.FieldDecode', Layer: 'Js.Captures.FieldLayer', Call: 'Js.Captures.FieldCall', Peer: 'Js.Captures.FieldPeer', Socket: 'Js.Captures.FieldSocket', 'TLS context': 'Js.Captures.FieldTlsContext', Thread: 'Js.Captures.FieldThread', Detail: 'Js.Captures.FieldDetail' }; // i18n-ignore: server column and field names, never shown as they are
+    var NOTE_LABEL = { 'no body': 'Js.Captures.NoteNoBody', 'empty': 'Js.Captures.NoteEmpty', 'empty body': 'Js.Captures.NoteEmptyBody' }; // i18n-ignore: server column and field names, never shown as they are
+    var TITLE_LABEL = { 'Records': 'Js.Captures.SectionRecords', 'WebSocket frames': 'Js.Captures.SectionFrames', 'Message header': 'Js.Captures.SectionHeader', 'Body wire format': 'Js.Captures.SectionWire', 'Raw message': 'Js.Captures.SectionRaw' }; // i18n-ignore: server column and field names, never shown as they are
+    var PART_LABEL = { Request: 'Js.Captures.SectionRequest', Response: 'Js.Captures.SectionResponse' }; // i18n-ignore: server column and field names, never shown as they are
+    // Texts the server writes in English (column names, field names, section titles) are translated here for display only; anything unknown is shown as it is.
+    function tr(map, text) { return Object.prototype.hasOwnProperty.call(map, text) ? SN.t(map[text]) : text; }
+    function sectionTitle(title) {
+        if (Object.prototype.hasOwnProperty.call(TITLE_LABEL, title)) return SN.t(TITLE_LABEL[title]);
+        var m = /^(Request|Response) (headers|body)$/.exec(title);
+        if (m) return SN.t(m[2] === 'headers' ? 'Js.Captures.SectionHeaders' : 'Js.Captures.SectionBody', SN.t(PART_LABEL[m[1]]));
+        m = /^Decoded (.+)$/.exec(title);
+        return m ? SN.t('Js.Captures.SectionDecoded', m[1]) : title;
+    }
     var $ = function (id) { return document.getElementById(id); };
     var scroll = $('capScroll'), spacer = $('capSpacer'), head = $('capHead'), empty = $('capEmpty'), detail = $('capDetail');
     var st = { source: null, columns: [], total: 0, matched: 0, chunks: {}, pending: {}, gen: 0, selId: null, selIdx: -1, apps: [] };
@@ -176,8 +190,8 @@
 
     function api(path) {
         return fetch(path, { credentials: 'same-origin' }).then(function (r) {
-            if (r.status === 401) throw new Error('Session expired. Sign in again.');
-            if (!r.ok) throw new Error('Request failed (' + r.status + ')');
+            if (r.status === 401) throw new Error(SN.t('Js.Captures.SessionExpired'));
+            if (!r.ok) throw new Error(SN.t('Js.Captures.RequestFailed', r.status));
             return r.json();
         });
     }
@@ -195,10 +209,10 @@
 
     function chipFor(column, value, tone) {
         var cls = 'cap-chip';
-        if (column === 'Method') {
-            var m = { GET: 'blue', POST: 'green', PUT: 'yellow', PATCH: 'yellow', DELETE: 'red' };
+        if (column === 'Method') { // i18n-ignore: server column and field names, never shown as they are
+            var m = { GET: 'blue', POST: 'green', PUT: 'yellow', PATCH: 'yellow', DELETE: 'red' }; // i18n-ignore: server column and field names, never shown as they are
             cls += ' ' + (m[value] || '');
-        } else if (column === 'Status') {
+        } else if (column === 'Status') { // i18n-ignore: server column and field names, never shown as they are
             var n = parseInt(value, 10);
             cls += n >= 500 ? ' red' : n >= 400 ? ' yellow' : n >= 300 ? ' blue' : n >= 200 ? ' green' : '';
         } else {
@@ -210,16 +224,16 @@
     function cellFor(column, value) {
         var td = el('div', 'cap-cell');
         if (value === '' || value === undefined) return td;
-        if (column === 'Method' || column === 'Status' || column === 'Dir') {
+        if (column === 'Method' || column === 'Status' || column === 'Dir') { // i18n-ignore: server column and field names, never shown as they are
             td.appendChild(chipFor(column, value));
         } else if (SIZE_COLUMNS[column]) {
             td.className += ' cap-right cap-mono cap-dim';
             td.textContent = fmtSize(value);
-        } else if (column === '#' || column === 'Time' || column === 'Thread' || column === 'Msg') {
+        } else if (column === '#' || column === 'Time' || column === 'Thread' || column === 'Msg') { // i18n-ignore: server column and field names, never shown as they are
             td.className += ' cap-mono cap-dim';
             td.textContent = value;
         } else {
-            td.className += column === 'Peer' || column === 'Host / Path' ? ' cap-mono' : '';
+            td.className += column === 'Peer' || column === 'Host / Path' ? ' cap-mono' : ''; // i18n-ignore: server column and field names, never shown as they are
             td.textContent = value;
             td.title = value;
         }
@@ -232,7 +246,7 @@
         head.style.minWidth = minWidth();
         spacer.style.minWidth = minWidth();
         st.columns.forEach(function (c) {
-            var h = el('div', SIZE_COLUMNS[c] ? 'cap-right' : '', c);
+            var h = el('div', SIZE_COLUMNS[c] ? 'cap-right' : '', tr(COLUMN_LABEL, c));
             head.appendChild(h);
         });
     }
@@ -308,7 +322,7 @@
             st.chunks[0] = page.rows;
             spacer.style.height = (st.matched * ROW_H) + 'px';
             updateCount();
-            if (!st.matched) showEmpty('fa-inbox', st.total ? 'No matches' : 'No calls');
+            if (!st.matched) showEmpty('fa-inbox', st.total ? SN.t('Js.Captures.NoMatches') : SN.t('Js.Captures.NoCalls'));
             render();
         }).catch(function (e) { showEmpty('fa-triangle-exclamation', e.message); });
     }
@@ -354,7 +368,7 @@
     }
 
     function copyText(text) {
-        var done = function () { if (window.showToast) showToast('Copied', 'success'); };
+        var done = function () { if (window.showToast) showToast(SN.t('Js.Captures.Copied'), 'success'); };
         if (navigator.clipboard && window.isSecureContext) {
             navigator.clipboard.writeText(text).then(done);
             return;
@@ -392,20 +406,20 @@
     function sectionEl(s) {
         var box = el('div', 'cap-section');
         var hd = el('div', 'cap-section-head');
-        hd.appendChild(el('h3', '', s.title));
+        hd.appendChild(el('h3', '', sectionTitle(s.title)));
         if (s.kind !== 'text' && s.kind !== 'image' && s.kind !== 'frames') hd.appendChild(el('span', 'cap-chip', s.kind));
         var dl = safeUrl(s.download);
         if (dl) {
             var a = el('a', 'cap-btn');
             a.href = dl + (dl.indexOf('?') >= 0 ? '&' : '?') + 'download=1';
             a.appendChild(el('i', 'fas fa-download'));
-            a.appendChild(document.createTextNode('Full'));
+            a.appendChild(document.createTextNode(SN.t('Js.Captures.Full')));
             hd.appendChild(a);
         }
         if (s.kind !== 'image' && s.text) {
             var b = el('button', 'cap-btn');
             b.type = 'button';
-            b.title = 'Copy';
+            b.title = SN.t('Js.Captures.Copy');
             b.appendChild(el('i', 'fas fa-copy'));
             b.onclick = function () { copyText(s.text); };
             hd.appendChild(b);
@@ -415,14 +429,14 @@
         if (s.kind === 'image' && imgUrl) {
             var img = el('img', 'cap-img');
             img.src = imgUrl;
-            img.alt = s.title;
+            img.alt = sectionTitle(s.title);
             box.appendChild(img);
         } else if (s.kind === 'frames' && s.text) {
             box.appendChild(framesEl(s.text));
         } else if (s.text) {
             box.appendChild(el('pre', 'cap-pre' + (s.kind === 'text' || s.kind === 'json' ? ' wrap' : ''), s.text));
         }
-        if (s.note) box.appendChild(el('div', 'cap-note', s.note));
+        if (s.note) box.appendChild(el('div', 'cap-note', tr(NOTE_LABEL, s.note)));
         return box;
     }
 
@@ -434,7 +448,7 @@
             var dl = el('dl', 'cap-fields');
             d.fields.forEach(function (f) {
                 var box = el('div');
-                box.appendChild(el('dt', '', f[0]));
+                box.appendChild(el('dt', '', tr(FIELD_LABEL, f[0])));
                 box.appendChild(el('dd', '', f[1]));
                 dl.appendChild(box);
             });
@@ -496,7 +510,7 @@
     api(API + '/sources').then(function (info) {
         st.apps = info.apps || [];
         var sel = $('fApp');
-        sel.appendChild(new Option('No GC app', ''));
+        sel.appendChild(new Option(SN.t('Js.Captures.NoGcApp'), ''));
         st.apps.forEach(function (a) { sel.appendChild(new Option(a.appId + ' ' + a.name, a.appId)); });
         if (params.get('app')) sel.value = params.get('app');
         var columns = {};

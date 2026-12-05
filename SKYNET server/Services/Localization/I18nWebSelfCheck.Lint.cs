@@ -10,17 +10,17 @@ namespace SKYNET_server.Services.Localization;
 /// </summary>
 public static partial class I18nWebSelfCheck
 {
-    // Pages and scripts whose text is translated. Developer pages (GcConsole, Backends, Captures, coordinators) and the admin pages are not in the list.
+    // Pages and scripts whose text is translated: every page with visible text (the pages without any, such as the redirect-only ones, are not in the list).
     private static readonly string[] LintPages =
     {
         "Auth/Login.cshtml", "Auth/Register.cshtml", "Setup/Index.cshtml", "Index.cshtml", "Users/Index.cshtml", "Users/Profile.cshtml",
         "Friends/Index.cshtml", "Games/Index.cshtml", "Achievements/Index.cshtml", "Privacy.cshtml", "Error.cshtml",
         "Shared/_LangMenu.cshtml", "Shared/_StatusToast.cshtml",
-        "Admin/Index.cshtml", "Admin/Dota.cshtml", "Admin/Dota/_Installation.cshtml", "Admin/Dota/_Version.cshtml", "Admin/Dota/_Items.cshtml", "Admin/Dota/_Updates.cshtml",
+        "Admin/Index.cshtml", "Admin/_Coordinators.cshtml", "Admin/GcConsole.cshtml", "Backends/Index.cshtml", "Backends/View.cshtml", "Captures/Index.cshtml", "Captures/View.cshtml", "Shared/_Layout.cshtml", "Admin/Dota.cshtml", "Admin/Dota/_Installation.cshtml", "Admin/Dota/_Version.cshtml", "Admin/Dota/_Items.cshtml", "Admin/Dota/_Updates.cshtml",
         "Admin/Dota/_ContentIndex.cshtml", "Admin/Dota/_Workshop.cshtml", "Admin/Workshop.cshtml", "Admin/_WorkshopImportFields.cshtml"
     };
 
-    private static readonly string[] LintScripts = { "setup-wizard.js", "FriendActions.js" };
+    private static readonly string[] LintScripts = { "setup-wizard.js", "FriendActions.js", "BackendsCommon.js", "CaptureDelete.js", "site.js", "CallHelper.js" };
 
     // Names and technical words that are the same in every language.
     private static readonly HashSet<string> NeverTranslated = new(StringComparer.OrdinalIgnoreCase)
@@ -67,7 +67,7 @@ public static partial class I18nWebSelfCheck
         }
 
         LintModels_(check, root);
-        check(problems.Count == 0, $"lint: no English text left in the translated pages and scripts ({LintPages.Length} pages, {LintScripts.Length} scripts){(problems.Count > 0 ? ": " + string.Join(" | ", problems.Take(12)) : "")}");
+        check(problems.Count == 0, $"lint: no English text left in the translated pages and scripts ({LintPages.Length} pages, {LintScripts.Length} scripts){(problems.Count > 0 ? ": " + string.Join(" | ", problems.Take(60)) : "")}");
 
         // The linter itself: it must see what it is for, and the opt-out marker must not hide text that reaches a person.
         check(LintRazor("t", "<p class=\"a\">Hello there</p>").Count == 1 && LintRazor("t", "<input placeholder=\"Your name\">").Count == 1 && LintRazor("t", "<p>@L[\"A.B.C\"] SteamID</p>").Count == 0, "lint self-test: Razor text nodes and attributes");
@@ -426,7 +426,7 @@ public static partial class I18nWebSelfCheck
             problems.AddRange(File.Exists(path) ? LintModel(relative, File.ReadAllLines(path)) : new[] { $"{relative}: file not found" });
         }
 
-        check(problems.Count == 0, $"lint: no English message literal in the translated page models ({LintModels.Length} files){(problems.Count > 0 ? ": " + string.Join(" | ", problems.Take(12)) : "")}");
+        check(problems.Count == 0, $"lint: no English message literal in the translated page models ({LintModels.Length} files){(problems.Count > 0 ? ": " + string.Join(" | ", problems.Take(60)) : "")}");
         check(LintModel("t", new[] { "AjaxResult(true, \"Name updated.\");" }).Count == 1
               && LintModel("t", new[] { "StatusMessage = \"Could not save.\";" }).Count == 1
               && LintModel("t", new[] { "if (StatusMessage.StartsWith(\"x\")) { }" }).Count == 1

@@ -157,7 +157,7 @@
         }
 
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') { cancelConfirm(); closeMobileNav(); closeLangMenus(); }
+            if (e.key === 'Escape') { cancelConfirm(); closeMobileNav(); closeLangMenus(); } // i18n-ignore: key name
         });
 
         function closeLangMenus(except) {
@@ -187,8 +187,8 @@
                         <a asp-page="/Admin/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @adminNavClass">@L["Layout.Nav.Admin"]</a>
                         <a asp-page="/Admin/Dota" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Admin/Dota")">Dota</a>
                         <a asp-page="/Admin/Workshop" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Admin/Workshop")">Workshop</a>
-                        <a asp-page="/Backends/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Backends")">Backends</a>
-                        <a asp-page="/Captures/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Captures")">Captures</a>
+                        <a asp-page="/Backends/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Backends")">@L["Layout.Nav.Backends"]</a>
+                        <a asp-page="/Captures/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Captures")">@L["Layout.Nav.Captures"]</a>
                     }
                 </nav>
             </div>
@@ -242,8 +242,8 @@
                         <a asp-page="/Admin/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @adminNavClass">@L["Layout.Nav.Admin"]</a>
                         <a asp-page="/Admin/Dota" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin/Dota")">Dota</a>
                         <a asp-page="/Admin/Workshop" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin/Workshop")">Workshop</a>
-                        <a asp-page="/Backends/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Backends")">Backends</a>
-                        <a asp-page="/Captures/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Captures")">Captures</a>
+                        <a asp-page="/Backends/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Backends")">@L["Layout.Nav.Backends"]</a>
+                        <a asp-page="/Captures/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Captures")">@L["Layout.Nav.Captures"]</a>
                     }
                 </nav>
                 <div class="p-3 border-t border-skynet-border shrink-0">
@@ -287,7 +287,7 @@
         </main>
     }
 
-    @await RenderSectionAsync("Scripts", required: false)
+    @(await RenderSectionAsync("Scripts", required: false))
 
     <!-- Global Toast + Confirm -->
     <div id="snToast" class="fixed top-4 right-4 left-4 sm:top-6 sm:right-6 sm:left-auto z-[100] hidden max-w-sm w-full pointer-events-none">

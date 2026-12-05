@@ -9,49 +9,49 @@
 <div class="space-y-6">
     <header class="bk-head">
         <div class="bk-head-main">
-            <a asp-page="/Backends/Index" class="bk-back" title="Backends"><i class="fas fa-arrow-left text-sm"></i></a>
+            <a asp-page="/Backends/Index" class="bk-back" title="@L["Layout.Nav.Backends"]"><i class="fas fa-arrow-left text-sm"></i></a>
             <div>
                 <h1 class="bk-h1">@Model.ModuleName</h1>
                 <p class="text-[10px] text-skynet-muted uppercase tracking-widest mt-1">@Model.ModuleId</p>
             </div>
         </div>
-        <button type="button" id="bkReset" class="bk-danger" title="Delete every stored document of this module"><i class="fas fa-trash"></i>Reset data</button>
+        <button type="button" id="bkReset" class="bk-danger" title="@L["Backends.View.ResetTitle"]"><i class="fas fa-trash"></i>@L["Backends.View.ResetButton"]</button>
     </header>
 
     <div id="bkError" class="bk-alert" style="display:none"></div>
     <div class="bk-card"><div class="bk-body" id="bkSummary"></div></div>
 
     <div class="bk-bar">
-        <input type="text" id="fText" class="bk-input bk-grow" placeholder="Filter method, host, path or error..." autocomplete="off" />
+        <input type="text" id="fText" class="bk-input bk-grow" placeholder="@L["Backends.View.FilterPlaceholder"]" autocomplete="off" />
         <select id="fMode" class="bk-input skynet-select">
-            <option value="">All modes</option>
-            <option value="emulated">Emulated</option>
-            <option value="forward">Forwarded</option>
-            <option value="error">Error</option>
-            <option value="websocket">WebSocket</option>
+            <option value="">@L["Backends.View.AllModes"]</option>
+            <option value="emulated">@L["Backends.View.ModeEmulated"]</option>
+            <option value="forward">@L["Backends.View.ModeForward"]</option>
+            <option value="error">@L["Backends.View.ModeError"]</option>
+            <option value="websocket">@L["Backends.View.ModeWebSocket"]</option>
         </select>
         <select id="fStatus" class="bk-input skynet-select">
-            <option value="">All statuses</option>
+            <option value="">@L["Backends.View.AllStatuses"]</option>
             <option value="2xx">2xx</option>
             <option value="3xx">3xx</option>
             <option value="4xx">4xx</option>
             <option value="5xx">5xx</option>
         </select>
-        <button type="button" id="bkPause" class="bk-btn"><i class="fas fa-pause"></i><span>Pause</span></button>
-        <button type="button" id="bkClear" class="bk-btn"><i class="fas fa-eraser"></i>Clear view</button>
-        <span class="bk-count" id="bkCount">0 requests</span>
+        <button type="button" id="bkPause" class="bk-btn"><i class="fas fa-pause"></i><span>@L["Backends.View.Pause"]</span></button>
+        <button type="button" id="bkClear" class="bk-btn"><i class="fas fa-eraser"></i>@L["Backends.View.ClearView"]</button>
+        <span class="bk-count" id="bkCount">@L["Backends.View.RequestsZero"]</span>
     </div>
 
     <div class="bk-panel">
-        <div class="bk-panel-head"><i class="fas fa-right-left"></i><span class="grow">Requests, newest first</span><span class="bk-note" id="bkLive">live</span></div>
+        <div class="bk-panel-head"><i class="fas fa-right-left"></i><span class="grow">@L["Backends.View.PanelRequests"]</span><span class="bk-note" id="bkLive">@L["Backends.View.Live"]</span></div>
         <div class="bk-line bk-colhead bk-dim" id="bkColHead">
-            <div class="bk-cell">Time</div><div class="bk-cell">Method</div><div class="bk-cell">Host and path</div><div class="bk-cell">Mode</div><div class="bk-cell bk-right">Status</div><div class="bk-cell bk-right">Duration</div><div></div>
+            <div class="bk-cell">@L["Backends.View.ColTime"]</div><div class="bk-cell">@L["Backends.View.ColMethod"]</div><div class="bk-cell">@L["Backends.View.ColHostPath"]</div><div class="bk-cell">@L["Backends.View.ColMode"]</div><div class="bk-cell bk-right">@L["Backends.View.ColStatus"]</div><div class="bk-cell bk-right">@L["Backends.View.ColDuration"]</div><div></div>
         </div>
         <div class="bk-scroll" id="bkRows"></div>
     </div>
 
     <div class="bk-panel">
-        <div class="bk-panel-head"><i class="fas fa-terminal"></i><span class="grow">Module console and errors</span><span class="bk-note" id="bkLogCount">0 lines</span></div>
+        <div class="bk-panel-head"><i class="fas fa-terminal"></i><span class="grow">@L["Backends.View.PanelConsole"]</span><span class="bk-note" id="bkLogCount">@L["Backends.View.LinesZero"]</span></div>
         <div class="bk-scroll short" id="bkLogs"></div>
     </div>
 </div>
@@ -77,10 +77,10 @@
             box.textContent = '';
             var top = Bk.el('div', 'bk-top');
             top.appendChild(Bk.stateChips(m));
-            if (m.appIds.length) top.appendChild(Bk.chip('app ' + m.appIds.join(', '), 'blue'));
+            if (m.appIds.length) top.appendChild(Bk.chip(SN.t('Js.Backends.AppIds', m.appIds.join(', ')), 'blue'));
             box.appendChild(top);
             box.appendChild(Bk.hostChips(m));
-            if (m.error) box.appendChild(Bk.el('div', 'bk-alert', 'Last build error: ' + m.error));
+            if (m.error) box.appendChild(Bk.el('div', 'bk-alert', SN.t('Js.Backends.LastBuildError', m.error)));
             box.appendChild(Bk.stats(m));
         }
 
@@ -109,7 +109,7 @@
                 location.href = '/captures/' + encodeURIComponent(r.session) + '?source=flows&call=' + r.call;
             }).catch(function () {
                 button.disabled = false;
-                showToast('No matching row in the capture of this session (it may have been deleted or not recorded).', 'warning');
+                showToast(SN.t('Js.Backends.NoCaptureRow'), 'warning');
             });
         }
 
@@ -123,7 +123,7 @@
             path.title = r.host + r.path;
             line.appendChild(path);
             var mode = Bk.el('div', 'bk-cell c-mode');
-            mode.appendChild(Bk.chip(r.mode, r.mode === 'emulated' ? 'purple' : r.mode === 'error' ? 'red' : r.mode === 'websocket' ? 'green' : 'blue'));
+            mode.appendChild(Bk.chip(Bk.modeLabel(r.mode), r.mode === 'emulated' ? 'purple' : r.mode === 'error' ? 'red' : r.mode === 'websocket' ? 'green' : 'blue'));
             line.appendChild(mode);
             line.appendChild(Bk.el('div', 'bk-cell bk-mono bk-right c-status', r.status ? String(r.status) : '-'));
             line.appendChild(Bk.el('div', 'bk-cell bk-mono bk-dim bk-right c-ms', r.ms + ' ms'));
@@ -131,7 +131,7 @@
             if (r.session) {
                 var go = Bk.el('button', 'bk-icon-btn');
                 go.type = 'button';
-                go.title = 'Open this exchange in Captures';
+                go.title = SN.t('Js.Backends.OpenInCaptures');
                 go.appendChild(Bk.el('i', 'fas fa-arrow-up-right-from-square'));
                 go.onclick = function (e) { e.stopPropagation(); openCapture(r, go); };
                 act.appendChild(go);
@@ -147,19 +147,19 @@
             var copyUrl = Bk.el('button', 'bk-btn');
             copyUrl.type = 'button';
             copyUrl.appendChild(Bk.el('i', 'fas fa-copy'));
-            copyUrl.appendChild(document.createTextNode('Copy URL'));
+            copyUrl.appendChild(document.createTextNode(SN.t('Js.Backends.CopyUrl')));
             copyUrl.onclick = function () { Bk.copy('https://' + r.host + r.path); };
             actions.appendChild(copyUrl);
             if (r.error) {
                 var copyErr = Bk.el('button', 'bk-btn');
                 copyErr.type = 'button';
                 copyErr.appendChild(Bk.el('i', 'fas fa-copy'));
-                copyErr.appendChild(document.createTextNode('Copy error'));
+                copyErr.appendChild(document.createTextNode(SN.t('Js.Backends.CopyError')));
                 copyErr.onclick = function () { Bk.copy(r.error); };
                 actions.appendChild(copyErr);
             }
             open.appendChild(actions);
-            var info = r.method + ' ' + r.host + r.path + '\n' + r.mode + (r.status ? ' / status ' + r.status : '') + ' / ' + r.ms + ' ms' + (r.session ? ' / session ' + r.session : '') + (r.detail ? '\n' + r.detail : '');
+            var info = r.method + ' ' + r.host + r.path + '\n' + r.mode + (r.status ? SN.t('Js.Backends.InfoStatus', r.status) : '') + ' / ' + r.ms + ' ms' + (r.session ? SN.t('Js.Backends.InfoSession', r.session) : '') + (r.detail ? '\n' + r.detail : '');
             open.appendChild(Bk.el('pre', 'bk-pre', info + (r.error ? '\n\n' + r.error : '')));
             root.appendChild(open);
             line.onclick = function () { root.classList.toggle('expanded'); };
@@ -173,8 +173,8 @@
         }
 
         function updateCounts() {
-            $('bkCount').textContent = st.rows.toLocaleString() + (st.rows === 1 ? ' request' : ' requests');
-            $('bkLogCount').textContent = st.logs + (st.logs === 1 ? ' line' : ' lines');
+            $('bkCount').textContent = SN.t(st.rows === 1 ? 'Js.Backends.RequestOne' : 'Js.Backends.RequestMany', st.rows.toLocaleString());
+            $('bkLogCount').textContent = SN.t(st.logs === 1 ? 'Js.Backends.LineOne' : 'Js.Backends.LineMany', st.logs);
         }
 
         function pollRequests() {
@@ -186,7 +186,7 @@
                 st.seq = page.latest;
                 if (first) box.textContent = '';
                 if (!page.rows.length) {
-                    if (first) box.appendChild(emptyNote('No matching requests yet'));
+                    if (first) box.appendChild(emptyNote(SN.t('Js.Backends.NoRequests')));
                     return;
                 }
                 if (first || st.rows === 0) box.textContent = '';
@@ -214,7 +214,7 @@
                 st.logSeq = page.latest;
                 if (first) box.textContent = '';
                 if (!page.rows.length) {
-                    if (first) box.appendChild(emptyNote('The module has not logged anything yet'));
+                    if (first) box.appendChild(emptyNote(SN.t('Js.Backends.NoLogs')));
                     return;
                 }
                 if (st.logs === 0) box.textContent = '';
@@ -248,21 +248,21 @@
         $('bkClear').addEventListener('click', function () {
             st.rows = 0;
             $('bkRows').textContent = '';
-            $('bkRows').appendChild(emptyNote('View cleared, new requests appear here'));
+            $('bkRows').appendChild(emptyNote(SN.t('Js.Backends.ViewCleared')));
             updateCounts();
         });
         $('bkPause').addEventListener('click', function () {
             st.paused = !st.paused;
             this.classList.toggle('on', st.paused);
-            this.querySelector('span').textContent = st.paused ? 'Resume' : 'Pause';
+            this.querySelector('span').textContent = st.paused ? SN.t('Js.Backends.Resume') : SN.t('Js.Backends.Pause');
             this.querySelector('i').className = 'fas ' + (st.paused ? 'fa-play' : 'fa-pause');
-            $('bkLive').textContent = st.paused ? 'paused' : 'live';
+            $('bkLive').textContent = st.paused ? SN.t('Js.Backends.Paused') : SN.t('Js.Backends.Live');
             if (!st.paused) tick();
         });
         $('bkReset').addEventListener('click', function () {
-            showConfirm('Reset data', 'Delete every stored document of ' + NAME + '? The module starts again from an empty state and this cannot be undone.', 'Reset data', 'bg-red-500 text-white hover:bg-red-600', function () {
+            showConfirm(SN.t('Js.Backends.ResetTitle'), SN.t('Js.Backends.ResetBody', NAME), SN.t('Js.Backends.ResetTitle'), 'bg-red-500 text-white hover:bg-red-600', function () {
                 Bk.api(BASE + '/data', { method: 'DELETE' }).then(function (r) {
-                    showToast(r.deleted + (r.deleted === 1 ? ' document' : ' documents') + ' deleted.', 'success');
+                    showToast(SN.t(r.deleted === 1 ? 'Js.Backends.DeletedOne' : 'Js.Backends.DeletedMany', r.deleted), 'success');
                     pollSummary();
                 }).catch(function (e) { showToast(e.message, 'error'); });
             });

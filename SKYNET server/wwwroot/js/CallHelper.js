@@ -17,7 +17,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             // Prevent multiple simultaneous submissions
             if (isSubmitting) {
-                console.log("Form is already being submitted");
+                console.log("Form is already being submitted"); // i18n-ignore: console message, not shown
                 return;
             }
 
@@ -32,12 +32,12 @@ document.addEventListener("DOMContentLoaded", function () {
                 const onComplete = onCompleteFunctionName ? window[onCompleteFunctionName] : null;
 
                 if (onSend && typeof onSend !== "function") {
-                    console.error(`OnSend function not found (${onSendFunctionName})`);
+                    console.error(`OnSend function not found (${onSendFunctionName})`); // i18n-ignore: console message, not shown
                     return;
                 }
 
                 if (onComplete && typeof onComplete !== "function") {
-                    console.error(`OnComplete function not found (${onCompleteFunctionName})`);
+                    console.error(`OnComplete function not found (${onCompleteFunctionName})`); // i18n-ignore: console message, not shown
                     return;
                 }
 
@@ -48,7 +48,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
 
                 if (!shouldContinue) {
-                    console.log("Form submission was cancelled.");
+                    console.log("Form submission was cancelled."); // i18n-ignore: console message, not shown
                     return; // If the user cancels, do not submit the form
                 }
 
@@ -79,7 +79,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     onComplete(data, form);
                 }
             } catch (error) {
-                console.error("Error sending form:", error);
+                console.error("Error sending form:", error); // i18n-ignore: console message, not shown
                 // Tell the page instead of failing silently (e.g. an antiforgery 400 is not JSON).
                 const failed = window[form.getAttribute("OnComplete")];
                 if (typeof failed === "function") {

@@ -1,7 +1,7 @@
 @page "/backends"
 @model SKYNET_server.Pages.Backends.IndexModel
 @{
-    ViewData["Title"] = "Backends";
+    ViewData["Title"] = L["Layout.Nav.Backends"].Value;
 }
 
 <link rel="stylesheet" href="~/css/backends.css" asp-append-version="true" />
@@ -9,10 +9,10 @@
 <div class="space-y-6">
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-            <h1 class="text-3xl font-bold tracking-tight">Backends</h1>
-            <p class="text-[10px] text-skynet-muted uppercase tracking-widest mt-1" id="bkSummary">Loading modules</p>
+            <h1 class="text-3xl font-bold tracking-tight">@L["Layout.Nav.Backends"]</h1>
+            <p class="text-[10px] text-skynet-muted uppercase tracking-widest mt-1" id="bkSummary">@L["Backends.Index.Loading"]</p>
         </div>
-        <span class="bk-chip green"><i class="fas fa-rotate"></i>Hot reload: edits apply on the next request</span>
+        <span class="bk-chip green"><i class="fas fa-rotate"></i>@L["Backends.Index.HotReload"]</span>
     </div>
 
     <div id="bkError" class="bk-alert" style="display:none"></div>
@@ -39,7 +39,7 @@
             top.appendChild(icon);
             var title = Bk.el('div', 'bk-title');
             title.appendChild(Bk.el('p', 'bk-name', m.name));
-            title.appendChild(Bk.el('p', 'bk-sub', m.id + (m.appIds.length ? ' / app ' + m.appIds.join(', ') : '')));
+            title.appendChild(Bk.el('p', 'bk-sub', m.id + (m.appIds.length ? ' / ' + SN.t('Js.Backends.AppIds', m.appIds.join(', ')) : '')));
             top.appendChild(title);
             top.appendChild(Bk.stateChips(m));
             body.appendChild(top);
@@ -56,13 +56,13 @@
             if (!modules.length) {
                 var empty = Bk.el('div', 'bk-card bk-empty');
                 empty.appendChild(Bk.el('i', 'fas fa-cubes'));
-                empty.appendChild(Bk.el('p', 'bk-note', 'No backend modules found'));
+                empty.appendChild(Bk.el('p', 'bk-note', SN.t('Js.Backends.Empty')));
                 list.appendChild(empty);
             }
             modules.forEach(function (m) { list.appendChild(card(m)); });
             var active = modules.filter(function (m) { return m.state === 'loaded'; }).length;
             var failing = modules.filter(function (m) { return m.state === 'error'; }).length;
-            summary.textContent = modules.length + ' modules / ' + active + ' loaded' + (failing ? ' / ' + failing + ' failing' : '');
+            summary.textContent = failing ? SN.t('Js.Backends.SummaryFailing', modules.length, active, failing) : SN.t('Js.Backends.Summary', modules.length, active);
         }
 
         function refresh() {
@@ -73,7 +73,7 @@
             }).catch(function (e) {
                 errorBox.textContent = e.message;
                 errorBox.style.display = 'block';
-                if (!loaded) summary.textContent = 'Unavailable';
+                if (!loaded) summary.textContent = SN.t('Js.Backends.Unavailable');
             });
         }
 

@@ -7,17 +7,17 @@
     <section class="rounded-2xl border border-skynet-border bg-skynet-card">
         <div class="flex flex-col gap-3 border-b border-skynet-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="min-w-0">
-                <h2 class="text-sm font-black uppercase tracking-widest text-white">Game coordinators</h2>
-                <p class="mt-1 text-xs text-skynet-muted">A game coordinator answers a game's own online services. Turn one off when its players should not use it.</p>
+                <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Gc.Title"]</h2>
+                <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Gc.Intro"]</p>
                 <p id="gcSummary" class="mt-1 text-xs text-skynet-muted" role="status" aria-live="polite"></p>
             </div>
-            <a asp-page="/Admin/GcConsole" class="@ghostBtn">GC Console</a>
+            <a asp-page="/Admin/GcConsole" class="@ghostBtn">@L["Admin.Dota.GcConsole"]</a>
         </div>
         <form id="gcTokenForm" method="post" asp-page-handler="GcSet" class="hidden"></form>
 
         <p id="gcStale" class="hidden border-b border-yellow-500/30 bg-yellow-500/10 px-5 py-2 text-xs font-semibold text-yellow-500"></p>
 
-        <p id="gcEmpty" class="hidden px-5 py-6 text-sm text-skynet-muted">No game coordinator is installed (folders under GC/&lt;appId&gt;).</p>
+        <p id="gcEmpty" class="hidden px-5 py-6 text-sm text-skynet-muted">@L["Admin.Gc.Empty"]</p>
 
         <div id="gcCards" class="divide-y divide-skynet-border md:hidden"></div>
 
@@ -25,28 +25,28 @@
             <table class="w-full text-left text-xs">
                 <thead>
                     <tr class="border-b border-skynet-border text-[10px] font-black uppercase tracking-widest text-skynet-muted">
-                        <th class="px-5 py-3">App</th>
-                        <th class="px-3 py-3">Coordinator</th>
-                        <th class="px-3 py-3">Status</th>
-                        <th class="px-3 py-3">Version</th>
-                        <th class="px-3 py-3 text-right">Sessions</th>
-                        <th class="px-3 py-3 text-right">Msgs in/out</th>
-                        <th class="px-3 py-3">Last activity</th>
-                        <th class="px-5 py-3 text-right">Switch</th>
+                        <th class="px-5 py-3">@L["Admin.Gc.ColApp"]</th>
+                        <th class="px-3 py-3">@L["Admin.Gc.ColCoordinator"]</th>
+                        <th class="px-3 py-3">@L["Admin.Gc.ColStatus"]</th>
+                        <th class="px-3 py-3">@L["Admin.Gc.ColVersion"]</th>
+                        <th class="px-3 py-3 text-right">@L["Admin.Gc.ColSessions"]</th>
+                        <th class="px-3 py-3 text-right">@L["Admin.Gc.ColMessages"]</th>
+                        <th class="px-3 py-3">@L["Admin.Gc.ColLastActivity"]</th>
+                        <th class="px-5 py-3 text-right">@L["Admin.Gc.ColSwitch"]</th>
                     </tr>
                 </thead>
                 <tbody id="gcRows" class="divide-y divide-skynet-border"></tbody>
             </table>
         </div>
 
-        <p class="border-t border-skynet-border px-5 py-3 text-[11px] text-skynet-muted">Sessions are players seen in the last 5 minutes. Counters are kept in memory since the last server start. A running game may need a restart to reconnect after its coordinator is enabled again.</p>
+        <p class="border-t border-skynet-border px-5 py-3 text-[11px] text-skynet-muted">@L["Admin.Gc.Footnote"]</p>
     </section>
 
     <section class="rounded-2xl border border-skynet-border bg-skynet-card">
         <details id="gcChanges">
-            <summary class="flex min-h-[44px] cursor-pointer items-center px-5 py-3 text-sm font-black uppercase tracking-widest text-white">Recent changes</summary>
+            <summary class="flex min-h-[44px] cursor-pointer items-center px-5 py-3 text-sm font-black uppercase tracking-widest text-white">@L["Admin.Gc.RecentChanges"]</summary>
             <div class="border-t border-skynet-border">
-                <p id="gcNoChanges" class="hidden px-5 py-4 text-sm text-skynet-muted">No changes yet.</p>
+                <p id="gcNoChanges" class="hidden px-5 py-4 text-sm text-skynet-muted">@L["Admin.Gc.NoChanges"]</p>
                 <ul id="gcChangeList" class="divide-y divide-skynet-border"></ul>
             </div>
         </details>
@@ -57,8 +57,8 @@
             <h2 id="gcModalTitle" class="text-sm font-black uppercase tracking-widest text-white"></h2>
             <p id="gcModalText" class="mt-3 text-sm text-skynet-muted"></p>
             <div class="mt-5 flex gap-3">
-                <button type="button" id="gcModalCancel" onclick="gcCloseModal()" class="h-[44px] flex-1 rounded-lg border border-skynet-border text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">Cancel</button>
-                <button type="button" id="gcModalOk" onclick="gcConfirmModal()" class="h-[44px] flex-1 rounded-lg bg-red-500 px-4 text-xs font-black uppercase tracking-widest text-white hover:bg-red-600 transition-all">Disable</button>
+                <button type="button" id="gcModalCancel" onclick="gcCloseModal()" class="h-[44px] flex-1 rounded-lg border border-skynet-border text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">@L["Common.Action.Cancel"]</button>
+                <button type="button" id="gcModalOk" onclick="gcConfirmModal()" class="h-[44px] flex-1 rounded-lg bg-red-500 px-4 text-xs font-black uppercase tracking-widest text-white hover:bg-red-600 transition-all">@L["Admin.Gc.Disable"]</button>
             </div>
         </div>
     </div>
@@ -73,11 +73,11 @@
         var modalApp = null;
 
         var STATUS = {
-            active: { label: 'Enabled - active', cls: 'border-green-500/20 bg-green-500/10 text-green-400' },
-            idle: { label: 'Enabled - idle', cls: 'border-green-500/20 bg-green-500/10 text-green-400' },
-            notloaded: { label: 'Enabled - not loaded yet', cls: 'border-skynet-accent/30 bg-skynet-accent/10 text-skynet-accent' },
-            disabled: { label: 'Disabled', cls: 'border-red-500/20 bg-red-500/10 text-red-400' },
-            error: { label: 'Error', cls: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-500' }
+            active: { label: SN.t('Js.Admin.Gc.StatusActive'), cls: 'border-green-500/20 bg-green-500/10 text-green-400' },
+            idle: { label: SN.t('Js.Admin.Gc.StatusIdle'), cls: 'border-green-500/20 bg-green-500/10 text-green-400' },
+            notloaded: { label: SN.t('Js.Admin.Gc.StatusNotLoaded'), cls: 'border-skynet-accent/30 bg-skynet-accent/10 text-skynet-accent' },
+            disabled: { label: SN.t('Js.Admin.Gc.StatusDisabled'), cls: 'border-red-500/20 bg-red-500/10 text-red-400' },
+            error: { label: SN.t('Js.Admin.Gc.StatusError'), cls: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-500' }
         };
 
         function h(tag, cls, text) {
@@ -88,13 +88,13 @@
         }
 
         function ago(iso) {
-            if (!iso) return 'never';
+            if (!iso) return SN.t('Js.Admin.Gc.Never');
             var s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-            if (s < 5) return 'just now';
-            if (s < 90) return s + ' s ago';
-            if (s < 5400) return Math.round(s / 60) + ' min ago';
-            if (s < 172800) return Math.round(s / 3600) + ' h ago';
-            return Math.round(s / 86400) + ' days ago';
+            if (s < 5) return SN.t('Js.Admin.Gc.JustNow');
+            if (s < 90) return SN.t('Js.Admin.Gc.AgoSeconds', s);
+            if (s < 5400) return SN.t('Js.Admin.Gc.AgoMinutes', Math.round(s / 60));
+            if (s < 172800) return SN.t('Js.Admin.Gc.AgoHours', Math.round(s / 3600));
+            return SN.t('Js.Admin.Gc.AgoDays', Math.round(s / 86400));
         }
 
         function stamp(iso) {
@@ -111,7 +111,7 @@
         function errorText(row) {
             if (!row.lastError || (row.state !== 'error' && row.state !== 'disabled')) return null;
             var msg = row.lastError.length > 160 ? row.lastError.slice(0, 160) + '...' : row.lastError;
-            var p = h('p', 'mt-2 break-words text-xs text-yellow-500', 'Error: ' + msg);
+            var p = h('p', 'mt-2 break-words text-xs text-yellow-500', SN.t('Js.Admin.Gc.ErrorLine', msg));
             p.title = row.lastError;
             return p;
         }
@@ -119,7 +119,7 @@
         function switchButton(row) {
             var busy = !!pending[row.appId];
             var off = row.enabled;
-            var label = busy ? 'Working...' : (off ? 'Disable' : 'Enable');
+            var label = busy ? SN.t('Js.Admin.Gc.Working') : (off ? SN.t('Js.Admin.Gc.Disable') : SN.t('Js.Admin.Gc.Enable'));
             var cls = off
                 ? 'border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white'
                 : 'border border-skynet-accent/30 bg-skynet-accent/10 text-skynet-accent hover:bg-skynet-accent hover:text-white';
@@ -146,20 +146,20 @@
             var top = h('div', 'flex flex-wrap items-start justify-between gap-2');
             var title = h('div', 'min-w-0');
             title.appendChild(h('p', 'break-words font-bold text-white', row.name));
-            title.appendChild(h('p', 'mt-0.5 font-mono text-[11px] text-skynet-muted', 'app ' + row.appId));
+            title.appendChild(h('p', 'mt-0.5 font-mono text-[11px] text-skynet-muted', SN.t('Js.Admin.Gc.AppLabel', row.appId)));
             top.appendChild(title);
             top.appendChild(statusPill(row));
             li.appendChild(top);
             var err = errorText(row);
             if (err) li.appendChild(err);
             var grid = h('dl', 'mt-3 grid grid-cols-2 gap-x-4 gap-y-2');
-            grid.appendChild(dt('Version', row.version || '-'));
-            grid.appendChild(dt('Sessions', String(row.sessions)));
-            grid.appendChild(dt('Msgs in/out', row.messagesIn + ' / ' + row.messagesOut));
-            grid.appendChild(dt('Last activity', ago(row.lastActivityUtc)));
-            if (!row.enabled) grid.appendChild(dt('Dropped', String(row.rejected)));
+            grid.appendChild(dt(SN.t('Js.Admin.Gc.Version'), row.version || '-'));
+            grid.appendChild(dt(SN.t('Js.Admin.Gc.Sessions'), String(row.sessions)));
+            grid.appendChild(dt(SN.t('Js.Admin.Gc.Messages'), row.messagesIn + ' / ' + row.messagesOut));
+            grid.appendChild(dt(SN.t('Js.Admin.Gc.LastActivity'), ago(row.lastActivityUtc)));
+            if (!row.enabled) grid.appendChild(dt(SN.t('Js.Admin.Gc.Dropped'), String(row.rejected)));
             li.appendChild(grid);
-            if (row.changedBy) li.appendChild(h('p', 'mt-3 break-words text-[11px] text-skynet-muted', 'Last change by ' + row.changedBy + ', ' + stamp(row.changedAtUtc)));
+            if (row.changedBy) li.appendChild(h('p', 'mt-3 break-words text-[11px] text-skynet-muted', SN.t('Js.Admin.Gc.LastChange', row.changedBy, stamp(row.changedAtUtc))));
             var sw = h('div', 'mt-4');
             sw.appendChild(switchButton(row));
             li.appendChild(sw);
@@ -178,14 +178,14 @@
             st.appendChild(statusPill(row));
             var err = errorText(row);
             if (err) st.appendChild(err);
-            if (!row.enabled && row.rejected) st.appendChild(h('p', 'mt-2 text-[11px] text-skynet-muted', row.rejected + ' dropped'));
+            if (!row.enabled && row.rejected) st.appendChild(h('p', 'mt-2 text-[11px] text-skynet-muted', SN.t('Js.Admin.Gc.DroppedCount', row.rejected)));
             tr.appendChild(st);
             tr.appendChild(h('td', 'px-3 py-3 font-mono text-[11px]', row.version || '-'));
             tr.appendChild(h('td', 'px-3 py-3 text-right font-mono text-white', String(row.sessions)));
             tr.appendChild(h('td', 'px-3 py-3 text-right font-mono text-white', row.messagesIn + ' / ' + row.messagesOut));
             var last = h('td', 'px-3 py-3');
             last.appendChild(h('p', null, ago(row.lastActivityUtc)));
-            if (row.changedBy) last.appendChild(h('p', 'mt-1 break-words text-[11px] text-skynet-muted', 'Changed by ' + row.changedBy));
+            if (row.changedBy) last.appendChild(h('p', 'mt-1 break-words text-[11px] text-skynet-muted', SN.t('Js.Admin.Gc.ChangedBy', row.changedBy)));
             tr.appendChild(last);
             var sw = h('td', 'px-5 py-3 text-right');
             sw.appendChild(switchButton(row));
@@ -206,7 +206,7 @@
             document.getElementById('gcEmpty').classList.toggle('hidden', rows.length > 0);
             document.getElementById('gcTableWrap').classList.toggle('md:block', rows.length > 0);
             document.getElementById('gcSummary').textContent = rows.length === 0 ? '' :
-                rows.length + ' coordinator' + (rows.length === 1 ? '' : 's') + ', ' + rows.filter(function (r) { return r.enabled; }).length + ' enabled.';
+                SN.t(rows.length === 1 ? 'Js.Admin.Gc.SummaryOne' : 'Js.Admin.Gc.SummaryMany', rows.length, rows.filter(function (r) { return r.enabled; }).length);
 
             var changes = (state && state.changes) || [];
             var list = document.getElementById('gcChangeList');
@@ -214,8 +214,8 @@
             document.getElementById('gcNoChanges').classList.toggle('hidden', changes.length > 0);
             changes.forEach(function (c) {
                 var li = h('li', 'px-5 py-3 text-xs text-zinc-300');
-                li.appendChild(h('p', 'break-words font-semibold text-white', (c.action === 'gc.disable' ? 'Disabled ' : c.action === 'gc.enable' ? 'Enabled ' : c.action + ' ') + c.target));
-                li.appendChild(h('p', 'mt-0.5 break-words text-[11px] text-skynet-muted', stamp(c.atUtc) + ' by ' + c.actor + ' (' + c.actorSteamId + ')'));
+                li.appendChild(h('p', 'break-words font-semibold text-white', c.action === 'gc.disable' ? SN.t('Js.Admin.Gc.ChangeDisabled', c.target) : c.action === 'gc.enable' ? SN.t('Js.Admin.Gc.ChangeEnabled', c.target) : c.action + ' ' + c.target));
+                li.appendChild(h('p', 'mt-0.5 break-words text-[11px] text-skynet-muted', SN.t('Js.Admin.Gc.ChangeWhoWhen', stamp(c.atUtc), c.actor, c.actorSteamId)));
                 list.appendChild(li);
             });
         }
@@ -231,12 +231,12 @@
             refreshing = true;
             try {
                 var resp = await fetch('?handler=GcState', { credentials: 'include', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-                if (resp.status === 401) { setStale('Your session ended. Sign in again to keep managing coordinators.'); return; }
+                if (resp.status === 401) { setStale(SN.t('Js.Admin.Gc.SessionEnded')); return; }
                 var data = await resp.json();
                 if (inFlight === 0) { state = data; render(); }
                 setStale('');
             } catch (e) {
-                setStale('Could not refresh. The server may be busy or stopped; the list shown can be out of date.');
+                setStale(SN.t('Js.Admin.Gc.RefreshFailed'));
             } finally {
                 refreshing = false;
             }
@@ -244,11 +244,10 @@
 
         window.gcAskDisable = function (row) {
             modalApp = row;
-            document.getElementById('gcModalTitle').textContent = 'Disable ' + row.name + ' (app ' + row.appId + ')?';
-            var text = 'Players of this game lose its coordinator services until you enable it again. ' +
-                'Dedicated servers that are running are not stopped, but while it is disabled they cannot report to it: their match results and statistics are lost.';
+            document.getElementById('gcModalTitle').textContent = SN.t('Js.Admin.Gc.ModalTitle', row.name, row.appId);
+            var text = SN.t('Js.Admin.Gc.ModalBody');
             if (row.dedicatedRunning > 0) {
-                text += ' ' + row.dedicatedRunning + ' dedicated server' + (row.dedicatedRunning === 1 ? ' is' : 's are') + ' running now.';
+                text += ' ' + SN.t(row.dedicatedRunning === 1 ? 'Js.Admin.Gc.DedicatedOne' : 'Js.Admin.Gc.DedicatedMany', row.dedicatedRunning);
             }
             document.getElementById('gcModalText').textContent = text;
             var modal = document.getElementById('gcModal');
@@ -271,7 +270,7 @@
             if (row) gcSet(row.appId, false);
         };
 
-        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') gcCloseModal(); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') gcCloseModal(); }); // i18n-ignore: key name
 
         window.gcSet = async function (appId, enabled) {
             if (pending[appId]) return;
@@ -292,13 +291,13 @@
                 var data = null;
                 try { data = await resp.json(); } catch (e) { data = null; }
                 if (!data) {
-                    showToast('The request was rejected: reload the page and try again.', 'error');
+                    showToast(SN.t('Js.Admin.Gc.Rejected'), 'error');
                     return;
                 }
-                showToast(data.message || (data.success ? 'Done.' : 'Could not complete the action.'), data.success ? 'success' : 'error');
+                showToast(data.message || (data.success ? SN.t('Js.Admin.Common.Done') : SN.t('Js.Admin.Gc.NotCompleted')), data.success ? 'success' : 'error');
                 if (data.state) state = data.state;
             } catch (e) {
-                showToast(e && e.name === 'AbortError' ? 'The server did not answer in time. Check the list before trying again.' : 'Could not reach the server.', 'error');
+                showToast(e && e.name === 'AbortError' ? SN.t('Js.Admin.Gc.Timeout') : SN.t('Js.Admin.Common.ServerUnreachable'), 'error');
             } finally {
                 clearTimeout(timer);
                 delete pending[appId];

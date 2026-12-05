@@ -22,7 +22,6 @@ public class GcConsoleModel : PageModel
             return RedirectToPage("/Auth/Login");
         }
 
-        ViewData["Title"] = "GC Console";
         return Page();
     }
 

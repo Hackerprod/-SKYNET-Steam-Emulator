@@ -1,7 +1,7 @@
 @page
 @model SKYNET_server.Pages.Admin.GcConsoleModel
 @{
-    ViewData["Title"] = "GC Console";
+    ViewData["Title"] = L["Admin.Dota.GcConsole"].Value;
 }
 
 <style>
@@ -127,30 +127,30 @@
 </style>
 
 <div class="space-y-4">
-<h1 class="text-2xl font-black text-white">Game Coordinator Console</h1>
-<p class="text-sm text-skynet-muted">Live GC traffic: incoming (<span class="gc-kind-in">in</span>), responses (<span class="gc-kind-out">out</span>), async pushes (<span class="gc-kind-push">push</span>), script logs (<span class="gc-kind-log">log</span>), unhandled (<span class="gc-kind-unhandled">unhandled</span>) and errors (<span class="gc-kind-error">error</span>).</p>
+<h1 class="text-2xl font-black text-white">@L["Admin.GcConsole.Heading"]</h1>
+<p class="text-sm text-skynet-muted">@L["Admin.GcConsole.Intro"] @L["Admin.GcConsole.KindIn"] (<span class="gc-kind-in">in</span>), @L["Admin.GcConsole.KindOut"] (<span class="gc-kind-out">@("out")</span>), @L["Admin.GcConsole.KindPush"] (<span class="gc-kind-push">@("push")</span>), @L["Admin.GcConsole.KindLog"] (<span class="gc-kind-log">@("log")</span>), @L["Admin.GcConsole.KindUnhandled"] (<span class="gc-kind-unhandled">@("unhandled")</span>) @L["Admin.GcConsole.And"] @L["Admin.GcConsole.KindError"] (<span class="gc-kind-error">@("error")</span>).</p>
 
 <div class="gc-live">
     <div class="gc-card">
-        <h2>Game Sessions <span id="liveSummary" class="gc-muted"></span></h2>
+        <h2>@L["Admin.GcConsole.Sessions"] <span id="liveSummary" class="gc-muted"></span></h2>
         <div style="overflow-x:auto;">
         <table>
-            <thead><tr><th>SteamID</th><th>Persona</th><th>Status</th><th>Seen</th></tr></thead>
-            <tbody id="liveSessions"><tr><td colspan="4" class="gc-muted">Loading...</td></tr></tbody>
+            <thead><tr><th>SteamID</th><th>@L["Admin.GcConsole.ColPersona"]</th><th>@L["Admin.GcConsole.ColStatus"]</th><th>@L["Admin.GcConsole.ColSeen"]</th></tr></thead>
+            <tbody id="liveSessions"><tr><td colspan="4" class="gc-muted">@L["Admin.GcConsole.Loading"]</td></tr></tbody>
         </table>
         </div>
     </div>
     <div class="gc-card">
-        <h2>Active Matches</h2>
-        <div id="liveMatches" class="gc-muted">Loading...</div>
+        <h2>@L["Admin.GcConsole.Matches"]</h2>
+        <div id="liveMatches" class="gc-muted">@L["Admin.GcConsole.Loading"]</div>
     </div>
 </div>
 
 <div class="gc-console-toolbar">
-    <label><input type="checkbox" id="gcPause" class="max-md:h-5 max-md:w-5 max-md:align-middle" /> Pause</label>
-    <label><input type="checkbox" id="gcAutoScroll" checked class="max-md:h-5 max-md:w-5 max-md:align-middle" /> Auto-scroll</label>
-    <input type="text" id="gcFilter" placeholder="Filter (kind, msg, steamid, text)..." />
-    <button type="button" id="gcClear">Clear</button>
+    <label><input type="checkbox" id="gcPause" class="max-md:h-5 max-md:w-5 max-md:align-middle" /> @L["Admin.GcConsole.Pause"]</label>
+    <label><input type="checkbox" id="gcAutoScroll" checked class="max-md:h-5 max-md:w-5 max-md:align-middle" /> @L["Admin.GcConsole.AutoScroll"]</label>
+    <input type="text" id="gcFilter" placeholder="@L["Admin.GcConsole.FilterPlaceholder"]" />
+    <button type="button" id="gcClear">@L["Admin.GcConsole.Clear"]</button>
     <span id="gcStatus"></span>
 </div>
 
@@ -158,13 +158,13 @@
     <table class="gc-console-table">
         <thead>
             <tr>
-                <th>Time</th>
-                <th>Kind</th>
-                <th>App</th>
+                <th>@L["Admin.GcConsole.ColTime"]</th>
+                <th>@L["Admin.GcConsole.ColKind"]</th>
+                <th>@L["Admin.GcConsole.ColApp"]</th>
                 <th>SteamID</th>
-                <th>Msg</th>
-                <th>Bytes</th>
-                <th>Detail</th>
+                <th>@L["Admin.GcConsole.ColMsg"]</th>
+                <th>@L["Admin.GcConsole.ColBytes"]</th>
+                <th>@L["Admin.GcConsole.ColDetail"]</th>
             </tr>
         </thead>
         <tbody id="gcRows"></tbody>
@@ -173,8 +173,8 @@
 
 <div id="gcDetailPanel" class="gc-detail-panel" role="dialog" aria-modal="true" aria-labelledby="gcDetailTitle">
     <div class="gc-detail-header">
-        <h2 id="gcDetailTitle">GC message detail</h2>
-        <button type="button" class="gc-detail-close" id="gcDetailClose">Close</button>
+        <h2 id="gcDetailTitle">@L["Admin.GcConsole.DetailTitle"]</h2>
+        <button type="button" class="gc-detail-close" id="gcDetailClose">@L["Admin.Common.Close"]</button>
     </div>
     <div id="gcDetailContent"></div>
 </div>
@@ -192,6 +192,7 @@
         var status = document.getElementById("gcStatus");
         var detailPanel = document.getElementById("gcDetailPanel");
         var detailContent = document.getElementById("gcDetailContent");
+        function escHtml(s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
 
         document.getElementById("gcClear").addEventListener("click", function () {
             rows.innerHTML = "";
@@ -273,7 +274,7 @@
         }
 
         function base64ToHex(value) {
-            if (!value) return "(empty payload)";
+            if (!value) return SN.t("Js.Admin.GcConsole.EmptyPayload");
             try {
                 var bytes = atob(value);
                 var lines = [];
@@ -286,7 +287,7 @@
                 }
                 return lines.join("\n");
             } catch (_) {
-                return "(invalid base64 payload)";
+                return SN.t("Js.Admin.GcConsole.InvalidBase64");
             }
         }
 
@@ -305,7 +306,7 @@
         function showDetail(entry) {
             fetch("?handler=EntryDetail&seq=" + encodeURIComponent(entry.seq), { credentials: "same-origin" })
                 .then(function (response) {
-                    if (response.status === 404) throw new Error("This entry is no longer in the trace buffer.");
+                    if (response.status === 404) throw new Error(SN.t("Js.Admin.GcConsole.EntryGone"));
                     if (!response.ok) throw new Error("HTTP " + response.status);
                     return response.json();
                 })
@@ -313,26 +314,26 @@
                     detailContent.innerHTML = "";
                     var grid = document.createElement("div");
                     grid.className = "gc-detail-grid";
-                    addField(grid, "Kind", data.kind);
+                    addField(grid, "Kind", data.kind); // i18n-ignore: protocol field names
                     addField(grid, "AppId", data.appId);
                     addField(grid, "SteamId", data.steamId);
                     addField(grid, "MessageType", data.messageType);
                     addField(grid, "SourceJobId", data.sourceJobId);
                     addField(grid, "TargetJobId", data.targetJobId);
                     addField(grid, "TimestampUtc", data.timestampUtc);
-                    addField(grid, "Size", data.size);
-                    addField(grid, "Protobuf", data.protobuf);
+                    addField(grid, "Size", data.size); // i18n-ignore: protocol field names
+                    addField(grid, "Protobuf", data.protobuf); // i18n-ignore: protocol field names
                     detailContent.appendChild(grid);
 
                     var payloadSection = document.createElement("div");
                     payloadSection.className = "gc-detail-section";
-                    payloadSection.innerHTML = "<h3>Raw payload (base64)</h3>";
+                    payloadSection.innerHTML = "<h3>" + escHtml(SN.t("Js.Admin.GcConsole.RawPayload")) + "</h3>";
                     var payload = document.createElement("pre");
                     payload.className = "gc-detail-pre";
-                    payload.textContent = data.payloadBase64 || "(empty payload)";
+                    payload.textContent = data.payloadBase64 || SN.t("Js.Admin.GcConsole.EmptyPayload");
                     payloadSection.appendChild(payload);
                     var hexTitle = document.createElement("h3");
-                    hexTitle.textContent = "Hex dump";
+                    hexTitle.textContent = SN.t("Js.Admin.GcConsole.HexDump");
                     payloadSection.appendChild(hexTitle);
                     var hex = document.createElement("pre");
                     hex.className = "gc-detail-pre";
@@ -342,7 +343,7 @@
 
                     var decodedSection = document.createElement("div");
                     decodedSection.className = "gc-detail-section";
-                    decodedSection.innerHTML = "<h3>Decoded fields</h3>";
+                    decodedSection.innerHTML = "<h3>" + escHtml(SN.t("Js.Admin.GcConsole.Decoded")) + "</h3>";
                     if (data.decodedJson) {
                         var decoded = document.createElement("pre");
                         decoded.className = "gc-detail-pre";
@@ -352,7 +353,7 @@
                     } else {
                         var reason = document.createElement("div");
                         reason.className = "gc-muted";
-                        reason.textContent = data.decodeError || "No decode mapping for this MessageType.";
+                        reason.textContent = data.decodeError || SN.t("Js.Admin.GcConsole.NoDecode");
                         decodedSection.appendChild(reason);
                     }
                     detailContent.appendChild(decodedSection);
@@ -361,10 +362,10 @@
                     if (pair) {
                         var pairSection = document.createElement("div");
                         pairSection.className = "gc-detail-section";
-                        pairSection.innerHTML = "<h3>Paired response/request</h3>";
+                        pairSection.innerHTML = "<h3>" + escHtml(SN.t("Js.Admin.GcConsole.Paired")) + "</h3>";
                         var pairButton = document.createElement("button");
                         pairButton.className = "gc-detail-pair";
-                        pairButton.textContent = "Seq " + pair.seq + " · " + pair.kind + " · MessageType " + pair.messageType;
+                        pairButton.textContent = SN.t("Js.Admin.GcConsole.PairLabel", pair.seq, pair.kind, pair.messageType);
                         pairButton.addEventListener("click", function () { showDetail(pair); });
                         pairSection.appendChild(pairButton);
                         detailContent.appendChild(pairSection);
@@ -408,7 +409,7 @@
                     setTimeout(poll, 1000);
                 })
                 .catch(function (err) {
-                    status.textContent = "No connection (" + err.message + ")";
+                    status.textContent = SN.t("Js.Admin.GcConsole.NoConnection", err.message);
                     setTimeout(poll, 3000);
                 });
         }
@@ -424,28 +425,28 @@
         function esc(s) { return String(s == null ? "" : s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
 
         function renderSessions(data) {
-            summary.textContent = "(" + data.liveGameSessions + " live, " + data.sweepUsersOnline + " online, window " + data.presenceTimeoutSeconds + "s)";
+            summary.textContent = SN.t("Js.Admin.GcConsole.LiveSummary", data.liveGameSessions, data.sweepUsersOnline, data.presenceTimeoutSeconds);
             if (!data.sessions.length) {
-                sessionsBody.innerHTML = '<tr><td colspan="4" class="gc-muted">No active game sessions</td></tr>';
+                sessionsBody.innerHTML = '<tr><td colspan="4" class="gc-muted">' + esc(SN.t("Js.Admin.GcConsole.NoSessions")) + '</td></tr>';
                 return;
             }
             sessionsBody.innerHTML = data.sessions.map(function (s) {
-                var st = s.online ? '<span class="gc-on">online</span>' : '<span class="gc-off">offline</span>';
+                var st = s.online ? '<span class="gc-on">' + esc(SN.t("Js.Admin.GcConsole.Online")) + '</span>' : '<span class="gc-off">' + esc(SN.t("Js.Admin.GcConsole.Offline")) + '</span>';
                 return "<tr><td>" + esc(s.steamId) + "</td><td>" + esc(s.persona) + "</td><td>" + st + "</td><td>" + s.lastSeenSeconds + "s</td></tr>";
             }).join("");
         }
 
         function renderMatches(data) {
             if (!data.matches.length) {
-                matchesBox.innerHTML = '<span class="gc-muted">No recent matches</span>';
+                matchesBox.innerHTML = '<span class="gc-muted">' + esc(SN.t("Js.Admin.GcConsole.NoMatches")) + '</span>';
                 return;
             }
             matchesBox.innerHTML = data.matches.map(function (m) {
                 var players = m.players.map(function (p) {
-                    return "<tr><td>" + esc(p.persona || p.steamId) + "</td><td>team " + p.team + "</td><td>hero " + p.heroId + "</td><td>" + p.equippedItems + " items</td></tr>";
+                    return "<tr><td>" + esc(p.persona || p.steamId) + "</td><td>" + esc(SN.t("Js.Admin.GcConsole.Team", p.team)) + "</td><td>" + esc(SN.t("Js.Admin.GcConsole.Hero", p.heroId)) + "</td><td>" + esc(SN.t("Js.Admin.GcConsole.Items", p.equippedItems)) + "</td></tr>";
                 }).join("");
                 return '<div style="margin-bottom:0.5rem;">' +
-                    '<div class="gc-muted">lobby ' + esc(m.lobbyId) + ' &middot; match ' + esc(m.matchId) + ' &middot; state ' + m.state + '/gs ' + m.gameState + ' &middot; ' + m.updatedSecondsAgo + 's ago</div>' +
+                    '<div class="gc-muted">' + esc(SN.t("Js.Admin.GcConsole.MatchLine", m.lobbyId, m.matchId, m.state, m.gameState, m.updatedSecondsAgo)) + '</div>' +
                     '<div style="overflow-x:auto;"><table>' + players + '</table></div></div>';
             }).join("");
         }

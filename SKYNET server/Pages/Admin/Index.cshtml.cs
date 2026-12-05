@@ -18,9 +18,6 @@ public class IndexModel : StatusPageModel
 {
     public const long MaxBodyBytes = 8 * 1024;
 
-    // The game coordinators section is a developer page and stays English (see the web-language paragraph of the skill).
-    private const string CoordinatorsNotUnderstood = "The request was not understood (appId and enabled must be sent once, enabled as true or false). Nothing was changed.";
-    private const string CoordinatorsNotAuthorized = "Not authorized.";
     private const int RecentChanges = 20;
 
     private readonly SteamApiStateService _state;
@@ -179,14 +176,14 @@ public class IndexModel : StatusPageModel
 
         if (!TryParseSetRequest(Request.Form, out var appId, out var enabled))
         {
-            return new JsonResult(new { success = false, message = CoordinatorsNotUnderstood, state = BuildCoordinatorsState() });
+            return new JsonResult(new { success = false, message = UiText.T("Admin.Gc.NotUnderstood"), state = BuildCoordinatorsState() });
         }
 
         var result = _catalog.SetEnabled(appId, enabled, new AdminActor(username, steamId));
         return new JsonResult(new
         {
             success = result.Success,
-            message = result.Message,
+            message = UiText.Message(result.Message),
             state = BuildCoordinatorsState()
         });
     }
@@ -268,6 +265,6 @@ public class IndexModel : StatusPageModel
     }
 
     private IActionResult CoordinatorsDenied() => Request.Headers["X-Requested-With"] == "XMLHttpRequest" || Request.Method == "GET"
-        ? new JsonResult(new { success = false, message = CoordinatorsNotAuthorized }) { StatusCode = StatusCodes.Status401Unauthorized }
+        ? new JsonResult(new { success = false, message = UiText.T("Admin.Gc.NotAuthorized") }) { StatusCode = StatusCodes.Status401Unauthorized }
         : RedirectToPage("/Auth/Login");
 }

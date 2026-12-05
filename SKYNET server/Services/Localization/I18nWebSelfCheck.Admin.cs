@@ -60,6 +60,7 @@ public static partial class I18nWebSelfCheck
         services.AddSingleton(storage);
         services.AddSingleton(workshop);
         services.AddSingleton(new WorkshopRateLimiter());
+        services.AddSingleton<GameCoordinatorTraceService>(); // the GC console page
         return new AdminRig { Game = game, Content = content, Workshop = workshop, Dir = dir };
     }
 
@@ -268,6 +269,8 @@ public static partial class I18nWebSelfCheck
         }
 
         Render("/admin/workshop", "/admin/workshop", "Workshop");
+        Render("/admin/gcconsole", "/admin/gcconsole", "Consola del GC");
+        Render("/backends", "/backends", "Backends");
         var wsEs = Html("es", "/admin/workshop");
         var wsParts = new[] { "Elementos alojados", "2 elementos.", "Filas registradas por clientes", "Omitido 1 archivo (tipo no permitido):", "(sin título)" };
         check(wsParts.All(wsEs.Contains), $"admin Workshop: Spanish list, plurals, conflict section, skipped files and empty title (missing: {string.Join(" | ", wsParts.Where(p => !wsEs.Contains(p)))})");

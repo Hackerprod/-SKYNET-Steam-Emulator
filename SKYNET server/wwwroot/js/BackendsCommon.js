@@ -16,9 +16,9 @@ var Bk = (function () {
 
     function api(path, options) {
         return fetch(path, Object.assign({ credentials: 'same-origin' }, options || {})).then(function (r) {
-            if (r.status === 401) throw new Error('Session expired. Sign in again.');
-            if (r.status === 404) throw new Error('Not found');
-            if (!r.ok) throw new Error('Request failed (' + r.status + ')');
+            if (r.status === 401) throw new Error(SN.t('Js.Backends.SessionExpired'));
+            if (r.status === 404) throw new Error(SN.t('Js.Backends.NotFound'));
+            if (!r.ok) throw new Error(SN.t('Js.Backends.RequestFailed', r.status));
             return r.json();
         });
     }
@@ -31,13 +31,13 @@ var Bk = (function () {
     }
 
     function ago(iso) {
-        if (!iso) return 'never';
+        if (!iso) return SN.t('Js.Backends.Never');
         var s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-        if (s < 5) return 'just now';
-        if (s < 60) return s + ' s ago';
-        if (s < 3600) return Math.floor(s / 60) + ' min ago';
-        if (s < 86400) return Math.floor(s / 3600) + ' h ago';
-        return Math.floor(s / 86400) + ' d ago';
+        if (s < 5) return SN.t('Js.Backends.JustNow');
+        if (s < 60) return SN.t('Js.Backends.AgoSeconds', s);
+        if (s < 3600) return SN.t('Js.Backends.AgoMinutes', Math.floor(s / 60));
+        if (s < 86400) return SN.t('Js.Backends.AgoHours', Math.floor(s / 3600));
+        return SN.t('Js.Backends.AgoDays', Math.floor(s / 86400));
     }
 
     function size(chars) {
@@ -47,7 +47,7 @@ var Bk = (function () {
     }
 
     function copy(text) {
-        function done() { if (window.showToast) showToast('Copied.', 'success'); }
+        function done() { if (window.showToast) showToast(SN.t('Js.Backends.Copied'), 'success'); }
         if (navigator.clipboard && window.isSecureContext) {
             navigator.clipboard.writeText(text).then(done);
             return;
@@ -64,26 +64,31 @@ var Bk = (function () {
 
     var hotSeen = {};
 
+    var STATE_LABEL = { loaded: 'Js.Backends.StateLoaded', error: 'Js.Backends.StateError', disabled: 'Js.Backends.StateDisabled' };
+    var MODE_LABEL = { emulated: 'Js.Backends.ModeEmulated', forward: 'Js.Backends.ModeForward', error: 'Js.Backends.ModeError', websocket: 'Js.Backends.ModeWebSocket' };
+    function stateLabel(s) { return STATE_LABEL[s] ? SN.t(STATE_LABEL[s]) : s; }
+    function modeLabel(m) { return MODE_LABEL[m] ? SN.t(MODE_LABEL[m]) : m; }
+
     var STATE_TONE = { loaded: 'green', error: 'red', disabled: '' };
     var STATE_ICON = { loaded: 'fa-circle-check', error: 'fa-triangle-exclamation', disabled: 'fa-ban' };
 
     // Chips that describe a module: state, hot-reload indication, conflicts.
     function stateChips(m) {
         var box = el('div', 'bk-chips');
-        box.appendChild(chip(m.state, STATE_TONE[m.state] || '', STATE_ICON[m.state] || 'fa-circle'));
+        box.appendChild(chip(stateLabel(m.state), STATE_TONE[m.state] || '', STATE_ICON[m.state] || 'fa-circle'));
         if (m.loadedUtc) {
             var key = m.id + m.loadedUtc;
             var fresh = Date.now() - new Date(m.loadedUtc).getTime() < 15000 && !hotSeen[key];
             hotSeen[key] = true;
-            box.appendChild(chip('loaded ' + clock(m.loadedUtc) + (m.reloads > 1 ? ' / ' + m.reloads + ' loads' : ''), 'blue' + (fresh ? ' hot' : ''), 'fa-rotate'));
+            box.appendChild(chip(m.reloads > 1 ? SN.t('Js.Backends.LoadedAtReloads', clock(m.loadedUtc), m.reloads) : SN.t('Js.Backends.LoadedAt', clock(m.loadedUtc)), 'blue' + (fresh ? ' hot' : ''), 'fa-rotate'));
         }
-        (m.conflicts || []).forEach(function (c) { box.appendChild(chip('conflict: ' + c, 'yellow', 'fa-triangle-exclamation')); });
+        (m.conflicts || []).forEach(function (c) { box.appendChild(chip(SN.t('Js.Backends.Conflict', c), 'yellow', 'fa-triangle-exclamation')); });
         return box;
     }
 
     function hostChips(m) {
         var box = el('div', 'bk-chips');
-        if (!m.hosts.length) box.appendChild(chip('no hosts', ''));
+        if (!m.hosts.length) box.appendChild(chip(SN.t('Js.Backends.NoHosts'), ''));
         m.hosts.forEach(function (h) { var c = chip(h, 'host'); c.title = h; box.appendChild(c); });
         return box;
     }
@@ -100,17 +105,17 @@ var Bk = (function () {
     function stats(m) {
         var c = m.counters;
         var grid = el('dl', 'bk-stats');
-        grid.appendChild(stat('Requests', c.requests.toLocaleString()));
-        grid.appendChild(stat('Emulated', c.emulated.toLocaleString()));
-        grid.appendChild(stat('Forwarded', c.forwarded.toLocaleString()));
-        grid.appendChild(stat('Errors', c.errors.toLocaleString(), c.errors > 0 ? 'red' : ''));
-        grid.appendChild(stat('WS open', c.wsActive.toLocaleString(), c.wsActive > 0 ? 'green' : ''));
-        grid.appendChild(stat('WS opened', c.wsOpened.toLocaleString()));
-        grid.appendChild(stat('WS frames', c.wsFrames.toLocaleString()));
-        grid.appendChild(stat('Last request', ago(c.lastRequestUtc)));
-        grid.appendChild(stat('Data', m.data.documents + (m.data.documents === 1 ? ' doc / ' : ' docs / ') + size(m.data.chars)));
+        grid.appendChild(stat(SN.t('Js.Backends.StatRequests'), c.requests.toLocaleString()));
+        grid.appendChild(stat(SN.t('Js.Backends.StatEmulated'), c.emulated.toLocaleString()));
+        grid.appendChild(stat(SN.t('Js.Backends.StatForwarded'), c.forwarded.toLocaleString()));
+        grid.appendChild(stat(SN.t('Js.Backends.StatErrors'), c.errors.toLocaleString(), c.errors > 0 ? 'red' : ''));
+        grid.appendChild(stat(SN.t('Js.Backends.StatWsOpen'), c.wsActive.toLocaleString(), c.wsActive > 0 ? 'green' : ''));
+        grid.appendChild(stat(SN.t('Js.Backends.StatWsOpened'), c.wsOpened.toLocaleString()));
+        grid.appendChild(stat(SN.t('Js.Backends.StatWsFrames'), c.wsFrames.toLocaleString()));
+        grid.appendChild(stat(SN.t('Js.Backends.StatLastRequest'), ago(c.lastRequestUtc)));
+        grid.appendChild(stat(SN.t('Js.Backends.StatData'), SN.t(m.data.documents === 1 ? 'Js.Backends.DocsOne' : 'Js.Backends.DocsMany', m.data.documents, size(m.data.chars))));
         return grid;
     }
 
-    return { el: el, chip: chip, api: api, clock: clock, ago: ago, size: size, copy: copy, stateChips: stateChips, hostChips: hostChips, stats: stats };
+    return { el: el, chip: chip, api: api, clock: clock, ago: ago, size: size, copy: copy, modeLabel: modeLabel, stateChips: stateChips, hostChips: hostChips, stats: stats };
 })();

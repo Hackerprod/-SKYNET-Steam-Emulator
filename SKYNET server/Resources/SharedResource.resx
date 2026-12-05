@@ -730,4 +730,288 @@
   <data name="Svc.Content.FileGone" xml:space="preserve"><value>A file disappeared while indexing: {0}</value></data>
   <data name="Svc.Content.FilesChanging" xml:space="preserve"><value>The game files are changing while they are indexed: {0}</value></data>
   <data name="Svc.Content.FileLocked" xml:space="preserve"><value>A file could not be read (is it locked?): {0}</value></data>
+  <data name="Admin.Gc.Title" xml:space="preserve"><value>Game coordinators</value></data>
+  <data name="Admin.Gc.Intro" xml:space="preserve"><value>A game coordinator answers a game's own online services. Turn one off when its players should not use it.</value></data>
+  <data name="Admin.Gc.Empty" xml:space="preserve"><value>No game coordinator is installed (folders under GC/&lt;appId&gt;).</value></data>
+  <data name="Admin.Gc.ColApp" xml:space="preserve"><value>App</value></data>
+  <data name="Admin.Gc.ColCoordinator" xml:space="preserve"><value>Game coordinator</value></data>
+  <data name="Admin.Gc.ColStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="Admin.Gc.ColVersion" xml:space="preserve"><value>Version</value></data>
+  <data name="Admin.Gc.ColSessions" xml:space="preserve"><value>Sessions</value></data>
+  <data name="Admin.Gc.ColMessages" xml:space="preserve"><value>Msgs in/out</value></data>
+  <data name="Admin.Gc.ColLastActivity" xml:space="preserve"><value>Last activity</value></data>
+  <data name="Admin.Gc.ColSwitch" xml:space="preserve"><value>Switch</value></data>
+  <data name="Admin.Gc.Footnote" xml:space="preserve"><value>Sessions are players seen in the last 5 minutes. Counters are kept in memory since the last server start. A running game may need a restart to reconnect after its coordinator is enabled again.</value></data>
+  <data name="Admin.Gc.RecentChanges" xml:space="preserve"><value>Recent changes</value></data>
+  <data name="Admin.Gc.NoChanges" xml:space="preserve"><value>No changes yet.</value></data>
+  <data name="Admin.Gc.Disable" xml:space="preserve"><value>Disable</value></data>
+  <data name="Admin.Gc.NotUnderstood" xml:space="preserve"><value>The request was not understood (appId and enabled must be sent once, enabled as true or false). Nothing was changed.</value></data>
+  <data name="Admin.Gc.NotAuthorized" xml:space="preserve"><value>Not authorized.</value></data>
+  <data name="Svc.Gc.NoSuchCoordinator" xml:space="preserve"><value>No such coordinator.</value></data>
+  <data name="Svc.Gc.NoAdmin" xml:space="preserve"><value>No administrator identified for this change.</value></data>
+  <data name="Svc.Gc.AlreadyEnabled" xml:space="preserve"><value>Already enabled.</value></data>
+  <data name="Svc.Gc.AlreadyDisabled" xml:space="preserve"><value>Already disabled.</value></data>
+  <data name="Svc.Gc.NotSaved" xml:space="preserve"><value>Could not save the change; nothing was changed.</value></data>
+  <data name="Svc.Gc.Enabled" xml:space="preserve"><value>Coordinator enabled.</value></data>
+  <data name="Svc.Gc.Disabled" xml:space="preserve"><value>Coordinator disabled.</value></data>
+  <data name="Js.Admin.Gc.StatusActive" xml:space="preserve"><value>Enabled - active</value></data>
+  <data name="Js.Admin.Gc.StatusIdle" xml:space="preserve"><value>Enabled - idle</value></data>
+  <data name="Js.Admin.Gc.StatusNotLoaded" xml:space="preserve"><value>Enabled - not loaded yet</value></data>
+  <data name="Js.Admin.Gc.StatusDisabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="Js.Admin.Gc.StatusError" xml:space="preserve"><value>Error</value></data>
+  <data name="Js.Admin.Gc.Never" xml:space="preserve"><value>never</value></data>
+  <data name="Js.Admin.Gc.JustNow" xml:space="preserve"><value>just now</value></data>
+  <data name="Js.Admin.Gc.AgoSeconds" xml:space="preserve"><value>{0} s ago</value></data>
+  <data name="Js.Admin.Gc.AgoMinutes" xml:space="preserve"><value>{0} min ago</value></data>
+  <data name="Js.Admin.Gc.AgoHours" xml:space="preserve"><value>{0} h ago</value></data>
+  <data name="Js.Admin.Gc.AgoDays" xml:space="preserve"><value>{0} days ago</value></data>
+  <data name="Js.Admin.Gc.ErrorLine" xml:space="preserve"><value>Error: {0}</value></data>
+  <data name="Js.Admin.Gc.Working" xml:space="preserve"><value>Working...</value></data>
+  <data name="Js.Admin.Gc.Disable" xml:space="preserve"><value>Disable</value></data>
+  <data name="Js.Admin.Gc.Enable" xml:space="preserve"><value>Enable</value></data>
+  <data name="Js.Admin.Gc.AppLabel" xml:space="preserve"><value>app {0}</value></data>
+  <data name="Js.Admin.Gc.Version" xml:space="preserve"><value>Version</value></data>
+  <data name="Js.Admin.Gc.Sessions" xml:space="preserve"><value>Sessions</value></data>
+  <data name="Js.Admin.Gc.Messages" xml:space="preserve"><value>Msgs in/out</value></data>
+  <data name="Js.Admin.Gc.LastActivity" xml:space="preserve"><value>Last activity</value></data>
+  <data name="Js.Admin.Gc.Dropped" xml:space="preserve"><value>Dropped</value></data>
+  <data name="Js.Admin.Gc.LastChange" xml:space="preserve"><value>Last change by {0}, {1}</value></data>
+  <data name="Js.Admin.Gc.DroppedCount" xml:space="preserve"><value>{0} dropped</value></data>
+  <data name="Js.Admin.Gc.ChangedBy" xml:space="preserve"><value>Changed by {0}</value></data>
+  <data name="Js.Admin.Gc.SummaryOne" xml:space="preserve"><value>{0} coordinator, {1} enabled.</value></data>
+  <data name="Js.Admin.Gc.SummaryMany" xml:space="preserve"><value>{0} coordinators, {1} enabled.</value></data>
+  <data name="Js.Admin.Gc.ChangeDisabled" xml:space="preserve"><value>Disabled {0}</value></data>
+  <data name="Js.Admin.Gc.ChangeEnabled" xml:space="preserve"><value>Enabled {0}</value></data>
+  <data name="Js.Admin.Gc.ChangeWhoWhen" xml:space="preserve"><value>{0} by {1} ({2})</value></data>
+  <data name="Js.Admin.Gc.SessionEnded" xml:space="preserve"><value>Your session ended. Sign in again to keep managing coordinators.</value></data>
+  <data name="Js.Admin.Gc.RefreshFailed" xml:space="preserve"><value>Could not refresh. The server may be busy or stopped; the list shown can be out of date.</value></data>
+  <data name="Js.Admin.Gc.ModalTitle" xml:space="preserve"><value>Disable {0} (app {1})?</value></data>
+  <data name="Js.Admin.Gc.ModalBody" xml:space="preserve"><value>Players of this game lose its coordinator services until you enable it again. Dedicated servers that are running are not stopped, but while it is disabled they cannot report to it: their match results and statistics are lost.</value></data>
+  <data name="Js.Admin.Gc.DedicatedOne" xml:space="preserve"><value>{0} dedicated server is running now.</value></data>
+  <data name="Js.Admin.Gc.DedicatedMany" xml:space="preserve"><value>{0} dedicated servers are running now.</value></data>
+  <data name="Js.Admin.Gc.Rejected" xml:space="preserve"><value>The request was rejected: reload the page and try again.</value></data>
+  <data name="Js.Admin.Gc.NotCompleted" xml:space="preserve"><value>Could not complete the action.</value></data>
+  <data name="Js.Admin.Gc.Timeout" xml:space="preserve"><value>The server did not answer in time. Check the list before trying again.</value></data>
+  <data name="Admin.GcConsole.Heading" xml:space="preserve"><value>Game Coordinator Console</value></data>
+  <data name="Admin.GcConsole.Intro" xml:space="preserve"><value>Live GC traffic:</value></data>
+  <data name="Admin.GcConsole.KindIn" xml:space="preserve"><value>incoming</value></data>
+  <data name="Admin.GcConsole.KindOut" xml:space="preserve"><value>responses</value></data>
+  <data name="Admin.GcConsole.KindPush" xml:space="preserve"><value>async pushes</value></data>
+  <data name="Admin.GcConsole.KindLog" xml:space="preserve"><value>script logs</value></data>
+  <data name="Admin.GcConsole.KindUnhandled" xml:space="preserve"><value>unhandled messages</value></data>
+  <data name="Admin.GcConsole.KindError" xml:space="preserve"><value>errors</value></data>
+  <data name="Admin.GcConsole.And" xml:space="preserve"><value>and</value></data>
+  <data name="Admin.GcConsole.Sessions" xml:space="preserve"><value>Game Sessions</value></data>
+  <data name="Admin.GcConsole.Matches" xml:space="preserve"><value>Active Matches</value></data>
+  <data name="Admin.GcConsole.ColPersona" xml:space="preserve"><value>Persona</value></data>
+  <data name="Admin.GcConsole.ColStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="Admin.GcConsole.ColSeen" xml:space="preserve"><value>Seen</value></data>
+  <data name="Admin.GcConsole.Loading" xml:space="preserve"><value>Loading...</value></data>
+  <data name="Admin.GcConsole.Pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="Admin.GcConsole.AutoScroll" xml:space="preserve"><value>Auto-scroll</value></data>
+  <data name="Admin.GcConsole.FilterPlaceholder" xml:space="preserve"><value>Filter (kind, msg, steamid, text)...</value></data>
+  <data name="Admin.GcConsole.Clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="Admin.GcConsole.ColTime" xml:space="preserve"><value>Time</value></data>
+  <data name="Admin.GcConsole.ColKind" xml:space="preserve"><value>Kind</value></data>
+  <data name="Admin.GcConsole.ColApp" xml:space="preserve"><value>App</value></data>
+  <data name="Admin.GcConsole.ColMsg" xml:space="preserve"><value>Msg</value></data>
+  <data name="Admin.GcConsole.ColBytes" xml:space="preserve"><value>Bytes</value></data>
+  <data name="Admin.GcConsole.ColDetail" xml:space="preserve"><value>Detail</value></data>
+  <data name="Admin.GcConsole.DetailTitle" xml:space="preserve"><value>GC message detail</value></data>
+  <data name="Js.Admin.GcConsole.EntryGone" xml:space="preserve"><value>This entry is no longer in the trace buffer.</value></data>
+  <data name="Js.Admin.GcConsole.RawPayload" xml:space="preserve"><value>Raw payload (base64)</value></data>
+  <data name="Js.Admin.GcConsole.HexDump" xml:space="preserve"><value>Hex dump</value></data>
+  <data name="Js.Admin.GcConsole.Decoded" xml:space="preserve"><value>Decoded fields</value></data>
+  <data name="Js.Admin.GcConsole.EmptyPayload" xml:space="preserve"><value>(empty payload)</value></data>
+  <data name="Js.Admin.GcConsole.InvalidBase64" xml:space="preserve"><value>(invalid base64 payload)</value></data>
+  <data name="Js.Admin.GcConsole.NoDecode" xml:space="preserve"><value>No decode mapping for this MessageType.</value></data>
+  <data name="Js.Admin.GcConsole.Paired" xml:space="preserve"><value>Paired response/request</value></data>
+  <data name="Js.Admin.GcConsole.NoConnection" xml:space="preserve"><value>No connection ({0})</value></data>
+  <data name="Js.Admin.GcConsole.LiveSummary" xml:space="preserve"><value>({0} live, {1} online, window {2}s)</value></data>
+  <data name="Js.Admin.GcConsole.NoSessions" xml:space="preserve"><value>No active game sessions</value></data>
+  <data name="Js.Admin.GcConsole.Online" xml:space="preserve"><value>online</value></data>
+  <data name="Js.Admin.GcConsole.Offline" xml:space="preserve"><value>offline</value></data>
+  <data name="Js.Admin.GcConsole.NoMatches" xml:space="preserve"><value>No recent matches</value></data>
+  <data name="Js.Admin.GcConsole.Team" xml:space="preserve"><value>team {0}</value></data>
+  <data name="Js.Admin.GcConsole.Hero" xml:space="preserve"><value>hero {0}</value></data>
+  <data name="Js.Admin.GcConsole.Items" xml:space="preserve"><value>{0} items</value></data>
+  <data name="Js.Admin.GcConsole.MatchLine" xml:space="preserve"><value>lobby {0} · match {1} · state {2}/gs {3} · {4}s ago</value></data>
+  <data name="Layout.Nav.Backends" xml:space="preserve"><value>Backends</value></data>
+  <data name="Layout.Nav.Captures" xml:space="preserve"><value>Captures</value></data>
+  <data name="Backends.Index.Loading" xml:space="preserve"><value>Loading modules</value></data>
+  <data name="Backends.Index.HotReload" xml:space="preserve"><value>Hot reload: edits apply on the next request</value></data>
+  <data name="Backends.View.ResetTitle" xml:space="preserve"><value>Delete every stored document of this module</value></data>
+  <data name="Backends.View.ResetButton" xml:space="preserve"><value>Reset data</value></data>
+  <data name="Backends.View.FilterPlaceholder" xml:space="preserve"><value>Filter method, host, path or error...</value></data>
+  <data name="Backends.View.AllModes" xml:space="preserve"><value>All modes</value></data>
+  <data name="Backends.View.ModeEmulated" xml:space="preserve"><value>Emulated</value></data>
+  <data name="Backends.View.ModeForward" xml:space="preserve"><value>Forwarded</value></data>
+  <data name="Backends.View.ModeError" xml:space="preserve"><value>Error</value></data>
+  <data name="Backends.View.ModeWebSocket" xml:space="preserve"><value>WebSocket</value></data>
+  <data name="Backends.View.AllStatuses" xml:space="preserve"><value>All statuses</value></data>
+  <data name="Backends.View.Pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="Backends.View.ClearView" xml:space="preserve"><value>Clear view</value></data>
+  <data name="Backends.View.RequestsZero" xml:space="preserve"><value>0 requests</value></data>
+  <data name="Backends.View.PanelRequests" xml:space="preserve"><value>Requests, newest first</value></data>
+  <data name="Backends.View.Live" xml:space="preserve"><value>live</value></data>
+  <data name="Backends.View.ColTime" xml:space="preserve"><value>Time</value></data>
+  <data name="Backends.View.ColMethod" xml:space="preserve"><value>Method</value></data>
+  <data name="Backends.View.ColHostPath" xml:space="preserve"><value>Host and path</value></data>
+  <data name="Backends.View.ColMode" xml:space="preserve"><value>Mode</value></data>
+  <data name="Backends.View.ColStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="Backends.View.ColDuration" xml:space="preserve"><value>Duration</value></data>
+  <data name="Backends.View.PanelConsole" xml:space="preserve"><value>Module console and errors</value></data>
+  <data name="Backends.View.LinesZero" xml:space="preserve"><value>0 lines</value></data>
+  <data name="Js.Backends.SessionExpired" xml:space="preserve"><value>Session expired. Sign in again.</value></data>
+  <data name="Js.Backends.NotFound" xml:space="preserve"><value>Not found</value></data>
+  <data name="Js.Backends.RequestFailed" xml:space="preserve"><value>Request failed ({0})</value></data>
+  <data name="Js.Backends.Never" xml:space="preserve"><value>never</value></data>
+  <data name="Js.Backends.JustNow" xml:space="preserve"><value>just now</value></data>
+  <data name="Js.Backends.AgoSeconds" xml:space="preserve"><value>{0} s ago</value></data>
+  <data name="Js.Backends.AgoMinutes" xml:space="preserve"><value>{0} min ago</value></data>
+  <data name="Js.Backends.AgoHours" xml:space="preserve"><value>{0} h ago</value></data>
+  <data name="Js.Backends.AgoDays" xml:space="preserve"><value>{0} d ago</value></data>
+  <data name="Js.Backends.Copied" xml:space="preserve"><value>Copied.</value></data>
+  <data name="Js.Backends.StateLoaded" xml:space="preserve"><value>loaded</value></data>
+  <data name="Js.Backends.StateError" xml:space="preserve"><value>error</value></data>
+  <data name="Js.Backends.StateDisabled" xml:space="preserve"><value>disabled</value></data>
+  <data name="Js.Backends.LoadedAt" xml:space="preserve"><value>loaded {0}</value></data>
+  <data name="Js.Backends.LoadedAtReloads" xml:space="preserve"><value>loaded {0} / {1} loads</value></data>
+  <data name="Js.Backends.Conflict" xml:space="preserve"><value>conflict: {0}</value></data>
+  <data name="Js.Backends.NoHosts" xml:space="preserve"><value>no hosts</value></data>
+  <data name="Js.Backends.StatRequests" xml:space="preserve"><value>Requests</value></data>
+  <data name="Js.Backends.StatEmulated" xml:space="preserve"><value>Emulated</value></data>
+  <data name="Js.Backends.StatForwarded" xml:space="preserve"><value>Forwarded</value></data>
+  <data name="Js.Backends.StatErrors" xml:space="preserve"><value>Errors</value></data>
+  <data name="Js.Backends.StatWsOpen" xml:space="preserve"><value>WS open</value></data>
+  <data name="Js.Backends.StatWsOpened" xml:space="preserve"><value>WS opened</value></data>
+  <data name="Js.Backends.StatWsFrames" xml:space="preserve"><value>WS frames</value></data>
+  <data name="Js.Backends.StatLastRequest" xml:space="preserve"><value>Last request</value></data>
+  <data name="Js.Backends.StatData" xml:space="preserve"><value>Data</value></data>
+  <data name="Js.Backends.DocsOne" xml:space="preserve"><value>{0} doc / {1}</value></data>
+  <data name="Js.Backends.DocsMany" xml:space="preserve"><value>{0} docs / {1}</value></data>
+  <data name="Js.Backends.ModeEmulated" xml:space="preserve"><value>emulated</value></data>
+  <data name="Js.Backends.ModeForward" xml:space="preserve"><value>forward</value></data>
+  <data name="Js.Backends.ModeError" xml:space="preserve"><value>error</value></data>
+  <data name="Js.Backends.ModeWebSocket" xml:space="preserve"><value>websocket</value></data>
+  <data name="Js.Backends.Empty" xml:space="preserve"><value>No backend modules found</value></data>
+  <data name="Js.Backends.Summary" xml:space="preserve"><value>{0} modules / {1} loaded</value></data>
+  <data name="Js.Backends.SummaryFailing" xml:space="preserve"><value>{0} modules / {1} loaded / {2} failing</value></data>
+  <data name="Js.Backends.Unavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Js.Backends.AppIds" xml:space="preserve"><value>app {0}</value></data>
+  <data name="Js.Backends.LastBuildError" xml:space="preserve"><value>Last build error: {0}</value></data>
+  <data name="Js.Backends.NoCaptureRow" xml:space="preserve"><value>No matching row in the capture of this session (it may have been deleted or not recorded).</value></data>
+  <data name="Js.Backends.OpenInCaptures" xml:space="preserve"><value>Open this exchange in Captures</value></data>
+  <data name="Js.Backends.CopyUrl" xml:space="preserve"><value>Copy URL</value></data>
+  <data name="Js.Backends.CopyError" xml:space="preserve"><value>Copy error</value></data>
+  <data name="Js.Backends.InfoStatus" xml:space="preserve"><value> / status {0}</value></data>
+  <data name="Js.Backends.InfoSession" xml:space="preserve"><value> / session {0}</value></data>
+  <data name="Js.Backends.RequestOne" xml:space="preserve"><value>{0} request</value></data>
+  <data name="Js.Backends.RequestMany" xml:space="preserve"><value>{0} requests</value></data>
+  <data name="Js.Backends.LineOne" xml:space="preserve"><value>{0} line</value></data>
+  <data name="Js.Backends.LineMany" xml:space="preserve"><value>{0} lines</value></data>
+  <data name="Js.Backends.NoRequests" xml:space="preserve"><value>No matching requests yet</value></data>
+  <data name="Js.Backends.NoLogs" xml:space="preserve"><value>The module has not logged anything yet</value></data>
+  <data name="Js.Backends.ViewCleared" xml:space="preserve"><value>View cleared, new requests appear here</value></data>
+  <data name="Js.Backends.Resume" xml:space="preserve"><value>Resume</value></data>
+  <data name="Js.Backends.Pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="Js.Backends.Paused" xml:space="preserve"><value>paused</value></data>
+  <data name="Js.Backends.Live" xml:space="preserve"><value>live</value></data>
+  <data name="Js.Backends.ResetTitle" xml:space="preserve"><value>Reset data</value></data>
+  <data name="Js.Backends.ResetBody" xml:space="preserve"><value>Delete every stored document of {0}? The module starts again from an empty state and this cannot be undone.</value></data>
+  <data name="Js.Backends.DeletedOne" xml:space="preserve"><value>{0} document deleted.</value></data>
+  <data name="Js.Backends.DeletedMany" xml:space="preserve"><value>{0} documents deleted.</value></data>
+  <data name="Captures.Source.Flows" xml:space="preserve"><value>Flows</value></data>
+  <data name="Captures.Source.Gc" xml:space="preserve"><value>GC</value></data>
+  <data name="Captures.Source.Net" xml:space="preserve"><value>Net</value></data>
+  <data name="Captures.Index.SessionsOne" xml:space="preserve"><value>{0} session</value></data>
+  <data name="Captures.Index.SessionsMany" xml:space="preserve"><value>{0} sessions</value></data>
+  <data name="Captures.Index.SearchPlaceholder" xml:space="preserve"><value>Search sessions...</value></data>
+  <data name="Captures.Index.EmptyTitle" xml:space="preserve"><value>No captures</value></data>
+  <data name="Captures.Index.EmptyHint" xml:space="preserve"><value>Sessions appear here as soon as a recorder sends data.</value></data>
+  <data name="Captures.Index.EmptySession" xml:space="preserve"><value>Empty</value></data>
+  <data name="Captures.Index.DeleteTitle" xml:space="preserve"><value>Delete capture</value></data>
+  <data name="Captures.View.EmptySession" xml:space="preserve"><value>Empty session</value></data>
+  <data name="Captures.View.SearchPlaceholder" xml:space="preserve"><value>Search</value></data>
+  <data name="Captures.View.AnyDirection" xml:space="preserve"><value>Any direction</value></data>
+  <data name="Captures.View.HostPlaceholder" xml:space="preserve"><value>Host</value></data>
+  <data name="Captures.View.StatusPlaceholder" xml:space="preserve"><value>Status</value></data>
+  <data name="Captures.View.Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Captures.View.Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Js.Captures.DeleteTitle" xml:space="preserve"><value>Delete Capture</value></data>
+  <data name="Js.Captures.DeleteBody" xml:space="preserve"><value>Delete {0}? All its recorded data is removed and this cannot be undone.</value></data>
+  <data name="Js.Captures.DeleteButton" xml:space="preserve"><value>Delete</value></data>
+  <data name="Js.Captures.Deleted" xml:space="preserve"><value>Capture deleted.</value></data>
+  <data name="Js.Captures.AlreadyGone" xml:space="preserve"><value>Capture was already gone.</value></data>
+  <data name="Js.Captures.NotAdmin" xml:space="preserve"><value>Not signed in as an administrator.</value></data>
+  <data name="Js.Captures.DeleteFailed" xml:space="preserve"><value>Could not delete the capture ({0}).</value></data>
+  <data name="Js.Captures.Unreachable" xml:space="preserve"><value>Could not reach the server.</value></data>
+  <data name="Js.Captures.SessionExpired" xml:space="preserve"><value>Session expired. Sign in again.</value></data>
+  <data name="Js.Captures.RequestFailed" xml:space="preserve"><value>Request failed ({0})</value></data>
+  <data name="Js.Captures.NoMatches" xml:space="preserve"><value>No matches</value></data>
+  <data name="Js.Captures.NoCalls" xml:space="preserve"><value>No calls</value></data>
+  <data name="Js.Captures.Copied" xml:space="preserve"><value>Copied</value></data>
+  <data name="Js.Captures.Full" xml:space="preserve"><value>Full</value></data>
+  <data name="Js.Captures.Copy" xml:space="preserve"><value>Copy</value></data>
+  <data name="Js.Captures.NoGcApp" xml:space="preserve"><value>No GC app</value></data>
+  <data name="Js.Captures.ColTime" xml:space="preserve"><value>Time</value></data>
+  <data name="Js.Captures.ColMethod" xml:space="preserve"><value>Method</value></data>
+  <data name="Js.Captures.ColHostPath" xml:space="preserve"><value>Host / Path</value></data>
+  <data name="Js.Captures.ColStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="Js.Captures.ColReq" xml:space="preserve"><value>Req</value></data>
+  <data name="Js.Captures.ColRes" xml:space="preserve"><value>Res</value></data>
+  <data name="Js.Captures.ColType" xml:space="preserve"><value>Type</value></data>
+  <data name="Js.Captures.ColDir" xml:space="preserve"><value>Dir</value></data>
+  <data name="Js.Captures.ColMsg" xml:space="preserve"><value>Msg</value></data>
+  <data name="Js.Captures.ColName" xml:space="preserve"><value>Name</value></data>
+  <data name="Js.Captures.ColSize" xml:space="preserve"><value>Size</value></data>
+  <data name="Js.Captures.ColLayer" xml:space="preserve"><value>Layer</value></data>
+  <data name="Js.Captures.ColCall" xml:space="preserve"><value>Call</value></data>
+  <data name="Js.Captures.ColPeer" xml:space="preserve"><value>Peer</value></data>
+  <data name="Js.Captures.ColThread" xml:space="preserve"><value>Thread</value></data>
+  <data name="Js.Captures.FieldFlow" xml:space="preserve"><value>Flow</value></data>
+  <data name="Js.Captures.FieldClient" xml:space="preserve"><value>Client address</value></data>
+  <data name="Js.Captures.FieldProcess" xml:space="preserve"><value>Process</value></data>
+  <data name="Js.Captures.FieldDestination" xml:space="preserve"><value>Destination</value></data>
+  <data name="Js.Captures.FieldUpstreamTls" xml:space="preserve"><value>Upstream TLS</value></data>
+  <data name="Js.Captures.FieldRequestTime" xml:space="preserve"><value>Request time</value></data>
+  <data name="Js.Captures.FieldMethod" xml:space="preserve"><value>Method</value></data>
+  <data name="Js.Captures.FieldVersion" xml:space="preserve"><value>Version</value></data>
+  <data name="Js.Captures.FieldBackendModule" xml:space="preserve"><value>Backend module</value></data>
+  <data name="Js.Captures.FieldBackendMode" xml:space="preserve"><value>Backend mode</value></data>
+  <data name="Js.Captures.FieldStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="Js.Captures.FieldResponseTime" xml:space="preserve"><value>Response time</value></data>
+  <data name="Js.Captures.FieldDuration" xml:space="preserve"><value>Duration</value></data>
+  <data name="Js.Captures.FieldSent" xml:space="preserve"><value>Sent</value></data>
+  <data name="Js.Captures.FieldReceived" xml:space="preserve"><value>Received</value></data>
+  <data name="Js.Captures.FieldRecords" xml:space="preserve"><value>Records</value></data>
+  <data name="Js.Captures.FieldLine" xml:space="preserve"><value>Line</value></data>
+  <data name="Js.Captures.FieldTime" xml:space="preserve"><value>Time</value></data>
+  <data name="Js.Captures.FieldDirection" xml:space="preserve"><value>Direction</value></data>
+  <data name="Js.Captures.FieldMessageType" xml:space="preserve"><value>Message type</value></data>
+  <data name="Js.Captures.FieldName" xml:space="preserve"><value>Name</value></data>
+  <data name="Js.Captures.FieldSize" xml:space="preserve"><value>Size</value></data>
+  <data name="Js.Captures.FieldNote" xml:space="preserve"><value>Note</value></data>
+  <data name="Js.Captures.FieldDecode" xml:space="preserve"><value>Decode</value></data>
+  <data name="Js.Captures.FieldLayer" xml:space="preserve"><value>Layer</value></data>
+  <data name="Js.Captures.FieldCall" xml:space="preserve"><value>Call</value></data>
+  <data name="Js.Captures.FieldPeer" xml:space="preserve"><value>Peer</value></data>
+  <data name="Js.Captures.FieldSocket" xml:space="preserve"><value>Socket</value></data>
+  <data name="Js.Captures.FieldTlsContext" xml:space="preserve"><value>TLS context</value></data>
+  <data name="Js.Captures.FieldThread" xml:space="preserve"><value>Thread</value></data>
+  <data name="Js.Captures.FieldDetail" xml:space="preserve"><value>Detail</value></data>
+  <data name="Js.Captures.SectionHeaders" xml:space="preserve"><value>{0} headers</value></data>
+  <data name="Js.Captures.SectionBody" xml:space="preserve"><value>{0} body</value></data>
+  <data name="Js.Captures.SectionDecoded" xml:space="preserve"><value>Decoded {0}</value></data>
+  <data name="Js.Captures.SectionRequest" xml:space="preserve"><value>Request</value></data>
+  <data name="Js.Captures.SectionResponse" xml:space="preserve"><value>Response</value></data>
+  <data name="Js.Captures.SectionRecords" xml:space="preserve"><value>Records</value></data>
+  <data name="Js.Captures.SectionFrames" xml:space="preserve"><value>WebSocket frames</value></data>
+  <data name="Js.Captures.SectionHeader" xml:space="preserve"><value>Message header</value></data>
+  <data name="Js.Captures.SectionWire" xml:space="preserve"><value>Body wire format</value></data>
+  <data name="Js.Captures.SectionRaw" xml:space="preserve"><value>Raw message</value></data>
+  <data name="Js.Captures.NoteNoBody" xml:space="preserve"><value>no body</value></data>
+  <data name="Js.Captures.NoteEmpty" xml:space="preserve"><value>empty</value></data>
+  <data name="Js.Captures.NoteEmptyBody" xml:space="preserve"><value>empty body</value></data>
+  <data name="Js.Admin.GcConsole.PairLabel" xml:space="preserve"><value>Seq {0} · {1} · MessageType {2}</value></data>
 </root>
