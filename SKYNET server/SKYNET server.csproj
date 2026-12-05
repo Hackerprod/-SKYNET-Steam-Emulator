@@ -103,5 +103,13 @@
     <Exec Command="npm run css:build" WorkingDirectory="$(MSBuildProjectDirectory)" />
   </Target>
 
-</Project>
+  <!--
+    Deploy gate for the web UI languages: a publish (build-publish.cmd, the release zip) must contain the Spanish resources, which live in the
+    satellite assembly es\<assembly>.resources.dll. A publish without it would silently show English only, so it fails here instead.
+  -->
+  <Target Name="VerifySpanishResourcesPublished" AfterTargets="Publish">
+    <Error Condition="!Exists('$(PublishDir)es\$(AssemblyName).resources.dll')"
+           Text="The published output has no Spanish resources (es\$(AssemblyName).resources.dll). Do not trim satellite assemblies (SatelliteResourceLanguages) from the server publish." />
+  </Target>
 
+</Project>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Layout.Nav.Dashboard" xml:space="preserve"><value>Dashboard</value></data>
+  <data name="Layout.Nav.Users" xml:space="preserve"><value>Users</value></data>
+  <data name="Layout.Nav.Friends" xml:space="preserve"><value>Friends</value></data>
+  <data name="Layout.Nav.Games" xml:space="preserve"><value>Games</value></data>
+  <data name="Layout.Nav.Stats" xml:space="preserve"><value>Stats</value></data>
+  <data name="Layout.Nav.Admin" xml:space="preserve"><value>Admin</value></data>
+  <data name="Layout.Header.Login" xml:space="preserve"><value>Login</value></data>
+  <data name="Layout.Header.Online" xml:space="preserve"><value>Online</value></data>
+  <data name="Layout.Header.SignOut" xml:space="preserve"><value>Sign out</value></data>
+  <data name="Layout.Menu.Open" xml:space="preserve"><value>Open menu</value></data>
+  <data name="Layout.Menu.Close" xml:space="preserve"><value>Close menu</value></data>
+  <data name="Layout.Lang.Label" xml:space="preserve"><value>Language</value></data>
+  <data name="Layout.Lang.Change" xml:space="preserve"><value>Change language</value></data>
+  <data name="Layout.Confirm.Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Js.Layout.ConfirmDefault" xml:space="preserve"><value>Confirm</value></data>
+  <data name="Js.Common.RequestFailed" xml:space="preserve"><value>Request failed. Reload the page and try again.</value></data>
+  <data name="Error.Page.Title" xml:space="preserve"><value>Error</value></data>
+  <data name="Error.Page.Message" xml:space="preserve"><value>An error occurred while processing your request.</value></data>
+  <data name="Error.Page.RequestId" xml:space="preserve"><value>Request ID</value></data>
+</root>

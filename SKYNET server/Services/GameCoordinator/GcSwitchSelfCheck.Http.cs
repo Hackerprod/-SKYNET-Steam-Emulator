@@ -1,4 +1,5 @@
 using System.Net;
+using SKYNET_server.Services.Localization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -20,12 +21,14 @@ public static partial class GcSwitchSelfCheck
         });
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddSkynetLocalization();
         builder.Services.AddRazorPages();
         builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(f.Work, "dpkeys")));
         builder.Services.AddSingleton(f.State);
         builder.Services.AddSingleton(f.Catalog);
         builder.Services.AddSingleton(f.Audit);
         var app = builder.Build();
+        app.UseSkynetLocalization();
         app.MapRazorPages();
         app.MapGet("/_token", (HttpContext context, IAntiforgery antiforgery) => Results.Text(antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty));
         app.StartAsync().GetAwaiter().GetResult();

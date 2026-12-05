@@ -101,6 +101,13 @@ try {
   check(mcp.status !== 302 && mcp.status !== 404, '/mcp passes while pending', String(mcp.status));
   check((await req('GET', '/css/app.css', { cookies: false })).status === 200 && (await req('GET', '/js/setup-wizard.js', { cookies: false })).status === 200, 'static files pass');
   check((await req('GET', '/SETUP', { cookies: false })).status === 200, 'the path match is case-insensitive');
+  // Web language: /lang is reachable while the wizard is pending, sets only a local redirect and a cookie, and the wizard renders in that language.
+  const langSet = await req('GET', '/lang?lang=es&returnUrl=%2Fsetup', { cookies: false });
+  check(langSet.status === 302 && langSet.location === '/setup' && langSet.setCookies.some(c => /^skynet_lang=es;/i.test(c) && /samesite=lax/i.test(c)), '/lang passes while pending, sets the cookie and redirects locally', `${langSet.status} ${langSet.location}`);
+  check((await req('GET', '/lang?lang=es&returnUrl=%2F%2Fevil.example', { cookies: false })).location === '/', '/lang refuses a protocol-relative return URL while pending');
+  const setupEs = await req('GET', '/setup', { headers: { cookie: 'skynet_lang=es' }, cookies: false });
+  const setupEn = await req('GET', '/setup', { headers: { cookie: 'skynet_lang=en', 'accept-language': 'es-MX' }, cookies: false });
+  check(setupEs.status === 200 && setupEs.text.includes('<html lang="es">') && setupEn.text.includes('<html lang="en">'), 'the wizard follows the language cookie over Accept-Language');
 
   const page = await req('GET', '/setup');
   const token1 = tokenOf(page.text);
@@ -217,6 +224,7 @@ try {
   await start('run 4');
   check(!/Setup code:/.test(output) && !fs.existsSync(codeFile), 'a start with an administrator prints no code and writes no code file');
   check((await req('GET', '/setup', { cookies: false })).status === 404 && (await req('GET', '/login', { cookies: false })).status === 200, '/setup stays 404 and /login is served after a restart');
+  check((await req('GET', '/lang?lang=es&returnUrl=%2Flogin', { cookies: false })).location === '/login', '/lang keeps working once the setup is done');
   pg = await req('GET', '/login', { cookies: false });
   const lg = await req('POST', '/login', { headers: { ...FORM, RequestVerificationToken: tokenOf(pg.text), 'X-Requested-With': 'XMLHttpRequest' }, body: form({ Username: 'alpha', Password: 'correct horse battery' }) });
   const lg2 = await req('POST', '/login', { headers: { ...FORM, RequestVerificationToken: tokenOf(pg.text), 'X-Requested-With': 'XMLHttpRequest' }, body: form({ Username: 'bravo', Password: 'correct horse battery' }) });

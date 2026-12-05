@@ -29,7 +29,7 @@ Build first (`dotnet build "SKYNET server/SKYNET server.csproj" -c Debug`; use `
 dotnet "bin\Debug\net8.0\SKYNET server.dll" --verify-<name>
 ```
 
-Names present in `SKYNET server/Program.cs`: `persistence`, `presence`, `identity`, `friends`, `compat`, `workshop`, `setup`, `updates`, `client-updates`, `gc-switch`, `gc-ts`, `dota-cosmetics`, `backends`, `netrelay`, `webapi`, `p2p`. Confirm with `grep -n '"--verify-' "SKYNET server/Program.cs"` since flags are added over time. Run the ones for the area you touched plus `persistence` and `identity` when state or IDs are involved. Keep `SKYNET_GC_ROOT` unset (that variable repoints the GC catalog and hides the fixture's sample coordinator).
+Names present in `SKYNET server/Program.cs`: `persistence`, `presence`, `identity`, `friends`, `compat`, `workshop`, `setup`, `updates`, `client-updates`, `gc-switch`, `i18n-web`, `gc-ts`, `dota-cosmetics`, `backends`, `netrelay`, `webapi`, `p2p`. Confirm with `grep -n '"--verify-' "SKYNET server/Program.cs"` since flags are added over time. Run the ones for the area you touched plus `persistence` and `identity` when state or IDs are involved. Keep `SKYNET_GC_ROOT` unset (that variable repoints the GC catalog and hides the fixture's sample coordinator).
 
 Where each command runs from: `dotnet build` and the git-level commands from `<repo>`; `--verify-*` and `npm run css:build` from `SKYNET server`; `npm test` from `SKYNET server/Backends` or `SKYNET server/GC/570`; `node tools/verify-*.mjs` from `<repo>` (the scripts are in the root `tools/` folder).
 

@@ -1,4 +1,5 @@
 using System.Net;
+using SKYNET_server.Services.Localization;
 using System.Reflection;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.DataProtection;
@@ -74,6 +75,7 @@ public static partial class GameUpdateSelfCheck
         });
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddSkynetLocalization();
         builder.Services.AddRazorPages();
         builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dir, "dpkeys")));
         builder.Services.AddSingleton(state);
@@ -81,6 +83,7 @@ public static partial class GameUpdateSelfCheck
         builder.Services.AddSingleton(rig.Service);
         builder.Services.AddSingleton(new ContentService(Path.Combine(dir, "contentdata"), new ContentOptions(), new ContentGate(), rig.Service, new StaticProbe(), () => 0, _ => ("1", 1, string.Empty)));
         var app = builder.Build();
+        app.UseSkynetLocalization();
         app.MapRazorPages();
         app.MapGet("/_token", (HttpContext context, IAntiforgery antiforgery) => Results.Text(antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty));
         app.StartAsync().GetAwaiter().GetResult();

@@ -7,10 +7,14 @@ using SKYNET_server.Services;
 using SKYNET_server.Services.Backends;
 using SKYNET_server.Services.Captures;
 using SKYNET_server.Services.Diagnostics;
+using SKYNET_server.Services.Localization;
 using SKYNET_server.Services.Mcp;
 using SKYNET_server.Services.Networking;
 using SKYNET_server.Services.Updates;
 using SKYNET_server.Services.Workshop;
+
+// Everything outside a web request (background services, self-checks) keeps an English UI culture, whatever the Windows language is.
+SkynetLocalization.PinDefaults();
 
 // One-shot split migration: app.db/api-state.json/older feature DBs are copied
 // into steam.db and dota.db, then archived so only the split stores remain live.
@@ -148,8 +152,16 @@ if (args.Contains("--verify-gc-switch"))
     return;
 }
 
+// Web UI language (en/es): request localization, the resource strings and the script dictionary. See Services/Localization.
+if (args.Contains("--verify-i18n-web"))
+{
+    Environment.ExitCode = I18nWebSelfCheck.Run(Console.WriteLine) ? 0 : 1;
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddSkynetLocalization();
 builder.Services.AddRazorPages()
     .AddJsonOptions(options => SkynetJsonSerializerOptions.AddCompatibilityConverters(options.JsonSerializerOptions));
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -426,7 +438,7 @@ app.Use(async (context, next) =>
         return;
     }
 
-    if (isSetup || IsPathUnder(path, "/api") || IsPathUnder(path, "/mcp") || IsPathUnder(path, "/Error"))
+    if (isSetup || IsPathUnder(path, "/api") || IsPathUnder(path, "/mcp") || IsPathUnder(path, "/Error") || IsPathUnder(path, SkynetLocalization.LangPath))
     {
         await next();
         return;
@@ -444,6 +456,7 @@ app.Use(async (context, next) =>
 static bool IsPathUnder(string path, string prefix) =>
     path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && (path.Length == prefix.Length || path[prefix.Length] == '/');
 
+app.UseSkynetLocalization();
 app.UseRouting();
 app.UseAuthorization();
 
@@ -1223,6 +1236,7 @@ api.MapPost("/gamecoordinator/poll", (HttpRequest request, ApiGCPollRequest payl
     return response == null ? Results.Unauthorized() : Results.Ok(response);
 });
 
+app.MapSkynetLang();
 app.MapRazorPages();
 
 // Flush state on graceful shutdown so a normal stop never loses recent changes.

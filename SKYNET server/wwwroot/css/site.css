@@ -112,3 +112,18 @@ input::-webkit-inner-spin-button {
   .wiz-step, .wiz-sheet, .wiz-done { animation: none !important; }
   .wiz-fill, .wiz-dot, .wiz-dot-label, .wiz-meter span, .wiz-switch::before, .wiz-switch-knob { transition: none !important; }
 }
+
+/* Language switcher (layout): a <details> menu in the header (md and up) and two boxes in the mobile menu. Touch targets are 44px. */
+.sn-lang { position: relative; }
+.sn-lang > summary { list-style: none; cursor: pointer; }
+.sn-lang > summary::-webkit-details-marker { display: none; }
+.sn-lang-btn { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #222222; background: #161616; color: #888888; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; white-space: nowrap; transition: color 0.2s ease, border-color 0.2s ease; }
+.sn-lang-btn:hover, .sn-lang[open] > .sn-lang-btn { color: #ffffff; border-color: #3b82f6; }
+.sn-lang-chev { font-size: 9px; }
+.sn-lang-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 100%; z-index: 30; padding: 4px; border-radius: 10px; border: 1px solid #222222; background: #161616; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
+.sn-lang-opt { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 8px; color: #888888; font-size: 12px; font-weight: 700; white-space: nowrap; transition: color 0.2s ease, background-color 0.2s ease; }
+.sn-lang-opt:hover { color: #ffffff; background: rgba(255, 255, 255, 0.05); }
+.sn-lang-opt[aria-current="true"] { color: #3b82f6; background: rgba(59, 130, 246, 0.08); }
+.sn-lang-opt-box { flex: 1 1 0; justify-content: center; border: 1px solid #222222; }
+.sn-lang-opt-box[aria-current="true"] { border-color: rgba(59, 130, 246, 0.5); }
+@media (min-width: 768px) and (max-width: 1299px) { .sn-lang-btn span { display: none; } .sn-lang-btn { padding: 0 8px; } }

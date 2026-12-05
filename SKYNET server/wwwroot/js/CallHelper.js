@@ -83,7 +83,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 // Tell the page instead of failing silently (e.g. an antiforgery 400 is not JSON).
                 const failed = window[form.getAttribute("OnComplete")];
                 if (typeof failed === "function") {
-                    failed({ success: false, message: "Request failed. Reload the page and try again." }, form);
+                    failed({ success: false, message: (window.SN ? SN.t("Js.Common.RequestFailed") : "Request failed. Reload the page and try again.") }, form);
                 }
             } finally {
                 // Restore the submission state
