@@ -13,8 +13,8 @@
 .bk-card.bk-link:hover .bk-name { color: #3b82f6; }
 .bk-sub { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: #888888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bk-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; min-width: 0; }
-.bk-chip { display: inline-flex; align-items: center; gap: 0.3rem; max-width: 100%; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; padding: 0.15rem 0.55rem; border-radius: 999px; border: 1px solid #222222; background: #0a0a0a; color: #888888; white-space: nowrap; }
-.bk-chip.host { text-transform: none; letter-spacing: 0.02em; font-weight: 600; font-family: Consolas, "SF Mono", monospace; color: #d1d5db; overflow: hidden; text-overflow: ellipsis; display: block; }
+.bk-chip { display: inline-flex; align-items: center; gap: 0.3rem; max-width: 100%; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; padding: 0.15rem 0.55rem; border-radius: 999px; border: 1px solid #222222; background: #0a0a0a; color: #888888; white-space: normal; }
+.bk-chip.host { text-transform: none; letter-spacing: 0.02em; font-weight: 600; font-family: Consolas, "SF Mono", monospace; color: #d1d5db; overflow: hidden; text-overflow: ellipsis; display: block; white-space: nowrap; }
 .bk-chip.blue { background: rgba(59, 130, 246, 0.1); color: #3b82f6; border-color: rgba(59, 130, 246, 0.2); }
 .bk-chip.green { background: rgba(34, 197, 94, 0.1); color: #22c55e; border-color: rgba(34, 197, 94, 0.2); }
 .bk-chip.yellow { background: rgba(234, 179, 8, 0.1); color: #eab308; border-color: rgba(234, 179, 8, 0.2); text-transform: none; letter-spacing: 0.02em; white-space: normal; }

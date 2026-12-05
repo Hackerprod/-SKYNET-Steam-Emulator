@@ -131,3 +131,17 @@ input::-webkit-inner-spin-button {
 .sn-lang-bar { display: flex; justify-content: flex-end; padding: 10px 16px 0; flex-shrink: 0; }
 .sn-lang-bar .sn-lang-btn span { display: inline; }
 .sn-lang-bar .sn-lang-btn { padding: 0 12px; }
+
+/* Translated text is often longer than English (Spanish, Russian...). Items of a fixed-column grid may shrink below their text, uppercase labels break inside a word
+   instead of cutting it, and on a phone the wide letter spacing of small labels is reduced so words like "DESBLOQUEADOS" still fit a three-column tile. */
+.grid-cols-2 > *, .grid-cols-3 > *, .grid-cols-4 > * { min-width: 0; }
+.uppercase { overflow-wrap: break-word; }
+@media (max-width: 480px) {
+    .tracking-widest { letter-spacing: 0.04em; }
+    .tracking-\[0\.2em\] { letter-spacing: 0.08em; }
+}
+/* Stat tiles in a three-column row (achievements): on a phone the tile keeps its padding small and the label smaller, so the longest translated word still fits. */
+@media (max-width: 480px) {
+    .sn-tile { padding-left: 0.375rem; padding-right: 0.375rem; }
+    .sn-tile-label { font-size: 8px; letter-spacing: 0.02em; }
+}

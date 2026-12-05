@@ -88,6 +88,22 @@ public static partial class I18nWebSelfCheck
         }
     }
 
+    /// <summary>
+    /// Developer aid: with SKYNET_VERIFY_DUMP=&lt;folder&gt; every Spanish page the check renders is written there as a standalone HTML file (static assets
+    /// pointing at wwwroot), so a browser can screenshot it at phone width. Nothing happens without the variable.
+    /// </summary>
+    private static void DumpPage(string label, string html)
+    {
+        var folder = Environment.GetEnvironmentVariable("SKYNET_VERIFY_DUMP");
+        var root = FindSourceRoot();
+        if (string.IsNullOrWhiteSpace(folder) || root == null) return;
+        Directory.CreateDirectory(folder);
+        var name = System.Text.RegularExpressions.Regex.Replace(label.Trim('/'), @"[^A-Za-z0-9]+", "_").Trim('_');
+        var assets = new Uri(Path.Combine(root, "wwwroot") + Path.DirectorySeparatorChar).AbsoluteUri;
+        html = System.Text.RegularExpressions.Regex.Replace(html, @"(href|src)=""/(css|lib|js|favicon)", m => $"{m.Groups[1].Value}=\"{assets}{m.Groups[2].Value}");
+        File.WriteAllText(Path.Combine(folder, (name.Length == 0 ? "root" : name) + ".html"), html, new System.Text.UTF8Encoding(false));
+    }
+
     private sealed class CultureScope : IDisposable
     {
         private readonly CultureInfo _old = CultureInfo.CurrentUICulture;

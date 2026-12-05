@@ -90,6 +90,7 @@ public static partial class I18nWebSelfCheck
             var en = Html("en", url);
             var spanish = Html("es", url);
             var ok = en.StartsWith("<!DOCTYPE") && spanish.StartsWith("<!DOCTYPE");
+            if (ok) DumpPage(label, spanish);
             check(ok, $"admin {label}: renders in both languages{(en.StartsWith("<!DOCTYPE") ? string.Empty : " (" + en[..Math.Min(300, en.Length)] + ")")}{(spanish.StartsWith("<!DOCTYPE") ? string.Empty : " (" + spanish[..Math.Min(300, spanish.Length)] + ")")}");
             if (!ok) return;
             var left = TableLeftovers(VisibleText(Regex.Replace(strip == null ? spanish : strip(spanish), Regex.Escape(rig.Game.Dir) + "[^<]*", " ")), table); // a folder of the temporary data is not text

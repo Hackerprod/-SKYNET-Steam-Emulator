@@ -123,6 +123,7 @@ public static partial class I18nWebSelfCheck
             check(pageEn.StartsWith("<!DOCTYPE") && pageEs.StartsWith("<!DOCTYPE"), $"page {label}: renders in both languages{(pageEn.StartsWith("<!DOCTYPE") ? string.Empty : " (" + pageEn[..Math.Min(250, pageEn.Length)] + ")")}{(pageEs.StartsWith("<!DOCTYPE") ? string.Empty : " (" + pageEs[..Math.Min(250, pageEs.Length)] + ")")}");
             if (!pageEs.StartsWith("<!DOCTYPE")) continue;
             check(pageEs.Contains("<html lang=\"es\">") && pageEn.Contains("<html lang=\"en\">"), $"page {label}: the html lang follows the language");
+            DumpPage(label, pageEs);
             var visible = VisibleText(pageEs);
             var leftovers = table.Where(e => Regex.IsMatch(visible, @"(?<![\p{L}\p{N}])" + Regex.Escape(e.Value) + @"(?![\p{L}\p{N}])")).Select(e => e.Key).Distinct().ToList(); // whole words: "Cancel" is a prefix of "Cancelar"
             check(leftovers.Count == 0, $"page {label}: no English text of the resource table left in the Spanish page{(leftovers.Count > 0 ? " (" + string.Join(", ", leftovers.Take(8)) + ")" : "")}");

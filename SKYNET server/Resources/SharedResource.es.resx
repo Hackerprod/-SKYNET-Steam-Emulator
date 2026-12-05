@@ -175,7 +175,7 @@
   <data name="Stats.Index.Eyebrow" xml:space="preserve"><value>Matriz de logros</value></data>
   <data name="Stats.Index.Title" xml:space="preserve"><value>Rareza y desbloqueos.</value></data>
   <data name="Stats.Index.Subtitle" xml:space="preserve"><value>Sigue tu progreso, consulta la rareza de tus logros y repasa los hitos más importantes de tu trayectoria en el servidor.</value></data>
-  <data name="Stats.Index.Unlocked" xml:space="preserve"><value>Desbloqueados</value></data>
+  <data name="Stats.Index.Unlocked" xml:space="preserve"><value>Logrados</value></data>
   <data name="Stats.Index.InProgress" xml:space="preserve"><value>En progreso</value></data>
   <data name="Stats.Index.Legendary" xml:space="preserve"><value>Legendarios</value></data>
   <data name="Stats.Index.CompletionRate" xml:space="preserve"><value>Tasa de finalización</value></data>
