@@ -23,12 +23,17 @@ public static class SkynetLocalization
     public static readonly string[] Languages = { "en", "es" };
 
     private const int MaxReturnUrlLength = 2048;
+    private const long MaxFormBytes = 8192;
     private const int MaxAcceptLanguageEntries = 16;
 
     /// <summary>The fixed formatting culture of every request, whatever the UI language.</summary>
     public static readonly CultureInfo FormattingCulture = CultureInfo.GetCultureInfo("en");
 
-    /// <summary>Background threads and tasks started from now on get an English UI culture, whatever the Windows language is.</summary>
+    /// <summary>
+    /// Sets only <c>CultureInfo.DefaultThreadCurrentUICulture</c> to English, so threads and tasks without a request (background services,
+    /// self-checks) get an English UI culture whatever the Windows language is. The formatting culture of requests is fixed separately by
+    /// the request localization (<see cref="FormattingCulture"/>); background threads keep the process formatting culture.
+    /// </summary>
     public static void PinDefaults()
     {
         CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo(DefaultLanguage);
@@ -53,6 +58,20 @@ public static class SkynetLocalization
         };
         options.RequestCultureProviders.Clear();
         options.RequestCultureProviders.Add(new SkynetCultureProvider());
+        // Pages differ by language (cookie, then Accept-Language): tell caches. Only HTML responses; API and static files are not touched.
+        app.Use(async (context, next) =>
+        {
+            context.Response.OnStarting(() =>
+            {
+                if (context.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    context.Response.Headers.Append("Vary", "Cookie, Accept-Language");
+                }
+
+                return Task.CompletedTask;
+            });
+            await next();
+        });
         return app.UseRequestLocalization(options);
     }
 
@@ -67,11 +86,22 @@ public static class SkynetLocalization
         {
             string? lang = context.Request.Query["lang"];
             string? returnUrl = context.Request.Query["returnUrl"];
-            if (HttpMethods.IsPost(context.Request.Method) && context.Request.HasFormContentType && context.Request.ContentLength is null or < 8192)
+            if (HttpMethods.IsPost(context.Request.Method) && context.Request.HasFormContentType)
             {
-                var form = await context.Request.ReadFormAsync(context.RequestAborted);
-                lang = form["lang"].FirstOrDefault() ?? lang;
-                returnUrl = form["returnUrl"].FirstOrDefault() ?? returnUrl;
+                // The limit applies to the bytes actually read (a chunked body has no Content-Length); a malformed or oversized body is a plain 400.
+                var limit = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+                if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = MaxFormBytes;
+                try
+                {
+                    if (context.Request.ContentLength > MaxFormBytes) return Results.StatusCode(StatusCodes.Status400BadRequest);
+                    var form = await context.Request.ReadFormAsync(context.RequestAborted);
+                    lang = form["lang"].FirstOrDefault() ?? lang;
+                    returnUrl = form["returnUrl"].FirstOrDefault() ?? returnUrl;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    return Results.StatusCode(StatusCodes.Status400BadRequest);
+                }
             }
 
             context.Response.Headers.CacheControl = "no-store";

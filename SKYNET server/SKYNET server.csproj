@@ -109,7 +109,7 @@
   -->
   <Target Name="VerifySpanishResourcesPublished" AfterTargets="Publish">
     <Error Condition="!Exists('$(PublishDir)es\$(AssemblyName).resources.dll')"
-           Text="The published output has no Spanish resources (es\$(AssemblyName).resources.dll). Do not trim satellite assemblies (SatelliteResourceLanguages) from the server publish." />
+           Text="The Spanish satellite assembly es\$(AssemblyName).resources.dll is missing from the publish output, so the web UI would be English only. Check that Resources\SharedResource.es.resx is part of the project and that the publish settings keep the project's own satellite assemblies." />
   </Target>
 
 </Project>

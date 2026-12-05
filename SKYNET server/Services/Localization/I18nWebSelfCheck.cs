@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Data.Sqlite;
+
 using Microsoft.Net.Http.Headers;
 using SKYNET_server.Models;
 using SKYNET_server.Resources;
@@ -333,12 +334,42 @@ public static class I18nWebSelfCheck
                 check(r.Status == HttpStatusCode.Redirect && r.Response.Headers.Location?.OriginalString == "/", $"/lang: open redirect refused for '{bad.Replace("\t", "\\t")}' (went to {r.Response.Headers.Location})");
             }
 
+            // Malformed, oversized and chunked bodies are a plain 400 without a cookie and without exception text.
+            var badMultipart = new StringContent("--x\r\ngarbage-without-end", System.Text.Encoding.ASCII, "multipart/form-data");
+            badMultipart.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("multipart/form-data; boundary=x");
+            var rBad = Send(Req(HttpMethod.Post, "/lang", content: badMultipart));
+            check(rBad.Status == HttpStatusCode.BadRequest && !rBad.Response.Headers.Contains("Set-Cookie") && !rBad.Body.Contains("Exception"), $"/lang: a malformed multipart body is a 400 without a cookie or exception text ({(int)rBad.Status})");
+            var big = Send(Req(HttpMethod.Post, "/lang", content: new StringContent("lang=es&returnUrl=/&pad=" + new string('a', 20000), System.Text.Encoding.ASCII, "application/x-www-form-urlencoded")));
+            check(big.Status == HttpStatusCode.BadRequest && !big.Response.Headers.Contains("Set-Cookie"), $"/lang: an oversized body is a 400 ({(int)big.Status})");
+            var chunkedContent = new PushStreamLikeContent("lang=es&returnUrl=/&pad=" + new string('a', 20000));
+            // The server may answer 400/413 or drop the connection while the client is still sending; either way no cookie is set and the language is not changed.
+            string chunkedOutcome;
+            try
+            {
+                var chunked = Send(Req(HttpMethod.Post, "/lang", content: chunkedContent));
+                chunkedOutcome = (chunked.Status is HttpStatusCode.BadRequest or HttpStatusCode.RequestEntityTooLarge && !chunked.Response.Headers.Contains("Set-Cookie")) ? "rejected" : $"accepted {(int)chunked.Status}";
+            }
+            catch (HttpRequestException)
+            {
+                chunkedOutcome = "rejected";
+            }
+
+            check(chunkedOutcome == "rejected" && chunkedContent.Headers.ContentLength is null, $"/lang: an oversized chunked body (no Content-Length) is rejected without a cookie ({chunkedOutcome})");
+            var chunkedOk = Send(Req(HttpMethod.Post, "/lang", content: new PushStreamLikeContent("lang=es&returnUrl=/Games")));
+            check(chunkedOk.Status == HttpStatusCode.Redirect && chunkedOk.Response.Headers.Location?.OriginalString == "/Games", "/lang: a small chunked body still works");
+
             var noReturn = Send(Req(HttpMethod.Get, "/lang?lang=es"));
             check(noReturn.Response.Headers.Location?.OriginalString == "/", "/lang: no return URL goes to /");
             var badLang = Send(Req(HttpMethod.Get, "/lang?lang=fr&returnUrl=/"));
             check(badLang.Status == HttpStatusCode.BadRequest && !badLang.Response.Headers.Contains("Set-Cookie"), "/lang: an unsupported language is a 400 and sets no cookie");
             var noLang = Send(Req(HttpMethod.Get, "/lang"));
             check(noLang.Status == HttpStatusCode.BadRequest && !noLang.Response.Headers.Contains("Set-Cookie"), "/lang: a missing language is a 400 and sets no cookie");
+
+            // ---- Vary: pages that depend on the language say so; API-like and redirect responses do not -------------------------------------
+            var htmlResponse = Send(Req(HttpMethod.Get, "/Error"));
+            var varyValues = htmlResponse.Response.Headers.TryGetValues("Vary", out var vv) ? string.Join(",", vv) : "";
+            check(varyValues.Contains("Cookie") && varyValues.Contains("Accept-Language"), $"Vary: an HTML page sends Cookie and Accept-Language ({varyValues})");
+            check(!Send(Req(HttpMethod.Get, "/_probe")).Response.Headers.Contains("Vary") && !set.Response.Headers.Contains("Vary"), "Vary: a text response and the /lang redirect do not");
 
             // ---- the culture a request gets --------------------------------------------------------------------------------------
             string Culture(string? cookie, string? accept) => Send(Req(HttpMethod.Get, "/_probe", cookie, accept)).Body.Split('#')[0].Split('|')[1];
@@ -392,6 +423,26 @@ public static class I18nWebSelfCheck
         {
             app.StopAsync().GetAwaiter().GetResult();
             app.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+    }
+
+    /// <summary>A form body sent without Content-Length (chunked transfer).</summary>
+    private sealed class PushStreamLikeContent : HttpContent
+    {
+        private readonly byte[] _bytes;
+
+        public PushStreamLikeContent(string text)
+        {
+            _bytes = System.Text.Encoding.ASCII.GetBytes(text);
+            Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/x-www-form-urlencoded");
+        }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) => stream.WriteAsync(_bytes, 0, _bytes.Length);
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
         }
     }
 
