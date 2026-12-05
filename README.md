@@ -206,6 +206,8 @@ Dota 2 bot scripts only, local network only. The server stores packages an admin
 
 The hook's `DownloadItem` downloads, verifies and extracts a hosted item into `<game>\dota\scripts\vscripts\skynet_ws` (`<game folder>\SKYNET\Workshop` when that folder does not exist, or `SKYNET_WORKSHOP_ROOT`), because the game resolves script `require` paths only under `scripts\vscripts`; an item counts as installed only with SKYNET's own marker. The game only resolves item ids below 2^31, so a larger Steam id is hosted under a local alias in 2000000001..2147483647 (the admin row shows both ids); items imported without an id get ids from the same range.
 
+steamcmd is owned by the server: its copy lives in `<data folder>\steamcmd\steamcmd.exe` and is downloaded from Valve's public installer (HTTPS, only `steamcmd.exe` is extracted) the first time a fetch or update needs it or when an admin presses Prepare steamcmd on `/admin/workshop`; the first run lets steamcmd update itself, which takes minutes. Search order: `Workshop:SteamCmdPath`, the path saved on that page, the managed copy, `steamcmd.exe` on `PATH`. A server without internet gets a message with the exact folder to copy `steamcmd.exe` into.
+
 Title, description, tags, preview and last-update date are read from Steam's public details API and image hosts (strict address, type and size checks) only when the admin fetches an item with steamcmd or presses Fetch metadata. Without network they are edited by hand, and edited fields are never overwritten.
 
 ## Admin captures

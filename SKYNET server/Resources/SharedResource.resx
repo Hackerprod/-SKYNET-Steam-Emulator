@@ -1014,4 +1014,43 @@
   <data name="Js.Captures.NoteEmpty" xml:space="preserve"><value>empty</value></data>
   <data name="Js.Captures.NoteEmptyBody" xml:space="preserve"><value>empty body</value></data>
   <data name="Js.Admin.GcConsole.PairLabel" xml:space="preserve"><value>Seq {0} · {1} · MessageType {2}</value></data>
+  <!-- steamcmd resolver and provisioning -->
+  <data name="Admin.Workshop.Sc.Prepare" xml:space="preserve"><value>Prepare steamcmd</value></data>
+  <data name="Admin.Workshop.Sc.FirstRun" xml:space="preserve"><value>The server keeps its own copy of steamcmd. The first time it downloads steamcmd and lets it update itself, which takes a few minutes.</value></data>
+  <data name="Admin.Workshop.Sc.PathLabel" xml:space="preserve"><value>Use another steamcmd</value></data>
+  <data name="Admin.Workshop.Sc.Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Admin.Workshop.Sc.PathHint" xml:space="preserve"><value>Optional: the full path of steamcmd.exe or of its folder, on this PC. Leave it empty to use the server's own copy.</value></data>
+  <data name="Msg.Admin.SteamCmdPreparing" xml:space="preserve"><value>Preparing steamcmd. This takes a few minutes the first time.</value></data>
+  <data name="Msg.Admin.SteamCmdAlreadyReady" xml:space="preserve"><value>steamcmd is already available.</value></data>
+  <data name="Msg.Admin.SteamCmdPathSaved" xml:space="preserve"><value>steamcmd path saved.</value></data>
+  <data name="Js.Admin.Workshop.Sc.NotInstalled" xml:space="preserve"><value>Not installed</value></data>
+  <data name="Js.Admin.Workshop.Sc.Downloading" xml:space="preserve"><value>Downloading</value></data>
+  <data name="Js.Admin.Workshop.Sc.Preparing" xml:space="preserve"><value>Preparing (first run, updating itself)</value></data>
+  <data name="Js.Admin.Workshop.Sc.Ready" xml:space="preserve"><value>Ready</value></data>
+  <data name="Js.Admin.Workshop.Sc.Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Js.Admin.Workshop.Sc.At" xml:space="preserve"><value>In use: {0}</value></data>
+  <data name="Js.Admin.Workshop.Sc.PutIn" xml:space="preserve"><value>Not found. Put steamcmd.exe in {0} or press Prepare.</value></data>
+  <data name="Js.Admin.Workshop.Sc.Unprepared" xml:space="preserve"><value>steamcmd.exe is there but has not run yet; press Prepare.</value></data>
+  <data name="Js.Admin.Workshop.Sc.Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Svc.Workshop.SteamCmdPreparing" xml:space="preserve"><value>steamcmd is being prepared (the first time it downloads steamcmd and lets it update itself, which takes a few minutes). Try again then.</value></data>
+  <data name="Svc.Workshop.SteamCmdNotFoundAt" xml:space="preserve"><value>steamcmd was not found. Put steamcmd.exe in {0} or set its path on the Workshop page.</value></data>
+  <data name="Svc.Workshop.SteamCmdFailedHead" xml:space="preserve"><value>steamcmd could not be prepared.</value></data>
+  <data name="Svc.Workshop.SteamCmdPutIn" xml:space="preserve"><value>Put steamcmd.exe in {0} or set its path on the Workshop page.</value></data>
+  <data name="Svc.Workshop.ReasonOffline" xml:space="preserve"><value>The download failed (is this server offline?).</value></data>
+  <data name="Svc.Workshop.ReasonTimeout" xml:space="preserve"><value>The download timed out.</value></data>
+  <data name="Svc.Workshop.ReasonTooLarge" xml:space="preserve"><value>The download was larger than expected.</value></data>
+  <data name="Svc.Workshop.ReasonInvalid" xml:space="preserve"><value>The download was not a valid steamcmd package.</value></data>
+  <data name="Svc.Workshop.ReasonBusy" xml:space="preserve"><value>Another steamcmd job is running.</value></data>
+  <data name="Svc.Workshop.ReasonFirstRun" xml:space="preserve"><value>steamcmd could not finish its first run.</value></data>
+  <data name="Svc.Workshop.ReasonStopping" xml:space="preserve"><value>The server is shutting down.</value></data>
+  <data name="Svc.Workshop.ReasonInstall" xml:space="preserve"><value>The prepared steamcmd could not be put in place.</value></data>
+  <data name="Svc.Workshop.PathChars" xml:space="preserve"><value>Invalid characters in path.</value></data>
+  <data name="Svc.Workshop.PathNetwork" xml:space="preserve"><value>Network, device and extended paths are not allowed.</value></data>
+  <data name="Svc.Workshop.PathFull" xml:space="preserve"><value>Use a full path such as C:\steamcmd\steamcmd.exe.</value></data>
+  <data name="Svc.Workshop.PathStreams" xml:space="preserve"><value>Alternate data streams are not allowed.</value></data>
+  <data name="Svc.Workshop.PathRelative" xml:space="preserve"><value>Relative or ambiguous path segments are not allowed.</value></data>
+  <data name="Svc.Workshop.PathName" xml:space="preserve"><value>The file must be named steamcmd.exe.</value></data>
+  <data name="Svc.Workshop.PathMissing" xml:space="preserve"><value>steamcmd.exe was not found there.</value></data>
+  <data name="Svc.Workshop.PathSaveFailed" xml:space="preserve"><value>Could not save the setting. Check the folder permissions and try again.</value></data>
+  <data name="Js.Admin.Workshop.Sc.Prepare" xml:space="preserve"><value>Prepare steamcmd</value></data>
 </root>

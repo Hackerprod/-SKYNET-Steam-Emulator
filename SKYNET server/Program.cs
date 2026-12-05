@@ -232,16 +232,26 @@ builder.Services.AddSingleton(sp => new WorkshopImportService(
     () => sp.GetRequiredService<SteamApiStateService>().EnsureWorkshopPseudoOwner(),
     WorkshopLimits.FromConfiguration(builder.Configuration),
     sp.GetRequiredService<ILogger<WorkshopImportService>>()));
+static SteamCmdLocator LocatorOf(IServiceProvider sp)
+{
+    sp.GetRequiredService<SteamCmdProvisioner>(); // creating it attaches it to the locator
+    return sp.GetRequiredService<SteamCmdLocator>();
+}
+
 builder.Services.AddSingleton<SteamCmdGate>();
+builder.Services.AddSingleton(new SteamCmdLocator(builder.Configuration.GetValue<string>("Workshop:SteamCmdPath"), Path.Combine(dataRoot, "steamcmd"), Path.Combine(dataRoot, "steamcmd-path.json")));
+builder.Services.AddSingleton(sp => new SteamCmdProvisioner(
+    sp.GetRequiredService<SteamCmdLocator>(), new WorkshopProcessRunner(), sp.GetRequiredService<SteamCmdGate>(),
+    logger: sp.GetRequiredService<ILogger<SteamCmdProvisioner>>(), stopping: sp.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping));
 builder.Services.AddSingleton(sp => new SteamCmdService(
     sp.GetRequiredService<WorkshopImportService>(),
-    SteamCmdOptions.FromConfiguration(builder.Configuration),
+    SteamCmdOptions.FromConfiguration(builder.Configuration, LocatorOf(sp)),
     new WorkshopProcessRunner(),
     sp.GetRequiredService<ILogger<SteamCmdService>>(),
     sp.GetRequiredService<SteamCmdGate>()));
 builder.Services.AddSingleton<ContentGate>();
 builder.Services.AddSingleton(sp => new GameUpdateService(
-    GameUpdateOptions.FromConfiguration(builder.Configuration),
+    GameUpdateOptions.FromConfiguration(builder.Configuration, LocatorOf(sp)),
     new WorkshopProcessRunner(),
     sp.GetRequiredService<SteamCmdGate>(),
     new GameUpdateStore(dataRoot),

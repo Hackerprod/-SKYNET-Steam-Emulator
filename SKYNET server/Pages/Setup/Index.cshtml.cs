@@ -17,13 +17,15 @@ public class IndexModel : PageModel
     private readonly SteamApiStateService _state;
     private readonly GameServerSettingsService _settings;
     private readonly IConfiguration _configuration;
+    private readonly SteamCmdLocator _steamCmdLocator;
 
-    public IndexModel(SetupGate gate, SteamApiStateService state, GameServerSettingsService settings, IConfiguration configuration)
+    public IndexModel(SetupGate gate, SteamApiStateService state, GameServerSettingsService settings, IConfiguration configuration, SteamCmdLocator steamCmdLocator)
     {
         _gate = gate;
         _state = state;
         _settings = settings;
         _configuration = configuration;
+        _steamCmdLocator = steamCmdLocator;
     }
 
     /// <summary>True when the request carries the setup session; only then are steps 2-5 rendered.</summary>
@@ -107,9 +109,9 @@ public class IndexModel : PageModel
         }
 
         var current = _settings.Current;
-        var steamCmd = SteamCmdOptions.FromConfiguration(_configuration).ExePath;
-        bool steamCmdFound;
-        try { steamCmdFound = System.IO.File.Exists(steamCmd); } catch (Exception) { steamCmdFound = false; }
+        var resolution = _steamCmdLocator.Resolve();
+        var steamCmd = resolution.Path ?? _steamCmdLocator.ManagedExe;
+        var steamCmdFound = resolution.Found;
 
         return new JsonResult(new
         {

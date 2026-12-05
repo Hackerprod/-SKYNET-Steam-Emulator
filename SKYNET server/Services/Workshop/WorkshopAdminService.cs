@@ -557,7 +557,7 @@ public sealed class WorkshopAdminService
         if (!_steamCmd.IsConfigured)
         {
             // Fail before any network call: the details lookup alone can take seconds.
-            return new WorkshopAdminResult(false, "steamcmd is not configured: steamcmd was not found at the configured path.", id);
+            return new WorkshopAdminResult(false, _steamCmd.NotConfiguredText, id);
         }
 
         var cleanLicense = CleanText(license, MaxLicense, false);

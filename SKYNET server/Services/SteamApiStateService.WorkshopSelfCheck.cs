@@ -49,6 +49,7 @@ public sealed partial class SteamApiStateService
         {
             RunWorkshopSchemaChecks(work, Check);
             RunWorkshopServiceChecks(work, Check);
+            RunSteamCmdResolverChecks(work, Check);
         }
         catch (Exception ex)
         {
