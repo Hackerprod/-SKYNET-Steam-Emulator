@@ -8,6 +8,9 @@ namespace SKYNET.Hook;
 /// (method, URL, headers, GET/POST parameters, raw body, timeouts, cookie container) and every Set* call answers like Steam does (false for an unknown handle or a refused value),
 /// but nothing is sent anywhere. The SDR config fetch is answered from our own config, two web API paths that games poll for event and league data get the legacy empty-result bodies,
 /// Valve web API paths (/webapi/...) are answered by the server when it serves them, every other URL gets 200 "{}". Responses carry the Content-Type and Content-Length headers the legacy generated.
+/// The one real exchange: a GET to the SKYNET server's own host and port whose path starts with /api/workshop/items/ or /workshop/preview/ (the public Workshop preview) is fetched from the server
+/// on a worker thread (anonymous, no redirects, 10 s, 2 MiB, at most 4 at once): the game then sees the real status, Content-Type/Content-Length and body; a failure completes as an unsuccessful request
+/// (timeout: WasTimedOut true). The hook never contacts any other host.
 /// Handlers are bound by slot name (Find), so a name that a version's spec does not list is never reached for that version. Cookie containers are valid handles whose cookies are ignored;
 /// GetHTTPStreamingResponseBodyData answers true without data (the default branch of Call). Every request is described in the log (headers by name only, never their values).
 /// </summary>
@@ -30,7 +33,9 @@ internal static class Http
         public readonly List<KeyValuePair<string, string>> Params = new List<KeyValuePair<string, string>>();
         public byte[]? RawBody; public string RawType = "";
         public uint NetworkTimeoutSec, AbsoluteTimeoutMs, CookieContainer; public string UserAgentInfo = ""; public bool VerifiedCertificate = true;
-        public volatile bool TimedOut;   // stays false: nothing is sent, so nothing times out
+        public volatile bool TimedOut;   // true only when a real exchange with the server ran out of time
+        public int Status = 200;         // HTTP status of the completed request (200 for every local answer)
+        public volatile Dictionary<string, string>? RespHeaders;   // real response headers of a server exchange; null = the synthetic JSON ones
         public byte[] Body = new byte[0];
         public volatile bool Done;       // the response (body and headers) exists only once the request completed
         public readonly List<string> Apis = new List<string>();   // the API calls the game used on this request, in first-use order
@@ -238,6 +243,8 @@ internal static class Http
     /// <summary>The headers the legacy generated for every local response.</summary>
     private static string? ResponseHeader(Req q, string name)
     {
+        var rh = q.RespHeaders;
+        if (rh != null) return rh.TryGetValue(name, out var rv) ? rv : null;
         if (string.Equals(name, "Content-Type", StringComparison.OrdinalIgnoreCase)) return "application/json; charset=utf-8";
         if (string.Equals(name, "Content-Length", StringComparison.OrdinalIgnoreCase)) return q.Body.Length.ToString();
         return null;
@@ -251,6 +258,8 @@ internal static class Http
         if (pCall != IntPtr.Zero) Marshal.WriteInt64(pCall, (long)call);
         var url = q.FinalUrl; var ctx = q.Ctx; var t0 = Environment.TickCount;
         Log.W("HTTP send " + Describe(h, q) + " call=" + call);
+        var own = q.Method == 1 ? OwnPreviewPath(url) : null;
+        if (own != null) { ThreadPool.QueueUserWorkItem(_ => FetchOwn(h, q, call, ctx, own)); return 1; }
         // The response exists only when the request completes, as on Steam: the body (the SDR config may need a server round trip) is built here, off the caller's thread,
         // and the call always completes, with an empty JSON object if anything fails.
         ThreadPool.QueueUserWorkItem(q0 =>
@@ -264,14 +273,67 @@ internal static class Http
         return 1;
     }
 
-    private static void Complete(uint h, Req q, ulong call, ulong ctx, byte[] body)
+    internal const int PreviewTimeoutMs = 10000, PreviewMaxBytes = 2 << 20, PreviewMaxConcurrent = 4;
+    internal static int PreviewTimeoutOverrideMs, PreviewMaxBytesOverride;   // self-test seams (0 = the constants)
+    private static readonly SemaphoreSlim PreviewGate = new SemaphoreSlim(PreviewMaxConcurrent);
+
+    /// <summary>
+    /// The path and query to fetch from our own server when url points at the configured SKYNET server (same host and port) and its path starts with /api/workshop/items/ or /workshop/preview/
+    /// (the public, anonymous preview routes); null for every other URL. Paths that spell a traversal, a backslash or an encoded slash/dot are refused.
+    /// </summary>
+    internal static string? OwnPreviewPath(string url)
+    {
+        try
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps) || u.UserInfo.Length != 0) return null;
+            if (!Uri.TryCreate(Srv.C.Server, UriKind.Absolute, out var me) || !string.Equals(u.Host, me.Host, StringComparison.OrdinalIgnoreCase) || u.Port != me.Port) return null;
+            var raw = u.AbsolutePath;
+            if (raw.Contains("..") || raw.Contains('\\') || raw.IndexOf("%2", StringComparison.OrdinalIgnoreCase) >= 0 || raw.IndexOf("%5c", StringComparison.OrdinalIgnoreCase) >= 0) return null;
+            foreach (var p in new[] { "/api/workshop/items/", "/workshop/preview/" })
+                if (raw.Length > p.Length && raw.StartsWith(p, StringComparison.OrdinalIgnoreCase)) return raw + u.Query;
+            return null;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>The real exchange for an own-server preview, on a pool thread: gate, GET, completion with the real result. Never throws; the gate is always released.</summary>
+    private static void FetchOwn(uint h, Req q, ulong call, ulong ctx, string path)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var budget = PreviewTimeoutOverrideMs > 0 ? PreviewTimeoutOverrideMs : PreviewTimeoutMs;
+        var max = PreviewMaxBytesOverride > 0 ? PreviewMaxBytesOverride : PreviewMaxBytes;
+        byte[]? body = null; var status = 0; var error = ""; Dictionary<string, string>? hdr = null;
+        var entered = false;
+        var logPath = path.Contains('?') ? path.Substring(0, path.IndexOf('?')) : path;
+        try
+        {
+            entered = PreviewGate.Wait(budget);
+            if (!entered) error = "Timeout";
+            else
+            {
+                var left = budget - (int)sw.ElapsedMilliseconds;
+                if (left < 1) error = "Timeout";
+                else body = Srv.GetPublic(path, max, left, out status, out hdr, out error);
+            }
+        }
+        catch (Exception ex) { body = null; status = 0; error = ex.GetType().Name; }
+        finally { if (entered) PreviewGate.Release(); }
+        var ok = body != null && status > 0;
+        if (ok && !hdr!.ContainsKey("Content-Length")) hdr["Content-Length"] = body!.Length.ToString();
+        Log.W("HTTP preview GET " + logPath + " -> " + (ok ? status + " " + body!.Length + "B" : "failed " + error) + " " + sw.ElapsedMilliseconds + "ms");
+        if (UgcTrace.On) UgcTrace.Note("HTTP preview GET " + UgcTrace.Redact(logPath) + (ok ? " status=" + status + " bytes=" + body!.Length : " error=" + error) + " ms=" + sw.ElapsedMilliseconds);
+        Complete(h, q, call, ctx, ok ? body! : new byte[0], ok, status, error == "Timeout", ok ? hdr : null);
+    }
+
+    private static void Complete(uint h, Req q, ulong call, ulong ctx, byte[] body, bool success = true, int status = 200, bool timedOut = false, Dictionary<string, string>? headers = null)
     {
         try
         {
             var d = new byte[32];                               // HTTPRequestCompleted_t (pack 8): hRequest@0, ctx@8, success@16, status@20, bodySize@24
-            BitConverter.GetBytes(h).CopyTo(d, 0); BitConverter.GetBytes(ctx).CopyTo(d, 8); d[16] = 1;
-            BitConverter.GetBytes(200).CopyTo(d, 20); BitConverter.GetBytes((uint)body.Length).CopyTo(d, 24);
-            q.Body = body; q.Done = true;                       // before the completion: that is what makes the response readable
+            BitConverter.GetBytes(h).CopyTo(d, 0); BitConverter.GetBytes(ctx).CopyTo(d, 8); d[16] = (byte)(success ? 1 : 0);
+            BitConverter.GetBytes(status).CopyTo(d, 20); BitConverter.GetBytes((uint)body.Length).CopyTo(d, 24);
+            q.TimedOut = timedOut; q.Status = status; q.RespHeaders = headers;
+            q.Body = body; q.Done = success;                    // before the completion: that is what makes the response readable (an unsuccessful request has none)
             Log.W("HTTP done " + h + " body=" + body.Length + " call=" + call);
             Hub.CompleteCall(call, CompletedId, d);
         }

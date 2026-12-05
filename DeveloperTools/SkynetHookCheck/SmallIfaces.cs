@@ -387,6 +387,171 @@ internal static unsafe class SmallIfaces
         finally { Srv.C.Server = oldServer; Srv.Token = oldToken; stop = true; try { lst.Abort(); } catch { } }
     }
 
+    // ---- 10b. ISteamHTTP to the server's own public Workshop preview: a real GET off the caller's thread; every other URL stays 200 {} without touching the network ----
+    private static void HttpPreview()
+    {
+        var spec = SpecStore.Names().Where(n => Regex.IsMatch(n, @"^STEAMHTTP_INTERFACE_VERSION\d+$")).OrderBy(n => n).Last();
+        var o = Obj(spec);
+        var oldServer = Srv.C.Server; var oldToken = Srv.Token; var oldSession = Srv.HasSession;
+        var port = 0; { var tl = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); tl.Start(); port = ((System.Net.IPEndPoint)tl.LocalEndpoint).Port; tl.Stop(); }
+        var lst = new System.Net.HttpListener(); lst.Prefixes.Add("http://127.0.0.1:" + port + "/"); lst.Start();
+        var hits = 0; string? auth = null; var live = 0; var maxLive = 0;
+        var png = new byte[1500]; for (var i = 0; i < png.Length; i++) png[i] = (byte)(i * 7 + 3);
+        var srv = new Thread(() =>
+        {
+            while (true)
+            {
+                System.Net.HttpListenerContext c;
+                try { c = lst.GetContext(); } catch { return; }
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    var now = Interlocked.Increment(ref live);
+                    lock (lst) maxLive = Math.Max(maxLive, now);
+                    try
+                    {
+                        Interlocked.Increment(ref hits); auth = c.Request.Headers["Authorization"];
+                        var path = c.Request.Url!.AbsolutePath; var r = c.Response;
+                        if (path.EndsWith("/1/preview")) { r.ContentType = "image/png"; r.ContentLength64 = png.Length; r.OutputStream.Write(png, 0, png.Length); }
+                        else if (path.EndsWith("/404/preview")) { var b = System.Text.Encoding.UTF8.GetBytes("nope"); r.StatusCode = 404; r.ContentType = "text/plain"; r.OutputStream.Write(b, 0, b.Length); }
+                        else if (path.EndsWith("/slow/preview")) { Thread.Sleep(2500); r.ContentType = "image/png"; r.OutputStream.Write(png, 0, 10); }
+                        else if (path.EndsWith("/mid/preview")) { Thread.Sleep(400); r.ContentType = "image/png"; r.ContentLength64 = png.Length; r.OutputStream.Write(png, 0, png.Length); }
+                        else if (path.EndsWith("/big/preview")) { var big = new byte[(2 << 20) + 1000]; r.ContentLength64 = big.Length; r.OutputStream.Write(big, 0, big.Length); }
+                        else if (path.EndsWith("/chunked/preview")) { r.SendChunked = true; var blk = new byte[64 * 1024]; for (var i = 0; i < 40; i++) r.OutputStream.Write(blk, 0, blk.Length); }
+                        else if (path.EndsWith("/redirect/preview")) { r.StatusCode = 302; r.RedirectLocation = "http://127.0.0.1:9/x"; }
+                        else if (path.StartsWith("/workshop/preview/")) { r.ContentType = "image/jpeg"; r.OutputStream.Write(png, 0, 100); }
+                        else { r.StatusCode = 500; }
+                        r.Close();
+                    }
+                    catch { try { c.Response.Abort(); } catch { } }
+                    finally { Interlocked.Decrement(ref live); }
+                });
+            }
+        }) { IsBackground = true };
+        srv.Start();
+        string Hdr(long h, string name)
+        {
+            var sz = Marshal.AllocHGlobal(4);
+            try
+            {
+                if (C(o, "GetHTTPResponseHeaderSize", h, S(name), (long)sz) != 1) return "<none>";
+                var n = Marshal.ReadInt32(sz); var buf = Marshal.AllocHGlobal(n);
+                try { return C(o, "GetHTTPResponseHeaderValue", h, S(name), (long)buf, n) == 1 ? Marshal.PtrToStringAnsi(buf)! : "<fail>"; } finally { Marshal.FreeHGlobal(buf); }
+            }
+            finally { Marshal.FreeHGlobal(sz); }
+        }
+        // sends one request; returns the callback struct (null when it did not arrive in time), the handle, how long Send blocked
+        (byte[]? res, long h, long sendMs, long doneMs) Run(string url, int waitMs, bool release = false)
+        {
+            var call = Marshal.AllocHGlobal(8);
+            try
+            {
+                var h = C(o, "CreateHTTPRequest", 1, S(url));
+                var t0 = Environment.TickCount;
+                C(o, "SendHTTPRequest", h, (long)call);
+                var sendMs = Environment.TickCount - t0;
+                var id = (ulong)Marshal.ReadInt64(call);
+                if (release) Check(C(o, "ReleaseHTTPRequest", h) == 1, "HTTP preview: release during the request succeeds");
+                byte[]? res = null;
+                while (Environment.TickCount - t0 < waitMs && (res = Result(id, 32, 2101)) == null) Thread.Sleep(5);
+                return (res, h, sendMs, Environment.TickCount - t0);
+            }
+            finally { Marshal.FreeHGlobal(call); }
+        }
+        byte[] Body(long h, int n)
+        {
+            var buf = Marshal.AllocHGlobal(n + 1); var sz = Marshal.AllocHGlobal(4);
+            try { if (C(o, "GetHTTPResponseBodySize", h, (long)sz) != 1 || Marshal.ReadInt32(sz) != n || C(o, "GetHTTPResponseBodyData", h, (long)buf, n) != 1) return new byte[0]; var b = new byte[n]; Marshal.Copy(buf, b, 0, n); return b; }
+            finally { Marshal.FreeHGlobal(buf); Marshal.FreeHGlobal(sz); }
+        }
+        var self = "http://127.0.0.1:" + port;
+        try
+        {
+            Srv.C.Server = self + "/"; Srv.Token = "tok"; Srv.HasSession = true;
+            Drain();
+            var a = Run(self + "/api/workshop/items/1/preview?rev=3&m=1", 3000);
+            Check(a.res != null && a.sendMs < 100, "HTTP preview: Send returns at once and the call completes (send " + a.sendMs + " ms)");
+            if (a.res != null)
+            {
+                Check(a.res[16] == 1 && BitConverter.ToInt32(a.res, 20) == 200 && BitConverter.ToUInt32(a.res, 24) == (uint)png.Length && BitConverter.ToUInt32(a.res, 0) == (uint)a.h, "HTTP preview OK: callback success, status 200, real body size, request handle");
+                Check(Body(a.h, png.Length).SequenceEqual(png), "HTTP preview OK: the body is the server's bytes");
+                Check(Hdr(a.h, "Content-Type") == "image/png" && Hdr(a.h, "content-length") == png.Length.ToString() && Hdr(a.h, "X-None") == "<none>", "HTTP preview OK: real Content-Type and Content-Length headers, unknown header absent");
+                var to = Marshal.AllocHGlobal(1); Marshal.WriteByte(to, 9);
+                Check(C(o, "GetHTTPRequestWasTimedOut", a.h, (long)to) == 1 && Marshal.ReadByte(to) == 0, "HTTP preview OK: not timed out"); Marshal.FreeHGlobal(to);
+            }
+            Check(auth == null, "HTTP preview: no bearer token is sent to the public route");
+            var pr = Run(self + "/workshop/preview/9/abc", 3000);
+            Check(pr.res != null && pr.res[16] == 1 && BitConverter.ToInt32(pr.res, 20) == 200 && BitConverter.ToUInt32(pr.res, 24) == 100 && Hdr(pr.h, "Content-Type") == "image/jpeg", "HTTP preview: /workshop/preview/ route is fetched too");
+            var nf = Run(self + "/api/workshop/items/404/preview", 3000);
+            Check(nf.res != null && nf.res[16] == 1 && BitConverter.ToInt32(nf.res, 20) == 404 && BitConverter.ToUInt32(nf.res, 24) == 4 && Body(nf.h, 4).SequenceEqual(System.Text.Encoding.UTF8.GetBytes("nope")), "HTTP preview 404: success with the real status and body");
+            var rd = Run(self + "/api/workshop/items/redirect/preview", 3000);
+            Check(rd.res != null && BitConverter.ToInt32(rd.res, 20) == 302, "HTTP preview: a redirect is not followed (status 302 reported)");
+
+            // too large: Content-Length over the limit, and a chunked body that grows past it, are rejected without keeping data
+            foreach (var big in new[] { "big", "chunked" })
+            {
+                var b = Run(self + "/api/workshop/items/" + big + "/preview", 5000);
+                var sz = Marshal.AllocHGlobal(4);
+                Check(b.res != null && b.res[16] == 0 && BitConverter.ToInt32(b.res, 20) == 0 && BitConverter.ToUInt32(b.res, 24) == 0 && C(o, "GetHTTPResponseBodySize", b.h, (long)sz) == 0, "HTTP preview " + big + " body over 2 MiB: unsuccessful, no body");
+                Marshal.FreeHGlobal(sz);
+            }
+            // timeout (short override): unsuccessful, WasTimedOut true, set before the completion
+            Http.PreviewTimeoutOverrideMs = 600;
+            try
+            {
+                var t = Run(self + "/api/workshop/items/slow/preview", 4000);
+                var to = Marshal.AllocHGlobal(1); Marshal.WriteByte(to, 0);
+                var okT = t.res != null && t.res[16] == 0 && BitConverter.ToInt32(t.res, 20) == 0 && t.doneMs < 2000 && C(o, "GetHTTPRequestWasTimedOut", t.h, (long)to) == 1 && Marshal.ReadByte(to) == 1;
+                Marshal.FreeHGlobal(to);
+                Check(okT, "HTTP preview timeout: unsuccessful, WasTimedOut true, completes near the deadline (done " + t.doneMs + " ms)");
+            }
+            finally { Http.PreviewTimeoutOverrideMs = 0; }
+            Thread.Sleep(2200);   // let the slow handler finish
+
+            // other host, other port, other path, other method: the old 200 {} and no request reaches the server
+            var before = Volatile.Read(ref hits);
+            foreach (var u in new[] { "https://example.invalid/api/workshop/items/1/preview", "http://127.0.0.1:" + (port + 1) + "/api/workshop/items/1/preview", self + "/api/other", self + "/api/workshop/items", self + "/api/workshop/items/../query", self + "/api/workshop/items/%2e%2e/query", self + "/workshop/previewx/1" })
+            {
+                var r = Run(u, 3000);
+                Check(r.res != null && r.res[16] == 1 && BitConverter.ToInt32(r.res, 20) == 200 && BitConverter.ToUInt32(r.res, 24) == 2 && Body(r.h, 2).SequenceEqual(System.Text.Encoding.UTF8.GetBytes("{}")) && Hdr(r.h, "Content-Type").StartsWith("application/json"), "HTTP preview: " + Http.LogUrl(u) + " keeps answering 200 {}");
+            }
+            { // HEAD on a preview path is not fetched either
+                var call = Marshal.AllocHGlobal(8); var h = C(o, "CreateHTTPRequest", 2, S(self + "/api/workshop/items/1/preview")); C(o, "SendHTTPRequest", h, (long)call);
+                var id = (ulong)Marshal.ReadInt64(call); byte[]? rr = null; var t0 = Environment.TickCount; while (Environment.TickCount - t0 < 3000 && (rr = Result(id, 32, 2101)) == null) Thread.Sleep(5);
+                Check(rr != null && BitConverter.ToUInt32(rr, 24) == 2, "HTTP preview: a HEAD request keeps answering {}"); Marshal.FreeHGlobal(call);
+            }
+            Check(Volatile.Read(ref hits) == before, "HTTP preview: none of those URLs touched the network");
+
+            // release during the request: the call still completes once, nothing throws, the handle is gone
+            var rel = Run(self + "/api/workshop/items/mid/preview", 3000, release: true);
+            Check(rel.res != null && BitConverter.ToUInt32(rel.res, 0) == (uint)rel.h && C(o, "GetHTTPResponseBodySize", rel.h, 0) == 0, "HTTP preview: release during the request still completes the call, the handle is invalid afterwards");
+
+            // concurrency: 16 requests, none blocks the caller, at most 4 reach the server at once, all complete
+            Drain(); lock (lst) maxLive = 0;
+            var hs = new long[16]; var ids = new ulong[16]; var maxSend = 0L; var call16 = Marshal.AllocHGlobal(8);
+            for (var i = 0; i < 16; i++)
+            {
+                hs[i] = C(o, "CreateHTTPRequest", 1, S(self + "/api/workshop/items/mid/preview?n=" + i));
+                var t0 = Environment.TickCount; C(o, "SendHTTPRequest", hs[i], (long)call16); maxSend = Math.Max(maxSend, Environment.TickCount - t0);
+                ids[i] = (ulong)Marshal.ReadInt64(call16);
+            }
+            var okAll = 0; var end = Environment.TickCount + 15000; var pending = Enumerable.Range(0, 16).ToList();
+            while (pending.Count > 0 && Environment.TickCount < end)
+            {
+                foreach (var i in pending.ToArray()) { var rr = Result(ids[i], 32, 2101); if (rr != null) { pending.Remove(i); if (rr[16] == 1 && BitConverter.ToInt32(rr, 20) == 200 && Body(hs[i], png.Length).SequenceEqual(png)) okAll++; } }
+                Thread.Sleep(5);
+            }
+            Marshal.FreeHGlobal(call16);
+            Check(maxSend < 100 && okAll == 16 && maxLive <= Http.PreviewMaxConcurrent, "HTTP preview x16: no Send blocked (max " + maxSend + " ms), all 16 completed " + okAll + ", at most " + Http.PreviewMaxConcurrent + " at once (saw " + maxLive + ")");
+
+            // the server is down: unsuccessful and quick, never an exception
+            Srv.C.Server = "http://127.0.0.1:1/";
+            var dn = Run("http://127.0.0.1:1/api/workshop/items/1/preview", 8000);
+            Check(dn.res != null && dn.res[16] == 0 && BitConverter.ToInt32(dn.res, 20) == 0, "HTTP preview with the server down: unsuccessful completion");
+            Check(Http.OwnPreviewPath("http://127.0.0.1:1/api/workshop/items/1/preview?x=1") == "/api/workshop/items/1/preview?x=1" && Http.OwnPreviewPath("http://LOCALHOST:1/api/workshop/items/1/preview") == null && Http.OwnPreviewPath("http://u@127.0.0.1:1/api/workshop/items/1/preview") == null, "HTTP preview: own-host matching is exact (host, port, no userinfo)");
+        }
+        finally { Srv.C.Server = oldServer; Srv.Token = oldToken; Srv.HasSession = oldSession; Http.PreviewTimeoutOverrideMs = 0; try { lst.Abort(); } catch { } Thread.Sleep(300); Drain(); }
+    }
+
     // ---- 11. ISteamHTTP API fidelity per interface version: request state, refused values, cookie containers, binding by slot name, the log description ----
     private static readonly string[] HttpOnlyV2 = { "SendHTTPRequestAndStreamResponse", "GetHTTPStreamingResponseBodyData", "CreateCookieContainer", "ReleaseCookieContainer", "SetCookie",
         "SetHTTPRequestCookieContainer", "SetHTTPRequestUserAgentInfo", "SetHTTPRequestRequiresVerifiedCertificate", "SetHTTPRequestAbsoluteTimeoutMS", "GetHTTPRequestWasTimedOut" };
@@ -497,7 +662,7 @@ internal static unsafe class SmallIfaces
         var oldDir = N.DataDir; var oldApp = Srv.C.AppId; var oldRep = Srv.C.ReportedAppId;
         var tmp = Path.Combine(Path.GetTempPath(), "skynet-smallifaces-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         N.DataDir = tmp; Srv.C.AppId = 4242; Srv.C.ReportedAppId = 4242;
-        try { Binding(); Controller(); Screenshots(); Timeline(); Music(); VideoAndRemotePlay(); Html(); DefaultsAndAppList(); HttpAsync(); HttpApi(); HttpLog(); }
+        try { Binding(); Controller(); Screenshots(); Timeline(); Music(); VideoAndRemotePlay(); Html(); DefaultsAndAppList(); HttpAsync(); HttpPreview(); HttpApi(); HttpLog(); }
         catch (Exception ex) { _bad++; Console.WriteLine("smallifaces FAIL: exception " + ex); }
         finally { N.DataDir = oldDir; Srv.C.AppId = oldApp; Srv.C.ReportedAppId = oldRep; }
         Console.WriteLine("selftest smallifaces: controller, timeline, screenshots, music, music remote, video, remote play, HTML surface, app list, default-slot interfaces, HTTP completion, HTTP API per version" + (_bad == 0 ? " ok" : " FAIL"));

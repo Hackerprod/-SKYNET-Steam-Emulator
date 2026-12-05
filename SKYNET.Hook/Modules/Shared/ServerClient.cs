@@ -233,6 +233,53 @@ internal static class Srv
         return string.IsNullOrWhiteSpace(ini) ? null : ini;
     }
 
+    /// <summary>
+    /// Anonymous GET of a public server path (no bearer, no redirects, no proxy) read into memory, for the public Workshop preview. status is the HTTP status (0 = no answer); error is "" or
+    /// Timeout, TooLarge (the body is longer than maxBytes: nothing is kept) or the exception type. timeoutMs bounds the whole exchange, body included. Never logs in and never throws.
+    /// </summary>
+    internal static byte[]? GetPublic(string path, int maxBytes, int timeoutMs, out int status, out Dictionary<string, string> headers, out string error)
+    {
+        status = 0; error = ""; headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        HttpWebRequest? req = null; var timedOut = false;
+        try
+        {
+            req = (HttpWebRequest)WebRequest.Create(C.Server.TrimEnd('/') + "/" + path.TrimStart('/'));
+            req.Method = "GET"; req.Proxy = null; req.AllowAutoRedirect = false; req.Timeout = timeoutMs; req.ReadWriteTimeout = timeoutMs;
+            var rq = req;
+            using (new Timer(_ => { timedOut = true; try { rq.Abort(); } catch { } }, null, timeoutMs, System.Threading.Timeout.Infinite))
+            {
+                HttpWebResponse resp;
+                try { resp = (HttpWebResponse)req.GetResponse(); }
+                catch (WebException wex) when (wex.Response is HttpWebResponse er) { resp = er; }
+                using (resp)
+                {
+                    status = (int)resp.StatusCode;
+                    foreach (var n in new[] { "Content-Type", "Content-Length", "ETag", "Cache-Control", "Last-Modified" })
+                    {
+                        var v = resp.Headers[n];
+                        if (!string.IsNullOrEmpty(v) && v.Length <= 256 && v.IndexOfAny(new[] { '\r', '\n', '\0' }) < 0) headers[n] = v;
+                    }
+                    if (resp.ContentLength > maxBytes) { error = "TooLarge"; status = 0; return null; }
+                    using (var s = resp.GetResponseStream())
+                    {
+                        var ms = new MemoryStream(); var buf = new byte[8192]; int n;
+                        while ((n = s.Read(buf, 0, buf.Length)) > 0)
+                        {
+                            if (ms.Length + n > maxBytes) { error = "TooLarge"; status = 0; return null; }
+                            ms.Write(buf, 0, n);
+                        }
+                        return ms.ToArray();
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            status = 0; error = timedOut || (ex is WebException w && w.Status == WebExceptionStatus.Timeout) || ex is TimeoutException || (ex is IOException && ex.InnerException is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.TimedOut }) ? "Timeout" : ex.GetType().Name;
+            return null;
+        }
+    }
+
     private static long _webApiDownUntil;
 
     /// <summary>
