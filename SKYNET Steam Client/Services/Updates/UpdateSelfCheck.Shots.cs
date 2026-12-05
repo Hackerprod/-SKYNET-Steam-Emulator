@@ -32,6 +32,10 @@ internal static class UpdateSelfCheckShots
             ("update-nospace", null, false),
             ("update-newer", null, false),
             ("update-done", null, false),
+            ("steam-off", new UpdateStatus { State = UpdateState.UpdateAvailable, ManagedBySteam = true, Verified = true, LocalVersion = 7004, ServerVersion = 7007, ChangedFiles = 3, DownloadBytes = 3 * 1024 * 1024 }, false),
+            ("steam-on", new UpdateStatus { State = UpdateState.UpdateAvailable, ManagedBySteam = true, SteamOptionOn = true, SteamAcfSupported = true, SteamUpdateOffered = true, Verified = true, LocalVersion = 7004, ServerVersion = 7007, ChangedFiles = 3, DownloadBytes = 3 * 1024 * 1024 }, false),
+            ("steam-open", null, false),
+            ("steam-notpublished", null, false),
             ("unfinished", new UpdateStatus { State = UpdateState.UpToDate, Unfinished = true, LocalVersion = 7007, ServerVersion = 7007 }, false),
         };
         foreach (var scale in new[] { 1.0, 1.5 })
@@ -85,6 +89,18 @@ internal static class UpdateSelfCheckShots
                     case "update-newer":
                         status.Text = "Your install (7010) is newer than the server's (7007). SKYNET does not install older versions.";
                         break;
+                    case "steam-on":
+                        ((CheckBox)win.FindName("CSteamUpdate")).IsChecked = true;
+                        update.IsEnabled = true;
+                        break;
+                    case "steam-open":
+                        ((CheckBox)win.FindName("CSteamUpdate")).IsChecked = true;
+                        status.Text = "Close Steam and press UPDATE again. Steam's helper (steamwebhelper) can take a few seconds to exit after the window closes.";
+                        break;
+                    case "steam-notpublished":
+                        ((CheckBox)win.FindName("CSteamUpdate")).IsChecked = true;
+                        status.Text = "The server does not publish Steam's state for this version, so SKYNET cannot record an update in Steam. Update it from Steam; nothing was changed.";
+                        break;
                     case "update-done":
                         status.Text = "Updated to version 7007: 12 files changed, 1.2 GB downloaded.";
                         break;
@@ -104,6 +120,23 @@ internal static class UpdateSelfCheckShots
                 win.Close();
             }
 
+            // a game that is not Dota 2: no UPDATES section at all
+            {
+                var other = new GameEntry { Name = "Spacewar", AppId = 480, ExecutablePath = @"D:\Games\Spacewar\spacewar.exe" };
+                var ow = new GameSettingsWindow(other) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 40, Top = 40 };
+                ow.Show();
+                FindScroll(ow)?.ScrollToEnd();
+                ow.UpdateLayout();
+                Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.ApplicationIdle, new Action(() => { }));
+                var bw = (int)Math.Ceiling(ow.ActualWidth * scale); var bh = (int)Math.Ceiling(ow.ActualHeight * scale);
+                var obmp = new RenderTargetBitmap(bw, bh, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+                obmp.Render(ow);
+                var oenc = new PngBitmapEncoder();
+                oenc.Frames.Add(BitmapFrame.Create(obmp));
+                using (var ofs = File.Create(Path.Combine(dir, "not-dota-" + (int)(scale * 100) + ".png"))) oenc.Save(ofs);
+                ow.Close();
+            }
+
             // the confirmation the Play button shows for an unfinished update
             var dlg = Dialog.ForPicture("Unfinished update", InstallRecord.UnfinishedMessage(UnfinishedExe) ?? "", "LAUNCH ANYWAY");
             dlg.WindowStartupLocation = WindowStartupLocation.Manual; dlg.Left = 40; dlg.Top = 40;
@@ -119,6 +152,25 @@ internal static class UpdateSelfCheckShots
             dlg.Close();
             try { Directory.Delete(Path.Combine(Path.GetTempPath(), "skynet-shot-" + System.Diagnostics.Process.GetCurrentProcess().Id), true); } catch (Exception) { }
         }
+    }
+
+    /// <summary>The updates section exists only for games with an updatable AppID: Dota 2 shows it, another game has no trace of it.</summary>
+    public static void CheckSection()
+    {
+        var dota = new GameSettingsWindow(new GameEntry { Name = "Dota 2", AppId = 570, ExecutablePath = @"D:\Games\Dota 2 beta\game\bin\win64\dota2.exe" });
+        var other = new GameSettingsWindow(new GameEntry { Name = "Spacewar", AppId = 480, ExecutablePath = @"D:\Games\Spacewar\spacewar.exe" });
+        var none = new GameSettingsWindow(new GameEntry { Name = "Unknown", AppId = 0 });
+        try
+        {
+            UpdateSelfCheck.Check(((UIElement)dota.FindName("PUpdates")).Visibility == Visibility.Visible, "section: Dota 2 (570) shows the UPDATES section");
+            UpdateSelfCheck.Check(((UIElement)other.FindName("PUpdates")).Visibility == Visibility.Collapsed && ((UIElement)none.FindName("PUpdates")).Visibility == Visibility.Collapsed, "section: another game (480) and a game without an App ID have no UPDATES section, not even collapsed text or buttons in the layout");
+            var tb = (System.Windows.Controls.TextBox)other.FindName("TAppId");
+            tb.Text = "570";
+            UpdateSelfCheck.Check(((UIElement)other.FindName("PUpdates")).Visibility == Visibility.Visible, "section: typing 570 as the App ID shows it");
+            tb.Text = "730";
+            UpdateSelfCheck.Check(((UIElement)other.FindName("PUpdates")).Visibility == Visibility.Collapsed, "section: changing the App ID to another game hides it again");
+        }
+        finally { dota.Close(); other.Close(); none.Close(); }
     }
 
     // a throw-away install whose record says the update was not finished, so the dialog shows the real text

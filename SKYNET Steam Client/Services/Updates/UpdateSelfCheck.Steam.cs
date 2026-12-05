@@ -1,0 +1,357 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using SKYNET.Client.Models;
+
+namespace SKYNET.Client.Services.Updates;
+
+/// <summary>Self-check of the Steam part of an update: the state file patch, the options, Steam open or closed, cuts, hostile server values, backups on another drive.</summary>
+internal static partial class UpdateSelfCheck
+{
+    // a copy of the shape of a library file caught in the middle of one of Steam's own updates (no real file is read or written)
+    private static string LaptopAcf(string eol = "\n", string lastUpdatedKey = "LastUpdated", string build = "27105673")
+    {
+        var d = new (string Id, string Manifest, long Size)[]
+        {
+            ("373301", "7205291707911994239", 5552220420), ("381451", "5232075504352746697", 2106956849), ("381452", "8558544619942989121", 2112748702),
+            ("381453", "4237566417662607732", 2115437783), ("381454", "7546296608339805685", 2182603599), ("381455", "1360618188111216451", 66385494596),
+            ("373302", "8394202397459802149", 135713376), ("373303", "717360641008507071", 689397544), ("373305", "4435851250675935801", 0), ("401531", "1111111111111111111", 23)
+        };
+        var sum = d.Sum(x => x.Size);
+        var sb = new StringBuilder();
+        void L(string s) { sb.Append(s).Append(eol); }
+        L("\"AppState\""); L("{");
+        L("\t\"appid\"\t\t\"570\""); L("\t\"Universe\"\t\t\"1\""); L("\t\"LauncherPath\"\t\t\"C:\\\\Program Files (x86)\\\\Steam\\\\steam.exe\""); L("\t\"name\"\t\t\"Dota 2\"");
+        L("\t\"StateFlags\"\t\t\"1062\""); L("\t\"installdir\"\t\t\"dota 2 beta\""); L("\t\"" + lastUpdatedKey + "\"\t\t\"1796300000\""); L("\t\"LastPlayed\"\t\t\"1796398026\"");
+        L("\t\"SizeOnDisk\"\t\t\"" + sum + "\""); L("\t\"StagingSize\"\t\t\"2375365393\""); L("\t\"buildid\"\t\t\"" + build + "\""); L("\t\"LastOwner\"\t\t\"76561198000000000\"");
+        L("\t\"DownloadType\"\t\t\"3\""); L("\t\"UpdateResult\"\t\t\"4\""); L("\t\"BytesToDownload\"\t\t\"664207504\""); L("\t\"BytesDownloaded\"\t\t\"9697216\"");
+        L("\t\"BytesToStage\"\t\t\"2421560206\""); L("\t\"BytesStaged\"\t\t\"459218598\""); L("\t\"TargetBuildID\"\t\t\"27133699\""); L("\t\"AutoUpdateBehavior\"\t\t\"0\"");
+        L("\t\"AllowOtherDownloadsWhileRunning\"\t\t\"0\""); L("\t\"ScheduledAutoUpdate\"\t\t\"0\"");
+        L("\t\"InstalledDepots\""); L("\t{");
+        foreach (var x in d) { L("\t\t\"" + x.Id + "\""); L("\t\t{"); L("\t\t\t\"manifest\"\t\t\"" + x.Manifest + "\""); L("\t\t\t\"size\"\t\t\"" + x.Size + "\""); L("\t\t}"); }
+        L("\t}");
+        L("\t\"StagedDepots\""); L("\t{"); L("\t\t\"373301\""); L("\t\t{"); L("\t\t\t\"manifest\"\t\t\"2413546771360826515\""); L("\t\t\t\"size\"\t\t\"5583452303\""); L("\t\t}"); L("\t}");
+        L("\t\"SharedDepots\""); L("\t{"); L("\t\t\"228983\"\t\t\"228980\""); L("\t}");
+        L("\t\"UserConfig\""); L("\t{"); L("\t\t\"language\"\t\t\"english\""); L("\t\t\"optionaldlc\"\t\t\"401530\""); L("\t}");
+        L("\t\"MountedConfig\""); L("\t{"); L("\t\t\"language\"\t\t\"english\""); L("\t}");
+        L("}");
+        return sb.ToString();
+    }
+
+    // what the server publishes for the served build (the values of a real library file at the newer build; 401531 is not the server's)
+    private static readonly (string Id, string Manifest, long Size)[] ServedDepots =
+    {
+        ("373301", "2413546771360826515", 5583452303), ("381451", "5232075504352746697", 2106956849), ("381452", "8558544619942989121", 2112748702),
+        ("381453", "4237566417662607732", 2115437783), ("381454", "7546296608339805685", 2182603599), ("381455", "4953154169869189936", 66385386187),
+        ("373302", "8394202397459802149", 135713376), ("373303", "9052021287888054787", 689438504), ("373305", "4435851250675935801", 0)
+    };
+
+    private static Dictionary<string, object> SteamJson(ulong build, string target = "0", int flags = 4, IEnumerable<(string, string, long)>? extra = null)
+    {
+        var depots = ServedDepots.Concat(extra ?? new (string, string, long)[0]).Select(x => (object)new Dictionary<string, object> { ["id"] = x.Item1, ["manifest"] = x.Item2, ["size"] = x.Item3 }).ToList();
+        return new Dictionary<string, object> { ["buildId"] = build.ToString(CultureInfo.InvariantCulture), ["targetBuildId"] = target, ["stateFlags"] = flags, ["sizeOnDisk"] = ServedDepots.Sum(x => x.Size), ["depots"] = depots };
+    }
+
+    private static SteamInfo? ParseSteam(Dictionary<string, object> d, ulong served)
+    {
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(d));
+        return SteamInfo.Parse(doc.RootElement, served);
+    }
+
+    private static SteamInfo Served(ulong build = 27133699) => ParseSteam(SteamJson(build), build)!;
+
+    private static readonly Encoding L1 = Encoding.GetEncoding(28591);
+
+    private static string SteamInstall(string work, string name, List<Entry> entries, string acf, out string acfPath)
+    {
+        var lib = Path.Combine(work, name);
+        var root = Path.Combine(lib, "steamapps", "common", "dota 2 beta");
+        Write(root, entries);
+        acfPath = Path.Combine(lib, "steamapps", "appmanifest_570.acf");
+        File.WriteAllBytes(acfPath, L1.GetBytes(acf));
+        return root;
+    }
+
+    private static byte[] Bytes(string path) => File.ReadAllBytes(path);
+
+    private static long FixedStamp => new DateTimeOffset(2026, 12, 4, 13, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+
+    private static async Task SteamChecks(string work)
+    {
+        var A = VerA(); var B = VerB();
+        using var fake = new Fake();
+        var h = new Harness();
+        ApplyResult r;
+
+        // ---------- the state file patch (pure text)
+        var before = LaptopAcf();
+        var p = SteamAcfPatcher.Compute(before, Served(), 1796400000);
+        var beforeLines = before.Split('\n'); var afterLines = p.Text.Split('\n');
+        Check(p.Status == AcfPatchStatus.Patch && p.Text.Contains("\"buildid\"\t\t\"27133699\"") && p.Text.Contains("\"StateFlags\"\t\t\"4\"") && p.Text.Contains("\"UpdateResult\"\t\t\"0\"") && p.Text.Contains("\"TargetBuildID\"\t\t\"0\""), "acf: StateFlags 4, UpdateResult 0, the served buildid and TargetBuildID 0 are written");
+        Check(new[] { "BytesToDownload", "BytesDownloaded", "StagingSize", "BytesToStage", "BytesStaged" }.All(k => p.Text.Contains("\"" + k + "\"\t\t\"0\"")) && !p.Text.Contains("StagedDepots") && p.Text.Contains("\"LastUpdated\"\t\t\"1796400000\""), "acf: the byte counters and StagingSize are 0, the StagedDepots block is gone, LastUpdated is set");
+        var expectedSum = ServedDepots.Sum(x => x.Size) + 23;
+        Check(p.Text.Contains("\"SizeOnDisk\"\t\t\"" + expectedSum + "\"") && expectedSum == 81311737326L, "acf: SizeOnDisk is the sum of every installed depot (" + expectedSum + ") including the one the server does not have");
+        Check(p.Text.Contains("\"401531\"\n\t\t{\n\t\t\t\"manifest\"\t\t\"1111111111111111111\"\n\t\t\t\"size\"\t\t\"23\"") && p.Text.Contains("\"373301\"\n\t\t{\n\t\t\t\"manifest\"\t\t\"2413546771360826515\"\n\t\t\t\"size\"\t\t\"5583452303\"") && p.Text.Contains("\"manifest\"\t\t\"4953154169869189936\""), "acf: the server's depots get its manifest and size; the depot it does not have (401531) is left as it is");
+        // line by line: every line outside the planned values is identical and in order; the only lines gone are the 8 of StagedDepots
+        var planned = new[] { "\"buildid\"", "\"StateFlags\"", "\"SizeOnDisk\"", "\"LastUpdated\"", "\"StagingSize\"", "\"UpdateResult\"", "\"BytesToDownload\"", "\"BytesDownloaded\"", "\"BytesToStage\"", "\"BytesStaged\"", "\"TargetBuildID\"", "\"manifest\"", "\"size\"" };
+        var stagedAt = Array.IndexOf(beforeLines, "\t\"StagedDepots\"");
+        var oldOther = beforeLines.Select((l, i) => (l, i)).Where(t => !(t.i >= stagedAt && t.i < stagedAt + 8) && !planned.Any(k => t.l.Contains(k))).Select(t => t.l).ToList();
+        var newOther = afterLines.Where(l => !planned.Any(k => l.Contains(k))).ToList();
+        Check(stagedAt > 0 && beforeLines.Length - afterLines.Length == 8 && oldOther.SequenceEqual(newOther), "acf: every other line (LauncherPath, LastOwner, SharedDepots, UserConfig, MountedConfig, installdir ...) is identical and in place; only the 8 lines of StagedDepots are gone");
+        Check(SteamAcfPatcher.Compute(p.Text, Served(), 1796499999).Status == AcfPatchStatus.NoChange, "acf: idempotent, patching the result again changes nothing (LastUpdated is not touched when nothing else changes)");
+        var pc = SteamAcfPatcher.Compute(LaptopAcf("\r\n"), Served(), 1);
+        Check(pc.Status == AcfPatchStatus.Patch && !pc.Text.Replace("\r\n", "").Contains("\n") && !pc.Text.Contains("StagedDepots"), "acf: CRLF line endings are kept");
+        var low = SteamAcfPatcher.Compute(LaptopAcf("\n", "lastupdated"), Served(), 1796400001);
+        Check(low.Text.Contains("\"lastupdated\"\t\t\"1796400001\"") && !low.Text.Contains("\"LastUpdated\""), "acf: a lower-case lastupdated key (as Steam writes it) is found");
+        Check(SteamAcfPatcher.Compute(LaptopAcf(build: "999999999"), Served(), 1).Status == AcfPatchStatus.Refused, "acf: a file already at a newer build than the server's is never lowered");
+        var pm = SteamAcfPatcher.Compute(before, ParseSteam(SteamJson(27133699, extra: new[] { ("999999", "5", 5L) }), 27133699)!, 1);
+        Check(pm.Status == AcfPatchStatus.Refused && pm.Reason.Contains("lacks"), "acf: a depot the server expects and the file lacks refuses (none is inserted)");
+        Check(SteamAcfPatcher.Compute("\"AppState\" { \"appid\" \"570\" }", Served(), 1).Status == AcfPatchStatus.Refused && SteamAcfPatcher.Compute("garbage", Served(), 1).Status == AcfPatchStatus.Refused && SteamAcfPatcher.Compute(before.Replace("{\n\t\t\"373301\"", "{\n\t\t\"373301\" bare"), Served(), 1).Status == AcfPatchStatus.Refused, "acf: a file that is not a game's, or does not parse, refuses");
+
+        // the server's real library fixture (found beside the repository when this runs from a build folder)
+        var fixtures = FindFixtures();
+        if (fixtures != null)
+        {
+            var outer = L1.GetString(File.ReadAllBytes(Path.Combine(fixtures, "appmanifest_570_outer.acf")));
+            var info = ParseSteam(SteamJson(27133699), 27133699)!;
+            var po = SteamAcfPatcher.Compute(outer, info, 1796500000);
+            var diffs = outer.Split('\n').Zip(po.Text.Split('\n'), (a, b) => (a, b)).Where(t => t.a != t.b).Select(t => t.a.Trim()).ToList();
+            Check(po.Status == AcfPatchStatus.Patch && po.Text.Split('\n').Length == outer.Split('\n').Length && diffs.All(d => d.StartsWith("\"BytesToDownload\"") || d.StartsWith("\"BytesDownloaded\"") || d.StartsWith("\"BytesToStage\"") || d.StartsWith("\"BytesStaged\"") || d.StartsWith("\"lastupdated\"")),
+                "acf: on the server's library fixture only the byte counters and lastupdated change (" + diffs.Count + " lines)");
+            Check(SteamAcfPatcher.Compute(po.Text, info, 5).Status == AcfPatchStatus.NoChange, "acf: the fixture patched once is a fixed point");
+        }
+        else Check(true, "acf: the repository fixtures were not found from this folder; only the generated library file was used");
+
+        // ---------- hostile values from the server
+        Check(ParseSteam(SteamJson(27133699), 27133699) != null && ParseSteam(SteamJson(27133699), 27133700) == null, "server values: a valid object parses and only for the build the server serves");
+        Dictionary<string, object> With(Action<Dictionary<string, object>> f) { var d = SteamJson(27133699); f(d); return d; }
+        Dictionary<string, object> Depot(Dictionary<string, object> d, int i) => (Dictionary<string, object>)((List<object>)d["depots"])[i];
+        var bad = new List<Dictionary<string, object>>
+        {
+            With(d => Depot(d, 0)["manifest"] = "12\"34"), With(d => Depot(d, 0)["manifest"] = "12}34"), With(d => Depot(d, 0)["manifest"] = "12\n34"),
+            With(d => Depot(d, 0)["manifest"] = "-5"), With(d => Depot(d, 0)["manifest"] = "0x10"), With(d => Depot(d, 0)["manifest"] = "99999999999999999999999999"),
+            With(d => Depot(d, 0)["size"] = -1), With(d => Depot(d, 0)["size"] = "1\"2"), With(d => Depot(d, 0)["size"] = 1.5),
+            With(d => Depot(d, 0)["id"] = "37 33"), With(d => Depot(d, 0)["id"] = "12\"\n\t}\t\"x"), With(d => Depot(d, 1)["id"] = "373301"),
+            With(d => d["depots"] = new List<object>()),
+            With(d => d["depots"] = Enumerable.Range(1, 65).Select(i => (object)new Dictionary<string, object> { ["id"] = i.ToString(), ["manifest"] = "1", ["size"] = 1 }).ToList()),
+            With(d => d["stateFlags"] = 1062), With(d => d["targetBuildId"] = "200"), With(d => d["buildId"] = "2\"00")
+        };
+        Check(bad.All(b => ParseSteam(b, 27133699) == null), "server values: " + bad.Count + " hostile objects (quote, brace, line break, sign, hex, overflow, fraction, duplicate id, too many depots, an update in progress, a target build) are all rejected");
+        Check(Served().Depots.All(x => SteamInfo.IsDecimal(x.Id, 10) && SteamInfo.IsDecimal(x.Manifest, 20)), "server values: what is accepted is digits only, so no value can break out of a quoted string");
+
+        // ---------- the layout
+        var root0 = SteamInstall(work, "layout0", A, LaptopAcf(), out var acf0);
+        Check(UpdateLayout.FindSteamAcf(root0, 570) == acf0, "layout: <library>\\steamapps\\common\\<installdir> with its appmanifest beside it is the supported variant");
+        var innerRoot = Path.Combine(work, "layoutInner", "dota 2 beta"); Write(innerRoot, A); Directory.CreateDirectory(Path.Combine(innerRoot, "steamapps")); File.WriteAllBytes(Path.Combine(innerRoot, "steamapps", "appmanifest_570.acf"), L1.GetBytes(LaptopAcf()));
+        Check(UpdateLayout.IsSteamManaged(innerRoot, 570) && UpdateLayout.FindSteamAcf(innerRoot, 570) == null, "layout: steamcmd's inner file (<root>\\steamapps) is Steam-owned but not the supported variant: check only");
+        File.WriteAllBytes(acf0, L1.GetBytes(LaptopAcf().Replace("\"dota 2 beta\"", "\"another folder\"")));
+        Check(UpdateLayout.FindSteamAcf(root0, 570) == null, "layout: an installdir that is not this folder's name is not supported");
+
+        // ---------- option off, Steam open: nothing changes
+        var rootOff = SteamInstall(work, "off", A, LaptopAcf(), out var acfOff);
+        var libOff = Path.Combine(work, "off");
+        Serve(fake, B, 7007, "mB", 27133699);
+        fake.SteamInfo = SteamJson(27133699);
+        var snapOff = Snapshot(libOff); var hits = fake.FileHits;
+        r = await h.Go(fake, rootOff);
+        Check(r.Outcome == ApplyOutcome.SteamManaged && Snapshot(libOff) == snapOff && fake.FileHits == hits && !r.Ok, "option off: a Steam install is only checked, nothing written or requested");
+        h.Allow = true; h.SteamRunning = () => true;
+        r = await h.Go(fake, rootOff);
+        Check(r.Outcome == ApplyOutcome.SteamOpen && r.Message.Contains("Close Steam") && Snapshot(libOff) == snapOff && fake.FileHits == hits, "option on, Steam open: 'Close Steam and press UPDATE again', no file touched, nothing downloaded");
+
+        // ---------- option on, Steam closed: files, then the state file
+        h.SteamRunning = () => false;
+        var acfOriginal = Bytes(acfOff);
+        r = await h.Go(fake, rootOff);
+        var afterAcf = Bytes(acfOff);
+        Check(r.Ok && TreeIs(rootOff, B) && r.Message.Contains("Steam's state file now says"), "option on, Steam closed: the files are B and Steam's state file is recorded (" + r.Outcome + " " + r.Message + ")");
+        Check(L1.GetString(afterAcf) == SteamAcfPatcher.Compute(LaptopAcf(), Served(), FixedStamp).Text, "acf: the file on disk is exactly the planned patch of the original");
+        var backups = Directory.GetFiles(P(rootOff, ".skynet-update/acf-backup"));
+        Check(backups.Length == 1 && Bytes(backups[0]).SequenceEqual(acfOriginal), "acf: a byte-identical copy of the original was kept under .skynet-update\\acf-backup");
+        Check(!File.Exists(acfOff + ".skynet-tmp") && InstallRecord.ReadHeader(rootOff)?.State == "clean" && InstallRecord.ReadHeader(rootOff)?.SteamPending == false, "acf: no temporary file is left and the record is clean with nothing pending");
+        var snapDone = Snapshot(libOff); var hits2 = fake.FileHits;
+        r = await h.Go(fake, rootOff);
+        Check(r.Outcome == ApplyOutcome.AlreadyCurrent && Snapshot(libOff) == snapDone && Bytes(acfOff).SequenceEqual(afterAcf) && fake.FileHits == hits2, "idempotent: pressing UPDATE again changes nothing, not even the state file");
+
+        // ---------- a cut between the files and the state file: the next UPDATE does only the state file
+        var rootCut = SteamInstall(work, "cutacf", A, LaptopAcf(), out var acfCut);
+        var cutOriginal = Bytes(acfCut);
+        h.BeforeAcf = () => throw new InvalidOperationException("power cut");
+        r = await h.Go(fake, rootCut);
+        h.BeforeAcf = null;
+        Check(r.Outcome == ApplyOutcome.Failed && r.Resumable && TreeIs(rootCut, B) && Bytes(acfCut).SequenceEqual(cutOriginal) && InstallRecord.ReadHeader(rootCut)?.SteamPending == true, "cut: the files are B, Steam's state file is untouched and the record says it is pending");
+        hits = fake.FileHits;
+        r = await h.Go(fake, rootCut);
+        Check(r.Ok && fake.FileHits == hits && L1.GetString(Bytes(acfCut)).Contains("\"buildid\"\t\t\"27133699\"") && InstallRecord.ReadHeader(rootCut)?.SteamPending == false, "cut: with steam.inf already new the version guard does not skip the state file; it is written after the hash check and nothing is downloaded again");
+        var rootBehind = SteamInstall(work, "behind", B, LaptopAcf(), out var acfBehind);
+        InstallRecord.WriteHeader(rootBehind, 570, new InstallHeader { ManifestId = "mB", ClientVersion = 7007, BuildId = 27133699, State = "clean" });
+        r = await h.Go(fake, rootBehind);
+        Check(r.Ok && L1.GetString(Bytes(acfBehind)).Contains("\"buildid\"\t\t\"27133699\""), "behind: files equal to the server's and an older build in Steam's file: only the state file is written");
+
+        // ---------- Steam starts while updating
+        var rootMidSteam = SteamInstall(work, "steammid", A, LaptopAcf(), out var acfMid);
+        var midOriginal = Bytes(acfMid);
+        var steamCalls = 0;
+        h.SteamRunning = () => ++steamCalls > 6;
+        r = await h.Go(fake, rootMidSteam);
+        Check(r.Outcome == ApplyOutcome.SteamOpen && r.Resumable && Bytes(acfMid).SequenceEqual(midOriginal) && InstallRecord.ReadHeader(rootMidSteam)?.State == "updating", "steam starts mid-update: the run stops resumable, the state file is untouched");
+        h.SteamRunning = () => false;
+        r = await h.Go(fake, rootMidSteam);
+        Check(r.Ok && TreeIs(rootMidSteam, B) && L1.GetString(Bytes(acfMid)).Contains("\"buildid\"\t\t\"27133699\""), "steam starts mid-update: closing it and pressing UPDATE finishes both");
+
+        // ---------- Steam starts between the check and the write
+        var rootRace = SteamInstall(work, "race", A, LaptopAcf(), out var acfRace);
+        var raceOriginal = Bytes(acfRace);
+        var steamNow = false;
+        h.SteamRunning = () => steamNow;
+        h.AcfHook = stage => { if (stage == "tmp") steamNow = true; };
+        r = await h.Go(fake, rootRace);
+        Check(r.Outcome == ApplyOutcome.SteamOpen && Bytes(acfRace).SequenceEqual(raceOriginal) && !File.Exists(acfRace + ".skynet-tmp") && TreeIs(rootRace, B), "race: Steam appearing right before the swap aborts without writing (files done, state file and temporary clean)");
+        h.AcfHook = null; steamNow = false;
+        Check((await h.Go(fake, rootRace)).Ok && !Bytes(acfRace).SequenceEqual(raceOriginal), "race: the next UPDATE records it");
+
+        // ---------- the state file is locked, or the write fails half way
+        var rootLock = SteamInstall(work, "locked", A, LaptopAcf(), out var acfLock);
+        var lockOriginal = Bytes(acfLock);
+        using (var held = new FileStream(acfLock, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            r = await h.Go(fake, rootLock);
+            Check(r.Outcome == ApplyOutcome.SteamOpen && Bytes(acfLock).SequenceEqual(lockOriginal) && TreeIs(rootLock, B), "locked: a state file Steam still holds is not written; the files are done and UPDATE finishes it later");
+        }
+        Check((await h.Go(fake, rootLock)).Ok, "locked: once released the state file is recorded");
+        foreach (var stage in new[] { "tmp", "replaced" })
+        {
+            var rootF = SteamInstall(work, "fail-" + stage, A, LaptopAcf(), out var acfF);
+            var fOriginal = Bytes(acfF);
+            h.AcfHook = s => { if (s == stage) throw new IOException("disk error"); };
+            r = await h.Go(fake, rootF);
+            h.AcfHook = null;
+            Check(r.Outcome == ApplyOutcome.SteamRecordFailed && Bytes(acfF).SequenceEqual(fOriginal) && !File.Exists(acfF + ".skynet-tmp") && r.Resumable, "write fails at '" + stage + "': the original state file is back byte for byte, no temporary left, UPDATE can retry");
+            Check((await h.Go(fake, rootF)).Ok && !Bytes(acfF).SequenceEqual(fOriginal), "write fails at '" + stage + "': the retry works");
+        }
+
+        // ---------- the server does not publish, or publishes something the file cannot take: nothing is touched
+        var rootNo = SteamInstall(work, "nopub", A, LaptopAcf(), out _);
+        var libNo = Path.Combine(work, "nopub");
+        var snapNo = Snapshot(libNo);
+        fake.SteamInfo = null; hits = fake.FileHits;
+        r = await h.Go(fake, rootNo);
+        Check(r.Outcome == ApplyOutcome.SteamStateUnavailable && Snapshot(libNo) == snapNo && fake.FileHits == hits, "no steam in info: the install is not touched at all and the message says to update from Steam");
+        fake.SteamInfo = SteamJson(27133699, extra: new[] { ("999999", "5", 5L) });
+        r = await h.Go(fake, rootNo);
+        Check(r.Outcome == ApplyOutcome.SteamStateUnavailable && Snapshot(libNo) == snapNo && fake.FileHits == hits && r.Message.Contains("lacks"), "a depot missing in Steam's file: nothing is touched, before any download");
+        fake.SteamInfo = SteamJson(27133700);
+        r = await h.Go(fake, rootNo);
+        Check(r.Outcome == ApplyOutcome.SteamStateUnavailable && Snapshot(libNo) == snapNo, "steam for another build than the one served: ignored, nothing touched");
+        fake.SteamInfo = SteamJson(27133699, flags: 1062);
+        Check((await h.Go(fake, rootNo)).Outcome == ApplyOutcome.SteamStateUnavailable && Snapshot(libNo) == snapNo, "steam not at rest (StateFlags 1062): ignored, nothing touched");
+        fake.SteamInfo = SteamJson(27133699);
+        var rootNewer = SteamInstall(work, "newerbuild", A, LaptopAcf(build: "999999999"), out _);
+        var snapNewer = Snapshot(Path.Combine(work, "newerbuild"));
+        r = await h.Go(fake, rootNewer);
+        Check(r.Outcome == ApplyOutcome.SteamStateUnavailable && Snapshot(Path.Combine(work, "newerbuild")) == snapNewer, "never lower: Steam's file at a newer build than the server's refuses and nothing is touched");
+
+        // ---------- the gate and the status
+        UpdateStatus St(bool opt, bool acf, bool offered) => new UpdateStatus { State = UpdateState.UpdateAvailable, ManagedBySteam = true, SteamOptionOn = opt, SteamAcfSupported = acf, SteamUpdateOffered = offered, LocalVersion = 7004, ServerVersion = 7007 };
+        Check(!UpdateGate.CanUpdate(St(false, false, false), out var w1) && w1.Contains("allow SKYNET") && !UpdateGate.CanUpdate(St(true, false, false), out var w2) && w2.Contains("laid out") && !UpdateGate.CanUpdate(St(true, true, false), out var w3) && w3.Contains("does not publish") && UpdateGate.CanUpdate(St(true, true, true), out _),
+            "gate: a Steam install enables UPDATE only with the option, a supported layout and a published state, each refusal with its own reason");
+        fake.ManifestJson = ManifestOf(B, 7007, "mB");
+        var rootS = SteamInstall(work, "statuslib", A, LaptopAcf(), out _);
+        UpdateChecker.ForgetCache();
+        var st = await UpdateChecker.CheckAsync(new UpdateCheckRequest { ExePath = Exe(rootS), AppId = 570, BaseUrl = fake.BaseUrl, AllowSteamUpdate = true }, Tok, null, default);
+        var stOff = await Run(fake, Exe(rootS));
+        Check(st.SteamUpdateOffered && st.Headline.Contains("close Steam") && !stOff.SteamUpdateOffered && stOff.Headline.Contains("SKYNET only checks"), "check: with the option on and the server publishing, the status offers UPDATE and tells to close Steam; with it off it says SKYNET only checks");
+        Check(!new GameIniSettings().AllowSteamUpdate && !JsonSerializer.Deserialize<GameIniSettings>("{\"serverUrl\":\"x\"}")!.AllowSteamUpdate, "option: off by default, and an old config reads it as off");
+        Check(Views.GameSettingsWindow.IsUpdatable(570) && !Views.GameSettingsWindow.IsUpdatable(480) && !Views.GameSettingsWindow.IsUpdatable(0), "option: only Dota 2 (570) is updatable");
+
+        await CrossDriveChecks(work, fake, h);
+    }
+
+    private static string? FindFixtures()
+    {
+        var dir = AppContext.BaseDirectory;
+        for (var i = 0; i < 8 && !string.IsNullOrEmpty(dir); i++)
+        {
+            var c = Path.Combine(dir, "SKYNET server", "Assets", "UpdateFixtures");
+            if (File.Exists(Path.Combine(c, "appmanifest_570_outer.acf"))) return c;
+            dir = Path.GetDirectoryName(dir.TrimEnd('\\'));
+        }
+        return null;
+    }
+
+    // ---------- backups of replaced files on another drive
+    private static async Task CrossDriveChecks(string work, Fake fake, Harness h)
+    {
+        ApplyResult r;
+        var A = VerA(); var B = VerB();
+        Serve(fake, B, 7007, "mB", 27133699);
+        fake.SteamInfo = null;
+        h.Allow = false;
+        // a folder on another drive when this machine has one besides the work folder's; otherwise a sibling folder (the copy-and-move logic is the same)
+        var workDrive = Path.GetPathRoot(Path.GetFullPath(work)) ?? "";
+        var altBase = Path.Combine(work, "alt");
+        var real = false;
+        try
+        {
+            var c = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Temp", "skynet-s3b-alt-" + System.Diagnostics.Process.GetCurrentProcess().Id);
+            if (!string.Equals(Path.GetPathRoot(c), workDrive, StringComparison.OrdinalIgnoreCase)) { altBase = c; real = true; }
+        }
+        catch (Exception) { }
+        Directory.CreateDirectory(altBase);
+        var slack = DiskSpace.PerFileSlack;
+        DiskSpace.PerFileSlack = 1024 * 1024;
+        try
+        {
+            var probe = NewInstall(work, "xprobe", A);
+            Check(ClientManifest.TryParse(ManifestOf(B, 7007, "mB"), out var man, out _) && man != null, "cross: the fixture manifest parses");
+            var plan = UpdatePlanner.PlanByHash(man!, probe, (a, b) => { }, default)!;
+            var req = DiskSpace.Required(plan, 0, 1024 * 1024); var crossNeed = DiskSpace.RequiredCross(plan, 0, 1024 * 1024);
+            Check(crossNeed < req && DiskSpace.LargestLocal(plan) > 0, "cross: growth + biggest file + margin is below growth + twice the biggest + margin (" + crossNeed + " < " + req + ")");
+            long FreeAt(string path, long game) => path.StartsWith(altBase, StringComparison.OrdinalIgnoreCase) ? 10L * 1024 * 1024 * 1024 : game;
+
+            // room for the cautious figure: the backups stay beside the game
+            var rootN = NewInstall(work, "xnormal", A);
+            var ops = new TestOps { FreeByPath = pth => FreeAt(pth, req + 1024) };
+            h.Ops = ops; h.Alt = (root, need) => throw new InvalidOperationException("the other drive must not be asked");
+            r = await h.Go(fake, rootN);
+            Check(r.Ok && ops.Copies == 0 && TreeIs(rootN, B), "cross: with room for the cautious figure nothing is copied to another drive");
+
+            // not for the cautious figure but for growth + biggest: the backups go to the other drive
+            var rootX = NewInstall(work, "xcross", A);
+            ops = new TestOps { FreeByPath = pth => FreeAt(pth, crossNeed + 1024) };
+            var used = Path.Combine(altBase, "bk");
+            h.Ops = ops; h.Alt = (root, need) => { Directory.CreateDirectory(used); return used; };
+            r = await h.Go(fake, rootX);
+            Check(r.Ok && TreeIs(rootX, B) && ops.Copies > 0, "cross: it updates with the backups on the other drive (" + ops.Copies + " copies" + (real ? ", a different volume" : ", same volume in this run") + "): " + r.Outcome + " " + r.Message);
+            Check(!Directory.Exists(used) || Directory.GetFiles(used).Length == 0, "cross: no backup file is left on the other drive");
+
+            // a file that reads back wrong is restored from the other drive, byte for byte
+            var rootR = NewInstall(work, "xrollback", A);
+            ops = new TestOps { FreeByPath = pth => FreeAt(pth, crossNeed + 1024), CorruptAfterReplace = true };
+            h.Ops = ops;
+            r = await h.Go(fake, rootR);
+            var firstChanged = B.Where(e => e.Path != "game/dota/steam.inf" && A.Any(x => x.Path == e.Path) && !A.Any(a => a.Path == e.Path && a.Data.SequenceEqual(e.Data))).Select(e => e.Path).OrderBy(x => x, StringComparer.Ordinal).First();
+            var orig = A.First(a => a.Path == firstChanged);
+            Check(r.Outcome == ApplyOutcome.Failed && !r.NeedsRepair && r.Message.Contains("put back") && Is(rootR, orig) && ops.Copies > 0, "cross rollback: a file that does not read back right is restored from the backup on the other drive, identical to the original (" + firstChanged + ")");
+            h.Ops = new TestOps { Free = Plenty };
+            Check((await h.Go(fake, rootR)).Ok, "cross rollback: the next run finishes");
+
+            // below growth + biggest, or no other drive: refused up front
+            var rootT = NewInstall(work, "xtight", A); var snapT = Snapshot(rootT);
+            h.Ops = new TestOps { FreeByPath = pth => FreeAt(pth, crossNeed - 4096) }; h.Alt = (root, need) => used;
+            r = await h.Go(fake, rootT);
+            Check(r.Outcome == ApplyOutcome.NotEnoughSpace && Snapshot(rootT) == snapT, "cross: below growth + biggest file the update is refused up front, nothing touched");
+            h.Ops = new TestOps { FreeByPath = pth => FreeAt(pth, crossNeed + 1024) }; h.Alt = (root, need) => null;
+            r = await h.Go(fake, rootT);
+            Check(r.Outcome == ApplyOutcome.NotEnoughSpace && Snapshot(rootT) == snapT, "cross: no other drive with room means the same refusal");
+            Check(AltBackup.Find(rootT, 1024, new TestOps { Free = Plenty }, new[] { Path.Combine(work, "samedrive") }) == null, "cross: a candidate on the game's own drive is never chosen");
+            if (real) Check(AltBackup.Find(rootT, 1024, new TestOps { Free = Plenty }, new[] { altBase }) is { } f && f.StartsWith(altBase, StringComparison.OrdinalIgnoreCase) && Directory.Exists(f), "cross: a folder on another drive is chosen and created");
+        }
+        finally
+        {
+            DiskSpace.PerFileSlack = slack;
+            h.Alt = null; h.Ops = new TestOps { Free = Plenty };
+            if (real) { try { Directory.Delete(altBase, true); } catch (Exception) { } }
+        }
+    }
+}

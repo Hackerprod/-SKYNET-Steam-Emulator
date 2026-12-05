@@ -354,6 +354,17 @@ public sealed class GameUpdateService
         return (inner, outer);
     }
 
+    /// <summary>The state files that can describe this app's copy, in the order <see cref="ReadInstalled"/> prefers them.</summary>
+    public IReadOnlyList<string> AcfCandidates(GameUpdateApp app)
+    {
+        var (inner, outer) = AcfPaths(app.InstallRoot, app.AppId);
+        var list = new List<string>();
+        if (_options.AcfPath.Length > 0) list.Add(_options.AcfPath);
+        list.Add(inner);
+        if (outer.Length > 0) list.Add(outer);
+        return list;
+    }
+
     private (ulong Inner, ulong Outer, GameUpdateAcf? Used) ReadInstalled(GameUpdateApp app)
     {
         var (innerPath, outerPath) = AcfPaths(app.InstallRoot, app.AppId);

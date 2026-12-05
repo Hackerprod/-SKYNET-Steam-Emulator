@@ -1,6 +1,6 @@
 namespace SKYNET.Client.Services.Updates;
 
-internal enum GuardVerdict { Proceed, AlreadyCurrent, LocalNewer, Unknown }
+internal enum GuardVerdict { Proceed, AlreadyCurrent, LocalNewer, Unknown, Blocked }
 
 internal sealed class GuardResult
 {

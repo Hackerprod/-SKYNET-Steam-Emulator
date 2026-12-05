@@ -73,22 +73,36 @@ public static class ContentClientApi
 
         http.Response.Headers["Cache-Control"] = "no-store";
         var s = content.GetSnapshot(id, forAdmin: false);
-        return Results.Json(new
+        var body = new Dictionary<string, object?>
         {
-            appId = id,
-            state = s.State,
-            manifestId = s.ManifestId,
-            clientVersion = s.ClientVersion,
-            versionDate = s.VersionDate,
-            buildId = s.BuildId,
-            totalBytes = s.TotalBytes,
-            fileCount = s.FileCount,
-            indexedUtc = s.IndexedUtc,
-            chunkSize = ContentHasher.ChunkSize,
-            chunkHash = "sha256",
-            largestFileBytes = s.LargestFileBytes,
-            message = s.State == "ready" ? (s.LastIndexFailed ? "The last index failed; the previous one is still served." : string.Empty) : s.State == "refreshing" ? "The server is updating the game. Try again in a few minutes." : s.Message
-        });
+            ["appId"] = id,
+            ["state"] = s.State,
+            ["manifestId"] = s.ManifestId,
+            ["clientVersion"] = s.ClientVersion,
+            ["versionDate"] = s.VersionDate,
+            ["buildId"] = s.BuildId,
+            ["totalBytes"] = s.TotalBytes,
+            ["fileCount"] = s.FileCount,
+            ["indexedUtc"] = s.IndexedUtc,
+            ["chunkSize"] = ContentHasher.ChunkSize,
+            ["chunkHash"] = "sha256",
+            ["largestFileBytes"] = s.LargestFileBytes,
+            ["message"] = s.State == "ready" ? (s.LastIndexFailed ? "The last index failed; the previous one is still served." : string.Empty) : s.State == "refreshing" ? "The server is updating the game. Try again in a few minutes." : s.Message
+        };
+        // Steam's own state of the served build, when the server's copy has it complete (see ContentSteamState); omitted otherwise.
+        if (s.ManifestId.Length > 0 && content.SteamStateOf(id, s.BuildId) is { } steam)
+        {
+            body["steam"] = new
+            {
+                buildId = steam.BuildId.ToString(CultureInfo.InvariantCulture),
+                targetBuildId = steam.TargetBuildId.ToString(CultureInfo.InvariantCulture),
+                stateFlags = steam.StateFlags,
+                sizeOnDisk = steam.SizeOnDisk,
+                depots = steam.Depots.Select(d => new { id = d.Id, manifest = d.Manifest, size = d.Size })
+            };
+        }
+
+        return Results.Json(body);
     }
 
     private static IResult Manifest(HttpContext http, SteamApiStateService state, ContentService content, WorkshopRateLimiter limiter, string appId, string manifestId)

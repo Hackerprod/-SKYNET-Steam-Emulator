@@ -34,6 +34,9 @@ public partial class GameSettingsWindow : Window
         CActiveWeb.IsChecked = s.UseActiveWebUser;
         CDiagnose.IsChecked = s.DiagnoseProblems;
         CDiagDump.IsChecked = s.DiagnoseDump;
+        CSteamUpdate.IsChecked = s.AllowSteamUpdate;
+        ShowUpdatesSection();
+        TAppId.TextChanged += (_, _) => ShowUpdatesSection();
         // One directory listing when the window opens: shown whenever a report folder exists for the game, also while the setting is off.
         if (Diag.DiagBundles.NewestFor(_game.Id) != null) BOpenDiag.Visibility = Visibility.Visible;
     }
@@ -58,6 +61,7 @@ public partial class GameSettingsWindow : Window
         s.UseActiveWebUser = CActiveWeb.IsChecked == true;
         s.DiagnoseProblems = CDiagnose.IsChecked == true;
         s.DiagnoseDump = CDiagDump.IsChecked == true;
+        s.AllowSteamUpdate = CSteamUpdate.IsChecked == true;
         return true;
     }
 
@@ -116,6 +120,23 @@ public partial class GameSettingsWindow : Window
     // ---- Updates: read-only check against the server's content index ----
     private System.Threading.CancellationTokenSource? _checkCts;
 
+    /// <summary>Game updates from the SKYNET server exist only for these games; every other game's settings have no UPDATES section at all.</summary>
+    public static readonly uint[] UpdatableAppIds = { 570 };
+
+    public static bool IsUpdatable(uint appId) => Array.IndexOf(UpdatableAppIds, appId) >= 0;
+
+    private void ShowUpdatesSection()
+    {
+        var ok = uint.TryParse(TAppId.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && IsUpdatable(id);
+        PUpdates.Visibility = ok ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void SteamOption_Click(object sender, RoutedEventArgs e)
+    {
+        _lastStatus = null;
+        RefreshUpdateButton();
+    }
+
     private void Check_Click(object sender, RoutedEventArgs e) => _ = RunCheckAsync(false);
 
     private void CheckFull_Click(object sender, RoutedEventArgs e) => _ = RunCheckAsync(true);
@@ -127,7 +148,7 @@ public partial class GameSettingsWindow : Window
 
     private async Task RunCheckAsync(bool full)
     {
-        if (_checkCts != null) return;
+        if (_checkCts != null || PUpdates.Visibility != Visibility.Visible) return;
         var cts = _checkCts = new System.Threading.CancellationTokenSource();
         BCheck.IsEnabled = false;
         BCheckFull.IsEnabled = false;
@@ -137,7 +158,7 @@ public partial class GameSettingsWindow : Window
         TUpdateStatus.Text = full ? "Reading files..." : "Checking...";
         try
         {
-            var req = new UpdateCheckRequest { ExePath = TExe.Text.Trim(), BaseUrl = App.Server.BaseUrl, FullCheck = full };
+            var req = new UpdateCheckRequest { ExePath = TExe.Text.Trim(), BaseUrl = App.Server.BaseUrl, FullCheck = full, AllowSteamUpdate = CSteamUpdate.IsChecked == true };
             if (!uint.TryParse(TAppId.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var appId)) appId = _game.AppId;
             req.AppId = appId;
             Action<long, long> progress = (done, total) => Dispatcher.BeginInvoke(new Action(() =>
@@ -188,7 +209,7 @@ public partial class GameSettingsWindow : Window
 
     private async void Update_Click(object sender, RoutedEventArgs e)
     {
-        if (_updateCts != null || _checkCts != null) return;
+        if (_updateCts != null || _checkCts != null || PUpdates.Visibility != Visibility.Visible) return;
         var cts = _updateCts = new System.Threading.CancellationTokenSource();
         BUpdate.IsEnabled = false;
         BCheck.IsEnabled = false;
@@ -205,7 +226,7 @@ public partial class GameSettingsWindow : Window
             if (!uint.TryParse(TAppId.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var appId)) appId = _game.AppId;
             var req = new ApplyRequest
             {
-                ExePath = TExe.Text.Trim(), AppId = appId, BaseUrl = App.Server.BaseUrl, Token = SessionTokenAsync,
+                ExePath = TExe.Text.Trim(), AppId = appId, BaseUrl = App.Server.BaseUrl, Token = SessionTokenAsync, AllowSteamUpdate = CSteamUpdate.IsChecked == true,
                 Progress = p => Dispatcher.BeginInvoke(new Action(() => ShowApplyProgress(p)))
             };
             var result = await Task.Run(() => UpdateApplier.ApplyAsync(req, cts.Token));

@@ -46,6 +46,29 @@ internal static class UpdateLayout
         return false;
     }
 
+    /// <summary>
+    /// The state file SKYNET may record an update in: only a Steam library install, <c>&lt;library&gt;\steamapps\common\&lt;installdir&gt;</c> with
+    /// <c>&lt;library&gt;\steamapps\appmanifest_&lt;appId&gt;.acf</c> beside <c>common</c> whose <c>installdir</c> is this folder's name. Null for any other layout
+    /// (steamcmd's inner file, a renamed folder): those stay check-only.
+    /// </summary>
+    public static string? FindSteamAcf(string root, uint appId)
+    {
+        try
+        {
+            var full = Path.GetFullPath(root).TrimEnd('\\', '/');
+            var folder = Path.GetFileName(full);
+            var common = Path.GetDirectoryName(full);
+            if (string.IsNullOrEmpty(folder) || string.IsNullOrEmpty(common) || !string.Equals(Path.GetFileName(common), "common", StringComparison.OrdinalIgnoreCase)) return null;
+            var steamapps = Path.GetDirectoryName(common);
+            if (string.IsNullOrEmpty(steamapps) || !string.Equals(Path.GetFileName(steamapps), "steamapps", StringComparison.OrdinalIgnoreCase)) return null;
+            var acf = Path.Combine(steamapps, "appmanifest_" + appId.ToString(CultureInfo.InvariantCulture) + ".acf");
+            var info = new FileInfo(acf);
+            if (!info.Exists || info.Length > SteamAcfWriter.MaxBytes || (info.Attributes & FileAttributes.ReparsePoint) != 0) return null;
+            return AcfText.InstallDirIs(acf, folder) ? acf : null;
+        }
+        catch (Exception) { return null; }
+    }
+
     /// <summary>ClientVersion from game\dota\steam.inf; 0 when it is missing or unreadable.</summary>
     public static uint ReadClientVersion(string root)
     {

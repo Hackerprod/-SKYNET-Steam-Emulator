@@ -15,7 +15,7 @@ internal static partial class UpdateSelfCheck
     private static int _n, _bad;
     private static TextWriter _out = Console.Out;
 
-    private static void Check(bool ok, string what) { _n++; if (!ok) _bad++; _out.WriteLine((ok ? "updates ok: " : "updates FAIL: ") + what); _out.Flush(); }
+    internal static void Check(bool ok, string what) { _n++; if (!ok) _bad++; _out.WriteLine((ok ? "updates ok: " : "updates FAIL: ") + what); _out.Flush(); }
 
     private sealed class Entry
     {
@@ -36,6 +36,7 @@ internal static partial class UpdateSelfCheck
         public int InfoHits, ManifestHits, OtherHits, SlowMs;
         public volatile bool Mute;
         public ulong BuildId = 1;
+        public Dictionary<string, object>? SteamInfo;
         // file endpoint
         public Dictionary<string, byte[]> Files = new();
         public int FileHits, FileStatus, FileStatusTimes, FlipTimes, DripMs;
@@ -87,7 +88,9 @@ internal static partial class UpdateSelfCheck
             {
                 InfoHits++;
                 if (InfoStatus != 200) { res.StatusCode = InfoStatus; if (RetryAfter.Length > 0) res.Headers["Retry-After"] = RetryAfter; res.Close(); return; }
-                var json = JsonSerializer.Serialize(new { appId = 570, state = InfoState, manifestId = InfoState == "ready" || InfoState == "indexing" || InfoState == "refreshing" ? ManifestId : "", clientVersion = Version, buildId = BuildId.ToString(), totalBytes = 1, fileCount = 1, message = "" });
+                var body = new Dictionary<string, object> { ["appId"] = 570, ["state"] = InfoState, ["manifestId"] = InfoState == "ready" || InfoState == "indexing" || InfoState == "refreshing" ? ManifestId : "", ["clientVersion"] = Version, ["buildId"] = BuildId.ToString(), ["totalBytes"] = 1, ["fileCount"] = 1, ["message"] = "" };
+                if (SteamInfo != null) body["steam"] = SteamInfo;
+                var json = JsonSerializer.Serialize(body);
                 Send(res, 200, Encoding.UTF8.GetBytes(json), false);
             }
             else if (path.Contains("/manifest/"))
@@ -194,6 +197,7 @@ internal static partial class UpdateSelfCheck
             try { UpdateSelfCheckShots.Render(shots); Check(true, "visual: the window was rendered to " + shots); }
             catch (Exception ex) { Check(false, "visual: rendering failed: " + ex); }
         }
+        try { UpdateSelfCheckShots.CheckSection(); } catch (Exception ex) { Check(false, "section: " + ex.Message); }
         _out.WriteLine("updates: " + _n + " checks, " + _bad + " problems");
         _out.Flush();
         return _bad == 0 ? 0 : 1;
@@ -446,5 +450,6 @@ internal static partial class UpdateSelfCheck
         Check(!File.Exists(Path.Combine(steamRoot, "readme.txt")), "steam: the missing file was not restored");
 
         await ApplyChecks(work);
+        await SteamChecks(work);
     }
 }

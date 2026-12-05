@@ -13,6 +13,8 @@ internal interface IUpdateFileOps
     void ProbeExclusive(string dest);
     void Replace(string part, string dest, string backup);
     void Move(string from, string to);
+    /// <summary>Copies a file, replacing the target (the cross-drive backup of a file about to be swapped).</summary>
+    void Copy(string from, string to);
     void Delete(string path);
 }
 
@@ -56,6 +58,8 @@ internal class RealFileOps : IUpdateFileOps
 
     public virtual void Move(string from, string to) => File.Move(from, to);
 
+    public virtual void Copy(string from, string to) => File.Copy(from, to, true);
+
     public virtual void Delete(string path)
     {
         try { File.SetAttributes(path, FileAttributes.Normal); } catch (Exception) { }
@@ -67,12 +71,38 @@ internal class RealFileOps : IUpdateFileOps
 internal static class DiskSpace
 {
     public const long DefaultMinMargin = 512L * 1024 * 1024;
-    public const long PerFileSlack = 64L * 1024 * 1024;
+    /// <summary>Spare room asked for on top of one file's need (the self-check lowers it to work with tiny fixtures).</summary>
+    public static long PerFileSlack = 64L * 1024 * 1024;
 
     public static bool IsDiskFull(Exception ex)
     {
         var code = ex.HResult & 0xFFFF;
         return code == 112 || code == 39; // ERROR_DISK_FULL, ERROR_HANDLE_DISK_FULL
+    }
+
+    /// <summary>
+    /// The need when each file's backup is kept on another drive: growth + the biggest file + margin. Used only when <see cref="Required"/> does not fit
+    /// but this does and another local drive can hold the biggest backup (see <see cref="AltBackup"/>).
+    /// </summary>
+    public static long RequiredCross(UpdatePlan plan, long existingPartBytes, long minMargin)
+    {
+        long growth = 0, largest = 0, changed = 0;
+        foreach (var p in plan.ChangedList)
+        {
+            growth += p.File.Size - Math.Max(0, p.LocalSize);
+            largest = Math.Max(largest, p.File.Size);
+            changed += p.File.Size;
+        }
+        var need = Math.Max(0, growth) + largest - existingPartBytes;
+        return Math.Max(0, need) + Margin(changed, minMargin);
+    }
+
+    /// <summary>The biggest local file the update replaces: the largest backup the other drive must hold.</summary>
+    public static long LargestLocal(UpdatePlan plan)
+    {
+        long largest = 0;
+        foreach (var p in plan.ChangedList) largest = Math.Max(largest, p.LocalSize);
+        return largest;
     }
 
     public static long Margin(long changedBytes, long minMargin) => Math.Max(minMargin, changedBytes / 50);
@@ -89,5 +119,56 @@ internal static class DiskSpace
         }
         var need = Math.Max(0, growth) + 2 * largest - existingPartBytes;
         return Math.Max(0, need) + Margin(changed, minMargin);
+    }
+}
+
+/// <summary>
+/// Where per-file backups go when the game's drive is tight: a folder on another local drive (the user's temp folder first, then the root of
+/// another fixed drive). The backup is a copy, restored with a move; <c>File.Replace</c> is never given a backup on another volume. Nothing is chosen
+/// on the game's own drive, and the folder is removed when the run ends.
+/// </summary>
+internal static class AltBackup
+{
+    public static IEnumerable<string> DefaultCandidates()
+    {
+        yield return Path.GetTempPath();
+        DriveInfo[] drives;
+        try { drives = DriveInfo.GetDrives(); } catch (Exception) { yield break; }
+        foreach (var d in drives)
+        {
+            bool ok;
+            try { ok = d.DriveType == DriveType.Fixed && d.IsReady; } catch (Exception) { ok = false; }
+            if (ok) yield return Path.Combine(d.RootDirectory.FullName, "SKYNET-update-tmp");
+        }
+    }
+
+    public static string? Find(string root, long needed, IUpdateFileOps ops, IEnumerable<string>? candidates = null)
+    {
+        string gameDrive;
+        try { gameDrive = Path.GetPathRoot(Path.GetFullPath(root)) ?? ""; } catch (Exception) { return null; }
+        string? best = null; long bestFree = -1;
+        foreach (var c in candidates ?? DefaultCandidates())
+        {
+            try
+            {
+                var full = Path.GetFullPath(c);
+                var drive = Path.GetPathRoot(full) ?? "";
+                if (drive.Length == 0 || string.Equals(drive, gameDrive, StringComparison.OrdinalIgnoreCase) || drive.StartsWith(@"\\", StringComparison.Ordinal)) continue;
+                var free = ops.FreeSpace(full);
+                if (free < needed || free <= bestFree) continue;
+                best = full; bestFree = free;
+            }
+            catch (Exception) { }
+        }
+        if (best == null) return null;
+        try
+        {
+            var id = (uint)StringComparer.OrdinalIgnoreCase.GetHashCode(Path.GetFullPath(root));
+            var dir = Path.Combine(best, "skynet-update-backup", id.ToString("x8"));
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+        catch (Exception) { return null; }
     }
 }

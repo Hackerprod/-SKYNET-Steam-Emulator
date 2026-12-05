@@ -1,0 +1,105 @@
+using System.Globalization;
+using SKYNET.Content;
+
+namespace SKYNET.Client.Services.Updates;
+
+/// <summary>
+/// The Steam part of a run: with the per-game option on, an install owned by a Steam library is updated like any other and, once every
+/// file is verified, Steam's own state file is made to say so. Steam must be closed for the whole run (steam.exe and steamwebhelper.exe), it
+/// is looked at again before every file swap and right before the state file is written. A cut between the files and the state file
+/// leaves a record that the next UPDATE finishes (the version guard does not skip that step).
+/// </summary>
+internal sealed partial class ApplyRun
+{
+    private string? _acfPath;
+    private SteamAcfWriter? _writer;
+    private InfoResult? _info;
+    private bool _acfOnly;
+
+    private const string SteamOpenMessage = "Close Steam and press UPDATE again. Steam's helper (steamwebhelper) can take a few seconds to exit after the window closes.";
+
+    private bool SteamMode => _acfPath != null;
+
+    private void CheckSteam()
+    {
+        if (SteamMode && _req.SteamRunning())
+            throw new ApplyStop(R(ApplyOutcome.SteamOpen, "Steam is running. Close it and press UPDATE to continue; nothing more was changed. (steamwebhelper can take a few seconds to exit.)", true));
+    }
+
+    /// <summary>Called at the start: an install owned by Steam is updated only with the option on and a layout whose state file can be recorded.</summary>
+    private ApplyResult? SteamEntry()
+    {
+        if (!UpdateLayout.IsSteamManaged(_root, _req.AppId)) return null;
+        if (!_req.AllowSteamUpdate)
+            return R(ApplyOutcome.SteamManaged, "This install belongs to Steam: update it from Steam, or allow SKYNET to update it in this game's settings. SKYNET only checks.");
+        _acfPath = UpdateLayout.FindSteamAcf(_root, _req.AppId);
+        if (_acfPath == null)
+            return R(ApplyOutcome.SteamManaged, "This Steam install is not laid out as steamapps\\common\\<game> with its appmanifest beside it, so SKYNET cannot record an update in Steam. Update it from Steam.");
+        _writer = new SteamAcfWriter(_req.SteamRunning, _req.Now, _req.AcfHook);
+        if (_req.SteamRunning()) return R(ApplyOutcome.SteamOpen, SteamOpenMessage);
+        return null;
+    }
+
+    // Steam install: what the version guard decides is refined by what Steam's state file says.
+    private GuardResult SteamGuard(GuardResult g)
+    {
+        _acfOnly = false;
+        if (g.Verdict == GuardVerdict.Proceed)
+        {
+            // files are going to change: Steam's state must be publishable and writable first, so nothing is touched that cannot be recorded
+            if (_info?.Steam == null)
+                return new GuardResult { Verdict = GuardVerdict.Blocked, Message = "The server does not publish Steam's state for this version, so SKYNET cannot record an update in Steam. Update it from Steam; nothing was changed." };
+            var plan = _writer!.Plan(_acfPath!, _info.Steam);
+            if (plan.Status == AcfPatchStatus.Refused)
+                return new GuardResult { Verdict = GuardVerdict.Blocked, Message = plan.Reason + " Nothing was changed." };
+            return g;
+        }
+        if (g.Verdict == GuardVerdict.AlreadyCurrent && _info?.Steam != null)
+        {
+            // the files are the server's version: if Steam's state file still lags (a cut after the files, or Steam at an older build) only that step is left
+            var plan = _writer!.Plan(_acfPath!, _info.Steam);
+            if (plan.Status == AcfPatchStatus.Patch) { _acfOnly = true; return new GuardResult { Verdict = GuardVerdict.Proceed }; }
+        }
+        return g;
+    }
+
+    // The files are all in place: record it in Steam. The files of this run were verified one by one as they were swapped and the planning pass
+    // hashed every other file; here each file is looked at once more (present, right size) before Steam is told.
+    private ApplyResult RecordSteam(ApplyResult done)
+    {
+        try
+        {
+            _req.BeforeAcf?.Invoke();
+            CheckSteam();
+            foreach (var f in _manifest.Files)
+            {
+                if (!ContentPathRules.TryResolve(_root, f.Path, out var path) || !File.Exists(path) || new FileInfo(path).Length != f.Size)
+                    return R(ApplyOutcome.SteamRecordFailed, "A file changed while updating (" + ShortPath(f.Path) + "), so Steam's state file was left alone. Press UPDATE again.", true);
+            }
+            var wr = _writer!.Write(_acfPath!, Path.Combine(InstallRecord.Folder(_root), "acf-backup"), _info!.Steam!);
+            if (!wr.Ok)
+                return R(wr.Status == AcfWriteStatus.SteamOpen || wr.Status == AcfWriteStatus.Locked ? ApplyOutcome.SteamOpen : ApplyOutcome.SteamRecordFailed,
+                    (done.FilesChanged > 0 ? "The files are updated, but " : "The files already match, but ") + char.ToLowerInvariant(wr.Message[0]) + wr.Message.Substring(1) + " Nothing else is needed: press UPDATE again once that is fixed.", true);
+            var h = InstallRecord.ReadHeader(_root);
+            if (h != null && h.SteamPending) { h.SteamPending = false; InstallRecord.WriteHeader(_root, _req.AppId, h); }
+            done.Message += " Steam's state file now says this version; you can open Steam.";
+            return done;
+        }
+        catch (ApplyStop stop) { return stop.Result; }
+    }
+
+    // Only the Steam step is left (files already match the server).
+    private ApplyResult AcfOnly(ApplyResult? lockFailure)
+    {
+        if (lockFailure != null) return lockFailure;
+        try { CheckSteam(); } catch (ApplyStop stop) { return stop.Result; }
+        var h = InstallRecord.ReadHeader(_root) ?? new InstallHeader();
+        if (!h.SteamPending && InstallRecord.ReadHeader(_root) != null)
+        {
+            h.SteamPending = true;
+            try { InstallRecord.WriteHeader(_root, _req.AppId, h); } catch (Exception) { }
+        }
+        var done = new ApplyResult { Outcome = ApplyOutcome.Done, FilesChanged = 0, Message = "Every file already matches the server's version " + (_manifest.ClientVersion != 0 ? _manifest.ClientVersion : _info!.ClientVersion).ToString(CultureInfo.InvariantCulture) + "." };
+        return RecordSteam(done);
+    }
+}

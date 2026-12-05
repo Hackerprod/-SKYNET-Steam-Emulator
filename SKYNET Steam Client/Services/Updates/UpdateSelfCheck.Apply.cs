@@ -21,7 +21,10 @@ internal static partial class UpdateSelfCheck
         public string PartialReplace = "";           // a File.Replace error code: really moves dest to backup, then throws it
         public bool CorruptAfterReplace;
         public bool FailBackupRestore;
-        public override long FreeSpace(string path) => FreeFn != null ? FreeFn() : Free ?? base.FreeSpace(path);
+        public Func<string, long>? FreeByPath;
+        public int Copies;
+        public override long FreeSpace(string path) => FreeByPath != null ? FreeByPath(path) : FreeFn != null ? FreeFn() : Free ?? base.FreeSpace(path);
+        public override void Copy(string from, string to) { Copies++; base.Copy(from, to); }
         public override FileStream OpenPart(string path, long length)
         {
             if (OpenPartFailures > 0) { OpenPartFailures--; throw new IOException("disk full", Ioe(0x70)); }
@@ -165,6 +168,11 @@ internal static partial class UpdateSelfCheck
         public Func<CancellationToken, Task<string?>> Token = Tok;
         public Func<int, CancellationToken, Task>? DelayFn;
         public Action? BeforeFinish;
+        public bool Allow;
+        public Func<bool> SteamRunning = () => false;
+        public Action? BeforeAcf;
+        public Action<string>? AcfHook;
+        public Func<string, long, string?>? Alt;
         public Task<ApplyResult> Go(Fake f, string root, CancellationToken ct = default)
         {
             return UpdateApplier.ApplyAsync(new ApplyRequest
@@ -172,7 +180,9 @@ internal static partial class UpdateSelfCheck
                 ExePath = Exe(root), AppId = 570, BaseUrl = f.BaseUrl, Token = Token, Ops = Ops, Client = Client,
                 Processes = () => Procs, MinMargin = 1024 * 1024, BeforeFinish = BeforeFinish,
                 Delay = DelayFn ?? ((ms, c) => { lock (Delays) Delays.Add(ms); c.ThrowIfCancellationRequested(); return Task.CompletedTask; }),
-                Progress = p => OnProgress?.Invoke(p)
+                Progress = p => OnProgress?.Invoke(p),
+                AllowSteamUpdate = Allow, SteamRunning = SteamRunning, BeforeAcf = BeforeAcf, AcfHook = AcfHook, AltBackupFolder = Alt,
+                Now = () => new DateTimeOffset(2026, 12, 4, 13, 0, 0, TimeSpan.Zero)
             }, ct);
         }
     }

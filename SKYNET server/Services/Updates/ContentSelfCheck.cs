@@ -44,6 +44,7 @@ public static partial class ContentSelfCheck
             RunHasher(Check);
             RunManifest(work, Check);
             RunIndexer(work, Check);
+            RunSteamState(work, Check);
             RunApi(work, Check);
         }
         catch (Exception ex)
@@ -352,6 +353,38 @@ public static partial class ContentSelfCheck
     private static extern bool DeviceIoControl(SafeFileHandle handle, uint code, IntPtr inBuffer, uint inSize, IntPtr outBuffer, uint outSize, out uint returned, IntPtr overlapped);
 
     private static bool MakeSparse(FileStream stream) => DeviceIoControl(stream.SafeFileHandle, 0x000900C4, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero);
+
+    // Steam's state of the served build: published only when the server's copy is complete and is exactly that build
+    private static void RunSteamState(string work, Action<bool, string> check)
+    {
+        var inner = File.ReadAllText(GameUpdateSelfCheck.FixturePath("appmanifest_570_inner.acf"));
+        var outer = File.ReadAllText(GameUpdateSelfCheck.FixturePath("appmanifest_570_outer.acf"));
+        var a = ContentSteamState.Parse(inner, 27105673UL);
+        var b = ContentSteamState.Parse(outer, 27133699UL);
+        check(a != null && a.Depots.Count == 9 && a.SizeOnDisk == 5036119865L + 2106956849L + 2112748702L + 2117066348L + 2182603599L + 62982302727L + 135713376L + 689397544L && a.TargetBuildId == 0 && a.StateFlags == 4,
+            "steam state: steamcmd's file gives its build, nine depots, the size as their sum, and Steam's resting target of 0");
+        check(b != null && b.SizeOnDisk == 81311737303L && b.Depots.Any(d => d.Id == "373301" && d.Manifest == "2413546771360826515" && d.Size == 5583452303L), "steam state: the library file gives the same shape (SizeOnDisk is the sum of the depot sizes)");
+        check(ContentSteamState.Parse(inner, 27133699UL) == null && ContentSteamState.Parse(outer, 27105673UL) == null, "steam state: a file of another build than the served one is not published");
+        check(ContentSteamState.Parse(inner.Replace("\"StateFlags\"\t\t\"4\"", "\"StateFlags\"\t\t\"1062\""), 27105673UL) == null
+              && ContentSteamState.Parse(inner.Replace("\"UpdateResult\"\t\t\"0\"", "\"UpdateResult\"\t\t\"4\""), 27105673UL) == null, "steam state: an update in progress (StateFlags 1062, UpdateResult 4) is not published");
+        check(ContentSteamState.Parse(inner.Replace("\"InstalledDepots\"", "\"Nothing\""), 27105673UL) == null, "steam state: no installed depots is not published");
+        var hostile = new[]
+        {
+            inner.Replace("\"3281666953747398678\"", "\"12\\\"34\""), inner.Replace("\"3281666953747398678\"", "\"-5\""), inner.Replace("\"3281666953747398678\"", "\"99999999999999999999999\""),
+            inner.Replace("\"5036119865\"", "\"-1\""), inner.Replace("\"5036119865\"", "\"1e9\""), inner.Replace("\"373301\"", "\"37 3301\""), inner.Replace("\"373301\"", "\"abc\""),
+            inner.Replace("\"5036119865\"", "\"{}\"")
+        };
+        check(hostile.All(h => ContentSteamState.Parse(h, 27105673UL) == null), "steam state: " + hostile.Length + " hostile depot values (quote, sign, overflow, exponent, brace, non-decimal id) make the whole state unpublished");
+        var many = inner.Replace("\t\"InstalledDepots\"\n\t{", "\t\"InstalledDepots\"\n\t{" + string.Concat(Enumerable.Range(1, 70).Select(i => "\n\t\t\"" + (900000 + i) + "\"\n\t\t{\n\t\t\t\"manifest\"\t\t\"1\"\n\t\t\t\"size\"\t\t\"1\"\n\t\t}")));
+        check(many.Length > inner.Length && ContentSteamState.Parse(many, 27105673UL) == null, "steam state: more depots than the limit is not published");
+        var dir = Path.Combine(work, "steamstate"); Directory.CreateDirectory(dir);
+        var fi = Path.Combine(dir, "inner.acf"); var fo = Path.Combine(dir, "outer.acf");
+        File.WriteAllText(fi, inner); File.WriteAllText(fo, outer);
+        check(ContentSteamState.Read(new[] { fi, fo }, "27133699")?.BuildId == 27133699UL && ContentSteamState.Read(new[] { fi, fo }, "27105673")?.BuildId == 27105673UL, "steam state: the file that matches the served build is the one used, in the configured order");
+        check(ContentSteamState.Read(new[] { fi, Path.Combine(dir, "none.acf"), "" }, "1") == null && ContentSteamState.Read(new[] { fi }, "x") == null && ContentSteamState.Read(new[] { fi }, "0") == null && ContentSteamState.Read(new[] { Path.Combine(dir, "none.acf") }, "27105673") == null, "steam state: a missing file, an unmatched or malformed build id give nothing");
+        File.WriteAllBytes(Path.Combine(dir, "huge.acf"), new byte[2 * 1024 * 1024]);
+        check(ContentSteamState.Read(new[] { Path.Combine(dir, "huge.acf") }, "27105673") == null, "steam state: a file over the size limit is ignored");
+    }
 
     private static void RunApi(string work, Action<bool, string> check)
     {

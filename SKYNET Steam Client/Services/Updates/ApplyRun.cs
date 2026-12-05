@@ -56,7 +56,8 @@ internal sealed partial class ApplyRun
         var root = _req.AppId == 0 ? null : UpdateLayout.FindRoot(_req.ExePath);
         if (root == null) return R(ApplyOutcome.Unsupported, "Only a Dota 2 install (a folder with game\\dota\\steam.inf above the exe) can be updated.");
         _root = root;
-        if (UpdateLayout.IsSteamManaged(root, _req.AppId)) return R(ApplyOutcome.SteamManaged, "This install belongs to Steam: update it from Steam. SKYNET only checks.");
+        var steamStop = SteamEntry();
+        if (steamStop != null) return steamStop;
         var busy = Busy(true);
         if (busy != null) return R(ApplyOutcome.GameRunning, "Close the game or the dedicated server first (" + busy + " is running).");
 
@@ -80,6 +81,7 @@ internal sealed partial class ApplyRun
         {
             own?.Dispose();
             try { _lock?.Dispose(); } catch (Exception) { }
+            DropAltBackups();
         }
     }
 
@@ -97,6 +99,7 @@ internal sealed partial class ApplyRun
         {
             ct.ThrowIfCancellationRequested();
             var info = await _client.GetInfoAsync(_req.AppId, _bearer, ct).ConfigureAwait(false);
+            _info = info;
             var answer = FromAnswer(info.Answer, out var stopResult);
             if (stopResult != null) return stopResult;
             if (info.State == "refreshing") return R(ApplyOutcome.ServerBusy, "The server is updating the game. Try again in a few minutes.");
@@ -151,10 +154,10 @@ internal sealed partial class ApplyRun
         if (g.Verdict == GuardVerdict.AlreadyCurrent && (unfinished || header == null))
         {
             _recordUnknown = header == null;
-            return new GuardResult { Verdict = GuardVerdict.Proceed };
+            g = new GuardResult { Verdict = GuardVerdict.Proceed };
         }
-        if (unfinished && g.Verdict == GuardVerdict.LocalNewer) g.Message += " An earlier update was not finished and cannot be completed from this server; you can still launch the game anyway.";
-        return g;
+        else if (unfinished && g.Verdict == GuardVerdict.LocalNewer) g.Message += " An earlier update was not finished and cannot be completed from this server; you can still launch the game anyway.";
+        return SteamMode ? SteamGuard(g) : g;
     }
 
     private static ApplyResult FromGuard(GuardResult g)
@@ -163,6 +166,7 @@ internal sealed partial class ApplyRun
         {
             case GuardVerdict.AlreadyCurrent: return R(ApplyOutcome.AlreadyCurrent, g.Message);
             case GuardVerdict.LocalNewer: return R(ApplyOutcome.LocalNewer, g.Message);
+            case GuardVerdict.Blocked: return R(ApplyOutcome.SteamStateUnavailable, g.Message);
             default: return R(ApplyOutcome.CannotDetermine, g.Message);
         }
     }
@@ -211,8 +215,15 @@ internal sealed partial class ApplyRun
         var plan = await Task.Run(() => UpdatePlanner.PlanByHash(_manifest, _root, (d, t) => { _bytesDone = d; Report(false); }, ct), ct).ConfigureAwait(false);
         if (plan == null) return R(ApplyOutcome.UnsafePath, "A path of the file list does not fit in this folder, so nothing was changed.");
         _bytesDone = 0;
-        if (_recordUnknown && plan.ChangedList.Count == 0)
-            return R(ApplyOutcome.AlreadyCurrent, "You already have the server's version, and every file matches it.");
+        if (plan.ChangedList.Count == 0 && (_recordUnknown || _acfOnly))
+        {
+            if (!_acfOnly) return R(ApplyOutcome.AlreadyCurrent, "You already have the server's version, and every file matches it.");
+            // every file matches (just hashed): only Steam's state file lags
+            var again = Guard(_manifest.ClientVersion != 0 ? _manifest.ClientVersion : info.ClientVersion, info.BuildId);
+            if (!again.Proceed) return FromGuard(again);
+            if (!_acfOnly) return R(ApplyOutcome.AlreadyCurrent, "You already have the server's version, and every file matches it.");
+            return AcfOnly(TakeLock());
+        }
 
         var staging = Path.Combine(InstallRecord.Folder(_root), "staging");
         long existing = 0;
@@ -227,24 +238,24 @@ internal sealed partial class ApplyRun
         }
         var required = DiskSpace.Required(plan, existing, _req.MinMargin);
         var free = _ops.FreeSpace(_root);
+        _altDir = null;
         if (plan.ChangedList.Count > 0 && free < required)
-            return R(ApplyOutcome.NotEnoughSpace, "The update needs " + UpdateStatus.Size(required) + " free on " + DriveName() + " and there is " + UpdateStatus.Size(free) + ". Free some space and try again.");
+        {
+            // Not enough for the cautious figure (a second copy of the biggest file): if the growth plus the biggest file still fits and another local
+            // drive can hold the backups, each file's backup is kept there instead (copied, and moved back on a rollback).
+            var cross = DiskSpace.RequiredCross(plan, existing, _req.MinMargin);
+            var altNeed = DiskSpace.LargestLocal(plan) + DiskSpace.PerFileSlack;
+            if (free >= cross) _altDir = _req.AltBackupFolder != null ? _req.AltBackupFolder(_root, altNeed) : AltBackup.Find(_root, altNeed, _ops);
+            if (_altDir == null)
+                return R(ApplyOutcome.NotEnoughSpace, "The update needs " + UpdateStatus.Size(required) + " free on " + DriveName() + " and there is " + UpdateStatus.Size(free) + ". Free some space and try again.");
+        }
 
         // before anything is written: the version guard once more, with the manifest that will be applied
         var g = Guard(_manifest.ClientVersion != 0 ? _manifest.ClientVersion : info.ClientVersion, info.BuildId);
         if (!g.Proceed) return FromGuard(g);
 
-        try
-        {
-            Directory.CreateDirectory(InstallRecord.Folder(_root));
-            _lock ??= new FileStream(Path.Combine(InstallRecord.Folder(_root), "lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-        {
-            var code = ex.HResult & 0xFFFF;
-            if (code == 32 || code == 33) return R(ApplyOutcome.AnotherUpdate, "Another launcher is updating this install.");
-            return R(ApplyOutcome.Failed, "The update folder could not be prepared: " + ex.Message);
-        }
+        var lockFailure = TakeLock();
+        if (lockFailure != null) return lockFailure;
 
         var prev = InstallRecord.ReadHeader(_root) ?? new InstallHeader();
         var fromVersion = UpdateLayout.ReadClientVersion(_root);
@@ -283,8 +294,10 @@ internal sealed partial class ApplyRun
             }
             try
             {
+                CheckSteam();
                 _req.BeforeFinish?.Invoke();
-                return Finish(info, full, header, ordered.Count);
+                var done = Finish(info, full, header, ordered.Count);
+                return SteamMode ? RecordSteam(done) : done;
             }
             catch (Exception ex) when (!(ex is ApplyStop) && !(ex is OperationCanceledException))
             {
@@ -296,6 +309,32 @@ internal sealed partial class ApplyRun
         {
             try { _journal.Flush(true); } catch (Exception) { }
         }
+    }
+
+    private ApplyResult? TakeLock()
+    {
+        try
+        {
+            Directory.CreateDirectory(InstallRecord.Folder(_root));
+            _lock ??= new FileStream(Path.Combine(InstallRecord.Folder(_root), "lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+        {
+            var code = ex.HResult & 0xFFFF;
+            if (code == 32 || code == 33) return R(ApplyOutcome.AnotherUpdate, "Another launcher is updating this install.");
+            return R(ApplyOutcome.Failed, "The update folder could not be prepared: " + ex.Message);
+        }
+    }
+
+    // per-file backups on another drive (see AltBackup); null while they stay beside the game
+    private string? _altDir;
+
+    private void DropAltBackups()
+    {
+        if (_altDir == null) return;
+        try { Directory.Delete(_altDir, true); } catch (Exception) { }
+        _altDir = null;
     }
 
     private const int MaxPath = 259;
@@ -359,6 +398,7 @@ internal sealed partial class ApplyRun
         header.ClientVersion = _manifest.ClientVersion != 0 ? _manifest.ClientVersion : info.ClientVersion;
         header.BuildId = info.BuildId;
         header.State = "clean";
+        header.SteamPending = SteamMode;
         header.TargetManifestId = "";
         header.TargetVersion = 0;
         header.UpdatedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);

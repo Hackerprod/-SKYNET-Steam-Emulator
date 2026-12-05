@@ -301,6 +301,10 @@ public sealed class ContentService
         return open;
     }
 
+    /// <summary>Steam's state for the served build (see <see cref="ContentSteamState"/>), or null when the server cannot vouch for it.</summary>
+    public SteamState? SteamStateOf(uint appId, string servedBuildId) =>
+        _updates.TryResolveApp(appId, out var game, out _) ? ContentSteamState.Read(_updates.AcfCandidates(game), servedBuildId) : null;
+
     public int GlobalStreamLimit(uint appId) => GameOpen(appId) ? Options.GlobalStreamsGameOpen : Options.GlobalStreams;
 
     public ContentSnapshot GetSnapshot(uint appId, bool forAdmin = true)

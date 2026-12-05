@@ -50,13 +50,14 @@ internal sealed partial class ApplyRun
         ContentPathRules.TryResolve(_root, rel, out var full);
         _current = rel;
         Report(true);
+        CheckSteam();
         RecheckPath(rel, full);
         var count = ContentHasher.ChunkCount(file.Size);
         var staging = Path.Combine(InstallRecord.Folder(_root), "staging");
         var partPath = Path.Combine(staging, ApplyJournal.PartId(rel) + ".part");
         long existing = 0;
         try { if (File.Exists(partPath)) existing = new FileInfo(partPath).Length; } catch (Exception) { }
-        var needFree = 2 * file.Size + DiskSpace.PerFileSlack - existing;
+        var needFree = (_altDir != null ? 1 : 2) * file.Size + DiskSpace.PerFileSlack - existing;
         var free = _ops.FreeSpace(staging);
         if (free < needFree)
             throw new ApplyStop(R(ApplyOutcome.NotEnoughSpace, "The next file needs " + UpdateStatus.Size(needFree) + " free on " + DriveName() + " and there is " + UpdateStatus.Size(free) + ". Free some space and press UPDATE to continue.", true));
@@ -237,8 +238,10 @@ internal sealed partial class ApplyRun
 
     private async Task CommitAsync(ManifestFile file, string dest, string partPath, CancellationToken ct)
     {
-        var backup = Path.Combine(InstallRecord.Folder(_root), "backup", ApplyJournal.PartId(file.Path) + ".bak");
         var existed = File.Exists(dest);
+        // the backup of a file that is replaced: beside the game (a rename by File.Replace) or, when the game's drive is tight, a copy on another drive
+        var cross = _altDir != null && existed;
+        var backup = Path.Combine(cross ? _altDir! : Path.Combine(InstallRecord.Folder(_root), "backup"), ApplyJournal.PartId(file.Path) + ".bak");
         var waited = 0;
         var step = 200;
         var committed = false;
@@ -256,6 +259,7 @@ internal sealed partial class ApplyRun
             {
                 var busy = Busy(false);
                 if (busy != null) throw new ApplyStop(R(ApplyOutcome.GameRunning, "The game was started while updating (" + busy + "). Close it and press UPDATE to continue.", true));
+                CheckSteam();
                 // Known limit: a folder could still be swapped for a link in the few milliseconds between this check and the Replace/Move below.
                 RecheckPath(file.Path, dest);
                 try
@@ -272,7 +276,17 @@ internal sealed partial class ApplyRun
                         if (wasReadOnly) File.SetAttributes(dest, original & ~FileAttributes.ReadOnly);
                         _ops.ProbeExclusive(dest);
                         if (File.Exists(backup)) _ops.Delete(backup);
-                        _ops.Replace(partPath, dest, backup);
+                        if (cross)
+                        {
+                            var need = new FileInfo(dest).Length + DiskSpace.PerFileSlack;
+                            var altFree = _ops.FreeSpace(_altDir!);
+                            if (altFree < need)
+                                throw new ApplyStop(R(ApplyOutcome.NotEnoughSpace, "The backup of " + file.Path + " needs " + UpdateStatus.Size(need) + " free on " + (Path.GetPathRoot(_altDir!) ?? _altDir) + " and there is " + UpdateStatus.Size(altFree) + ". Free some space and press UPDATE to continue.", true));
+                            _ops.Copy(dest, backup);
+                            if (new FileInfo(backup).Length != new FileInfo(dest).Length) throw new IOException("the backup copy is not complete");
+                            _ops.Replace(partPath, dest, null!);
+                        }
+                        else _ops.Replace(partPath, dest, backup);
                     }
                     else _ops.Move(partPath, dest);
                     committed = true;

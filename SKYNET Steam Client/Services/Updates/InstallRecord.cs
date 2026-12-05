@@ -14,6 +14,8 @@ internal sealed class InstallHeader
     /// <summary>What an unfinished update is heading for; the fields above keep describing the last finished state.</summary>
     public string TargetManifestId { get; set; } = "";
     public uint TargetVersion { get; set; }
+    /// <summary>The files are the server's version but Steam's state file does not say so yet: the next UPDATE finishes that step.</summary>
+    public bool SteamPending { get; set; }
 }
 
 /// <summary>
@@ -62,6 +64,7 @@ internal static class InstallRecord
             if (r.TryGetProperty("state", out var st) && st.ValueKind == JsonValueKind.String) h.State = st.GetString() ?? "clean";
             if (r.TryGetProperty("targetManifestId", out var tm) && tm.ValueKind == JsonValueKind.String) h.TargetManifestId = tm.GetString() ?? "";
             if (r.TryGetProperty("targetVersion", out var tv) && tv.ValueKind == JsonValueKind.Number && tv.TryGetUInt32(out var t)) h.TargetVersion = t;
+            if (r.TryGetProperty("steamPending", out var sp) && (sp.ValueKind == JsonValueKind.True || sp.ValueKind == JsonValueKind.False)) h.SteamPending = sp.GetBoolean();
             if (r.TryGetProperty("updatedUtc", out var u) && u.ValueKind == JsonValueKind.String) h.UpdatedUtc = u.GetString() ?? "";
             return h;
         }
@@ -83,6 +86,7 @@ internal static class InstallRecord
             w.WriteString("state", h.State);
             w.WriteString("targetManifestId", h.TargetManifestId);
             w.WriteNumber("targetVersion", h.TargetVersion);
+            w.WriteBoolean("steamPending", h.SteamPending);
             w.WriteString("updatedUtc", h.UpdatedUtc);
             w.WriteEndObject();
         }

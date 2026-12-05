@@ -3,7 +3,8 @@ namespace SKYNET.Client.Services.Updates;
 internal enum ApplyOutcome
 {
     Done, AlreadyCurrent, LocalNewer, CannotDetermine, SteamManaged, Unsupported, GameRunning, AnotherUpdate, NotSignedIn,
-    NoNetwork, NoIndex, ServerBusy, NotEnoughSpace, DiskFull, FileInUse, AccessDenied, PathTooLong, UnsafePath, BadManifest, Cancelled, Failed
+    NoNetwork, NoIndex, ServerBusy, NotEnoughSpace, DiskFull, FileInUse, AccessDenied, PathTooLong, UnsafePath, BadManifest, Cancelled, Failed,
+    SteamOpen, SteamStateUnavailable, SteamRecordFailed
 }
 
 internal sealed class ApplyResult
@@ -48,6 +49,17 @@ internal sealed class ApplyRequest
     public int LockWaitMs { get; set; } = 30000;
     /// <summary>Called when the files are all in place and the record is about to be finished (the self-check cuts here).</summary>
     public Action? BeforeFinish { get; set; }
+    /// <summary>The per-game option: lets a Steam library install be updated and recorded in Steam's state file. Off means check only.</summary>
+    public bool AllowSteamUpdate { get; set; }
+    /// <summary>Is Steam (steam.exe or steamwebhelper.exe) running? Replaced by the self-check.</summary>
+    public Func<bool> SteamRunning { get; set; } = SteamProbe.IsRunning;
+    public Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.Now;
+    /// <summary>Called between the finished files and the write of Steam's state file (the self-check cuts here).</summary>
+    public Action? BeforeAcf { get; set; }
+    /// <summary>Called with "tmp" and "replaced" inside the write of Steam's state file.</summary>
+    public Action<string>? AcfHook { get; set; }
+    /// <summary>Folder for per-file backups on another drive, given the bytes it must hold; null when none. The default looks at the temp folder and other fixed drives.</summary>
+    public Func<string, long, string?>? AltBackupFolder { get; set; }
 }
 
 /// <summary>The settings window's decision on whether UPDATE can be offered, from the last check. Final authority stays with the runner.</summary>
@@ -57,10 +69,17 @@ internal static class UpdateGate
     {
         reason = "";
         if (s == null) { reason = "Run a check first."; return false; }
-        if (s.Unfinished && !s.ManagedBySteam && (s.State == UpdateState.UpToDate || s.State == UpdateState.UpdateAvailable) && !(s.LocalVersion > s.ServerVersion && s.ServerVersion != 0)) return true;
+        // a Steam library install is updated only with the option on, in a layout whose state file can be recorded, and when the server publishes Steam's state
+        if (s.ManagedBySteam && !s.SteamUpdateOffered)
+        {
+            reason = !s.SteamOptionOn ? "This install belongs to Steam: update it from Steam, or allow SKYNET to update it in this game's settings. SKYNET only checks."
+                : !s.SteamAcfSupported ? "This Steam install is not laid out as steamapps\\common\\<game> with its appmanifest beside it, so SKYNET cannot record an update in Steam. Update it from Steam."
+                : "The server does not publish Steam's state for this version, so SKYNET cannot record an update in Steam. Update it from Steam.";
+            return false;
+        }
+        if (s.Unfinished && (s.State == UpdateState.UpToDate || s.State == UpdateState.UpdateAvailable) && !(s.LocalVersion > s.ServerVersion && s.ServerVersion != 0)) return true;
         // same version but a full check found different files (a damaged install, or a record that was lost): UPDATE repairs them
-        if (!s.ManagedBySteam && s.State == UpdateState.UpdateAvailable && s.Verified && s.ChangedFiles > 0 && s.ServerVersion != 0 && s.LocalVersion == s.ServerVersion) return true;
-        if (s.ManagedBySteam) { reason = "This install belongs to Steam: update it from Steam. SKYNET only checks."; return false; }
+        if (s.State == UpdateState.UpdateAvailable && s.Verified && s.ChangedFiles > 0 && s.ServerVersion != 0 && s.LocalVersion == s.ServerVersion) return true;
         if (s.State != UpdateState.UpdateAvailable) { reason = s.State == UpdateState.UpToDate ? "Nothing to update." : "Not available right now."; return false; }
         if (s.LocalVersion != 0 && s.ServerVersion != 0 && s.LocalVersion >= s.ServerVersion)
         {

@@ -18,6 +18,65 @@ internal sealed class InfoResult
     public long TotalBytes { get; set; }
     public int FileCount { get; set; }
     public string Message { get; set; } = "";
+    /// <summary>Steam's state of the served build, validated; null when the server does not publish it or what it published is unusable.</summary>
+    public SteamInfo? Steam { get; set; }
+}
+
+/// <summary>One depot of Steam's state: all three values are plain decimals.</summary>
+internal sealed class SteamDepotInfo
+{
+    public SteamDepotInfo(string id, string manifest, long size) { Id = id; Manifest = manifest; Size = size; }
+    public string Id { get; }
+    public string Manifest { get; }
+    public long Size { get; }
+}
+
+/// <summary>
+/// The server's <c>info.steam</c> after validation: build id, depots and sizes are digits only (no quote, brace, sign or line break can get into
+/// a state file), the state is Steam's resting one (StateFlags 4, no target build) and the build is the one the server serves.
+/// </summary>
+internal sealed class SteamInfo
+{
+    public const int MaxDepots = 64;
+    public SteamInfo(ulong buildId, IReadOnlyList<SteamDepotInfo> depots) { BuildId = buildId; Depots = depots; }
+    public ulong BuildId { get; }
+    public IReadOnlyList<SteamDepotInfo> Depots { get; }
+
+    public static bool IsDecimal(string? text, int maxLength)
+    {
+        if (string.IsNullOrEmpty(text) || text!.Length > maxLength) return false;
+        foreach (var c in text) if (c < '0' || c > '9') return false;
+        return true;
+    }
+
+    /// <summary>Null when anything is off: the launcher then treats the state as not published.</summary>
+    public static SteamInfo? Parse(JsonElement e, ulong servedBuild)
+    {
+        if (e.ValueKind != JsonValueKind.Object || servedBuild == 0) return null;
+        string? Text(JsonElement v) => v.ValueKind == JsonValueKind.String ? v.GetString() : v.ValueKind == JsonValueKind.Number ? v.GetRawText() : null;
+        if (!e.TryGetProperty("buildId", out var bi) || !IsDecimal(Text(bi), 20)
+            || !ulong.TryParse(Text(bi), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var build) || build != servedBuild) return null;
+        if (!e.TryGetProperty("targetBuildId", out var tb) || Text(tb) != "0") return null;
+        if (!e.TryGetProperty("stateFlags", out var sf) || sf.ValueKind != JsonValueKind.Number || !sf.TryGetInt32(out var flags) || flags != 4) return null;
+        if (!e.TryGetProperty("depots", out var arr) || arr.ValueKind != JsonValueKind.Array) return null;
+        var count = arr.GetArrayLength();
+        if (count == 0 || count > MaxDepots) return null;
+        var list = new List<SteamDepotInfo>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var d in arr.EnumerateArray())
+        {
+            if (d.ValueKind != JsonValueKind.Object) return null;
+            if (!d.TryGetProperty("id", out var id) || !d.TryGetProperty("manifest", out var mf) || !d.TryGetProperty("size", out var sz)) return null;
+            var idText = Text(id); var mText = Text(mf); var sText = Text(sz);
+            if (!IsDecimal(idText, 10) || !IsDecimal(mText, 20) || !IsDecimal(sText, 18)) return null;
+            if (!ulong.TryParse(mText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _)) return null;
+            if (!long.TryParse(sText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var size)) return null;
+            idText = idText!.TrimStart('0'); if (idText.Length == 0) return null;
+            if (!seen.Add(idText)) return null;
+            list.Add(new SteamDepotInfo(idText, mText!.TrimStart('0').Length == 0 ? "0" : mText.TrimStart('0'), size));
+        }
+        return new SteamInfo(build, list);
+    }
 }
 
 internal sealed class ManifestResult
@@ -144,6 +203,7 @@ internal sealed class UpdateClient : IDisposable
             if (r.TryGetProperty("largestFileBytes", out var lf) && lf.ValueKind == JsonValueKind.Number && lf.TryGetInt64(out var lb)) result.LargestFileBytes = lb;
             if (r.TryGetProperty("totalBytes", out var tb) && tb.ValueKind == JsonValueKind.Number) result.TotalBytes = tb.GetInt64();
             if (r.TryGetProperty("fileCount", out var fc) && fc.ValueKind == JsonValueKind.Number) result.FileCount = fc.GetInt32();
+            if (r.TryGetProperty("steam", out var st) && st.ValueKind == JsonValueKind.Object) result.Steam = SteamInfo.Parse(st, result.BuildId);
         }
         catch (Exception ex) when (ex is JsonException || ex is InvalidOperationException || ex is FormatException)
         {

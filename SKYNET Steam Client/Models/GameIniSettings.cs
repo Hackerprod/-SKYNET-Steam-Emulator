@@ -13,6 +13,9 @@ public sealed class GameIniSettings
     /// <summary>"Diagnose problems": watch this game for hangs, crashes and failed server calls from the launcher and keep a small local report. Default off; an old config.json without the property reads false. Not an ini key: the hook is told nothing.</summary>
     public bool DiagnoseProblems { get; set; }
 
+    /// <summary>"Allow SKYNET to update this Steam install": lets UPDATE change the files of an install that a Steam library owns and record it in Steam's state file (only with Steam closed). Default off; not an ini key.</summary>
+    public bool AllowSteamUpdate { get; set; }
+
     /// <summary>With DiagnoseProblems: also write a memory dump (one per game, local only, 64 MB cap) when the game is judged hung. Default off.</summary>
     public bool DiagnoseDump { get; set; }
 }
