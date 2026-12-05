@@ -6,7 +6,7 @@
         <p class="mt-1 text-xs text-skynet-muted">Catalog of items and heroes read from the Dota install.</p>
     </div>
     <div class="p-5 space-y-4">
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:max-w-md">
+        <div class="grid grid-cols-2 gap-2 sm:max-w-md">
             <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-3 py-3 text-center">
                 <p id="dotaItemCount" class="break-all text-2xl font-black leading-tight text-white sm:text-3xl">@Model.Overview.DotaCosmetics.ItemCount</p>
                 <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">Items</p>
@@ -14,10 +14,6 @@
             <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-3 py-3 text-center">
                 <p id="dotaHeroCount" class="break-all text-2xl font-black leading-tight text-white sm:text-3xl">@Model.Overview.DotaCosmetics.HeroCount</p>
                 <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">Heroes</p>
-            </div>
-            <div class="col-span-2 min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-3 py-3 text-center sm:col-span-1">
-                <p id="dotaEquippedCount" class="break-all text-2xl font-black leading-tight text-white sm:text-3xl">@Model.Overview.DotaCosmetics.EquippedCount</p>
-                <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">Equipped</p>
             </div>
         </div>
         <div class="space-y-1 text-xs text-skynet-muted">

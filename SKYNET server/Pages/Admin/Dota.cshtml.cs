@@ -75,7 +75,6 @@ public class DotaModel : PageModel
             message,
             itemCount = summary.ItemCount,
             heroCount = summary.HeroCount,
-            equippedCount = summary.EquippedCount,
             status = summary.LastImportStatus,
             lastImportAt = FormatImportTime(summary.LastImportAt)
         });

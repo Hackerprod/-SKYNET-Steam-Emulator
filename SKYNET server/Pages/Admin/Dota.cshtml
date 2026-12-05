@@ -80,7 +80,6 @@
             var set = function (id, v) { var e = document.getElementById(id); if (e && v !== undefined) e.textContent = v; };
             set('dotaItemCount', data.itemCount);
             set('dotaHeroCount', data.heroCount);
-            set('dotaEquippedCount', data.equippedCount);
             set('dotaImportStatus', data.status);
             set('dotaImportAt', data.lastImportAt);
             showToast(data.message || 'Catalog updated.', 'success');
