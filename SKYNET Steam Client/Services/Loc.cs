@@ -71,6 +71,18 @@ public static class Loc
         catch (Exception) { return text; }   // malformed template or an argument whose ToString() throws
     }
 
+    /// <summary>
+    /// The English text of a key with its arguments, whatever the interface language is. For the English copy that code keeps next to a message key
+    /// (<c>ApplyResult.Message</c>, <c>UpdateStatus.Detail</c>): logs and the self-checks read English, the window renders the key in the current language.
+    /// </summary>
+    internal static string EnglishText(string key, params object?[] args)
+    {
+        var text = _catalog.En.TryGetValue(key ?? "", out var en) ? en : key ?? "";
+        if (args == null || args.Length == 0) return text;
+        try { return string.Format(CultureInfo.InvariantCulture, text, args); }
+        catch (Exception) { return text; }
+    }
+
     /// <summary>Plural pair (one/other, both languages): <paramref name="n"/> == 1 picks <paramref name="keyOne"/>, anything else (0 included) <paramref name="keyOther"/>. {0} is the count; extra arguments follow as {1}...</summary>
     public static string N(string keyOne, string keyOther, long n, params object?[] more)
     {

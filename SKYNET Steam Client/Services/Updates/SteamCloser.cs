@@ -7,7 +7,10 @@ internal enum SteamCloseResult { Closed, NotRunning, Cancelled, TimedOut, Cannot
 internal sealed class SteamCloseOutcome
 {
     public SteamCloseResult Result { get; set; }
+    /// <summary>English text (logs, self-checks); the window renders <see cref="MessageKey"/> in the interface language.</summary>
     public string Message { get; set; } = "";
+    public string MessageKey { get; set; } = "";
+    public object[] MessageArgs { get; set; } = Array.Empty<object>();
 }
 
 /// <summary>What is running of Steam: the client itself (steam.exe), only its helpers (steamwebhelper.exe, which outlive it for a few seconds), nothing, or unknown.</summary>
@@ -44,15 +47,15 @@ internal static class SteamCloser
         {
             var first = d.Probe();
             if (first == SteamPresence.None) return Out(SteamCloseResult.NotRunning, "");
-            if (first == SteamPresence.Unknown) return Out(SteamCloseResult.CannotAsk, CannotAskText);
+            if (first == SteamPresence.Unknown) return Out(SteamCloseResult.CannotAsk, "Steam.CannotAsk");
             if (first == SteamPresence.Client)
             {
                 string? exe = null;
                 try { exe = d.SteamExe(); } catch (Exception) { }
-                if (exe == null || !string.Equals(Path.GetFileName(exe), "steam.exe", StringComparison.OrdinalIgnoreCase)) return Out(SteamCloseResult.CannotAsk, CannotAskText);
+                if (exe == null || !string.Equals(Path.GetFileName(exe), "steam.exe", StringComparison.OrdinalIgnoreCase)) return Out(SteamCloseResult.CannotAsk, "Steam.CannotAsk");
                 ct.ThrowIfCancellationRequested();
                 try { d.Shutdown(exe); asked = true; }
-                catch (Exception) { return Out(SteamCloseResult.CannotAsk, CannotAskText); }
+                catch (Exception) { return Out(SteamCloseResult.CannotAsk, "Steam.CannotAsk"); }
             }
             // only helpers left: nothing is sent (steam.exe -shutdown would start Steam's own window), just wait for them
 
@@ -63,7 +66,7 @@ internal static class SteamCloser
                 ct.ThrowIfCancellationRequested();
                 clean = d.Probe() == SteamPresence.None ? clean + 1 : 0;
                 if (clean >= 2) return Out(SteamCloseResult.Closed, "");
-                if (elapsed >= d.TimeoutMs) return Out(SteamCloseResult.TimedOut, TimedOutText(d.TimeoutMs / 1000, asked));
+                if (elapsed >= d.TimeoutMs) return Out(SteamCloseResult.TimedOut, asked ? "Steam.TimedOut.Asked" : "Steam.TimedOut.NotAsked", d.TimeoutMs / 1000);
                 try { progress?.Invoke(elapsed / 1000); } catch (Exception) { } // only a display
                 await d.Delay(d.PollMs, ct).ConfigureAwait(false);
                 elapsed += d.PollMs;
@@ -71,21 +74,19 @@ internal static class SteamCloser
         }
         catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
         {
-            return Out(SteamCloseResult.CannotAsk, "Closing Steam failed (" + ex.Message + "). " + (asked ? "The request to close it was already sent, so Steam may still be closing: wait for it, then press UPDATE again. " : "Close Steam yourself and press UPDATE again. ") + "No game file was changed.");
+            return Out(SteamCloseResult.CannotAsk, asked ? "Steam.CloseFailed.Asked" : "Steam.CloseFailed.NotAsked", ex.Message);
         }
         catch (OperationCanceledException)
         {
-            return Out(SteamCloseResult.Cancelled, "Closing Steam was cancelled. " + (asked ? "The request to close it was already sent, so Steam may still be closing: wait for it, then press UPDATE again. " : "") + "No game file was changed.");
+            return Out(SteamCloseResult.Cancelled, asked ? "Steam.Cancelled.Asked" : "Steam.Cancelled.NotAsked");
         }
     }
 
-    private static SteamCloseOutcome Out(SteamCloseResult r, string m) => new SteamCloseOutcome { Result = r, Message = m };
+    // A result with a message key (rendered in the interface language) and its English text; "" is a result without a message.
+    private static SteamCloseOutcome Out(SteamCloseResult r, string key, params object[] args)
+        => new SteamCloseOutcome { Result = r, Message = key.Length == 0 ? "" : Loc.EnglishText(key, args), MessageKey = key, MessageArgs = args };
 
-    private const string CannotAskText = "SKYNET could not ask Steam to close (steam.exe was not found or could not be started, or Steam cannot be seen from here, for example when it runs as administrator or in another Windows session). Close Steam yourself and press UPDATE again. No game file was changed.";
-
-    internal static string TimedOutText(int seconds, bool asked) =>
-        "Steam did not close in " + seconds + " seconds. " + (asked ? "The request to close it was sent and Steam may still be closing (it can be waiting for a prompt or for downloads to pause): wait for it, or close it yourself. " : "Close it yourself. ")
-        + "SKYNET never forces Steam to close. Then press UPDATE again. No game file was changed.";
+    internal static string TimedOutText(int seconds, bool asked) => Loc.EnglishText(asked ? "Steam.TimedOut.Asked" : "Steam.TimedOut.NotAsked", seconds);
 
     // ---- the real thing (never used by the self-check) ----
 

@@ -16,7 +16,8 @@ public partial class GameSettingsWindow : Window
     {
         InitializeComponent();
         _game = game;
-        Closed += (_, _) => { _closed = true; try { _checkCts?.Cancel(); } catch { } try { _updateCts?.Cancel(); } catch { } };
+        Closed += (_, _) => { _closed = true; Loc.LanguageChanged -= OnLanguageChanged; try { _checkCts?.Cancel(); } catch { } try { _updateCts?.Cancel(); } catch { } };
+        Loc.LanguageChanged += OnLanguageChanged;
 
         Load();
     }
@@ -123,6 +124,31 @@ public partial class GameSettingsWindow : Window
 
     public static bool IsUpdatable(uint appId) => Array.IndexOf(UpdatableAppIds, appId) >= 0;
 
+    // The XAML texts follow the language by themselves ({loc:T}); the status and detail lines are set from code, so each is kept as a renderer
+    // that runs again when the language changes (and the UPDATE tooltip is recomputed). Raised under Loc's lock on any thread: only queue.
+    private Func<string>? _statusText, _detailText;
+
+    private void OnLanguageChanged()
+    {
+        var d = Dispatcher;
+        if (d == null || d.HasShutdownStarted) return;
+        try { d.BeginInvoke(new Action(RelabelUpdates)); } catch (Exception) { /* shutting down */ }
+    }
+
+    private void RelabelUpdates()
+    {
+        if (_closed) return;
+        if (_statusText != null) TUpdateStatus.Text = _statusText();
+        if (_detailText != null) TUpdateDetail.Text = _detailText();
+        RefreshUpdateButton();
+    }
+
+    private void SetStatus(Func<string> text) { _statusText = text; TUpdateStatus.Text = text(); }
+
+    private void SetStatus(string key, params object[] args) => SetStatus(() => Loc.T(key, args));
+
+    private void SetDetail(Func<string>? text) { _detailText = text; TUpdateDetail.Text = text == null ? "" : text(); }
+
     private void ShowUpdatesSection()
     {
         var ok = uint.TryParse(TAppId.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && IsUpdatable(id);
@@ -147,7 +173,7 @@ public partial class GameSettingsWindow : Window
         BCheckCancel.Visibility = Visibility.Visible;
         PUpdate.Value = 0;
         PUpdate.Visibility = full ? Visibility.Visible : Visibility.Collapsed;
-        TUpdateStatus.Text = full ? "Reading files..." : "Checking...";
+        SetStatus(full ? "Upd.ReadingFiles" : "Upd.Checking");
         try
         {
             var req = new UpdateCheckRequest { ExePath = TExe.Text.Trim(), BaseUrl = App.Server.BaseUrl, FullCheck = full };
@@ -159,15 +185,15 @@ public partial class GameSettingsWindow : Window
             }));
             var status = await UpdateChecker.CheckAsync(req, SessionTokenAsync, progress, cts.Token);
             _lastStatus = status;
-            TUpdateStatus.Text = status.Headline;
+            SetStatus(() => status.Headline);
         }
         catch (OperationCanceledException)
         {
-            TUpdateStatus.Text = "Check cancelled.";
+            SetStatus("Upd.CheckCancelled");
         }
         catch (Exception ex)
         {
-            TUpdateStatus.Text = "The check failed: " + ex.Message;
+            SetStatus("Upd.CheckFailed", ex.Message);
         }
         finally
         {
@@ -189,22 +215,20 @@ public partial class GameSettingsWindow : Window
     {
         var can = UpdateGate.CanUpdate(_lastStatus, out var reason);
         BUpdate.IsEnabled = can && _updateCts == null && _checkCts == null;
-        BUpdate.ToolTip = can ? "Downloads only the files that differ from the server, checks every piece and replaces files one by one." : reason;
+        BUpdate.ToolTip = can ? Loc.T("Upd.Update.Tip") : reason;
     }
 
     private void UpdateCancel_Click(object sender, RoutedEventArgs e)
     {
         BUpdateCancel.IsEnabled = false;
-        TUpdateStatus.Text = "Stopping...";
+        SetStatus("Upd.Stopping");
         try { _updateCts?.Cancel(); } catch { }
     }
 
     private bool _preparingUpdate;
     private bool _closed;
 
-    internal const string CloseSteamText = "Steam is running. To update this game SKYNET asks Steam to close, once the update is ready to change files; if the update stops before that, Steam stays open. "
-        + "Downloads in progress in Steam are paused and resume when you open it again; a game started from Steam must be closed first. Save anything open in Steam. "
-        + "SKYNET waits up to 60 seconds, never forces Steam to close and does not open it again.";
+    internal static string CloseSteamText => Loc.T("Upd.CloseSteam.Text");
 
     private async void Update_Click(object sender, RoutedEventArgs e)
     {
@@ -213,7 +237,7 @@ public partial class GameSettingsWindow : Window
         try { await UpdateFlowAsync(); }
         catch (Exception ex)
         {
-            try { _preparingUpdate = false; if (!_closed) { TUpdateStatus.Text = "The update failed: " + ex.Message; } } catch { }
+            try { _preparingUpdate = false; if (!_closed) { SetStatus("Upd.UpdateFailed", ex.Message); } } catch { }
         }
     }
 
@@ -240,13 +264,13 @@ public partial class GameSettingsWindow : Window
                 if (_closed || _updateCts != null || _checkCts != null) return;
                 if (running && busy != null)
                 {
-                    TUpdateStatus.Text = "Close the game or the dedicated server first (" + busy + " is running). Steam was not closed.";
+                    SetStatus("Upd.GameRunning", busy);
                     return;
                 }
                 if (running)
                 {
                     bool ok;
-                    try { ok = Dialog.Confirm(this, "Close Steam", CloseSteamText, "CLOSE STEAM", cancelIsDefault: true); }
+                    try { ok = Dialog.Confirm(this, Loc.T("Upd.CloseSteam.Title"), CloseSteamText, Loc.T("Upd.CloseSteam.Button"), cancelIsDefault: true); }
                     catch (InvalidOperationException) { return; }
                     if (!ok || _closed || _updateCts != null || _checkCts != null) return;
                     closeSteam = true;
@@ -267,9 +291,9 @@ public partial class GameSettingsWindow : Window
         BUpdateCancel.Visibility = Visibility.Visible;
         PUpdate.Value = 0;
         PUpdate.Visibility = Visibility.Visible;
-        TUpdateDetail.Text = "";
+        SetDetail(null);
         TUpdateDetail.Visibility = Visibility.Collapsed;
-        TUpdateStatus.Text = "Starting the update...";
+        SetStatus("Upd.Starting");
         try
         {
             if (!uint.TryParse(TAppId.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var appId)) appId = _game.AppId;
@@ -285,13 +309,13 @@ public partial class GameSettingsWindow : Window
                 Log = App.LogToFile
             };
             var result = await Task.Run(() => UpdateApplier.ApplyAsync(req, cts.Token));
-            TUpdateStatus.Text = result.Message;
+            SetStatus(() => result.Display);
             TUpdateDetail.Visibility = Visibility.Collapsed;
             if (result.Ok) { UpdateChecker.ForgetCache(); _lastStatus = null; }
         }
         catch (Exception ex)
         {
-            TUpdateStatus.Text = "The update failed: " + ex.Message;
+            SetStatus("Upd.UpdateFailed", ex.Message);
         }
         finally
         {
@@ -308,7 +332,7 @@ public partial class GameSettingsWindow : Window
     private void ShowClosingSteam(int seconds)
     {
         if (_updateCts == null || !BUpdateCancel.IsEnabled) return;
-        TUpdateStatus.Text = "Closing Steam... " + seconds + " s of up to " + SteamCloser.TimeoutSeconds + " s.";
+        SetStatus("Upd.Closing", seconds, SteamCloser.TimeoutSeconds);
         TUpdateDetail.Visibility = Visibility.Collapsed;
     }
 
@@ -318,15 +342,32 @@ public partial class GameSettingsWindow : Window
         if (p.BytesTotal > 0) PUpdate.Value = Math.Min(1.0, (double)p.BytesDone / p.BytesTotal);
         if (p.Phase == ApplyPhase.Comparing)
         {
-            TUpdateStatus.Text = "Comparing your files with the server's...";
-            TUpdateDetail.Text = p.Notice;
+            SetStatus("Upd.Comparing");
+            var notice = p.Notice;
+            SetDetail(() => notice);
             TUpdateDetail.Visibility = p.Notice.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             return;
         }
-        TUpdateStatus.Text = "Updating: file " + p.FileIndex + " of " + p.FileCount + ".";
-        var speed = p.BytesPerSecond > 1024 ? "  -  " + UpdateStatus.Size((long)p.BytesPerSecond) + "/s" : "";
-        TUpdateDetail.Text = UpdateStatus.Size(p.BytesDone) + " of " + UpdateStatus.Size(p.BytesTotal) + speed + "\n" + ShortName(p.CurrentFile);
+        SetStatus("Upd.FileOf", p.FileIndex, p.FileCount);
+        long done = p.BytesDone, total = p.BytesTotal, perSecond = (long)p.BytesPerSecond;
+        var showSpeed = p.BytesPerSecond > 1024;
+        var file = ShortName(p.CurrentFile);
+        SetDetail(() => Loc.T("Upd.Bytes", UpdateStatus.Size(done), UpdateStatus.Size(total), showSpeed ? Loc.T("Upd.Speed", UpdateStatus.Size(perSecond)) : "") + "\n" + file);
         TUpdateDetail.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Self-check and renders only: puts the UPDATES block in a state without a server (the last check, the two lines through the same renderers the real flows use, a running update's bar and buttons).</summary>
+    internal void ShowDesignState(UpdateStatus? last, Func<string>? status, Func<string>? detail, bool busy)
+    {
+        _lastStatus = last;
+        if (status != null) SetStatus(status);
+        SetDetail(detail);
+        TUpdateDetail.Visibility = detail == null ? Visibility.Collapsed : Visibility.Visible;
+        PUpdate.Value = 0.42;
+        PUpdate.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        BCheck.IsEnabled = BCheckFull.IsEnabled = !busy;
+        BUpdateCancel.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        RefreshUpdateButton();
     }
 
     private static string ShortName(string rel) => rel.Length <= 60 ? rel : "..." + rel.Substring(rel.Length - 57);

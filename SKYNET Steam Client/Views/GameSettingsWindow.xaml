@@ -83,25 +83,24 @@
                     <TextBlock Text="{loc:T Settings.Dump.Hint}"
                                Foreground="{StaticResource SkynetMuted}" FontSize="11" TextWrapping="Wrap" Margin="40,3,0,0" />
 
-                    <!-- UPDATES section: texts stay English until the update messages are translated (phase L2); the i18n lint skips this block. -->
                     <StackPanel x:Name="PUpdates" Visibility="Collapsed">
                     <Border Height="1" Background="{StaticResource SkynetBorder}" Margin="0,20,0,4" />
-                    <TextBlock Text="UPDATES" FontWeight="Bold" FontSize="12" Margin="0,10,0,0" />
-                    <TextBlock x:Name="TUpdateStatus" Text="Not checked yet. A check only reads; UPDATE then downloads just the files that differ from the server."
+                    <TextBlock Text="{loc:T Upd.Header}" FontWeight="Bold" FontSize="12" Margin="0,10,0,0" />
+                    <TextBlock x:Name="TUpdateStatus" Text="{loc:T Upd.NotChecked}"
                                Foreground="{StaticResource SkynetMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
                     <ProgressBar x:Name="PUpdate" Height="4" Minimum="0" Maximum="1" Margin="0,8,0,0" Visibility="Collapsed"
                                  Foreground="{StaticResource SkynetAccent}" Background="{StaticResource SkynetBorder}" BorderThickness="0" />
                     <TextBlock x:Name="TUpdateDetail" Foreground="{StaticResource SkynetMuted}" FontSize="11" TextWrapping="Wrap" TextTrimming="None" Margin="0,6,0,0" Visibility="Collapsed" />
                     <WrapPanel Orientation="Horizontal" Margin="0,10,0,6">
-                        <Button x:Name="BUpdate" Content="UPDATE" Style="{StaticResource AccentButton}" Click="Update_Click" Margin="0,0,10,6" IsEnabled="False"
-                                ToolTip="Run a check first." />
-                        <Button x:Name="BUpdateCancel" Content="CANCEL UPDATE" Style="{StaticResource GhostButton}" Click="UpdateCancel_Click" Margin="0,0,10,6" Visibility="Collapsed"
-                                ToolTip="Stops now. What was already downloaded is kept and UPDATE continues from there." />
-                        <Button x:Name="BCheck" Content="CHECK" Style="{StaticResource GhostButton}" Click="Check_Click" Margin="0,0,10,6"
-                                ToolTip="Compares file names and sizes with the server's list. Quick; reads nothing but folder entries." />
-                        <Button x:Name="BCheckFull" Content="FULL CHECK" Style="{StaticResource GhostButton}" Click="CheckFull_Click" Margin="0,0,10,6"
-                                ToolTip="Reads every file and compares its contents with the server. Can take a long while on a big game; you can cancel." />
-                        <Button x:Name="BCheckCancel" Content="CANCEL CHECK" Style="{StaticResource GhostButton}" Click="CheckCancel_Click" Visibility="Collapsed" Margin="0,0,10,6" />
+                        <Button x:Name="BUpdate" Content="{loc:T Upd.Update}" Style="{StaticResource AccentButton}" Click="Update_Click" Margin="0,0,10,6" IsEnabled="False"
+                                ToolTip="{loc:T Gate.RunCheck}" />
+                        <Button x:Name="BUpdateCancel" Content="{loc:T Upd.CancelUpdate}" Style="{StaticResource GhostButton}" Click="UpdateCancel_Click" Margin="0,0,10,6" Visibility="Collapsed"
+                                ToolTip="{loc:T Upd.CancelUpdate.Tip}" />
+                        <Button x:Name="BCheck" Content="{loc:T Upd.Check}" Style="{StaticResource GhostButton}" Click="Check_Click" Margin="0,0,10,6"
+                                ToolTip="{loc:T Upd.Check.Tip}" />
+                        <Button x:Name="BCheckFull" Content="{loc:T Upd.CheckFull}" Style="{StaticResource GhostButton}" Click="CheckFull_Click" Margin="0,0,10,6"
+                                ToolTip="{loc:T Upd.CheckFull.Tip}" />
+                        <Button x:Name="BCheckCancel" Content="{loc:T Upd.CancelCheck}" Style="{StaticResource GhostButton}" Click="CheckCancel_Click" Visibility="Collapsed" Margin="0,0,10,6" />
                     </WrapPanel>
                     </StackPanel>
                 </StackPanel>

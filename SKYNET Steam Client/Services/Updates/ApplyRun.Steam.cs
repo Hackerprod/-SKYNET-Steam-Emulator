@@ -22,6 +22,9 @@ internal sealed partial class ApplyRun
 
     private const string SteamOpenMessage = "Close Steam and press UPDATE again. Steam's helper (steamwebhelper) can take a few seconds to exit after the window closes.";
 
+    // The close step's message travels with its key, so the window can show it in the interface language.
+    private static ApplyResult Keep(ApplyResult r, SteamCloseOutcome o) { r.MessageKey = o.MessageKey; r.MessageArgs = o.MessageArgs; return r; }
+
     private bool SteamMode => _acfPath != null;
 
     private void CheckSteam()
@@ -55,8 +58,8 @@ internal sealed partial class ApplyRun
         {
             case SteamCloseResult.Closed:
             case SteamCloseResult.NotRunning: return null;
-            case SteamCloseResult.Cancelled: return R(ApplyOutcome.Cancelled, o.Message, true);
-            default: return R(ApplyOutcome.SteamOpen, o.Message, true);
+            case SteamCloseResult.Cancelled: return Keep(R(ApplyOutcome.Cancelled, o.Message, true), o);
+            default: return Keep(R(ApplyOutcome.SteamOpen, o.Message, true), o);
         }
     }
 

@@ -10,7 +10,16 @@ internal enum ApplyOutcome
 internal sealed class ApplyResult
 {
     public ApplyOutcome Outcome { get; set; }
+    /// <summary>English text of the result (logs, self-checks, anything persisted). The window shows <see cref="Display"/>.</summary>
     public string Message { get; set; } = "";
+    /// <summary>Message code and arguments for a result whose text lives in the string tables (empty: only <see cref="Message"/> exists and it is shown as written). Rendered at display time, so the text follows the interface language.</summary>
+    public string MessageKey { get; set; } = "";
+    public object[] MessageArgs { get; set; } = Array.Empty<object>();
+    /// <summary>The message in the interface language: the keyed text when there is a key, else <see cref="Message"/>.</summary>
+    public string Display => MessageKey.Length > 0 ? Loc.T(MessageKey, MessageArgs) : Message;
+    /// <summary>A result whose message is a key: <see cref="Message"/> is its English text, <see cref="Display"/> its text in the current language.</summary>
+    public static ApplyResult Coded(ApplyOutcome outcome, string key, bool resumable = false, params object[] args)
+        => new ApplyResult { Outcome = outcome, Message = Loc.EnglishText(key, args), MessageKey = key, MessageArgs = args ?? Array.Empty<object>(), Resumable = resumable };
     /// <summary>The partial work is kept and pressing UPDATE again continues it.</summary>
     public bool Resumable { get; set; }
     /// <summary>A restore did not complete; the install needs a repair before it is played.</summary>
@@ -79,12 +88,11 @@ internal static class UpdateGate
     public static bool CanUpdate(UpdateStatus? s, out string reason)
     {
         reason = "";
-        if (s == null) { reason = "Run a check first."; return false; }
+        if (s == null) { reason = Loc.T("Gate.RunCheck"); return false; }
         // a Steam library install is updated only in a layout whose state file can be recorded, and when the server publishes Steam's state
         if (s.ManagedBySteam && !s.SteamUpdateOffered)
         {
-            reason = !s.SteamAcfSupported ? "This Steam install is not laid out as steamapps\\common\\<game> with its appmanifest beside it, so SKYNET cannot record an update in Steam. Update it from Steam."
-                : "The server does not publish Steam's state for this version, so SKYNET cannot record an update in Steam. Update it from Steam.";
+            reason = Loc.T(!s.SteamAcfSupported ? "Gate.SteamLayout" : "Gate.SteamNoState");
             return false;
         }
         if (s.Unfinished && (s.State == UpdateState.UpToDate || s.State == UpdateState.UpdateAvailable) && !(s.LocalVersion > s.ServerVersion && s.ServerVersion != 0)) return true;
@@ -92,10 +100,10 @@ internal static class UpdateGate
         if (s.State == UpdateState.UpdateAvailable && (s.Verified || s.ExactByRecord) && s.ChangedFiles > 0 && s.ServerVersion != 0 && s.LocalVersion == s.ServerVersion) return true;
         // same version, but the server has a newer build than the recorded one (a hotfix): a normal check is enough
         if (s.State == UpdateState.UpdateAvailable && s.HotfixBuild) return true;
-        if (s.State != UpdateState.UpdateAvailable) { reason = s.State == UpdateState.UpToDate ? "Nothing to update." : "Not available right now."; return false; }
+        if (s.State != UpdateState.UpdateAvailable) { reason = Loc.T(s.State == UpdateState.UpToDate ? "Gate.Nothing" : "Gate.NotNow"); return false; }
         if (s.LocalVersion != 0 && s.ServerVersion != 0 && s.LocalVersion >= s.ServerVersion)
         {
-            reason = s.LocalVersion == s.ServerVersion ? "You already have the server's version." : "Your install is newer than the server's; SKYNET never installs older versions.";
+            reason = Loc.T(s.LocalVersion == s.ServerVersion ? "Gate.Same" : "Gate.Newer");
             return false;
         }
         return true;

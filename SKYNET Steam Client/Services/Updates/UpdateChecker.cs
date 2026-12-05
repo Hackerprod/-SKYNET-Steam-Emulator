@@ -36,75 +36,87 @@ internal sealed class UpdateStatus
     public ulong ServerBuild { get; set; }
     /// <summary>Same ClientVersion, but the server has a newer build than the one this launcher applied (a hotfix). Needs known builds and a finished record.</summary>
     public bool HotfixBuild => !Unfinished && LocalVersion != 0 && LocalVersion == ServerVersion && RecordedBuild != 0 && ServerBuild != 0 && RecordedBuild < ServerBuild;
-    public string Detail { get; set; } = "";
+    private string _detail = "";
+    /// <summary>English text of the reason (asserted by the self-checks, logged); the window shows <see cref="DetailText"/>. Assigning it directly clears the message key.</summary>
+    public string Detail { get => _detail; set { _detail = value; DetailKey = ""; DetailArgs = Array.Empty<object>(); } }
+    /// <summary>Key and arguments of the reason when SKYNET wrote it (empty for a text that came from the server), rendered at display time in the interface language.</summary>
+    public string DetailKey { get; private set; } = "";
+    public object[] DetailArgs { get; private set; } = Array.Empty<object>();
+    /// <summary>The reason in the interface language (the server's own text, English, when it has no key).</summary>
+    public string DetailText => DetailKey.Length > 0 ? Loc.T(DetailKey, DetailArgs) : _detail;
+    /// <summary>Sets the reason from a message key: <see cref="Detail"/> gets the English text, <see cref="DetailText"/> follows the language.</summary>
+    public void SetDetail(string key, params object[] args) { _detail = Loc.EnglishText(key, args); DetailKey = key; DetailArgs = args ?? Array.Empty<object>(); }
     public string Root { get; set; } = "";
     public bool Behind => LocalVersion != 0 && ServerVersion != 0 && LocalVersion < ServerVersion;
 
     public static string Size(long bytes)
     {
         const double mb = 1024.0 * 1024.0;
-        if (bytes >= 1024L * 1024 * 1024) return (bytes / (mb * 1024.0)).ToString("0.0", CultureInfo.InvariantCulture) + " GB";
-        return (bytes / mb).ToString("0.#", CultureInfo.InvariantCulture) + " MB";
+        if (bytes >= 1024L * 1024 * 1024) return (bytes / (mb * 1024.0)).ToString("0.0", CultureInfo.InvariantCulture) + " GB"; // i18n-ignore: unit symbol, the same in both languages
+        return (bytes / mb).ToString("0.#", CultureInfo.InvariantCulture) + " MB"; // i18n-ignore: unit symbol
     }
 
-    /// <summary>One line for the game's settings window.</summary>
+    /// <summary>One line for the game's settings window. Built at display time from message keys, so it follows the interface language.</summary>
     public string Headline
     {
         get
         {
-            var versions = LocalVersion != 0 && ServerVersion != 0 ? " (yours " + LocalVersion + ", server " + ServerVersion + ")" : "";
+            var versions = LocalVersion != 0 && ServerVersion != 0 ? Loc.T("Hs.Versions", LocalVersion, ServerVersion) : "";
             string text;
             if (State == UpdateState.UpdateAvailable && HotfixBuild)
             {
-                text = "Update available: the server has a newer build of version " + ServerVersion + " (hotfix)."
-                    + (ChangedFiles > 0 ? " " + ChangedFiles + (ChangedFiles == 1 ? " file differs" : " files differ") + ", up to " + Size(DownloadBytes) + " to download" + Basis() : "") + UnverifiedNote();
+                text = Loc.T("Hs.Hotfix", ServerVersion) + (ChangedFiles > 0 ? " " + Differ() : "") + UnverifiedNote();
                 return text + Tail();
             }
             switch (State)
             {
-                case UpdateState.Unsupported: text = "Updates are not supported for this install."; break;
+                case UpdateState.Unsupported: text = Loc.T("Hs.Unsupported"); break;
                 case UpdateState.UpToDate:
-                    if (Verified) text = "Up to date: every file matches the server.";
+                    var version = LocalVersion != 0 ? Loc.T("Hs.Version", LocalVersion) : "";
+                    if (Verified) text = Loc.T("Hs.UpToDate.Verified");
                     else if (ExactByRecord && UnverifiedFiles > 0)
-                        text = "No difference found, but " + UnverifiedFiles + (UnverifiedFiles == 1 ? " file cannot" : " files cannot") + " be compared without reading " + (UnverifiedFiles == 1 ? "it" : "them")
-                            + (ProbablyDifferFiles > 0 ? " (" + ProbablyDifferFiles + " probably differ)" : "") + "; " + UnchangedFiles + " are unchanged since they were last verified (size and modification time). Run a full check to read the files.";
+                        text = Loc.N("Hs.NoDiff.one", "Hs.NoDiff.other", UnverifiedFiles, Probably(), UnchangedFiles);
                     else if (ExactByRecord)
-                        text = "Up to date by the last record" + (LocalVersion != 0 ? " (version " + LocalVersion + ")" : "") + ": " + UnchangedFiles + " files are unchanged since they were last verified (size and modification time). Run a full check to compare contents.";
-                    else text = "Up to date by file sizes" + (LocalVersion != 0 ? " (version " + LocalVersion + ")" : "") + ". Run a full check to compare contents.";
+                        text = Loc.T("Hs.UpToDate.Record", version, UnchangedFiles);
+                    else text = Loc.T("Hs.UpToDate.Sizes", version);
                     break;
                 case UpdateState.UpdateAvailable:
                     text = ChangedFiles > 0
-                        ? "Update available" + versions + ": " + ChangedFiles + (ChangedFiles == 1 ? " file differs" : " files differ") + ", up to " + Size(DownloadBytes) + " to download" + Basis() + UnverifiedNote()
-                        : "Your version is behind the server" + versions + (ExactByRecord ? ". No file differs by the last record: run a full check to see what changed." : ". File sizes match: run a full check to see what changed.");
+                        ? Loc.T("Hs.Available", versions) + Differ() + UnverifiedNote()
+                        : Loc.T(ExactByRecord ? "Hs.Behind.Record" : "Hs.Behind.Sizes", versions);
                     break;
-                case UpdateState.NoIndex: text = "The server has not indexed this game yet."; break;
-                case UpdateState.ServerUpdating: text = "The server is updating the game. Try again in a few minutes."; break;
-                case UpdateState.NoNetwork: text = "Cannot reach the server."; break;
-                case UpdateState.NotSignedIn: text = "Sign in on the SKYNET web page to check for updates."; break;
-                default: text = "The check failed."; break;
+                case UpdateState.NoIndex: text = Loc.T("Hs.NoIndex"); break;
+                case UpdateState.ServerUpdating: text = Loc.T("Hs.ServerUpdating"); break;
+                case UpdateState.NoNetwork: text = Loc.T("Hs.NoNetwork"); break;
+                case UpdateState.NotSignedIn: text = Loc.T("Hs.NotSignedIn"); break;
+                default: text = Loc.T("Hs.Failed"); break;
             }
             return text + Tail();
         }
     }
 
-    private string Basis() => Verified ? "." : ExactByRecord ? " (by the last record)." : " (by file sizes).";
+    private string Differ() => Loc.N("Hs.Differ.one", "Hs.Differ.other", ChangedFiles, Size(DownloadBytes), Basis());
+
+    private string Basis() => Loc.T(Verified ? "Hs.Basis.Verified" : ExactByRecord ? "Hs.Basis.Record" : "Hs.Basis.Sizes");
+
+    private string Probably() => ProbablyDifferFiles > 0 ? Loc.N("Hs.Probably.one", "Hs.Probably.other", ProbablyDifferFiles) : "";
 
     private string UnverifiedNote() => ExactByRecord && UnverifiedFiles > 0
-        ? " " + UnverifiedFiles + (UnverifiedFiles == 1 ? " other file cannot" : " other files cannot") + " be compared without reading " + (UnverifiedFiles == 1 ? "it" : "them") + (ProbablyDifferFiles > 0 ? " (" + ProbablyDifferFiles + " probably differ)" : "") + ": run a full check."
+        ? " " + Loc.N("Hs.Unverified.one", "Hs.Unverified.other", UnverifiedFiles, Probably())
         : "";
 
     private string Tail()
     {
         var text = "";
-        if (Detail.Length > 0 && (State == UpdateState.Error || State == UpdateState.Unsupported)) text += " " + Detail;
-        if (State == UpdateState.UpdateAvailable && (Verified || ExactByRecord) && ChangedFiles > 0 && LocalVersion != 0 && LocalVersion == ServerVersion && !HotfixBuild && (!ManagedBySteam || SteamUpdateOffered)) text += " The version matches but files differ: UPDATE repairs them.";
-        if (Unfinished && (!ManagedBySteam || SteamUpdateOffered) && (State == UpdateState.UpToDate || State == UpdateState.UpdateAvailable)) text += " A previous update was not finished: UPDATE checks every file against the server and finishes it.";
+        if (DetailText.Length > 0 && (State == UpdateState.Error || State == UpdateState.Unsupported)) text += " " + DetailText;
+        if (State == UpdateState.UpdateAvailable && (Verified || ExactByRecord) && ChangedFiles > 0 && LocalVersion != 0 && LocalVersion == ServerVersion && !HotfixBuild && (!ManagedBySteam || SteamUpdateOffered)) text += " " + Loc.T("Hs.Tail.VersionMatches");
+        if (Unfinished && (!ManagedBySteam || SteamUpdateOffered) && (State == UpdateState.UpToDate || State == UpdateState.UpdateAvailable)) text += " " + Loc.T("Hs.Tail.Unfinished");
         if (ManagedBySteam && State != UpdateState.Unsupported)
         {
             var known = State == UpdateState.UpToDate || State == UpdateState.UpdateAvailable;
-            if (SteamUpdateOffered) text += " This install belongs to Steam: UPDATE asks to close Steam if it is running, then changes the files and records it in Steam.";
-            else if (!SteamAcfSupported) text += " This install belongs to Steam and is not laid out as steamapps\\common\\<game> with its appmanifest beside it, so SKYNET cannot record an update in it: update it from Steam; SKYNET only checks.";
-            else if (known) text += " This install belongs to Steam and the server does not publish Steam's state for this version, so SKYNET cannot record an update in it: update it from Steam; SKYNET only checks.";
+            if (SteamUpdateOffered) text += " " + Loc.T("Hs.Tail.Steam.Offered");
+            else if (!SteamAcfSupported) text += " " + Loc.T("Hs.Tail.Steam.Layout");
+            else if (known) text += " " + Loc.T("Hs.Tail.Steam.NoState");
         }
         return text;
     }
@@ -133,7 +145,7 @@ internal static class UpdateChecker
         if (root == null)
         {
             status.State = UpdateState.Unsupported;
-            status.Detail = req.AppId == 0 ? "The game has no App ID." : "Only a Dota 2 install (a folder with game\\dota\\steam.inf above the exe) can be checked.";
+            status.SetDetail(req.AppId == 0 ? "Chk.NoAppId" : "Chk.OnlyDota");
             return status;
         }
 
@@ -174,7 +186,7 @@ internal static class UpdateChecker
             // the quick check is exact when the launcher's record says what every file looked like when it was last verified
             var record = req.FullCheck || status.Unfinished ? null : InstallRecord.ReadTrusted(root, false);
             var plan = await Task.Run(() => req.FullCheck ? UpdatePlanner.PlanByHash(manifest, root, progress ?? ((a, b) => { }), ct) : record != null ? UpdatePlanner.PlanByRecord(manifest, root, record, ct) : UpdatePlanner.PlanBySize(manifest, root, ct), ct).ConfigureAwait(false);
-            if (plan == null) { status.State = UpdateState.Error; status.Detail = "A path in the manifest is too long for this folder."; return status; }
+            if (plan == null) { status.State = UpdateState.Error; status.SetDetail("Chk.PathLong"); return status; }
 
             status.Verified = plan.Hashed;
             status.ExactByRecord = plan.ByRecord;
@@ -225,11 +237,11 @@ internal static class UpdateChecker
             case ServerAnswer.Offline: s.State = UpdateState.NoNetwork; return true;
             case ServerAnswer.Unauthorized: s.State = UpdateState.NotSignedIn; return true;
             case ServerAnswer.Busy: s.State = UpdateState.ServerUpdating; return true;
-            case ServerAnswer.NotFound: s.State = UpdateState.NoIndex; s.Detail = "The server does not offer this game."; return true;
-            case ServerAnswer.Forbidden: s.State = UpdateState.Error; s.Detail = "The server refused this session."; return true;
-            case ServerAnswer.RateLimited: s.State = UpdateState.Error; s.Detail = "Too many checks; wait a moment."; return true;
+            case ServerAnswer.NotFound: s.State = UpdateState.NoIndex; s.SetDetail("Chk.NotOffered"); return true;
+            case ServerAnswer.Forbidden: s.State = UpdateState.Error; s.SetDetail("Chk.Refused"); return true;
+            case ServerAnswer.RateLimited: s.State = UpdateState.Error; s.SetDetail("Chk.RateLimited"); return true;
             case ServerAnswer.Gone: s.State = UpdateState.ServerUpdating; return true;
-            default: s.State = UpdateState.Error; s.Detail = "The server sent an answer the launcher cannot use."; return true;
+            default: s.State = UpdateState.Error; s.SetDetail("Chk.BadAnswer"); return true;
         }
     }
 
