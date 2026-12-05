@@ -396,6 +396,8 @@ internal static unsafe class SmallIfaces
         var port = 0; { var tl = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); tl.Start(); port = ((System.Net.IPEndPoint)tl.LocalEndpoint).Port; tl.Stop(); }
         var lst = new System.Net.HttpListener(); lst.Prefixes.Add("http://127.0.0.1:" + port + "/"); lst.Start();
         var hits = 0; string? auth = null; var live = 0; var maxLive = 0;
+        // The fake server answers each request on a pool thread that sleeps; a small CI runner would otherwise start pool threads slowly and starve it.
+        ThreadPool.GetMinThreads(out var minWorkers, out var minIo); if (minWorkers < 64) ThreadPool.SetMinThreads(64, Math.Max(minIo, 16));
         var png = new byte[1500]; for (var i = 0; i < png.Length; i++) png[i] = (byte)(i * 7 + 3);
         var srv = new Thread(() =>
         {
@@ -534,14 +536,14 @@ internal static unsafe class SmallIfaces
                 var t0 = Environment.TickCount; C(o, "SendHTTPRequest", hs[i], (long)call16); maxSend = Math.Max(maxSend, Environment.TickCount - t0);
                 ids[i] = (ulong)Marshal.ReadInt64(call16);
             }
-            var okAll = 0; var end = Environment.TickCount + 15000; var pending = Enumerable.Range(0, 16).ToList();
+            var okAll = 0; var end = Environment.TickCount + 15000; var pending = Enumerable.Range(0, 16).ToList(); var why = new System.Text.StringBuilder();
             while (pending.Count > 0 && Environment.TickCount < end)
             {
-                foreach (var i in pending.ToArray()) { var rr = Result(ids[i], 32, 2101); if (rr != null) { pending.Remove(i); if (rr[16] == 1 && BitConverter.ToInt32(rr, 20) == 200 && Body(hs[i], png.Length).SequenceEqual(png)) okAll++; } }
+                foreach (var i in pending.ToArray()) { var rr = Result(ids[i], 32, 2101); if (rr != null) { pending.Remove(i); if (rr[16] == 1 && BitConverter.ToInt32(rr, 20) == 200 && Body(hs[i], png.Length).SequenceEqual(png)) okAll++; else why.Append(" #" + i + ":ok=" + rr[16] + ",status=" + BitConverter.ToInt32(rr, 20)); } }
                 Thread.Sleep(5);
             }
             Marshal.FreeHGlobal(call16);
-            Check(maxSend < 100 && okAll == 16 && maxLive <= Http.PreviewMaxConcurrent, "HTTP preview x16: no Send blocked (max " + maxSend + " ms), all 16 completed " + okAll + ", at most " + Http.PreviewMaxConcurrent + " at once (saw " + maxLive + ")");
+            Check(maxSend < 100 && okAll == 16 && maxLive <= Http.PreviewMaxConcurrent, "HTTP preview x16: no Send blocked (max " + maxSend + " ms), all 16 completed " + okAll + (why.Length > 0 || pending.Count > 0 ? " [failed:" + why + " never-completed:" + string.Join(",", pending) + "]" : "") + ", at most " + Http.PreviewMaxConcurrent + " at once (saw " + maxLive + ")");
 
             // the server is down: unsuccessful and quick, never an exception
             Srv.C.Server = "http://127.0.0.1:1/";
