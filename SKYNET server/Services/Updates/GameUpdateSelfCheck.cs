@@ -35,6 +35,7 @@ public static partial class GameUpdateSelfCheck
         {
             RunParsing(work, Check);
             RunConfig(Check);
+            RunSharedResolver(work, Check);
             RunService(work, Check);
             RunDiskProgress(work, Check);
             RunGateWithWorkshop(work, Check);
@@ -301,6 +302,29 @@ public static partial class GameUpdateSelfCheck
     }
 
     // ---- configuration -----------------------------------------------------------------------------
+
+    private sealed class OfflineHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => throw new HttpRequestException("offline");
+    }
+
+    // The update job and the Workshop share one resolver: the same order, a quiet status read, a kick only when a job needs steamcmd.
+    private static void RunSharedResolver(string work, Action<bool, string> check)
+    {
+        var managed = Path.Combine(work, "managed", "steamcmd");
+        var explicitExe = Path.Combine(work, "explicit", "steamcmd.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(explicitExe)!);
+        var locator = new SteamCmdLocator(explicitExe, managed, null, () => string.Empty, null, null);
+        var provisioner = new SteamCmdProvisioner(locator, new ScriptedRunner(), new SteamCmdGate(), () => new OfflineHandler());
+        var options = new GameUpdateOptions { Locator = locator };
+        check(!options.IsPresent && provisioner.CurrentJob == null, "shared resolver: reading the status never starts a download");
+        check(options.MissingText.Contains(managed, StringComparison.OrdinalIgnoreCase) && options.MissingText.Contains("steamcmd.exe"), "shared resolver: the update job's message names the managed folder");
+        check(!options.IsUsable && provisioner.CurrentJob != null, "shared resolver: a job that needs steamcmd starts its preparation");
+        provisioner.CurrentJob?.Wait(TimeSpan.FromSeconds(20));
+        check(provisioner.GetStatus().State == "failed" && options.MissingText.Contains("offline", StringComparison.Ordinal), "shared resolver: offline, the update job's message says so and keeps the path");
+        File.WriteAllBytes(explicitExe, new byte[16]);
+        check(options.IsPresent && options.EffectivePath == explicitExe && new SteamCmdOptions { Locator = locator }.EffectivePath == explicitExe, "shared resolver: the update job and the Workshop resolve the same file");
+    }
 
     private static void RunConfig(Action<bool, string> check)
     {

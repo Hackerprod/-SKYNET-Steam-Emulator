@@ -18,6 +18,13 @@ public sealed class GameUpdateOptions
     public const string DotaExe = @"game\bin\win64\dota2.exe";
 
     public string SteamCmdPath { get; init; } = new SteamCmdOptions().ExePath;
+    /// <summary>The shared resolver (see <see cref="SteamCmdLocator"/>); when set it decides the path on every call.</summary>
+    public SteamCmdLocator? Locator { get; init; }
+    public string EffectivePath => Locator?.PathOrManaged ?? SteamCmdPath;
+    public bool IsUsable => Locator != null ? Locator.EnsureOrKick().Found : Path.IsPathFullyQualified(SteamCmdPath) && File.Exists(SteamCmdPath);
+    /// <summary>Like <see cref="IsUsable"/> but never starts preparation (status polling must not trigger a download).</summary>
+    public bool IsPresent => Locator != null ? Locator.Resolve().Found : Path.IsPathFullyQualified(SteamCmdPath) && File.Exists(SteamCmdPath);
+    public string MissingText => Locator?.MissingMessage() ?? "steamcmd was not found at the configured path.";
     public double MinFreeGB { get; init; } = DefaultMinFreeGB;
     public TimeSpan Timeout { get; init; } = TimeSpan.FromMinutes(DefaultTimeoutMinutes);
     public TimeSpan CheckTimeout { get; init; } = TimeSpan.FromSeconds(90);
@@ -39,7 +46,7 @@ public sealed class GameUpdateOptions
         return value;
     }
 
-    public static GameUpdateOptions FromConfiguration(IConfiguration? configuration)
+    public static GameUpdateOptions FromConfiguration(IConfiguration? configuration, SteamCmdLocator? locator = null)
     {
         var path = configuration?.GetValue<string>("Workshop:SteamCmdPath");
         var minutes = int.TryParse(configuration?["Updates:TimeoutMinutes"], NumberStyles.None, CultureInfo.InvariantCulture, out var m) ? m : DefaultTimeoutMinutes;
@@ -55,6 +62,7 @@ public sealed class GameUpdateOptions
 
         return new GameUpdateOptions
         {
+            Locator = locator,
             SteamCmdPath = string.IsNullOrWhiteSpace(path) ? new SteamCmdOptions().ExePath : path.Trim(),
             MinFreeGB = ClampMinFreeGB(configuration?["Updates:MinFreeGB"]),
             Timeout = TimeSpan.FromMinutes(Math.Clamp(minutes, 5, 2880)),

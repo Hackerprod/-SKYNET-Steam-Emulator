@@ -240,7 +240,7 @@ public sealed class GameUpdateService
     /// <summary>The running job, for tests that wait for it.</summary>
     public Task? CurrentJob { get { lock (_sync) return _job; } }
 
-    public bool SteamCmdConfigured => Path.IsPathFullyQualified(_options.SteamCmdPath) && File.Exists(_options.SteamCmdPath);
+    public bool SteamCmdConfigured => _options.IsUsable;
 
     public static long DefaultFreeSpace(string path)
     {
@@ -494,10 +494,10 @@ public sealed class GameUpdateService
             free = _freeSpace(app.InstallRoot);
         }
 
-        var steamCmdFound = SteamCmdConfigured;
+        var steamCmdFound = _options.IsPresent;
         if (!steamCmdFound)
         {
-            warnings.Add("steamcmd was not found at the configured path, so updates are not available.");
+            warnings.Add(_options.Locator == null ? "steamcmd was not found at the configured path, so updates are not available." : _options.MissingText);
         }
 
         var available = "unknown";
@@ -588,7 +588,7 @@ public sealed class GameUpdateService
 
         if (!SteamCmdConfigured)
         {
-            return Refuse("steamcmd was not found at the configured path.");
+            return Refuse(_options.MissingText);
         }
 
         if (!_gate.TryEnter())
@@ -631,7 +631,7 @@ public sealed class GameUpdateService
 
         if (!SteamCmdConfigured)
         {
-            return Refuse("steamcmd was not found at the configured path.");
+            return Refuse(_options.MissingText);
         }
 
         if (!_gate.TryEnter())
@@ -709,7 +709,7 @@ public sealed class GameUpdateService
     // The gate is held here, so any steamcmd of that folder is not ours (e.g. left over from before a server restart).
     private string? CheckNoOrphanSteamCmd()
     {
-        var scan = _probe.ScanProcess(_options.SteamCmdPath);
+        var scan = _probe.ScanProcess(_options.EffectivePath);
         if (scan.GameRunning)
         {
             return "A steamcmd process from the steamcmd folder is already running (perhaps left over from before a restart). Wait for it to finish or close it, then try again.";
@@ -774,12 +774,12 @@ public sealed class GameUpdateService
 
     private void RunCheck(GameUpdateApp app)
     {
-        var steamCmdDirectory = Path.GetDirectoryName(_options.SteamCmdPath) ?? Environment.CurrentDirectory;
+        var steamCmdDirectory = Path.GetDirectoryName(_options.EffectivePath) ?? Environment.CurrentDirectory;
         var output = new StringBuilder();
         var state = _store.Load(app.AppId);
         try
         {
-            var result = _runner.Run(new WorkshopProcessRequest(_options.SteamCmdPath, BuildCheckArguments(app.AppId), steamCmdDirectory, _options.CheckTimeout, () => _stopping.IsCancellationRequested,
+            var result = _runner.Run(new WorkshopProcessRequest(_options.EffectivePath, BuildCheckArguments(app.AppId), steamCmdDirectory, _options.CheckTimeout, () => _stopping.IsCancellationRequested,
                 OnLine: line =>
                 {
                     lock (output)
@@ -838,7 +838,7 @@ public sealed class GameUpdateService
 
     private void RunUpdate(GameUpdateApp app, bool verify, AdminActor actor)
     {
-        var steamCmdDirectory = Path.GetDirectoryName(_options.SteamCmdPath) ?? Environment.CurrentDirectory;
+        var steamCmdDirectory = Path.GetDirectoryName(_options.EffectivePath) ?? Environment.CurrentDirectory;
         var before = ReadInstalled(app).Used;
         uint versionBefore = 0;
         if (app.AppId == 570)
@@ -854,7 +854,7 @@ public sealed class GameUpdateService
         try
         {
             var request = new WorkshopProcessRequest(
-                _options.SteamCmdPath,
+                _options.EffectivePath,
                 BuildUpdateArguments(app.InstallRoot, app.AppId, verify),
                 steamCmdDirectory,
                 _options.Timeout,

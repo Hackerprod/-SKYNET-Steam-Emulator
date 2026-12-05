@@ -136,17 +136,27 @@ public sealed class SteamCmdOutputTail
 
 public sealed class SteamCmdOptions
 {
-    public string ExePath { get; init; } = @"D:\TestGames\steamcmd\steamcmd.exe";
+    public string ExePath { get; init; } = SteamCmdLocator.LegacyDevDefault;
+    /// <summary>When set, the single resolver decides the path on every call (<see cref="ExePath"/> is then only the fallback of a build without one).</summary>
+    public SteamCmdLocator? Locator { get; init; }
+
+    public string EffectivePath => Locator?.PathOrManaged ?? ExePath;
+
+    /// <summary>True when steamcmd is usable; with a resolver, a missing one also starts its preparation.</summary>
+    public bool IsUsable => Locator != null ? Locator.EnsureOrKick().Found : Path.IsPathFullyQualified(ExePath) && File.Exists(ExePath);
+
+    public string MissingText => Locator?.MissingMessage() ?? "steamcmd was not found at the configured path.";
     public TimeSpan Timeout { get; init; } = TimeSpan.FromMinutes(10);
     public long MaxJobBytes { get; init; } = 256L * 1024 * 1024;
 
-    public static SteamCmdOptions FromConfiguration(IConfiguration? configuration)
+    public static SteamCmdOptions FromConfiguration(IConfiguration? configuration, SteamCmdLocator? locator = null)
     {
         var d = new SteamCmdOptions();
         var path = configuration?.GetValue<string>("Workshop:SteamCmdPath");
         return new SteamCmdOptions
         {
             ExePath = string.IsNullOrWhiteSpace(path) ? d.ExePath : path.Trim(),
+            Locator = locator,
             Timeout = TimeSpan.FromSeconds(Math.Clamp(configuration?.GetValue("Workshop:SteamCmdTimeoutSeconds", 600) ?? 600, 5, 3600)),
             MaxJobBytes = WorkshopLimits.FromConfiguration(configuration).MaxTotalBytes
         };
@@ -235,7 +245,13 @@ public sealed class SteamCmdService
         Path.Combine(jobDirectory, "steamapps", "workshop", "content", "570", WorkshopConstants.FormatId(itemId));
 
     /// <summary>True when the configured steamcmd path is fully qualified and the file exists.</summary>
-    public bool IsConfigured => Path.IsPathFullyQualified(_options.ExePath) && File.Exists(_options.ExePath);
+    public bool IsConfigured => _options.IsUsable;
+
+    /// <summary>The English text for a missing steamcmd (names the folder to use).</summary>
+    public string MissingText => _options.MissingText;
+
+    /// <summary>What the admin sees when a fetch is refused for lack of steamcmd.</summary>
+    public string NotConfiguredText => _options.Locator == null ? "steamcmd is not configured: steamcmd was not found at the configured path." : _options.MissingText;
 
     public SteamCmdFetchResult Fetch(bool isAdmin, uint appId, string itemIdText, WorkshopImportRequest metadata, CancellationToken cancel = default)
     {
@@ -256,7 +272,7 @@ public sealed class SteamCmdService
 
         if (!IsConfigured)
         {
-            return Fail(SteamCmdOutcome.NotConfigured, "steamcmd was not found at the configured path", id);
+            return Fail(SteamCmdOutcome.NotConfigured, _options.MissingText, id);
         }
 
         if (!_gate.TryEnter())
@@ -274,7 +290,7 @@ public sealed class SteamCmdService
             var diskLow = false;
             var freeAtStart = FreeSpace(jobDirectory);
             var request = new WorkshopProcessRequest(
-                _options.ExePath,
+                _options.EffectivePath,
                 BuildArguments(jobDirectory, id),
                 jobDirectory,
                 _options.Timeout,

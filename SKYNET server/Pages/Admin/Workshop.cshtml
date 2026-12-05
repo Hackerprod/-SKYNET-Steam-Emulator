@@ -64,6 +64,23 @@
         </section>
     }
 
+    <section class="rounded-2xl border border-skynet-border bg-skynet-card p-5" id="wsSteamCmd">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <h2 class="text-sm font-black uppercase tracking-widest text-white">steamcmd</h2>
+            <span id="wsScState" class="rounded-lg border border-skynet-border px-3 py-1 text-[11px] font-black uppercase tracking-widest text-skynet-muted" role="status" aria-live="polite">...</span>
+            <button type="button" id="wsScPrepare" onclick="wsScPrepare()" class="min-h-11 rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all disabled:cursor-not-allowed disabled:opacity-40">@L["Admin.Workshop.Sc.Prepare"]</button>
+        </div>
+        <p id="wsScDetail" class="mt-2 break-words text-xs text-skynet-muted"></p>
+        <p class="mt-1 text-[11px] text-skynet-muted">@L["Admin.Workshop.Sc.FirstRun"]</p>
+        <form method="post" asp-page-handler="SteamCmdPath" OnComplete="onWsScPath" class="mt-3 flex flex-wrap items-center gap-3">
+            <label for="wsScPath" class="@labelClass w-full">@L["Admin.Workshop.Sc.PathLabel"] <span class="normal-case tracking-normal text-skynet-muted/60">@L["Admin.Common.Optional"]</span></label>
+            <input id="wsScPath" name="steamCmdPath" maxlength="400" autocomplete="off" class="@inputClass mt-0 min-w-0 flex-1 basis-64 font-mono" placeholder="C:\steamcmd\steamcmd.exe" />
+            <button type="button" onclick="openWsBrowse('steamcmd')" class="min-h-11 shrink-0 rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all">@L["Admin.Workshop.Add.Browse"]</button>
+            <button type="submit" class="@primaryBtn">@L["Admin.Workshop.Sc.Save"]</button>
+        </form>
+        <p class="mt-2 text-[11px] text-skynet-muted">@L["Admin.Workshop.Sc.PathHint"]</p>
+    </section>
+
     <div id="wsFetchStatus" class="hidden rounded-lg border px-3 py-2 text-xs font-semibold" role="status" aria-live="polite"></div>
 
     <section class="rounded-2xl border border-skynet-border bg-skynet-card">
@@ -386,6 +403,47 @@
         }
     }
 
+    // ---- steamcmd status row ----
+    var wsScTimer = null;
+    function wsScRender(s) {
+        if (!s) return;
+        var names = { notinstalled: 'Js.Admin.Workshop.Sc.NotInstalled', downloading: 'Js.Admin.Workshop.Sc.Downloading', preparing: 'Js.Admin.Workshop.Sc.Preparing', ready: 'Js.Admin.Workshop.Sc.Ready', failed: 'Js.Admin.Workshop.Sc.Failed' };
+        document.getElementById('wsScState').textContent = SN.t(names[s.state] || names.notinstalled);
+        var detail = s.path ? SN.t('Js.Admin.Workshop.Sc.At', s.path) : SN.t('Js.Admin.Workshop.Sc.PutIn', s.managedFolder);
+        if (s.state === 'failed' && s.reason) { detail = s.reason + ' ' + detail; }
+        if (s.unprepared && !s.path) { detail = SN.t('Js.Admin.Workshop.Sc.Unprepared') + ' ' + detail; }
+        document.getElementById('wsScDetail').textContent = detail;
+        var busy = s.state === 'downloading' || s.state === 'preparing';
+        var btn = document.getElementById('wsScPrepare');
+        btn.disabled = busy || s.state === 'ready';
+        btn.textContent = s.state === 'failed' ? SN.t('Js.Admin.Workshop.Sc.Retry') : SN.t('Js.Admin.Workshop.Sc.Prepare');
+        var input = document.getElementById('wsScPath');
+        if (document.activeElement !== input && !input.value) { input.value = s.savedPath || ''; }
+        if (wsScTimer) { clearTimeout(wsScTimer); wsScTimer = null; }
+        if (busy) { wsScTimer = setTimeout(wsScPoll, 2000); }
+    }
+    async function wsScPoll() {
+        try {
+            var resp = await fetch('?handler=SteamCmdStatus', { credentials: 'include', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            wsScRender(await resp.json());
+        } catch (e) { wsScTimer = setTimeout(wsScPoll, 4000); }
+    }
+    async function wsScPrepare() {
+        document.getElementById('wsScPrepare').disabled = true;
+        try {
+            var token = document.querySelector('#wsSteamCmd input[name="__RequestVerificationToken"]');
+            var resp = await fetch('?handler=SteamCmdPrepare', { method: 'POST', credentials: 'include', headers: { 'X-Requested-With': 'XMLHttpRequest', 'RequestVerificationToken': token ? token.value : '' } });
+            var data = await resp.json();
+            if (data && data.message) showToast(data.message, data.success ? 'success' : 'error');
+            wsScRender(data && data.steamCmd);
+        } catch (e) { showToast(SN.t('Js.Admin.Common.ServerUnreachable'), 'error'); wsScPoll(); }
+    }
+    function onWsScPath(data) {
+        if (data && data.message) showToast(data.message, data.success ? 'success' : 'error');
+        if (data && data.steamCmd) wsScRender(data.steamCmd);
+    }
+    wsScPoll();
+
     // ---- steamcmd fetch status ----
     var wsPollTimer = null;
     function wsStatusBox(text, kind) {
@@ -480,7 +538,9 @@
 
     // ---- server folder browser (admin only) ----
     var wsBrowseSeq = 0, wsBrowseParent = '', wsBrowseCurrent = '';
-    function openWsBrowse() {
+    var wsBrowseMode = 'import';
+    function openWsBrowse(mode) {
+        wsBrowseMode = mode === 'steamcmd' ? 'steamcmd' : 'import';
         wsShow('wsBrowse', true);
         loadWsDir('');
     }
@@ -548,6 +608,11 @@
     }
     function useWsFolder() {
         if (!wsBrowseCurrent) return;
+        if (wsBrowseMode === 'steamcmd') {
+            document.getElementById('wsScPath').value = wsBrowseCurrent;
+            closeWsBrowse();
+            return;
+        }
         document.getElementById('wsFolderPath').value = wsBrowseCurrent;
         document.getElementById('wsFolderText').textContent = wsBrowseCurrent;
         closeWsBrowse();

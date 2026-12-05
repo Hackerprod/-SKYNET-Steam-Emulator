@@ -60,6 +60,9 @@ public static partial class I18nWebSelfCheck
         services.AddSingleton(storage);
         services.AddSingleton(workshop);
         services.AddSingleton(new WorkshopRateLimiter());
+        var steamCmdLocator = new SteamCmdLocator(null, Path.Combine(dir, "steamcmd"), null, () => string.Empty, _ => false, null);
+        services.AddSingleton(steamCmdLocator);
+        services.AddSingleton(new SteamCmdProvisioner(steamCmdLocator, new QuietRunner(), new SteamCmdGate()));
         return new AdminRig { Game = game, Content = content, Workshop = workshop, Dir = dir };
     }
 

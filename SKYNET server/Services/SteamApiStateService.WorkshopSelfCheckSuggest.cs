@@ -105,7 +105,10 @@ public sealed partial class SteamApiStateService
 
         // The page handler: a request without an admin session is refused before anything starts.
         var before2 = runner.Requests.Count;
-        var model = new WorkshopModel(state, admin, new AdminAuditService(factory))
+        var scFolder = Path.Combine(Path.GetTempPath(), "skynet-sc-denied-" + Guid.NewGuid().ToString("N")[..8]);
+        var scLocator = new SteamCmdLocator(null, scFolder, null, () => "", _ => false, null);
+        var scProvisioner = new SteamCmdProvisioner(scLocator, new FakeRunner(), new SteamCmdGate());
+        var model = new WorkshopModel(state, admin, new AdminAuditService(factory), scLocator, scProvisioner)
         {
             PageContext = new Microsoft.AspNetCore.Mvc.RazorPages.PageContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() }
         };
@@ -113,5 +116,7 @@ public sealed partial class SteamApiStateService
         check(denied is Microsoft.AspNetCore.Mvc.RedirectToPageResult && runner.Requests.Count == before2 && admin.FetchStatus.State != "running", "suggestion add: the page handler refuses a request without an admin session and starts nothing");
         model.HttpContext.Request.Headers["X-Requested-With"] = "XMLHttpRequest";
         check(model.OnPostAddSuggestion("4390002") is Microsoft.AspNetCore.Mvc.JsonResult { StatusCode: 401 } && runner.Requests.Count == before2, "suggestion add: an anonymous ajax call answers 401");
+        check(model.OnPostSteamCmdPrepare() is Microsoft.AspNetCore.Mvc.JsonResult { StatusCode: 401 } && model.OnPostSteamCmdPath(@"C:\x\steamcmd.exe") is Microsoft.AspNetCore.Mvc.JsonResult { StatusCode: 401 } && model.OnGetSteamCmdStatus() is Microsoft.AspNetCore.Mvc.JsonResult { StatusCode: 401 }
+            && scProvisioner.CurrentJob == null && scLocator.SavedPath.Length == 0 && !Directory.Exists(scFolder), "steamcmd admin handlers: an anonymous caller is refused (401) and nothing starts or is saved");
     }
 }

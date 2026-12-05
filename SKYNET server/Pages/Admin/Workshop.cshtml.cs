@@ -28,8 +28,13 @@ public class WorkshopModel : StatusPageModel
     public WorkshopDotaBuild? DotaBuild { get; private set; }
     public IReadOnlyList<WorkshopSuggestionState> Suggestions { get; private set; } = Array.Empty<WorkshopSuggestionState>();
 
-    public WorkshopModel(SteamApiStateService state, WorkshopAdminService workshop, AdminAuditService audit)
+    private readonly SteamCmdLocator _steamCmd;
+    private readonly SteamCmdProvisioner _provisioner;
+
+    public WorkshopModel(SteamApiStateService state, WorkshopAdminService workshop, AdminAuditService audit, SteamCmdLocator steamCmd, SteamCmdProvisioner provisioner)
     {
+        _steamCmd = steamCmd;
+        _provisioner = provisioner;
         _state = state;
         _workshop = workshop;
         _audit = audit;
@@ -50,6 +55,46 @@ public class WorkshopModel : StatusPageModel
         Suggestions = WorkshopSuggestions.Compute(_workshop.Suggestions, Items, Fetch); // the list and the hosted rows are read once above
         DotaBuild = _state.GetWorkshopDotaBuild();
         return Page();
+    }
+
+    /// <summary>The steamcmd status row: state (notinstalled, downloading, preparing, ready, failed), the resolved path, the managed folder and the saved override.</summary>
+    internal object SteamCmdJson()
+    {
+        var status = _provisioner.GetStatus();
+        var resolution = _steamCmd.Resolve();
+        return new
+        {
+            state = status.State,
+            reason = UiText.Message(status.Reason),
+            path = resolution.Path ?? string.Empty,
+            source = resolution.Source,
+            managedFolder = _steamCmd.ManagedFolder,
+            savedPath = _steamCmd.SavedPath,
+            unprepared = resolution.Unprepared
+        };
+    }
+
+    public IActionResult OnGetSteamCmdStatus()
+    {
+        Response.Headers["Cache-Control"] = "no-store";
+        return IsAdmin() ? new JsonResult(SteamCmdJson()) : Denied();
+    }
+
+    /// <summary>"Prepare steamcmd": downloads and prepares the managed copy (one job at a time).</summary>
+    public IActionResult OnPostSteamCmdPrepare()
+    {
+        if (!IsAdmin()) return Denied();
+        var running = _provisioner.Start();
+        return new JsonResult(new { success = true, message = running ? UiText.T("Msg.Admin.SteamCmdPreparing") : UiText.T("Msg.Admin.SteamCmdAlreadyReady"), steamCmd = SteamCmdJson() });
+    }
+
+    /// <summary>Saves the admin's steamcmd path (the exe or its folder); empty goes back to automatic.</summary>
+    public IActionResult OnPostSteamCmdPath(string? steamCmdPath)
+    {
+        if (!IsAdmin()) return Denied();
+        var ok = _steamCmd.TrySetSaved(steamCmdPath, out var error);
+        Audit("workshop.steamcmd.path", 0, ok);
+        return new JsonResult(new { success = ok, message = ok ? UiText.T("Msg.Admin.SteamCmdPathSaved") : UiText.Message(error), steamCmd = SteamCmdJson() });
     }
 
     // Same server-side folder browser as the Dota path picker: names only, local paths, admin only.
