@@ -188,7 +188,7 @@ public static class PersistenceRoundTripCheck
 
         state.DotaHeroIds["npc_dota_hero_axe"] = 2;
         state.DotaHeroSlots["axe"] = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase) { ["weapon"] = 1 };
-        state.DotaCosmetics = new ApiDotaCosmeticSettings { DotaPath = "C:/dota", ClientVersion = 6860, LastImportStatus = "OK", EquipmentVersion = 3 };
+        state.DotaCosmetics = new ApiDotaCosmeticSettings { DotaPath = "C:/dota", ClientVersion = 6860, LastImportStatus = "OK", HasImportDetails = true, LastImportSource = "C:/dota/pak01_dir.vpk", LastImportSkipped = 7, LastImportError = "boom", EquipmentVersion = 3 };
 
         return state;
     }
@@ -266,7 +266,9 @@ public static class PersistenceRoundTripCheck
         Check("DotaMatch.Player.Equipment", match is not null && match.Players[0].Equipment.Count == 1 && match.Players[0].Equipment[0].DefIndex == 101);
         Check("DotaHeroIds", loaded.DotaHeroIds.TryGetValue("npc_dota_hero_axe", out var hid) && hid == 2);
         Check("DotaHeroSlots", loaded.DotaHeroSlots.TryGetValue("axe", out var slots) && slots.TryGetValue("weapon", out var sid) && sid == 1);
-        Check("Cosmetics", loaded.DotaCosmetics.EquipmentVersion == 3 && loaded.DotaCosmetics.DotaPath == "C:/dota" && loaded.DotaCosmetics.ClientVersion == 6860);
+        Check("Cosmetics", loaded.DotaCosmetics.EquipmentVersion == 3 && loaded.DotaCosmetics.DotaPath == "C:/dota" && loaded.DotaCosmetics.ClientVersion == 6860
+            && loaded.DotaCosmetics.HasImportDetails && loaded.DotaCosmetics.LastImportSource == "C:/dota/pak01_dir.vpk"
+            && loaded.DotaCosmetics.LastImportSkipped == 7 && loaded.DotaCosmetics.LastImportError == "boom");
 
         if (failures.Count == 0)
         {
@@ -306,6 +308,9 @@ public static class PersistenceRoundTripCheck
             var seeded = dota.DotaItemStyles.AsNoTracking().ToList();
             ok &= seeded.Count == 1 && seeded[0].DefIndex == 102 && seeded[0].Style == 2 && seeded[0].UnlockMask == 0;
             ok &= dota.DotaItems.AsNoTracking().Count() == 0;
+            var oldCosmetics = dota.CosmeticSettings.AsNoTracking().Single();
+            ok &= oldCosmetics.ClientVersion == 6000 && oldCosmetics.LastImportStatus == "OK: old sentence"
+                && !oldCosmetics.HasImportDetails && oldCosmetics.LastImportSource == "" && oldCosmetics.LastImportSkipped == 0 && oldCosmetics.LastImportError == "";
             log(ok ? "Schema maintenance: PASS." : "Schema maintenance: FAIL.");
             return ok;
         }
@@ -401,6 +406,12 @@ public static class PersistenceRoundTripCheck
         dota.Database.ExecuteSqlRaw("DROP TABLE DotaItemStyles;");
         dota.Database.ExecuteSqlRaw("ALTER TABLE DotaItems DROP COLUMN StyleCount;");
         dota.Database.ExecuteSqlRaw("ALTER TABLE DotaItems DROP COLUMN UnlockableStylesMask;");
+        // Pre-details cosmetics settings: a row saved before the structured import facts existed.
+        foreach (var column in new[] { "HasImportDetails", "LastImportSource", "LastImportSkipped", "LastImportError" })
+        {
+            dota.Database.ExecuteSqlRaw($"ALTER TABLE CosmeticSettings DROP COLUMN {column};");
+        }
+        dota.Database.ExecuteSqlRaw("INSERT INTO CosmeticSettings (Id, DotaPath, ClientVersion, LastImportAt, LastImportStatus, EquipmentVersion) VALUES (1, 'C:/old', 6000, '2026-01-01 00:00:00', 'OK: old sentence', 2);");
         dota.Database.ExecuteSqlRaw("DROP TABLE DotaEquipment;");
         dota.Database.ExecuteSqlRaw("""
             CREATE TABLE DotaEquipment (

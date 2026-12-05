@@ -324,6 +324,10 @@ public static class StatePersistence
             ClientVersion = state.DotaCosmetics.ClientVersion,
             LastImportAt = state.DotaCosmetics.LastImportAt,
             LastImportStatus = state.DotaCosmetics.LastImportStatus,
+            HasImportDetails = state.DotaCosmetics.HasImportDetails,
+            LastImportSource = state.DotaCosmetics.LastImportSource,
+            LastImportSkipped = state.DotaCosmetics.LastImportSkipped,
+            LastImportError = state.DotaCosmetics.LastImportError,
             EquipmentVersion = state.DotaCosmetics.EquipmentVersion,
         };
 
@@ -761,6 +765,10 @@ public static class StatePersistence
                 ClientVersion = cosmetics.ClientVersion,
                 LastImportAt = cosmetics.LastImportAt,
                 LastImportStatus = cosmetics.LastImportStatus,
+                HasImportDetails = cosmetics.HasImportDetails,
+                LastImportSource = cosmetics.LastImportSource,
+                LastImportSkipped = cosmetics.LastImportSkipped,
+                LastImportError = cosmetics.LastImportError,
                 EquipmentVersion = cosmetics.EquipmentVersion,
             };
         }

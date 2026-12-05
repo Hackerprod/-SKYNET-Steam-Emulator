@@ -927,6 +927,12 @@ public sealed class ApiDotaCosmeticSettings
     public uint ClientVersion { get; set; }
     public DateTime LastImportAt { get; set; }
     public string LastImportStatus { get; set; } = string.Empty;
+    // Facts of the last import kept as separate fields (the status sentence stays for other readers). HasImportDetails is false for
+    // state saved before these fields existed.
+    public bool HasImportDetails { get; set; }
+    public string LastImportSource { get; set; } = string.Empty;
+    public int LastImportSkipped { get; set; }
+    public string LastImportError { get; set; } = string.Empty;
     public ulong EquipmentVersion { get; set; }
 }
 
@@ -939,6 +945,12 @@ public sealed class ApiDotaCosmeticSummary
     public uint ClientVersion { get; set; }
     public DateTime LastImportAt { get; set; }
     public string LastImportStatus { get; set; } = string.Empty;
+    // Facts of the last import kept as separate fields (the status sentence stays for other readers). HasImportDetails is false for
+    // state saved before these fields existed.
+    public bool HasImportDetails { get; set; }
+    public string LastImportSource { get; set; } = string.Empty;
+    public int LastImportSkipped { get; set; }
+    public string LastImportError { get; set; } = string.Empty;
 }
 
 public sealed class ApiDotaCosmeticOverview

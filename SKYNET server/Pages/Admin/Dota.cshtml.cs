@@ -76,7 +76,12 @@ public class DotaModel : PageModel
             itemCount = summary.ItemCount,
             heroCount = summary.HeroCount,
             status = summary.LastImportStatus,
-            lastImportAt = FormatImportTime(summary.LastImportAt)
+            lastImportAt = FormatImportTime(summary.LastImportAt),
+            hasImportDetails = summary.HasImportDetails,
+            importSource = summary.LastImportSource,
+            importSkipped = summary.LastImportSkipped,
+            importError = summary.LastImportError,
+            clientVersion = summary.ClientVersion
         });
     }
 

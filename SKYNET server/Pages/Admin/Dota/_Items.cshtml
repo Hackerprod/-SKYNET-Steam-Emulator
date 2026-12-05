@@ -1,4 +1,24 @@
 @model SKYNET_server.Pages.Admin.DotaModel
+@{
+    // All visible strings of the import rows live here (one place to translate).
+    var labels = new
+    {
+        Source = "Source",
+        Skipped = "Skipped (no slot)",
+        SkippedHint = "Hero items without a slot cannot be equipped, so they are left out of the catalog",
+        ClientVersion = "Client version",
+        LastImport = "Last import",
+        Never = "never",
+        NotSet = "not set",
+        Neutral = "Press Update items to refresh these details",
+        ErrorPrefix = "Last import failed: "
+    };
+    var cosmetics = Model.Overview.DotaCosmetics;
+    var showSource = cosmetics.HasImportDetails && !string.IsNullOrEmpty(cosmetics.LastImportSource);
+    var showSkipped = cosmetics.HasImportDetails && cosmetics.LastImportSkipped > 0;
+    var showNeutral = !cosmetics.HasImportDetails && cosmetics.LastImportAt != DateTime.MinValue;
+    var showError = !string.IsNullOrEmpty(cosmetics.LastImportError);
+}
 
 <section id="dota-items" class="rounded-2xl border border-skynet-border bg-skynet-card">
     <div class="border-b border-skynet-border px-5 py-4">
@@ -16,9 +36,25 @@
                 <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">Heroes</p>
             </div>
         </div>
-        <div class="space-y-1 text-xs text-skynet-muted">
-            <p id="dotaImportStatus" class="break-words">@Model.Overview.DotaCosmetics.LastImportStatus</p>
-            <p>Last import: <span id="dotaImportAt">@(Model.Overview.DotaCosmetics.LastImportAt == DateTime.MinValue ? "never" : Model.Overview.DotaCosmetics.LastImportAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</span></p>
+        <div id="dotaImportRows" class="space-y-2 text-xs">
+            <div id="dotaSourceRow" class="min-w-0 @(showSource ? "" : "hidden")">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@labels.Source</p>
+                <p id="dotaImportSource" class="break-all font-mono text-white">@cosmetics.LastImportSource</p>
+            </div>
+            <div id="dotaSkippedRow" class="min-w-0 @(showSkipped ? "" : "hidden")" title="@labels.SkippedHint">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@labels.Skipped</p>
+                <p id="dotaImportSkipped" class="break-all text-white">@cosmetics.LastImportSkipped</p>
+            </div>
+            <div class="min-w-0">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@labels.ClientVersion</p>
+                <p id="dotaImportVersion" class="break-all text-white">@(cosmetics.ClientVersion == 0 ? labels.NotSet : cosmetics.ClientVersion.ToString())</p>
+            </div>
+            <div class="min-w-0">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@labels.LastImport</p>
+                <p id="dotaImportAt" class="break-all text-white">@(cosmetics.LastImportAt == DateTime.MinValue ? labels.Never : cosmetics.LastImportAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</p>
+            </div>
+            <p id="dotaImportNeutral" class="break-words text-skynet-muted @(showNeutral ? "" : "hidden")">@labels.Neutral</p>
+            <p id="dotaImportError" data-prefix="@labels.ErrorPrefix" class="min-w-0 break-words rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 font-semibold text-red-400 @(showError ? "" : "hidden")">@(showError ? labels.ErrorPrefix + cosmetics.LastImportError : "")</p>
         </div>
         <form method="post" asp-page-handler="ImportDotaItems" OnComplete="onDotaCatalogImport">
             <button type="submit" id="dotaUpdateBtn" @(Model.DotaPakFound ? "" : "disabled") class="min-h-11 py-2 w-full rounded-lg bg-skynet-accent px-5 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">Update items</button>

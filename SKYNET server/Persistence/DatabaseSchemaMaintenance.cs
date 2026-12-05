@@ -8,7 +8,7 @@ internal static class DatabaseSchemaMaintenance
     private const string SteamComponent = "steam-core";
     private const string DotaComponent = "dota-core";
     private const int SteamVersion = 9;
-    private const int DotaVersion = 3;
+    private const int DotaVersion = 4;
     private const string BackendsComponent = "backends-core";
     private const int BackendsVersion = 1;
 
@@ -53,6 +53,7 @@ internal static class DatabaseSchemaMaintenance
         {
             EnsureDotaEquipmentKey(context);
             EnsureDotaCosmeticClientVersion(context);
+            EnsureDotaCosmeticImportDetails(context);
             EnsureDotaItemStyles(context);
             SetVersion(context, DotaComponent, DotaVersion);
         }
@@ -507,6 +508,46 @@ internal static class DatabaseSchemaMaintenance
             if (TableExists(connection, "CosmeticSettings") && !ColumnExists(connection, "CosmeticSettings", "ClientVersion"))
             {
                 Execute(connection, null, "ALTER TABLE CosmeticSettings ADD COLUMN ClientVersion INTEGER NOT NULL DEFAULT 0;");
+            }
+        }
+        finally
+        {
+            if (closeWhenDone)
+            {
+                connection.Close();
+            }
+        }
+    }
+
+    // v4: structured facts of the last catalog import. Columns are added only when missing; old rows get the defaults.
+    private static void EnsureDotaCosmeticImportDetails(DotaDbContext context)
+    {
+        var connection = (SqliteConnection)context.Database.GetDbConnection();
+        var closeWhenDone = connection.State == System.Data.ConnectionState.Closed;
+        if (closeWhenDone)
+        {
+            connection.Open();
+        }
+
+        try
+        {
+            if (!TableExists(connection, "CosmeticSettings"))
+            {
+                return;
+            }
+
+            foreach (var (name, definition) in new[]
+            {
+                ("HasImportDetails", "INTEGER NOT NULL DEFAULT 0"),
+                ("LastImportSource", "TEXT NOT NULL DEFAULT ''"),
+                ("LastImportSkipped", "INTEGER NOT NULL DEFAULT 0"),
+                ("LastImportError", "TEXT NOT NULL DEFAULT ''"),
+            })
+            {
+                if (!ColumnExists(connection, "CosmeticSettings", name))
+                {
+                    Execute(connection, null, $"ALTER TABLE CosmeticSettings ADD COLUMN {name} {definition};");
+                }
             }
         }
         finally

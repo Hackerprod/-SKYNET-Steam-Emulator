@@ -762,7 +762,11 @@ public sealed partial class SteamApiStateService
         DotaPath = _state.DotaCosmetics.DotaPath,
         ClientVersion = _state.DotaCosmetics.ClientVersion,
         LastImportAt = _state.DotaCosmetics.LastImportAt,
-        LastImportStatus = _state.DotaCosmetics.LastImportStatus
+        LastImportStatus = _state.DotaCosmetics.LastImportStatus,
+        HasImportDetails = _state.DotaCosmetics.HasImportDetails,
+        LastImportSource = _state.DotaCosmetics.LastImportSource,
+        LastImportSkipped = _state.DotaCosmetics.LastImportSkipped,
+        LastImportError = _state.DotaCosmetics.LastImportError
     };
 
     private static Dictionary<string, Dictionary<string, uint>> NormalizeDotaHeroSlots(

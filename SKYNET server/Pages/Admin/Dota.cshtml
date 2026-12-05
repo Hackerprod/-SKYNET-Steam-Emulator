@@ -76,12 +76,26 @@
 
     // ---- Dota cards ----
     function onDotaCatalogImport(data) {
-        if (data && data.success) {
-            var set = function (id, v) { var e = document.getElementById(id); if (e && v !== undefined) e.textContent = v; };
+        if (data && data.hasImportDetails !== undefined && (data.success || data.importError)) {
+            var byId = function (id) { return document.getElementById(id); };
+            var set = function (id, v) { var e = byId(id); if (e && v !== undefined && v !== null) e.textContent = v; };
+            var show = function (id, on) { var e = byId(id); if (e) e.classList.toggle('hidden', !on); };
             set('dotaItemCount', data.itemCount);
             set('dotaHeroCount', data.heroCount);
-            set('dotaImportStatus', data.status);
             set('dotaImportAt', data.lastImportAt);
+            if (data.clientVersion) { set('dotaImportVersion', data.clientVersion); }
+            set('dotaImportSource', data.importSource);
+            set('dotaImportSkipped', data.importSkipped);
+            show('dotaSourceRow', data.hasImportDetails && !!data.importSource);
+            show('dotaSkippedRow', data.hasImportDetails && data.importSkipped > 0);
+            show('dotaImportNeutral', !data.hasImportDetails && data.lastImportAt !== 'never');
+            var err = byId('dotaImportError');
+            if (err) {
+                err.textContent = data.importError ? (err.getAttribute('data-prefix') || '') + data.importError : '';
+                err.classList.toggle('hidden', !data.importError);
+            }
+        }
+        if (data && data.success) {
             showToast(data.message || 'Catalog updated.', 'success');
         } else {
             showToast(data && data.message ? data.message : 'Could not update catalog.', 'error');

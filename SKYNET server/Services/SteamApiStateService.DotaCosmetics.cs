@@ -116,6 +116,34 @@ public sealed partial class SteamApiStateService
         }
     }
 
+    // The facts of an import are stored as separate fields (the admin card shows them as rows); LastImportStatus keeps the sentence
+    // other readers use. A failure keeps the facts of the previous successful import and only sets the error.
+    private static void RecordImportSuccess(ApiDotaCosmeticSettings settings, string importPath, string pakPath, int itemCount, int heroCount,
+        int skippedCount, bool versionDetected, uint detectedClientVersion, string? steamInfPath, string? versionError)
+    {
+        settings.DotaPath = importPath;
+        if (settings.ClientVersion == 0 && versionDetected)
+        {
+            settings.ClientVersion = detectedClientVersion;
+        }
+        settings.LastImportAt = DateTime.UtcNow;
+        settings.HasImportDetails = true;
+        settings.LastImportSource = pakPath;
+        settings.LastImportSkipped = skippedCount;
+        settings.LastImportError = string.Empty;
+        settings.LastImportStatus = versionDetected
+            ? $"OK: {itemCount} items, {heroCount} heroes from {pakPath}; {skippedCount} hero items without slot excluded; ClientVersion={settings.ClientVersion} ({steamInfPath})"
+            : $"OK: {itemCount} items, {heroCount} heroes from {pakPath}; {skippedCount} hero items without slot excluded; ClientVersion not configured ({versionError})";
+    }
+
+    private static void RecordImportFailure(ApiDotaCosmeticSettings settings, string importPath, string message)
+    {
+        settings.DotaPath = importPath;
+        settings.LastImportAt = DateTime.UtcNow;
+        settings.LastImportStatus = $"ERROR: {message}";
+        settings.LastImportError = message;
+    }
+
     private readonly object _importLock = new();
 
     private ApiDotaItemImportResult ImportDotaCosmeticsCore(string? dotaPath)
@@ -143,15 +171,8 @@ public sealed partial class SteamApiStateService
                 _state.DotaItems = items.ToDictionary(item => item.DefIndex);
                 _state.DotaHeroIds = heroIds;
                 _state.DotaHeroSlots = heroSlots;
-                _state.DotaCosmetics.DotaPath = importPath;
-                if (_state.DotaCosmetics.ClientVersion == 0 && versionDetected)
-                {
-                    _state.DotaCosmetics.ClientVersion = detectedClientVersion;
-                }
-                _state.DotaCosmetics.LastImportAt = DateTime.UtcNow;
-                _state.DotaCosmetics.LastImportStatus = versionDetected
-                    ? $"OK: {items.Count} items, {heroIds.Count} heroes from {pakPath}; {parseDiagnostics.SlotlessHeroItems.Count} hero items without slot excluded; ClientVersion={_state.DotaCosmetics.ClientVersion} ({steamInfPath})"
-                    : $"OK: {items.Count} items, {heroIds.Count} heroes from {pakPath}; {parseDiagnostics.SlotlessHeroItems.Count} hero items without slot excluded; ClientVersion not configured ({versionError})";
+                RecordImportSuccess(_state.DotaCosmetics, importPath, pakPath, items.Count, heroIds.Count,
+                    parseDiagnostics.SlotlessHeroItems.Count, versionDetected, detectedClientVersion, steamInfPath, versionError);
                 TouchDotaEquipmentVersionLocked();
                 // The item catalog changed: persist it (routine flushes skip it).
                 RequestCatalogFlush();
@@ -170,9 +191,7 @@ public sealed partial class SteamApiStateService
         {
             lock (_sync)
             {
-                _state.DotaCosmetics.DotaPath = importPath;
-                _state.DotaCosmetics.LastImportAt = DateTime.UtcNow;
-                _state.DotaCosmetics.LastImportStatus = $"ERROR: {ex.Message}";
+                RecordImportFailure(_state.DotaCosmetics, importPath, ex.Message);
                 SaveState();
             }
 
@@ -1322,6 +1341,33 @@ public sealed partial class SteamApiStateService
         {
             write?.Invoke("dota folder detection returned a folder without dota2.exe");
             return false;
+        }
+
+        // Structured import facts: success, failure keeping the previous facts, a later success clearing the error, and a state saved before the fields.
+        {
+            var cosmetics = new ApiDotaCosmeticSettings { LastImportStatus = "OK: old sentence", ClientVersion = 6000 };
+            if (cosmetics.HasImportDetails || cosmetics.LastImportSource.Length != 0 || cosmetics.LastImportSkipped != 0 || cosmetics.LastImportError.Length != 0)
+            {
+                write?.Invoke("FAIL: a state without the import fields must default to no details");
+                return false;
+            }
+
+            RecordImportSuccess(cosmetics, "D:\\dota", "D:\\dota\\game\\dota\\pak01_dir.vpk", 1200, 124, 5, true, 7000, "steam.inf", null);
+            var okFacts = cosmetics.HasImportDetails && cosmetics.LastImportSource == "D:\\dota\\game\\dota\\pak01_dir.vpk" && cosmetics.LastImportSkipped == 5
+                && cosmetics.LastImportError.Length == 0 && cosmetics.ClientVersion == 6000 && cosmetics.LastImportAt != DateTime.MinValue
+                && cosmetics.LastImportStatus.StartsWith("OK: 1200 items, 124 heroes from ", StringComparison.Ordinal) && cosmetics.LastImportStatus.Contains("5 hero items without slot excluded");
+            RecordImportFailure(cosmetics, "D:\\dota", "pak01_dir.vpk not found");
+            var failKept = cosmetics.LastImportError == "pak01_dir.vpk not found" && cosmetics.LastImportStatus == "ERROR: pak01_dir.vpk not found"
+                && cosmetics.HasImportDetails && cosmetics.LastImportSource.EndsWith("pak01_dir.vpk") && cosmetics.LastImportSkipped == 5;
+            RecordImportSuccess(cosmetics, "D:\\dota", "D:\\dota\\pak01_dir.vpk", 1, 1, 0, false, 0, null, "no steam.inf");
+            var cleared = cosmetics.LastImportError.Length == 0 && cosmetics.LastImportSkipped == 0 && cosmetics.LastImportStatus.Contains("ClientVersion not configured");
+            if (!okFacts || !failKept || !cleared)
+            {
+                write?.Invoke($"FAIL: structured import facts (success {okFacts}, failure keeps previous {failKept}, next success clears {cleared})");
+                return false;
+            }
+
+            write?.Invoke("structured import facts: success, failure keeps previous facts, old state defaults");
         }
 
         var heroIds = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase)
