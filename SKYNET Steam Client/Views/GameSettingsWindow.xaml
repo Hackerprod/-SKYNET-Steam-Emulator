@@ -1,7 +1,8 @@
 <Window x:Class="SKYNET.Client.Views.GameSettingsWindow" Icon="pack://application:,,,/Assets/skynet.ico"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Game settings" Height="640" Width="560"
+        xmlns:loc="clr-namespace:SKYNET.Client.Views"
+        Title="{loc:T Settings.WindowTitle}" Height="640" Width="560"
         WindowStyle="None" ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
         Background="{StaticResource SkynetBlack}" Foreground="{StaticResource SkynetText}"
         FontFamily="{StaticResource SkynetFont}" UseLayoutRounding="True">
@@ -32,7 +33,7 @@
             <Border Grid.Row="0" Background="{StaticResource SkynetBlack}" BorderBrush="{StaticResource SkynetBorder}"
                     BorderThickness="0,0,0,1" MouseLeftButtonDown="Bar_Drag">
                 <Grid Margin="18,0">
-                    <TextBlock Text="GAME SETTINGS" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" />
+                    <TextBlock Text="{loc:T Settings.Header}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" />
                     <Button Content="&#x2715;" Click="Cancel_Click" HorizontalAlignment="Right" Width="32" Height="28"
                             Background="Transparent" Foreground="{StaticResource SkynetMuted}" BorderThickness="0"
                             FontSize="13" Cursor="Hand" />
@@ -42,46 +43,47 @@
             <!-- Body -->
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="22,6,22,6">
                 <StackPanel>
-                    <TextBlock Text="DISPLAY NAME" Style="{StaticResource Label}" Margin="0,6,0,5" />
+                    <TextBlock Text="{loc:T Settings.DisplayName}" Style="{StaticResource Label}" Margin="0,6,0,5" />
                     <TextBox x:Name="TName" Style="{StaticResource Field}" />
 
-                    <TextBlock Text="EXECUTABLE" Style="{StaticResource Label}" />
+                    <TextBlock Text="{loc:T Settings.Executable}" Style="{StaticResource Label}" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBox x:Name="TExe" Style="{StaticResource Field}" IsReadOnly="True" Foreground="{StaticResource SkynetMuted}" />
-                        <Button Grid.Column="1" Content="CHANGE" Style="{StaticResource GhostButton}" Click="ChangeExe_Click" Margin="8,0,0,0" />
+                        <Button Grid.Column="1" Content="{loc:T Settings.Change}" Style="{StaticResource GhostButton}" Click="ChangeExe_Click" Margin="8,0,0,0" />
                     </Grid>
 
-                    <TextBlock Text="APP ID" Style="{StaticResource Label}" />
+                    <TextBlock Text="{loc:T Settings.AppId}" Style="{StaticResource Label}" />
                     <TextBox x:Name="TAppId" Style="{StaticResource Field}" />
 
-                    <TextBlock Text="LAUNCH ARGUMENTS" Style="{StaticResource Label}" />
+                    <TextBlock Text="{loc:T Settings.LaunchArgs}" Style="{StaticResource Label}" />
                     <TextBox x:Name="TArgs" Style="{StaticResource Field}" />
 
                     <Border Height="1" Background="{StaticResource SkynetBorder}" Margin="0,20,0,4" />
-                    <TextBlock Text="SKYNET (steam_api.ini)" FontWeight="Bold" FontSize="12" Margin="0,10,0,0" />
+                    <TextBlock Text="{loc:T Settings.IniHeader}" FontWeight="Bold" FontSize="12" Margin="0,10,0,0" />
 
-                    <TextBlock Text="SERVER URL" Style="{StaticResource Label}" />
+                    <TextBlock Text="{loc:T Options.ServerUrl}" Style="{StaticResource Label}" />
                     <TextBox x:Name="TServerUrl" Style="{StaticResource Field}" />
 
-                    <TextBlock Text="LANGUAGE" Style="{StaticResource Label}" />
+                    <TextBlock Text="{loc:T Settings.GameLanguage}" Style="{StaticResource Label}" />
                     <TextBox x:Name="TLanguage" Style="{StaticResource Field}" />
 
-                    <CheckBox x:Name="CActiveWeb" Content="Use the active web user" />
+                    <CheckBox x:Name="CActiveWeb" Content="{loc:T Settings.ActiveWeb}" />
 
-                    <CheckBox x:Name="CDiagnose" Content="Diagnose problems (may use extra CPU)"
-                              ToolTip="Polls the game every 2 s (about 0.1 to 0.5 percent of one core) and reads its hook log. Nothing runs when this is off." />
-                    <TextBlock Text="Watches this game for hangs, crashes and failed server calls and keeps a small report on this PC."
+                    <CheckBox x:Name="CDiagnose" Content="{loc:T Settings.Diagnose}"
+                              ToolTip="{loc:T Settings.Diagnose.Tip}" />
+                    <TextBlock Text="{loc:T Settings.Diagnose.Hint}"
                                Foreground="{StaticResource SkynetMuted}" FontSize="11" TextWrapping="Wrap" Margin="20,3,0,0" />
-                    <CheckBox x:Name="CDiagDump" Content="Also save a memory dump when the game hangs" Margin="20,8,0,0"
+                    <CheckBox x:Name="CDiagDump" Content="{loc:T Settings.Dump}" Margin="20,8,0,0"
                               IsEnabled="{Binding IsChecked, ElementName=CDiagnose}"
-                              ToolTip="One dump per game (replaced by the next), kept only on this PC, at most 64 MB, never uploaded. A dump can contain passwords or tokens that were in the game's memory." />
-                    <TextBlock Text="Stays on this PC; may contain secrets that were in the game's memory."
+                              ToolTip="{loc:T Settings.Dump.Tip}" />
+                    <TextBlock Text="{loc:T Settings.Dump.Hint}"
                                Foreground="{StaticResource SkynetMuted}" FontSize="11" TextWrapping="Wrap" Margin="40,3,0,0" />
 
+                    <!-- UPDATES section: texts stay English until the update messages are translated (phase L2); the i18n lint skips this block. -->
                     <StackPanel x:Name="PUpdates" Visibility="Collapsed">
                     <Border Height="1" Background="{StaticResource SkynetBorder}" Margin="0,20,0,4" />
                     <TextBlock Text="UPDATES" FontWeight="Bold" FontSize="12" Margin="0,10,0,0" />
@@ -109,10 +111,10 @@
             <Border Grid.Row="2" Background="{StaticResource SkynetBlack}" BorderBrush="{StaticResource SkynetBorder}"
                     BorderThickness="0,1,0,0" Padding="18,12">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button x:Name="BOpenDiag" Content="OPEN DIAGNOSTICS FOLDER" Style="{StaticResource GhostButton}" Click="OpenDiag_Click" Margin="0,0,10,0" Visibility="Collapsed" />
-                    <Button Content="LAUNCH NOW" Style="{StaticResource GhostButton}" Click="Launch_Click" Margin="0,0,10,0" />
-                    <Button Content="CANCEL" Style="{StaticResource GhostButton}" Click="Cancel_Click" Margin="0,0,10,0" />
-                    <Button Content="SAVE" Style="{StaticResource AccentButton}" Click="Save_Click" />
+                    <Button x:Name="BOpenDiag" Content="{loc:T Problem.Open}" Style="{StaticResource GhostButton}" Click="OpenDiag_Click" Margin="0,0,10,0" Visibility="Collapsed" />
+                    <Button Content="{loc:T Settings.LaunchNow}" Style="{StaticResource GhostButton}" Click="Launch_Click" Margin="0,0,10,0" />
+                    <Button Content="{loc:T Common.Cancel}" Style="{StaticResource GhostButton}" Click="Cancel_Click" Margin="0,0,10,0" />
+                    <Button Content="{loc:T Common.Save}" Style="{StaticResource AccentButton}" Click="Save_Click" />
                 </StackPanel>
             </Border>
         </Grid>

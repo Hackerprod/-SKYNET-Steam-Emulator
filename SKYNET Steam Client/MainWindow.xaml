@@ -1,6 +1,7 @@
 <Window x:Class="SKYNET.Client.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:SKYNET.Client.Views"
         Title="SKYNET Steam Client" Icon="pack://application:,,,/Assets/skynet.ico" Height="740" Width="1120"
         WindowStyle="None" ResizeMode="CanResize" WindowStartupLocation="CenterScreen"
         Background="{StaticResource SkynetBlack}" Foreground="{StaticResource SkynetText}"
@@ -47,26 +48,26 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="36,0,0,0">
-                        <TextBlock x:Name="NavDashboard" Text="DASHBOARD" Margin="12,0" FontSize="11" FontWeight="Bold" Cursor="Hand"
+                        <TextBlock x:Name="NavDashboard" Text="{loc:T Nav.Dashboard}" Margin="12,0" FontSize="11" FontWeight="Bold" Cursor="Hand"
                                    Foreground="{StaticResource SkynetAccent}" Tag="Dashboard" MouseLeftButtonDown="Nav_Click" />
-                        <TextBlock x:Name="NavUsers" Text="USERS" Margin="12,0" FontSize="11" FontWeight="Bold" Cursor="Hand"
+                        <TextBlock x:Name="NavUsers" Text="{loc:T Nav.Users}" Margin="12,0" FontSize="11" FontWeight="Bold" Cursor="Hand"
                                    Foreground="{StaticResource SkynetMuted}" Tag="Users" MouseLeftButtonDown="Nav_Click" />
-                        <TextBlock x:Name="NavStats" Text="STATS" Margin="12,0" FontSize="11" FontWeight="Bold" Cursor="Hand"
+                        <TextBlock x:Name="NavStats" Text="{loc:T Nav.Stats}" Margin="12,0" FontSize="11" FontWeight="Bold" Cursor="Hand"
                                    Foreground="{StaticResource SkynetMuted}" Tag="Stats" MouseLeftButtonDown="Nav_Click" />
-                        <TextBlock x:Name="NavAdmin" Text="ADMIN" Margin="12,0" FontSize="11" FontWeight="Bold" Cursor="Hand"
+                        <TextBlock x:Name="NavAdmin" Text="{loc:T Nav.Admin}" Margin="12,0" FontSize="11" FontWeight="Bold" Cursor="Hand"
                                    Foreground="{StaticResource SkynetMuted}" Tag="Admin" MouseLeftButtonDown="Nav_Click"
                                    Visibility="Collapsed" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Content="&#x2699;" Click="Options_Click" Width="34" Height="30" ToolTip="Options"
+                        <Button Content="&#x2699;" Click="Options_Click" Width="34" Height="30" ToolTip="{loc:T Options.WindowTitle}"
                                 Background="Transparent" Foreground="{StaticResource SkynetMuted}" BorderThickness="0"
                                 FontSize="15" Cursor="Hand" />
                         <Button Content="&#x2013;" Click="Minimize_Click" Width="34" Height="30"
                                 Background="Transparent" Foreground="{StaticResource SkynetMuted}" BorderThickness="0"
                                 FontSize="15" Cursor="Hand" />
                         <Button x:Name="MaximizeRestoreButton" Content="&#x25A1;" Click="MaximizeRestore_Click"
-                                Width="34" Height="30" ToolTip="Maximize"
+                                Width="34" Height="30" ToolTip="{loc:T Main.Maximize}"
                                 Background="Transparent" Foreground="{StaticResource SkynetMuted}" BorderThickness="0"
                                 FontSize="12" Cursor="Hand" />
                         <Button Content="&#x2715;" Click="Close_Click" Width="34" Height="30"
@@ -96,11 +97,11 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                <TextBlock x:Name="BannerTitle" Text="Not signed in" FontWeight="Bold" FontSize="14" />
-                                <TextBlock x:Name="BannerText" Foreground="{StaticResource SkynetMuted}" FontSize="12" Margin="0,2,0,0"
-                                           Text="Sign in on the SKYNET web to link this launcher to your account." />
+                                <TextBlock x:Name="BannerTitle" Text="{loc:T Banner.NotSignedIn.Title}" FontWeight="Bold" FontSize="14" />
+                                <TextBlock x:Name="BannerText" Foreground="{StaticResource SkynetMuted}" FontSize="12" Margin="0,2,16,0" TextWrapping="Wrap"
+                                           Text="{loc:T Banner.NotSignedIn.Text}" />
                             </StackPanel>
-                            <Button Grid.Column="1" x:Name="BannerButton" Content="OPEN WEB LOGIN" Style="{StaticResource AccentButton}"
+                            <Button Grid.Column="1" x:Name="BannerButton" Content="{loc:T Banner.OpenLogin}" Style="{StaticResource AccentButton}"
                                     Click="Login_Click" VerticalAlignment="Center" />
                         </Grid>
                     </Border>
@@ -160,22 +161,22 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Text="LIBRARY" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SkynetMuted}" />
-                            <TextBlock x:Name="LibraryCount" Text="0 games" FontSize="20" FontWeight="Bold" Margin="0,2,0,0" />
+                            <TextBlock Text="{loc:T Library.Title}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SkynetMuted}" />
+                            <TextBlock x:Name="LibraryCount" Text="" FontSize="20" FontWeight="Bold" Margin="0,2,0,0" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
                             <TextBox x:Name="SearchBox" Width="180" Margin="0,0,8,0" Style="{StaticResource Field}"
-                                     ToolTip="Search by name or AppID" TextChanged="SearchBox_TextChanged" />
-                            <ComboBox x:Name="SortModeCombo" Width="150" SelectionChanged="SortModeCombo_SelectionChanged">
-                                <ComboBoxItem Content="Recently played" Tag="RecentlyPlayed" />
-                                <ComboBoxItem Content="Name" Tag="Name" />
-                                <ComboBoxItem Content="Date added" Tag="DateAdded" />
-                                <ComboBoxItem Content="AppID" Tag="AppId" />
+                                     ToolTip="{loc:T Library.Search.Tip}" TextChanged="SearchBox_TextChanged" />
+                            <ComboBox x:Name="SortModeCombo" Width="190" SelectionChanged="SortModeCombo_SelectionChanged">
+                                <ComboBoxItem Content="{loc:T Library.Sort.Recent}" Tag="RecentlyPlayed" />
+                                <ComboBoxItem Content="{loc:T Library.Sort.Name}" Tag="Name" />
+                                <ComboBoxItem Content="{loc:T Library.Sort.DateAdded}" Tag="DateAdded" />
+                                <ComboBoxItem Content="{loc:T Library.Sort.AppId}" Tag="AppId" />
                             </ComboBox>
                             <Button x:Name="SortDirectionButton" Content="&#x2193;" Width="36" Height="36" Margin="8,0,0,0"
-                                    Style="{StaticResource GhostButton}" Click="SortDirection_Click" ToolTip="Toggle sort direction" />
+                                    Style="{StaticResource GhostButton}" Click="SortDirection_Click" ToolTip="{loc:T Library.SortDirection.Tip}" />
                         </StackPanel>
-                        <Button Grid.Column="2" Content="+  ADD GAME" Style="{StaticResource AccentButton}"
+                        <Button Grid.Column="2" Content="{loc:T Library.Add}" Style="{StaticResource AccentButton}"
                                 Click="AddGame_Click" VerticalAlignment="Center" />
                     </Grid>
 
@@ -183,7 +184,7 @@
                         <Grid>
                             <TextBlock x:Name="EmptyState" Foreground="{StaticResource SkynetMuted}" FontSize="13"
                                        HorizontalAlignment="Center" Margin="0,60,0,0" TextAlignment="Center"
-                                       Text="No games yet.&#x0a;Click ADD GAME and pick a game executable to get started." />
+                                       Text="{loc:T Library.Empty}" />
                             <ItemsControl x:Name="GamesItems">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -217,7 +218,7 @@
                                                                     Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">
                                                                 <StackPanel Orientation="Horizontal">
                                                                     <Ellipse Width="7" Height="7" Fill="#FF22C55E" VerticalAlignment="Center" />
-                                                                    <TextBlock Text="RUNNING" FontSize="9" FontWeight="Bold" Foreground="#FF22C55E"
+                                                                    <TextBlock Text="{loc:T Card.Running}" FontSize="9" FontWeight="Bold" Foreground="#FF22C55E"
                                                                                Margin="5,0,0,0" VerticalAlignment="Center" />
                                                                 </StackPanel>
                                                             </Border>
@@ -243,7 +244,7 @@
                                                             </Style>
                                                         </Button.Style>
                                                     </Button>
-                                                    <Button Content="SETTINGS" Style="{StaticResource GhostButton}"
+                                                    <Button Content="{loc:T Card.Settings}" Style="{StaticResource GhostButton}"
                                                             Click="Settings_Click" DataContext="{Binding}" Margin="10,0,0,0" />
                                                     <Button Content="&#x2715;" Style="{StaticResource GhostButton}"
                                                             Click="Remove_Click" DataContext="{Binding}" Margin="10,0,0,0" Padding="12,9" />
@@ -264,14 +265,14 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <StackPanel Grid.Row="0" Margin="0,0,0,16">
-                        <TextBlock Text="COMMUNITY" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SkynetMuted}" />
-                        <TextBlock x:Name="UsersCount" Text="Users" FontSize="20" FontWeight="Bold" Margin="0,2,0,0" />
+                        <TextBlock Text="{loc:T Users.Community}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SkynetMuted}" />
+                        <TextBlock x:Name="UsersCount" Text="{loc:T Users.Title}" FontSize="20" FontWeight="Bold" Margin="0,2,0,0" />
                     </StackPanel>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                         <Grid>
                             <TextBlock x:Name="UsersEmpty" Foreground="{StaticResource SkynetMuted}" FontSize="13"
                                        HorizontalAlignment="Center" Margin="0,60,0,0"
-                                       Text="No users to show." Visibility="Collapsed" />
+                                       Text="{loc:T Users.Empty}" Visibility="Collapsed" />
                             <ItemsControl x:Name="UsersItems">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
@@ -311,8 +312,8 @@
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                         <TextBlock Text="&#xf201;" FontFamily="Segoe UI Symbol" FontSize="34"
                                    Foreground="{StaticResource SkynetBorder}" HorizontalAlignment="Center" />
-                        <TextBlock Text="Stats" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,12,0,0" />
-                        <TextBlock Text="Per-game achievements and playtime will appear here."
+                        <TextBlock Text="{loc:T Stats.Title}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                        <TextBlock Text="{loc:T Stats.Text}"
                                    Foreground="{StaticResource SkynetMuted}" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0" />
                     </StackPanel>
                 </Grid>
@@ -330,12 +331,12 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Text="ADMIN" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SkynetMuted}" />
-                            <TextBlock Text="Server overview" FontSize="20" FontWeight="Bold" Margin="0,2,0,0" />
+                            <TextBlock Text="{loc:T Nav.Admin}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SkynetMuted}" />
+                            <TextBlock Text="{loc:T Admin.Overview}" FontSize="20" FontWeight="Bold" Margin="0,2,0,0" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="REFRESH" Style="{StaticResource GhostButton}" Click="AdminRefresh_Click" Margin="0,0,10,0" />
-                            <Button Content="OPEN WEB PANEL" Style="{StaticResource AccentButton}" Click="AdminOpenPanel_Click" />
+                            <Button Content="{loc:T Admin.Refresh}" Style="{StaticResource GhostButton}" Click="AdminRefresh_Click" Margin="0,0,10,0" />
+                            <Button Content="{loc:T Admin.OpenPanel}" Style="{StaticResource AccentButton}" Click="AdminOpenPanel_Click" />
                         </StackPanel>
                     </Grid>
 
@@ -344,27 +345,27 @@
                         <Grid>
                             <TextBlock x:Name="AdminEmpty" Foreground="{StaticResource SkynetMuted}" FontSize="13"
                                        HorizontalAlignment="Center" Margin="0,60,0,0"
-                                       Text="Could not load admin data. This account may not have admin permissions, or the server is unreachable."
+                                       Text="{loc:T Admin.Empty}"
                                        TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" Visibility="Collapsed" />
 
                             <StackPanel x:Name="AdminDataPanel" Visibility="Collapsed">
                                 <UniformGrid Columns="2" Margin="0,0,0,18">
                                     <Border Style="{StaticResource Card}" Margin="0,0,12,0" Padding="16">
                                         <StackPanel>
-                                            <TextBlock Text="SERVER" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SkynetMuted}" />
-                                            <TextBlock Text="{Binding StartedAtText, StringFormat='Started: {0}'}" FontSize="12" Margin="0,8,0,0" />
-                                            <TextBlock Text="{Binding UptimeText, StringFormat='Uptime: {0}'}" FontSize="12" Margin="0,4,0,0" />
-                                            <TextBlock Text="{Binding HostAddressesText, StringFormat='Host addresses: {0}'}" FontSize="12"
+                                            <TextBlock Text="{loc:T Admin.Server}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SkynetMuted}" />
+                                            <TextBlock Text="{loc:F Admin.Started, Path=StartedAtText}" FontSize="12" Margin="0,8,0,0" />
+                                            <TextBlock Text="{loc:F Admin.Uptime, Path=UptimeText}" FontSize="12" Margin="0,4,0,0" />
+                                            <TextBlock Text="{loc:F Admin.HostAddresses, Path=HostAddressesText}" FontSize="12"
                                                        Margin="0,4,0,0" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource Card}" Margin="12,0,0,0" Padding="16">
                                         <StackPanel>
-                                            <TextBlock Text="NETWORK SETTINGS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SkynetMuted}" />
-                                            <TextBlock Text="{Binding AdvertisedIp, StringFormat='Advertised IP: {0}'}" FontSize="12" Margin="0,8,0,0" />
-                                            <TextBlock Text="{Binding DedicatedEnabled, StringFormat='Dedicated servers enabled: {0}'}" FontSize="12" Margin="0,4,0,0" />
-                                            <TextBlock Text="{Binding DedicatedBindIp, StringFormat='Dedicated bind IP: {0}'}" FontSize="12" Margin="0,4,0,0" />
-                                            <TextBlock Text="{Binding DedicatedPortStart, StringFormat='Dedicated port start: {0}'}" FontSize="12" Margin="0,4,0,0" />
+                                            <TextBlock Text="{loc:T Admin.Network}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SkynetMuted}" />
+                                            <TextBlock Text="{loc:F Admin.AdvertisedIp, Path=AdvertisedIp}" FontSize="12" Margin="0,8,0,0" />
+                                            <TextBlock Text="{loc:F Admin.DedicatedEnabled, Path=DedicatedEnabledText}" FontSize="12" Margin="0,4,0,0" />
+                                            <TextBlock Text="{loc:F Admin.DedicatedBindIp, Path=DedicatedBindIp}" FontSize="12" Margin="0,4,0,0" />
+                                            <TextBlock Text="{loc:F Admin.DedicatedPortStart, Path=DedicatedPortStart}" FontSize="12" Margin="0,4,0,0" />
                                         </StackPanel>
                                     </Border>
                                 </UniformGrid>
@@ -381,23 +382,23 @@
                         </Grid>
                         <Border Style="{StaticResource Card}" Padding="16" Margin="0,18,0,0">
                             <StackPanel>
-                                <TextBlock Text="CAPTURE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SkynetMuted}" />
-                                <TextBlock Text="These options apply to the Play button of every game in the library. Captures are stored on the SKYNET server; to stop one, close the game."
+                                <TextBlock Text="{loc:T Capture.Title}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SkynetMuted}" />
+                                <TextBlock Text="{loc:T Capture.Intro}"
                                            FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
-                                <CheckBox x:Name="ToggleEmulation" Content="Emulation" Margin="0,14,0,0" FontSize="12" Foreground="{StaticResource SkynetText}"
+                                <CheckBox x:Name="ToggleEmulation" Content="{loc:T Capture.Emulation}" Margin="0,14,0,0" FontSize="12" Foreground="{StaticResource SkynetText}"
                                           Click="Emulation_Click" />
-                                <TextBlock Text="On: the game starts with the SKYNET emulator. Off: it starts through the real Steam client."
+                                <TextBlock Text="{loc:T Capture.EmulationHint}"
                                            FontSize="11" Foreground="{StaticResource SkynetMuted}" Margin="22,2,0,0" TextWrapping="Wrap" />
-                                <CheckBox x:Name="ToggleGc" Content="Game Coordinator capture" Margin="0,12,0,0" FontSize="12" Foreground="{StaticResource SkynetText}"
+                                <CheckBox x:Name="ToggleGc" Content="{loc:T Capture.Gc}" Margin="0,12,0,0" FontSize="12" Foreground="{StaticResource SkynetText}"
                                           Click="Gc_Click" />
-                                <TextBlock Text="Records the messages between the game and its game coordinator."
+                                <TextBlock Text="{loc:T Capture.GcHint}"
                                            FontSize="11" Foreground="{StaticResource SkynetMuted}" Margin="22,2,0,0" TextWrapping="Wrap" />
-                                <CheckBox x:Name="ToggleNet" Content="Network capture" Margin="0,12,0,0" FontSize="12" Foreground="{StaticResource SkynetText}"
+                                <CheckBox x:Name="ToggleNet" Content="{loc:T Capture.Net}" Margin="0,12,0,0" FontSize="12" Foreground="{StaticResource SkynetText}"
                                           Click="Net_Click" />
-                                <TextBlock Text="Records the network traffic of the game (sockets and decrypted TLS, plus the connections routed through the SKYNET server when its net relay is on)."
+                                <TextBlock Text="{loc:T Capture.NetHint}"
                                            FontSize="11" Foreground="{StaticResource SkynetMuted}" Margin="22,2,0,0" TextWrapping="Wrap" />
                                 <TextBlock x:Name="NetworkStatus" FontSize="11" Foreground="{StaticResource SkynetMuted}" Margin="22,2,0,0" TextWrapping="Wrap" />
-                                <TextBlock x:Name="CaptureStatus" FontSize="12" Margin="0,16,0,0" TextWrapping="Wrap" Text="No capture running." />
+                                <TextBlock x:Name="CaptureStatus" FontSize="12" Margin="0,16,0,0" TextWrapping="Wrap" Text="{loc:T Capture.None}" />
                                 <TextBox x:Name="CaptureFolderText" IsReadOnly="True" BorderThickness="0" Background="Transparent" FontSize="12"
                                          Foreground="{StaticResource SkynetMuted}" Margin="0,4,0,0" TextWrapping="Wrap" />
                             </StackPanel>

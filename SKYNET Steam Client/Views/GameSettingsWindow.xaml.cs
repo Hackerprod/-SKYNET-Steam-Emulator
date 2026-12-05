@@ -50,7 +50,7 @@ public partial class GameSettingsWindow : Window
             _game.AppId = appId;
         else if (!string.IsNullOrWhiteSpace(TAppId.Text))
         {
-            Dialog.Info(this, "Invalid App ID", "App ID must be a number.");
+            Dialog.Info(this, Loc.T("Settings.InvalidAppId.Title"), Loc.T("Settings.InvalidAppId.Text"));
             return false;
         }
 
@@ -67,8 +67,8 @@ public partial class GameSettingsWindow : Window
     {
         var dlg = new OpenFileDialog
         {
-            Title = "Select the game executable",
-            Filter = "Game executable (*.exe)|*.exe|All files (*.*)|*.*",
+            Title = Loc.T("File.SelectExe"),
+            Filter = Loc.T("File.ExeFilter"),
             CheckFileExists = true
         };
         if (dlg.ShowDialog(this) != true) return;
@@ -88,7 +88,7 @@ public partial class GameSettingsWindow : Window
     {
         if (_updateCts != null)
         {
-            Dialog.Info(this, "Update in progress", "Wait for the update to finish, or cancel it, before starting the game.");
+            Dialog.Info(this, Loc.T("Settings.UpdateBusy.Title"), Loc.T("Settings.UpdateBusy.Text"));
             return;
         }
         if (!Apply()) return;
@@ -102,7 +102,7 @@ public partial class GameSettingsWindow : Window
         if (result == null) return;
         if (!result.Success)
         {
-            Dialog.Info(this, "Launch failed", result.Error ?? "Unknown error");
+            Dialog.Info(this, Loc.T("Dlg.LaunchFailed"), result.Error ?? Loc.T("Dlg.UnknownError"));
             return;
         }
         DialogResult = true;

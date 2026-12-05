@@ -174,18 +174,18 @@ public sealed class RealSteamCapture
     {
         Process? proc;
         lock (_gate) proc = _process;
-        if (proc == null && _starting) return "Waiting for Steam to start " + _gameName + "...";
+        if (proc == null && _starting) return Loc.T("Capture.Status.Waiting", _gameName);
         if (proc == null && _failure.Length > 0) return _failure;
         if (proc == null)
         {
-            if (!_everStarted || _session == null) return "No capture running.";
+            if (!_everStarted || _session == null) return Loc.T("Capture.None");
             RefreshInfo();
-            if (_info == null) return "Capture ended; the server has not answered yet.";
-            return "Capture of " + _gameName + " finished: " + Counts() + ".";
+            if (_info == null) return Loc.T("Capture.Status.EndedNoAnswer");
+            return Loc.T("Capture.Status.Finished", _gameName, Counts());
         }
         RefreshInfo();
-        if (_info == null) return "Capturing " + _gameName + " (pid " + proc.Id + "): the server has not received anything yet.";
-        return "Capturing " + _gameName + " (pid " + proc.Id + "): " + Counts() + ".";
+        if (_info == null) return Loc.T("Capture.Status.NothingYet", _gameName, proc.Id);
+        return Loc.T("Capture.Status.Running", _gameName, proc.Id, Counts());
     }
 
     // gc file: the hook-loaded and gc-interface-hooked markers + one record per message; net file: the recorder's records; flows: the server relay's own HTTP exchanges
@@ -195,11 +195,11 @@ public sealed class RealSteamCapture
         if (_gc)
         {
             var n = _info?.Records("gc") ?? 0;
-            parts.Add(n < 2 ? "waiting for the game coordinator interface" : (n - 2) + " game coordinator messages");
+            parts.Add(n < 2 ? Loc.T("Capture.Counts.WaitingGc") : Loc.N("Capture.Counts.Gc.one", "Capture.Counts.Gc.other", n - 2));
         }
         if (_net)
-            parts.Add((_info?.Records("net") ?? 0) + " network records, " + (_info?.Records("flows") ?? 0) + " relayed requests");
-        return string.Join("; ", parts) + " on the server";
+            parts.Add(Loc.T("Capture.Counts.Net", _info?.Records("net") ?? 0, _info?.Records("flows") ?? 0));
+        return Loc.T("Capture.Counts.OnServer", string.Join("; ", parts));
     }
 
     private void RefreshInfo()

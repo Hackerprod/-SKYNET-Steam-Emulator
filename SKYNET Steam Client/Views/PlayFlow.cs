@@ -19,7 +19,7 @@ public static class PlayFlow
         var cfg = App.Store.Config;
         // A half-applied update is a warning, never a wall: the player decides, and UPDATE in the game's settings finishes it.
         var unfinished = SKYNET.Client.Services.Updates.InstallRecord.UnfinishedMessage(game.ExecutablePath);
-        if (unfinished != null && !Dialog.Confirm(owner, "Unfinished update", unfinished, "LAUNCH ANYWAY", cancelIsDefault: true)) return null;
+        if (unfinished != null && !Dialog.Confirm(owner, Loc.T("Play.UnfinishedTitle"), unfinished, Loc.T("Play.LaunchAnyway"), cancelIsDefault: true)) return null;
         if (user?.IsAdmin != true || cfg.Emulation)
         {
             // One query per launch, off the UI thread; the certificate step and the launch both use its answer.
@@ -33,24 +33,21 @@ public static class PlayFlow
         if (!cfg.GcCapture && !cfg.NetworkCapture)
         {
             var realAppId = GameLauncher.ResolveAppId(game);
-            if (realAppId == 0) { Dialog.Info(owner, "Play", "The game has no AppID, so Steam cannot be asked to start it."); return null; }
+            if (realAppId == 0) { Dialog.Info(owner, Loc.T("Play.Title"), Loc.T("Play.NoAppId")); return null; }
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("steam://run/" + realAppId) { UseShellExecute = true }); }
-            catch (Exception ex) { Dialog.Info(owner, "Play", "Steam could not be asked to start the game: " + ex.Message); }
+            catch (Exception ex) { Dialog.Info(owner, Loc.T("Play.Title"), Loc.T("Play.SteamFailed", ex.Message)); }
             return null;
         }
         var refusal = App.RealCapture.Preflight(game);
-        if (refusal != null) { Dialog.Info(owner, "Capture", refusal); return null; }
+        if (refusal != null) { Dialog.Info(owner, Loc.T("Play.CaptureTitle"), refusal); return null; }
 
-        var what = cfg.GcCapture && cfg.NetworkCapture ? "the game coordinator messages and the network traffic" : cfg.GcCapture ? "the game coordinator messages" : "the network traffic";
-        var message = "This starts the game with the REAL Steam and attaches a recording component to the game process. " +
-                      "Launching a game with an injected component can be detected by Valve Anti-Cheat and may get this Steam account banned: use an account you accept that risk for.\n\n" +
-                      "The capture records " + what + " of this account (account id, friends, party and lobby data, inventory, tokens and similar). " +
-                      "It is sent to the SKYNET server and stored there; share it only with the developer.\n\nContinue?";
-        if (RealSteamCapture.SteamLooksSignedOut()) message += "\n\nSteam does not appear to be signed in.";
-        if (!Dialog.Confirm(owner, "Start capture", message, "START", cancelIsDefault: true)) return null;
+        var what = Loc.T(cfg.GcCapture && cfg.NetworkCapture ? "Play.What.Both" : cfg.GcCapture ? "Play.What.Gc" : "Play.What.Net");
+        var message = Loc.T("Play.CaptureWarn", what);
+        if (RealSteamCapture.SteamLooksSignedOut()) message += "\n\n" + Loc.T("Play.SignedOut");
+        if (!Dialog.Confirm(owner, Loc.T("Play.StartTitle"), message, Loc.T("Play.Start"), cancelIsDefault: true)) return null;
 
         var error = App.RealCapture.Start(game, cfg.GcCapture, cfg.NetworkCapture);
-        if (error != null) Dialog.Info(owner, "Capture", error);
+        if (error != null) Dialog.Info(owner, Loc.T("Play.CaptureTitle"), error);
         return null;
     }
 

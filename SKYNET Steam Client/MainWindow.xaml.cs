@@ -22,6 +22,13 @@ public partial class MainWindow : Window
     private SessionResult? _session;
     private bool _loadingSortUi;
     private readonly System.Threading.CancellationTokenSource _presenceCts = new();
+    private readonly bool _offline;
+    private AdminOverview? _adminOverview;
+    private List<UserItemVm> _userCards = new();
+    private int? _usersCount;
+
+    /// <summary>Self-check only: the game cards as the dashboard shows them.</summary>
+    internal IEnumerable<GameCardVm> Cards => _cards;
 
     // How long the server may hold one event poll. Must stay well under the server's
     // presence timeout (90s by default): every poll refreshes the launcher session.
@@ -29,9 +36,16 @@ public partial class MainWindow : Window
     private static readonly TimeSpan UsersRefreshInterval = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan UsersRefreshMinGap = TimeSpan.FromSeconds(2);
 
-    public MainWindow()
+    public MainWindow() : this(false) { }
+
+    /// <summary>
+    /// <paramref name="offline"/>: no capture timer, no session and presence loop, nothing sent to the server or written to the config; the window shows only what the caller
+    /// feeds it (<see cref="ShowDesignData"/>). Used by the self-check, which renders and switches the language of the real window without a server.
+    /// </summary>
+    internal MainWindow(bool offline)
     {
         InitializeComponent();
+        _offline = offline;
         _cardsView = CollectionViewSource.GetDefaultView(_cards);
         _cardsView.Filter = FilterCard;
         GamesItems.ItemsSource = _cardsView;
@@ -40,16 +54,21 @@ public partial class MainWindow : Window
         App.Launcher.DiagFinished += OnDiagFinished;
         StateChanged += (_, _) => UpdateMaximizeGlyph();
         UpdateMaximizeGlyph();
+        // Texts set in code (counts, banner, status lines, card labels) are produced again when the language changes; XAML texts follow by binding. The window is never rebuilt.
+        Loc.LanguageChanged += OnLanguageChanged;
 
         // The capture service outlives view switches; its status is refreshed while the admin view is open or a capture is running.
         App.RealCapture.Exited += () => Dispatcher.BeginInvoke(new Action(RefreshCaptureUi));
-        var captureTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        captureTimer.Tick += (_, _) => { if (AdminView.Visibility == Visibility.Visible || App.RealCapture.IsBusy) RefreshCaptureUi(); };
-        captureTimer.Start();
+        if (!offline)
+        {
+            var captureTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            captureTimer.Tick += (_, _) => { if (AdminView.Visibility == Visibility.Visible || App.RealCapture.IsBusy) RefreshCaptureUi(); };
+            captureTimer.Start();
+        }
 
         InitSortUi();
         LoadGames();
-        Loaded += async (_, _) =>
+        if (!offline) Loaded += async (_, _) =>
         {
             await RefreshSessionAsync();
             // Keeps running while hidden to tray, like the Steam client.
@@ -185,9 +204,21 @@ public partial class MainWindow : Window
         if (selfSteamId != 0)
             users = users.Where(u => u.SteamId != selfSteamId).ToList();
 
-        UsersItems.ItemsSource = users.Select(u => new UserItemVm(u, ResolveGameName)).ToList();
-        UsersCount.Text = users.Count == 1 ? "1 user" : $"{users.Count} users";
+        ShowUsers(users);
+    }
+
+    private void ShowUsers(IReadOnlyList<WebUser> users)
+    {
+        _userCards = users.Select(u => new UserItemVm(u, ResolveGameName)).ToList();
+        UsersItems.ItemsSource = _userCards;
+        _usersCount = users.Count;
+        ShowUsersCount();
         UsersEmpty.Visibility = users.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ShowUsersCount()
+    {
+        if (_usersCount is int n) UsersCount.Text = Loc.N("Users.Count.one", "Users.Count.other", n);
     }
 
     private async Task LoadAdminAsync()
@@ -203,9 +234,45 @@ public partial class MainWindow : Window
             return;
         }
 
+        ShowAdmin(overview);
+    }
+
+    private void ShowAdmin(AdminOverview overview)
+    {
+        _adminOverview = overview;
         AdminDataPanel.DataContext = new AdminOverviewVm(overview);
         AdminDataPanel.Visibility = Visibility.Visible;
         AdminEmpty.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>The language changed: every text this window sets in code is produced again (XAML texts follow by binding). Queued to the UI thread; never blocks the switch.</summary>
+    private void OnLanguageChanged()
+    {
+        var d = Dispatcher;
+        if (d.HasShutdownStarted) return;
+        try { d.BeginInvoke(new Action(RelabelAll)); } catch (Exception) { /* shutting down */ }
+    }
+
+    private void RelabelAll()
+    {
+        UpdateMaximizeGlyph();
+        SaveAndRefreshCounts();
+        foreach (var c in _cards) c.RefreshLanguage();
+        ShowUsersCount();
+        foreach (var u in _userCards) u.RefreshLanguage();
+        if (_session != null) BuildUserPanel(_session);
+        if (_adminOverview != null) AdminDataPanel.DataContext = new AdminOverviewVm(_adminOverview);
+        RefreshCaptureUi();
+    }
+
+    /// <summary>Self-check only: puts the given session, users and admin overview on screen as if the server had answered.</summary>
+    internal void ShowDesignData(SessionResult session, IReadOnlyList<WebUser> users, AdminOverview? overview)
+    {
+        _session = session;
+        BuildUserPanel(session);
+        NavAdmin.Visibility = session.User?.IsAdmin == true ? Visibility.Visible : Visibility.Collapsed;
+        ShowUsers(users);
+        if (overview != null) ShowAdmin(overview);
     }
 
     private void AdminRefresh_Click(object sender, RoutedEventArgs e) => _ = LoadAdminAsync();
@@ -234,7 +301,7 @@ public partial class MainWindow : Window
 
         var svc = App.RealCapture;
         CaptureStatus.Text = svc.Status();
-        CaptureFolderText.Text = svc.Session is { } session ? "Saved on the server: " + session : "";
+        CaptureFolderText.Text = svc.Session is { } session ? Loc.T("Capture.SavedOnServer", session) : "";
         RefreshNetworkUi();
     }
 
@@ -262,9 +329,9 @@ public partial class MainWindow : Window
 
     private void RefreshNetworkUi()
     {
-        if (!App.Store.Config.NetworkCapture) { NetworkStatus.Text = "Network capture is off."; return; }
+        if (!App.Store.Config.NetworkCapture) { NetworkStatus.Text = Loc.T("Capture.Net.Off"); return; }
 
-        if (DateTime.UtcNow - _relayAskedUtc > TimeSpan.FromSeconds(10) && System.Threading.Interlocked.CompareExchange(ref _relayBusy, 1, 0) == 0)
+        if (!_offline && DateTime.UtcNow - _relayAskedUtc > TimeSpan.FromSeconds(10) && System.Threading.Interlocked.CompareExchange(ref _relayBusy, 1, 0) == 0)
         {
             _relayAskedUtc = DateTime.UtcNow;
             var url = App.Server.BaseUrl;
@@ -279,14 +346,11 @@ public partial class MainWindow : Window
             });
         }
 
-        var text = "Network capture is on: games started from this client send their traffic to the SKYNET server (one session per game start).";
-        if (_relayAsked && _relayInfo == null) text = "Network capture is on, but the SKYNET server did not answer: a game started now is not recorded.";
+        var text = Loc.T("Capture.Net.On");
+        if (_relayAsked && _relayInfo == null) text = Loc.T("Capture.Net.NoAnswer");
         else if (_relayInfo is { Listening: true })
-        {
-            text += " Net relay listening on port " + _relayInfo.Port;
-            text += NetRelayCa.IsInstalled(_relayInfo.CaThumbprint) ? " (its certificate is trusted by this Windows user)." : " (its certificate is not installed for this Windows user).";
-        }
-        else if (_relayAsked) text += " The server's net relay is not listening.";
+            text += " " + Loc.T(NetRelayCa.IsInstalled(_relayInfo.CaThumbprint) ? "Capture.Net.ListeningTrusted" : "Capture.Net.ListeningUntrusted", _relayInfo.Port);
+        else if (_relayAsked) text += " " + Loc.T("Capture.Net.NotListening");
         NetworkStatus.Text = text;
     }
 
@@ -305,34 +369,29 @@ public partial class MainWindow : Window
         var url = App.Server.BaseUrl;
         if (turnOn)
         {
-            var message = "Every game you start from this client sends a record of what it sends and receives, including TLS traffic after decryption, to the SKYNET server: " +
-                          "tokens, tickets, account and chat data can be in it. It is stored on the server only; share it only with the developer.\n\n" +
-                          "The server can also route the game's outgoing connections through its net relay. To read the encrypted ones, this also installs the SKYNET relay certificate " +
-                          "as a trusted root for your Windows user (Windows asks you to confirm). A game that runs as another or an elevated user looks at a different store and does not trust it.\n\n" +
-                          "It slows the game down a little. It applies to the next game you start.\n\nContinue?";
-            if (!Views.Dialog.Confirm(this, "Network capture", message, "ENABLE", cancelIsDefault: true)) { RefreshCaptureUi(); return; }
+            if (!Views.Dialog.Confirm(this, Loc.T("CaptureDlg.Title"), Loc.T("CaptureDlg.Confirm"), Loc.T("CaptureDlg.Enable"), cancelIsDefault: true)) { RefreshCaptureUi(); return; }
 
             var problem = "";
             var info = await App.Server.GetNetRelayInfoAsync(url);
-            if (info == null) problem = "The SKYNET server did not answer, so no relay certificate was installed.";
+            if (info == null) problem = Loc.T("CaptureDlg.NoAnswer");
             else if (info.CaThumbprint.Length > 0 && !NetRelayCa.IsInstalled(info.CaThumbprint))
             {
                 var der = await App.Server.GetNetRelayCaAsync(url);
-                if (der == null) problem = "The relay certificate could not be downloaded from the server.";
-                else if (!string.Equals(NetRelayCa.Thumbprint(der), info.CaThumbprint, StringComparison.OrdinalIgnoreCase)) problem = "The relay certificate does not match the thumbprint the server reports; it was not installed.";
+                if (der == null) problem = Loc.T("CaptureDlg.NoDownload");
+                else if (!string.Equals(NetRelayCa.Thumbprint(der), info.CaThumbprint, StringComparison.OrdinalIgnoreCase)) problem = Loc.T("CaptureDlg.Mismatch");
                 else
                 {
                     try { NetRelayCa.Install(der); }
-                    catch (Exception ex) { problem = "The relay certificate was not installed: " + ex.Message; }
+                    catch (Exception ex) { problem = Loc.T("CaptureDlg.NotInstalled", ex.Message); }
                 }
             }
-            if (problem.Length > 0) Views.Dialog.Info(this, "Network capture", problem + "\n\nThe capture is on; encrypted connections that need the relay certificate will not be readable.");
+            if (problem.Length > 0) Views.Dialog.Info(this, Loc.T("CaptureDlg.Title"), problem + "\n\n" + Loc.T("CaptureDlg.ProblemTail"));
         }
         else if (NetRelayCa.AnyInstalled() &&
-                 Views.Dialog.Confirm(this, "Network capture", "Remove the SKYNET relay certificate from this Windows user's trusted roots?", "REMOVE", cancelIsDefault: true))
+                 Views.Dialog.Confirm(this, Loc.T("CaptureDlg.Title"), Loc.T("CaptureDlg.RemoveText"), Loc.T("Common.Remove"), cancelIsDefault: true))
         {
             try { NetRelayCa.RemoveAll(); }
-            catch (Exception ex) { Views.Dialog.Info(this, "Network capture", "The relay certificate was not removed: " + ex.Message); }
+            catch (Exception ex) { Views.Dialog.Info(this, Loc.T("CaptureDlg.Title"), Loc.T("CaptureDlg.NotRemoved", ex.Message)); }
         }
         App.Store.Config.NetworkCapture = turnOn;
         App.Store.Save();
@@ -417,7 +476,7 @@ public partial class MainWindow : Window
 
     private void SaveAndRefreshCounts()
     {
-        LibraryCount.Text = _cards.Count == 1 ? "1 game" : $"{_cards.Count} games";
+        LibraryCount.Text = Loc.N("Library.Count.one", "Library.Count.other", _cards.Count);
         UpdateEmptyState();
     }
 
@@ -425,12 +484,12 @@ public partial class MainWindow : Window
     {
         if (_cards.Count == 0)
         {
-            EmptyState.Text = "No games yet.\nClick ADD GAME and pick a game executable to get started.";
+            EmptyState.Text = Loc.T("Library.Empty");
             EmptyState.Visibility = Visibility.Visible;
         }
         else if (_cardsView.IsEmpty)
         {
-            EmptyState.Text = "No games match your search.";
+            EmptyState.Text = Loc.T("Library.NoMatch");
             EmptyState.Visibility = Visibility.Visible;
         }
         else
@@ -493,15 +552,15 @@ public partial class MainWindow : Window
         LoginBanner.Visibility = Visibility.Visible;
         if (session.Status == SessionStatus.ServerUnavailable)
         {
-            BannerTitle.Text = "Server unavailable";
-            BannerText.Text = $"Could not reach the SKYNET server at {App.Store.Config.ServerUrl}. Set the server address or auto-detect it.";
-            BannerButton.Content = "SERVER OPTIONS";
+            BannerTitle.Text = Loc.T("Banner.Unavailable.Title");
+            BannerText.Text = Loc.T("Banner.Unavailable.Text", App.Store.Config.ServerUrl);
+            BannerButton.Content = Loc.T("Banner.ServerOptions");
         }
         else
         {
-            BannerTitle.Text = "Not signed in";
-            BannerText.Text = "Sign in on the SKYNET web to link this launcher to your account.";
-            BannerButton.Content = "OPEN WEB LOGIN";
+            BannerTitle.Text = Loc.T("Banner.NotSignedIn.Title");
+            BannerText.Text = Loc.T("Banner.NotSignedIn.Text");
+            BannerButton.Content = Loc.T("Banner.OpenLogin");
         }
     }
 
@@ -511,7 +570,7 @@ public partial class MainWindow : Window
         ProfileDisplayName.Text = user.DisplayName;
 
         var isOnline = user.Online;
-        ProfileStatusText.Text = isOnline ? "ONLINE" : "OFFLINE";
+        ProfileStatusText.Text = Loc.T(isOnline ? "Status.Online" : "Status.Offline");
         ProfileStatusText.Foreground = (Brush)FindResource(isOnline ? "SkynetAccent" : "SkynetMuted");
         ProfileStatusDot.Fill = (Brush)FindResource(isOnline ? "SkynetAccent" : "SkynetMuted");
 
@@ -576,11 +635,12 @@ public partial class MainWindow : Window
     {
         var maximized = WindowState == WindowState.Maximized;
         MaximizeRestoreButton.Content = maximized ? "❐" : "□";
-        MaximizeRestoreButton.ToolTip = maximized ? "Restore" : "Maximize";
+        MaximizeRestoreButton.ToolTip = Loc.T(maximized ? "Main.Restore" : "Main.Maximize");
     }
 
     protected override void OnClosed(EventArgs e)
     {
+        Loc.LanguageChanged -= OnLanguageChanged;
         _presenceCts.Cancel();
         base.OnClosed(e);
     }
@@ -623,7 +683,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            Views.Dialog.Info(this, "Open web", ex.Message);
+            Views.Dialog.Info(this, Loc.T("Dlg.OpenWeb"), ex.Message);
         }
     }
 
@@ -633,8 +693,8 @@ public partial class MainWindow : Window
     {
         var dlg = new OpenFileDialog
         {
-            Title = "Select the game executable",
-            Filter = "Game executable (*.exe)|*.exe|All files (*.*)|*.*",
+            Title = Loc.T("File.SelectExe"),
+            Filter = Loc.T("File.ExeFilter"),
             CheckFileExists = true
         };
         if (dlg.ShowDialog(this) != true) return;
@@ -681,22 +741,23 @@ public partial class MainWindow : Window
         if (result == null) { RefreshCaptureUi(); return; }
         if (!result.Success)
         {
-            Views.Dialog.Info(this, "Launch failed", result.Error ?? "Unknown error");
+            Views.Dialog.Info(this, Loc.T("Dlg.LaunchFailed"), result.Error ?? Loc.T("Dlg.UnknownError"));
             return;
         }
         vm.RunningProcess = result.Process;
         vm.IsRunning = true;
-        if (GameLauncher.DiagnosisEnabled(vm.Game, new LaunchOptions())) vm.DiagStatus = "Diagnosing...";
+        if (GameLauncher.DiagnosisEnabled(vm.Game, new LaunchOptions())) vm.SetDiagStatus(() => Loc.T("Card.Diagnosing"));
     }
 
     /// <summary>A diagnosed game changed state: the muted line under the running game (never a popup while the game has the focus).</summary>
-    private void OnDiagStatus(GameEntry game, Diag.VerdictResult v)
+    internal void OnDiagStatus(GameEntry game, Diag.VerdictResult v)
     {
         Dispatcher.BeginInvoke(new Action(() =>
         {
             var vm = _cards.FirstOrDefault(c => c.Game.Id == game.Id);
             if (vm == null || !vm.IsRunning) return;
-            vm.DiagStatus = v.State == Diag.VerdictState.Ok ? "Diagnosing... ok" : v.Summary + (v.Confidence.Length > 0 ? " (" + v.Confidence + ", a hypothesis)" : "");
+            // The verdict sentence itself is the diagnostics report's English text; the wrapper around it follows the language.
+            vm.SetDiagStatus(() => v.State == Diag.VerdictState.Ok ? Loc.T("Card.DiagnosingOk") : v.Confidence.Length > 0 ? Loc.T("Card.DiagHypothesis", v.Summary, ConfidenceWord(v.Confidence)) : v.Summary);
         }));
     }
 
@@ -709,15 +770,26 @@ public partial class MainWindow : Window
         {
             if (!IsVisible) return;
             var v = report.Verdict;
-            var text = report.Game.Name + ": " + v.Summary + (v.Confidence.Length > 0 ? " (" + v.Confidence + " confidence)" : "") + (report.WorstWasEarlier ? "\n(seen during the run; the game ended normally)" : "") + "\n\n" +
-                       string.Join("\n", v.Evidence.Take(4)) + "\n\nThis is a hypothesis built from the evidence above, not a proof.";
-            if (report.BundleDir == null) { Views.Dialog.Info(this, "Problem detected", text); return; }
-            if (Views.Dialog.Confirm(this, "Problem detected", text + "\nA small report was saved on this PC.", "OPEN DIAGNOSTICS FOLDER", cancelText: "CLOSE"))
+            // The verdict summary and its evidence lines are the report's English text (they are also stored in verdict.json); everything around them is translated.
+            var head = v.Confidence.Length > 0 ? Loc.T("Problem.Head", report.Game.Name, v.Summary, ConfidenceWord(v.Confidence)) : Loc.T("Problem.HeadNoConf", report.Game.Name, v.Summary);
+            var text = head + (report.WorstWasEarlier ? "\n" + Loc.T("Problem.Earlier") : "") + "\n\n" +
+                       string.Join("\n", v.Evidence.Take(4)) + "\n\n" + Loc.T("Problem.Hypothesis");
+            if (report.BundleDir == null) { Views.Dialog.Info(this, Loc.T("Problem.Title"), text); return; }
+            if (Views.Dialog.Confirm(this, Loc.T("Problem.Title"), text + "\n" + Loc.T("Problem.Saved"), Loc.T("Problem.Open"), cancelText: Loc.T("Common.Close")))
             {
                 try { System.Diagnostics.Process.Start("explorer.exe", "\"" + report.BundleDir + "\""); } catch { }
             }
         }));
     }
+
+    /// <summary>The report's confidence code ("low", "medium", "high") in the current language; an unknown code is shown as it is.</summary>
+    private static string ConfidenceWord(string confidence) => confidence switch
+    {
+        "low" => Loc.T("Conf.low"),
+        "medium" => Loc.T("Conf.medium"),
+        "high" => Loc.T("Conf.high"),
+        _ => confidence
+    };
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
@@ -737,8 +809,8 @@ public partial class MainWindow : Window
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not GameCardVm vm) return;
-        if (!Views.Dialog.Confirm(this, "Remove game",
-                $"Remove \"{vm.Game.Name}\" from the library?", "REMOVE")) return;
+        if (!Views.Dialog.Confirm(this, Loc.T("Remove.Title"),
+                Loc.T("Remove.Text", vm.Game.Name), Loc.T("Common.Remove"))) return;
 
         App.Store.Config.Games.RemoveAll(g => g.Id == vm.Game.Id);
         Diag.DiagBundles.DeleteFor(vm.Game.Id);
