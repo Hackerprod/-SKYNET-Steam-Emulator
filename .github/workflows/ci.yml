@@ -99,8 +99,12 @@ jobs:
         shell: pwsh
         run: |
           $out = & "DeveloperTools/SkynetHookCheck/bin/Release/net472/SkynetHookCheck.exe" selftest | Out-String
+          $code = $LASTEXITCODE
           Write-Output $out
-          if ($LASTEXITCODE -ne 0 -or $out -notmatch "247 interface objects, 7374 slots built, 0 problems") {
+          if ($code -ne 0 -or $out -notmatch "247 interface objects, 7374 slots built, 0 problems") {
+            # Shown as annotations so the cause is visible without opening the log.
+            Write-Output "::error::selftest exit code $code"
+            $out -split "`r?`n" | Where-Object { $_ -match '(?i)FAIL|failed [1-9]|[1-9][0-9]* problems|exception|expected' } | Select-Object -First 15 | ForEach-Object { Write-Output ("::error::" + $_.Trim()) }
             Write-Error "selftest did not report the expected totals"
             exit 1
           }
