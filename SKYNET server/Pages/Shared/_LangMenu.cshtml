@@ -4,11 +4,11 @@
 @model string
 @* The language menu (names shown in their own language, never translated). Used by the app shell header and, alone, by the pages that have no shell (login, register, setup). The model is an extra CSS class. *@
 @{
-    var lang = SkynetLocalization.NormalizeLanguage(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) ?? SkynetLocalization.DefaultLanguage;
+    var lang = SkynetLocalization.CurrentLanguage;
     var currentUrl = Context.Request.GetEncodedPathAndQuery();
     var returnUrl = Uri.EscapeDataString(currentUrl.Length <= 1500 ? currentUrl : "/");
     Func<string, string> langHref = code => SkynetLocalization.LangPath + "?lang=" + code + "&returnUrl=" + returnUrl;
-    Func<string, string> langName = code => code == "es" ? "Español" : "English";
+    Func<string, string> langName = LanguagePacks.NativeName;
 }
 <details class="@(("sn-lang " + Model).Trim())">
     <summary class="sn-lang-btn" title="@L["Layout.Lang.Change"]" aria-label="@L["Layout.Lang.Change"]">

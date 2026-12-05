@@ -24,9 +24,9 @@ public partial class OptionsWindow : Window
         CCloseToTray.IsChecked = config.CloseMinimizesToTray;
 
         // Interface language: each language under its own name (never translated). Choosing one previews it at once; SAVE keeps it, CANCEL restores the previous one.
-        foreach (var code in new[] { Loc.English, Loc.Spanish })
+        foreach (var code in Loc.Languages)
             CUiLanguage.Items.Add(new ComboBoxItem { Content = Loc.NativeName(code), Tag = code });
-        CUiLanguage.SelectedIndex = Loc.Language == Loc.Spanish ? 1 : 0;
+        CUiLanguage.SelectedIndex = Math.Max(0, Loc.Languages.ToList().IndexOf(Loc.Language));
     }
 
     protected override void OnClosed(EventArgs e)

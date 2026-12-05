@@ -25,7 +25,7 @@ public static class UiText
     private static readonly Lazy<Dictionary<string, string>> ValueIndex = new(() => BuildIndex(ValuePrefixes).Exact);
     private static readonly ConcurrentDictionary<string, string> Cache = new(StringComparer.Ordinal);
 
-    public static string T(string key, params object[] args) => Format(SkynetClientText.Text(key, CultureInfo.CurrentUICulture), args);
+    public static string T(string key, params object[] args) => LanguagePacks.Format(key, SkynetClientText.Text(key, CultureInfo.CurrentUICulture), args, CultureInfo.InvariantCulture);
 
     /// <summary>
     /// The localized text of a service message; an unknown text is returned unchanged (English). A text the service built from several

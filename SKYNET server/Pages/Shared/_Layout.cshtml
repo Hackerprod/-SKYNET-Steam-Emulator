@@ -5,12 +5,12 @@
 @inject SteamApiStateService SteamState
 @inject SkynetClientText ClientText
 @{
-    // UI language of this request (en or es); the names are shown in their own language and are never translated.
-    var lang = SkynetLocalization.NormalizeLanguage(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) ?? SkynetLocalization.DefaultLanguage;
+    // UI language of this request ; the names are shown in their own language and are never translated.
+    var lang = SkynetLocalization.CurrentLanguage;
     var currentUrl = Context.Request.GetEncodedPathAndQuery();
     var returnUrl = Uri.EscapeDataString(currentUrl.Length <= 1500 ? currentUrl : "/");
     Func<string, string> langHref = code => SkynetLocalization.LangPath + "?lang=" + code + "&returnUrl=" + returnUrl;
-    Func<string, string> langName = code => code == "es" ? "Español" : "English";
+    Func<string, string> langName = LanguagePacks.NativeName;
     var currentPage = ViewContext.RouteData.Values["page"]?.ToString() ?? string.Empty;
     var useAppShell = ViewData["UseAppShell"] as bool? ?? true;
     var token = Context.Request.Cookies[SteamApiStateService.WebSessionCookieName];
@@ -249,7 +249,7 @@
                 <div class="p-3 border-t border-skynet-border shrink-0">
                     <div class="mb-2">
                         <p class="text-[10px] text-skynet-muted uppercase tracking-widest mb-2"><i class="fas fa-globe mr-1" aria-hidden="true"></i>@L["Layout.Lang.Label"]</p>
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-2">
                             @foreach (var code in SkynetLocalization.Languages)
                             {
                                 <a href="@langHref(code)" lang="@code" hreflang="@code" class="sn-lang-opt sn-lang-opt-box" aria-current="@(code == lang ? "true" : null)">@langName(code)</a>

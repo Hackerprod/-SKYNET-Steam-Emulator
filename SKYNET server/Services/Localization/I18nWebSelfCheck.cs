@@ -47,6 +47,8 @@ public static partial class I18nWebSelfCheck
             Lint(Check);
             Background(Check);
             RunHttp(work, Check);
+            PackUnits(work, Check);
+            RunHttp(Path.Combine(work, "packs-host"), Check, withPacks: true);
         }
         catch (Exception ex)
         {
@@ -254,8 +256,10 @@ public static partial class I18nWebSelfCheck
         }
     }
 
-    private static void RunHttp(string work, Action<bool, string> check)
+    private static void RunHttp(string work, Action<bool, string> check, bool withPacks = false)
     {
+        Directory.CreateDirectory(work);
+        if (withPacks) InstallFakePacks(work, out _);
         var fixture = new GcSwitchSelfCheck.Fixture(work);
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -334,6 +338,12 @@ public static partial class I18nWebSelfCheck
             {
                 var response = http.SendAsync(request).GetAwaiter().GetResult();
                 return (response.StatusCode, response.Content.ReadAsStringAsync().GetAwaiter().GetResult(), response);
+            }
+
+            if (withPacks)
+            {
+                try { PackHttp(Req, Send, check); } finally { LanguagePacks.Initialize(); }
+                return;
             }
 
             // ---- /lang ----------------------------------------------------------------------------------------------------------

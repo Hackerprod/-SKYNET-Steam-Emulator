@@ -100,6 +100,17 @@ public partial class App : Application
         // Self-check of the read-only update check (no window, no config load): SKYNET Steam Client.exe --verify-launcher-updates [--out <file>]
         if (e.Args.Any(a => string.Equals(a, "--verify-launcher-updates", StringComparison.OrdinalIgnoreCase))) { Environment.Exit(Services.Updates.UpdateSelfCheck.Run(e.Args)); return; }
 
+        // Template for a new interface language (no window, no config load): SKYNET Steam Client.exe --export-language-template <file.json>
+        var exportAt = Array.FindIndex(e.Args, a => string.Equals(a, "--export-language-template", StringComparison.OrdinalIgnoreCase));
+        if (exportAt >= 0)
+        {
+            var target = exportAt + 1 < e.Args.Length ? e.Args[exportAt + 1] : null;
+            if (string.IsNullOrWhiteSpace(target)) { Console.Error.WriteLine("Usage: --export-language-template <file.json>"); Environment.Exit(2); return; }
+            try { Loc.ExportTemplate(target); Environment.Exit(0); }
+            catch (Exception ex) { Console.Error.WriteLine("Cannot write the template: " + ex.Message); Environment.Exit(1); }
+            return;
+        }
+
         Store.Load();
         Server.Configure(Store.Config.ServerUrl);
 
@@ -121,6 +132,8 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        // Drop-in language packs (languages\<code>.json next to the exe) are registered before the language is chosen.
+        Loc.LoadDropIns(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "languages"), LogToFile);
         // Interface language: detected once when never chosen, before any window or tray exists (not in the headless launch, not in the self-checks).
         Loc.ApplyStartup(Store.Config, System.Globalization.CultureInfo.CurrentUICulture, () => { if (!Store.LoadFailed) Store.Save(); });
 

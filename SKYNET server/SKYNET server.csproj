@@ -33,6 +33,7 @@
     <Content Include="Backends\**\*" Exclude="Backends\**\node_modules\**;Backends\tools\**;Backends\tests\**;Backends\package.json;Backends\package-lock.json;Backends\tsconfig.json;Backends\eslint.config.js;Backends\prettier.config.js">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <None Include="..\languages\README.md" Link="languages\README.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Data\compat\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

@@ -152,15 +152,27 @@ if (args.Contains("--verify-gc-switch"))
     return;
 }
 
-// Web UI language (en/es): request localization, the resource strings and the script dictionary. See Services/Localization.
+// Web UI language (en, es and drop-in packs): request localization, the resource strings and the script dictionary. See Services/Localization.
 if (args.Contains("--verify-i18n-web"))
 {
     Environment.ExitCode = I18nWebSelfCheck.Run(Console.WriteLine) ? 0 : 1;
     return;
 }
 
+// Template for a new web UI language: SKYNET server.exe --export-language-template <file.json> (see languages\README.md).
+var exportIndex = Array.FindIndex(args, a => string.Equals(a, "--export-language-template", StringComparison.OrdinalIgnoreCase));
+if (exportIndex >= 0)
+{
+    if (exportIndex + 1 >= args.Length) { Console.Error.WriteLine("Usage: --export-language-template <file.json>"); Environment.ExitCode = 2; return; }
+    LanguagePacks.ExportTemplate(args[exportIndex + 1]);
+    Console.WriteLine("Language template written to " + args[exportIndex + 1]);
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
+// Web UI languages are discovered here: English, the resource assemblies next to the exe and drop-in packs in <exe>\languages or <content root>\languages.
+LanguagePacks.Initialize(extraPackDirectories: new[] { Path.Combine(builder.Environment.ContentRootPath, LanguagePacks.FolderName) }, log: Console.WriteLine);
 builder.Services.AddSkynetLocalization();
 builder.Services.AddRazorPages()
     .AddJsonOptions(options => SkynetJsonSerializerOptions.AddCompatibilityConverters(options.JsonSerializerOptions));

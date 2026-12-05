@@ -57,6 +57,7 @@ SKYNET.Hook/            The hook
   Overrides/            Method overrides by interface family and method name
   specs/                Vtable specs, one file per interface version (embedded in the DLL)
 DeveloperTools/         SkynetHookCheck, SkynetGc, SkynetIfaceHook, SkynetMcp, InterfaceLayoutGen, SteamClientVtableProbe
+languages/              How to add a web UI or launcher language (drop-in JSON packs)
 Shared/                 P2P transport wire contract shared with the server
 external/Ts.NET-Runtime Git submodule: the TypeScript host that runs the GC modules
 build-publish.cmd       Publishes the self-contained server and the launcher to Publish\SKYNET\SKYNET Server and Publish\SKYNET\SKYNET Client, and packs Publish\SKYNET.zip
@@ -170,6 +171,10 @@ Access and refresh tokens are runtime session state and are never written to the
 ### Launcher options
 
 `--launch <target>` takes a game id or a game exe path; `--role client|dedicated` (default `client`), `--log-suffix <S>` (`steam_api.<S>.log`), `--hidden`, `--pid-file <F>`, and `-- <game arguments>`. The environment variable `SKYNET_IGNORE_INSTALLED_STEAM` makes the launcher ignore an installed Steam when it sets the game's environment.
+
+### Languages
+
+The web UI and the launcher ship English and Spanish and discover any other language at start-up, so adding one needs no rebuild. A language is a flat JSON file named after its code (`languages\ru.json` next to the exe) whose keys are the same as the program's; a missing key shows the English text. `--export-language-template <file.json>` on the server and on the launcher writes the complete English text to start from. The language menu, the language cookie, `Accept-Language` matching (and the launcher's first-launch detection) all use the discovered list. A malformed pack is skipped with a log line. Steps and rules are in [`languages/README.md`](languages/README.md).
 
 ## Network ports
 

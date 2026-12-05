@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Resources;
 using System.Text.Json;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Primitives;
 using Microsoft.Net.Http.Headers;
 using SKYNET_server.Resources;
@@ -10,9 +11,9 @@ using SKYNET_server.Resources;
 namespace SKYNET_server.Services.Localization;
 
 /// <summary>
-/// Web UI language. Only the UI culture of a request changes (en or es): the formatting culture stays pinned, so numbers and dates in
+/// Web UI language. Only the UI culture of a request changes (en, es, plus any drop-in pack): the formatting culture stays pinned, so numbers and dates in
 /// code never depend on the language, and everything outside a request (background services, self-checks) runs in English.
-/// Order of choice: cookie <c>skynet_lang</c> (en|es), then Accept-Language (the best-ranked entry whose primary subtag is en or es), else en.
+/// Order of choice: cookie <c>skynet_lang</c> (a discovered language), then Accept-Language (the best-ranked entry whose language matches a discovered one: the exact code, else the same primary subtag), else en.
 /// </summary>
 public static class SkynetLocalization
 {
@@ -20,7 +21,12 @@ public static class SkynetLocalization
     public const string DefaultLanguage = "en";
     public const string LangPath = "/lang";
     public const string ClientKeyPrefix = "Js.";
-    public static readonly string[] Languages = { "en", "es" };
+    
+    /// <summary>The codes of the discovered languages (English first). See <see cref="LanguagePacks"/>; nothing else lists languages.</summary>
+    public static IReadOnlyList<string> Languages => LanguagePacks.Languages.Select(l => l.Code).ToList();
+
+    /// <summary>The language code of the current request (from the UI culture): a discovered code, else English.</summary>
+    public static string CurrentLanguage => LanguagePacks.CodeFor(CultureInfo.CurrentUICulture);
 
     private const int MaxReturnUrlLength = 2048;
     private const long MaxFormBytes = 8192;
@@ -43,6 +49,8 @@ public static class SkynetLocalization
     {
         PinDefaults();
         services.AddLocalization();
+        // Texts come from the language packs (drop-in files, then resource assemblies, then English), key by key.
+        services.Replace(ServiceDescriptor.Singleton(typeof(Microsoft.Extensions.Localization.IStringLocalizer<>), typeof(SkynetStringLocalizer<>)));
         services.AddSingleton<SkynetClientText>();
         return services;
     }
@@ -53,7 +61,7 @@ public static class SkynetLocalization
         {
             DefaultRequestCulture = new RequestCulture(FormattingCulture, CultureInfo.GetCultureInfo(DefaultLanguage)),
             SupportedCultures = new List<CultureInfo> { FormattingCulture },
-            SupportedUICultures = Languages.Select(CultureInfo.GetCultureInfo).ToList(),
+            SupportedUICultures = LanguagePacks.Languages.Select(l => l.Culture).ToList(),
             FallBackToParentUICultures = false,
         };
         options.RequestCultureProviders.Clear();
@@ -125,17 +133,10 @@ public static class SkynetLocalization
         return endpoints;
     }
 
-    /// <summary>"en" or "es" (case-insensitive, trimmed) or null.</summary>
+    /// <summary>A discovered language code (case-insensitive, trimmed) or null.</summary>
     public static string? NormalizeLanguage(string? value)
     {
-        var v = value?.Trim();
-        if (v == null) return null;
-        foreach (var l in Languages)
-        {
-            if (string.Equals(v, l, StringComparison.OrdinalIgnoreCase)) return l;
-        }
-
-        return null;
+        return LanguagePacks.Normalize(value);
     }
 
     /// <summary>
@@ -165,7 +166,7 @@ public static class SkynetLocalization
     public static string? FromAcceptLanguage(IList<StringWithQualityHeaderValue>? header)
     {
         if (header == null || header.Count == 0) return null;
-        StringWithQualityHeaderValue? best = null;
+        string? bestCode = null;
         double bestQuality = 0;
         var seen = 0;
         foreach (var entry in header)
@@ -173,16 +174,16 @@ public static class SkynetLocalization
             if (++seen > MaxAcceptLanguageEntries) break;
             var quality = entry.Quality ?? 1.0;
             if (quality <= 0 || !entry.Value.HasValue) continue;
-            var primary = entry.Value.Value.Split('-', 2)[0];
-            if (!string.Equals(primary, "en", StringComparison.OrdinalIgnoreCase) && !string.Equals(primary, "es", StringComparison.OrdinalIgnoreCase)) continue;
-            if (best == null || quality > bestQuality)
+            var matched = LanguagePacks.Match(entry.Value.Value);
+            if (matched == null) continue;
+            if (bestCode == null || quality > bestQuality)
             {
-                best = entry;
+                bestCode = matched;
                 bestQuality = quality;
             }
         }
 
-        return best == null ? null : best.Value.Value.StartsWith("es", StringComparison.OrdinalIgnoreCase) ? "es" : "en";
+        return bestCode;
     }
 
     private sealed class SkynetCultureProvider : RequestCultureProvider
@@ -212,8 +213,10 @@ public static class SkynetLocalization
 /// </summary>
 public sealed class SkynetClientText
 {
-    private static readonly ResourceManager Resources = new(typeof(SharedResource));
-    private readonly ConcurrentDictionary<string, string> _json = new(StringComparer.Ordinal);
+    private static ResourceManager Resources => LanguagePacks.Resources;
+    private static readonly ConcurrentDictionary<string, string> _json = new(StringComparer.Ordinal);
+
+    internal static void ClearCache() => _json.Clear();
 
     /// <summary>JSON object text safe inside an inline script (the default encoder escapes &lt;, &gt;, &amp;, quotes and U+2028/9).</summary>
     public string Json(string language)
@@ -235,7 +238,7 @@ public sealed class SkynetClientText
                 {
                     if (entry.Key is string key && key.StartsWith(SkynetLocalization.ClientKeyPrefix, StringComparison.Ordinal))
                     {
-                        map[key] = Resources.GetString(key, culture) ?? entry.Value?.ToString() ?? key;
+                        map[key] = LanguagePacks.Lookup(key, culture) ?? entry.Value?.ToString() ?? key;
                     }
                 }
             }
@@ -264,7 +267,7 @@ public sealed class SkynetClientText
     {
         try
         {
-            return Resources.GetString(key, culture ?? CultureInfo.GetCultureInfo(SkynetLocalization.DefaultLanguage)) ?? key;
+            return LanguagePacks.Lookup(key, culture) ?? key;
         }
         catch
         {

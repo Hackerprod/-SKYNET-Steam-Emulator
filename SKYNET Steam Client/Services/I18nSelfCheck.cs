@@ -34,7 +34,7 @@ internal static partial class I18nSelfCheck
         _out = outFile != null ? new StreamWriter(outFile, false, new UTF8Encoding(false)) { AutoFlush = true } : new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
         var real = Path.Combine(ConfigStore.RootDir, "config.json");
         var before = Stamp(real) + "|" + Stamp(Path.Combine(ConfigStore.RootDir, "launcher.log"));
-        try { All(); Ui(srcDir, shotsDir); }
+        try { All(); Packs(); Ui(srcDir, shotsDir); }
         catch (Exception ex) { Check(false, "the check itself threw: " + ex); }
         finally { Loc.SetLanguage("en"); }
         Check(Stamp(real) + "|" + Stamp(Path.Combine(ConfigStore.RootDir, "launcher.log")) == before, "guard: the real launcher config path was not touched (this check never uses ConfigStore.Load/Save, only its JSON options)");
