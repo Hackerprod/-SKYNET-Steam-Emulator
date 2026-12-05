@@ -267,4 +267,439 @@
   <data name="Js.Setup.FinishFailed" xml:space="preserve"><value>No se pudo completar la configuración.</value></data>
   <data name="Stats.Index.StateUnlocked" xml:space="preserve"><value>Desbloqueado</value></data>
   <data name="Stats.Index.StateInProgress" xml:space="preserve"><value>En progreso</value></data>
+  <data name="Admin.Common.Close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="Admin.Common.Up" xml:space="preserve"><value>Subir</value></data>
+  <data name="Admin.Common.Optional" xml:space="preserve"><value>(opcional)</value></data>
+  <data name="Js.Admin.Common.Done" xml:space="preserve"><value>Hecho.</value></data>
+  <data name="Js.Admin.Common.Delete" xml:space="preserve"><value>Eliminar</value></data>
+  <data name="Js.Admin.Common.Drives" xml:space="preserve"><value>Unidades</value></data>
+  <data name="Js.Admin.Common.NoFolders" xml:space="preserve"><value>No hay carpetas aquí.</value></data>
+  <data name="Js.Admin.Common.ListTruncated" xml:space="preserve"><value>Lista recortada.</value></data>
+  <data name="Js.Admin.Common.OpenFolderFailed" xml:space="preserve"><value>No se pudo abrir la carpeta.</value></data>
+  <data name="Js.Admin.Common.ServerUnreachable" xml:space="preserve"><value>No se pudo conectar con el servidor.</value></data>
+  <data name="Svc.Common.NotAuthorized" xml:space="preserve"><value>No autorizado.</value></data>
+  <data name="Admin.Index.Title" xml:space="preserve"><value>Panel de control local</value></data>
+  <data name="Admin.Index.Subtitle" xml:space="preserve"><value>Gestiona los usuarios, las salas y los servidores de este servidor.</value></data>
+  <data name="Admin.Index.Tile.Users" xml:space="preserve"><value>Usuarios</value></data>
+  <data name="Admin.Index.Tile.Lobbies" xml:space="preserve"><value>Salas</value></data>
+  <data name="Admin.Index.Tile.Servers" xml:space="preserve"><value>Servidores</value></data>
+  <data name="Admin.Index.Tile.Uptime" xml:space="preserve"><value>Tiempo activo</value></data>
+  <data name="Admin.Index.Uptime.Days" xml:space="preserve"><value>{0} d {1} h {2} min</value></data>
+  <data name="Admin.Index.Uptime.Hours" xml:space="preserve"><value>{0} h {1} min</value></data>
+  <data name="Admin.Index.Uptime.Minutes" xml:space="preserve"><value>{0} min {1} s</value></data>
+  <data name="Admin.Index.Users.Title" xml:space="preserve"><value>Usuarios</value></data>
+  <data name="Admin.Index.Users.Subtitle" xml:space="preserve"><value>Cuentas registradas en este servidor.</value></data>
+  <data name="Admin.Index.Users.New" xml:space="preserve"><value>Nuevo usuario</value></data>
+  <data name="Admin.Index.Table.User" xml:space="preserve"><value>Usuario</value></data>
+  <data name="Admin.Index.Table.Role" xml:space="preserve"><value>Rol</value></data>
+  <data name="Admin.Index.Table.Actions" xml:space="preserve"><value>Acciones</value></data>
+  <data name="Js.Admin.Index.RoleAdmin" xml:space="preserve"><value>Admin</value></data>
+  <data name="Js.Admin.Index.RoleUser" xml:space="preserve"><value>Usuario</value></data>
+  <data name="Admin.Index.Action.Rename" xml:space="preserve"><value>Renombrar</value></data>
+  <data name="Admin.Index.Action.RenameAria" xml:space="preserve"><value>Renombrar a {0}</value></data>
+  <data name="Admin.Index.Action.Password" xml:space="preserve"><value>Cambiar contraseña</value></data>
+  <data name="Admin.Index.Action.PasswordAria" xml:space="preserve"><value>Cambiar la contraseña de {0}</value></data>
+  <data name="Js.Admin.Index.MakeAdmin" xml:space="preserve"><value>Hacer admin</value></data>
+  <data name="Js.Admin.Index.RemoveAdmin" xml:space="preserve"><value>Quitar admin</value></data>
+  <data name="Admin.Index.Action.Delete" xml:space="preserve"><value>Eliminar usuario</value></data>
+  <data name="Admin.Index.Action.DeleteAria" xml:space="preserve"><value>Eliminar a {0}</value></data>
+  <data name="Js.Admin.Index.DeleteTitle" xml:space="preserve"><value>Eliminar usuario</value></data>
+  <data name="Js.Admin.Index.DeleteBody" xml:space="preserve"><value>¿Eliminar a {0}? Esta acción no se puede deshacer.</value></data>
+  <data name="Admin.Index.Network.Title" xml:space="preserve"><value>Red / servidor de juego</value></data>
+  <data name="Admin.Index.Network.Intro" xml:space="preserve"><value>IP que el servidor dedicado anuncia a los clientes y cómo escucha. Se aplica al momento y también se guarda en appsettings.json. Pon como IP anunciada la dirección a la que puede llegar cada jugador.</value></data>
+  <data name="Admin.Index.Network.Advertised" xml:space="preserve"><value>IP anunciada</value></data>
+  <data name="Admin.Index.Network.AdvertisedHint" xml:space="preserve"><value>(vacío = automática según la subred del cliente)</value></data>
+  <data name="Admin.Index.Network.Bind" xml:space="preserve"><value>IP de enlace</value></data>
+  <data name="Admin.Index.Network.BindHint" xml:space="preserve"><value>(0.0.0.0 = todas las interfaces)</value></data>
+  <data name="Admin.Index.Network.PortStart" xml:space="preserve"><value>Puerto inicial</value></data>
+  <data name="Admin.Index.Network.Dedicated" xml:space="preserve"><value>Servidor dedicado activado</value></data>
+  <data name="Admin.Index.Network.InsecureBefore" xml:space="preserve"><value>El servidor dedicado siempre se ejecuta con</value></data>
+  <data name="Admin.Index.Network.InsecureAfter" xml:space="preserve"><value>(VAC desactivado): SKYNET no tiene una sesión VAC válida.</value></data>
+  <data name="Admin.Index.Modal.Create" xml:space="preserve"><value>Crear</value></data>
+  <data name="Admin.Index.Modal.NewName" xml:space="preserve"><value>Nombre nuevo</value></data>
+  <data name="Admin.Index.Modal.NamePlaceholder" xml:space="preserve"><value>Nombre</value></data>
+  <data name="Admin.Index.Modal.NewPassword" xml:space="preserve"><value>Contraseña nueva</value></data>
+  <data name="Js.Admin.Index.ModalNew" xml:space="preserve"><value>Nuevo usuario</value></data>
+  <data name="Js.Admin.Index.ModalRename" xml:space="preserve"><value>Renombrar a {0}</value></data>
+  <data name="Js.Admin.Index.ModalPassword" xml:space="preserve"><value>Contraseña de {0}</value></data>
+  <data name="Js.Admin.Index.CreateFailed" xml:space="preserve"><value>No se pudo crear la cuenta.</value></data>
+  <data name="Js.Admin.Index.RenameFailed" xml:space="preserve"><value>No se pudo renombrar.</value></data>
+  <data name="Js.Admin.Index.ResetFailed" xml:space="preserve"><value>No se pudo restablecer la contraseña.</value></data>
+  <data name="Js.Admin.Index.ToggleFailed" xml:space="preserve"><value>No se pudo cambiar el rol de administrador.</value></data>
+  <data name="Js.Admin.Index.SettingsSaved" xml:space="preserve"><value>Ajustes del servidor de juego guardados.</value></data>
+  <data name="Js.Admin.Index.SettingsFailed" xml:space="preserve"><value>No se pudieron guardar los ajustes.</value></data>
+  <data name="Js.Admin.Index.DeleteFailed" xml:space="preserve"><value>No se pudo eliminar el usuario.</value></data>
+  <data name="Msg.Admin.PasswordReset" xml:space="preserve"><value>Contraseña restablecida.</value></data>
+  <data name="Msg.Admin.UsernameUpdated" xml:space="preserve"><value>Nombre actualizado.</value></data>
+  <data name="Msg.Admin.AccountCreated" xml:space="preserve"><value>Cuenta '{0}' creada.</value></data>
+  <data name="Msg.Admin.AccountCreateFailed" xml:space="preserve"><value>No se pudo crear la cuenta. Puede que el nombre de usuario ya exista.</value></data>
+  <data name="Msg.Admin.UserDeleted" xml:space="preserve"><value>Usuario eliminado.</value></data>
+  <data name="Msg.Admin.Promoted" xml:space="preserve"><value>El usuario ahora es administrador.</value></data>
+  <data name="Msg.Admin.AdminRemoved" xml:space="preserve"><value>Permisos de administrador retirados.</value></data>
+  <data name="Svc.GameServer.Saved" xml:space="preserve"><value>Ajustes del servidor de juego guardados.</value></data>
+  <data name="Admin.Dota.Subtitle" xml:space="preserve"><value>Ruta de instalación, versión del cliente y objetos cosméticos del Game Coordinator de Dota 2.</value></data>
+  <data name="Admin.Dota.GcConsole" xml:space="preserve"><value>Consola del GC</value></data>
+  <data name="Admin.Dota.Browse.Title" xml:space="preserve"><value>Selecciona dota2.exe</value></data>
+  <data name="Admin.Dota.Browse.Hint" xml:space="preserve"><value>Carpetas del PC que ejecuta este servidor. Busca steamapps\common\dota 2 beta\game\bin\win64.</value></data>
+  <data name="Admin.Dota.Browse.UseThis" xml:space="preserve"><value>Usar este</value></data>
+  <data name="Js.Admin.Dota.NoneSelected" xml:space="preserve"><value>Ningún dota2.exe seleccionado.</value></data>
+  <data name="Js.Admin.Dota.CatalogUpdated" xml:space="preserve"><value>Catálogo actualizado.</value></data>
+  <data name="Js.Admin.Dota.CatalogFailed" xml:space="preserve"><value>No se pudo actualizar el catálogo.</value></data>
+  <data name="Js.Admin.Dota.VersionSaved" xml:space="preserve"><value>ClientVersion guardada.</value></data>
+  <data name="Js.Admin.Dota.VersionFailed" xml:space="preserve"><value>No se pudo guardar la ClientVersion.</value></data>
+  <data name="Js.Admin.Dota.PathFailed" xml:space="preserve"><value>No se pudo guardar la ruta de Dota.</value></data>
+  <data name="Admin.Dota.Install.Title" xml:space="preserve"><value>Instalación</value></data>
+  <data name="Admin.Dota.Install.Subtitle" xml:space="preserve"><value>Dónde está dota2.exe en el PC que ejecuta este servidor.</value></data>
+  <data name="Admin.Dota.Install.NotConfigured" xml:space="preserve"><value>Sin configurar.</value></data>
+  <data name="Admin.Dota.Install.NotFound" xml:space="preserve"><value>No se encontró dota2.exe.</value></data>
+  <data name="Admin.Dota.Install.PressChange" xml:space="preserve"><value>Pulsa Cambiar para seleccionarlo.</value></data>
+  <data name="Admin.Dota.Install.Change" xml:space="preserve"><value>Cambiar</value></data>
+  <data name="Admin.Dota.Version.Title" xml:space="preserve"><value>Versión del cliente</value></data>
+  <data name="Admin.Dota.Version.Subtitle" xml:space="preserve"><value>Versión del cliente de Dota que acepta el Game Coordinator.</value></data>
+  <data name="Admin.Dota.Version.Label" xml:space="preserve"><value>Versión del cliente</value></data>
+  <data name="Admin.Dota.Version.Hint" xml:space="preserve"><value>(steam.inf es la fuente de verdad)</value></data>
+  <data name="Admin.Dota.Version.Save" xml:space="preserve"><value>Guardar versión</value></data>
+  <data name="Admin.Dota.Version.Detect" xml:space="preserve"><value>Detectar automáticamente</value></data>
+  <data name="Admin.Dota.Workshop.Subtitle" xml:space="preserve"><value>Scripts de bots alojados y otros elementos del Workshop.</value></data>
+  <data name="Admin.Dota.Workshop.Open" xml:space="preserve"><value>Abrir Workshop</value></data>
+  <data name="Admin.Dota.Items.Title" xml:space="preserve"><value>Objetos cosméticos</value></data>
+  <data name="Admin.Dota.Items.Subtitle" xml:space="preserve"><value>Catálogo de objetos y héroes leído de la instalación de Dota.</value></data>
+  <data name="Admin.Dota.Items.Items" xml:space="preserve"><value>Objetos</value></data>
+  <data name="Admin.Dota.Items.Heroes" xml:space="preserve"><value>Héroes</value></data>
+  <data name="Admin.Dota.Items.Source" xml:space="preserve"><value>Origen</value></data>
+  <data name="Admin.Dota.Items.Skipped" xml:space="preserve"><value>Omitidos (sin ranura)</value></data>
+  <data name="Admin.Dota.Items.SkippedHint" xml:space="preserve"><value>Los objetos de héroe sin ranura no se pueden equipar, así que quedan fuera del catálogo</value></data>
+  <data name="Admin.Dota.Items.ClientVersion" xml:space="preserve"><value>Versión del cliente</value></data>
+  <data name="Admin.Dota.Items.LastImport" xml:space="preserve"><value>Última importación</value></data>
+  <data name="Admin.Dota.Items.Never" xml:space="preserve"><value>nunca</value></data>
+  <data name="Admin.Dota.Items.NotSet" xml:space="preserve"><value>sin definir</value></data>
+  <data name="Admin.Dota.Items.Neutral" xml:space="preserve"><value>Pulsa Actualizar objetos para refrescar estos datos</value></data>
+  <data name="Admin.Dota.Items.ErrorPrefix" xml:space="preserve"><value>La última importación falló: </value></data>
+  <data name="Admin.Dota.Items.Update" xml:space="preserve"><value>Actualizar objetos</value></data>
+  <data name="Msg.Admin.CatalogUpdated" xml:space="preserve"><value>Catálogo actualizado: {0} objetos, {1} héroes.</value></data>
+  <data name="Msg.Admin.CatalogFailed" xml:space="preserve"><value>No se pudo importar el catálogo: {0}</value></data>
+  <data name="Msg.Admin.DotaPathFailed" xml:space="preserve"><value>No se pudo guardar la ruta de Dota: {0}</value></data>
+  <data name="Msg.Admin.VersionSet" xml:space="preserve"><value>ClientVersion definida en {0}.</value></data>
+  <data name="Msg.Admin.VersionDetectFailed" xml:space="preserve"><value>No se pudo detectar la ClientVersion: {0}</value></data>
+  <data name="Msg.Admin.VersionSaveFailed" xml:space="preserve"><value>No se pudo guardar la ClientVersion: {0}</value></data>
+  <data name="Msg.Admin.CouldNotStart" xml:space="preserve"><value>No se pudo iniciar: {0}</value></data>
+  <data name="Msg.Admin.CouldNotComplete" xml:space="preserve"><value>No se pudo completar: {0}</value></data>
+  <data name="Admin.Updates.Title" xml:space="preserve"><value>Actualizaciones del juego</value></data>
+  <data name="Admin.Updates.Subtitle" xml:space="preserve"><value>Comprueba si Valve publicó una build más reciente de Dota 2 y actualiza la copia del juego de este servidor.</value></data>
+  <data name="Admin.Updates.Installed" xml:space="preserve"><value>Build instalada</value></data>
+  <data name="Admin.Updates.Latest" xml:space="preserve"><value>Última build</value></data>
+  <data name="Admin.Updates.Check" xml:space="preserve"><value>Comprobar ahora</value></data>
+  <data name="Admin.Updates.Start" xml:space="preserve"><value>Actualizar</value></data>
+  <data name="Admin.Updates.Verify" xml:space="preserve"><value>Verificar archivos (lento)</value></data>
+  <data name="Admin.Updates.CancelDownload" xml:space="preserve"><value>Cancelar descarga</value></data>
+  <data name="Admin.Updates.Footer" xml:space="preserve"><value>Actualizar descarga solo lo que cambió. Verificar archivos revisa cada archivo y puede tardar horas. Cierra antes el juego y los servidores dedicados; la actualización se rechaza mientras estén en marcha.</value></data>
+  <data name="Js.Admin.Updates.Unknown" xml:space="preserve"><value>desconocida</value></data>
+  <data name="Js.Admin.Updates.RecordsDiffer" xml:space="preserve"><value>registro de steamcmd {0} / registro de la biblioteca de Steam {1}</value></data>
+  <data name="Js.Admin.Updates.FromLibrary" xml:space="preserve"><value>del registro de la biblioteca de Steam</value></data>
+  <data name="Js.Admin.Updates.ClientVersion" xml:space="preserve"><value>versión del cliente {0}</value></data>
+  <data name="Js.Admin.Updates.ClientVersionDated" xml:space="preserve"><value>versión del cliente {0} ({1})</value></data>
+  <data name="Js.Admin.Updates.NotChecked" xml:space="preserve"><value>aún sin comprobar</value></data>
+  <data name="Js.Admin.Updates.PublishedChecked" xml:space="preserve"><value>publicada {0} | comprobada {1}</value></data>
+  <data name="Js.Admin.Updates.Checked" xml:space="preserve"><value>comprobada {0}</value></data>
+  <data name="Js.Admin.Updates.PressCheck" xml:space="preserve"><value>Pulsa Comprobar ahora.</value></data>
+  <data name="Js.Admin.Updates.NewerAvailable" xml:space="preserve"><value>Hay una build más reciente. Es solo orientativo: la propia actualización le pregunta a Steam qué descargar.</value></data>
+  <data name="Js.Admin.Updates.UpToDate" xml:space="preserve"><value>Al día según la última comprobación.</value></data>
+  <data name="Js.Admin.Updates.FreeSpace" xml:space="preserve"><value>Espacio libre en la unidad del juego: {0} (una actualización no empieza con menos de {1}).</value></data>
+  <data name="Js.Admin.Updates.FreeSpaceUnknown" xml:space="preserve"><value>No se pudo leer el espacio libre de la unidad del juego.</value></data>
+  <data name="Js.Admin.Updates.Updating" xml:space="preserve"><value>Actualizando…</value></data>
+  <data name="Js.Admin.Updates.VerifyPrefix" xml:space="preserve"><value>Verificar archivos: </value></data>
+  <data name="Js.Admin.Updates.Progress" xml:space="preserve"><value>{0} de {1} ({2}%)</value></data>
+  <data name="Js.Admin.Updates.Downloaded" xml:space="preserve"><value>{0} descargados</value></data>
+  <data name="Js.Admin.Updates.WaitingStart" xml:space="preserve"><value>Esperando a que empiece la descarga</value></data>
+  <data name="Admin.Content.Title" xml:space="preserve"><value>Índice de actualización</value></data>
+  <data name="Admin.Content.Subtitle" xml:space="preserve"><value>La lista de archivos del juego con la que se comparan los launchers de la red. Solo se genera cuando lo pides.</value></data>
+  <data name="Admin.Content.State" xml:space="preserve"><value>Estado</value></data>
+  <data name="Admin.Content.Published" xml:space="preserve"><value>Índice publicado</value></data>
+  <data name="Admin.Content.GameOpen" xml:space="preserve"><value>El juego o un servidor dedicado está abierto. Indexar lee archivos del mismo disco y puede ralentizarlo. Ciérralo antes o genera el índice igualmente.</value></data>
+  <data name="Admin.Content.Build" xml:space="preserve"><value>Generar índice</value></data>
+  <data name="Admin.Content.Footer" xml:space="preserve"><value>La primera generación lee todos los archivos del juego y puede tardar mucho en un disco lento; las siguientes leen solo lo que cambió. No se ejecuta durante una actualización del juego.</value></data>
+  <data name="Js.Admin.Content.StateReady" xml:space="preserve"><value>Listo</value></data>
+  <data name="Js.Admin.Content.StateIndexing" xml:space="preserve"><value>Indexando</value></data>
+  <data name="Js.Admin.Content.StateRefreshing" xml:space="preserve"><value>Esperando la actualización</value></data>
+  <data name="Js.Admin.Content.StateUnavailable" xml:space="preserve"><value>Sin generar</value></data>
+  <data name="Js.Admin.Content.StateError" xml:space="preserve"><value>Falló</value></data>
+  <data name="Js.Admin.Content.UpdateRunning" xml:space="preserve"><value>Hay una actualización del juego en curso; los launchers esperan.</value></data>
+  <data name="Js.Admin.Content.GameChanged" xml:space="preserve"><value>El juego cambió; vuelve a generar el índice.</value></data>
+  <data name="Js.Admin.Content.FilesOne" xml:space="preserve"><value>{0} archivo</value></data>
+  <data name="Js.Admin.Content.FilesOther" xml:space="preserve"><value>{0} archivos</value></data>
+  <data name="Js.Admin.Content.None" xml:space="preserve"><value>ninguno</value></data>
+  <data name="Js.Admin.Content.Built" xml:space="preserve"><value>generado {0}</value></data>
+  <data name="Js.Admin.Content.BuiltIn" xml:space="preserve"><value>{0} en {1}</value></data>
+  <data name="Js.Admin.Content.ClientVersion" xml:space="preserve"><value>versión del cliente {0}</value></data>
+  <data name="Js.Admin.Content.NotServed" xml:space="preserve"><value>Los launchers aún no pueden actualizarse desde este servidor.</value></data>
+  <data name="Js.Admin.Content.FreeSpace" xml:space="preserve"><value>Espacio libre en la unidad del juego: {0}.</value></data>
+  <data name="Js.Admin.Content.Scanning" xml:space="preserve"><value>Listando los archivos del juego...</value></data>
+  <data name="Js.Admin.Content.Saving" xml:space="preserve"><value>Guardando...</value></data>
+  <data name="Js.Admin.Content.Hashing" xml:space="preserve"><value>Leyendo los archivos modificados...</value></data>
+  <data name="Js.Admin.Content.ProgressFiles" xml:space="preserve"><value>{0} de {1} ({2}%) | {3} de {4} archivos</value></data>
+  <data name="Js.Admin.Content.FilesFound" xml:space="preserve"><value>{0} archivos encontrados</value></data>
+  <data name="Js.Admin.Content.BuildAnyway" xml:space="preserve"><value>Generar índice igualmente</value></data>
+  <data name="Js.Admin.Content.Rebuild" xml:space="preserve"><value>Regenerar índice</value></data>
+  <data name="Js.Admin.Content.Build" xml:space="preserve"><value>Generar índice</value></data>
+  <data name="Admin.Workshop.Subtitle" xml:space="preserve"><value>Scripts de bots de Dota 2 alojados en este servidor. Los elementos importados a mano empiezan ocultos; muéstralos cuando estés listo.</value></data>
+  <data name="Admin.Workshop.Back" xml:space="preserve"><value>Volver a Admin</value></data>
+  <data name="Admin.Workshop.Sugg.Title" xml:space="preserve"><value>Scripts de bots sugeridos</value></data>
+  <data name="Admin.Workshop.Sugg.Subtitle" xml:space="preserve"><value>Pulsa Añadir: el script se descarga y se hace público para tus jugadores.</value></data>
+  <data name="Admin.Workshop.Sugg.SteamId" xml:space="preserve"><value>ID de Steam {0}</value></data>
+  <data name="Admin.Workshop.Sugg.HostedPublic" xml:space="preserve"><value>Alojado, público</value></data>
+  <data name="Admin.Workshop.Sugg.HostedHidden" xml:space="preserve"><value>Alojado, oculto: mira abajo</value></data>
+  <data name="Admin.Workshop.Sugg.Downloading" xml:space="preserve"><value>Descargando…</value></data>
+  <data name="Admin.Workshop.Sugg.Add" xml:space="preserve"><value>Añadir</value></data>
+  <data name="Admin.Workshop.Add.Title" xml:space="preserve"><value>Añadir un elemento</value></data>
+  <data name="Admin.Workshop.Add.Subtitle" xml:space="preserve"><value>Todas las fuentes pasan por el mismo validador: solo un paquete de script de bot, con límites de tamaño y de rutas.</value></data>
+  <data name="Admin.Workshop.Add.TabFolder" xml:space="preserve"><value>Carpeta del servidor</value></data>
+  <data name="Admin.Workshop.Add.TabZip" xml:space="preserve"><value>Subir zip</value></data>
+  <data name="Admin.Workshop.Add.TabFetch" xml:space="preserve"><value>Obtener por ID de Steam</value></data>
+  <data name="Admin.Workshop.Add.FolderLabel" xml:space="preserve"><value>Carpeta del PC que ejecuta este servidor</value></data>
+  <data name="Admin.Workshop.Add.Browse" xml:space="preserve"><value>Examinar</value></data>
+  <data name="Admin.Workshop.Add.NoFolder" xml:space="preserve"><value>Ninguna carpeta seleccionada.</value></data>
+  <data name="Admin.Workshop.Add.ImportFolder" xml:space="preserve"><value>Importar carpeta</value></data>
+  <data name="Admin.Workshop.Add.ZipLabel" xml:space="preserve"><value>Archivo zip</value></data>
+  <data name="Admin.Workshop.Add.ZipMax" xml:space="preserve"><value>(máx. 256 MB)</value></data>
+  <data name="Admin.Workshop.Add.ImportZip" xml:space="preserve"><value>Importar zip</value></data>
+  <data name="Admin.Workshop.Add.FetchId" xml:space="preserve"><value>ID de archivo publicado de Steam</value></data>
+  <data name="Admin.Workshop.Add.Licence" xml:space="preserve"><value>Nota de licencia</value></data>
+  <data name="Admin.Workshop.Add.Skip" xml:space="preserve"><value>Omitir los archivos de tipos no permitidos</value></data>
+  <data name="Admin.Workshop.Add.SkipHint" xml:space="preserve"><value>(.bat, .exe, .ps1, imágenes... se dejan fuera en lugar de rechazar toda la importación)</value></data>
+  <data name="Admin.Workshop.Add.FetchButton" xml:space="preserve"><value>Obtener con steamcmd</value></data>
+  <data name="Admin.Workshop.Add.FetchHint" xml:space="preserve"><value>steamcmd anónimo, solo elementos de Dota 2, un trabajo a la vez. Los elementos que necesitan iniciar sesión fallan: impórtalos desde una carpeta.</value></data>
+  <data name="Admin.Workshop.Fields.SteamId" xml:space="preserve"><value>ID de Steam</value></data>
+  <data name="Admin.Workshop.Fields.EmptyLocal" xml:space="preserve"><value>(vacío = id local)</value></data>
+  <data name="Admin.Workshop.Fields.Title" xml:space="preserve"><value>Título</value></data>
+  <data name="Admin.Workshop.Fields.Source" xml:space="preserve"><value>Nota de origen</value></data>
+  <data name="Admin.Workshop.Fields.SourcePlaceholder" xml:space="preserve"><value>de dónde viene</value></data>
+  <data name="Admin.Workshop.Hosted.Title" xml:space="preserve"><value>Elementos alojados</value></data>
+  <data name="Admin.Workshop.Hosted.CountOne" xml:space="preserve"><value>{0} elemento. Los elementos ocultos nunca se sirven a los clientes.</value></data>
+  <data name="Admin.Workshop.Hosted.CountOther" xml:space="preserve"><value>{0} elementos. Los elementos ocultos nunca se sirven a los clientes.</value></data>
+  <data name="Admin.Workshop.Hosted.None" xml:space="preserve"><value>Aún no hay elementos alojados.</value></data>
+  <data name="Admin.Workshop.Hosted.IdAliased" xml:space="preserve"><value>ID de Steam {0}, alojado como {1}</value></data>
+  <data name="Admin.Workshop.Badge.Steam" xml:space="preserve"><value>Metadatos de Steam</value></data>
+  <data name="Admin.Workshop.Badge.Edited" xml:space="preserve"><value>Editado</value></data>
+  <data name="Admin.Workshop.Badge.NoMetadata" xml:space="preserve"><value>Sin metadatos</value></data>
+  <data name="Admin.Workshop.Badge.Public" xml:space="preserve"><value>Público</value></data>
+  <data name="Admin.Workshop.Badge.Hidden" xml:space="preserve"><value>Oculto</value></data>
+  <data name="Admin.Workshop.Badge.NoPackage" xml:space="preserve"><value>Sin paquete</value></data>
+  <data name="Admin.Workshop.Badge.Banned" xml:space="preserve"><value>Baneado</value></data>
+  <data name="Admin.Workshop.Compat.Unknown" xml:space="preserve"><value>Elemento actualizado por última vez el {0}. Versión de Dota de este servidor desconocida.</value></data>
+  <data name="Admin.Workshop.Compat.Known" xml:space="preserve"><value>Elemento actualizado por última vez el {0}. Copia de Dota de este servidor: build {1}. Elemento actualizado {2} la build de Dota de este servidor.</value></data>
+  <data name="Admin.Workshop.Compat.Before" xml:space="preserve"><value>antes de</value></data>
+  <data name="Admin.Workshop.Compat.After" xml:space="preserve"><value>después de</value></data>
+  <data name="Admin.Workshop.Compat.Around" xml:space="preserve"><value>alrededor de</value></data>
+  <data name="Admin.Workshop.Compat.BuildDate" xml:space="preserve"><value>dd/MM/yyyy</value></data>
+  <data name="Admin.Workshop.Compat.Client" xml:space="preserve"><value> (cliente {0})</value></data>
+  <data name="Admin.Workshop.Snapshot.Label" xml:space="preserve"><value>Datos de Steam:</value></data>
+  <data name="Admin.Workshop.Snapshot.Body" xml:space="preserve"><value>{0} suscriptores, {1} favoritos, {2} visitas (cifras de solo lectura de {3}; no son votos de SKYNET)</value></data>
+  <data name="Admin.Workshop.Licence.Label" xml:space="preserve"><value>Licencia:</value></data>
+  <data name="Admin.Workshop.Dropped.One" xml:space="preserve"><value>Omitido {0} archivo (tipo no permitido):</value></data>
+  <data name="Admin.Workshop.Dropped.Other" xml:space="preserve"><value>Omitidos {0} archivos (tipo no permitido):</value></data>
+  <data name="Admin.Workshop.Dropped.More" xml:space="preserve"><value>y {0} más</value></data>
+  <data name="Admin.Workshop.Source.Label" xml:space="preserve"><value>Origen:</value></data>
+  <data name="Admin.Workshop.Stat.Rev" xml:space="preserve"><value>Rev</value></data>
+  <data name="Admin.Workshop.Stat.Size" xml:space="preserve"><value>Tamaño</value></data>
+  <data name="Admin.Workshop.Stat.Files" xml:space="preserve"><value>Archivos</value></data>
+  <data name="Admin.Workshop.Stat.Subs" xml:space="preserve"><value>Subs</value></data>
+  <data name="Admin.Workshop.Stat.Updated" xml:space="preserve"><value>Actualizado {0}</value></data>
+  <data name="Admin.Workshop.Row.Overwrite" xml:space="preserve"><value>Sobrescribir mis ediciones</value></data>
+  <data name="Admin.Workshop.Row.FetchMetadata" xml:space="preserve"><value>Obtener metadatos</value></data>
+  <data name="Admin.Workshop.Row.FetchMetadataHint" xml:space="preserve"><value>Una petición anónima a los detalles públicos del elemento en Steam</value></data>
+  <data name="Admin.Workshop.Row.Edit" xml:space="preserve"><value>Editar</value></data>
+  <data name="Admin.Workshop.Row.EditAria" xml:space="preserve"><value>Editar {0}</value></data>
+  <data name="Admin.Workshop.Row.Hide" xml:space="preserve"><value>Ocultar</value></data>
+  <data name="Admin.Workshop.Row.HideAria" xml:space="preserve"><value>Ocultar {0}</value></data>
+  <data name="Admin.Workshop.Row.Show" xml:space="preserve"><value>Mostrar</value></data>
+  <data name="Admin.Workshop.Row.ShowAria" xml:space="preserve"><value>Mostrar {0}</value></data>
+  <data name="Admin.Workshop.Row.Delete" xml:space="preserve"><value>Eliminar</value></data>
+  <data name="Admin.Workshop.Row.DeleteAria" xml:space="preserve"><value>Eliminar {0}</value></data>
+  <data name="Js.Admin.Workshop.DeleteTitle" xml:space="preserve"><value>Eliminar elemento</value></data>
+  <data name="Js.Admin.Workshop.DeleteBody" xml:space="preserve"><value>¿Eliminar {0} y su paquete? Los clientes suscritos lo pierden.</value></data>
+  <data name="Admin.Workshop.Foreign.Title" xml:space="preserve"><value>Filas registradas por clientes</value></data>
+  <data name="Admin.Workshop.Foreign.Intro" xml:space="preserve"><value>Filas creadas por clientes en la app 570. Si una importación avisa de un conflicto con uno de estos ids, elimina la fila (sus suscripciones se van con ella) o adóptala (pasa a ser un elemento alojado oculto; las suscripciones se conservan).</value></data>
+  <data name="Admin.Workshop.Foreign.Showing" xml:space="preserve"><value>Se muestran las primeras {0} de {1} filas. Resuélvelas para ver el resto.</value></data>
+  <data name="Admin.Workshop.Foreign.NoTitle" xml:space="preserve"><value>(sin título)</value></data>
+  <data name="Admin.Workshop.Foreign.LineOne" xml:space="preserve"><value>{0} · propietario {1} · {2} suscriptor</value></data>
+  <data name="Admin.Workshop.Foreign.LineOther" xml:space="preserve"><value>{0} · propietario {1} · {2} suscriptores</value></data>
+  <data name="Admin.Workshop.Foreign.Adopt" xml:space="preserve"><value>Adoptar</value></data>
+  <data name="Admin.Workshop.Foreign.DeleteRow" xml:space="preserve"><value>Eliminar fila</value></data>
+  <data name="Js.Admin.Workshop.AdoptTitle" xml:space="preserve"><value>Adoptar fila</value></data>
+  <data name="Js.Admin.Workshop.AdoptBody" xml:space="preserve"><value>¿Adoptar el elemento {0} como elemento alojado? Pasa a estar oculto y sin paquete hasta que importes uno.</value></data>
+  <data name="Js.Admin.Workshop.AdoptButton" xml:space="preserve"><value>Adoptar</value></data>
+  <data name="Js.Admin.Workshop.DeleteRowTitle" xml:space="preserve"><value>Eliminar fila de cliente</value></data>
+  <data name="Js.Admin.Workshop.DeleteRowBody" xml:space="preserve"><value>¿Eliminar la fila de cliente {0} y sus suscripciones? No se puede deshacer.</value></data>
+  <data name="Admin.Workshop.Edit.Title" xml:space="preserve"><value>Editar elemento</value></data>
+  <data name="Admin.Workshop.Edit.Description" xml:space="preserve"><value>Descripción</value></data>
+  <data name="Admin.Workshop.Edit.Preview" xml:space="preserve"><value>Imagen de vista previa</value></data>
+  <data name="Admin.Workshop.Edit.PreviewHint" xml:space="preserve"><value>(png o jpeg, máx. 2 MB; reemplaza la actual y Steam no la sobrescribirá)</value></data>
+  <data name="Admin.Workshop.Edit.PreviewUpload" xml:space="preserve"><value>Subir vista previa</value></data>
+  <data name="Admin.Workshop.Browse.Title" xml:space="preserve"><value>Selecciona una carpeta</value></data>
+  <data name="Admin.Workshop.Browse.Hint" xml:space="preserve"><value>Carpetas del PC que ejecuta este servidor. Abre la carpeta que contiene los archivos del script y pulsa Usar esta carpeta.</value></data>
+  <data name="Admin.Workshop.Browse.Use" xml:space="preserve"><value>Usar esta carpeta</value></data>
+  <data name="Js.Admin.Workshop.ChooseZip" xml:space="preserve"><value>Elige primero un archivo zip.</value></data>
+  <data name="Js.Admin.Workshop.ZipTooLarge" xml:space="preserve"><value>El zip supera el límite de 256 MB.</value></data>
+  <data name="Js.Admin.Workshop.ChooseImage" xml:space="preserve"><value>Elige primero una imagen.</value></data>
+  <data name="Js.Admin.Workshop.ImageTooLarge" xml:space="preserve"><value>La imagen supera el límite de 2 MB.</value></data>
+  <data name="Js.Admin.Workshop.ActionFailed" xml:space="preserve"><value>No se pudo completar la acción.</value></data>
+  <data name="Js.Admin.Workshop.Working" xml:space="preserve"><value>Trabajando en el elemento {0}... puede tardar unos minutos.</value></data>
+  <data name="Js.Admin.Workshop.MetaFailed" xml:space="preserve"><value>No se pudo iniciar la obtención de metadatos.</value></data>
+  <data name="Js.Admin.Workshop.FetchFailed" xml:space="preserve"><value>No se pudo iniciar la obtención.</value></data>
+  <data name="Js.Admin.Workshop.SteamId" xml:space="preserve"><value>ID de Steam {0}</value></data>
+  <data name="Js.Admin.Workshop.SaveFailed" xml:space="preserve"><value>No se pudo guardar.</value></data>
+  <data name="Svc.Workshop.ChooseFolder" xml:space="preserve"><value>Elige primero una carpeta.</value></data>
+  <data name="Svc.Workshop.IdNumber" xml:space="preserve"><value>El id del elemento debe ser un número (déjalo vacío para un id local).</value></data>
+  <data name="Svc.Workshop.IdNumberShort" xml:space="preserve"><value>El id del elemento debe ser un número.</value></data>
+  <data name="Svc.Workshop.Imported" xml:space="preserve"><value>Elemento {0} importado como revisión {1} ({2} archivos). Permanece oculto hasta que lo muestres.</value></data>
+  <data name="Svc.Workshop.ImportedDropped" xml:space="preserve"><value>Elemento {0} importado como revisión {1} ({2} archivos{3}). Permanece oculto hasta que lo muestres.</value></data>
+  <data name="Svc.Workshop.Dropped" xml:space="preserve"><value>; {0} omitidos (tipo no permitido): {1}</value></data>
+  <data name="Svc.Workshop.IdAliased" xml:space="preserve"><value>ID de Steam {0}, alojado como {1}</value></data>
+  <data name="Svc.Workshop.Conflict" xml:space="preserve"><value>Elemento {0}: una fila registrada por un cliente ya usa este id. Elimínala o adóptala en la lista de abajo; no se cambió nada.</value></data>
+  <data name="Svc.Workshop.ImportRefused" xml:space="preserve"><value>Importación rechazada: {0}</value></data>
+  <data name="Svc.Workshop.TitleEmpty" xml:space="preserve"><value>El título no puede estar vacío.</value></data>
+  <data name="Svc.Workshop.NotFound" xml:space="preserve"><value>Elemento no encontrado.</value></data>
+  <data name="Svc.Workshop.Saved" xml:space="preserve"><value>Guardado.</value></data>
+  <data name="Svc.Workshop.NoPackage" xml:space="preserve"><value>Este elemento aún no tiene paquete; impórtalo primero.</value></data>
+  <data name="Svc.Workshop.ItemBanned" xml:space="preserve"><value>Este elemento está baneado.</value></data>
+  <data name="Svc.Workshop.NowPublic" xml:space="preserve"><value>El elemento es público.</value></data>
+  <data name="Svc.Workshop.NowHidden" xml:space="preserve"><value>El elemento está oculto.</value></data>
+  <data name="Svc.Workshop.ImportRunning" xml:space="preserve"><value>Hay una importación de este elemento en curso; inténtalo de nuevo cuando termine.</value></data>
+  <data name="Svc.Workshop.ImportRunningComma" xml:space="preserve"><value>Hay una importación de este elemento en curso, inténtalo de nuevo cuando termine.</value></data>
+  <data name="Svc.Workshop.DeletedPartial" xml:space="preserve"><value>Elemento eliminado, pero no se pudieron borrar algunos archivos; se limpian en la próxima importación de este id.</value></data>
+  <data name="Svc.Workshop.Deleted" xml:space="preserve"><value>Elemento eliminado.</value></data>
+  <data name="Svc.Workshop.NoForeignRow" xml:space="preserve"><value>No hay ninguna fila registrada por un cliente con este id.</value></data>
+  <data name="Svc.Workshop.ForeignDeleted" xml:space="preserve"><value>La fila registrada por el cliente y sus suscripciones se eliminaron.</value></data>
+  <data name="Svc.Workshop.Adopted" xml:space="preserve"><value>Adoptada: la fila ahora está alojada y oculta. Importa su paquete y luego muéstrala.</value></data>
+  <data name="Svc.Workshop.NotSuggested" xml:space="preserve"><value>Este elemento no está en la lista de sugeridos.</value></data>
+  <data name="Svc.Workshop.AlreadyHosted" xml:space="preserve"><value>Este elemento ya está alojado.</value></data>
+  <data name="Svc.Workshop.SteamCmdMissing" xml:space="preserve"><value>steamcmd no está configurado: no se encontró steamcmd en la ruta configurada.</value></data>
+  <data name="Svc.Workshop.BusyFetching" xml:space="preserve"><value>Ocupado: el elemento {0} aún se está obteniendo (un trabajo a la vez).</value></data>
+  <data name="Svc.Workshop.RunningSteamCmd" xml:space="preserve"><value>Ejecutando steamcmd...</value></data>
+  <data name="Svc.Workshop.FetchFailedUnexpected" xml:space="preserve"><value>La obtención falló de forma inesperada.</value></data>
+  <data name="Svc.Workshop.Fetching" xml:space="preserve"><value>Obteniendo el elemento {0} con steamcmd...</value></data>
+  <data name="Svc.Workshop.ChooseImage" xml:space="preserve"><value>Elige primero una imagen.</value></data>
+  <data name="Svc.Workshop.ImageOverCap" xml:space="preserve"><value>La imagen supera el límite de {0} MB.</value></data>
+  <data name="Svc.Workshop.PreviewRefused" xml:space="preserve"><value>Vista previa rechazada: {0}.</value></data>
+  <data name="Svc.Workshop.NoChange" xml:space="preserve"><value>No se hizo ningún cambio: {0}.</value></data>
+  <data name="Svc.Workshop.PreviewSaved" xml:space="preserve"><value>Vista previa guardada. Steam no la reemplazará salvo que sobrescribas tus ediciones.</value></data>
+  <data name="Svc.Workshop.MetaUnavailable" xml:space="preserve"><value>La obtención de metadatos no está disponible en este servidor.</value></data>
+  <data name="Svc.Workshop.NoSteamId" xml:space="preserve"><value>Este elemento no tiene ID de Steam (es puramente local); edita su título y descripción a mano.</value></data>
+  <data name="Svc.Workshop.AskingSteam" xml:space="preserve"><value>Pidiendo a Steam los detalles del elemento...</value></data>
+  <data name="Svc.Workshop.MetaFailedUnexpected" xml:space="preserve"><value>La obtención de metadatos falló de forma inesperada.</value></data>
+  <data name="Svc.Workshop.FetchingMeta" xml:space="preserve"><value>Obteniendo los metadatos del elemento {0}...</value></data>
+  <data name="Svc.Workshop.NoMetadata" xml:space="preserve"><value>Sin metadatos: {0}.</value></data>
+  <data name="Svc.Workshop.MetaUpdated" xml:space="preserve"><value>Metadatos actualizados desde Steam.</value></data>
+  <data name="Svc.Workshop.Fetched" xml:space="preserve"><value>Elemento {0} obtenido como revisión {1} ({2} archivos). Permanece oculto hasta que lo muestres.</value></data>
+  <data name="Svc.Workshop.FetchedDropped" xml:space="preserve"><value>Elemento {0} obtenido como revisión {1} ({2} archivos{3}). Permanece oculto hasta que lo muestres.</value></data>
+  <data name="Svc.Workshop.BusyOther" xml:space="preserve"><value>Ocupado: hay otro trabajo de steamcmd en curso.</value></data>
+  <data name="Svc.Workshop.DiskSpace" xml:space="preserve"><value>Espacio en disco: {0}</value></data>
+  <data name="Svc.Workshop.TooLarge" xml:space="preserve"><value>Demasiado grande: {0}</value></data>
+  <data name="Svc.Workshop.TimedOut" xml:space="preserve"><value>Tiempo agotado: {0}</value></data>
+  <data name="Svc.Workshop.NotConfigured" xml:space="preserve"><value>steamcmd no está configurado: {0}</value></data>
+  <data name="Svc.Workshop.FetchConflict" xml:space="preserve"><value>Elemento {0}: una fila registrada por un cliente usa este id. Elimínala o adóptala en la lista de abajo y vuelve a obtenerlo.</value></data>
+  <data name="Svc.Workshop.ContentRefused" xml:space="preserve"><value>Se rechazó el contenido descargado: {0}</value></data>
+  <data name="Svc.Workshop.FetchFailed" xml:space="preserve"><value>La obtención falló: {0}</value></data>
+  <data name="Svc.Workshop.CouldNotAdd" xml:space="preserve"><value>No se pudo añadir este elemento: steamcmd no pudo descargarlo; inténtalo más tarde.</value></data>
+  <data name="Svc.Workshop.CouldNotAddWhy" xml:space="preserve"><value>No se pudo añadir este elemento: {0}</value></data>
+  <data name="Svc.Workshop.PublicNow" xml:space="preserve"><value>Ahora es público.</value></data>
+  <data name="Svc.Workshop.StaysHidden" xml:space="preserve"><value>Sigue oculto: {0}</value></data>
+  <data name="Svc.Workshop.HeadPublic" xml:space="preserve"><value>Elemento {0} obtenido como revisión {1} ({2} archivos).</value></data>
+  <data name="Svc.Workshop.HeadPublicDropped" xml:space="preserve"><value>Elemento {0} obtenido como revisión {1} ({2} archivos{3}).</value></data>
+  <data name="Svc.Workshop.MetaNotFetched" xml:space="preserve"><value>No se obtuvieron el título y la descripción ({0}); edítalos a mano.</value></data>
+  <data name="Svc.Update.NotSetUp" xml:space="preserve"><value>Este juego no está preparado para actualizaciones.</value></data>
+  <data name="Svc.Update.FolderNotConfigured" xml:space="preserve"><value>La carpeta del juego no está configurada.</value></data>
+  <data name="Svc.Update.FolderNotFull" xml:space="preserve"><value>La carpeta del juego no es una ruta completa.</value></data>
+  <data name="Svc.Update.FolderWholeDrive" xml:space="preserve"><value>La carpeta del juego no puede ser una unidad entera.</value></data>
+  <data name="Svc.Update.FolderInvalid" xml:space="preserve"><value>La carpeta del juego no es válida.</value></data>
+  <data name="Svc.Update.NotInstalled" xml:space="preserve"><value>El juego no está instalado en la carpeta configurada (aquí no se puede instalar desde cero).</value></data>
+  <data name="Svc.Update.WarnSteamLibrary" xml:space="preserve"><value>Esta copia también está registrada en una biblioteca del cliente de Steam. La actualización de aquí sigue el registro propio de steamcmd sobre el juego, que el cliente de Steam no controla.</value></data>
+  <data name="Svc.Update.WarnRecordsDiffer" xml:space="preserve"><value>Los dos registros de la build instalada no coinciden ({0} para steamcmd, {1} para la biblioteca de Steam). La detección usa el de steamcmd y es solo orientativa, porque steamcmd decide qué descargar.</value></data>
+  <data name="Svc.Update.WarnSteamCmdMissing" xml:space="preserve"><value>No se encontró steamcmd en la ruta configurada, así que las actualizaciones no están disponibles.</value></data>
+  <data name="Svc.Update.PhaseChecking" xml:space="preserve"><value>Preguntando a Steam por la última build...</value></data>
+  <data name="Svc.Update.PhaseStarting" xml:space="preserve"><value>Iniciando steamcmd...</value></data>
+  <data name="Svc.Update.PhasePreparing" xml:space="preserve"><value>Preparando la actualización...</value></data>
+  <data name="Svc.Update.PhaseDownloading" xml:space="preserve"><value>Descargando...</value></data>
+  <data name="Svc.Update.PhaseCancelling" xml:space="preserve"><value>Cancelando...</value></data>
+  <data name="Svc.Update.PhaseCommitting" xml:space="preserve"><value>Aplicando la actualización. No cierres el servidor; este paso no se puede cancelar.</value></data>
+  <data name="Svc.Update.CannotCancel" xml:space="preserve"><value>No se puede cancelar ahora (puede que steamcmd esté aplicando los cambios); espera a que termine.</value></data>
+  <data name="Svc.Update.HintCatalog" xml:space="preserve"><value>Pulsa Actualizar objetos más abajo para refrescar el catálogo de cosméticos.</value></data>
+  <data name="Svc.Update.CheckStarted" xml:space="preserve"><value>Buscando una build nueva...</value></data>
+  <data name="Svc.Update.UpdateStartedVerify" xml:space="preserve"><value>Actualización iniciada (se verifican todos los archivos; es lento).</value></data>
+  <data name="Svc.Update.UpdateStarted" xml:space="preserve"><value>Actualización iniciada.</value></data>
+  <data name="Svc.Update.NothingRunning" xml:space="preserve"><value>No hay nada en ejecución.</value></data>
+  <data name="Svc.Update.Cancelling" xml:space="preserve"><value>Cancelando la descarga...</value></data>
+  <data name="Svc.Update.FreeUnreadable" xml:space="preserve"><value>No se pudo leer el espacio libre de la unidad, así que no se inició la actualización.</value></data>
+  <data name="Svc.Update.NotEnoughSpace" xml:space="preserve"><value>No hay espacio libre suficiente para empezar: {0} libres, se necesitan al menos {1}. Libera espacio e inténtalo de nuevo.</value></data>
+  <data name="Svc.Update.IndexBuilding" xml:space="preserve"><value>Se está generando el índice de contenido. Inténtalo de nuevo cuando termine.</value></data>
+  <data name="Svc.Update.Busy" xml:space="preserve"><value>Hay otro trabajo de steamcmd en curso (una descarga del Workshop o una actualización). Inténtalo de nuevo cuando termine.</value></data>
+  <data name="Svc.Update.OrphanSteamCmd" xml:space="preserve"><value>Ya hay un proceso de steamcmd de la carpeta de steamcmd en ejecución (quizá quedó de antes de un reinicio). Espera a que termine o ciérralo y vuelve a intentarlo.</value></data>
+  <data name="Svc.Update.CannotVerifySteamCmd" xml:space="preserve"><value>No se puede comprobar que no haya un steamcmd en ejecución, así que no se inició nada.</value></data>
+  <data name="Svc.Update.CloseGame" xml:space="preserve"><value>Cierra antes el juego y los servidores dedicados que usen esta copia.</value></data>
+  <data name="Svc.Update.CannotVerifyGame" xml:space="preserve"><value>No se puede comprobar que no haya un juego en ejecución, así que no se inició la actualización.</value></data>
+  <data name="Svc.Update.LatestUnreadInstalled" xml:space="preserve"><value>La última build es la {0}. No se pudo leer la build instalada.</value></data>
+  <data name="Svc.Update.UpToDate" xml:space="preserve"><value>Al día (build {0}).</value></data>
+  <data name="Svc.Update.NewerAvailable" xml:space="preserve"><value>Hay una build más reciente: {0} (instalada {1}). Es solo orientativo; la propia actualización decide qué descargar.</value></data>
+  <data name="Svc.Update.SteamNoAnswer" xml:space="preserve"><value>Steam no respondió a tiempo. Revisa la conexión a internet del servidor e inténtalo de nuevo.</value></data>
+  <data name="Svc.Update.LatestUnread" xml:space="preserve"><value>No se pudo leer la última build de Steam.</value></data>
+  <data name="Svc.Update.SteamCmdRunFailed" xml:space="preserve"><value>No se pudo ejecutar steamcmd.</value></data>
+  <data name="Svc.Update.ClassifyAnonymous" xml:space="preserve"><value>Steam no permitió la descarga anónima de este juego.</value></data>
+  <data name="Svc.Update.ClassifyConnection" xml:space="preserve"><value>steamcmd no pudo conectar con Steam. Revisa la conexión a internet del servidor.</value></data>
+  <data name="Svc.Update.ClassifyLogin" xml:space="preserve"><value>steamcmd no pudo iniciar sesión de forma anónima.</value></data>
+  <data name="Svc.Update.DidNotFinish" xml:space="preserve"><value>La actualización no terminó.</value></data>
+  <data name="Svc.Update.FreeOnDrive" xml:space="preserve"><value>({0} libres en la unidad.)</value></data>
+  <data name="Svc.Update.CancelledDownload" xml:space="preserve"><value>La actualización se canceló durante la descarga. La descarga parcial se conserva y continúa la próxima vez.</value></data>
+  <data name="Svc.Update.ServerStopping" xml:space="preserve"><value>El servidor se estaba deteniendo; la descarga se interrumpió. Inicia la actualización de nuevo para continuar.</value></data>
+  <data name="Svc.Update.TimedOutProven" xml:space="preserve"><value>steamcmd tardó más de {0} horas y se detuvo. Inicia la actualización de nuevo para continuar.</value></data>
+  <data name="Svc.Update.TimedOutUnknown" xml:space="preserve"><value>steamcmd tardó más de {0} horas y se detuvo, pero no se pudo confirmar en qué paso estaba. Ejecuta Verificar archivos antes de iniciar el juego.</value></data>
+  <data name="Svc.Update.DiskFullFree" xml:space="preserve"><value>El disco está lleno: steamcmd no pudo escribir la actualización ({0} libres ahora). Libera espacio e inicia la actualización de nuevo.</value></data>
+  <data name="Svc.Update.DiskFull" xml:space="preserve"><value>El disco está lleno: steamcmd no pudo escribir la actualización. Libera espacio e inicia la actualización de nuevo.</value></data>
+  <data name="Svc.Update.StoppedUnexpectedly" xml:space="preserve"><value>La actualización se detuvo de forma inesperada. Comprueba los archivos del juego con Verificar archivos antes de iniciar el juego.</value></data>
+  <data name="Svc.Update.FinishedPlain" xml:space="preserve"><value>Actualización terminada.</value></data>
+  <data name="Svc.Update.FinishedBuild" xml:space="preserve"><value>Actualización terminada (build {0}).</value></data>
+  <data name="Svc.Update.FinishedChanged" xml:space="preserve"><value>Actualización terminada: de la build {0} a la {1}.</value></data>
+  <data name="Svc.Update.ClientVersionNow" xml:space="preserve"><value>La versión del cliente ahora es {0}.</value></data>
+  <data name="Svc.Update.ClientVersionManual" xml:space="preserve"><value>No se pudo refrescar la versión del cliente automáticamente; pulsa Detectar automáticamente.</value></data>
+  <data name="Svc.Update.CatalogRefreshed" xml:space="preserve"><value>El catálogo de cosméticos se refrescó ({0} objetos, {1} héroes).</value></data>
+  <data name="Svc.Update.CatalogFailed" xml:space="preserve"><value>No se pudo refrescar automáticamente el catálogo de cosméticos ({0}); pulsa Actualizar objetos.</value></data>
+  <data name="Svc.Update.CatalogVersionChanged" xml:space="preserve"><value>La versión del juego cambió: pulsa Actualizar objetos para refrescar el catálogo de cosméticos.</value></data>
+  <data name="Svc.Content.LastFailed" xml:space="preserve"><value>El último índice falló ({0}) y se sigue sirviendo el anterior. Puedes volver a intentarlo.</value></data>
+  <data name="Svc.Content.GameOpen" xml:space="preserve"><value>El juego o un servidor dedicado está abierto. Indexar lee todos los archivos modificados y ralentiza el disco; ciérralo o confirma para indexar igualmente.</value></data>
+  <data name="Svc.Content.UpdateRunning" xml:space="preserve"><value>Hay una actualización del juego en curso. La indexación empieza cuando termine.</value></data>
+  <data name="Svc.Content.AlreadyBuilding" xml:space="preserve"><value>El índice ya se está generando.</value></data>
+  <data name="Svc.Content.BuildingFirst" xml:space="preserve"><value>Generando el índice. La primera vez lee todo el juego y puede tardar mucho.</value></data>
+  <data name="Svc.Content.BuildingUpdate" xml:space="preserve"><value>Actualizando el índice (solo se leen los archivos modificados).</value></data>
+  <data name="Svc.Content.NoneBuilding" xml:space="preserve"><value>No se está generando ningún índice.</value></data>
+  <data name="Svc.Content.CancellingIndex" xml:space="preserve"><value>Cancelando el índice...</value></data>
+  <data name="Svc.Content.Indexed" xml:space="preserve"><value>Indexados {0} archivos ({1} leídos, {2} sin cambios).</value></data>
+  <data name="Svc.Content.IndexCancelled" xml:space="preserve"><value>Se canceló el índice. El anterior sigue publicado.</value></data>
+  <data name="Svc.Content.IndexFailed" xml:space="preserve"><value>No se pudo generar el índice.</value></data>
+  <data name="Svc.Content.ManifestTooLarge" xml:space="preserve"><value>El manifiesto supera el tamaño permitido.</value></data>
+  <data name="Svc.Content.ManifestNotSaved" xml:space="preserve"><value>No se pudo guardar el manifiesto.</value></data>
+  <data name="Svc.Dota.ImportRunning" xml:space="preserve"><value>hay otra importación del catálogo en curso</value></data>
+  <data name="Svc.Dota.NotFoundAuto" xml:space="preserve"><value>No se encontró Dota 2 automáticamente. Escribe la ruta de la carpeta de Dota 2.</value></data>
+  <data name="Svc.Dota.VersionPositive" xml:space="preserve"><value>ClientVersion debe ser mayor que cero.</value></data>
+  <data name="Svc.Dota.PathSaved" xml:space="preserve"><value>Carpeta de Dota guardada. ClientVersion {0} leída de steam.inf. Pulsa Actualizar objetos para refrescar el catálogo.</value></data>
+  <data name="Svc.Dota.PathSavedNoVersion" xml:space="preserve"><value>Carpeta de Dota guardada. ClientVersion sin cambios ({0}). Pulsa Actualizar objetos para refrescar el catálogo.</value></data>
+  <data name="Svc.Dota.PathNotConfigured" xml:space="preserve"><value>La ruta de Dota no está configurada.</value></data>
+  <data name="Svc.Dota.PathInvalid" xml:space="preserve"><value>Ruta de Dota no válida: {0}</value></data>
+  <data name="Svc.Dota.SteamInfMissing" xml:space="preserve"><value>No se encontró steam.inf en '{0}'.</value></data>
+  <data name="Svc.Dota.VersionBad" xml:space="preserve"><value>ClientVersion en '{0}' no es un entero positivo sin signo.</value></data>
+  <data name="Svc.Dota.SteamInfUnreadable" xml:space="preserve"><value>No se pudo leer '{0}': {1}</value></data>
+  <data name="Svc.Dota.VersionMissing" xml:space="preserve"><value>Falta ClientVersion en '{0}'.</value></data>
+  <data name="Svc.Browse.Empty" xml:space="preserve"><value>La ruta está vacía.</value></data>
+  <data name="Svc.Browse.BadChars" xml:space="preserve"><value>Caracteres no válidos en la ruta.</value></data>
+  <data name="Svc.Browse.NoNetwork" xml:space="preserve"><value>No se permiten rutas de red, de dispositivo ni extendidas.</value></data>
+  <data name="Svc.Browse.FullPath" xml:space="preserve"><value>Usa una ruta completa como C:\Games.</value></data>
+  <data name="Svc.Browse.NoStreams" xml:space="preserve"><value>No se permiten flujos de datos alternativos.</value></data>
+  <data name="Svc.Browse.NoRelative" xml:space="preserve"><value>No se permiten segmentos de ruta relativos o ambiguos.</value></data>
+  <data name="Svc.Browse.InvalidPath" xml:space="preserve"><value>Ruta no válida.</value></data>
+  <data name="Svc.Browse.DriveNotReady" xml:space="preserve"><value>La unidad no está disponible (de red o no preparada).</value></data>
+  <data name="Svc.Browse.NoFolder" xml:space="preserve"><value>La carpeta no existe.</value></data>
+  <data name="Svc.Browse.CannotRead" xml:space="preserve"><value>No se puede leer esta carpeta.</value></data>
+  <data name="Svc.Browse.SelectExe" xml:space="preserve"><value>Selecciona dota2.exe.</value></data>
+  <data name="Svc.Browse.ExeLocation" xml:space="preserve"><value>dota2.exe debe estar dentro de &lt;Dota 2&gt;\game\bin\win64.</value></data>
+  <data name="Svc.Browse.PakMissing" xml:space="preserve"><value>No se encontró game\dota\pak01_dir.vpk junto a este dota2.exe.</value></data>
+  <data name="Msg.Admin.ZipOnly" xml:space="preserve"><value>Solo se aceptan archivos .zip.</value></data>
+  <data name="Msg.Admin.NotZip" xml:space="preserve"><value>Ese archivo no es un archivo zip.</value></data>
 </root>

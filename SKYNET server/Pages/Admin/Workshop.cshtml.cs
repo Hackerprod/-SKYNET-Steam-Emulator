@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SKYNET_server.Services;
+using SKYNET_server.Services.Localization;
 using SKYNET_server.Services.Workshop;
 
 namespace SKYNET_server.Pages.Admin;
@@ -62,7 +63,7 @@ public class WorkshopModel : StatusPageModel
 
         if (!AdminFileBrowser.TryBrowse(path, out var listing, out var error) || listing == null)
         {
-            return new JsonResult(new { success = false, message = error }) { StatusCode = StatusCodes.Status400BadRequest };
+            return new JsonResult(new { success = false, message = UiText.Message(error) }) { StatusCode = StatusCodes.Status400BadRequest };
         }
 
         return new JsonResult(new
@@ -98,10 +99,10 @@ public class WorkshopModel : StatusPageModel
         var result = _workshop.StartFetch(itemId, license, sourceNote, skipDisallowed);
         if (IsAjax())
         {
-            return new JsonResult(new { success = result.Success, message = result.Message, started = result.Success });
+            return new JsonResult(new { success = result.Success, message = UiText.Message(result.Message), started = result.Success });
         }
 
-        SetStatus((result.Success ? string.Empty : "Could not start: ") + result.Message, result.Success);
+        SetStatus(result.Success ? UiText.Message(result.Message) : UiText.T("Msg.Admin.CouldNotStart", UiText.Message(result.Message)), result.Success);
         return RedirectToPage();
     }
 
@@ -113,10 +114,10 @@ public class WorkshopModel : StatusPageModel
         Audit("workshop.suggestion.add", ulong.TryParse(itemId, out var id) ? id : 0, result.Success);
         if (IsAjax())
         {
-            return new JsonResult(new { success = result.Success, message = result.Message, started = result.Success, id = itemId });
+            return new JsonResult(new { success = result.Success, message = UiText.Message(result.Message), started = result.Success, id = itemId });
         }
 
-        SetStatus((result.Success ? string.Empty : "Could not start: ") + result.Message, result.Success);
+        SetStatus(result.Success ? UiText.Message(result.Message) : UiText.T("Msg.Admin.CouldNotStart", UiText.Message(result.Message)), result.Success);
         return RedirectToPage();
     }
 
@@ -136,10 +137,10 @@ public class WorkshopModel : StatusPageModel
         Audit(overwriteEdits ? "workshop.metadata.fetch.overwrite" : "workshop.metadata.fetch", id, result.Success);
         if (IsAjax())
         {
-            return new JsonResult(new { success = result.Success, message = result.Message, started = result.Success, id = id.ToString() });
+            return new JsonResult(new { success = result.Success, message = UiText.Message(result.Message), started = result.Success, id = id.ToString() });
         }
 
-        SetStatus((result.Success ? string.Empty : "Could not start: ") + result.Message, result.Success);
+        SetStatus(result.Success ? UiText.Message(result.Message) : UiText.T("Msg.Admin.CouldNotStart", UiText.Message(result.Message)), result.Success);
         return RedirectToPage();
     }
 
@@ -210,24 +211,24 @@ public class WorkshopModel : StatusPageModel
     };
 
     public static string FormatTime(uint unix) =>
-        unix == 0 ? "-" : DateTimeOffset.FromUnixTimeSeconds(unix).ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+        unix == 0 ? "-" : DateTimeOffset.FromUnixTimeSeconds(unix).ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
     private bool IsAdmin() => _state.IsWebAdmin(Request.Cookies[SteamApiStateService.WebSessionCookieName] ?? string.Empty);
 
     private bool IsAjax() => Request.Headers["X-Requested-With"] == "XMLHttpRequest";
 
     private IActionResult Denied() => IsAjax() || Request.Method == "GET"
-        ? new JsonResult(new { success = false, message = "Not authorized." }) { StatusCode = StatusCodes.Status401Unauthorized }
+        ? new JsonResult(new { success = false, message = UiText.T("Svc.Common.NotAuthorized") }) { StatusCode = StatusCodes.Status401Unauthorized }
         : RedirectToPage("/Auth/Login");
 
     private IActionResult Respond(WorkshopAdminResult result)
     {
         if (IsAjax())
         {
-            return new JsonResult(new { success = result.Success, message = result.Message, id = result.PublishedFileId.ToString(), conflict = result.Conflict });
+            return new JsonResult(new { success = result.Success, message = UiText.Message(result.Message), id = result.PublishedFileId.ToString(), conflict = result.Conflict });
         }
 
-        SetStatus((result.Success ? string.Empty : "Could not complete: ") + result.Message, result.Success);
+        SetStatus(result.Success ? UiText.Message(result.Message) : UiText.T("Msg.Admin.CouldNotComplete", UiText.Message(result.Message)), result.Success);
         return RedirectToPage();
     }
 
@@ -237,6 +238,6 @@ public class WorkshopModel : StatusPageModel
         itemId = s.ItemId.ToString(),
         success = s.Success,
         outcome = s.Outcome,
-        message = s.Message
+        message = UiText.Message(s.Message)
     };
 }

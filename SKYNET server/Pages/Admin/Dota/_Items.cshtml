@@ -3,15 +3,15 @@
     // All visible strings of the import rows live here (one place to translate).
     var labels = new
     {
-        Source = "Source",
-        Skipped = "Skipped (no slot)",
-        SkippedHint = "Hero items without a slot cannot be equipped, so they are left out of the catalog",
-        ClientVersion = "Client version",
-        LastImport = "Last import",
-        Never = "never",
-        NotSet = "not set",
-        Neutral = "Press Update items to refresh these details",
-        ErrorPrefix = "Last import failed: "
+        Source = L["Admin.Dota.Items.Source"].Value,
+        Skipped = L["Admin.Dota.Items.Skipped"].Value,
+        SkippedHint = L["Admin.Dota.Items.SkippedHint"].Value,
+        ClientVersion = L["Admin.Dota.Items.ClientVersion"].Value,
+        LastImport = L["Admin.Dota.Items.LastImport"].Value,
+        Never = L["Admin.Dota.Items.Never"].Value,
+        NotSet = L["Admin.Dota.Items.NotSet"].Value,
+        Neutral = L["Admin.Dota.Items.Neutral"].Value,
+        ErrorPrefix = L["Admin.Dota.Items.ErrorPrefix"].Value
     };
     var cosmetics = Model.Overview.DotaCosmetics;
     var showSource = cosmetics.HasImportDetails && !string.IsNullOrEmpty(cosmetics.LastImportSource);
@@ -22,18 +22,18 @@
 
 <section id="dota-items" class="rounded-2xl border border-skynet-border bg-skynet-card">
     <div class="border-b border-skynet-border px-5 py-4">
-        <h2 class="text-sm font-black uppercase tracking-widest text-white">Cosmetic items</h2>
-        <p class="mt-1 text-xs text-skynet-muted">Catalog of items and heroes read from the Dota install.</p>
+        <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Dota.Items.Title"]</h2>
+        <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Dota.Items.Subtitle"]</p>
     </div>
     <div class="p-5 space-y-4">
         <div class="grid grid-cols-2 gap-2 sm:max-w-md">
             <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-3 py-3 text-center">
                 <p id="dotaItemCount" class="break-all text-2xl font-black leading-tight text-white sm:text-3xl">@Model.Overview.DotaCosmetics.ItemCount</p>
-                <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">Items</p>
+                <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@L["Admin.Dota.Items.Items"]</p>
             </div>
             <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-3 py-3 text-center">
                 <p id="dotaHeroCount" class="break-all text-2xl font-black leading-tight text-white sm:text-3xl">@Model.Overview.DotaCosmetics.HeroCount</p>
-                <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">Heroes</p>
+                <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@L["Admin.Dota.Items.Heroes"]</p>
             </div>
         </div>
         <div id="dotaImportRows" class="space-y-2 text-xs">
@@ -47,17 +47,17 @@
             </div>
             <div class="min-w-0">
                 <p class="text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@labels.ClientVersion</p>
-                <p id="dotaImportVersion" class="break-all text-white">@(cosmetics.ClientVersion == 0 ? labels.NotSet : cosmetics.ClientVersion.ToString())</p>
+                <p id="dotaImportVersion" class="break-all text-white">@(cosmetics.ClientVersion == 0 ? labels.NotSet : cosmetics.ClientVersion.ToString(System.Globalization.CultureInfo.InvariantCulture))</p>
             </div>
             <div class="min-w-0">
                 <p class="text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@labels.LastImport</p>
-                <p id="dotaImportAt" class="break-all text-white">@(cosmetics.LastImportAt == DateTime.MinValue ? labels.Never : cosmetics.LastImportAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</p>
+                <p id="dotaImportAt" class="break-all text-white">@(cosmetics.LastImportAt == DateTime.MinValue ? labels.Never : cosmetics.LastImportAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture))</p>
             </div>
             <p id="dotaImportNeutral" class="break-words text-skynet-muted @(showNeutral ? "" : "hidden")">@labels.Neutral</p>
             <p id="dotaImportError" data-prefix="@labels.ErrorPrefix" class="min-w-0 break-words rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 font-semibold text-red-400 @(showError ? "" : "hidden")">@(showError ? labels.ErrorPrefix + cosmetics.LastImportError : "")</p>
         </div>
         <form method="post" asp-page-handler="ImportDotaItems" OnComplete="onDotaCatalogImport">
-            <button type="submit" id="dotaUpdateBtn" @(Model.DotaPakFound ? "" : "disabled") class="min-h-11 py-2 w-full rounded-lg bg-skynet-accent px-5 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">Update items</button>
+            <button type="submit" id="dotaUpdateBtn" @(Model.DotaPakFound ? "" : "disabled") class="min-h-11 py-2 w-full rounded-lg bg-skynet-accent px-5 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">@L["Admin.Dota.Items.Update"]</button>
         </form>
     </div>
 </section>

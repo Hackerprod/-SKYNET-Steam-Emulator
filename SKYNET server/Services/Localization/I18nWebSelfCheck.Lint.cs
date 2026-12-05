@@ -15,7 +15,9 @@ public static partial class I18nWebSelfCheck
     {
         "Auth/Login.cshtml", "Auth/Register.cshtml", "Setup/Index.cshtml", "Index.cshtml", "Users/Index.cshtml", "Users/Profile.cshtml",
         "Friends/Index.cshtml", "Games/Index.cshtml", "Achievements/Index.cshtml", "Privacy.cshtml", "Error.cshtml",
-        "Shared/_LangMenu.cshtml", "Shared/_StatusToast.cshtml"
+        "Shared/_LangMenu.cshtml", "Shared/_StatusToast.cshtml",
+        "Admin/Index.cshtml", "Admin/Dota.cshtml", "Admin/Dota/_Installation.cshtml", "Admin/Dota/_Version.cshtml", "Admin/Dota/_Items.cshtml", "Admin/Dota/_Updates.cshtml",
+        "Admin/Dota/_ContentIndex.cshtml", "Admin/Dota/_Workshop.cshtml", "Admin/Workshop.cshtml", "Admin/_WorkshopImportFields.cshtml"
     };
 
     private static readonly string[] LintScripts = { "setup-wizard.js", "FriendActions.js" };
@@ -23,7 +25,7 @@ public static partial class I18nWebSelfCheck
     // Names and technical words that are the same in every language.
     private static readonly HashSet<string> NeverTranslated = new(StringComparer.OrdinalIgnoreCase)
     {
-        "SKYNET", "SKYNETEMU", "Steam", "SteamID", "AccountID", "AppID", "steamcmd", "Dota", "Workshop", "Steamworks", "johndoe", "admin", "setup-code", "txt", "http", "ABCD"
+        "SKYNET", "SKYNETEMU", "Steam", "SteamID", "AccountID", "AppID", "steamcmd", "Dota", "Workshop", "Steamworks", "johndoe", "admin", "setup-code", "txt", "http", "ABCD", "exe", "inf", "insecure"
     };
 
     // Statements that put text in front of a person. The i18n-ignore marker is not honoured on a line that has one.
@@ -69,6 +71,7 @@ public static partial class I18nWebSelfCheck
 
         // The linter itself: it must see what it is for, and the opt-out marker must not hide text that reaches a person.
         check(LintRazor("t", "<p class=\"a\">Hello there</p>").Count == 1 && LintRazor("t", "<input placeholder=\"Your name\">").Count == 1 && LintRazor("t", "<p>@L[\"A.B.C\"] SteamID</p>").Count == 0, "lint self-test: Razor text nodes and attributes");
+        check(LintRazor("t", "<button onclick=\"showConfirm('Delete item', 'x')\">@L[\"A.B.C\"]</button>").Count >= 1 && LintRazor("t", "<button onclick=\"showConfirm(SN.t('Js.A.B'), SN.t('Js.A.C'))\">@L[\"A.B.C\"]</button>").Count == 0, "lint self-test: text inside an event handler attribute");
         check(LintScript("t", new[] { "showToast('Something broke', 'error');" }).Count == 1
               && LintScript("t", new[] { "showToast('Something broke', 'error'); // i18n-ignore: no" }).Count == 1
               && LintScript("t", new[] { "var h = 'Request'; // i18n-ignore: code name" }).Count == 0
@@ -93,6 +96,12 @@ public static partial class I18nWebSelfCheck
         text = Regex.Replace(text, @"^\s*@(model|using|page|inject|namespace|addTagHelper|layout)\b[^\r\n]*", " ", RegexOptions.Multiline);
         text = StripRazorCode(text);
         text = Regex.Replace(text, @"\}\s*else\s*\{", " ");
+
+        // Event handler attributes (onclick="showConfirm('Delete', ...)") are script: their literals are linted like the scripts.
+        foreach (Match m in Regex.Matches(text, @"\bon[a-z]+=""([^""]*)"""))
+        {
+            problems.AddRange(LintScript(name + " handler", new[] { WebUtilityDecode(m.Groups[1].Value) }));
+        }
 
         foreach (Match m in Regex.Matches(text, @"\b(placeholder|title|aria-label|alt)=""([^""]*)"""))
         {
@@ -322,15 +331,56 @@ public static partial class I18nWebSelfCheck
         check(drift.Count == 0, $"service texts: the English wording of every Svc.* key still exists in the production services{(drift.Count > 0 ? " (gone: " + string.Join(", ", drift) + ")" : "")}");
         var mutated = servicesSource.Replace("Request sent.", "Request was sent.");
         check(mutated != servicesSource && DriftedKeys(service, mutated).Contains("Svc.Friends.Sent"), "service texts: the drift check fails when a service wording changes (mutation)");
+        var concatenated = servicesSource.Replace("\"Import refused: \"", "\"Import was refused: \"");
+        var piecewise = servicesSource.Replace("steamcmd took longer than ", "steamcmd needed more than ");
+        check(concatenated != servicesSource && DriftedKeys(service, concatenated).Contains("Svc.Workshop.ImportRefused") && piecewise != servicesSource && DriftedKeys(service, piecewise).Contains("Svc.Update.TimedOutProven"), "service texts: the drift check also sees a reworded text that the service builds by concatenation or from pieces (mutation)");
+        string English(string key) => service.First(e => e.Key == key).Value;
+        check(English("Svc.Workshop.Fetched") == English("Svc.Workshop.HeadPublic") + " It is hidden until you show it." && English("Svc.Workshop.FetchedDropped") == English("Svc.Workshop.HeadPublicDropped") + " It is hidden until you show it.", "service texts: the head of a published fetch message is the fetch message without its last sentence");
     }
 
-    private static List<string> DriftedKeys(IEnumerable<KeyValuePair<string, string>> service, string source) =>
-        service.Where(e => !Regex.IsMatch(source, Regex.Replace(Regex.Escape(e.Value), @"\\\{\d+\}|\{\d+\}", @"\{[^}]+\}"))).Select(e => e.Key).ToList();
+    // Texts a service builds from pieces: the pieces that must still exist (the whole sentence is not a literal of the source).
+    private static readonly Dictionary<string, string[]> DriftParts = new(StringComparer.Ordinal)
+    {
+        ["Svc.Update.FinishedPlain"] = new[] { "Update finished" },
+        ["Svc.Update.FinishedBuild"] = new[] { "Update finished", " (build " },
+        ["Svc.Update.FinishedChanged"] = new[] { "Update finished", ": build ", " to " },
+        ["Svc.Update.DiskFull"] = new[] { "The disk is full: steamcmd could not write the update", ". Free some space and start the update again." },
+        ["Svc.Update.DiskFullFree"] = new[] { "The disk is full: steamcmd could not write the update", " free now)", ". Free some space and start the update again." },
+        ["Svc.Update.TimedOutProven"] = new[] { "steamcmd took longer than ", " hours and was stopped", ". Start the update again to continue." },
+        ["Svc.Update.TimedOutUnknown"] = new[] { "steamcmd took longer than ", " hours and was stopped", ", but it could not be confirmed which step it was in. Run Verify files before starting the game." },
+        ["Svc.Workshop.Imported"] = new[] { "Imported item ", " as revision ", "). It is hidden until you show it." },
+        ["Svc.Workshop.ImportedDropped"] = new[] { "Imported item ", " as revision ", "). It is hidden until you show it." },
+        ["Svc.Workshop.Fetched"] = new[] { "Fetched item ", " as revision ", "). It is hidden until you show it." },
+        ["Svc.Workshop.FetchedDropped"] = new[] { "Fetched item ", " as revision ", "). It is hidden until you show it." },
+        // The head of a fetched item's message: the service cuts the last sentence of Svc.Workshop.Fetched (checked below).
+        ["Svc.Workshop.HeadPublic"] = new[] { "Fetched item ", " as revision " },
+        ["Svc.Workshop.HeadPublicDropped"] = new[] { "Fetched item ", " as revision " }
+    };
+
+    /// <summary>
+    /// The keys whose English wording is gone from <paramref name="source"/>: the whole sentence is a literal (placeholders match any
+    /// interpolation), or every literal piece of it is (a text built by concatenation), or the pieces listed in <see cref="DriftParts"/>.
+    /// A backslash is compared in its source spelling too (<c>C:\\Games</c> in a literal is <c>C:\Games</c> in the text).
+    /// </summary>
+    private static List<string> DriftedKeys(IEnumerable<KeyValuePair<string, string>> service, string source)
+    {
+        var unescaped = source.Replace("\\\\", "\\");
+        bool Has(string piece) => source.Contains(piece, StringComparison.Ordinal) || unescaped.Contains(piece, StringComparison.Ordinal);
+        bool Whole(string value) => Regex.IsMatch(source, Regex.Replace(Regex.Escape(value), @"\\\{\d+\}|\{\d+\}", @"\{[^}]+\}")) || Regex.IsMatch(unescaped, Regex.Replace(Regex.Escape(value), @"\\\{\d+\}|\{\d+\}", @"\{[^}]+\}"));
+        return service.Where(e =>
+        {
+            if (DriftParts.TryGetValue(e.Key, out var parts)) return !parts.All(Has);
+            if (Whole(e.Value)) return false;
+            var pieces = Regex.Split(e.Value, @"\{\d+\}").Select(p => p.Trim()).Where(p => p.Length >= 3).ToList();
+            return !(e.Value.Contains('{') && pieces.Count > 0 && pieces.All(Has));
+        }).Select(e => e.Key).ToList();
+    }
 
     private static readonly string[] LintModels =
     {
         "Auth/Login.cshtml.cs", "Auth/Register.cshtml.cs", "Setup/Index.cshtml.cs", "Index.cshtml.cs", "Users/Index.cshtml.cs", "Users/Profile.cshtml.cs",
-        "Friends/Index.cshtml.cs", "Games/Index.cshtml.cs", "Achievements/Index.cshtml.cs"
+        "Friends/Index.cshtml.cs", "Games/Index.cshtml.cs", "Achievements/Index.cshtml.cs",
+        "Admin/Index.cshtml.cs", "Admin/Dota.cshtml.cs", "Admin/Workshop.cshtml.cs", "Admin/WorkshopUpload.cshtml.cs", "Admin/WorkshopPreview.cshtml.cs"
     };
 
     private static readonly Regex CsSink = new(@"SetStatus\(|StatusMessage\b|ErrorMessage\b|\bmessage\s*=|AjaxResult\(|\bViewData\[""Title""\]", RegexOptions.CultureInvariant);

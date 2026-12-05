@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SKYNET_server.Models;
 using SKYNET_server.Services;
+using SKYNET_server.Services.Localization;
 using SKYNET_server.Services.Workshop;
 
 namespace SKYNET_server.Pages.Admin;
@@ -16,6 +17,10 @@ namespace SKYNET_server.Pages.Admin;
 public class IndexModel : StatusPageModel
 {
     public const long MaxBodyBytes = 8 * 1024;
+
+    // The game coordinators section is a developer page and stays English (see the web-language paragraph of the skill).
+    private const string CoordinatorsNotUnderstood = "The request was not understood (appId and enabled must be sent once, enabled as true or false). Nothing was changed.";
+    private const string CoordinatorsNotAuthorized = "Not authorized.";
     private const int RecentChanges = 20;
 
     private readonly SteamApiStateService _state;
@@ -73,7 +78,7 @@ public class IndexModel : StatusPageModel
 
     public IActionResult OnGet()
     {
-        ViewData["Title"] = "Admin";
+        ViewData["Title"] = UiText.T("Layout.Nav.Admin");
         return LoadPage();
     }
 
@@ -82,7 +87,7 @@ public class IndexModel : StatusPageModel
         var token = GetToken();
         return AjaxResult(
             _state.ResetUserPassword(token, ResetTargetSteamId, NewAdminPassword),
-            "Password reset.");
+            UiText.T("Msg.Admin.PasswordReset"));
     }
 
     public IActionResult OnPostPersona()
@@ -90,14 +95,14 @@ public class IndexModel : StatusPageModel
         var token = GetToken();
         return AjaxResult(
             _state.AdminSetPersona(token, TargetSteamId, TargetPersonaName),
-            "Username updated.");
+            UiText.T("Msg.Admin.UsernameUpdated"));
     }
 
     public IActionResult OnPostCreateAccount()
     {
         var token = GetToken();
         var result = _state.AdminCreateWebAccount(token, CreateUsername, CreateUsername, CreatePassword, false);
-        return AjaxResult(result != null, result != null ? $"Account '{result.Username}' created." : "Could not create account. Username may already exist.");
+        return AjaxResult(result != null, result != null ? UiText.T("Msg.Admin.AccountCreated", result.Username) : UiText.T("Msg.Admin.AccountCreateFailed"));
     }
 
     public IActionResult OnPostDeleteUser()
@@ -105,7 +110,7 @@ public class IndexModel : StatusPageModel
         var token = GetToken();
         return AjaxResult(
             _state.AdminDeleteUser(token, DeleteSteamId),
-            "User deleted.");
+            UiText.T("Msg.Admin.UserDeleted"));
     }
 
     public IActionResult OnPostGameServerSettings()
@@ -118,7 +123,7 @@ public class IndexModel : StatusPageModel
             DedicatedBindIp = string.IsNullOrWhiteSpace(GsBindIp) ? "0.0.0.0" : GsBindIp,
             DedicatedPortStart = GsPortStart
         });
-        return AjaxResult(result.Success, result.Message);
+        return AjaxResult(result.Success, UiText.Message(result.Message));
     }
 
     public IActionResult OnPostToggleAdmin()
@@ -129,7 +134,7 @@ public class IndexModel : StatusPageModel
         var makeAdmin = account != null && !account.IsAdmin;
         return AjaxResult(
             _state.AdminSetAdmin(token, ToggleAdminSteamId, makeAdmin),
-            makeAdmin ? "User promoted to admin." : "Admin rights removed.");
+            makeAdmin ? UiText.T("Msg.Admin.Promoted") : UiText.T("Msg.Admin.AdminRemoved"));
     }
 
     private IActionResult LoadPage()
@@ -174,7 +179,7 @@ public class IndexModel : StatusPageModel
 
         if (!TryParseSetRequest(Request.Form, out var appId, out var enabled))
         {
-            return new JsonResult(new { success = false, message = "The request was not understood (appId and enabled must be sent once, enabled as true or false). Nothing was changed.", state = BuildCoordinatorsState() });
+            return new JsonResult(new { success = false, message = CoordinatorsNotUnderstood, state = BuildCoordinatorsState() });
         }
 
         var result = _catalog.SetEnabled(appId, enabled, new AdminActor(username, steamId));
@@ -263,6 +268,6 @@ public class IndexModel : StatusPageModel
     }
 
     private IActionResult CoordinatorsDenied() => Request.Headers["X-Requested-With"] == "XMLHttpRequest" || Request.Method == "GET"
-        ? new JsonResult(new { success = false, message = "Not authorized." }) { StatusCode = StatusCodes.Status401Unauthorized }
+        ? new JsonResult(new { success = false, message = CoordinatorsNotAuthorized }) { StatusCode = StatusCodes.Status401Unauthorized }
         : RedirectToPage("/Auth/Login");
 }

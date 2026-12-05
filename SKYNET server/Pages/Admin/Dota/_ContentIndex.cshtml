@@ -2,26 +2,26 @@
 
 <section id="dota-content" class="rounded-2xl border border-skynet-border bg-skynet-card">
     <div class="border-b border-skynet-border px-5 py-4">
-        <h2 class="text-sm font-black uppercase tracking-widest text-white">Update index</h2>
-        <p class="mt-1 text-xs text-skynet-muted">The list of game files that launchers on the network compare against. It is built only when you ask for it.</p>
+        <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Content.Title"]</h2>
+        <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Content.Subtitle"]</p>
     </div>
     <div class="p-5 space-y-4">
         <p id="ctnProblem" class="hidden break-words rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-xs text-yellow-500"></p>
 
         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3">
-                <p class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">State</p>
+                <p class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Admin.Content.State"]</p>
                 <p id="ctnState" class="mt-1 break-words font-mono text-lg font-black text-white">-</p>
                 <p id="ctnStateDetail" class="mt-1 break-words text-[11px] text-skynet-muted"></p>
             </div>
             <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3">
-                <p class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">Published index</p>
-                <p id="ctnPublished" class="mt-1 break-words font-mono text-lg font-black text-white">none</p>
+                <p class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Admin.Content.Published"]</p>
+                <p id="ctnPublished" class="mt-1 break-words font-mono text-lg font-black text-white">@L["Js.Admin.Content.None"]</p>
                 <p id="ctnPublishedDetail" class="mt-1 break-words text-[11px] text-skynet-muted"></p>
             </div>
         </div>
 
-        <p id="ctnWarn" class="hidden break-words rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-xs font-semibold text-yellow-500">The game or a dedicated server is open. Indexing reads files from the same disk and can slow it down. Close it first, or build the index anyway.</p>
+        <p id="ctnWarn" class="hidden break-words rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-xs font-semibold text-yellow-500">@L["Admin.Content.GameOpen"]</p>
 
         <div id="ctnProgress" class="hidden space-y-2 rounded-xl border border-skynet-border bg-skynet-black p-4">
             <p id="ctnPhase" class="break-words text-xs font-bold text-white"></p>
@@ -37,20 +37,20 @@
         <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <form method="post" asp-page-handler="BuildIndex" OnComplete="onContentAction" class="w-full sm:w-auto">
                 <input type="hidden" name="force" id="ctnForce" value="false" />
-                <button type="submit" id="ctnBuildBtn" class="h-[44px] w-full whitespace-nowrap rounded-lg bg-skynet-accent px-5 text-xs font-black uppercase tracking-widest text-white transition-all hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">Build index</button>
+                <button type="submit" id="ctnBuildBtn" class="h-[44px] w-full whitespace-nowrap rounded-lg bg-skynet-accent px-5 text-xs font-black uppercase tracking-widest text-white transition-all hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">@L["Admin.Content.Build"]</button>
             </form>
             <form method="post" asp-page-handler="CancelIndex" OnComplete="onContentAction" id="ctnCancelForm" class="hidden w-full sm:w-auto">
-                <button type="submit" id="ctnCancelBtn" class="h-[44px] w-full whitespace-nowrap rounded-lg border border-red-500/40 px-5 text-xs font-black uppercase tracking-widest text-red-400 transition-all hover:bg-red-500/10 sm:w-auto">Cancel</button>
+                <button type="submit" id="ctnCancelBtn" class="h-[44px] w-full whitespace-nowrap rounded-lg border border-red-500/40 px-5 text-xs font-black uppercase tracking-widest text-red-400 transition-all hover:bg-red-500/10 sm:w-auto">@L["Common.Action.Cancel"]</button>
             </form>
         </div>
-        <p class="text-[11px] text-skynet-muted">The first build reads every game file and can take a long time on a slow disk; later builds read only what changed. It does not run during a game update.</p>
+        <p class="text-[11px] text-skynet-muted">@L["Admin.Content.Footer"]</p>
     </div>
 </section>
 
 <script>
     (function () {
         var timer = null;
-        var initial = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ContentSnapshot, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)).Replace("<", "\\u003c"));
+        var initial = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(SKYNET_server.Services.Localization.AdminText.Localize(Model.ContentSnapshot), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)).Replace("<", "\\u003c"));
 
         function $(id) { return document.getElementById(id); }
         function gb(bytes) { return (bytes / 1073741824).toFixed(bytes >= 107374182400 ? 0 : 1) + ' GB'; }
@@ -63,34 +63,34 @@
 
         window.renderContent = function (s) {
             if (!s) { return; }
-            var names = { ready: 'Ready', indexing: 'Indexing', refreshing: 'Waiting for the update', unavailable: 'Not built', error: 'Failed' };
+            var names = { ready: SN.t('Js.Admin.Content.StateReady'), indexing: SN.t('Js.Admin.Content.StateIndexing'), refreshing: SN.t('Js.Admin.Content.StateRefreshing'), unavailable: SN.t('Js.Admin.Content.StateUnavailable'), error: SN.t('Js.Admin.Content.StateError') };
             $('ctnState').textContent = names[s.state] || s.state;
-            $('ctnStateDetail').textContent = s.state === 'refreshing' ? (s.updateRunning ? 'A game update is running; launchers wait.' : 'The game changed; rebuild the index.') : '';
-            $('ctnPublished').textContent = s.published ? s.fileCount + ' files' : 'none';
+            $('ctnStateDetail').textContent = s.state === 'refreshing' ? (s.updateRunning ? SN.t('Js.Admin.Content.UpdateRunning') : SN.t('Js.Admin.Content.GameChanged')) : '';
+            $('ctnPublished').textContent = s.published ? SN.t(s.fileCount === 1 ? 'Js.Admin.Content.FilesOne' : 'Js.Admin.Content.FilesOther', s.fileCount) : SN.t('Js.Admin.Content.None');
             $('ctnPublishedDetail').textContent = s.published
-                ? gb(s.totalBytes) + ' | built ' + s.indexedAt + (s.durationSeconds ? ' in ' + dur(s.durationSeconds) : '') + (s.clientVersion ? ' | client version ' + s.clientVersion : '')
-                : 'Launchers cannot update from this server yet.';
+                ? gb(s.totalBytes) + ' | ' + (s.durationSeconds ? SN.t('Js.Admin.Content.BuiltIn', SN.t('Js.Admin.Content.Built', s.indexedAt), dur(s.durationSeconds)) : SN.t('Js.Admin.Content.Built', s.indexedAt)) + (s.clientVersion ? ' | ' + SN.t('Js.Admin.Content.ClientVersion', s.clientVersion) : '')
+                : SN.t('Js.Admin.Content.NotServed');
             show($('ctnProblem'), s.supported ? '' : s.problem);
             $('ctnWarn').classList.toggle('hidden', !(s.gameOpen && !s.indexing));
-            $('ctnDisk').textContent = s.freeBytes >= 0 ? 'Free space on the game drive: ' + gb(s.freeBytes) + '.' : '';
+            $('ctnDisk').textContent = s.freeBytes >= 0 ? SN.t('Js.Admin.Content.FreeSpace', gb(s.freeBytes)) : '';
 
             var progress = $('ctnProgress');
             progress.classList.toggle('hidden', !s.indexing);
             if (s.indexing) {
                 var known = s.stage === 'hashing' && s.bytesTotal > 0;
                 var pct = known ? Math.min(100, s.bytesDone * 100 / s.bytesTotal) : 0;
-                $('ctnPhase').textContent = s.stage === 'scanning' ? 'Listing game files...' : s.stage === 'done' ? 'Saving...' : 'Reading changed files...';
+                $('ctnPhase').textContent = s.stage === 'scanning' ? SN.t('Js.Admin.Content.Scanning') : s.stage === 'done' ? SN.t('Js.Admin.Content.Saving') : SN.t('Js.Admin.Content.Hashing');
                 $('ctnBar').style.width = pct + '%';
                 if (known) { $('ctnBarBox').setAttribute('aria-valuenow', String(Math.round(pct))); } else { $('ctnBarBox').removeAttribute('aria-valuenow'); }
-                $('ctnProgressText').textContent = known ? mb(s.bytesDone) + ' of ' + mb(s.bytesTotal) + ' (' + pct.toFixed(1) + '%) | ' + s.filesDone + ' of ' + s.filesTotal + ' files'
-                    : (s.filesDone ? s.filesDone + ' files found' : '');
+                $('ctnProgressText').textContent = known ? SN.t('Js.Admin.Content.ProgressFiles', mb(s.bytesDone), mb(s.bytesTotal), pct.toFixed(1), s.filesDone, s.filesTotal)
+                    : (s.filesDone ? SN.t('Js.Admin.Content.FilesFound', s.filesDone) : '');
             }
 
             show($('ctnMessage'), s.indexing ? '' : s.message);
             var busy = s.indexing || s.updateRunning || !s.supported;
             var btn = $('ctnBuildBtn');
             btn.disabled = busy;
-            btn.textContent = s.gameOpen ? 'Build index anyway' : (s.published ? 'Rebuild index' : 'Build index');
+            btn.textContent = s.gameOpen ? SN.t('Js.Admin.Content.BuildAnyway') : (s.published ? SN.t('Js.Admin.Content.Rebuild') : SN.t('Js.Admin.Content.Build'));
             $('ctnForce').value = s.gameOpen ? 'true' : 'false';
             $('ctnCancelForm').classList.toggle('hidden', !s.canCancel);
             schedule(s.indexing || s.updateRunning);

@@ -267,4 +267,439 @@
   <data name="Js.Setup.FinishFailed" xml:space="preserve"><value>Setup could not be completed.</value></data>
   <data name="Stats.Index.StateUnlocked" xml:space="preserve"><value>Unlocked</value></data>
   <data name="Stats.Index.StateInProgress" xml:space="preserve"><value>In Progress</value></data>
+  <data name="Admin.Common.Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Admin.Common.Up" xml:space="preserve"><value>Up</value></data>
+  <data name="Admin.Common.Optional" xml:space="preserve"><value>(optional)</value></data>
+  <data name="Js.Admin.Common.Done" xml:space="preserve"><value>Done.</value></data>
+  <data name="Js.Admin.Common.Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Js.Admin.Common.Drives" xml:space="preserve"><value>Drives</value></data>
+  <data name="Js.Admin.Common.NoFolders" xml:space="preserve"><value>No folders here.</value></data>
+  <data name="Js.Admin.Common.ListTruncated" xml:space="preserve"><value>List truncated.</value></data>
+  <data name="Js.Admin.Common.OpenFolderFailed" xml:space="preserve"><value>Could not open the folder.</value></data>
+  <data name="Js.Admin.Common.ServerUnreachable" xml:space="preserve"><value>Could not reach the server.</value></data>
+  <data name="Svc.Common.NotAuthorized" xml:space="preserve"><value>Not authorized.</value></data>
+  <data name="Admin.Index.Title" xml:space="preserve"><value>Local Control Panel</value></data>
+  <data name="Admin.Index.Subtitle" xml:space="preserve"><value>Manage users, lobbies and servers of this server.</value></data>
+  <data name="Admin.Index.Tile.Users" xml:space="preserve"><value>Users</value></data>
+  <data name="Admin.Index.Tile.Lobbies" xml:space="preserve"><value>Lobbies</value></data>
+  <data name="Admin.Index.Tile.Servers" xml:space="preserve"><value>Servers</value></data>
+  <data name="Admin.Index.Tile.Uptime" xml:space="preserve"><value>Uptime</value></data>
+  <data name="Admin.Index.Uptime.Days" xml:space="preserve"><value>{0}d {1}h {2}m</value></data>
+  <data name="Admin.Index.Uptime.Hours" xml:space="preserve"><value>{0}h {1}m</value></data>
+  <data name="Admin.Index.Uptime.Minutes" xml:space="preserve"><value>{0}m {1}s</value></data>
+  <data name="Admin.Index.Users.Title" xml:space="preserve"><value>Users</value></data>
+  <data name="Admin.Index.Users.Subtitle" xml:space="preserve"><value>Accounts registered on this server.</value></data>
+  <data name="Admin.Index.Users.New" xml:space="preserve"><value>New user</value></data>
+  <data name="Admin.Index.Table.User" xml:space="preserve"><value>User</value></data>
+  <data name="Admin.Index.Table.Role" xml:space="preserve"><value>Role</value></data>
+  <data name="Admin.Index.Table.Actions" xml:space="preserve"><value>Actions</value></data>
+  <data name="Js.Admin.Index.RoleAdmin" xml:space="preserve"><value>Admin</value></data>
+  <data name="Js.Admin.Index.RoleUser" xml:space="preserve"><value>User</value></data>
+  <data name="Admin.Index.Action.Rename" xml:space="preserve"><value>Rename</value></data>
+  <data name="Admin.Index.Action.RenameAria" xml:space="preserve"><value>Rename {0}</value></data>
+  <data name="Admin.Index.Action.Password" xml:space="preserve"><value>Change password</value></data>
+  <data name="Admin.Index.Action.PasswordAria" xml:space="preserve"><value>Change password of {0}</value></data>
+  <data name="Js.Admin.Index.MakeAdmin" xml:space="preserve"><value>Make admin</value></data>
+  <data name="Js.Admin.Index.RemoveAdmin" xml:space="preserve"><value>Remove admin</value></data>
+  <data name="Admin.Index.Action.Delete" xml:space="preserve"><value>Delete user</value></data>
+  <data name="Admin.Index.Action.DeleteAria" xml:space="preserve"><value>Delete {0}</value></data>
+  <data name="Js.Admin.Index.DeleteTitle" xml:space="preserve"><value>Delete User</value></data>
+  <data name="Js.Admin.Index.DeleteBody" xml:space="preserve"><value>Delete {0}? This action cannot be undone.</value></data>
+  <data name="Admin.Index.Network.Title" xml:space="preserve"><value>Network / Game Server</value></data>
+  <data name="Admin.Index.Network.Intro" xml:space="preserve"><value>IP the dedicated server advertises to clients and how it binds. Applied live; also saved to appsettings.json. Set the advertised IP to the address every player can route to.</value></data>
+  <data name="Admin.Index.Network.Advertised" xml:space="preserve"><value>Advertised IP</value></data>
+  <data name="Admin.Index.Network.AdvertisedHint" xml:space="preserve"><value>(empty = auto per client subnet)</value></data>
+  <data name="Admin.Index.Network.Bind" xml:space="preserve"><value>Bind IP</value></data>
+  <data name="Admin.Index.Network.BindHint" xml:space="preserve"><value>(0.0.0.0 = all interfaces)</value></data>
+  <data name="Admin.Index.Network.PortStart" xml:space="preserve"><value>Port start</value></data>
+  <data name="Admin.Index.Network.Dedicated" xml:space="preserve"><value>Dedicated enabled</value></data>
+  <data name="Admin.Index.Network.InsecureBefore" xml:space="preserve"><value>Dedicated always runs</value></data>
+  <data name="Admin.Index.Network.InsecureAfter" xml:space="preserve"><value>(VAC disabled) — SKYNET has no valid VAC session.</value></data>
+  <data name="Admin.Index.Modal.Create" xml:space="preserve"><value>Create</value></data>
+  <data name="Admin.Index.Modal.NewName" xml:space="preserve"><value>New name</value></data>
+  <data name="Admin.Index.Modal.NamePlaceholder" xml:space="preserve"><value>Persona name</value></data>
+  <data name="Admin.Index.Modal.NewPassword" xml:space="preserve"><value>New password</value></data>
+  <data name="Js.Admin.Index.ModalNew" xml:space="preserve"><value>New user</value></data>
+  <data name="Js.Admin.Index.ModalRename" xml:space="preserve"><value>Rename {0}</value></data>
+  <data name="Js.Admin.Index.ModalPassword" xml:space="preserve"><value>Password for {0}</value></data>
+  <data name="Js.Admin.Index.CreateFailed" xml:space="preserve"><value>Could not create account.</value></data>
+  <data name="Js.Admin.Index.RenameFailed" xml:space="preserve"><value>Could not rename.</value></data>
+  <data name="Js.Admin.Index.ResetFailed" xml:space="preserve"><value>Could not reset password.</value></data>
+  <data name="Js.Admin.Index.ToggleFailed" xml:space="preserve"><value>Could not update admin status.</value></data>
+  <data name="Js.Admin.Index.SettingsSaved" xml:space="preserve"><value>Game server settings saved.</value></data>
+  <data name="Js.Admin.Index.SettingsFailed" xml:space="preserve"><value>Could not save settings.</value></data>
+  <data name="Js.Admin.Index.DeleteFailed" xml:space="preserve"><value>Could not delete user.</value></data>
+  <data name="Msg.Admin.PasswordReset" xml:space="preserve"><value>Password reset.</value></data>
+  <data name="Msg.Admin.UsernameUpdated" xml:space="preserve"><value>Username updated.</value></data>
+  <data name="Msg.Admin.AccountCreated" xml:space="preserve"><value>Account '{0}' created.</value></data>
+  <data name="Msg.Admin.AccountCreateFailed" xml:space="preserve"><value>Could not create account. Username may already exist.</value></data>
+  <data name="Msg.Admin.UserDeleted" xml:space="preserve"><value>User deleted.</value></data>
+  <data name="Msg.Admin.Promoted" xml:space="preserve"><value>User promoted to admin.</value></data>
+  <data name="Msg.Admin.AdminRemoved" xml:space="preserve"><value>Admin rights removed.</value></data>
+  <data name="Svc.GameServer.Saved" xml:space="preserve"><value>Game server settings saved.</value></data>
+  <data name="Admin.Dota.Subtitle" xml:space="preserve"><value>Installation path, client version and cosmetic items of the Dota 2 Game Coordinator.</value></data>
+  <data name="Admin.Dota.GcConsole" xml:space="preserve"><value>GC Console</value></data>
+  <data name="Admin.Dota.Browse.Title" xml:space="preserve"><value>Select dota2.exe</value></data>
+  <data name="Admin.Dota.Browse.Hint" xml:space="preserve"><value>Folders of the PC running this server. Look for steamapps\common\dota 2 beta\game\bin\win64.</value></data>
+  <data name="Admin.Dota.Browse.UseThis" xml:space="preserve"><value>Use this</value></data>
+  <data name="Js.Admin.Dota.NoneSelected" xml:space="preserve"><value>No dota2.exe selected.</value></data>
+  <data name="Js.Admin.Dota.CatalogUpdated" xml:space="preserve"><value>Catalog updated.</value></data>
+  <data name="Js.Admin.Dota.CatalogFailed" xml:space="preserve"><value>Could not update catalog.</value></data>
+  <data name="Js.Admin.Dota.VersionSaved" xml:space="preserve"><value>ClientVersion saved.</value></data>
+  <data name="Js.Admin.Dota.VersionFailed" xml:space="preserve"><value>Could not save ClientVersion.</value></data>
+  <data name="Js.Admin.Dota.PathFailed" xml:space="preserve"><value>Could not set the Dota path.</value></data>
+  <data name="Admin.Dota.Install.Title" xml:space="preserve"><value>Installation</value></data>
+  <data name="Admin.Dota.Install.Subtitle" xml:space="preserve"><value>Where dota2.exe is on the PC running this server.</value></data>
+  <data name="Admin.Dota.Install.NotConfigured" xml:space="preserve"><value>Not configured.</value></data>
+  <data name="Admin.Dota.Install.NotFound" xml:space="preserve"><value>dota2.exe not found.</value></data>
+  <data name="Admin.Dota.Install.PressChange" xml:space="preserve"><value>Press Change to select it.</value></data>
+  <data name="Admin.Dota.Install.Change" xml:space="preserve"><value>Change</value></data>
+  <data name="Admin.Dota.Version.Title" xml:space="preserve"><value>Client version</value></data>
+  <data name="Admin.Dota.Version.Subtitle" xml:space="preserve"><value>Version of the Dota client the Game Coordinator accepts.</value></data>
+  <data name="Admin.Dota.Version.Label" xml:space="preserve"><value>Client Version</value></data>
+  <data name="Admin.Dota.Version.Hint" xml:space="preserve"><value>(steam.inf is the source of truth)</value></data>
+  <data name="Admin.Dota.Version.Save" xml:space="preserve"><value>Save Version</value></data>
+  <data name="Admin.Dota.Version.Detect" xml:space="preserve"><value>Auto Detect</value></data>
+  <data name="Admin.Dota.Workshop.Subtitle" xml:space="preserve"><value>Hosted bot scripts and other Workshop items.</value></data>
+  <data name="Admin.Dota.Workshop.Open" xml:space="preserve"><value>Open Workshop</value></data>
+  <data name="Admin.Dota.Items.Title" xml:space="preserve"><value>Cosmetic items</value></data>
+  <data name="Admin.Dota.Items.Subtitle" xml:space="preserve"><value>Catalog of items and heroes read from the Dota install.</value></data>
+  <data name="Admin.Dota.Items.Items" xml:space="preserve"><value>Items</value></data>
+  <data name="Admin.Dota.Items.Heroes" xml:space="preserve"><value>Heroes</value></data>
+  <data name="Admin.Dota.Items.Source" xml:space="preserve"><value>Source</value></data>
+  <data name="Admin.Dota.Items.Skipped" xml:space="preserve"><value>Skipped (no slot)</value></data>
+  <data name="Admin.Dota.Items.SkippedHint" xml:space="preserve"><value>Hero items without a slot cannot be equipped, so they are left out of the catalog</value></data>
+  <data name="Admin.Dota.Items.ClientVersion" xml:space="preserve"><value>Client version</value></data>
+  <data name="Admin.Dota.Items.LastImport" xml:space="preserve"><value>Last import</value></data>
+  <data name="Admin.Dota.Items.Never" xml:space="preserve"><value>never</value></data>
+  <data name="Admin.Dota.Items.NotSet" xml:space="preserve"><value>not set</value></data>
+  <data name="Admin.Dota.Items.Neutral" xml:space="preserve"><value>Press Update items to refresh these details</value></data>
+  <data name="Admin.Dota.Items.ErrorPrefix" xml:space="preserve"><value>Last import failed: </value></data>
+  <data name="Admin.Dota.Items.Update" xml:space="preserve"><value>Update items</value></data>
+  <data name="Msg.Admin.CatalogUpdated" xml:space="preserve"><value>Catalog updated: {0} items, {1} heroes.</value></data>
+  <data name="Msg.Admin.CatalogFailed" xml:space="preserve"><value>Could not import catalog: {0}</value></data>
+  <data name="Msg.Admin.DotaPathFailed" xml:space="preserve"><value>Could not set Dota path: {0}</value></data>
+  <data name="Msg.Admin.VersionSet" xml:space="preserve"><value>ClientVersion set to {0}.</value></data>
+  <data name="Msg.Admin.VersionDetectFailed" xml:space="preserve"><value>Could not detect ClientVersion: {0}</value></data>
+  <data name="Msg.Admin.VersionSaveFailed" xml:space="preserve"><value>Could not save ClientVersion: {0}</value></data>
+  <data name="Msg.Admin.CouldNotStart" xml:space="preserve"><value>Could not start: {0}</value></data>
+  <data name="Msg.Admin.CouldNotComplete" xml:space="preserve"><value>Could not complete: {0}</value></data>
+  <data name="Admin.Updates.Title" xml:space="preserve"><value>Game updates</value></data>
+  <data name="Admin.Updates.Subtitle" xml:space="preserve"><value>Check whether Valve published a newer Dota 2 build and update this server's own copy of the game.</value></data>
+  <data name="Admin.Updates.Installed" xml:space="preserve"><value>Installed build</value></data>
+  <data name="Admin.Updates.Latest" xml:space="preserve"><value>Latest build</value></data>
+  <data name="Admin.Updates.Check" xml:space="preserve"><value>Check now</value></data>
+  <data name="Admin.Updates.Start" xml:space="preserve"><value>Update</value></data>
+  <data name="Admin.Updates.Verify" xml:space="preserve"><value>Verify files (slow)</value></data>
+  <data name="Admin.Updates.CancelDownload" xml:space="preserve"><value>Cancel download</value></data>
+  <data name="Admin.Updates.Footer" xml:space="preserve"><value>Update downloads only what changed. Verify files re-checks every file and can take hours. Close the game and any dedicated servers first; the update is refused while they run.</value></data>
+  <data name="Js.Admin.Updates.Unknown" xml:space="preserve"><value>unknown</value></data>
+  <data name="Js.Admin.Updates.RecordsDiffer" xml:space="preserve"><value>steamcmd record {0} / Steam library record {1}</value></data>
+  <data name="Js.Admin.Updates.FromLibrary" xml:space="preserve"><value>from the Steam library record</value></data>
+  <data name="Js.Admin.Updates.ClientVersion" xml:space="preserve"><value>client version {0}</value></data>
+  <data name="Js.Admin.Updates.ClientVersionDated" xml:space="preserve"><value>client version {0} ({1})</value></data>
+  <data name="Js.Admin.Updates.NotChecked" xml:space="preserve"><value>not checked yet</value></data>
+  <data name="Js.Admin.Updates.PublishedChecked" xml:space="preserve"><value>published {0} | checked {1}</value></data>
+  <data name="Js.Admin.Updates.Checked" xml:space="preserve"><value>checked {0}</value></data>
+  <data name="Js.Admin.Updates.PressCheck" xml:space="preserve"><value>Press Check now.</value></data>
+  <data name="Js.Admin.Updates.NewerAvailable" xml:space="preserve"><value>A newer build is available. This is advisory: the update itself asks Steam what to download.</value></data>
+  <data name="Js.Admin.Updates.UpToDate" xml:space="preserve"><value>Up to date as far as the last check knows.</value></data>
+  <data name="Js.Admin.Updates.FreeSpace" xml:space="preserve"><value>Free space on the game drive: {0} (an update will not start below {1}).</value></data>
+  <data name="Js.Admin.Updates.FreeSpaceUnknown" xml:space="preserve"><value>The free space of the game drive could not be read.</value></data>
+  <data name="Js.Admin.Updates.Updating" xml:space="preserve"><value>Updating…</value></data>
+  <data name="Js.Admin.Updates.VerifyPrefix" xml:space="preserve"><value>Verify files: </value></data>
+  <data name="Js.Admin.Updates.Progress" xml:space="preserve"><value>{0} of {1} ({2}%)</value></data>
+  <data name="Js.Admin.Updates.Downloaded" xml:space="preserve"><value>{0} downloaded</value></data>
+  <data name="Js.Admin.Updates.WaitingStart" xml:space="preserve"><value>Waiting for the download to start</value></data>
+  <data name="Admin.Content.Title" xml:space="preserve"><value>Update index</value></data>
+  <data name="Admin.Content.Subtitle" xml:space="preserve"><value>The list of game files that launchers on the network compare against. It is built only when you ask for it.</value></data>
+  <data name="Admin.Content.State" xml:space="preserve"><value>State</value></data>
+  <data name="Admin.Content.Published" xml:space="preserve"><value>Published index</value></data>
+  <data name="Admin.Content.GameOpen" xml:space="preserve"><value>The game or a dedicated server is open. Indexing reads files from the same disk and can slow it down. Close it first, or build the index anyway.</value></data>
+  <data name="Admin.Content.Build" xml:space="preserve"><value>Build index</value></data>
+  <data name="Admin.Content.Footer" xml:space="preserve"><value>The first build reads every game file and can take a long time on a slow disk; later builds read only what changed. It does not run during a game update.</value></data>
+  <data name="Js.Admin.Content.StateReady" xml:space="preserve"><value>Ready</value></data>
+  <data name="Js.Admin.Content.StateIndexing" xml:space="preserve"><value>Indexing</value></data>
+  <data name="Js.Admin.Content.StateRefreshing" xml:space="preserve"><value>Waiting for the update</value></data>
+  <data name="Js.Admin.Content.StateUnavailable" xml:space="preserve"><value>Not built</value></data>
+  <data name="Js.Admin.Content.StateError" xml:space="preserve"><value>Failed</value></data>
+  <data name="Js.Admin.Content.UpdateRunning" xml:space="preserve"><value>A game update is running; launchers wait.</value></data>
+  <data name="Js.Admin.Content.GameChanged" xml:space="preserve"><value>The game changed; rebuild the index.</value></data>
+  <data name="Js.Admin.Content.FilesOne" xml:space="preserve"><value>{0} file</value></data>
+  <data name="Js.Admin.Content.FilesOther" xml:space="preserve"><value>{0} files</value></data>
+  <data name="Js.Admin.Content.None" xml:space="preserve"><value>none</value></data>
+  <data name="Js.Admin.Content.Built" xml:space="preserve"><value>built {0}</value></data>
+  <data name="Js.Admin.Content.BuiltIn" xml:space="preserve"><value>{0} in {1}</value></data>
+  <data name="Js.Admin.Content.ClientVersion" xml:space="preserve"><value>client version {0}</value></data>
+  <data name="Js.Admin.Content.NotServed" xml:space="preserve"><value>Launchers cannot update from this server yet.</value></data>
+  <data name="Js.Admin.Content.FreeSpace" xml:space="preserve"><value>Free space on the game drive: {0}.</value></data>
+  <data name="Js.Admin.Content.Scanning" xml:space="preserve"><value>Listing game files...</value></data>
+  <data name="Js.Admin.Content.Saving" xml:space="preserve"><value>Saving...</value></data>
+  <data name="Js.Admin.Content.Hashing" xml:space="preserve"><value>Reading changed files...</value></data>
+  <data name="Js.Admin.Content.ProgressFiles" xml:space="preserve"><value>{0} of {1} ({2}%) | {3} of {4} files</value></data>
+  <data name="Js.Admin.Content.FilesFound" xml:space="preserve"><value>{0} files found</value></data>
+  <data name="Js.Admin.Content.BuildAnyway" xml:space="preserve"><value>Build index anyway</value></data>
+  <data name="Js.Admin.Content.Rebuild" xml:space="preserve"><value>Rebuild index</value></data>
+  <data name="Js.Admin.Content.Build" xml:space="preserve"><value>Build index</value></data>
+  <data name="Admin.Workshop.Subtitle" xml:space="preserve"><value>Dota 2 bot scripts hosted by this server. Manually imported items start hidden; show them when you are ready.</value></data>
+  <data name="Admin.Workshop.Back" xml:space="preserve"><value>Back to Admin</value></data>
+  <data name="Admin.Workshop.Sugg.Title" xml:space="preserve"><value>Suggested bot scripts</value></data>
+  <data name="Admin.Workshop.Sugg.Subtitle" xml:space="preserve"><value>Press Add: the script is downloaded and made public for your players.</value></data>
+  <data name="Admin.Workshop.Sugg.SteamId" xml:space="preserve"><value>Steam id {0}</value></data>
+  <data name="Admin.Workshop.Sugg.HostedPublic" xml:space="preserve"><value>Hosted, public</value></data>
+  <data name="Admin.Workshop.Sugg.HostedHidden" xml:space="preserve"><value>Hosted, hidden: see below</value></data>
+  <data name="Admin.Workshop.Sugg.Downloading" xml:space="preserve"><value>Downloading…</value></data>
+  <data name="Admin.Workshop.Sugg.Add" xml:space="preserve"><value>Add</value></data>
+  <data name="Admin.Workshop.Add.Title" xml:space="preserve"><value>Add an item</value></data>
+  <data name="Admin.Workshop.Add.Subtitle" xml:space="preserve"><value>Every source goes through the same validator: a bot-script package only, with size and path limits.</value></data>
+  <data name="Admin.Workshop.Add.TabFolder" xml:space="preserve"><value>Server folder</value></data>
+  <data name="Admin.Workshop.Add.TabZip" xml:space="preserve"><value>Upload zip</value></data>
+  <data name="Admin.Workshop.Add.TabFetch" xml:space="preserve"><value>Fetch by Steam id</value></data>
+  <data name="Admin.Workshop.Add.FolderLabel" xml:space="preserve"><value>Folder on the PC running this server</value></data>
+  <data name="Admin.Workshop.Add.Browse" xml:space="preserve"><value>Browse</value></data>
+  <data name="Admin.Workshop.Add.NoFolder" xml:space="preserve"><value>No folder selected.</value></data>
+  <data name="Admin.Workshop.Add.ImportFolder" xml:space="preserve"><value>Import folder</value></data>
+  <data name="Admin.Workshop.Add.ZipLabel" xml:space="preserve"><value>Zip file</value></data>
+  <data name="Admin.Workshop.Add.ZipMax" xml:space="preserve"><value>(max 256 MB)</value></data>
+  <data name="Admin.Workshop.Add.ImportZip" xml:space="preserve"><value>Import zip</value></data>
+  <data name="Admin.Workshop.Add.FetchId" xml:space="preserve"><value>Steam published file id</value></data>
+  <data name="Admin.Workshop.Add.Licence" xml:space="preserve"><value>Licence note</value></data>
+  <data name="Admin.Workshop.Add.Skip" xml:space="preserve"><value>Skip files of types that are not allowed</value></data>
+  <data name="Admin.Workshop.Add.SkipHint" xml:space="preserve"><value>(.bat, .exe, .ps1, images... are left out instead of refusing the whole import)</value></data>
+  <data name="Admin.Workshop.Add.FetchButton" xml:space="preserve"><value>Fetch with steamcmd</value></data>
+  <data name="Admin.Workshop.Add.FetchHint" xml:space="preserve"><value>Anonymous steamcmd, Dota 2 items only, one job at a time. Items that need a login fail: import those from a folder.</value></data>
+  <data name="Admin.Workshop.Fields.SteamId" xml:space="preserve"><value>Steam id</value></data>
+  <data name="Admin.Workshop.Fields.EmptyLocal" xml:space="preserve"><value>(empty = local id)</value></data>
+  <data name="Admin.Workshop.Fields.Title" xml:space="preserve"><value>Title</value></data>
+  <data name="Admin.Workshop.Fields.Source" xml:space="preserve"><value>Source note</value></data>
+  <data name="Admin.Workshop.Fields.SourcePlaceholder" xml:space="preserve"><value>where it came from</value></data>
+  <data name="Admin.Workshop.Hosted.Title" xml:space="preserve"><value>Hosted items</value></data>
+  <data name="Admin.Workshop.Hosted.CountOne" xml:space="preserve"><value>{0} item. Hidden items are never served to clients.</value></data>
+  <data name="Admin.Workshop.Hosted.CountOther" xml:space="preserve"><value>{0} items. Hidden items are never served to clients.</value></data>
+  <data name="Admin.Workshop.Hosted.None" xml:space="preserve"><value>No hosted items yet.</value></data>
+  <data name="Admin.Workshop.Hosted.IdAliased" xml:space="preserve"><value>Steam id {0}, hosted as {1}</value></data>
+  <data name="Admin.Workshop.Badge.Steam" xml:space="preserve"><value>Steam metadata</value></data>
+  <data name="Admin.Workshop.Badge.Edited" xml:space="preserve"><value>Edited</value></data>
+  <data name="Admin.Workshop.Badge.NoMetadata" xml:space="preserve"><value>No metadata</value></data>
+  <data name="Admin.Workshop.Badge.Public" xml:space="preserve"><value>Public</value></data>
+  <data name="Admin.Workshop.Badge.Hidden" xml:space="preserve"><value>Hidden</value></data>
+  <data name="Admin.Workshop.Badge.NoPackage" xml:space="preserve"><value>No package</value></data>
+  <data name="Admin.Workshop.Badge.Banned" xml:space="preserve"><value>Banned</value></data>
+  <data name="Admin.Workshop.Compat.Unknown" xml:space="preserve"><value>Item last updated {0}. Dota version of this server unknown.</value></data>
+  <data name="Admin.Workshop.Compat.Known" xml:space="preserve"><value>Item last updated {0}. This server's Dota copy: build {1}. Item updated {2} this server's Dota build.</value></data>
+  <data name="Admin.Workshop.Compat.Before" xml:space="preserve"><value>before</value></data>
+  <data name="Admin.Workshop.Compat.After" xml:space="preserve"><value>after</value></data>
+  <data name="Admin.Workshop.Compat.Around" xml:space="preserve"><value>around</value></data>
+  <data name="Admin.Workshop.Compat.BuildDate" xml:space="preserve"><value>MMM dd yyyy</value></data>
+  <data name="Admin.Workshop.Compat.Client" xml:space="preserve"><value> (client {0})</value></data>
+  <data name="Admin.Workshop.Snapshot.Label" xml:space="preserve"><value>Steam snapshot:</value></data>
+  <data name="Admin.Workshop.Snapshot.Body" xml:space="preserve"><value>{0} subscribers, {1} favorites, {2} views (read-only numbers from {3}; they are not SKYNET votes)</value></data>
+  <data name="Admin.Workshop.Licence.Label" xml:space="preserve"><value>Licence:</value></data>
+  <data name="Admin.Workshop.Dropped.One" xml:space="preserve"><value>Skipped {0} file (type not allowed):</value></data>
+  <data name="Admin.Workshop.Dropped.Other" xml:space="preserve"><value>Skipped {0} files (type not allowed):</value></data>
+  <data name="Admin.Workshop.Dropped.More" xml:space="preserve"><value>and {0} more</value></data>
+  <data name="Admin.Workshop.Source.Label" xml:space="preserve"><value>Source:</value></data>
+  <data name="Admin.Workshop.Stat.Rev" xml:space="preserve"><value>Rev</value></data>
+  <data name="Admin.Workshop.Stat.Size" xml:space="preserve"><value>Size</value></data>
+  <data name="Admin.Workshop.Stat.Files" xml:space="preserve"><value>Files</value></data>
+  <data name="Admin.Workshop.Stat.Subs" xml:space="preserve"><value>Subs</value></data>
+  <data name="Admin.Workshop.Stat.Updated" xml:space="preserve"><value>Updated {0}</value></data>
+  <data name="Admin.Workshop.Row.Overwrite" xml:space="preserve"><value>Overwrite my edits</value></data>
+  <data name="Admin.Workshop.Row.FetchMetadata" xml:space="preserve"><value>Fetch metadata</value></data>
+  <data name="Admin.Workshop.Row.FetchMetadataHint" xml:space="preserve"><value>One anonymous request to Steam's public item details</value></data>
+  <data name="Admin.Workshop.Row.Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Admin.Workshop.Row.EditAria" xml:space="preserve"><value>Edit {0}</value></data>
+  <data name="Admin.Workshop.Row.Hide" xml:space="preserve"><value>Hide</value></data>
+  <data name="Admin.Workshop.Row.HideAria" xml:space="preserve"><value>Hide {0}</value></data>
+  <data name="Admin.Workshop.Row.Show" xml:space="preserve"><value>Show</value></data>
+  <data name="Admin.Workshop.Row.ShowAria" xml:space="preserve"><value>Show {0}</value></data>
+  <data name="Admin.Workshop.Row.Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Admin.Workshop.Row.DeleteAria" xml:space="preserve"><value>Delete {0}</value></data>
+  <data name="Js.Admin.Workshop.DeleteTitle" xml:space="preserve"><value>Delete item</value></data>
+  <data name="Js.Admin.Workshop.DeleteBody" xml:space="preserve"><value>Delete {0} and its package? Subscribed clients lose it.</value></data>
+  <data name="Admin.Workshop.Foreign.Title" xml:space="preserve"><value>Client-registered rows</value></data>
+  <data name="Admin.Workshop.Foreign.Intro" xml:space="preserve"><value>Rows created by clients in app 570. If an import reports a conflict on one of these ids, delete the row (its subscriptions go too) or adopt it (it becomes a hidden hosted item; subscriptions stay).</value></data>
+  <data name="Admin.Workshop.Foreign.Showing" xml:space="preserve"><value>Showing the first {0} of {1} rows. Resolve these to see the rest.</value></data>
+  <data name="Admin.Workshop.Foreign.NoTitle" xml:space="preserve"><value>(no title)</value></data>
+  <data name="Admin.Workshop.Foreign.LineOne" xml:space="preserve"><value>{0} · owner {1} · {2} subscriber</value></data>
+  <data name="Admin.Workshop.Foreign.LineOther" xml:space="preserve"><value>{0} · owner {1} · {2} subscribers</value></data>
+  <data name="Admin.Workshop.Foreign.Adopt" xml:space="preserve"><value>Adopt</value></data>
+  <data name="Admin.Workshop.Foreign.DeleteRow" xml:space="preserve"><value>Delete row</value></data>
+  <data name="Js.Admin.Workshop.AdoptTitle" xml:space="preserve"><value>Adopt row</value></data>
+  <data name="Js.Admin.Workshop.AdoptBody" xml:space="preserve"><value>Adopt item {0} as a hosted item? It becomes hidden and has no package until you import one.</value></data>
+  <data name="Js.Admin.Workshop.AdoptButton" xml:space="preserve"><value>Adopt</value></data>
+  <data name="Js.Admin.Workshop.DeleteRowTitle" xml:space="preserve"><value>Delete client row</value></data>
+  <data name="Js.Admin.Workshop.DeleteRowBody" xml:space="preserve"><value>Delete the client row {0} and its subscriptions? This cannot be undone.</value></data>
+  <data name="Admin.Workshop.Edit.Title" xml:space="preserve"><value>Edit item</value></data>
+  <data name="Admin.Workshop.Edit.Description" xml:space="preserve"><value>Description</value></data>
+  <data name="Admin.Workshop.Edit.Preview" xml:space="preserve"><value>Preview image</value></data>
+  <data name="Admin.Workshop.Edit.PreviewHint" xml:space="preserve"><value>(png or jpeg, max 2 MB; replaces the current one and Steam will not overwrite it)</value></data>
+  <data name="Admin.Workshop.Edit.PreviewUpload" xml:space="preserve"><value>Upload preview</value></data>
+  <data name="Admin.Workshop.Browse.Title" xml:space="preserve"><value>Select a folder</value></data>
+  <data name="Admin.Workshop.Browse.Hint" xml:space="preserve"><value>Folders of the PC running this server. Open the folder that holds the script files, then press Use this folder.</value></data>
+  <data name="Admin.Workshop.Browse.Use" xml:space="preserve"><value>Use this folder</value></data>
+  <data name="Js.Admin.Workshop.ChooseZip" xml:space="preserve"><value>Choose a zip file first.</value></data>
+  <data name="Js.Admin.Workshop.ZipTooLarge" xml:space="preserve"><value>The zip is larger than the 256 MB limit.</value></data>
+  <data name="Js.Admin.Workshop.ChooseImage" xml:space="preserve"><value>Choose an image first.</value></data>
+  <data name="Js.Admin.Workshop.ImageTooLarge" xml:space="preserve"><value>The image is over the 2 MB cap.</value></data>
+  <data name="Js.Admin.Workshop.ActionFailed" xml:space="preserve"><value>Could not complete the action.</value></data>
+  <data name="Js.Admin.Workshop.Working" xml:space="preserve"><value>Working on item {0}... this can take a few minutes.</value></data>
+  <data name="Js.Admin.Workshop.MetaFailed" xml:space="preserve"><value>Could not start the metadata fetch.</value></data>
+  <data name="Js.Admin.Workshop.FetchFailed" xml:space="preserve"><value>Could not start the fetch.</value></data>
+  <data name="Js.Admin.Workshop.SteamId" xml:space="preserve"><value>Steam id {0}</value></data>
+  <data name="Js.Admin.Workshop.SaveFailed" xml:space="preserve"><value>Could not save.</value></data>
+  <data name="Svc.Workshop.ChooseFolder" xml:space="preserve"><value>Choose a folder first.</value></data>
+  <data name="Svc.Workshop.IdNumber" xml:space="preserve"><value>The item id must be a number (leave it empty for a local id).</value></data>
+  <data name="Svc.Workshop.IdNumberShort" xml:space="preserve"><value>The item id must be a number.</value></data>
+  <data name="Svc.Workshop.Imported" xml:space="preserve"><value>Imported item {0} as revision {1} ({2} files). It is hidden until you show it.</value></data>
+  <data name="Svc.Workshop.ImportedDropped" xml:space="preserve"><value>Imported item {0} as revision {1} ({2} files{3}). It is hidden until you show it.</value></data>
+  <data name="Svc.Workshop.Dropped" xml:space="preserve"><value>; {0} skipped (type not allowed): {1}</value></data>
+  <data name="Svc.Workshop.IdAliased" xml:space="preserve"><value>Steam id {0}, hosted as {1}</value></data>
+  <data name="Svc.Workshop.Conflict" xml:space="preserve"><value>Item {0}: a row a client registered already uses this id. Delete it or adopt it in the list below; nothing was changed.</value></data>
+  <data name="Svc.Workshop.ImportRefused" xml:space="preserve"><value>Import refused: {0}</value></data>
+  <data name="Svc.Workshop.TitleEmpty" xml:space="preserve"><value>The title cannot be empty.</value></data>
+  <data name="Svc.Workshop.NotFound" xml:space="preserve"><value>Item not found.</value></data>
+  <data name="Svc.Workshop.Saved" xml:space="preserve"><value>Saved.</value></data>
+  <data name="Svc.Workshop.NoPackage" xml:space="preserve"><value>This item has no package yet; import it first.</value></data>
+  <data name="Svc.Workshop.ItemBanned" xml:space="preserve"><value>This item is banned.</value></data>
+  <data name="Svc.Workshop.NowPublic" xml:space="preserve"><value>The item is public.</value></data>
+  <data name="Svc.Workshop.NowHidden" xml:space="preserve"><value>The item is hidden.</value></data>
+  <data name="Svc.Workshop.ImportRunning" xml:space="preserve"><value>An import of this item is running; try again when it is done.</value></data>
+  <data name="Svc.Workshop.ImportRunningComma" xml:space="preserve"><value>An import of this item is running, try again when it is done.</value></data>
+  <data name="Svc.Workshop.DeletedPartial" xml:space="preserve"><value>Item deleted, but some files could not be removed; they are cleaned at the next import of this id.</value></data>
+  <data name="Svc.Workshop.Deleted" xml:space="preserve"><value>Item deleted.</value></data>
+  <data name="Svc.Workshop.NoForeignRow" xml:space="preserve"><value>No client-registered row with this id.</value></data>
+  <data name="Svc.Workshop.ForeignDeleted" xml:space="preserve"><value>The client-registered row and its subscriptions were deleted.</value></data>
+  <data name="Svc.Workshop.Adopted" xml:space="preserve"><value>Adopted: the row is now hosted and hidden. Import its package, then show it.</value></data>
+  <data name="Svc.Workshop.NotSuggested" xml:space="preserve"><value>This item is not in the suggested list.</value></data>
+  <data name="Svc.Workshop.AlreadyHosted" xml:space="preserve"><value>This item is already hosted.</value></data>
+  <data name="Svc.Workshop.SteamCmdMissing" xml:space="preserve"><value>steamcmd is not configured: steamcmd was not found at the configured path.</value></data>
+  <data name="Svc.Workshop.BusyFetching" xml:space="preserve"><value>Busy: item {0} is still being fetched (one job at a time).</value></data>
+  <data name="Svc.Workshop.RunningSteamCmd" xml:space="preserve"><value>Running steamcmd...</value></data>
+  <data name="Svc.Workshop.FetchFailedUnexpected" xml:space="preserve"><value>The fetch failed unexpectedly.</value></data>
+  <data name="Svc.Workshop.Fetching" xml:space="preserve"><value>Fetching item {0} with steamcmd...</value></data>
+  <data name="Svc.Workshop.ChooseImage" xml:space="preserve"><value>Choose an image first.</value></data>
+  <data name="Svc.Workshop.ImageOverCap" xml:space="preserve"><value>The image is over the {0} MB cap.</value></data>
+  <data name="Svc.Workshop.PreviewRefused" xml:space="preserve"><value>Preview refused: {0}.</value></data>
+  <data name="Svc.Workshop.NoChange" xml:space="preserve"><value>No change made: {0}.</value></data>
+  <data name="Svc.Workshop.PreviewSaved" xml:space="preserve"><value>Preview saved. Steam will not replace it unless you overwrite your edits.</value></data>
+  <data name="Svc.Workshop.MetaUnavailable" xml:space="preserve"><value>Fetching metadata is not available on this server.</value></data>
+  <data name="Svc.Workshop.NoSteamId" xml:space="preserve"><value>This item has no Steam id (it is purely local); edit its title and description by hand.</value></data>
+  <data name="Svc.Workshop.AskingSteam" xml:space="preserve"><value>Asking Steam for the item details...</value></data>
+  <data name="Svc.Workshop.MetaFailedUnexpected" xml:space="preserve"><value>The metadata fetch failed unexpectedly.</value></data>
+  <data name="Svc.Workshop.FetchingMeta" xml:space="preserve"><value>Fetching metadata for item {0}...</value></data>
+  <data name="Svc.Workshop.NoMetadata" xml:space="preserve"><value>No metadata: {0}.</value></data>
+  <data name="Svc.Workshop.MetaUpdated" xml:space="preserve"><value>Metadata updated from Steam.</value></data>
+  <data name="Svc.Workshop.Fetched" xml:space="preserve"><value>Fetched item {0} as revision {1} ({2} files). It is hidden until you show it.</value></data>
+  <data name="Svc.Workshop.FetchedDropped" xml:space="preserve"><value>Fetched item {0} as revision {1} ({2} files{3}). It is hidden until you show it.</value></data>
+  <data name="Svc.Workshop.BusyOther" xml:space="preserve"><value>Busy: another steamcmd job is running.</value></data>
+  <data name="Svc.Workshop.DiskSpace" xml:space="preserve"><value>Disk space: {0}</value></data>
+  <data name="Svc.Workshop.TooLarge" xml:space="preserve"><value>Too large: {0}</value></data>
+  <data name="Svc.Workshop.TimedOut" xml:space="preserve"><value>Timed out: {0}</value></data>
+  <data name="Svc.Workshop.NotConfigured" xml:space="preserve"><value>steamcmd is not configured: {0}</value></data>
+  <data name="Svc.Workshop.FetchConflict" xml:space="preserve"><value>Item {0}: a client-registered row uses this id. Delete or adopt it in the list below, then fetch again.</value></data>
+  <data name="Svc.Workshop.ContentRefused" xml:space="preserve"><value>The downloaded content was refused: {0}</value></data>
+  <data name="Svc.Workshop.FetchFailed" xml:space="preserve"><value>Fetch failed: {0}</value></data>
+  <data name="Svc.Workshop.CouldNotAdd" xml:space="preserve"><value>Could not add this item: steamcmd could not download it, try again later.</value></data>
+  <data name="Svc.Workshop.CouldNotAddWhy" xml:space="preserve"><value>Could not add this item: {0}</value></data>
+  <data name="Svc.Workshop.PublicNow" xml:space="preserve"><value>It is public now.</value></data>
+  <data name="Svc.Workshop.StaysHidden" xml:space="preserve"><value>It stays hidden: {0}</value></data>
+  <data name="Svc.Workshop.HeadPublic" xml:space="preserve"><value>Fetched item {0} as revision {1} ({2} files).</value></data>
+  <data name="Svc.Workshop.HeadPublicDropped" xml:space="preserve"><value>Fetched item {0} as revision {1} ({2} files{3}).</value></data>
+  <data name="Svc.Workshop.MetaNotFetched" xml:space="preserve"><value>Title and description were not fetched ({0}); edit them by hand.</value></data>
+  <data name="Svc.Update.NotSetUp" xml:space="preserve"><value>This game is not set up for updates.</value></data>
+  <data name="Svc.Update.FolderNotConfigured" xml:space="preserve"><value>The game folder is not configured.</value></data>
+  <data name="Svc.Update.FolderNotFull" xml:space="preserve"><value>The game folder is not a full path.</value></data>
+  <data name="Svc.Update.FolderWholeDrive" xml:space="preserve"><value>The game folder cannot be a whole drive.</value></data>
+  <data name="Svc.Update.FolderInvalid" xml:space="preserve"><value>The game folder is not valid.</value></data>
+  <data name="Svc.Update.NotInstalled" xml:space="preserve"><value>The game is not installed in the configured folder (installing from scratch is not supported here).</value></data>
+  <data name="Svc.Update.WarnSteamLibrary" xml:space="preserve"><value>This copy is also registered in a Steam client library. The update here follows steamcmd's own record of the game, which the Steam client does not track.</value></data>
+  <data name="Svc.Update.WarnRecordsDiffer" xml:space="preserve"><value>The two records of the installed build disagree ({0} for steamcmd, {1} for the Steam library). Detection uses the steamcmd one and is advisory only, because steamcmd decides what to download.</value></data>
+  <data name="Svc.Update.WarnSteamCmdMissing" xml:space="preserve"><value>steamcmd was not found at the configured path, so updates are not available.</value></data>
+  <data name="Svc.Update.PhaseChecking" xml:space="preserve"><value>Asking Steam for the latest build...</value></data>
+  <data name="Svc.Update.PhaseStarting" xml:space="preserve"><value>Starting steamcmd...</value></data>
+  <data name="Svc.Update.PhasePreparing" xml:space="preserve"><value>Preparing the update...</value></data>
+  <data name="Svc.Update.PhaseDownloading" xml:space="preserve"><value>Downloading...</value></data>
+  <data name="Svc.Update.PhaseCancelling" xml:space="preserve"><value>Cancelling...</value></data>
+  <data name="Svc.Update.PhaseCommitting" xml:space="preserve"><value>Applying the update. Do not close the server; this step cannot be cancelled.</value></data>
+  <data name="Svc.Update.CannotCancel" xml:space="preserve"><value>Cannot cancel right now (steamcmd may be applying the changes); wait for it to finish.</value></data>
+  <data name="Svc.Update.HintCatalog" xml:space="preserve"><value>Press Update items below to refresh the cosmetic catalog.</value></data>
+  <data name="Svc.Update.CheckStarted" xml:space="preserve"><value>Checking for a new build...</value></data>
+  <data name="Svc.Update.UpdateStartedVerify" xml:space="preserve"><value>Update started (verifying all files, this is slow).</value></data>
+  <data name="Svc.Update.UpdateStarted" xml:space="preserve"><value>Update started.</value></data>
+  <data name="Svc.Update.NothingRunning" xml:space="preserve"><value>Nothing is running.</value></data>
+  <data name="Svc.Update.Cancelling" xml:space="preserve"><value>Cancelling the download...</value></data>
+  <data name="Svc.Update.FreeUnreadable" xml:space="preserve"><value>The free space of the drive could not be read, so the update was not started.</value></data>
+  <data name="Svc.Update.NotEnoughSpace" xml:space="preserve"><value>Not enough free space to start: {0} free, at least {1} needed. Free some space and try again.</value></data>
+  <data name="Svc.Update.IndexBuilding" xml:space="preserve"><value>The content index is being built. Try again when it finishes.</value></data>
+  <data name="Svc.Update.Busy" xml:space="preserve"><value>Another steamcmd job (a Workshop download or an update) is running. Try again when it finishes.</value></data>
+  <data name="Svc.Update.OrphanSteamCmd" xml:space="preserve"><value>A steamcmd process from the steamcmd folder is already running (perhaps left over from before a restart). Wait for it to finish or close it, then try again.</value></data>
+  <data name="Svc.Update.CannotVerifySteamCmd" xml:space="preserve"><value>Cannot verify that no steamcmd is running, so nothing was started.</value></data>
+  <data name="Svc.Update.CloseGame" xml:space="preserve"><value>Close the game and any dedicated servers using this copy first.</value></data>
+  <data name="Svc.Update.CannotVerifyGame" xml:space="preserve"><value>Cannot verify that no game is running, so the update was not started.</value></data>
+  <data name="Svc.Update.LatestUnreadInstalled" xml:space="preserve"><value>Latest build is {0}. The installed build could not be read.</value></data>
+  <data name="Svc.Update.UpToDate" xml:space="preserve"><value>Up to date (build {0}).</value></data>
+  <data name="Svc.Update.NewerAvailable" xml:space="preserve"><value>A newer build is available: {0} (installed {1}). This is advisory; the update itself decides what to download.</value></data>
+  <data name="Svc.Update.SteamNoAnswer" xml:space="preserve"><value>Steam did not answer in time. Check the server's internet connection and try again.</value></data>
+  <data name="Svc.Update.LatestUnread" xml:space="preserve"><value>Could not read the latest build from Steam.</value></data>
+  <data name="Svc.Update.SteamCmdRunFailed" xml:space="preserve"><value>steamcmd could not be run.</value></data>
+  <data name="Svc.Update.ClassifyAnonymous" xml:space="preserve"><value>Steam did not allow an anonymous download of this game.</value></data>
+  <data name="Svc.Update.ClassifyConnection" xml:space="preserve"><value>steamcmd could not reach Steam. Check the server's internet connection.</value></data>
+  <data name="Svc.Update.ClassifyLogin" xml:space="preserve"><value>steamcmd could not log in anonymously.</value></data>
+  <data name="Svc.Update.DidNotFinish" xml:space="preserve"><value>The update did not finish.</value></data>
+  <data name="Svc.Update.FreeOnDrive" xml:space="preserve"><value>({0} free on the drive.)</value></data>
+  <data name="Svc.Update.CancelledDownload" xml:space="preserve"><value>The update was cancelled during the download. The partial download is kept and continues next time.</value></data>
+  <data name="Svc.Update.ServerStopping" xml:space="preserve"><value>The server was stopping; the download was interrupted. Start the update again to continue.</value></data>
+  <data name="Svc.Update.TimedOutProven" xml:space="preserve"><value>steamcmd took longer than {0} hours and was stopped. Start the update again to continue.</value></data>
+  <data name="Svc.Update.TimedOutUnknown" xml:space="preserve"><value>steamcmd took longer than {0} hours and was stopped, but it could not be confirmed which step it was in. Run Verify files before starting the game.</value></data>
+  <data name="Svc.Update.DiskFullFree" xml:space="preserve"><value>The disk is full: steamcmd could not write the update ({0} free now). Free some space and start the update again.</value></data>
+  <data name="Svc.Update.DiskFull" xml:space="preserve"><value>The disk is full: steamcmd could not write the update. Free some space and start the update again.</value></data>
+  <data name="Svc.Update.StoppedUnexpectedly" xml:space="preserve"><value>The update stopped unexpectedly. Check the game files with Verify files before starting the game.</value></data>
+  <data name="Svc.Update.FinishedPlain" xml:space="preserve"><value>Update finished.</value></data>
+  <data name="Svc.Update.FinishedBuild" xml:space="preserve"><value>Update finished (build {0}).</value></data>
+  <data name="Svc.Update.FinishedChanged" xml:space="preserve"><value>Update finished: build {0} to {1}.</value></data>
+  <data name="Svc.Update.ClientVersionNow" xml:space="preserve"><value>Client version is now {0}.</value></data>
+  <data name="Svc.Update.ClientVersionManual" xml:space="preserve"><value>The client version could not be refreshed automatically; press Auto Detect.</value></data>
+  <data name="Svc.Update.CatalogRefreshed" xml:space="preserve"><value>The cosmetic catalog was refreshed ({0} items, {1} heroes).</value></data>
+  <data name="Svc.Update.CatalogFailed" xml:space="preserve"><value>The cosmetic catalog could not be refreshed automatically ({0}); press Update items.</value></data>
+  <data name="Svc.Update.CatalogVersionChanged" xml:space="preserve"><value>The game version changed: press Update items to refresh the cosmetic catalog.</value></data>
+  <data name="Svc.Content.LastFailed" xml:space="preserve"><value>The last index failed ({0}) and the previous one is still served. You can try again.</value></data>
+  <data name="Svc.Content.GameOpen" xml:space="preserve"><value>The game or a dedicated server is open. Indexing reads every changed file and slows the disk; close it, or confirm to index anyway.</value></data>
+  <data name="Svc.Content.UpdateRunning" xml:space="preserve"><value>A game update is running. Indexing starts when it is done.</value></data>
+  <data name="Svc.Content.AlreadyBuilding" xml:space="preserve"><value>The index is already being built.</value></data>
+  <data name="Svc.Content.BuildingFirst" xml:space="preserve"><value>Building the index. The first run reads the whole game and can take a long time.</value></data>
+  <data name="Svc.Content.BuildingUpdate" xml:space="preserve"><value>Updating the index (only changed files are read).</value></data>
+  <data name="Svc.Content.NoneBuilding" xml:space="preserve"><value>No index is being built.</value></data>
+  <data name="Svc.Content.CancellingIndex" xml:space="preserve"><value>Cancelling the index...</value></data>
+  <data name="Svc.Content.Indexed" xml:space="preserve"><value>Indexed {0} files ({1} read, {2} unchanged).</value></data>
+  <data name="Svc.Content.IndexCancelled" xml:space="preserve"><value>The index was cancelled. The previous one stays published.</value></data>
+  <data name="Svc.Content.IndexFailed" xml:space="preserve"><value>The index could not be built.</value></data>
+  <data name="Svc.Content.ManifestTooLarge" xml:space="preserve"><value>The manifest is larger than the allowed size.</value></data>
+  <data name="Svc.Content.ManifestNotSaved" xml:space="preserve"><value>The manifest could not be saved.</value></data>
+  <data name="Svc.Dota.ImportRunning" xml:space="preserve"><value>another catalog import is running</value></data>
+  <data name="Svc.Dota.NotFoundAuto" xml:space="preserve"><value>Dota 2 was not found automatically. Enter the Dota 2 folder path.</value></data>
+  <data name="Svc.Dota.VersionPositive" xml:space="preserve"><value>ClientVersion must be greater than zero.</value></data>
+  <data name="Svc.Dota.PathSaved" xml:space="preserve"><value>Dota folder saved. ClientVersion {0} read from steam.inf. Press Update items to refresh the catalog.</value></data>
+  <data name="Svc.Dota.PathSavedNoVersion" xml:space="preserve"><value>Dota folder saved. ClientVersion not changed ({0}). Press Update items to refresh the catalog.</value></data>
+  <data name="Svc.Dota.PathNotConfigured" xml:space="preserve"><value>Dota path is not configured.</value></data>
+  <data name="Svc.Dota.PathInvalid" xml:space="preserve"><value>Invalid Dota path: {0}</value></data>
+  <data name="Svc.Dota.SteamInfMissing" xml:space="preserve"><value>steam.inf was not found under '{0}'.</value></data>
+  <data name="Svc.Dota.VersionBad" xml:space="preserve"><value>ClientVersion in '{0}' is not a positive unsigned integer.</value></data>
+  <data name="Svc.Dota.SteamInfUnreadable" xml:space="preserve"><value>Could not read '{0}': {1}</value></data>
+  <data name="Svc.Dota.VersionMissing" xml:space="preserve"><value>ClientVersion is missing from '{0}'.</value></data>
+  <data name="Svc.Browse.Empty" xml:space="preserve"><value>Path is empty.</value></data>
+  <data name="Svc.Browse.BadChars" xml:space="preserve"><value>Invalid characters in path.</value></data>
+  <data name="Svc.Browse.NoNetwork" xml:space="preserve"><value>Network, device and extended paths are not allowed.</value></data>
+  <data name="Svc.Browse.FullPath" xml:space="preserve"><value>Use a full path such as C:\Games.</value></data>
+  <data name="Svc.Browse.NoStreams" xml:space="preserve"><value>Alternate data streams are not allowed.</value></data>
+  <data name="Svc.Browse.NoRelative" xml:space="preserve"><value>Relative or ambiguous path segments are not allowed.</value></data>
+  <data name="Svc.Browse.InvalidPath" xml:space="preserve"><value>Invalid path.</value></data>
+  <data name="Svc.Browse.DriveNotReady" xml:space="preserve"><value>Drive is not available (network or not ready).</value></data>
+  <data name="Svc.Browse.NoFolder" xml:space="preserve"><value>Folder does not exist.</value></data>
+  <data name="Svc.Browse.CannotRead" xml:space="preserve"><value>Cannot read this folder.</value></data>
+  <data name="Svc.Browse.SelectExe" xml:space="preserve"><value>Select dota2.exe.</value></data>
+  <data name="Svc.Browse.ExeLocation" xml:space="preserve"><value>dota2.exe must be inside &lt;Dota 2&gt;\game\bin\win64.</value></data>
+  <data name="Svc.Browse.PakMissing" xml:space="preserve"><value>game\dota\pak01_dir.vpk was not found next to this dota2.exe.</value></data>
+  <data name="Msg.Admin.ZipOnly" xml:space="preserve"><value>Only .zip files are accepted.</value></data>
+  <data name="Msg.Admin.NotZip" xml:space="preserve"><value>That file is not a zip archive.</value></data>
 </root>

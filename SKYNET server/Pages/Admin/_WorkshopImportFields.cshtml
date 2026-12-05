@@ -6,23 +6,23 @@
 }
 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
     <div>
-        <label for="@(p)Id" class="@labelClass">Steam id <span class="normal-case tracking-normal text-skynet-muted/60">(empty = local id)</span></label>
+        <label for="@(p)Id" class="@labelClass">@L["Admin.Workshop.Fields.SteamId"] <span class="normal-case tracking-normal text-skynet-muted/60">@L["Admin.Workshop.Fields.EmptyLocal"]</span></label>
         <input id="@(p)Id" name="itemId" inputmode="numeric" pattern="[0-9]*" maxlength="20" autocomplete="off" class="@inputClass font-mono" placeholder="855965029" />
     </div>
     <div>
-        <label for="@(p)Title" class="@labelClass">Title</label>
-        <input id="@(p)Title" name="title" maxlength="128" autocomplete="off" class="@inputClass" placeholder="Ranked Matchmaking AI" />
+        <label for="@(p)Title" class="@labelClass">@L["Admin.Workshop.Fields.Title"]</label>
+        <input id="@(p)Title" name="title" maxlength="128" autocomplete="off" class="@inputClass" placeholder="@("Ranked Matchmaking AI")" />
     </div>
     <div>
-        <label for="@(p)License" class="@labelClass">Licence note <span class="normal-case tracking-normal text-skynet-muted/60">(optional)</span></label>
+        <label for="@(p)License" class="@labelClass">@L["Admin.Workshop.Add.Licence"] <span class="normal-case tracking-normal text-skynet-muted/60">@L["Admin.Common.Optional"]</span></label>
         <input id="@(p)License" name="license" maxlength="512" autocomplete="off" class="@inputClass" placeholder="GPL-3.0" />
     </div>
     <div>
-        <label for="@(p)Source" class="@labelClass">Source note</label>
-        <input id="@(p)Source" name="sourceNote" maxlength="2000" autocomplete="off" class="@inputClass" placeholder="where it came from" />
+        <label for="@(p)Source" class="@labelClass">@L["Admin.Workshop.Fields.Source"]</label>
+        <input id="@(p)Source" name="sourceNote" maxlength="2000" autocomplete="off" class="@inputClass" placeholder="@L["Admin.Workshop.Fields.SourcePlaceholder"]" />
     </div>
 </div>
 <label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-skynet-border px-3 py-2 text-xs text-gray-200">
     <input type="checkbox" name="skipDisallowed" value="true" class="mt-0.5 h-5 w-5 shrink-0 accent-blue-500" />
-    <span>Skip files of types that are not allowed <span class="text-skynet-muted">(.bat, .exe, .ps1, images... are left out instead of refusing the whole import)</span></span>
+    <span>@L["Admin.Workshop.Add.Skip"] <span class="text-skynet-muted">@L["Admin.Workshop.Add.SkipHint"]</span></span>
 </label>

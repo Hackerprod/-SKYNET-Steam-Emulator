@@ -24,7 +24,7 @@ namespace SKYNET_server.Services.Localization;
 public static partial class I18nWebSelfCheck
 {
     // Keys whose Spanish text is legitimately identical to the English one (a name or a loanword shared by both).
-    private static readonly HashSet<string> SameInBoth = new(StringComparer.Ordinal) { "Layout.Nav.Admin", "Error.Page.Title", "Friends.Index.Eyebrow", "Friends.Index.Total", "Games.Index.HoursValue", "Stats.Index.BadgeOk" };
+    private static readonly HashSet<string> SameInBoth = new(StringComparer.Ordinal) { "Layout.Nav.Admin", "Error.Page.Title", "Friends.Index.Eyebrow", "Friends.Index.Total", "Games.Index.HoursValue", "Stats.Index.BadgeOk", "Js.Admin.Index.RoleAdmin", "Admin.Workshop.Stat.Rev", "Admin.Workshop.Stat.Subs" };
 
     public static bool Run(Action<string> write)
     {
@@ -284,9 +284,12 @@ public static partial class I18nWebSelfCheck
         var setupGate = new SetupGate(work);
         setupGate.Evaluate(() => false); // pending: the wizard page is served and a code exists
         builder.Services.AddSingleton(setupGate);
-        builder.Services.AddSingleton(new GameServerSettingsService(builder.Environment, builder.Configuration, Microsoft.Extensions.Logging.Abstractions.NullLogger<GameServerSettingsService>.Instance));
+        var gameServerSettings = new GameServerSettingsService(builder.Environment, builder.Configuration, Microsoft.Extensions.Logging.Abstractions.NullLogger<GameServerSettingsService>.Instance);
+        builder.Services.AddSingleton(gameServerSettings);
+        typeof(SteamApiStateService).GetField("_gameServerSettings", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(fixture.State, gameServerSettings);
         builder.Services.AddSingleton(fixture.Catalog);
         builder.Services.AddSingleton(fixture.Audit);
+        var adminRig = AddAdminServices(builder.Services, work, fixture);
         var app = builder.Build();
         app.Use(async (context, next) =>
         {
@@ -301,6 +304,7 @@ public static partial class I18nWebSelfCheck
         app.UseSkynetLocalization();
         app.MapSkynetLang();
         app.MapRazorPages();
+        Updates.ContentClientApi.Map(app.MapGroup("/api"));
         // What a request thread sees: both cultures, formatted values, and the same from a task started inside the request.
         app.MapGet("/_probe", async () =>
         {
@@ -435,6 +439,7 @@ public static partial class I18nWebSelfCheck
             }
 
             RenderPages(http, fixture, setupGate, check);
+            AdminPages(http, fixture, adminRig, check);
 
             var jsonEn = AdminState("en");
             var jsonEs = AdminState("es");

@@ -2,8 +2,8 @@
 
 <section id="dota-installation" class="rounded-2xl border border-skynet-border bg-skynet-card">
     <div class="border-b border-skynet-border px-5 py-4">
-        <h2 class="text-sm font-black uppercase tracking-widest text-white">Installation</h2>
-        <p class="mt-1 text-xs text-skynet-muted">Where dota2.exe is on the PC running this server.</p>
+        <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Dota.Install.Title"]</h2>
+        <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Dota.Install.Subtitle"]</p>
     </div>
     <div class="p-5 space-y-4">
         <div class="rounded-xl border border-skynet-border bg-skynet-black p-4 space-y-3">
@@ -16,10 +16,10 @@
                     }
                     else
                     {
-                        <p id="dotaExeText" class="mt-1 break-all text-xs text-yellow-500">@(string.IsNullOrWhiteSpace(Model.DotaRoot) ? "Not configured." : "dota2.exe not found.") Press Change to select it.</p>
+                        <p id="dotaExeText" class="mt-1 break-all text-xs text-yellow-500">@(string.IsNullOrWhiteSpace(Model.DotaRoot) ? L["Admin.Dota.Install.NotConfigured"] : L["Admin.Dota.Install.NotFound"]) @L["Admin.Dota.Install.PressChange"]</p>
                     }
                 </div>
-                <button type="button" onclick="openDotaBrowse()" class="min-h-11 py-2 shrink-0 rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all">Change</button>
+                <button type="button" onclick="openDotaBrowse()" class="min-h-11 py-2 shrink-0 rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all">@L["Admin.Dota.Install.Change"]</button>
             </div>
             @if (Model.DotaExeFound)
             {

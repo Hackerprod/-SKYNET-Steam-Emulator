@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SKYNET_server.Services;
+using SKYNET_server.Services.Localization;
 using SKYNET_server.Services.Workshop;
 
 namespace SKYNET_server.Pages.Admin;
@@ -34,17 +35,17 @@ public class WorkshopPreviewModel : StatusPageModel
         var file = form.Files.GetFile("previewFile");
         if (!ulong.TryParse(form["id"], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) || id == 0)
         {
-            return Respond(new WorkshopAdminResult(false, "Item not found."), 0);
+            return Respond(new WorkshopAdminResult(false, UiText.T("Svc.Workshop.NotFound")), 0);
         }
 
         if (file == null || file.Length == 0)
         {
-            return Respond(new WorkshopAdminResult(false, "Choose an image first.", id), id);
+            return Respond(new WorkshopAdminResult(false, UiText.T("Svc.Workshop.ChooseImage"), id), id);
         }
 
         if (file.Length > _workshop.Limits.MaxPreviewBytes)
         {
-            return Respond(new WorkshopAdminResult(false, $"The image is over the {_workshop.Limits.MaxPreviewBytes / (1024 * 1024)} MB cap.", id), id);
+            return Respond(new WorkshopAdminResult(false, UiText.T("Svc.Workshop.ImageOverCap", _workshop.Limits.MaxPreviewBytes / (1024 * 1024)), id), id);
         }
 
         byte[] bytes;
@@ -74,10 +75,10 @@ public class WorkshopPreviewModel : StatusPageModel
 
         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
         {
-            return new JsonResult(new { success = result.Success, message = result.Message, id = result.PublishedFileId.ToString() });
+            return new JsonResult(new { success = result.Success, message = UiText.Message(result.Message), id = result.PublishedFileId.ToString() });
         }
 
-        SetStatus((result.Success ? string.Empty : "Could not complete: ") + result.Message, result.Success);
+        SetStatus(result.Success ? UiText.Message(result.Message) : UiText.T("Msg.Admin.CouldNotComplete", UiText.Message(result.Message)), result.Success);
         return RedirectToPage("/Admin/Workshop");
     }
 }

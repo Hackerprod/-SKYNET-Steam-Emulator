@@ -3,20 +3,20 @@
 <style>@@keyframes updSlide{0%{margin-left:-35%}100%{margin-left:100%}}#updBar.upd-indeterminate{width:35%;animation:updSlide 1.4s linear infinite}@@media (prefers-reduced-motion:reduce){#updBar.upd-indeterminate{animation:none;width:100%;opacity:.5}}</style>
 <section id="dota-updates" class="rounded-2xl border border-skynet-border bg-skynet-card">
     <div class="border-b border-skynet-border px-5 py-4">
-        <h2 class="text-sm font-black uppercase tracking-widest text-white">Game updates</h2>
-        <p class="mt-1 text-xs text-skynet-muted">Check whether Valve published a newer Dota 2 build and update this server's own copy of the game.</p>
+        <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Updates.Title"]</h2>
+        <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Updates.Subtitle"]</p>
     </div>
     <div class="p-5 space-y-4">
         <div id="updWarnings" class="hidden space-y-2"></div>
 
         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3">
-                <p class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">Installed build</p>
+                <p class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Admin.Updates.Installed"]</p>
                 <p id="updInstalled" class="mt-1 break-words font-mono text-lg font-black text-white">-</p>
                 <p id="updInstalledDetail" class="mt-1 break-words text-[11px] text-skynet-muted"></p>
             </div>
             <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3">
-                <p class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">Latest build</p>
+                <p class="text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Admin.Updates.Latest"]</p>
                 <p id="updLatest" class="mt-1 break-words font-mono text-lg font-black text-white">-</p>
                 <p id="updLatestDetail" class="mt-1 break-words text-[11px] text-skynet-muted"></p>
             </div>
@@ -39,24 +39,24 @@
 
         <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <form method="post" asp-page-handler="CheckUpdate" OnComplete="onUpdateAction" class="w-full sm:w-auto">
-                <button type="submit" id="updCheckBtn" class="h-[44px] w-full whitespace-nowrap rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white transition-all hover:border-skynet-accent hover:text-skynet-accent disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">Check now</button>
+                <button type="submit" id="updCheckBtn" class="h-[44px] w-full whitespace-nowrap rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white transition-all hover:border-skynet-accent hover:text-skynet-accent disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">@L["Admin.Updates.Check"]</button>
             </form>
             <form method="post" asp-page-handler="StartUpdate" OnComplete="onUpdateAction" class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-                <button type="submit" name="verify" value="false" id="updStartBtn" class="h-[44px] w-full whitespace-nowrap rounded-lg bg-skynet-accent px-5 text-xs font-black uppercase tracking-widest text-white transition-all hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">Update</button>
-                <button type="submit" name="verify" value="true" id="updVerifyBtn" class="h-[44px] w-full whitespace-nowrap rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-skynet-muted transition-all hover:border-skynet-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">Verify files (slow)</button>
+                <button type="submit" name="verify" value="false" id="updStartBtn" class="h-[44px] w-full whitespace-nowrap rounded-lg bg-skynet-accent px-5 text-xs font-black uppercase tracking-widest text-white transition-all hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">@L["Admin.Updates.Start"]</button>
+                <button type="submit" name="verify" value="true" id="updVerifyBtn" class="h-[44px] w-full whitespace-nowrap rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-skynet-muted transition-all hover:border-skynet-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">@L["Admin.Updates.Verify"]</button>
             </form>
             <form method="post" asp-page-handler="CancelUpdate" OnComplete="onUpdateAction" id="updCancelForm" class="hidden w-full sm:w-auto">
-                <button type="submit" id="updCancelBtn" class="h-[44px] w-full whitespace-nowrap rounded-lg border border-red-500/40 px-5 text-xs font-black uppercase tracking-widest text-red-400 transition-all hover:bg-red-500/10 sm:w-auto">Cancel download</button>
+                <button type="submit" id="updCancelBtn" class="h-[44px] w-full whitespace-nowrap rounded-lg border border-red-500/40 px-5 text-xs font-black uppercase tracking-widest text-red-400 transition-all hover:bg-red-500/10 sm:w-auto">@L["Admin.Updates.CancelDownload"]</button>
             </form>
         </div>
-        <p class="text-[11px] text-skynet-muted">Update downloads only what changed. Verify files re-checks every file and can take hours. Close the game and any dedicated servers first; the update is refused while they run.</p>
+        <p class="text-[11px] text-skynet-muted">@L["Admin.Updates.Footer"]</p>
     </div>
 </section>
 
 <script>
     (function () {
         var timer = null;
-        var initial = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.UpdateSnapshot, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)).Replace("<", "\\u003c"));
+        var initial = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(SKYNET_server.Services.Localization.AdminText.Localize(Model.UpdateSnapshot), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)).Replace("<", "\\u003c"));
         var wasRunning = false;
 
         function $(id) { return document.getElementById(id); }
@@ -83,19 +83,19 @@
         window.renderUpdate = function (s) {
             if (!s) { return; }
             var running = !!s.running;
-            $('updInstalled').textContent = s.installedUsed ? String(s.installedUsed) : (s.supported ? 'unknown' : '-');
+            $('updInstalled').textContent = s.installedUsed ? String(s.installedUsed) : (s.supported ? SN.t('Js.Admin.Updates.Unknown') : '-');
             var detail = [];
-            if (s.installedDiffer) { detail.push('steamcmd record ' + s.installedInner + ' / Steam library record ' + s.installedOuter); }
-            else if (s.installedUsedSource === 'outer') { detail.push('from the Steam library record'); }
-            if (s.steamInfVersion) { detail.push('client version ' + s.steamInfVersion + (s.steamInfDate ? ' (' + s.steamInfDate + ')' : '')); }
+            if (s.installedDiffer) { detail.push(SN.t('Js.Admin.Updates.RecordsDiffer', s.installedInner, s.installedOuter)); }
+            else if (s.installedUsedSource === 'outer') { detail.push(SN.t('Js.Admin.Updates.FromLibrary')); }
+            if (s.steamInfVersion) { detail.push(s.steamInfDate ? SN.t('Js.Admin.Updates.ClientVersionDated', s.steamInfVersion, s.steamInfDate) : SN.t('Js.Admin.Updates.ClientVersion', s.steamInfVersion)); }
             $('updInstalledDetail').textContent = detail.join(' | ');
-            $('updLatest').textContent = s.latest ? String(s.latest) : 'not checked yet';
-            $('updLatestDetail').textContent = s.latest ? ((s.latestAt ? 'published ' + s.latestAt + ' | ' : '') + 'checked ' + s.lastCheck) : 'Press Check now.';
+            $('updLatest').textContent = s.latest ? String(s.latest) : SN.t('Js.Admin.Updates.NotChecked');
+            $('updLatestDetail').textContent = s.latest ? (s.latestAt ? SN.t('Js.Admin.Updates.PublishedChecked', s.latestAt, s.lastCheck) : SN.t('Js.Admin.Updates.Checked', s.lastCheck)) : SN.t('Js.Admin.Updates.PressCheck');
 
             var verdict = $('updVerdict');
             if (!s.supported) { box(verdict, s.problem, 'warn'); }
-            else if (s.updateAvailable === 'yes') { box(verdict, 'A newer build is available. This is advisory: the update itself asks Steam what to download.', 'warn'); }
-            else if (s.updateAvailable === 'no') { box(verdict, 'Up to date as far as the last check knows.', 'ok'); }
+            else if (s.updateAvailable === 'yes') { box(verdict, SN.t('Js.Admin.Updates.NewerAvailable'), 'warn'); }
+            else if (s.updateAvailable === 'no') { box(verdict, SN.t('Js.Admin.Updates.UpToDate'), 'ok'); }
             else { box(verdict, '', 'info'); }
 
             var warnings = $('updWarnings');
@@ -109,8 +109,8 @@
             warnings.classList.toggle('hidden', !(s.warnings && s.warnings.length));
 
             $('updDisk').textContent = s.freeBytes >= 0
-                ? 'Free space on the game drive: ' + gb(s.freeBytes) + ' (an update will not start below ' + gb(s.floorBytes) + ').'
-                : (s.supported ? 'The free space of the game drive could not be read.' : '');
+                ? SN.t('Js.Admin.Updates.FreeSpace', gb(s.freeBytes), gb(s.floorBytes))
+                : (s.supported ? SN.t('Js.Admin.Updates.FreeSpaceUnknown') : '');
 
             var progress = $('updProgress');
             progress.classList.toggle('hidden', !running);
@@ -118,8 +118,8 @@
                 var known = s.bytesTotal > 0 && s.percent >= 0;
                 var live = s.phase === 'starting' || s.phase === 'preparing' || (s.phase === 'downloading' && !known);
                 var elapsed = s.elapsedSeconds ? ' · ' + dur(s.elapsedSeconds) : '';
-                var label = live ? 'Updating…' : s.phaseText;
-                $('updPhase').textContent = (s.verify ? 'Verify files: ' : '') + label + (live ? '' : (s.elapsedSeconds ? ' (' + dur(s.elapsedSeconds) + ')' : ''));
+                var label = live ? SN.t('Js.Admin.Updates.Updating') : s.phaseText;
+                $('updPhase').textContent = (s.verify ? SN.t('Js.Admin.Updates.VerifyPrefix') : '') + label + (live ? '' : (s.elapsedSeconds ? ' (' + dur(s.elapsedSeconds) + ')' : ''));
                 var bar = $('updBar');
                 var pct = known ? s.percent : 0;
                 bar.classList.toggle('upd-indeterminate', !known);
@@ -127,13 +127,13 @@
                 if (known) { $('updBarBox').setAttribute('aria-valuenow', String(Math.round(pct))); }
                 else { $('updBarBox').removeAttribute('aria-valuenow'); }
                 var parts = [];
-                if (known) { parts.push(mb(s.bytesDone) + ' of ' + mb(s.bytesTotal) + ' (' + pct.toFixed(1) + '%)'); }
-                else if (s.diskBytes > 0) { parts.push(mb(s.diskBytes) + ' downloaded' + (live ? elapsed : '')); }
+                if (known) { parts.push(SN.t('Js.Admin.Updates.Progress', mb(s.bytesDone), mb(s.bytesTotal), pct.toFixed(1))); }
+                else if (s.diskBytes > 0) { parts.push(SN.t('Js.Admin.Updates.Downloaded', mb(s.diskBytes)) + (live ? elapsed : '')); }
                 if (s.speedBytesPerSecond > 0) { parts.push(mb(s.speedBytesPerSecond) + '/s'); }
                 var note = $('updCancelNote');
                 note.textContent = s.cancelNote || '';
                 note.classList.toggle('hidden', !s.cancelNote);
-                $('updProgressText').textContent = parts.length ? parts.join(' | ') : (live ? 'Waiting for the download to start' + elapsed : '');
+                $('updProgressText').textContent = parts.length ? parts.join(' | ') : (live ? SN.t('Js.Admin.Updates.WaitingStart') + elapsed : '');
             }
 
             var result = $('updResult');

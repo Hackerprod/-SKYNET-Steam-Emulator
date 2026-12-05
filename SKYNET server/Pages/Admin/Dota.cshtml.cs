@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SKYNET_server.Models;
 using SKYNET_server.Services;
+using SKYNET_server.Services.Localization;
 using SKYNET_server.Services.Updates;
 using SKYNET_server.Services.Workshop;
 
@@ -58,7 +59,7 @@ public class DotaModel : StatusPageModel
     {
         var token = GetToken();
         var result = _state.ImportDotaCosmetics(token, new ApiDotaImportRequest());
-        var message = result.Success ? $"Catalog updated: {result.ItemCount} items, {result.HeroCount} heroes." : $"Could not import catalog: {result.Message}";
+        var message = result.Success ? UiText.T("Msg.Admin.CatalogUpdated", result.ItemCount, result.HeroCount) : UiText.T("Msg.Admin.CatalogFailed", UiText.Message(result.Message));
         if (Request.Headers["X-Requested-With"] != "XMLHttpRequest")
         {
             SetStatus(message, result.Success);
@@ -86,7 +87,7 @@ public class DotaModel : StatusPageModel
     public IActionResult OnPostSetDotaPath()
     {
         var result = _state.SetDotaPath(GetToken(), DotaExePath);
-        var message = result.Success ? result.Message : $"Could not set Dota path: {result.Message}";
+        var message = result.Success ? UiText.Message(result.Message) : UiText.T("Msg.Admin.DotaPathFailed", UiText.Message(result.Message));
         if (Request.Headers["X-Requested-With"] != "XMLHttpRequest")
         {
             SetStatus(message, result.Success);
@@ -108,12 +109,12 @@ public class DotaModel : StatusPageModel
         Response.Headers["Cache-Control"] = "no-store";
         if (!_state.IsWebAdmin(GetToken()))
         {
-            return new JsonResult(new { success = false, message = "Not authorized." }) { StatusCode = StatusCodes.Status401Unauthorized };
+            return new JsonResult(new { success = false, message = UiText.T("Svc.Common.NotAuthorized") }) { StatusCode = StatusCodes.Status401Unauthorized };
         }
 
         if (!AdminFileBrowser.TryBrowse(path, out var listing, out var error) || listing == null)
         {
-            return new JsonResult(new { success = false, message = error }) { StatusCode = StatusCodes.Status400BadRequest };
+            return new JsonResult(new { success = false, message = UiText.Message(error) }) { StatusCode = StatusCodes.Status400BadRequest };
         }
 
         return new JsonResult(new
@@ -127,22 +128,22 @@ public class DotaModel : StatusPageModel
     }
 
     private static string FormatImportTime(DateTime at) =>
-        at == DateTime.MinValue ? "never" : at.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+        at == DateTime.MinValue ? UiText.T("Admin.Dota.Items.Never") : at.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
     public IActionResult OnPostAutoDetectDotaClientVersion()
     {
         var result = _state.AutoDetectDotaClientVersion(GetToken());
         return DotaClientVersionResult(result, result.Success
-            ? $"ClientVersion set to {result.ClientVersion}."
-            : $"Could not detect ClientVersion: {result.Message}");
+            ? UiText.T("Msg.Admin.VersionSet", result.ClientVersion)
+            : UiText.T("Msg.Admin.VersionDetectFailed", UiText.Message(result.Message)));
     }
 
     public IActionResult OnPostSetDotaClientVersion()
     {
         var result = _state.SetDotaClientVersion(GetToken(), DotaClientVersion);
         return DotaClientVersionResult(result, result.Success
-            ? $"ClientVersion set to {result.ClientVersion}."
-            : $"Could not save ClientVersion: {result.Message}");
+            ? UiText.T("Msg.Admin.VersionSet", result.ClientVersion)
+            : UiText.T("Msg.Admin.VersionSaveFailed", UiText.Message(result.Message)));
     }
 
     // ---- game updates (admin only through the page gate; the game is always app 570, the folder comes from the Dota setting) ----
@@ -150,7 +151,7 @@ public class DotaModel : StatusPageModel
     public IActionResult OnGetUpdateStatus()
     {
         Response.Headers["Cache-Control"] = "no-store";
-        return new JsonResult(new { success = true, status = _updates.GetSnapshot(UpdateAppId) });
+        return new JsonResult(new { success = true, status = AdminText.Localize(_updates.GetSnapshot(UpdateAppId)) });
     }
 
     public IActionResult OnPostCheckUpdate() => UpdateAction("game.update.check", _updates.StartCheck(UpdateAppId), string.Empty);
@@ -165,7 +166,7 @@ public class DotaModel : StatusPageModel
     public IActionResult OnGetContentStatus()
     {
         Response.Headers["Cache-Control"] = "no-store";
-        return new JsonResult(new { success = true, status = _content.GetSnapshot(UpdateAppId) });
+        return new JsonResult(new { success = true, status = AdminText.Localize(_content.GetSnapshot(UpdateAppId)) });
     }
 
     public IActionResult OnPostBuildIndex(bool force) => ContentAction("game.index.start", _content.StartIndex(UpdateAppId, force, CurrentActor()), force ? "confirmed" : string.Empty);
@@ -177,12 +178,12 @@ public class DotaModel : StatusPageModel
         Audit(action, result.Accepted, mode);
         if (Request.Headers["X-Requested-With"] != "XMLHttpRequest")
         {
-            SetStatus(result.Accepted ? result.Message : "Could not start: " + result.Message, result.Accepted);
+            SetStatus(result.Accepted ? UiText.Message(result.Message) : UiText.T("Msg.Admin.CouldNotStart", UiText.Message(result.Message)), result.Accepted);
             return RedirectToPage();
         }
 
         Response.Headers["Cache-Control"] = "no-store";
-        return new JsonResult(new { success = result.Accepted, message = result.Message, status = _content.GetSnapshot(UpdateAppId) });
+        return new JsonResult(new { success = result.Accepted, message = UiText.Message(result.Message), status = AdminText.Localize(_content.GetSnapshot(UpdateAppId)) });
     }
 
     private IActionResult UpdateAction(string action, GameUpdateStartResult result, string mode)
@@ -191,12 +192,12 @@ public class DotaModel : StatusPageModel
         var isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
         if (!isAjax)
         {
-            SetStatus(result.Accepted ? result.Message : "Could not start: " + result.Message, result.Accepted);
+            SetStatus(result.Accepted ? UiText.Message(result.Message) : UiText.T("Msg.Admin.CouldNotStart", UiText.Message(result.Message)), result.Accepted);
             return RedirectToPage();
         }
 
         Response.Headers["Cache-Control"] = "no-store";
-        return new JsonResult(new { success = result.Accepted, message = result.Message, status = _updates.GetSnapshot(UpdateAppId) });
+        return new JsonResult(new { success = result.Accepted, message = UiText.Message(result.Message), status = AdminText.Localize(_updates.GetSnapshot(UpdateAppId)) });
     }
 
     private AdminActor CurrentActor() =>
@@ -240,7 +241,7 @@ public class DotaModel : StatusPageModel
         }
 
         DotaClientVersion = overview.DotaCosmetics.ClientVersion;
-        UpdateSnapshot = _updates.GetSnapshot(UpdateAppId);
+        UpdateSnapshot = _updates.GetSnapshot(UpdateAppId); // the page shows AdminText.Localize(UpdateSnapshot)
         ContentSnapshot = _content.GetSnapshot(UpdateAppId);
         return Page();
     }
