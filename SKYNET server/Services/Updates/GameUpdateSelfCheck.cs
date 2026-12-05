@@ -35,6 +35,7 @@ public static partial class GameUpdateSelfCheck
             RunParsing(work, Check);
             RunConfig(Check);
             RunService(work, Check);
+            RunDiskProgress(work, Check);
             RunGateWithWorkshop(work, Check);
             RunRealRunner(work, Check);
             RunHttp(work, Check);
@@ -245,6 +246,54 @@ public static partial class GameUpdateSelfCheck
         var json = JsonSerializer.Serialize(snapshot);
         check(!json.Contains(work, StringComparison.OrdinalIgnoreCase) && !json.Contains("steamapps", StringComparison.OrdinalIgnoreCase) && !json.Contains(":\\", StringComparison.Ordinal),
             "snapshot: the status JSON holds no absolute path");
+    }
+
+    // ---- progress from the staging folder (stdout withheld) ---------------------------------------------
+
+    private static void RunDiskProgress(string work, Action<bool, string> check)
+    {
+        var rig = new Rig(work, "disk");
+        rig.Service.DiskSampleInterval = TimeSpan.FromMilliseconds(30);
+        var staging = Path.Combine(rig.Root, "steamapps", "downloading", "570");
+        var state = Path.Combine(rig.Root, "steamapps", "downloading", "state_570_571");
+        var other = Path.Combine(rig.Root, "steamapps", "downloading", "999");
+        Directory.CreateDirectory(Path.Combine(staging, "sub"));
+        Directory.CreateDirectory(state);
+        Directory.CreateDirectory(other);
+        File.WriteAllBytes(Path.Combine(other, "x.bin"), new byte[4096]);
+        check(GameUpdateService.MeasureDownloading(rig.Root, 570) == 0 && GameUpdateService.MeasureDownloading(Path.Combine(work, "nowhere"), 570) == 0,
+            "disk progress: an empty or missing staging folder measures 0 and other apps' folders are ignored");
+
+        check(rig.Service.StartUpdate(570, false, Alice).Accepted, "disk progress: update starts with steamcmd output withheld");
+        rig.Wait(() => rig.Runner.Started);
+        check(rig.Wait(() => rig.Service.GetSnapshot(570).DiskBytes == 0, 3000), "disk progress: with nothing staged yet the snapshot says 0 bytes (indeterminate, not 'percent 0')");
+        var early = rig.Service.GetSnapshot(570);
+        check(early.Percent < 0 && early.BytesTotal == 0 && !early.CanCancel, "disk progress: no stdout means no percent and no cancel");
+        File.WriteAllBytes(Path.Combine(staging, "sub", "a.bin"), new byte[200_000]);
+        check(rig.Wait(() => rig.Service.GetSnapshot(570).DiskBytes >= 200_000, 3000), "disk progress: bytes staged under downloading\\570 show up within a sample");
+        File.WriteAllBytes(Path.Combine(state, "b.bin"), new byte[100_000]);
+        check(rig.Wait(() => rig.Service.GetSnapshot(570).DiskBytes >= 300_000, 3000), "disk progress: the state_570_* staging counts as well and the growth follows");
+        var mid = rig.Service.GetSnapshot(570);
+        check(mid.Running && mid.Percent < 0 && !mid.CanCancel && mid.CancelNote.Length > 0 && mid.DiskBytes < 4096 + 300_001 + 1_000_000,
+            "disk progress: growth on disk is display only: still no percent, and cancel stays refused without a fresh download line");
+        check(!rig.Service.Cancel(570).Accepted, "disk progress: Cancel is refused even though the folder is growing (no kill without stdout evidence)");
+        rig.Runner.Lines("Update state (0x61) downloading, progress: 50.00 (500 / 1000)");
+        check(rig.Wait(() => rig.Service.GetSnapshot(570) is { Percent: 50, CanCancel: true }), "disk progress: a real download line still gives percent and enables cancel");
+        rig.Runner.Finish(1, "No connection");
+        check(rig.Idle(), "disk progress: the job ends");
+        check(rig.Service.GetSnapshot(570) is { Running: false, DiskBytes: -1 }, "disk progress: after the job the byte count is not reported");
+        var settled = rig.Service.GetSnapshot(570);
+        Thread.Sleep(150);
+        check(rig.Service.GetSnapshot(570).DiskBytes == settled.DiskBytes, "disk progress: the sampler stops with the job");
+
+        // A big folder is measured with a bounded effort.
+        var big = new Rig(work, "disk-big");
+        var bigDir = Path.Combine(big.Root, "steamapps", "downloading", "570");
+        Directory.CreateDirectory(bigDir);
+        for (var i = 0; i < 50; i++) File.WriteAllBytes(Path.Combine(bigDir, i + ".bin"), new byte[10]);
+        var sw = Stopwatch.StartNew();
+        var measured = GameUpdateService.MeasureDownloading(big.Root, 570);
+        check(measured == 500 && sw.ElapsedMilliseconds < 1500, "disk progress: files are summed exactly and the measure returns fast");
     }
 
     // ---- configuration -----------------------------------------------------------------------------

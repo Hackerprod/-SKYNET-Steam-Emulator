@@ -21,6 +21,8 @@ public sealed class GameUpdateSnapshot
     public double Percent { get; init; } = -1;
     public long BytesDone { get; init; }
     public long BytesTotal { get; init; }
+    /// <summary>Bytes found in steamcmd's staging folder (steamapps\downloading); -1 when unknown. Informational only.</summary>
+    public long DiskBytes { get; init; } = -1;
     public long SpeedBytesPerSecond { get; init; }
     public int ElapsedSeconds { get; init; }
     public bool CanCancel { get; init; }
@@ -84,6 +86,110 @@ public sealed class GameUpdateService
     private readonly CancellationToken _stopping;
     private readonly object _sync = new();
 
+    /// <summary>How often the staging folder is measured while an update runs.</summary>
+    public TimeSpan DiskSampleInterval { get; set; } = TimeSpan.FromSeconds(2);
+    private const int MaxMeasureEntries = 20000;
+    private static readonly TimeSpan MaxMeasureTime = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>
+    /// Bytes under <c>steamapps\downloading\&lt;app&gt;</c> and <c>state_&lt;app&gt;_*</c> (steamcmd's staging area; the game itself is never walked).
+    /// Bounded in entries and time, so a huge or slow folder yields a partial count instead of a stall. -1 when nothing could be read.
+    /// Display only: it is never evidence for a kill (the staging folder also grows while steamcmd commits).
+    /// </summary>
+    public static long MeasureDownloading(string installRoot, uint appId)
+    {
+        var downloading = Path.Combine(installRoot, "steamapps", "downloading");
+        if (!Directory.Exists(downloading))
+        {
+            return 0;
+        }
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var entries = 0;
+        long total = 0;
+        try
+        {
+            var id = appId.ToString(CultureInfo.InvariantCulture);
+            var pending = new Stack<DirectoryInfo>();
+            foreach (var entry in new DirectoryInfo(downloading).EnumerateFileSystemInfos())
+            {
+                if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    continue;
+                }
+
+                var isDir = entry is DirectoryInfo;
+                if (entry.Name == id && isDir || entry.Name.StartsWith("state_" + id + "_", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (entry is FileInfo f)
+                    {
+                        total += f.Length;
+                    }
+                    else
+                    {
+                        pending.Push((DirectoryInfo)entry);
+                    }
+                }
+            }
+
+            while (pending.Count > 0)
+            {
+                foreach (var entry in pending.Pop().EnumerateFileSystemInfos())
+                {
+                    if (++entries > MaxMeasureEntries || sw.Elapsed > MaxMeasureTime)
+                    {
+                        return total;
+                    }
+
+                    if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    {
+                        continue;
+                    }
+
+                    if (entry is FileInfo file)
+                    {
+                        total += file.Length;
+                    }
+                    else
+                    {
+                        pending.Push((DirectoryInfo)entry);
+                    }
+                }
+            }
+
+            return total;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return total > 0 ? total : -1;
+        }
+    }
+
+    // Samples the staging folder until the token fires. Informational only; it never touches the evidence or cancel state.
+    private void SampleDisk(string installRoot, uint appId, CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                var bytes = MeasureDownloading(installRoot, appId);
+                lock (_sync)
+                {
+                    _diskBytes = bytes;
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // display only
+            }
+
+            if (token.WaitHandle.WaitOne(DiskSampleInterval))
+            {
+                return;
+            }
+        }
+    }
+
     // current job (all guarded by _sync)
     private Task? _job;
     private uint _jobApp;
@@ -96,6 +202,7 @@ public sealed class GameUpdateService
     private long _bytesDone;
     private long _bytesTotal;
     private double _percent = -1;
+    private long _diskBytes = -1;
     private readonly Queue<(DateTime At, long Bytes)> _samples = new();
 
     public GameUpdateService(GameUpdateOptions options, IWorkshopProcessRunner runner, SteamCmdGate gate, GameUpdateStore store, IGameProcessProbe probe,
@@ -310,6 +417,7 @@ public sealed class GameUpdateService
         bool cancelRequested, verify, mine, fresh;
         long done, total, speed;
         double percent;
+        long disk;
         DateTime started;
         lock (_sync)
         {
@@ -320,6 +428,7 @@ public sealed class GameUpdateService
             done = _bytesDone;
             total = _bytesTotal;
             percent = _percent;
+            disk = _diskBytes;
             started = _jobStarted;
             speed = ComputeSpeed();
             fresh = mine && HasFreshDownloadEvidence();
@@ -384,6 +493,7 @@ public sealed class GameUpdateService
             Percent = mine ? percent : -1,
             BytesDone = mine ? done : 0,
             BytesTotal = mine ? total : 0,
+            DiskBytes = mine ? disk : -1,
             SpeedBytesPerSecond = mine ? speed : 0,
             ElapsedSeconds = mine ? (int)Math.Max(0, (_now() - started).TotalSeconds) : 0,
             CanCancel = fresh && !cancelRequested,
@@ -608,6 +718,7 @@ public sealed class GameUpdateService
             _bytesDone = 0;
             _bytesTotal = 0;
             _percent = -1;
+            _diskBytes = -1;
             _samples.Clear();
             _job = null;
         }
@@ -707,6 +818,8 @@ public sealed class GameUpdateService
 
         var kind = "failure";
         var message = "steamcmd could not be run.";
+        using var sampler = new CancellationTokenSource();
+        var sampling = Task.Factory.StartNew(() => SampleDisk(app.InstallRoot, app.AppId, sampler.Token), TaskCreationOptions.LongRunning);
         try
         {
             var request = new WorkshopProcessRequest(
@@ -779,6 +892,8 @@ public sealed class GameUpdateService
         }
         finally
         {
+            sampler.Cancel();
+            try { sampling.Wait(TimeSpan.FromSeconds(2)); } catch (AggregateException) { /* display only */ }
             try
             {
                 var state = _store.Load(app.AppId);
