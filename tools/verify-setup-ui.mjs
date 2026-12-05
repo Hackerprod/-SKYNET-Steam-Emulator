@@ -47,7 +47,7 @@ const stopServer = () => { if (child) { spawnSync('taskkill', ['/PID', String(ch
 process.on('exit', stopServer);
 const code = () => /Setup code: ([A-Z0-9]{4}-[A-Z0-9]{4})/.exec(output)?.[1];
 
-const browser = await puppeteer.launch({ executablePath: chrome, headless: 'new', args: ['--no-sandbox'] });
+const browser = await puppeteer.launch({ executablePath: chrome, headless: 'new', args: ['--no-sandbox', '--lang=en-US'] });
 
 async function layout(page, label, width) {
   const m = await page.evaluate(() => {
@@ -75,7 +75,7 @@ async function shot(page, name, full = true) { await page.screenshot({ path: pat
 
 async function flow(width, height, mobile, run) {
   await startServer(run);
-  const page = await browser.newPage();
+  const page = await browser.newPage(); await page.setExtraHTTPHeaders({ 'Accept-Language': 'en-US,en;q=0.9' }); // the pages follow the browser language: pin English
   await page.setViewport({ width, height, deviceScaleFactor: mobile ? 2 : 1, isMobile: mobile, hasTouch: mobile });
   const errors = pageErrors; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error' && !/401|400|429|404/.test(m.text())) errors.push(m.text()); });
   const tag = `${width}`;
@@ -156,7 +156,7 @@ try {
 
   // 360 px: layout only (each step), and reduced motion
   await startServer('c');
-  const page = await browser.newPage(); await page.setViewport({ width: 360, height: 780, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const page = await browser.newPage(); await page.setExtraHTTPHeaders({ 'Accept-Language': 'en-US,en;q=0.9' }); // the pages follow the browser language: pin English await page.setViewport({ width: 360, height: 780, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.goto(base + '/setup', { waitUntil: 'networkidle0' });
   check(await page.$eval('#step-1', e => getComputedStyle(e).animationName) === 'none', 'prefers-reduced-motion: the step entrance animation is off');

@@ -413,6 +413,7 @@ public static partial class I18nWebSelfCheck
             check(pageEs.Contains("<html lang=\"es\">") && pageEs.Contains(">Inicio</a>") && pageEs.Contains(">Usuarios</a>") && pageEs.Contains(">Iniciar sesión</a>") && pageEs.Contains("Ocurrió un error al procesar tu solicitud.") && pageEs.Contains("aria-label=\"Abrir menú\""), "layout es: lang, nav, login, menu label and the error page in Spanish");
             check(pageEs.Contains("Español</span>") && pageEs.Contains("aria-current=\"true\">Español</a>") && pageEs.Contains("/lang?lang=en&returnUrl=%2FError") && pageEs.Contains("/lang?lang=es&returnUrl=%2FError"), "layout es: switcher links carry the language and the encoded return URL");
             check(pageEs.Contains("class=\"sn-lang-opt sn-lang-opt-box\""), "layout: the mobile menu has the language boxes");
+            ScriptTranslator(pageEs, check);
             check(Page(null, "es-MX").Contains("<html lang=\"es\">") && Page("en", "es-MX").Contains("<html lang=\"en\">"), "layout: Accept-Language decides without a cookie, the cookie wins with one");
             check(Page("fr", null).Contains("<html lang=\"en\">"), "layout: an invalid cookie value is ignored");
             var dictEs = ExtractDictionary(pageEs);
@@ -470,5 +471,34 @@ public static partial class I18nWebSelfCheck
     {
         var m = Regex.Match(html, @"SN\.dict = (\{.*?\});", RegexOptions.Singleline);
         return m.Success ? JsonSerializer.Deserialize<Dictionary<string, string>>(m.Groups[1].Value) : null;
+    }
+
+    /// <summary>Runs the layout's real SN.t through node (when installed): placeholders replaced in one pass, unknown keys and missing arguments left alone.</summary>
+    private static void ScriptTranslator(string html, Action<bool, string> check)
+    {
+        var m = Regex.Match(html, @"(SN\.t = function.*?\n        \};)", RegexOptions.Singleline);
+        check(m.Success, "script: the layout defines SN.t");
+        if (!m.Success) return;
+        var script = "var SN = { dict: { 'a.b': 'x {0} y {1} z {0} {2}', 'c.d': '{1} {0}' } };\n" + m.Groups[1].Value + "\n"
+            + "var out = [SN.t('a.b', 'A{1}', 'B'), SN.t('c.d', '{0}', 'q'), SN.t('no.key', 1), SN.t('a.b', 'p')];\nconsole.log(JSON.stringify(out));";
+        try
+        {
+            var file = Path.Combine(Path.GetTempPath(), $"skynet-snt-{Guid.NewGuid():N}.js");
+            File.WriteAllText(file, script);
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo("node", $"--max-old-space-size=128 \"{file}\"") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+                using var process = System.Diagnostics.Process.Start(psi)!;
+                var stdout = process.StandardOutput.ReadToEndAsync();
+                if (!process.WaitForExit(20000)) { try { process.Kill(true); } catch { /* gone */ } check(false, "script: SN.t under node timed out"); return; }
+                var expected = "[\"x A{1} y B z A{1} {2}\",\"q {0}\",\"no.key\",\"x p y {1} z p {2}\"]";
+                check(stdout.GetAwaiter().GetResult().Trim() == expected, $"script: SN.t replaces placeholders in one pass (an argument containing {{1}} stays as typed)");
+            }
+            finally { try { File.Delete(file); } catch { /* best effort */ } }
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            check(true, "script: SN.t check SKIPPED (node not installed)");
+        }
     }
 }

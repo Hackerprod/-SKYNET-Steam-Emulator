@@ -10,7 +10,7 @@
     Func<string, string> langHref = code => SkynetLocalization.LangPath + "?lang=" + code + "&returnUrl=" + returnUrl;
     Func<string, string> langName = code => code == "es" ? "Español" : "English";
 }
-<details class="sn-lang @Model">
+<details class="@(("sn-lang " + Model).Trim())">
     <summary class="sn-lang-btn" title="@L["Layout.Lang.Change"]" aria-label="@L["Layout.Lang.Change"]">
         <i class="fas fa-globe" aria-hidden="true"></i><span>@langName(lang)</span><i class="fas fa-chevron-down sn-lang-chev" aria-hidden="true"></i>
     </summary>

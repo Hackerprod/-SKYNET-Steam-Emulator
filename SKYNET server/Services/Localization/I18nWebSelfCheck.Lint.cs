@@ -64,6 +64,7 @@ public static partial class I18nWebSelfCheck
             problems.AddRange(File.Exists(path) ? LintScript(script, File.ReadAllLines(path)) : new[] { $"{script}: file not found" });
         }
 
+        LintModels_(check, root);
         check(problems.Count == 0, $"lint: no English text left in the translated pages and scripts ({LintPages.Length} pages, {LintScripts.Length} scripts){(problems.Count > 0 ? ": " + string.Join(" | ", problems.Take(12)) : "")}");
 
         // The linter itself: it must see what it is for, and the opt-out marker must not hide text that reaches a person.
@@ -311,10 +312,68 @@ public static partial class I18nWebSelfCheck
             return;
         }
 
-        // The English wording of each Svc.* key must still exist in the services (a reworded service message would silently stop translating).
+        // The English wording of each Svc.* key must still exist in the production services (a reworded service message would silently stop
+        // translating). Self-check files are left out: they repeat the wording and would hide the change.
         var servicesSource = string.Concat(Directory.EnumerateFiles(Path.Combine(root, "Services"), "*.cs", SearchOption.AllDirectories)
-            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}Localization{Path.DirectorySeparatorChar}", StringComparison.Ordinal)).Select(File.ReadAllText));
-        var drift = service.Where(e => !Regex.IsMatch(servicesSource, Regex.Replace(Regex.Escape(e.Value), @"\\\{\d+\}|\{\d+\}", @"\{[^}]+\}"))).Select(e => e.Key).ToList();
-        check(drift.Count == 0, $"service texts: the English wording of every Svc.* key still exists in the services{(drift.Count > 0 ? " (gone: " + string.Join(", ", drift) + ")" : "")}");
+            .Where(f => !Path.GetFileName(f).Contains("SelfCheck", StringComparison.Ordinal)
+                        && !f.Contains($"{Path.DirectorySeparatorChar}Localization{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                        && !f.Contains($"{Path.DirectorySeparatorChar}Resources{Path.DirectorySeparatorChar}", StringComparison.Ordinal)).Select(File.ReadAllText));
+        var drift = DriftedKeys(service, servicesSource);
+        check(drift.Count == 0, $"service texts: the English wording of every Svc.* key still exists in the production services{(drift.Count > 0 ? " (gone: " + string.Join(", ", drift) + ")" : "")}");
+        var mutated = servicesSource.Replace("Request sent.", "Request was sent.");
+        check(mutated != servicesSource && DriftedKeys(service, mutated).Contains("Svc.Friends.Sent"), "service texts: the drift check fails when a service wording changes (mutation)");
+    }
+
+    private static List<string> DriftedKeys(IEnumerable<KeyValuePair<string, string>> service, string source) =>
+        service.Where(e => !Regex.IsMatch(source, Regex.Replace(Regex.Escape(e.Value), @"\\\{\d+\}|\{\d+\}", @"\{[^}]+\}"))).Select(e => e.Key).ToList();
+
+    private static readonly string[] LintModels =
+    {
+        "Auth/Login.cshtml.cs", "Auth/Register.cshtml.cs", "Setup/Index.cshtml.cs", "Index.cshtml.cs", "Users/Index.cshtml.cs", "Users/Profile.cshtml.cs",
+        "Friends/Index.cshtml.cs", "Games/Index.cshtml.cs", "Achievements/Index.cshtml.cs"
+    };
+
+    private static readonly Regex CsSink = new(@"SetStatus\(|StatusMessage\b|ErrorMessage\b|\bmessage\s*=|AjaxResult\(|\bViewData\[""Title""\]", RegexOptions.CultureInvariant);
+    private static readonly Regex CsLiteral = new(@"\$?""((?:[^""\\]|\\.)*)""", RegexOptions.CultureInvariant);
+
+    /// <summary>English sentences set as user-facing text in a page model (message, status, title) instead of a resource key, and a status style read from text.</summary>
+    internal static List<string> LintModel(string name, IEnumerable<string> lines)
+    {
+        var problems = new List<string>();
+        var number = 0;
+        foreach (var raw in lines)
+        {
+            number++;
+            var code = StripLineComment(raw);
+            if (code.Contains("StatusMessage.StartsWith", StringComparison.Ordinal)) problems.Add($"{name}:{number} the status style must not be read from the text");
+            if (!CsSink.IsMatch(code)) continue;
+            // Resource keys and the translation of a service text are not literals shown as they are.
+            code = code.Replace("ViewData[\"Title\"]", "ViewData");
+            code = Regex.Replace(code, @"UiText\.(T|Message)\((?:[^()]|\([^()]*\))*\)", "UiText()");
+            foreach (Match literal in CsLiteral.Matches(code))
+            {
+                var value = literal.Groups[1].Value;
+                if (Wordy.IsMatch(value) && HasEnglish(value)) problems.Add($"{name}:{number} \"{value.Trim()}\"");
+            }
+        }
+
+        return problems;
+    }
+
+    private static void LintModels_(Action<bool, string> check, string root)
+    {
+        var problems = new List<string>();
+        foreach (var relative in LintModels)
+        {
+            var path = Path.Combine(root, "Pages", relative.Replace('/', Path.DirectorySeparatorChar));
+            problems.AddRange(File.Exists(path) ? LintModel(relative, File.ReadAllLines(path)) : new[] { $"{relative}: file not found" });
+        }
+
+        check(problems.Count == 0, $"lint: no English message literal in the translated page models ({LintModels.Length} files){(problems.Count > 0 ? ": " + string.Join(" | ", problems.Take(12)) : "")}");
+        check(LintModel("t", new[] { "AjaxResult(true, \"Name updated.\");" }).Count == 1
+              && LintModel("t", new[] { "StatusMessage = \"Could not save.\";" }).Count == 1
+              && LintModel("t", new[] { "if (StatusMessage.StartsWith(\"x\")) { }" }).Count == 1
+              && LintModel("t", new[] { "AjaxResult(true, UiText.T(\"Msg.Home.NameUpdated\"));" }).Count == 0
+              && LintModel("t", new[] { "_logger.LogWarning(\"Could not write the file\");" }).Count == 0, "lint self-test: page model literals");
     }
 }

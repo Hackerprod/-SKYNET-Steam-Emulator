@@ -59,8 +59,8 @@
         SN.dict = @Html.Raw(ClientText.Json(lang));
         SN.t = function (key) {
             var s = Object.prototype.hasOwnProperty.call(SN.dict, key) ? SN.dict[key] : key;
-            for (var i = 1; i < arguments.length; i++) { s = s.split('{' + (i - 1) + '}').join(String(arguments[i])); }
-            return s;
+            var args = arguments; // one pass: an argument that contains {1} is not rewritten by the next one
+            return s.replace(/\{(\d+)\}/g, function (m, n) { return +n + 1 < args.length ? String(args[+n + 1]) : m; });
         };
     </script>
     <script src="~/js/CallHelper.js" asp-append-version="true"></script>

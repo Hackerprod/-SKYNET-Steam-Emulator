@@ -52,9 +52,9 @@ const code = () => /Setup code: ([A-Z0-9]{4}-[A-Z0-9]{4})/.exec(output)?.[1];
 const shot = (page, name) => page.screenshot({ path: path.join(out, name + '.png'), fullPage: true });
 const USER = 'owner.gc'; const PASS = 'correct horse battery';
 
-const browser = await puppeteer.launch({ executablePath: chrome, headless: 'new', args: ['--no-sandbox'] });
+const browser = await puppeteer.launch({ executablePath: chrome, headless: 'new', args: ['--no-sandbox', '--lang=en-US'] });
 async function newPage(width, height = 900) {
-  const page = await browser.newPage();
+  const page = await browser.newPage(); await page.setExtraHTTPHeaders({ 'Accept-Language': 'en-US,en;q=0.9' }); // the pages follow the browser language: pin English
   await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: width < 700, hasTouch: width < 700 });
   page.on('pageerror', e => pageErrors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !/401|400|429|404/.test(m.text())) pageErrors.push(m.text()); });
