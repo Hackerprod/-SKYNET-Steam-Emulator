@@ -103,7 +103,7 @@ public partial class GameSettingsWindow : Window
         if (result == null) return;
         if (!result.Success)
         {
-            Dialog.Info(this, Loc.T("Dlg.LaunchFailed"), result.Error ?? Loc.T("Dlg.UnknownError"));
+            Dialog.Info(this, Loc.T("Dlg.LaunchFailed"), result.ErrorDisplay ?? Loc.T("Dlg.UnknownError"));
             return;
         }
         DialogResult = true;
@@ -343,8 +343,8 @@ public partial class GameSettingsWindow : Window
         if (p.Phase == ApplyPhase.Comparing)
         {
             SetStatus("Upd.Comparing");
-            var notice = p.Notice;
-            SetDetail(() => notice);
+            var notice = p;
+            SetDetail(() => notice.NoticeDisplay);
             TUpdateDetail.Visibility = p.Notice.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             return;
         }

@@ -741,7 +741,7 @@ public partial class MainWindow : Window
         if (result == null) { RefreshCaptureUi(); return; }
         if (!result.Success)
         {
-            Views.Dialog.Info(this, Loc.T("Dlg.LaunchFailed"), result.Error ?? Loc.T("Dlg.UnknownError"));
+            Views.Dialog.Info(this, Loc.T("Dlg.LaunchFailed"), result.ErrorDisplay ?? Loc.T("Dlg.UnknownError"));
             return;
         }
         vm.RunningProcess = result.Process;
@@ -756,8 +756,8 @@ public partial class MainWindow : Window
         {
             var vm = _cards.FirstOrDefault(c => c.Game.Id == game.Id);
             if (vm == null || !vm.IsRunning) return;
-            // The verdict sentence itself is the diagnostics report's English text; the wrapper around it follows the language.
-            vm.SetDiagStatus(() => v.State == Diag.VerdictState.Ok ? Loc.T("Card.DiagnosingOk") : v.Confidence.Length > 0 ? Loc.T("Card.DiagHypothesis", v.Summary, ConfidenceWord(v.Confidence)) : v.Summary);
+            // The verdict sentence renders from its code, so the line follows the language like the wrapper around it.
+            vm.SetDiagStatus(() => v.State == Diag.VerdictState.Ok ? Loc.T("Card.DiagnosingOk") : v.Confidence.Length > 0 ? Loc.T("Card.DiagHypothesis", v.SummaryDisplay, ConfidenceWord(v.Confidence)) : v.SummaryDisplay);
         }));
     }
 
@@ -769,17 +769,24 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(new Action(() =>
         {
             if (!IsVisible) return;
-            var v = report.Verdict;
-            // The verdict summary and its evidence lines are the report's English text (they are also stored in verdict.json); everything around them is translated.
-            var head = v.Confidence.Length > 0 ? Loc.T("Problem.Head", report.Game.Name, v.Summary, ConfidenceWord(v.Confidence)) : Loc.T("Problem.HeadNoConf", report.Game.Name, v.Summary);
-            var text = head + (report.WorstWasEarlier ? "\n" + Loc.T("Problem.Earlier") : "") + "\n\n" +
-                       string.Join("\n", v.Evidence.Take(4)) + "\n\n" + Loc.T("Problem.Hypothesis");
+            var text = ProblemText(report.Verdict, report.Game.Name, report.WorstWasEarlier);
             if (report.BundleDir == null) { Views.Dialog.Info(this, Loc.T("Problem.Title"), text); return; }
             if (Views.Dialog.Confirm(this, Loc.T("Problem.Title"), text + "\n" + Loc.T("Problem.Saved"), Loc.T("Problem.Open"), cancelText: Loc.T("Common.Close")))
             {
                 try { System.Diagnostics.Process.Start("explorer.exe", "\"" + report.BundleDir + "\""); } catch { }
             }
         }));
+    }
+
+    /// <summary>
+    /// The body of the "Problem detected" dialog. The verdict summary and its evidence lines render from their codes in the interface language (verdict.json keeps
+    /// the English text); free text such as log lines stays as logged.
+    /// </summary>
+    internal static string ProblemText(Diag.VerdictResult v, string gameName, bool worstWasEarlier)
+    {
+        var head = v.Confidence.Length > 0 ? Loc.T("Problem.Head", gameName, v.SummaryDisplay, ConfidenceWord(v.Confidence)) : Loc.T("Problem.HeadNoConf", gameName, v.SummaryDisplay);
+        return head + (worstWasEarlier ? "\n" + Loc.T("Problem.Earlier") : "") + "\n\n" +
+               string.Join("\n", v.Evidence.Take(4).Select(v.EvidenceDisplay)) + "\n\n" + Loc.T("Problem.Hypothesis");
     }
 
     /// <summary>The report's confidence code ("low", "medium", "high") in the current language; an unknown code is shown as it is.</summary>

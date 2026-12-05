@@ -67,7 +67,7 @@ public static class Loc
     {
         var text = T(key);
         if (args == null || args.Length == 0) return text;
-        try { return string.Format(CultureInfo.InvariantCulture, text, args); }
+        try { return string.Format(CultureInfo.InvariantCulture, text, Resolve(args, false)); }
         catch (Exception) { return text; }   // malformed template or an argument whose ToString() throws
     }
 
@@ -79,8 +79,15 @@ public static class Loc
     {
         var text = _catalog.En.TryGetValue(key ?? "", out var en) ? en : key ?? "";
         if (args == null || args.Length == 0) return text;
-        try { return string.Format(CultureInfo.InvariantCulture, text, args); }
+        try { return string.Format(CultureInfo.InvariantCulture, text, Resolve(args, true)); }
         catch (Exception) { return text; }
+    }
+
+    /// <summary>A <see cref="LocText"/> argument (a message inside a message) is rendered in the language of the outer text; anything else is passed on as it is.</summary>
+    private static object?[] Resolve(object?[] args, bool english)
+    {
+        if (!args.Any(a => a is LocText)) return args;
+        return args.Select(a => a is LocText t ? (english ? t.English : t.Display) : a).ToArray();
     }
 
     /// <summary>Plural pair (one/other, both languages): <paramref name="n"/> == 1 picks <paramref name="keyOne"/>, anything else (0 included) <paramref name="keyOther"/>. {0} is the count; extra arguments follow as {1}...</summary>
@@ -137,6 +144,9 @@ public static class Loc
     /// <summary>Self-check only: how many handlers are subscribed to <see cref="LanguageChanged"/> (a closed window must leave none behind).</summary>
     internal static int SubscriberCount => LanguageChanged?.GetInvocationList().Length ?? 0;
 
+    /// <summary>True when the key exists in the English table (the complete one): a message code this build does not know is not rendered.</summary>
+    internal static bool Has(string key) => key != null && _catalog.En.ContainsKey(key);
+
     internal static IReadOnlyDictionary<string, string> EnglishTable => _catalog.En;
     internal static IReadOnlyDictionary<string, string> SpanishTable => _catalog.Es;
 
@@ -154,4 +164,35 @@ public static class Loc
         public Restore(Catalog old) { _old = old; }
         public void Dispose() { _catalog = _old; SetLanguage(English); }
     }
+}
+
+/// <summary>
+/// A message that is a key plus arguments, not yet text: rendered when it is shown (<see cref="Display"/>, the interface language) or logged
+/// (<see cref="English"/>, always English). It can be an argument of another message. An empty key is a literal that has no translation.
+/// </summary>
+public sealed class LocText
+{
+    public string Key { get; }
+    public object?[] Args { get; }
+    private readonly bool _lowerFirst;
+
+    public LocText(string key, params object?[] args) : this(key, args, false) { }
+    private LocText(string key, object?[] args, bool lowerFirst) { Key = key ?? ""; Args = args ?? Array.Empty<object?>(); _lowerFirst = lowerFirst; }
+
+    /// <summary>Text that only exists in English (a server's words, an exception message): shown as written in every language.</summary>
+    public static LocText Literal(string text) => new LocText("", new object?[] { text ?? "" }, false);
+
+    /// <summary>The same message with its first letter in lower case, for a sentence that continues after a comma.</summary>
+    public LocText LowerFirst() => new LocText(Key, Args, true);
+
+    /// <summary>The English text, whatever the interface language is (logs, persisted files, the self-checks).</summary>
+    public string English => Shape(Key.Length == 0 ? Convert.ToString(Args.Length > 0 ? Args[0] : "", CultureInfo.InvariantCulture) ?? "" : Loc.EnglishText(Key, Args), true);
+
+    /// <summary>The text in the interface language.</summary>
+    public string Display => Shape(Key.Length == 0 ? Convert.ToString(Args.Length > 0 ? Args[0] : "", CultureInfo.InvariantCulture) ?? "" : Loc.Has(Key) ? Loc.T(Key, Args) : Loc.EnglishText(Key, Args), Loc.Language == Loc.English);
+
+    // The lower-casing is an English rule (the sentence continues after a comma); the Spanish templates put the text after a colon, so it keeps its capital.
+    private string Shape(string s, bool english) => _lowerFirst && english && s.Length > 0 ? char.ToLowerInvariant(s[0]) + s.Substring(1) : s;
+
+    public override string ToString() => English;
 }

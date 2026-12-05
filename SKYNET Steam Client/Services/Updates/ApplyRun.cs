@@ -43,6 +43,8 @@ internal sealed partial class ApplyRun
     private long _lastBusyMs = -10000;
     private string _lastReplan = "";
     private string _notice = "";
+    private string _noticeKey = "";
+    private object[] _noticeArgs = Array.Empty<object>();
     // between the files being compared (cached per run, so a replan reads only what changed)
     private readonly HashCache _hashes = new();
     private int _replans;
@@ -57,26 +59,27 @@ internal sealed partial class ApplyRun
 
     public ApplyRun(ApplyRequest req) { _req = req; _ops = req.Ops; }
 
-    private static ApplyResult R(ApplyOutcome o, string message, bool resumable = false) => new ApplyResult { Outcome = o, Message = message, Resumable = resumable };
+    /// <summary>A result whose message is a key of the string tables: Message is its English text, the window renders the key in the interface language.</summary>
+    private static ApplyResult R(ApplyOutcome o, string key, bool resumable = false, params object[] args) => ApplyResult.Coded(o, key, resumable, args);
 
     public ApplyResult CancelledResult()
     {
         try { _journal?.Flush(true); } catch (Exception) { }
-        return R(ApplyOutcome.Cancelled, "Update paused. Press UPDATE to continue where it stopped.", true);
+        return R(ApplyOutcome.Cancelled, "Apply.Paused", true);
     }
 
     public async Task<ApplyResult> ExecuteAsync(CancellationToken ct)
     {
         var root = _req.AppId == 0 ? null : UpdateLayout.FindRoot(_req.ExePath);
-        if (root == null) return R(ApplyOutcome.Unsupported, "Only a Dota 2 install (a folder with game\\dota\\steam.inf above the exe) can be updated.");
+        if (root == null) return R(ApplyOutcome.Unsupported, "Apply.Unsupported");
         _root = root;
         var steamStop = SteamEntry();
         if (steamStop != null) return steamStop;
         var busy = Busy(true);
-        if (busy != null) return R(ApplyOutcome.GameRunning, "Close the game or the dedicated server first (" + busy + " is running).");
+        if (busy != null) return R(ApplyOutcome.GameRunning, "Apply.GameRunning", false, busy);
 
         var bearer = await _req.Token(ct).ConfigureAwait(false);
-        if (string.IsNullOrEmpty(bearer)) return R(ApplyOutcome.NotSignedIn, "Sign in on the SKYNET web page first.");
+        if (string.IsNullOrEmpty(bearer)) return R(ApplyOutcome.NotSignedIn, "Apply.NotSignedIn");
         _bearer = bearer!;
 
         var own = _req.Client == null ? new UpdateClient(_req.BaseUrl) : null;
@@ -117,14 +120,14 @@ internal sealed partial class ApplyRun
             _info = info;
             var answer = FromAnswer(info.Answer, out var stopResult);
             if (stopResult != null) return stopResult;
-            if (info.State == "refreshing") return R(ApplyOutcome.ServerBusy, "The server is updating the game. Try again in a few minutes.");
-            if (info.ManifestId.Length == 0 || (info.State != "ready" && info.State != "indexing")) return R(ApplyOutcome.NoIndex, "The server has not indexed this game yet.");
+            if (info.State == "refreshing") return R(ApplyOutcome.ServerBusy, "Apply.ServerUpdating");
+            if (info.ManifestId.Length == 0 || (info.State != "ready" && info.State != "indexing")) return R(ApplyOutcome.NoIndex, "Apply.NotIndexed");
 
             // after a replan the server may still be re-reading its files (the manifest id is about to change again): wait, do not hash against it
             if (replans > 0 && info.State == "indexing")
             {
-                if (_indexWaitedMs >= IndexWaitMs) return R(ApplyOutcome.ServerBusy, "The server is still re-reading its files. Try again in a few minutes.", true);
-                BeginReading("The server is re-reading its files; waiting for it.");
+                if (_indexWaitedMs >= IndexWaitMs) return R(ApplyOutcome.ServerBusy, "Apply.ServerRereading", true);
+                BeginReading("Apply.Notice.Waiting");
                 if (_indexWaitedMs == 0) LogLine("waiting for the server to finish indexing (manifest " + info.ManifestId + ")");
                 await _req.Delay(IndexPollMs, ct).ConfigureAwait(false);
                 _indexWaitedMs += IndexPollMs;
@@ -138,14 +141,14 @@ internal sealed partial class ApplyRun
             if (m.Answer == ServerAnswer.Gone || m.Answer == ServerAnswer.NotFound || m.Answer == ServerAnswer.Busy || m.Answer == ServerAnswer.RateLimited)
             {
                 _lastReplan = "manifest " + info.ManifestId + " answered " + m.Answer;
-                if (++replans > 3) return R(ApplyOutcome.ServerBusy, "The server is updating the game. Try again in a few minutes.");
+                if (++replans > 3) return R(ApplyOutcome.ServerBusy, "Apply.ServerUpdating");
                 _replans = replans;
                 LogLine("replan " + replans + ": " + _lastReplan);
                 BeginReading(ReplanNotice(m.Answer));
                 await _req.Delay(Backoff(replans), ct).ConfigureAwait(false);
                 continue;
             }
-            if (m.Answer == ServerAnswer.Bad && m.Error.Length > 0) return R(ApplyOutcome.BadManifest, "The server's file list was refused: " + m.Error + ".");
+            if (m.Answer == ServerAnswer.Bad && m.Error.Length > 0) return R(ApplyOutcome.BadManifest, "Apply.ManifestRefused", false, m.Error);
             answer = FromAnswer(m.Answer, out stopResult);
             if (stopResult != null) return stopResult;
 
@@ -160,7 +163,7 @@ internal sealed partial class ApplyRun
             catch (ReplanException rex)
             {
                 _lastReplan = rex.Message;
-                if (++replans > 3) return R(ApplyOutcome.ServerBusy, "The server is updating the game. Try again in a few minutes.", true);
+                if (++replans > 3) return R(ApplyOutcome.ServerBusy, "Apply.ServerUpdating", true);
                 _replans = replans;
                 LogLine("replan " + replans + ": " + rex.Message + (rex.Status != 0 ? " (HTTP " + rex.Status + ")" : "") + "; held manifest " + _manifest.ManifestId
                     + (rex.Served.Length > 0 ? ", server now serves " + rex.Served : ""));
@@ -175,20 +178,28 @@ internal sealed partial class ApplyRun
     {
         switch (answer)
         {
-            case ServerAnswer.Gone: return "The server's file list changed; comparing again.";
-            case ServerAnswer.Busy: return "The server was busy re-reading its files; comparing again.";
-            case ServerAnswer.RateLimited: return "The server asked to slow down; comparing again.";
-            default: return "The server no longer lists a file; comparing again.";
+            case ServerAnswer.Gone: return "Apply.Notice.Changed";
+            case ServerAnswer.Busy: return "Apply.Notice.Busy";
+            case ServerAnswer.RateLimited: return "Apply.Notice.SlowDown";
+            default: return "Apply.Notice.NoFile";
         }
     }
 
     // The next thing the person sees is the comparison again: no file or size line of the earlier download is left behind.
-    private void BeginReading(string notice)
+    private void BeginReading(string noticeKey)
     {
         _phase = ApplyPhase.Comparing;
-        _notice = notice;
+        SetNotice(noticeKey);
         _current = ""; _fileIndex = 0; _filesTotal = 0; _bytesDone = 0;
         Report(true);
+    }
+
+    // The one sentence under the comparison: its English text for logs and tests, its key and arguments for the window.
+    private void SetNotice(string key, params object[] args)
+    {
+        _notice = Loc.EnglishText(key, args);
+        _noticeKey = key;
+        _noticeArgs = args;
     }
 
     private void LogLine(string text)
@@ -222,7 +233,7 @@ internal sealed partial class ApplyRun
             _recordUnknown = header == null;
             g = new GuardResult { Verdict = GuardVerdict.Proceed };
         }
-        else if (unfinished && g.Verdict == GuardVerdict.LocalNewer) g.Message += " An earlier update was not finished and cannot be completed from this server; you can still launch the game anyway.";
+        else if (unfinished && g.Verdict == GuardVerdict.LocalNewer) g = VersionGuard.Coded(GuardVerdict.LocalNewer, "Guard.LocalNewerUnfinished", g.MessageArgs);
         return SteamMode ? SteamGuard(g) : g;
     }
 
@@ -230,12 +241,15 @@ internal sealed partial class ApplyRun
     {
         switch (g.Verdict)
         {
-            case GuardVerdict.AlreadyCurrent: return R(ApplyOutcome.AlreadyCurrent, g.Message);
-            case GuardVerdict.LocalNewer: return R(ApplyOutcome.LocalNewer, g.Message);
-            case GuardVerdict.Blocked: return R(ApplyOutcome.SteamStateUnavailable, g.Message);
-            default: return R(ApplyOutcome.CannotDetermine, g.Message);
+            case GuardVerdict.AlreadyCurrent: return Guarded(ApplyOutcome.AlreadyCurrent, g);
+            case GuardVerdict.LocalNewer: return Guarded(ApplyOutcome.LocalNewer, g);
+            case GuardVerdict.Blocked: return Guarded(ApplyOutcome.SteamStateUnavailable, g);
+            default: return Guarded(ApplyOutcome.CannotDetermine, g);
         }
     }
+
+    private static ApplyResult Guarded(ApplyOutcome o, GuardResult g)
+        => g.MessageKey.Length > 0 ? R(o, g.MessageKey, false, g.MessageArgs) : new ApplyResult { Outcome = o, Message = g.Message };
 
     private static ServerAnswer FromAnswer(ServerAnswer a, out ApplyResult? stop)
     {
@@ -243,14 +257,14 @@ internal sealed partial class ApplyRun
         switch (a)
         {
             case ServerAnswer.Ok: break;
-            case ServerAnswer.Offline: stop = R(ApplyOutcome.NoNetwork, "Cannot reach the server.", true); break;
-            case ServerAnswer.Unauthorized: stop = R(ApplyOutcome.NotSignedIn, "Sign in on the SKYNET web page first."); break;
+            case ServerAnswer.Offline: stop = R(ApplyOutcome.NoNetwork, "Apply.NoNetwork", true); break;
+            case ServerAnswer.Unauthorized: stop = R(ApplyOutcome.NotSignedIn, "Apply.NotSignedIn"); break;
             case ServerAnswer.Busy:
-            case ServerAnswer.Gone: stop = R(ApplyOutcome.ServerBusy, "The server is updating the game. Try again in a few minutes."); break;
-            case ServerAnswer.NotFound: stop = R(ApplyOutcome.NoIndex, "The server does not offer this game."); break;
-            case ServerAnswer.RateLimited: stop = R(ApplyOutcome.ServerBusy, "The server asked to slow down. Wait a moment and try again.", true); break;
-            case ServerAnswer.Forbidden: stop = R(ApplyOutcome.Failed, "The server refused this session."); break;
-            default: stop = R(ApplyOutcome.Failed, "The server sent an answer the launcher cannot use."); break;
+            case ServerAnswer.Gone: stop = R(ApplyOutcome.ServerBusy, "Apply.ServerUpdating"); break;
+            case ServerAnswer.NotFound: stop = R(ApplyOutcome.NoIndex, "Apply.NotOffered"); break;
+            case ServerAnswer.RateLimited: stop = R(ApplyOutcome.ServerBusy, "Apply.SlowDown", true); break;
+            case ServerAnswer.Forbidden: stop = R(ApplyOutcome.Failed, "Apply.Refused"); break;
+            default: stop = R(ApplyOutcome.Failed, "Apply.BadAnswer"); break;
         }
         return a;
     }
@@ -260,19 +274,19 @@ internal sealed partial class ApplyRun
         _manifest = full.Without(f => ContentExclusions.IsExcluded(f.Path));
         var cache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         if (PathSafety.HasReparse(_root, InstallRecord.Folder(_root)))
-            return R(ApplyOutcome.UnsafePath, "The update folder is a link or junction, so nothing was changed.");
+            return R(ApplyOutcome.UnsafePath, "Apply.LinkUpdateFolder");
         // Windows paths over 259 characters are not handled: refused up front, before anything is written
         var stagingLen = Path.Combine(InstallRecord.Folder(_root), "staging").Length + 1 + 16 + ".part".Length;
         if (stagingLen > MaxPath)
-            return R(ApplyOutcome.PathTooLong, "The install folder path is too long for the update's staging area (over " + MaxPath + " characters), so nothing was changed.");
+            return R(ApplyOutcome.PathTooLong, "Apply.PathTooLongStaging", false, MaxPath);
         foreach (var f in _manifest.Files)
         {
             if (_root.TrimEnd('\\').Length + 1 + f.Path.Length > MaxPath)
-                return R(ApplyOutcome.PathTooLong, "The path of " + ShortPath(f.Path) + " is too long for Windows (over " + MaxPath + " characters), so nothing was changed.");
+                return R(ApplyOutcome.PathTooLong, "Apply.PathTooLong", false, ShortPath(f.Path), MaxPath);
             if (!ContentPathRules.TryResolve(_root, f.Path, out var path))
-                return R(ApplyOutcome.PathTooLong, "The path of " + ShortPath(f.Path) + " cannot be used inside this folder, so nothing was changed.");
+                return R(ApplyOutcome.PathTooLong, "Apply.PathUnusable", false, ShortPath(f.Path));
             if (PathSafety.HasReparse(_root, path, cache))
-                return R(ApplyOutcome.UnsafePath, "A folder of the install is a link or junction, so nothing was changed.");
+                return R(ApplyOutcome.UnsafePath, "Apply.LinkInstall");
         }
 
         _phase = ApplyPhase.Comparing;
@@ -280,13 +294,13 @@ internal sealed partial class ApplyRun
         _bytesTotal = _manifest.TotalBytes;
         _bytesDone = 0;
         var record = TrustedRecord();
-        if (record == null && _req.TrustRecord && _notice.Length == 0) _notice = "Comparing every file with the server's list (the first comparison of an install reads all of them; later ones skip files that did not change).";
+        if (record == null && _req.TrustRecord && _notice.Length == 0) SetNotice("Apply.Notice.FirstCompare");
         var plan = await Task.Run(() => UpdatePlanner.PlanByHash(_manifest, _root, (d, t) => { _bytesDone = d; Report(false); }, ct, _hashes, record, (trusted, files, bytes) =>
         {
             _bytesTotal = bytes;
-            if (trusted > 0) { _notice = trusted + " of " + files + " files are unchanged since they were last verified (size and modification time) and are not read."; Report(true); }
+            if (trusted > 0) { SetNotice("Apply.Notice.Trusted", trusted, files); Report(true); }
         }), ct).ConfigureAwait(false);
-        if (plan == null) return R(ApplyOutcome.UnsafePath, "A path of the file list does not fit in this folder, so nothing was changed.");
+        if (plan == null) return R(ApplyOutcome.UnsafePath, "Apply.PathNoFit");
         LogLine("compare: " + plan.Trusted + " unchanged since last verified (not read), " + plan.Read + " read, " + plan.Changed + " differ" + (record == null ? ", no usable record" : ""));
         _bytesDone = 0;
         _stats = plan.Matched;
@@ -298,11 +312,11 @@ internal sealed partial class ApplyRun
             {
                 try { InstallRecord.SaveObservedRows(_root, InstallRecord.VerifiedRows(_root, _manifest.Files, _stats, _verifiedAt, InstallRecord.ReadRecord(_root))); } catch (Exception) { }
             }
-            if (!_acfOnly) return R(ApplyOutcome.AlreadyCurrent, "You already have the server's version, and every file matches it.");
+            if (!_acfOnly) return R(ApplyOutcome.AlreadyCurrent, "Apply.AlreadyMatch");
             // every file matches (just hashed): only Steam's state file lags
             var again = Guard(_manifest.ClientVersion != 0 ? _manifest.ClientVersion : info.ClientVersion, info.BuildId);
             if (!again.Proceed) return FromGuard(again);
-            if (!_acfOnly) return R(ApplyOutcome.AlreadyCurrent, "You already have the server's version, and every file matches it.");
+            if (!_acfOnly) return R(ApplyOutcome.AlreadyCurrent, "Apply.AlreadyMatch");
             var acfLock = TakeLock();
             if (acfLock == null) { var stopAcf = await EnsureSteamClosedAsync(ct).ConfigureAwait(false); if (stopAcf != null) return stopAcf; }
             return AcfOnly(acfLock);
@@ -330,7 +344,7 @@ internal sealed partial class ApplyRun
             var altNeed = DiskSpace.LargestLocal(plan) + DiskSpace.PerFileSlack;
             if (free >= cross) _altDir = _req.AltBackupFolder != null ? _req.AltBackupFolder(_root, altNeed) : AltBackup.Find(_root, altNeed, _ops);
             if (_altDir == null)
-                return R(ApplyOutcome.NotEnoughSpace, "The update needs " + UpdateStatus.Size(required) + " free on " + DriveName() + " and there is " + UpdateStatus.Size(free) + ". Free some space and try again.");
+                return R(ApplyOutcome.NotEnoughSpace, "Apply.NoSpace", false, UpdateStatus.Size(required), DriveName(), UpdateStatus.Size(free));
         }
 
         // The server may have re-read its files while they were compared (a long hash): a changed manifest id is a replan now, cheap thanks to the cache,
@@ -392,7 +406,7 @@ internal sealed partial class ApplyRun
             catch (Exception ex) when (!(ex is ApplyStop) && !(ex is OperationCanceledException))
             {
                 // the files are in place but the record is not finished: it stays "updating", so UPDATE verifies and finishes it
-                throw new ApplyStop(R(ApplyOutcome.Failed, "The files were updated but the record could not be finished (" + ex.Message + "). Press UPDATE to finish it.", true));
+                throw new ApplyStop(R(ApplyOutcome.Failed, "Apply.RecordNotFinished", true, ex.Message));
             }
         }
         finally
@@ -415,8 +429,8 @@ internal sealed partial class ApplyRun
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         {
             var code = ex.HResult & 0xFFFF;
-            if (code == 32 || code == 33) return R(ApplyOutcome.AnotherUpdate, "Another launcher is updating this install.");
-            return R(ApplyOutcome.Failed, "The update folder could not be prepared: " + ex.Message);
+            if (code == 32 || code == 33) return R(ApplyOutcome.AnotherUpdate, "Apply.AnotherUpdate");
+            return R(ApplyOutcome.Failed, "Apply.FolderNotPrepared", false, ex.Message);
         }
     }
 
@@ -513,11 +527,12 @@ internal sealed partial class ApplyRun
 
         _phase = ApplyPhase.Done;
         Report(true);
-        return new ApplyResult
-        {
-            Outcome = ApplyOutcome.Done, FilesChanged = changed, BytesDownloaded = _downloaded,
-            Message = changed == 0 ? "The unfinished update was completed: every file matches the server's version " + header.ClientVersion + "." : "Updated to version " + header.ClientVersion + ": " + changed + (changed == 1 ? " file" : " files") + " changed, " + UpdateStatus.Size(_downloaded) + " downloaded."
-        };
+        var done = changed == 0
+            ? ApplyResult.Coded(ApplyOutcome.Done, "Apply.Done.Completed", false, header.ClientVersion)
+            : ApplyResult.Coded(ApplyOutcome.Done, changed == 1 ? "Apply.Done.Updated.one" : "Apply.Done.Updated.other", false, changed, header.ClientVersion, UpdateStatus.Size(_downloaded));
+        done.FilesChanged = changed;
+        done.BytesDownloaded = _downloaded;
+        return done;
     }
 
     private void Report(bool force)
@@ -534,6 +549,6 @@ internal sealed partial class ApplyRun
             _speedAtMs = now;
             _speedAtBytes = _downloaded;
         }
-        cb(new ApplyProgress { Phase = _phase, FileIndex = _fileIndex, FileCount = _filesTotal, CurrentFile = _current, BytesDone = _bytesDone, BytesTotal = _bytesTotal, BytesDownloaded = _downloaded, BytesPerSecond = _speed, Notice = _phase == ApplyPhase.Comparing ? _notice : "" });
+        cb(new ApplyProgress { Phase = _phase, FileIndex = _fileIndex, FileCount = _filesTotal, CurrentFile = _current, BytesDone = _bytesDone, BytesTotal = _bytesTotal, BytesDownloaded = _downloaded, BytesPerSecond = _speed, Notice = _phase == ApplyPhase.Comparing ? _notice : "", NoticeKey = _phase == ApplyPhase.Comparing ? _noticeKey : "", NoticeArgs = _phase == ApplyPhase.Comparing ? _noticeArgs : Array.Empty<object>() });
     }
 }

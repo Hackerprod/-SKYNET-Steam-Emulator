@@ -188,13 +188,14 @@ internal static partial class I18nSelfCheck
         var codedEn = coded.Display; Loc.SetLanguage("es");
         var codedEs = coded.Display;
         Loc.SetLanguage("en");
-        Check(coded.Message == SteamCloser.TimedOutText(60, true) && codedEn == coded.Message && codedEs.StartsWith("Steam no se cerr\u00f3 en 60 segundos.") && coded.Message.StartsWith("Steam did not close in 60 seconds. The request to close it was sent"), "result messages: ApplyResult.Coded keeps the English Message and renders the key in the current language at display time");
-        Check(new ApplyResult { Outcome = ApplyOutcome.Failed, Message = "Could not write while x" }.Display == "Could not write while x", "result messages: a result without a key (every ApplyRun text until L2b) is shown exactly as written");
+        Check(coded.Message == SteamCloser.TimedOutText(60, true) && codedEn == coded.Message && codedEs.StartsWith("Steam no se cerr\u00f3 en 60 s.") && coded.Message.StartsWith("Steam did not close in 60 seconds. The request to close it was sent"), "result messages: ApplyResult.Coded keeps the English Message and renders the key in the current language at display time");
+        Check(new ApplyResult { Outcome = ApplyOutcome.Failed, Message = "Could not write while x" }.Display == "Could not write while x"
+              && new ApplyResult { Outcome = ApplyOutcome.Failed, Message = "English text", MessageKey = "No.Such.Key" }.Display == "English text", "result messages: a result without a key is shown exactly as written, and a key this build does not know falls back to the English Message instead of showing the key");
         var fake = new SteamCloseDeps { Probe = () => SteamPresence.Client, SteamExe = () => @"C:\fake\steam.exe", Shutdown = _ => { }, Delay = (ms, ct) => Task.CompletedTask, TimeoutMs = 1000, PollMs = 500 };
         var outcome = SteamCloser.CloseAsync(fake, CancellationToken.None, null).GetAwaiter().GetResult();
         Loc.SetLanguage("es");
         var outEs = Loc.T(outcome.MessageKey, outcome.MessageArgs); Loc.SetLanguage("en");
-        Check(outcome.Result == SteamCloseResult.TimedOut && outcome.Message == SteamCloser.TimedOutText(1, true) && outcome.MessageKey == "Steam.TimedOut.Asked" && outEs.StartsWith("Steam no se cerr\u00f3 en 1 segundos."), "result messages: the Steam close outcome carries its key (fakes only, no real Steam is touched): English Message unchanged, Spanish at display");
+        Check(outcome.Result == SteamCloseResult.TimedOut && outcome.Message == SteamCloser.TimedOutText(1, true) && outcome.MessageKey == "Steam.TimedOut.Asked" && outEs.StartsWith("Steam no se cerr\u00f3 en 1 s.") && !outEs.Contains("segundos"), "result messages: the Steam close outcome carries its key (fakes only, no real Steam is touched): English Message unchanged, Spanish at display");
         var noExe = SteamCloser.CloseAsync(new SteamCloseDeps { Probe = () => SteamPresence.Unknown }, CancellationToken.None, null).GetAwaiter().GetResult();
         Check(noExe.Result == SteamCloseResult.CannotAsk && noExe.Message.StartsWith("SKYNET could not ask Steam to close (steam.exe was not found") && noExe.MessageKey == "Steam.CannotAsk", "result messages: the 'could not ask Steam' outcome keeps its English text and key");
         var st2 = St(UpdateState.Error); st2.SetDetail("Chk.RateLimited");

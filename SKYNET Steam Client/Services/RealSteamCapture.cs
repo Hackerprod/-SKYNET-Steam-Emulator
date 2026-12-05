@@ -21,7 +21,7 @@ public sealed class RealSteamCapture
     private readonly object _gate = new();
     private Process? _process;
     private bool _starting;
-    private string _failure = "";
+    private LocText? _failure;
     private string? _session;
     private string _serverUrl = "";
     private string _gameName = "";
@@ -41,22 +41,21 @@ public sealed class RealSteamCapture
     public string? Session => _session;
 
     /// <summary>Refusal text, or null when a launch of this game may start.</summary>
-    public string? Preflight(GameEntry game)
+    public LocText? Preflight(GameEntry game)
     {
-        if (IsBusy) return "A capture is already running.";
+        if (IsBusy) return new LocText("CapErr.Busy");
         return CheckEnvironment(game);
     }
 
-    private static string? CheckEnvironment(GameEntry game)
+    private static LocText? CheckEnvironment(GameEntry game)
     {
-        if (!game.ExeExists) return "Executable not found:\n" + game.ExecutablePath;
-        var arch = GameLauncher.CheckX64(game.ExecutablePath);
+        if (!game.ExeExists) return new LocText("Launch.NotFound", game.ExecutablePath);
+        var arch = GameLauncher.CheckX64Text(game.ExecutablePath);
         if (arch != null) return arch;
-        if (GameLauncher.ResolveAppId(game) == 0) return "No AppID for " + game.Name + ": there is no steam_appid.txt next to the executable and the library entry has no AppID. Set the AppID in the game settings.";
-        if (Process.GetProcessesByName("steam").Length == 0) return "Start Steam and sign in first.";
+        if (GameLauncher.ResolveAppId(game) == 0) return new LocText("CapErr.NoAppId", game.Name);
+        if (Process.GetProcessesByName("steam").Length == 0) return new LocText("CapErr.SteamFirst");
         if (Process.GetProcessesByName(ProcessName(game)).Length > 0)
-            return game.Name + " is already running. Close it first (a game launched by SKYNET Steam Client or a dedicated server counts too): " +
-                   "a capture has to start the game itself so the recorders are in place from the beginning.";
+            return new LocText("CapErr.Running", game.Name);
         return null;
     }
 
@@ -81,12 +80,12 @@ public sealed class RealSteamCapture
     /// <paramref name="gc"/> records the game coordinator messages, <paramref name="net"/> the network traffic (with the server's net relay when it is listening).
     /// Returns an error text, or null when the request was made.
     /// </summary>
-    public string? Start(GameEntry game, bool gc, bool net)
+    public LocText? Start(GameEntry game, bool gc, bool net)
     {
-        if (!gc && !net) return "Nothing to record: turn on Game Coordinator capture or Network capture.";
+        if (!gc && !net) return new LocText("CapErr.Nothing");
         lock (_gate)
         {
-            if (_process != null || _starting) return "A capture is already running.";
+            if (_process != null || _starting) return new LocText("CapErr.Busy");
             _starting = true;
         }
         try
@@ -99,11 +98,11 @@ public sealed class RealSteamCapture
             if (net)
             {
                 var info = Task.Run(() => App.Server.GetNetRelayInfoAsync(serverUrl)).GetAwaiter().GetResult();
-                if (info == null) { lock (_gate) _starting = false; return "The SKYNET server at " + serverUrl + " is not reachable: the capture is stored on the server."; }
+                if (info == null) { lock (_gate) _starting = false; return new LocText("CapErr.Unreachable", serverUrl); }
                 if (info.Listening && info.Port > 0) relayPort = info.Port;
             }
             else if (!Task.Run(() => App.Server.IsReachableAsync(serverUrl)).GetAwaiter().GetResult())
-            { lock (_gate) _starting = false; return "The SKYNET server at " + serverUrl + " is not reachable: the capture is stored on the server."; }
+            { lock (_gate) _starting = false; return new LocText("CapErr.Unreachable", serverUrl); }
             var session = CaptureSessions.New(game.Name, gc ? "gc-" : "");
 
             // Same preparation as an emulated launch: EasyHook finds its helpers through DependencyPath, the hook runs from a per-build shadow copy.
@@ -111,7 +110,7 @@ public sealed class RealSteamCapture
             Config.DependencyPath = baseDir;
             Config.HelperLibraryLocation = baseDir;
             var hookDll = Path.Combine(baseDir, "SKYNET.Hook.dll");
-            if (!File.Exists(hookDll)) { lock (_gate) _starting = false; return "SKYNET.Hook.dll is missing beside the launcher."; }
+            if (!File.Exists(hookDll)) { lock (_gate) _starting = false; return new LocText("CapErr.NoHook"); }
             var hook = LongPath.Normalize(HookShadow.Prepare(hookDll, Path.Combine(baseDir, "EasyHook.dll")));
 
             var appId = GameLauncher.ResolveAppId(game);
@@ -122,7 +121,7 @@ public sealed class RealSteamCapture
             _gameName = game.Name;
             _gc = gc; _net = net;
             _everStarted = true;
-            _failure = "";
+            _failure = null;
             _info = null;
 
             Process.Start(new ProcessStartInfo("steam://run/" + appId) { UseShellExecute = true });
@@ -132,7 +131,7 @@ public sealed class RealSteamCapture
         catch (Exception ex)
         {
             lock (_gate) _starting = false;
-            return "The capture could not start: " + ex.Message;
+            return new LocText("CapErr.StartFailed", ex.Message);
         }
     }
 
@@ -149,7 +148,7 @@ public sealed class RealSteamCapture
                 if (found.Length > 0) { proc = found[0]; break; }
                 Thread.Sleep(10);
             }
-            if (proc == null) { _failure = "Steam did not start " + gameName + " within 2 minutes."; return; }
+            if (proc == null) { _failure = new LocText("CapErr.NoGame", gameName); return; }
 
             RemoteHooking.Inject(proc.Id, InjectionOptions.Default, hook, hook, serverUrl, role, session, relayPort);
             proc.EnableRaisingEvents = true;
@@ -161,7 +160,7 @@ public sealed class RealSteamCapture
             lock (_gate) _process = proc;
             if (proc.HasExited) lock (_gate) { if (ReferenceEquals(_process, proc)) _process = null; }
         }
-        catch (Exception ex) { _failure = "The recorders could not be injected: " + ex.Message; }
+        catch (Exception ex) { _failure = new LocText("CapErr.Inject", ex.Message); }
         finally
         {
             lock (_gate) _starting = false;
@@ -175,7 +174,7 @@ public sealed class RealSteamCapture
         Process? proc;
         lock (_gate) proc = _process;
         if (proc == null && _starting) return Loc.T("Capture.Status.Waiting", _gameName);
-        if (proc == null && _failure.Length > 0) return _failure;
+        if (proc == null && _failure != null) return _failure.Display;
         if (proc == null)
         {
             if (!_everStarted || _session == null) return Loc.T("Capture.None");

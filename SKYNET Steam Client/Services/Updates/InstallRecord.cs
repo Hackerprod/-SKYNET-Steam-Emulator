@@ -32,14 +32,17 @@ internal static class InstallRecord
     public static string Folder(string root) => Path.Combine(root, FolderName);
 
     /// <summary>Why the game should not start (an update begun here was not finished), or null.</summary>
-    public static string? UnfinishedMessage(string exePath)
+    public static string? UnfinishedMessage(string exePath) => UnfinishedText(exePath)?.English;
+
+    /// <summary>The same as a message code: nothing of it is stored (it is built from the record's state when the Play dialog opens), so the dialog renders it in the interface language.</summary>
+    public static LocText? UnfinishedText(string exePath)
     {
         try
         {
             var root = UpdateLayout.FindRoot(exePath);
             var state = root == null ? null : ReadHeader(root)?.State;
-            if (state == "updating") return "The update from the server was not finished, so the game files are a mix of two versions." + Environment.NewLine + "Open the game's settings and press UPDATE to finish it, or launch anyway at your own risk.";
-            if (state == "needs-repair") return "A file could not be restored after a failed update, so the game needs a repair." + Environment.NewLine + "Open the game's settings and press UPDATE to repair it, or launch anyway at your own risk.";
+            if (state == "updating") return new LocText("Unfinished.Updating", Environment.NewLine);
+            if (state == "needs-repair") return new LocText("Unfinished.NeedsRepair", Environment.NewLine);
         }
         catch (Exception) { }
         return null;

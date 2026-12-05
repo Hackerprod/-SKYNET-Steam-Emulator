@@ -18,8 +18,8 @@ public static class PlayFlow
     {
         var cfg = App.Store.Config;
         // A half-applied update is a warning, never a wall: the player decides, and UPDATE in the game's settings finishes it.
-        var unfinished = SKYNET.Client.Services.Updates.InstallRecord.UnfinishedMessage(game.ExecutablePath);
-        if (unfinished != null && !Dialog.Confirm(owner, Loc.T("Play.UnfinishedTitle"), unfinished, Loc.T("Play.LaunchAnyway"), cancelIsDefault: true)) return null;
+        var unfinished = SKYNET.Client.Services.Updates.InstallRecord.UnfinishedText(game.ExecutablePath);
+        if (unfinished != null && !Dialog.Confirm(owner, Loc.T("Play.UnfinishedTitle"), unfinished.Display, Loc.T("Play.LaunchAnyway"), cancelIsDefault: true)) return null;
         if (user?.IsAdmin != true || cfg.Emulation)
         {
             // One query per launch, off the UI thread; the certificate step and the launch both use its answer.
@@ -39,7 +39,7 @@ public static class PlayFlow
             return null;
         }
         var refusal = App.RealCapture.Preflight(game);
-        if (refusal != null) { Dialog.Info(owner, Loc.T("Play.CaptureTitle"), refusal); return null; }
+        if (refusal != null) { Dialog.Info(owner, Loc.T("Play.CaptureTitle"), refusal.Display); return null; }
 
         var what = Loc.T(cfg.GcCapture && cfg.NetworkCapture ? "Play.What.Both" : cfg.GcCapture ? "Play.What.Gc" : "Play.What.Net");
         var message = Loc.T("Play.CaptureWarn", what);
@@ -47,7 +47,7 @@ public static class PlayFlow
         if (!Dialog.Confirm(owner, Loc.T("Play.StartTitle"), message, Loc.T("Play.Start"), cancelIsDefault: true)) return null;
 
         var error = App.RealCapture.Start(game, cfg.GcCapture, cfg.NetworkCapture);
-        if (error != null) Dialog.Info(owner, Loc.T("Play.CaptureTitle"), error);
+        if (error != null) Dialog.Info(owner, Loc.T("Play.CaptureTitle"), error.Display);
         return null;
     }
 

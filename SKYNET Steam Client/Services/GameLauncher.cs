@@ -6,10 +6,16 @@ namespace SKYNET.Client.Services;
 public sealed class LaunchResult
 {
     public bool Success { get; set; }
+    /// <summary>English text of the failure (logs, self-checks); the dialogs show <see cref="ErrorDisplay"/>.</summary>
     public string? Error { get; set; }
+    /// <summary>The failure as a message code, when it has one.</summary>
+    public LocText? ErrorText { get; set; }
+    /// <summary>The failure in the interface language (the English text when it has no code).</summary>
+    public string? ErrorDisplay => ErrorText?.Display ?? Error;
     public Process? Process { get; set; }
 
     public static LaunchResult Fail(string error) => new() { Success = false, Error = error };
+    public static LaunchResult Fail(LocText error) => new() { Success = false, Error = error.English, ErrorText = error };
     public static LaunchResult Ok(Process p) => new() { Success = true, Process = p };
 }
 
@@ -73,17 +79,16 @@ public sealed class GameLauncher
     {
         options ??= new LaunchOptions();
         if (!game.ExeExists)
-            return LaunchResult.Fail($"Executable not found:\n{game.ExecutablePath}");
+            return LaunchResult.Fail(new LocText("Launch.NotFound", game.ExecutablePath));
 
         // The only gate: SKYNET.Hook is x64 only.
-        var archError = CheckX64(game.ExecutablePath);
+        var archError = CheckX64Text(game.ExecutablePath);
         if (archError != null)
             return LaunchResult.Fail(archError);
 
         var appId = ResolveAppId(game);
         if (appId == 0)
-            return LaunchResult.Fail(
-                $"No AppID for {game.Name}: there is no steam_appid.txt next to\n{game.ExecutablePath}\nand the library entry has no AppID. Set the AppID in the game settings.");
+            return LaunchResult.Fail(new LocText("Launch.NoAppId", game.Name, game.ExecutablePath));
         game.AppId = appId;
 
         try
@@ -124,7 +129,7 @@ public sealed class GameLauncher
         }
         catch (Exception ex)
         {
-            return LaunchResult.Fail($"Failed to write steam_api.ini:\n{ex.Message}");
+            return LaunchResult.Fail(new LocText("Launch.IniFailed", ex.Message));
         }
 
         // The single decision: with the setting off nothing below this line exists. On, the observer takes the start offsets of the hook log family BEFORE the game starts.
@@ -178,7 +183,7 @@ public sealed class GameLauncher
         {
             observer?.Dispose();
             App.LogToFile($"injection into {game.Name} (appId={appId}, {game.ExecutablePath}) failed: {ex}");
-            return LaunchResult.Fail($"Failed to inject into the game:\n{ex.Message}");
+            return LaunchResult.Fail(new LocText("Launch.InjectFailed", ex.Message));
         }
 
         game.LastPlayedUtc = DateTimeOffset.UtcNow;
@@ -192,7 +197,7 @@ public sealed class GameLauncher
         bool ok;
         try { var t = Task.Run(() => App.Server.IsReachableAsync(url)); ok = t.Wait(2000) && t.Result; }
         catch { ok = false; }
-        return "server reachable: " + (ok ? "yes" : "no") + ", " + sw.ElapsedMilliseconds + " ms";
+        return "server reachable: " + (ok ? "yes" : "no") + ", " + sw.ElapsedMilliseconds + " ms"; // i18n-ignore: a line of the diagnostics bundle (server.txt), English by design
     }
 
     /// <summary>
@@ -260,7 +265,10 @@ public sealed class GameLauncher
     }
 
     /// <summary>Null when the exe is a 64-bit (AMD64) PE image, else a message for the user.</summary>
-    public static string? CheckX64(string exePath)
+    public static string? CheckX64(string exePath) => CheckX64Text(exePath)?.English;
+
+    /// <summary>The same as a message code, for the dialogs.</summary>
+    public static LocText? CheckX64Text(string exePath)
     {
         ushort machine;
         try
@@ -277,16 +285,16 @@ public sealed class GameLauncher
         }
         catch (Exception ex)
         {
-            return $"Cannot read the executable to check its architecture:\n{exePath}\n{ex.Message}";
+            return new LocText("Launch.Arch.Read", exePath, ex.Message);
         }
 
         return machine switch
         {
             0x8664 => null,
-            0x014C => $"{Path.GetFileName(exePath)} is a 32-bit (x86) executable. SKYNET.Hook is x64 only, so only 64-bit games can be launched.",
-            _ => $"{Path.GetFileName(exePath)} is not an x64 executable (PE machine type 0x{machine:X4}). SKYNET.Hook is x64 only, so only 64-bit games can be launched."
+            0x014C => new LocText("Launch.Arch.X86", Path.GetFileName(exePath)),
+            _ => new LocText("Launch.Arch.Other", Path.GetFileName(exePath), machine.ToString("X4"))
         };
     }
 
-    private static string NotPe(string exePath) => $"{Path.GetFileName(exePath)} is not a valid Windows executable (no PE header).";
+    private static LocText NotPe(string exePath) => new LocText("Launch.Arch.NotPe", Path.GetFileName(exePath));
 }

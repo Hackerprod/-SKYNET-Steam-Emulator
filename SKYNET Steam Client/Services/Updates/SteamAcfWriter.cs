@@ -9,7 +9,9 @@ internal sealed class AcfPatch
 {
     public AcfPatchStatus Status { get; set; }
     public string Text { get; set; } = "";
-    public string Reason { get; set; } = "";
+    /// <summary>English text of the refusal (logs, self-checks); <see cref="ReasonText"/> renders in the interface language.</summary>
+    public string Reason => ReasonText.English;
+    public LocText ReasonText { get; set; } = LocText.Literal("");
 }
 
 /// <summary>
@@ -40,27 +42,28 @@ internal static class SteamAcfPatcher
 
     private sealed class Edit { public int Start, End; public string With = ""; }
 
-    private static AcfPatch Refuse(string reason) => new AcfPatch { Status = AcfPatchStatus.Refused, Reason = reason };
+    private static AcfPatch Refuse(string key, params object[] args) => new AcfPatch { Status = AcfPatchStatus.Refused, ReasonText = new LocText(key, args) };
+    private static AcfPatch Refuse(LocText reason) => new AcfPatch { Status = AcfPatchStatus.Refused, ReasonText = reason };
 
     private static AcfPatch Build(string original, SteamInfo steam, long? lastUpdated)
     {
-        if (original.StartsWith("\u00EF\u00BB\u00BF", StringComparison.Ordinal)) return Refuse("Steam's state file starts with a byte-order mark (BOM), which SKYNET does not handle, so it was left alone.");
+        if (original.StartsWith("\u00EF\u00BB\u00BF", StringComparison.Ordinal)) return Refuse("Acf.Bom");
         if (!AcfText.TryParse(original, out var root) || root == null || !string.Equals(root.Key, "AppState", StringComparison.OrdinalIgnoreCase))
-            return Refuse("Steam's state file could not be read.");
+            return Refuse("Acf.Unreadable");
         var build = root.Child("buildid");
         var flags = root.Child("StateFlags");
         var depots = root.Child("InstalledDepots");
-        if (build?.Value == null || flags?.Value == null || depots?.Children == null) return Refuse("Steam's state file does not look like a game's.");
+        if (build?.Value == null || flags?.Value == null || depots?.Children == null) return Refuse("Acf.NotGame");
         foreach (var key in new[] { "buildid", "StateFlags", "InstalledDepots", "StagedDepots", "SizeOnDisk", "LastUpdated" }.Concat(ZeroKeys))
-            if (Count(root, key) > 1) return Refuse("Steam's state file repeats the key " + key + ", so it was left alone.");
+            if (Count(root, key) > 1) return Refuse("Acf.RepeatsKey", key);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var d in depots.Children)
         {
-            if (!seen.Add(d.Key.TrimStart('0'))) return Refuse("Steam's state file repeats a depot, so it was left alone.");
-            if (Count(d, "manifest") > 1 || Count(d, "size") > 1) return Refuse("Steam's state file repeats a depot value, so it was left alone.");
+            if (!seen.Add(d.Key.TrimStart('0'))) return Refuse("Acf.RepeatsDepot");
+            if (Count(d, "manifest") > 1 || Count(d, "size") > 1) return Refuse("Acf.RepeatsDepotValue");
         }
-        if (!ulong.TryParse(build.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var current)) return Refuse("Steam's state file has no readable build.");
-        if (current > steam.BuildId) return Refuse("Steam's state file is already at a newer build than the server's.");
+        if (!ulong.TryParse(build.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var current)) return Refuse("Acf.NoBuild");
+        if (current > steam.BuildId) return Refuse("Acf.Newer");
 
         var edits = new List<Edit>();
         void Set(AcfNode? node, string value)
@@ -81,7 +84,7 @@ internal static class SteamAcfPatcher
         {
             var manifest = depot.Child("manifest");
             var size = depot.Child("size");
-            if (!depot.IsBlock || manifest?.Value == null || size?.Value == null) return Refuse("Steam's state file has a depot entry SKYNET cannot read.");
+            if (!depot.IsBlock || manifest?.Value == null || size?.Value == null) return Refuse("Acf.DepotUnreadable");
             if (served.TryGetValue(depot.Key.TrimStart('0'), out var s))
             {
                 found++;
@@ -91,11 +94,11 @@ internal static class SteamAcfPatcher
             }
             else
             {
-                if (!long.TryParse(size.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var own)) return Refuse("Steam's state file has a depot size SKYNET cannot read.");
+                if (!long.TryParse(size.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var own)) return Refuse("Acf.DepotSize");
                 total += own; // a depot the server does not have (a DLC) stays as it is
             }
         }
-        if (found != served.Count) return Refuse("Steam's state file lacks " + (served.Count - found) + " of the depots the server expects, so it was left alone.");
+        if (found != served.Count) return Refuse("Acf.DepotsMissing", served.Count - found);
 
         Set(root.Child("SizeOnDisk"), total.ToString(CultureInfo.InvariantCulture));
         if (lastUpdated != null) Set(root.Child("LastUpdated"), lastUpdated.Value.ToString(CultureInfo.InvariantCulture));
@@ -122,7 +125,7 @@ internal static class SteamAcfPatcher
         var lastStart = int.MaxValue;
         foreach (var e in edits)
         {
-            if (e.End > lastStart) return Refuse("Steam's state file could not be patched safely.");
+            if (e.End > lastStart) return Refuse("Acf.NotPatchable");
             sb.Remove(e.Start, e.End - e.Start).Insert(e.Start, e.With);
             lastStart = e.Start;
         }
@@ -132,9 +135,9 @@ internal static class SteamAcfPatcher
     }
 
     /// <summary>The new text must parse, differ from the old one only at the allowed values (and the removed block) and have a SizeOnDisk equal to the depot sizes.</summary>
-    private static string? Validate(string before, string after, SteamInfo steam, long total)
+    private static LocText? Validate(string before, string after, SteamInfo steam, long total)
     {
-        if (!AcfText.TryParse(before, out var a) || !AcfText.TryParse(after, out var b) || a == null || b == null) return "The new state file did not parse, so it was not written.";
+        if (!AcfText.TryParse(before, out var a) || !AcfText.TryParse(after, out var b) || a == null || b == null) return new LocText("Acf.NoParse");
         var fa = new Dictionary<string, string>(); var fb = new Dictionary<string, string>();
         AcfText.Flatten(a, "", fa); AcfText.Flatten(b, "", fb);
         var allowed = new HashSet<string>(new[] { "buildid", "stateflags", "sizeondisk", "lastupdated" }, StringComparer.Ordinal);
@@ -143,11 +146,11 @@ internal static class SteamAcfPatcher
         foreach (var kv in fa)
         {
             var removed = kv.Key == "stageddepots" || kv.Key.StartsWith("stageddepots/", StringComparison.Ordinal);
-            if (!fb.TryGetValue(kv.Key, out var now)) { if (!removed) return "A value of Steam's state file went missing, so it was not written."; continue; }
-            if (now != kv.Value && !allowed.Contains(AllowedKey(kv.Key))) return "A value outside the planned list would change, so the state file was not written.";
+            if (!fb.TryGetValue(kv.Key, out var now)) { if (!removed) return new LocText("Acf.ValueMissing"); continue; }
+            if (now != kv.Value && !allowed.Contains(AllowedKey(kv.Key))) return new LocText("Acf.ValueOutside");
         }
-        foreach (var kv in fb) if (!fa.ContainsKey(kv.Key)) return "A value would be added to Steam's state file, so it was not written.";
-        if (!fb.TryGetValue("sizeondisk", out var sod) || sod != total.ToString(CultureInfo.InvariantCulture)) { if (fa.ContainsKey("sizeondisk")) return "SizeOnDisk would not equal the depot sizes, so it was not written."; }
+        foreach (var kv in fb) if (!fa.ContainsKey(kv.Key)) return new LocText("Acf.ValueAdded");
+        if (!fb.TryGetValue("sizeondisk", out var sod) || sod != total.ToString(CultureInfo.InvariantCulture)) { if (fa.ContainsKey("sizeondisk")) return new LocText("Acf.SizeMismatch"); }
         return null;
     }
 
@@ -166,7 +169,9 @@ internal enum AcfWriteStatus { Written, NoChange, SteamOpen, Locked, Refused, Fa
 internal sealed class AcfWriteResult
 {
     public AcfWriteStatus Status { get; set; }
-    public string Message { get; set; } = "";
+    /// <summary>English text (logs, self-checks); <see cref="Text"/> renders in the interface language.</summary>
+    public string Message => Text.English;
+    public LocText Text { get; set; } = LocText.Literal("");
     public bool Ok => Status == AcfWriteStatus.Written || Status == AcfWriteStatus.NoChange;
 }
 
@@ -208,29 +213,28 @@ internal sealed class SteamAcfWriter
     public AcfPatch Plan(string acfPath, SteamInfo steam)
     {
         var text = ReadText(acfPath);
-        if (text == null) return new AcfPatch { Status = AcfPatchStatus.Refused, Reason = "Steam's state file could not be read." };
+        if (text == null) return new AcfPatch { Status = AcfPatchStatus.Refused, ReasonText = new LocText("Acf.Unreadable") };
         return SteamAcfPatcher.Compute(text, steam, _now().ToUnixTimeSeconds());
     }
 
     public AcfWriteResult Write(string acfPath, string backupFolder, SteamInfo steam)
     {
-        const string Lost = "Steam's state file was not updated; Steam may want to verify the game.";
-        if (_steamRunning()) return Result(AcfWriteStatus.SteamOpen, "Steam is running. Close it (and wait a few seconds for steamwebhelper to exit), then press UPDATE again.");
+        if (_steamRunning()) return Result(AcfWriteStatus.SteamOpen, "Acf.SteamRunning");
         byte[] original;
         try
         {
             // Steam keeps the file open at times: an exclusive open is the proof that nobody is using it
             using var s = new FileStream(acfPath, FileMode.Open, FileAccess.Read, FileShare.None);
-            if (s.Length > MaxBytes) return Result(AcfWriteStatus.Refused, "Steam's state file is larger than expected, so it was left alone.");
+            if (s.Length > MaxBytes) return Result(AcfWriteStatus.Refused, "Acf.TooLarge");
             original = new byte[s.Length];
             var n = 0;
-            while (n < original.Length) { var r = s.Read(original, n, original.Length - n); if (r <= 0) return Result(AcfWriteStatus.Failed, Lost); n += r; }
+            while (n < original.Length) { var r = s.Read(original, n, original.Length - n); if (r <= 0) return Result(AcfWriteStatus.Failed, "Acf.Lost"); n += r; }
         }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return Result(AcfWriteStatus.Locked, "Steam's state file is in use (is Steam still closing?). Wait a moment and press UPDATE again."); }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return Result(AcfWriteStatus.Locked, "Acf.InUse"); }
 
         var patch = SteamAcfPatcher.Compute(Latin1.GetString(original), steam, _now().ToUnixTimeSeconds());
-        if (patch.Status == AcfPatchStatus.Refused) return Result(AcfWriteStatus.Refused, patch.Reason);
-        if (patch.Status == AcfPatchStatus.NoChange) return Result(AcfWriteStatus.NoChange, "Steam's state file already says this version.");
+        if (patch.Status == AcfPatchStatus.Refused) return Result(AcfWriteStatus.Refused, patch.ReasonText);
+        if (patch.Status == AcfPatchStatus.NoChange) return Result(AcfWriteStatus.NoChange, "Acf.NoChange");
         var next = Latin1.GetBytes(patch.Text);
 
         var tmp = acfPath + ".skynet-tmp";
@@ -240,10 +244,10 @@ internal sealed class SteamAcfWriter
             Directory.CreateDirectory(backupFolder);
             backup = Path.Combine(backupFolder, Path.GetFileNameWithoutExtension(acfPath) + "." + _now().UtcDateTime.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture) + ".acf");
             File.WriteAllBytes(backup, original);
-            if (!File.ReadAllBytes(backup).AsSpan().SequenceEqual(original)) return Result(AcfWriteStatus.Failed, "The copy of Steam's state file did not verify, so it was left alone.");
+            if (!File.ReadAllBytes(backup).AsSpan().SequenceEqual(original)) return Result(AcfWriteStatus.Failed, "Acf.BackupNoVerify");
             Prune(backupFolder);
         }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return Result(AcfWriteStatus.Failed, "The copy of Steam's state file could not be made (" + ex.Message + "), so it was left alone."); }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return Result(AcfWriteStatus.Failed, "Acf.BackupFailed", ex.Message); }
 
         var swapped = false;
         try
@@ -251,19 +255,21 @@ internal sealed class SteamAcfWriter
             File.WriteAllBytes(tmp, next);
             _hook?.Invoke("tmp");
             if (!File.ReadAllBytes(tmp).AsSpan().SequenceEqual(next)) throw new IOException("the new state file did not verify");
-            if (_steamRunning()) return Result(AcfWriteStatus.SteamOpen, "Steam was started just now, so its state file was left alone. Close Steam and press UPDATE again.");
+            if (_steamRunning()) return Result(AcfWriteStatus.SteamOpen, "Acf.StartedNow");
             File.Replace(tmp, acfPath, null, true);
             swapped = true;
             _hook?.Invoke("replaced");
             if (!File.ReadAllBytes(acfPath).AsSpan().SequenceEqual(next)) throw new IOException("the state file did not read back as written");
-            return Result(AcfWriteStatus.Written, "Steam's state file now says this version.");
+            return Result(AcfWriteStatus.Written, "Acf.Written");
         }
         catch (Exception ex) when (!(ex is OutOfMemoryException))
         {
             var restored = true;
             try { if (!File.Exists(acfPath) || !File.ReadAllBytes(acfPath).AsSpan().SequenceEqual(original)) { File.Copy(backup, acfPath, true); } }
             catch (Exception) { restored = false; }
-            return Result(AcfWriteStatus.Failed, Lost + (swapped || !restored ? (restored ? " The original was put back." : " Putting the original back failed: a copy is in " + backup + ".") : "") + " (" + ex.Message + ")");
+            return swapped || !restored
+                ? (restored ? Result(AcfWriteStatus.Failed, "Acf.Failed.Restored", ex.Message) : Result(AcfWriteStatus.Failed, "Acf.Failed.NotRestored", backup, ex.Message))
+                : Result(AcfWriteStatus.Failed, "Acf.Failed.Plain", ex.Message);
         }
         finally
         {
@@ -271,7 +277,8 @@ internal sealed class SteamAcfWriter
         }
     }
 
-    private static AcfWriteResult Result(AcfWriteStatus s, string m) => new AcfWriteResult { Status = s, Message = m };
+    private static AcfWriteResult Result(AcfWriteStatus s, string key, params object[] args) => new AcfWriteResult { Status = s, Text = new LocText(key, args) };
+    private static AcfWriteResult Result(AcfWriteStatus s, LocText text) => new AcfWriteResult { Status = s, Text = text };
 
     private static void Prune(string folder)
     {

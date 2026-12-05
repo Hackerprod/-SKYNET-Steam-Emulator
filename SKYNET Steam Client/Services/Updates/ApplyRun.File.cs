@@ -43,11 +43,17 @@ internal sealed partial class ApplyRun
         return true;
     }
 
-    private ApplyStop FromIo(Exception ex, string what)
+    private enum IoStep { Preparing, Saving, Writing, Replacing }
+
+    private ApplyStop FromIo(Exception ex, IoStep step, string name)
     {
         if (DiskSpace.IsDiskFull(ex))
-            return new ApplyStop(R(ApplyOutcome.DiskFull, "The disk is full while " + what + ". Free some space on " + DriveName() + " and press UPDATE to continue.", true));
-        return new ApplyStop(R(ApplyOutcome.Failed, "Could not write while " + what + ": " + ex.Message, true));
+        {
+            var key = step == IoStep.Preparing ? "Apply.DiskFull.Preparing" : step == IoStep.Saving ? "Apply.DiskFull.Saving" : step == IoStep.Writing ? "Apply.DiskFull.Writing" : "Apply.DiskFull.Replacing";
+            return new ApplyStop(R(ApplyOutcome.DiskFull, key, true, name, DriveName()));
+        }
+        var failed = step == IoStep.Preparing ? "Apply.WriteFailed.Preparing" : step == IoStep.Saving ? "Apply.WriteFailed.Saving" : step == IoStep.Writing ? "Apply.WriteFailed.Writing" : "Apply.WriteFailed.Replacing";
+        return new ApplyStop(R(ApplyOutcome.Failed, failed, true, name, ex.Message));
     }
 
     private async Task ProcessFileAsync(PlannedFile pf, CancellationToken ct)
@@ -67,11 +73,11 @@ internal sealed partial class ApplyRun
         var needFree = (_altDir != null ? 1 : 2) * file.Size + DiskSpace.PerFileSlack - existing;
         var free = _ops.FreeSpace(staging);
         if (free < needFree)
-            throw new ApplyStop(R(ApplyOutcome.NotEnoughSpace, "The next file needs " + UpdateStatus.Size(needFree) + " free on " + DriveName() + " and there is " + UpdateStatus.Size(free) + ". Free some space and press UPDATE to continue.", true));
+            throw new ApplyStop(R(ApplyOutcome.NotEnoughSpace, "Apply.NextFileSpace", true, UpdateStatus.Size(needFree), DriveName(), UpdateStatus.Size(free)));
 
         FileStream part;
         try { part = _ops.OpenPart(partPath, file.Size); }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { throw FromIo(ex, "preparing " + rel); }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { throw FromIo(ex, IoStep.Preparing, rel); }
 
         var map = _journal!.Map(rel, file.Size, count);
         using (part)
@@ -135,7 +141,7 @@ internal sealed partial class ApplyRun
             }
 
             try { part.Flush(true); }
-            catch (IOException ex) { throw FromIo(ex, "saving " + rel); }
+            catch (IOException ex) { throw FromIo(ex, IoStep.Saving, rel); }
         }
         _journal.Flush(true);
         ct.ThrowIfCancellationRequested();
@@ -160,7 +166,7 @@ internal sealed partial class ApplyRun
     private void WriteChunk(FileStream part, long offset, byte[] buffer, int length)
     {
         try { _ops.Write(part, offset, buffer, length); }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { throw FromIo(ex, "writing " + _current); }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { throw FromIo(ex, IoStep.Writing, _current); }
     }
 
     private async Task DownloadRunAsync(ManifestFile file, int first, int last, FileStream part, bool[] map, byte[] buf, CancellationToken ct)
@@ -179,8 +185,8 @@ internal sealed partial class ApplyRun
                 switch (rr.Answer)
                 {
                     case ServerAnswer.Ok: break;
-                    case ServerAnswer.Unauthorized: throw new ApplyStop(R(ApplyOutcome.NotSignedIn, "Sign in on the SKYNET web page first.", true));
-                    case ServerAnswer.Forbidden: throw new ApplyStop(R(ApplyOutcome.Failed, "The server refused this session.", true));
+                    case ServerAnswer.Unauthorized: throw new ApplyStop(R(ApplyOutcome.NotSignedIn, "Apply.NotSignedIn", true));
+                    case ServerAnswer.Forbidden: throw new ApplyStop(R(ApplyOutcome.Failed, "Apply.Refused", true));
                     // 429 and 503 are transient (another stream of this token, a file that could not be opened just now): waiting helps, a new comparison does not
                     case ServerAnswer.RateLimited: throw new SlowDownException("the server asked to slow down", true);
                     case ServerAnswer.Busy when rr.Status == 503: throw new SlowDownException("the server could not open a file just now", false);
@@ -222,10 +228,10 @@ internal sealed partial class ApplyRun
                 if (++attempt > Retries)
                 {
                     if (slow != null)
-                        throw new ApplyStop(R(ApplyOutcome.ServerBusy, slow.RateLimited ? "The server asked to slow down. Wait a moment and try again." : "The server could not read a file right now. Try again in a few minutes.", true));
+                        throw new ApplyStop(R(ApplyOutcome.ServerBusy, slow.RateLimited ? "Apply.SlowDown" : "Apply.ServerCantRead", true));
                     throw new ApplyStop(mismatch
-                        ? R(ApplyOutcome.Failed, "The data the server sent for " + file.Path + " did not verify. Nothing was replaced; try again later.", true)
-                        : R(ApplyOutcome.NoNetwork, "The connection to the server was lost. Press UPDATE to continue.", true));
+                        ? R(ApplyOutcome.Failed, "Apply.DataNotVerified", true, file.Path)
+                        : R(ApplyOutcome.NoNetwork, "Apply.ConnectionLost", true));
                 }
                 var wait = attempt == 1 ? 1000 : attempt == 2 ? 3000 : 9000;
                 if (slow != null && slow.RateLimited) wait = Math.Max(wait, 5000); // Retry-After of the server
@@ -265,7 +271,7 @@ internal sealed partial class ApplyRun
     {
         if (!ContentPathRules.TryResolve(_root, rel, out var again) || !string.Equals(again, full, StringComparison.OrdinalIgnoreCase)
             || PathSafety.HasReparse(_root, InstallRecord.Folder(_root)) || PathSafety.HasReparse(_root, full))
-            throw new ApplyStop(R(ApplyOutcome.UnsafePath, "A folder on the path of " + rel + " became a link or junction while updating, so it was not written. Nothing was lost; press UPDATE after removing the link.", true));
+            throw new ApplyStop(R(ApplyOutcome.UnsafePath, "Apply.LinkWhileUpdating", true, rel));
     }
 
     private async Task CommitAsync(ManifestFile file, string dest, string partPath, CancellationToken ct)
@@ -290,7 +296,7 @@ internal sealed partial class ApplyRun
             while (!committed)
             {
                 var busy = Busy(false);
-                if (busy != null) throw new ApplyStop(R(ApplyOutcome.GameRunning, "The game was started while updating (" + busy + "). Close it and press UPDATE to continue.", true));
+                if (busy != null) throw new ApplyStop(R(ApplyOutcome.GameRunning, "Apply.GameStarted", true, busy));
                 CheckSteam();
                 // Known limit: a folder could still be swapped for a link in the few milliseconds between this check and the Replace/Move below.
                 RecheckPath(file.Path, dest);
@@ -313,7 +319,7 @@ internal sealed partial class ApplyRun
                             var need = new FileInfo(dest).Length + DiskSpace.PerFileSlack;
                             var altFree = _ops.FreeSpace(_altDir!);
                             if (altFree < need)
-                                throw new ApplyStop(R(ApplyOutcome.NotEnoughSpace, "The backup of " + file.Path + " needs " + UpdateStatus.Size(need) + " free on " + (Path.GetPathRoot(_altDir!) ?? _altDir) + " and there is " + UpdateStatus.Size(altFree) + ". Free some space and press UPDATE to continue.", true));
+                                throw new ApplyStop(R(ApplyOutcome.NotEnoughSpace, "Apply.BackupSpace", true, file.Path, UpdateStatus.Size(need), Path.GetPathRoot(_altDir!) ?? _altDir, UpdateStatus.Size(altFree)));
                             _ops.Copy(dest, backup);
                             if (new FileInfo(backup).Length != new FileInfo(dest).Length) throw new IOException("the backup copy is not complete");
                             _ops.Replace(partPath, dest, null!);
@@ -326,7 +332,7 @@ internal sealed partial class ApplyRun
                 catch (ApplyStop) { throw; }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
-                    if (DiskSpace.IsDiskFull(ex)) throw FromIo(ex, "replacing " + file.Path);
+                    if (DiskSpace.IsDiskFull(ex)) throw FromIo(ex, IoStep.Replacing, file.Path);
                     var code = ex.HResult & 0xFFFF;
                     denied = ex is UnauthorizedAccessException || code == 5;
                     if (code >= 1175 && code <= 1177 && RecoverAfterReplace(file, dest, partPath, backup, existed, out var done))
@@ -336,8 +342,8 @@ internal sealed partial class ApplyRun
                     if (waited >= _req.LockWaitMs)
                     {
                         throw new ApplyStop(denied
-                            ? R(ApplyOutcome.AccessDenied, "Windows denied access to " + file.Path + " (permissions or a protected file). The original is untouched; fix its permissions and press UPDATE to continue.", true)
-                            : R(ApplyOutcome.FileInUse, file.Path + " is in use by another program (an antivirus or indexer?). The original is untouched; close it and press UPDATE to continue.", true));
+                            ? R(ApplyOutcome.AccessDenied, "Apply.AccessDenied", true, file.Path)
+                            : R(ApplyOutcome.FileInUse, "Apply.InUse", true, file.Path));
                     }
                     await _req.Delay(step, ct).ConfigureAwait(false);
                     waited += step;
@@ -366,7 +372,7 @@ internal sealed partial class ApplyRun
                     }
                 }
                 catch (Exception) { }
-                var stop = R(ApplyOutcome.Failed, file.Path + " did not read back correctly after it was written" + (restored ? "; the previous copy was put back." : "; restoring the previous copy failed, the install needs a repair."), true);
+                var stop = R(ApplyOutcome.Failed, restored ? "Apply.ReadBack.Restored" : "Apply.ReadBack.NotRestored", true, file.Path);
                 stop.NeedsRepair = !restored;
                 throw new ApplyStop(stop);
             }
@@ -390,7 +396,7 @@ internal sealed partial class ApplyRun
             if (destExists && !File.Exists(partPath) && Matches(dest, file)) { done = true; return true; }
             if (!destExists && File.Exists(backup)) { _ops.Move(backup, dest); }
             else if (destExists && File.Exists(backup) && !File.Exists(partPath) && !Matches(dest, file)) { _ops.Delete(dest); _ops.Move(backup, dest); }
-            if (!File.Exists(partPath)) throw new ApplyStop(R(ApplyOutcome.Failed, file.Path + " could not be replaced; the previous copy was kept. Press UPDATE to try again.", true));
+            if (!File.Exists(partPath)) throw new ApplyStop(R(ApplyOutcome.Failed, "Apply.NotReplaced", true, file.Path));
             return true;
         }
         catch (ApplyStop) { throw; }

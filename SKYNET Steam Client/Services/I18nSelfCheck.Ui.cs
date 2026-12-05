@@ -35,8 +35,10 @@ internal static partial class I18nSelfCheck
         MainWindowChecks();
         SettingsChecks();
         UpdatesChecks();
+        MessageChecks();
         Scan(srcDir);
-        if (shotsDir != null) { try { Shots(shotsDir); ShotsMain(shotsDir); ShotsUpdates(shotsDir); Check(true, "visual: the translated windows were rendered to " + shotsDir); } catch (Exception ex) { Check(false, "visual: " + ex); } }
+        ScanMessages(srcDir);
+        if (shotsDir != null) { try { Shots(shotsDir); ShotsMain(shotsDir); ShotsUpdates(shotsDir); ShotsMessages(shotsDir); Check(true, "visual: the translated windows were rendered to " + shotsDir); } catch (Exception ex) { Check(false, "visual: " + ex); } }
     }
 
     // ---- the XAML mechanism, on a synthetic catalog
@@ -141,7 +143,7 @@ internal static partial class I18nSelfCheck
         var verdictSrc = Path.Combine(src, "Services", "Diag", "RunVerdict.cs");
         if (File.Exists(verdictSrc))
         {
-            var codes = Regex.Matches(File.ReadAllText(verdictSrc), "Make\\(VerdictState\\.\\w+,\\s*\"([a-z]+)\"").Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
+            var codes = Regex.Matches(File.ReadAllText(verdictSrc), "(?:Make|Coded)\\(VerdictState\\.\\w+,\\s*\"([a-z]+)\"").Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
             var unmapped = new List<string>();
             Loc.SetLanguage("es");
             foreach (var c in codes) if (MainWindow.ConfidenceWord(c) == c || !en.ContainsKey("Conf." + c) || !es.ContainsKey("Conf." + c)) unmapped.Add(c);
@@ -177,7 +179,7 @@ internal static partial class I18nSelfCheck
         }
         Check(bad.Count == 0, "lint: no hard-coded Text/Content/ToolTip/Title/Header/AutomationProperties.Name attribute or element text left in the translated XAML files" + (bad.Count == 0 ? "" : " (" + string.Join("; ", bad) + ")"));
         // C#: statements are cut at ; { } so a call spread over several lines is one statement; comments are dropped
-        var ctx = new Regex("(Dialog\\.(?:Info|Confirm)\\s*\\(|MessageBox\\.Show\\s*\\(|\\.Text\\s*=(?!=)|\\.Content\\s*=(?!=)|\\bToolTip\\s*=(?!=)|AutomationProperties\\.SetName|Items\\.Add\\s*\\(|\\.Header\\s*=(?!=)|\\.Title\\s*=(?!=)|\\.DiagStatus\\s*=(?!=)|SetDiagStatus\\s*\\(|(?:^|,\\s*)(?:Text|Content|ToolTip|Title|Header)\\s*=(?!=)|\\bSet(?:Tool)?Tip\\s*\\(|\\bSet(?:Status|Detail)\\s*\\()");
+        var ctx = Sink;
         var lit = new Regex("\"[^\"]*[A-Za-z]{2}[^\"]*\"");
         var badCs = new List<string>();
         foreach (var rel in TranslatedCs)
@@ -190,7 +192,7 @@ internal static partial class I18nSelfCheck
                 var flat = Regex.Replace(stmt, "\\s+", " ").Trim();
                 if (!ctx.IsMatch(flat)) continue;
                 var rest = flat;   // HasText lets Loc keys and the product name through; any other literal in the statement is a text
-                if (HasText(rest)) badCs.Add(rel + ": " + flat);
+                if (HasText(rest) || HasLoneLetter(rest)) badCs.Add(rel + ": " + flat);
             }
         }
         // view models: any literal with words is a text (interpolation holes and Loc keys are not)
@@ -256,14 +258,26 @@ internal static partial class I18nSelfCheck
         Check(badCs.Count == 0, "lint: no hard-coded user text in dialog/label/tooltip statements (multi-line included) of the translated C# files (the UPDATES block and the update/Steam-close layer included) and in any literal of the translated view models" + (badCs.Count == 0 ? "" : " (" + string.Join("; ", badCs) + ")"));
     }
 
-    /// <summary>A source file as the lint reads it: a line carrying the marker <c>i18n-ignore</c> (in a trailing comment) is dropped, for a literal that is not user text (a file name, a protocol word); comments are removed.</summary>
+    /// <summary>
+    /// A source file as the lint reads it: a line carrying the marker <c>i18n-ignore</c> (in a trailing comment) is dropped, for a literal that is not user text (a file name,
+    /// a protocol word, a unit symbol); comments are removed. The marker is honoured only on a line without a UI sink (<see cref="Sink"/>): a text handed to a dialog or a
+    /// label is never excused by it.
+    /// </summary>
     private static string ReadCode(string path)
     {
-        var lines = File.ReadAllLines(path).Select(l => l.Contains("i18n-ignore") ? "" : l);
+        var lines = File.ReadAllLines(path).Select(l => l.Contains("i18n-ignore") && !Sink.IsMatch(Regex.Replace(l, "//[^\\r\\n]*", "")) ? "" : l);
         return Regex.Replace(string.Join("\n", lines), "//[^\\r\\n]*", "");
     }
 
     private static readonly Regex StringLiteral = new("\"(?:[^\"\\\\]|\\\\.)*\"");
+
+    /// <summary>True when a statement that puts text in front of a person holds a literal that is a single letter ("x"): too short for HasText, still a text unless it is the product name.</summary>
+    private static bool HasLoneLetter(string statement)
+    {
+        foreach (Match m in StringLiteral.Matches(statement))
+            if (Regex.IsMatch(m.Value.Substring(1, m.Value.Length - 2), "^\\s*[A-Za-z]\\s*$")) return true;
+        return false;
+    }
 
     /// <summary>True when a C# statement holds a string literal that reads like text: two letters in a row, and not a Loc key or the product name.</summary>
     private static bool HasText(string statement)

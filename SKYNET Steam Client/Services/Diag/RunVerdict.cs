@@ -1,4 +1,5 @@
 using System.Globalization;
+using SKYNET.Client.Services;
 
 namespace SKYNET.Client.Diag;
 
@@ -74,8 +75,25 @@ public sealed class VerdictResult
 {
     public string State = VerdictState.Ok;
     public string Confidence = "";
+    /// <summary>English text: what verdict.json, the timeline and the self-checks read.</summary>
     public string Summary = "";
+    /// <summary>The summary as a message code, for the window (null: only the English text exists and it is shown as written).</summary>
+    public LocText? SummaryText;
+    /// <summary>English lines (verdict.json). Lines that came from a code have their code in <see cref="EvidenceText"/>; log lines and other raw text have none.</summary>
     public List<string> Evidence = new();
+    /// <summary>English evidence line to its message code. Keyed by the line itself, so it stays right when lines are added, dropped or redacted (a changed line just shows in English).</summary>
+    public Dictionary<string, LocText> EvidenceText = new();
+    /// <summary>The summary in the interface language.</summary>
+    public string SummaryDisplay => SummaryText?.Display ?? Summary;
+    /// <summary>An evidence line in the interface language (raw lines as they are).</summary>
+    public string EvidenceDisplay(string line) => EvidenceText.TryGetValue(line, out var t) ? t.Display : line;
+    internal void AddEvidence(string key, params object[] args)
+    {
+        var t = new LocText(key, args);
+        var line = t.English;
+        Evidence.Add(line);
+        EvidenceText[line] = t;
+    }
     /// <summary>True when the run is over and nothing more can change the verdict.</summary>
     public bool Final;
     public override string ToString() => Summary;
@@ -108,16 +126,17 @@ public static class RunVerdict
         // 1. crashed
         if (rootEnded && f.ExitCode is int ec && (IsCrashCode(ec) || (ended && f.FatalLines.Count > 0)))
         {
-            var r = Make(VerdictState.Crashed, "likely", "crashed: " + (IsCrashCode(ec) ? "exit code 0x" + ec.ToString("X8") : "the hook logged a fatal error") + " after " + Sec(f.ExitAtMs >= 0 ? f.ExitAtMs : f.NowMs), final);
-            if (IsCrashCode(ec)) r.Evidence.Add("exit code 0x" + ec.ToString("X8"));
+            var after = Sec(f.ExitAtMs >= 0 ? f.ExitAtMs : f.NowMs);
+            var r = IsCrashCode(ec) ? Coded(VerdictState.Crashed, "likely", "Verdict.Crashed.Code", final, ec.ToString("X8"), after) : Coded(VerdictState.Crashed, "likely", "Verdict.Crashed.Fatal", final, after);
+            if (IsCrashCode(ec)) r.AddEvidence("Verdict.Ev.ExitCode", ec.ToString("X8"));
             r.Evidence.AddRange(f.FatalLines.Take(3));
             return Finish(r, f);
         }
         // 2. unsupported protected exe: ended early by itself, carries a protection section, nothing of the tree alive, no window, hook never armed
         if (final && f.ProtectedExe && !f.WindowSeen && !f.ArmedSeen && f.EndAtMs >= 0 && f.EndAtMs < t.EarlyExitMs)
         {
-            var r = Make(VerdictState.UnsupportedProtectedExe, "likely", "this game closed by itself within seconds of starting and carries a protection section; this is not supported", true);
-            r.Evidence.Add("exe has a .bind section; closed after " + Sec(f.EndAtMs) + " with exit code " + (f.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "?") + "; no window and no hook marker");
+            var r = Coded(VerdictState.UnsupportedProtectedExe, "likely", "Verdict.Protected", true);
+            r.AddEvidence("Verdict.Ev.Protected", Sec(f.EndAtMs), f.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "?");
             return Finish(r, f);
         }
         // 3/4. hung / not-responding: a window of the tree (ghost windows included) that IsHungAppWindow reports for HungMs. Windows also flags a long synchronous load as "not responding"
@@ -130,49 +149,49 @@ public static class RunVerdict
             var cpu = double.IsNaN(f.CpuPercent) ? "?" : f.CpuPercent.ToString("0.0", CultureInfo.InvariantCulture);
             if (f.WindowsUnprobeable)
             {
-                var r = Make(VerdictState.Unknown, "", "window state unknown: the game runs elevated, its windows cannot be probed from this launcher", false);
-                r.Evidence.Add("the probe was denied (access denied): never reported as hung");
+                var r = Coded(VerdictState.Unknown, "", "Verdict.Unknown", false);
+                r.AddEvidence("Verdict.Ev.ProbeDenied");
                 return Finish(r, f);
             }
             if ((cpuIdle && silent) || gap)
             {
-                var r = Make(VerdictState.Hung, "likely", "hung: window not responding for " + Sec(f.HungWindowMs) + ", CPU " + cpu + " %", false);
-                r.Evidence.Add("IsHungAppWindow true for " + Sec(f.HungWindowMs) + (f.HungGhost ? " (a ghost window)" : ""));
-                r.Evidence.Add(gap ? "hook STALL-GAP " + f.OpenStallGapMs + " ms coincides" : "CPU " + cpu + " % and no log growth for " + Sec(idle));
+                var r = Coded(VerdictState.Hung, "likely", "Verdict.Hung", false, Sec(f.HungWindowMs), cpu);
+                r.AddEvidence(f.HungGhost ? "Verdict.Ev.HungGhost" : "Verdict.Ev.HungWindow", Sec(f.HungWindowMs));
+                if (gap) r.AddEvidence("Verdict.Ev.StallGap", f.OpenStallGapMs); else r.AddEvidence("Verdict.Ev.CpuSilent", cpu, Sec(idle));
                 return Finish(r, f);
             }
-            var nr = Make(VerdictState.NotResponding, "low", "not-responding (may be loading): window not responding for " + Sec(f.HungWindowMs) + ", CPU " + cpu + " %", false);
-            nr.Evidence.Add("IsHungAppWindow true for " + Sec(f.HungWindowMs) + ", but the CPU is busy or the log still grows: a long load looks the same");
+            var nr = Coded(VerdictState.NotResponding, "low", "Verdict.NotResponding", false, Sec(f.HungWindowMs), cpu);
+            nr.AddEvidence("Verdict.Ev.LongLoad", Sec(f.HungWindowMs));
             return Finish(nr, f);
         }
         // 5. no-server
         var burst = CountRecent(f.ServerFailMs, tNow, t.NoServerWindowMs);
         if (burst >= t.NoServerCount)
         {
-            var r = Make(VerdictState.NoServer, "likely", "no-server: " + burst + " failed server calls within " + Sec(t.NoServerWindowMs), final);
+            var r = Coded(VerdictState.NoServer, "likely", "Verdict.NoServer.Burst", final, burst, Sec(t.NoServerWindowMs));
             r.Evidence.AddRange(DiagUtil.Tail(f.ServerFailSamples, 3));
             return Finish(r, f);
         }
         if (!f.SessionOkSeen && f.FirstHookLineMs >= 0 && alive && f.NowMs - f.FirstHookLineMs >= t.SessionOkMs && f.ArmedSeen)
         {
-            var r = Make(VerdictState.NoServer, "likely", "no-server: no session with the server " + Sec(f.NowMs - f.FirstHookLineMs) + " after the hook started", false);
-            r.Evidence.Add("`session ok` was never logged");
+            var r = Coded(VerdictState.NoServer, "likely", "Verdict.NoServer.NoSession", false, Sec(f.NowMs - f.FirstHookLineMs));
+            r.AddEvidence("Verdict.Ev.NoSessionOk");
             r.Evidence.AddRange(DiagUtil.Tail(f.ServerFailSamples, 2));
             return Finish(r, f);
         }
         // 6. no-gc: GC SendMessage, no GC Retrieve, whatever the exchange status
         if (f.GcSendFirstMs >= 0 && !f.GcRetrieveSeen && tNow - f.GcSendFirstMs >= t.NoGcMs)
         {
-            var r = Make(VerdictState.NoGc, "possible", "no-gc: no answer from the game coordinator in " + Sec(t.NoGcMs), final);
-            r.Evidence.Add("`GC SendMessage` logged " + Sec(tNow - f.GcSendFirstMs) + " ago and no `GC Retrieve` since");
-            r.Evidence.Add("a game may send without expecting a reply");
+            var r = Coded(VerdictState.NoGc, "possible", "Verdict.NoGc", final, Sec(t.NoGcMs));
+            r.AddEvidence("Verdict.Ev.GcSend", Sec(tNow - f.GcSendFirstMs));
+            r.AddEvidence("Verdict.Ev.GcNoReply");
             return Finish(r, f);
         }
         // 7. ugc-failure
         var ugc = CountRecent(f.UgcFailMs, tNow, t.UgcWindowMs);
         if (ugc >= t.UgcCount)
         {
-            var r = Make(VerdictState.UgcFailure, "possible", "ugc-failure: " + ugc + " failed Workshop calls within " + Sec(t.UgcWindowMs), final);
+            var r = Coded(VerdictState.UgcFailure, "possible", "Verdict.Ugc", final, ugc, Sec(t.UgcWindowMs));
             r.Evidence.AddRange(DiagUtil.Tail(f.UgcFailSamples, 3));
             return Finish(r, f);
         }
@@ -181,44 +200,51 @@ public static class RunVerdict
         {
             if (f.OpenStallGapMs >= t.StallGapMs)
             {
-                var r = Make(VerdictState.Stalled, "low", "stalled: the game thread made no frame call for " + Sec(f.OpenStallGapMs) + "; may be a long load", false);
-                r.Evidence.Add("hook STALL-GAP " + f.OpenStallGapMs + " ms, not ended");
+                var r = Coded(VerdictState.Stalled, "low", "Verdict.Stalled.Gap", false, Sec(f.OpenStallGapMs));
+                r.AddEvidence("Verdict.Ev.StallGapOpen", f.OpenStallGapMs);
                 return Finish(r, f);
             }
             if (f.NowMs >= t.StalledMs && idle >= t.StalledLogIdleMs && !double.IsNaN(f.CpuPercent) && f.CpuPercent < t.CpuIdlePercent)
             {
-                var r = Make(VerdictState.Stalled, "low", "stalled: no activity for " + Sec(idle) + " (CPU " + f.CpuPercent.ToString("0.0", CultureInfo.InvariantCulture) + " %); may be a long load", false);
-                r.Evidence.Add("no log growth for " + Sec(idle) + ", CPU " + f.CpuPercent.ToString("0.0", CultureInfo.InvariantCulture) + " % of one core");
+                var r = Coded(VerdictState.Stalled, "low", "Verdict.Stalled.Idle", false, Sec(idle), f.CpuPercent.ToString("0.0", CultureInfo.InvariantCulture));
+                r.AddEvidence("Verdict.Ev.NoLogGrowth", Sec(idle), f.CpuPercent.ToString("0.0", CultureInfo.InvariantCulture));
                 return Finish(r, f);
             }
         }
         // 9. hook-silent
         if (alive && f.HitsEverSeen && f.HitsStaleMs >= t.HookSilentMs)
         {
-            var r = Make(VerdictState.HookSilent, "likely", "hook-silent: the hook has not refreshed its hits file for " + Sec(f.HitsStaleMs), false);
-            r.Evidence.Add("the hook rewrites it every 2 s while it runs");
+            var r = Coded(VerdictState.HookSilent, "likely", "Verdict.HookSilent", false, Sec(f.HitsStaleMs));
+            r.AddEvidence("Verdict.Ev.HitsRewrite");
             return Finish(r, f);
         }
         // 10. exited-early
         if (ended && f.EndAtMs >= 0 && f.EndAtMs < t.EarlyExitMs && !f.ArmedSeen && final)
         {
             var failedStart = f.ExitCode is int c2 && unchecked((uint)c2) == FailedToStartCode;
-            var r = Make(VerdictState.ExitedEarly, "likely", failedStart ? "exited-early: failed to start (a DLL could not initialise, exit code 0xC0000142)" : "exited-early: the game ended after " + Sec(f.EndAtMs) + " without the hook ever arming", true);
-            r.Evidence.Add("exit code " + (f.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "?"));
+            var r = failedStart ? Coded(VerdictState.ExitedEarly, "likely", "Verdict.Exited.Failed", true) : Coded(VerdictState.ExitedEarly, "likely", "Verdict.Exited.Early", true, Sec(f.EndAtMs));
+            r.AddEvidence("Verdict.Ev.ExitCodeOf", f.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "?");
             return Finish(r, f);
         }
-        var ok = Make(VerdictState.Ok, "", ended ? (final ? "ended" + (f.ExitCode is int e && e != 0 ? " (exit code " + e.ToString(CultureInfo.InvariantCulture) + ")" : "") : "closing") : "no problem seen", final);
-        if (f.WarnCount > 0) { ok.Evidence.Add(f.WarnCount + " SHIM-WARN line(s)"); ok.Evidence.AddRange(f.WarnLines.Take(2)); }
+        var ok = Make(VerdictState.Ok, "", ended ? (final ? "ended" + (f.ExitCode is int e && e != 0 ? " (exit code " + e.ToString(CultureInfo.InvariantCulture) + ")" : "") : "closing") : "no problem seen", final); // i18n-ignore: the summary of a run without a problem is never shown in a dialog; English like verdict.json
+        if (f.WarnCount > 0) { ok.AddEvidence("Verdict.Ev.WarnLines", f.WarnCount); ok.Evidence.AddRange(f.WarnLines.Take(2)); }
         return Finish(ok, f);
     }
 
+    // The states Ok and "not a problem" keep a plain English summary (no dialog shows them); every problem verdict is built from a code.
     private static VerdictResult Make(string state, string confidence, string summary, bool final) => new() { State = state, Confidence = confidence, Summary = summary, Final = final };
+
+    private static VerdictResult Coded(string state, string confidence, string key, bool final, params object[] args)
+    {
+        var t = new LocText(key, args);
+        return new VerdictResult { State = state, Confidence = confidence, Summary = t.English, SummaryText = t, Final = final };
+    }
 
     private static VerdictResult Finish(VerdictResult r, RunFacts f)
     {
-        if (f.WarnCount > 0 && r.State != VerdictState.Ok) r.Evidence.Add(f.WarnCount + " SHIM-WARN line(s) in the hook log");
-        if (!double.IsNaN(f.CpuPercent)) r.Evidence.Add("CPU " + f.CpuPercent.ToString("0.0", CultureInfo.InvariantCulture) + " % of one core");
-        foreach (var l in DiagUtil.Tail(f.LastLines, 5)) r.Evidence.Add("log: " + l);
+        if (f.WarnCount > 0 && r.State != VerdictState.Ok) r.AddEvidence("Verdict.Ev.WarnHook", f.WarnCount);
+        if (!double.IsNaN(f.CpuPercent)) r.AddEvidence("Verdict.Ev.Cpu", f.CpuPercent.ToString("0.0", CultureInfo.InvariantCulture));
+        foreach (var l in DiagUtil.Tail(f.LastLines, 5)) r.AddEvidence("Verdict.Ev.Log", l);
         return r;
     }
 

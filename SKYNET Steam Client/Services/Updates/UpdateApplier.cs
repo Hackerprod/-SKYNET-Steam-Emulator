@@ -16,7 +16,9 @@ internal sealed class ApplyResult
     public string MessageKey { get; set; } = "";
     public object[] MessageArgs { get; set; } = Array.Empty<object>();
     /// <summary>The message in the interface language: the keyed text when there is a key, else <see cref="Message"/>.</summary>
-    public string Display => MessageKey.Length > 0 ? Loc.T(MessageKey, MessageArgs) : Message;
+    public string Display => MessageKey.Length > 0 && Loc.Has(MessageKey) ? Loc.T(MessageKey, MessageArgs) : Message;
+    /// <summary>The message as a value that can be an argument of another message (a result that continues a result).</summary>
+    public LocText Text => MessageKey.Length > 0 ? new LocText(MessageKey, MessageArgs) : LocText.Literal(Message);
     /// <summary>A result whose message is a key: <see cref="Message"/> is its English text, <see cref="Display"/> its text in the current language.</summary>
     public static ApplyResult Coded(ApplyOutcome outcome, string key, bool resumable = false, params object[] args)
         => new ApplyResult { Outcome = outcome, Message = Loc.EnglishText(key, args), MessageKey = key, MessageArgs = args ?? Array.Empty<object>(), Resumable = resumable };
@@ -44,6 +46,11 @@ internal sealed class ApplyProgress
     public double BytesPerSecond { get; set; }
     /// <summary>One sentence on why the files are being compared again (a replan or a wait for the server); empty otherwise and while updating.</summary>
     public string Notice { get; set; } = "";
+    /// <summary>Message code and arguments of <see cref="Notice"/> (empty when there is no notice); the window renders them in the interface language.</summary>
+    public string NoticeKey { get; set; } = "";
+    public object[] NoticeArgs { get; set; } = Array.Empty<object>();
+    /// <summary>The notice in the interface language (an unknown code shows the English <see cref="Notice"/>).</summary>
+    public string NoticeDisplay => NoticeKey.Length > 0 && Loc.Has(NoticeKey) ? Loc.T(NoticeKey, NoticeArgs) : Notice;
 }
 
 internal sealed class ApplyRequest
