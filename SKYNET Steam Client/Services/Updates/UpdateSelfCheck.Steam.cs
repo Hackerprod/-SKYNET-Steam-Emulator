@@ -156,24 +156,22 @@ internal static partial class UpdateSelfCheck
         File.WriteAllBytes(acf0, L1.GetBytes(LaptopAcf().Replace("\"dota 2 beta\"", "\"another folder\"")));
         Check(UpdateLayout.FindSteamAcf(root0, 570) == null, "layout: an installdir that is not this folder's name is not supported");
 
-        // ---------- option off, Steam open: nothing changes
+        // ---------- Steam open and no confirmed close: nothing changes
         var rootOff = SteamInstall(work, "off", A, LaptopAcf(), out var acfOff);
         var libOff = Path.Combine(work, "off");
         Serve(fake, B, 7007, "mB", 27133699);
         fake.SteamInfo = SteamJson(27133699);
         var snapOff = Snapshot(libOff); var hits = fake.FileHits;
+        h.SteamRunning = () => true;
         r = await h.Go(fake, rootOff);
-        Check(r.Outcome == ApplyOutcome.SteamManaged && Snapshot(libOff) == snapOff && fake.FileHits == hits && !r.Ok, "option off: a Steam install is only checked, nothing written or requested");
-        h.Allow = true; h.SteamRunning = () => true;
-        r = await h.Go(fake, rootOff);
-        Check(r.Outcome == ApplyOutcome.SteamOpen && r.Message.Contains("Close Steam") && Snapshot(libOff) == snapOff && fake.FileHits == hits, "option on, Steam open: 'Close Steam and press UPDATE again', no file touched, nothing downloaded");
+        Check(r.Outcome == ApplyOutcome.SteamOpen && r.Message.Contains("Close Steam") && Snapshot(libOff) == snapOff && fake.FileHits == hits, "Steam open, no confirmed close: 'Close Steam and press UPDATE again', no file touched, nothing downloaded");
 
-        // ---------- option on, Steam closed: files, then the state file
+        // ---------- Steam closed: files, then the state file
         h.SteamRunning = () => false;
         var acfOriginal = Bytes(acfOff);
         r = await h.Go(fake, rootOff);
         var afterAcf = Bytes(acfOff);
-        Check(r.Ok && TreeIs(rootOff, B) && r.Message.Contains("Steam's state file now says"), "option on, Steam closed: the files are B and Steam's state file is recorded (" + r.Outcome + " " + r.Message + ")");
+        Check(r.Ok && TreeIs(rootOff, B) && r.Message.Contains("Steam's state file now says"), "Steam closed: the files are B and Steam's state file is recorded (" + r.Outcome + " " + r.Message + ")");
         Check(L1.GetString(afterAcf) == SteamAcfPatcher.Compute(LaptopAcf(), Served(), FixedStamp).Text, "acf: the file on disk is exactly the planned patch of the original");
         var backups = Directory.GetFiles(P(rootOff, ".skynet-update/acf-backup"));
         Check(backups.Length == 1 && Bytes(backups[0]).SequenceEqual(acfOriginal), "acf: a byte-identical copy of the original was kept under .skynet-update\\acf-backup");
@@ -281,17 +279,27 @@ internal static partial class UpdateSelfCheck
         r = await h.Go(fake, rootNewer);
         Check(r.Outcome == ApplyOutcome.SteamStateUnavailable && Snapshot(Path.Combine(work, "newerbuild")) == snapNewer, "never lower: Steam's file at a newer build than the server's refuses and nothing is touched");
 
+        // ---------- the close step: Steam is closed only when the run is about to change files, and only through the confirmed request (fakes only)
+        await CloseFlowChecks(work, fake, h, A, B);
+        h.SteamRunning = () => false; h.EnsureClosed = null;
+
         // ---------- the gate and the status
-        UpdateStatus St(bool opt, bool acf, bool offered) => new UpdateStatus { State = UpdateState.UpdateAvailable, ManagedBySteam = true, SteamOptionOn = opt, SteamAcfSupported = acf, SteamUpdateOffered = offered, LocalVersion = 7004, ServerVersion = 7007 };
-        Check(!UpdateGate.CanUpdate(St(false, false, false), out var w1) && w1.Contains("allow SKYNET") && !UpdateGate.CanUpdate(St(true, false, false), out var w2) && w2.Contains("laid out") && !UpdateGate.CanUpdate(St(true, true, false), out var w3) && w3.Contains("does not publish") && UpdateGate.CanUpdate(St(true, true, true), out _),
-            "gate: a Steam install enables UPDATE only with the option, a supported layout and a published state, each refusal with its own reason");
+        UpdateStatus St(bool acf, bool offered) => new UpdateStatus { State = UpdateState.UpdateAvailable, ManagedBySteam = true, SteamAcfSupported = acf, SteamUpdateOffered = offered, LocalVersion = 7004, ServerVersion = 7007 };
+        Check(!UpdateGate.CanUpdate(St(false, false), out var w2) && w2.Contains("laid out") && !UpdateGate.CanUpdate(St(true, false), out var w3) && w3.Contains("does not publish") && UpdateGate.CanUpdate(St(true, true), out _),
+            "gate: a Steam install enables UPDATE with a supported layout and a published state, each refusal with its own reason");
         fake.ManifestJson = ManifestOf(B, 7007, "mB");
         var rootS = SteamInstall(work, "statuslib", A, LaptopAcf(), out _);
         UpdateChecker.ForgetCache();
-        var st = await UpdateChecker.CheckAsync(new UpdateCheckRequest { ExePath = Exe(rootS), AppId = 570, BaseUrl = fake.BaseUrl, AllowSteamUpdate = true }, Tok, null, default);
-        var stOff = await Run(fake, Exe(rootS));
-        Check(st.SteamUpdateOffered && st.Headline.Contains("close Steam") && !stOff.SteamUpdateOffered && stOff.Headline.Contains("SKYNET only checks"), "check: with the option on and the server publishing, the status offers UPDATE and tells to close Steam; with it off it says SKYNET only checks");
-        Check(!new GameIniSettings().AllowSteamUpdate && !JsonSerializer.Deserialize<GameIniSettings>("{\"serverUrl\":\"x\"}")!.AllowSteamUpdate, "option: off by default, and an old config reads it as off");
+        var st = await Run(fake, Exe(rootS));
+        Check(st.SteamUpdateOffered && st.Headline.Contains("asks to close Steam") && !st.Headline.Contains("allow") && !st.Headline.Contains("option"), "check: the server publishing Steam's state, the status offers UPDATE and says it asks to close Steam");
+        fake.SteamInfo = null; UpdateChecker.ForgetCache();
+        var stNoPub = await Run(fake, Exe(rootS));
+        Check(!stNoPub.SteamUpdateOffered && stNoPub.SteamAcfSupported && stNoPub.Headline.Contains("does not publish") && !stNoPub.Headline.Contains("laid out"), "check: no Steam state published: its own message, not the layout one");
+        var stLay = await Run(fake, Exe(root0));
+        Check(!stLay.SteamUpdateOffered && !stLay.SteamAcfSupported && stLay.Headline.Contains("not laid out") && !stLay.Headline.Contains("does not publish"), "check: an unsupported layout: its own message");
+        fake.SteamInfo = SteamJson(27133699);
+        var oldCfg = JsonSerializer.Deserialize<GameIniSettings>("{\"ServerUrl\":\"x\",\"allowSteamUpdate\":true,\"AllowSteamUpdate\":true}");
+        Check(oldCfg != null && oldCfg.ServerUrl == "x" && !JsonSerializer.Serialize(new GameIniSettings()).Contains("AllowSteamUpdate", StringComparison.OrdinalIgnoreCase), "option: an old config that still has the removed setting reads fine and it is never written again");
         Check(Views.GameSettingsWindow.IsUpdatable(570) && !Views.GameSettingsWindow.IsUpdatable(480) && !Views.GameSettingsWindow.IsUpdatable(0), "option: only Dota 2 (570) is updatable");
 
         // ---------- a hotfix build (same ClientVersion, higher build id) in a Steam install: files and the state file are updated
@@ -300,15 +308,151 @@ internal static partial class UpdateSelfCheck
         InstallRecord.WriteHeader(rootHot, 570, new InstallHeader { ManifestId = "mB", ClientVersion = 7007, BuildId = 27133699, State = "clean" });
         Serve(fake, Dh, 7007, "mD", 27160998);
         fake.SteamInfo = SteamJson(27160998);
-        h.Allow = true; h.SteamRunning = () => false; h.BeforeAcf = null;
+        h.SteamRunning = () => false; h.BeforeAcf = null;
         UpdateChecker.ForgetCache();
-        var stHot = await UpdateChecker.CheckAsync(new UpdateCheckRequest { ExePath = Exe(rootHot), AppId = 570, BaseUrl = fake.BaseUrl, AllowSteamUpdate = true }, Tok, null, default);
+        var stHot = await UpdateChecker.CheckAsync(new UpdateCheckRequest { ExePath = Exe(rootHot), AppId = 570, BaseUrl = fake.BaseUrl }, Tok, null, default);
         Check(stHot.State == UpdateState.UpdateAvailable && stHot.HotfixBuild && stHot.SteamUpdateOffered && UpdateGate.CanUpdate(stHot, out _) && stHot.Headline.Contains("(hotfix)"), "hotfix steam: a normal check offers UPDATE");
         r = await h.Go(fake, rootHot);
         Check(r.Ok && TreeIs(rootHot, Dh) && InstallRecord.ReadHeader(rootHot)?.BuildId == 27160998 && InstallRecord.ReadHeader(rootHot)?.State == "clean" && L1.GetString(Bytes(acfHot)).Contains("\"buildid\"\t\t\"27160998\""), "hotfix steam: the files are the hotfix build, the record and Steam's state file say the new build (" + r.Outcome + " " + r.Message + ")");
         fake.SteamInfo = null;
 
         await CrossDriveChecks(work, fake, h);
+    }
+
+    private static SteamCloseDeps FakeClose(SteamPresence[] seq, List<string> shut, List<int> delays, int[] probes, string? exe = "C:\\fake\\Steam\\steam.exe", Func<int, CancellationToken, Task>? delay = null)
+        => new SteamCloseDeps
+        {
+            Probe = () => seq[Math.Min(probes[0]++, seq.Length - 1)],
+            SteamExe = () => exe,
+            Shutdown = path => shut.Add(path),
+            Delay = delay ?? ((ms, c) => { delays.Add(ms); c.ThrowIfCancellationRequested(); return Task.CompletedTask; })
+        };
+
+    // The closer and the way a run uses it. Fake process list, fake shutdown, fake clock: no real process is read or started.
+    private static async Task CloseFlowChecks(string work, Fake fake, Harness h, List<Entry> A, List<Entry> B)
+    {
+        const SteamPresence N = SteamPresence.None, C = SteamPresence.Client, W = SteamPresence.HelpersOnly, U = SteamPresence.Unknown;
+        List<string> shut; List<int> delays; int[] probes; SteamCloseOutcome o;
+        void Reset() { shut = new(); delays = new(); probes = new[] { 0 }; }
+
+        Check(SteamCloser.NeedsClose(true, true) && !SteamCloser.NeedsClose(true, false) && !SteamCloser.NeedsClose(false, true) && !SteamCloser.NeedsClose(false, false), "close: it is needed only for a Steam install while Steam runs");
+        Reset(); var fd = FakeClose(new[] { N }, shut, delays, probes);
+        Check(fd.Shutdown.Method.Name != "RealShutdown" && fd.Probe.Method.Name != "RealProbe" && fd.SteamExe.Method.Name != "RealSteamExe", "close: the self-check runs with fakes, never the real probe, path lookup or shutdown");
+        o = await SteamCloser.CloseAsync(fd, default, null);
+        Check(o.Result == SteamCloseResult.NotRunning && shut.Count == 0 && delays.Count == 0, "close: Steam not running: nothing is sent and nothing is waited for");
+
+        Reset(); var seen = new List<int>();
+        o = await SteamCloser.CloseAsync(FakeClose(new[] { C, C, C, N, N }, shut, delays, probes), default, s => seen.Add(s));
+        Check(o.Result == SteamCloseResult.Closed && shut.Count == 1 && shut[0].EndsWith("steam.exe") && delays.Count == 3 && delays.All(d => d == 500) && seen.Count == 3, "close: running, one -shutdown request to steam.exe, polls every 500 ms until two clean polls (" + o.Result + ", " + shut.Count + " requests, " + delays.Count + " waits)");
+
+        Reset();
+        o = await SteamCloser.CloseAsync(FakeClose(new[] { C, N, C, N, N }, shut, delays, probes), default, null);
+        Check(o.Result == SteamCloseResult.Closed && probes[0] == 5 && shut.Count == 1, "close: Steam that is gone for one poll and comes back is not taken as closed; still one request");
+        Reset();
+        o = await SteamCloser.CloseAsync(FakeClose(new[] { C, N, U, N, N }, shut, delays, probes), default, null);
+        Check(o.Result == SteamCloseResult.Closed && probes[0] == 5, "close: a poll that cannot tell counts as not closed");
+
+        Reset();
+        o = await SteamCloser.CloseAsync(FakeClose(new[] { W, W, N, N }, shut, delays, probes), default, null);
+        Check(o.Result == SteamCloseResult.Closed && shut.Count == 0 && delays.Count == 2, "close: only steamwebhelper left: -shutdown is not sent (it would start Steam's window), the helpers are waited for");
+
+        Reset();
+        o = await SteamCloser.CloseAsync(FakeClose(new[] { C }, shut, delays, probes), default, null);
+        Check(o.Result == SteamCloseResult.TimedOut && shut.Count == 1 && delays.Count == 120 && o.Message.Contains("60 seconds") && o.Message.Contains("never forces") && o.Message.Contains("Nothing in the install was changed") && o.Message.Contains("may still be closing"), "close: Steam that never closes: one request, 60 s of waiting (120 polls on the fake clock), then a message that says nothing was forced or changed (" + delays.Count + ")");
+
+        Reset();
+        using (var cts = new CancellationTokenSource())
+        {
+            o = await SteamCloser.CloseAsync(FakeClose(new[] { C }, shut, delays, probes, delay: (ms, c) => { delays.Add(ms); if (delays.Count == 3) cts.Cancel(); c.ThrowIfCancellationRequested(); return Task.CompletedTask; }), cts.Token, null);
+        }
+        Check(o.Result == SteamCloseResult.Cancelled && shut.Count == 1 && delays.Count == 3 && o.Message.Contains("may still be closing") && o.Message.Contains("Nothing in the install was changed"), "close: cancelled during the wait: the wait stops, the message says the request was sent");
+
+        Reset();
+        o = await SteamCloser.CloseAsync(FakeClose(new[] { C }, shut, delays, probes, exe: null), default, null);
+        Check(o.Result == SteamCloseResult.CannotAsk && shut.Count == 0 && delays.Count == 0 && o.Message.Contains("could not ask Steam"), "close: no steam.exe to ask: CannotAsk, no wait");
+        Reset();
+        o = await SteamCloser.CloseAsync(FakeClose(new[] { C }, shut, delays, probes, exe: "C:\\fake\\Steam\\steamwebhelper.exe"), default, null);
+        Check(o.Result == SteamCloseResult.CannotAsk && shut.Count == 0, "close: only a file named steam.exe is ever started");
+        Reset();
+        var throwing = FakeClose(new[] { C }, shut, delays, probes); throwing.Shutdown = _ => throw new InvalidOperationException("denied");
+        o = await SteamCloser.CloseAsync(throwing, default, null);
+        Check(o.Result == SteamCloseResult.CannotAsk && delays.Count == 0, "close: a shutdown that cannot be started: CannotAsk, no wait");
+        Reset();
+        o = await SteamCloser.CloseAsync(FakeClose(new[] { U }, shut, delays, probes), default, null);
+        Check(o.Result == SteamCloseResult.CannotAsk && shut.Count == 0, "close: processes that cannot be listed: no request is sent");
+
+        // ---- inside a run (Steam installs; the closer is a fake that flips the fake Steam)
+        var libC = Path.Combine(work, "closeA");
+        var rootC = SteamInstall(work, "closeA", A, LaptopAcf(), out var acfC);
+        var acfC0 = Bytes(acfC);
+        var steamUp = true; var calls = 0; var originalAtCall = false; var after = 0; var restart = false;
+        h.SteamRunning = () => steamUp || (restart && ++after > 3);
+        Func<SteamCloseOutcome> result = () => new SteamCloseOutcome { Result = SteamCloseResult.Closed };
+        h.EnsureClosed = ct => { calls++; originalAtCall = TreeIs(rootC, A) && Bytes(acfC).SequenceEqual(acfC0); if (result().Result == SteamCloseResult.Closed) steamUp = false; return Task.FromResult(result()); };
+        var r = await h.Go(fake, rootC);
+        Check(r.Ok && calls == 1 && originalAtCall && TreeIs(rootC, B) && !Bytes(acfC).SequenceEqual(acfC0), "run: Steam open and a confirmed close: asked once, with the install still untouched, then the files and Steam's state file are updated (" + r.Outcome + " " + r.Message + ")");
+
+        // a close that fails or is cancelled: nothing changed, the outcome carries the closer's message
+        foreach (var bad in new[] { SteamCloseResult.TimedOut, SteamCloseResult.CannotAsk, SteamCloseResult.Cancelled })
+        {
+            var name = "closeBad" + bad;
+            var rootB = SteamInstall(work, name, A, LaptopAcf(), out var acfB);
+            var snap = Snapshot(Path.Combine(work, name)); var hitsB = fake.FileHits; var acfB0 = Bytes(acfB);
+            steamUp = true; calls = 0;
+            result = () => new SteamCloseOutcome { Result = bad, Message = "closer says " + bad };
+            r = await h.Go(fake, rootB);
+            Check(r.Outcome == (bad == SteamCloseResult.Cancelled ? ApplyOutcome.Cancelled : ApplyOutcome.SteamOpen) && r.Message == "closer says " + bad && r.Resumable && calls == 1 && TreeIs(rootB, A) && Bytes(acfB).SequenceEqual(acfB0) && fake.FileHits == hitsB, "run: close " + bad + ": the update stops with the closer's message, no file or state file touched, nothing downloaded");
+        }
+
+        // Steam coming back after the close step: the checks before the swap still stop it
+        var rootRe = SteamInstall(work, "closeRe", A, LaptopAcf(), out var acfRe); var acfRe0 = Bytes(acfRe);
+        steamUp = true; calls = 0; after = 0; restart = true;
+        result = () => new SteamCloseOutcome { Result = SteamCloseResult.Closed };
+        r = await h.Go(fake, rootRe);
+        restart = false;
+        Check(r.Outcome == ApplyOutcome.SteamOpen && calls == 1 && Bytes(acfRe).SequenceEqual(acfRe0) && !TreeIs(rootRe, B), "run: Steam started again after the close step: SteamOpen before the first swap, the state file is untouched");
+
+        // the closer is not called for a run that will not write
+        steamUp = true; calls = 0; result = () => new SteamCloseOutcome { Result = SteamCloseResult.Closed };
+        var rootGame = SteamInstall(work, "closeGame", A, LaptopAcf(), out _);
+        h.Procs = new List<ProcessEntry> { new ProcessEntry("dota2", Exe(rootGame)) };
+        r = await h.Go(fake, rootGame);
+        h.Procs = new List<ProcessEntry>();
+        Check(r.Outcome == ApplyOutcome.GameRunning && calls == 0, "run: the game is running: Steam is not closed");
+        fake.SteamInfo = null;
+        var rootNp = SteamInstall(work, "closeNoPub", A, LaptopAcf(), out _);
+        r = await h.Go(fake, rootNp);
+        fake.SteamInfo = SteamJson(27133699);
+        Check(r.Outcome == ApplyOutcome.SteamStateUnavailable && calls == 0, "run: the server does not publish Steam's state: Steam is not closed");
+        var rootLay = SteamInstall(work, "closeLay", A, LaptopAcf().Replace("\"dota 2 beta\"", "\"another folder\""), out _);
+        r = await h.Go(fake, rootLay);
+        Check(r.Outcome == ApplyOutcome.SteamManaged && calls == 0, "run: an unsupported layout: Steam is not closed");
+        var rootCur = SteamInstall(work, "closeCur", B, SteamAcfPatcher.Compute(LaptopAcf(), Served(), FixedStamp).Text, out _);
+        InstallRecord.WriteHeader(rootCur, 570, new InstallHeader { ManifestId = "mB", ClientVersion = 7007, BuildId = 27133699, State = "clean" });
+        r = await h.Go(fake, rootCur);
+        Check(r.Outcome == ApplyOutcome.AlreadyCurrent && calls == 0, "run: nothing to update: Steam is not closed (" + r.Outcome + ")");
+        r = await h.Go(fake, rootC);
+        Check(calls == 0, "run: pressing UPDATE again on an updated install does not close Steam");
+
+        // Steam not running: the closer is not used
+        steamUp = false; calls = 0;
+        var rootNr = SteamInstall(work, "closeNr", A, LaptopAcf(), out _);
+        r = await h.Go(fake, rootNr);
+        Check(r.Ok && calls == 0, "run: Steam not running: the closer is not called and the update goes on");
+
+        // only the state file lags: Steam is closed for that step too
+        var rootAcf = SteamInstall(work, "closeAcf", B, LaptopAcf(), out var acfAcf);
+        InstallRecord.WriteHeader(rootAcf, 570, new InstallHeader { ManifestId = "mB", ClientVersion = 7007, BuildId = 27133699, State = "clean" });
+        steamUp = true; calls = 0; result = () => new SteamCloseOutcome { Result = SteamCloseResult.Closed };
+        r = await h.Go(fake, rootAcf);
+        Check(r.Ok && calls == 1 && L1.GetString(Bytes(acfAcf)).Contains("\"buildid\"\t\t\"27133699\""), "run: only Steam's state file lags: Steam is closed for that step (" + r.Outcome + " " + r.Message + ")");
+
+        // a non-Steam install never involves Steam
+        var rootPlain = NewInstall(work, "closePlain", A);
+        steamUp = true; calls = 0;
+        r = await h.Go(fake, rootPlain);
+        Check(r.Ok && calls == 0, "run: an install that is not Steam's never asks Steam to close");
+        h.EnsureClosed = null; h.SteamRunning = () => false;
     }
 
     private static string? FindFixtures()
@@ -330,7 +474,6 @@ internal static partial class UpdateSelfCheck
         var A = VerA(); var B = VerB();
         Serve(fake, B, 7007, "mB", 27133699);
         fake.SteamInfo = null;
-        h.Allow = false;
         // a folder on another drive when this machine has one besides the work folder's; otherwise a sibling folder (the copy-and-move logic is the same)
         var workDrive = Path.GetPathRoot(Path.GetFullPath(work)) ?? "";
         var altBase = Path.Combine(work, "alt");

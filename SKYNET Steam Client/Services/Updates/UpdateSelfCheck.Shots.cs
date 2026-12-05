@@ -32,10 +32,12 @@ internal static class UpdateSelfCheckShots
             ("update-nospace", null, false),
             ("update-newer", null, false),
             ("update-done", null, false),
-            ("steam-off", new UpdateStatus { State = UpdateState.UpdateAvailable, ManagedBySteam = true, Verified = true, LocalVersion = 7004, ServerVersion = 7007, ChangedFiles = 3, DownloadBytes = 3 * 1024 * 1024 }, false),
-            ("steam-on", new UpdateStatus { State = UpdateState.UpdateAvailable, ManagedBySteam = true, SteamOptionOn = true, SteamAcfSupported = true, SteamUpdateOffered = true, Verified = true, LocalVersion = 7004, ServerVersion = 7007, ChangedFiles = 3, DownloadBytes = 3 * 1024 * 1024 }, false),
+            ("steam-unsupported", new UpdateStatus { State = UpdateState.UpdateAvailable, ManagedBySteam = true, Verified = true, LocalVersion = 7004, ServerVersion = 7007, ChangedFiles = 3, DownloadBytes = 3 * 1024 * 1024 }, false),
+            ("steam-on", new UpdateStatus { State = UpdateState.UpdateAvailable, ManagedBySteam = true, SteamAcfSupported = true, SteamUpdateOffered = true, Verified = true, LocalVersion = 7004, ServerVersion = 7007, ChangedFiles = 3, DownloadBytes = 3 * 1024 * 1024 }, false),
             ("steam-open", null, false),
             ("steam-notpublished", null, false),
+            ("steam-closing", null, false),
+            ("steam-close-timeout", null, false),
             ("unfinished", new UpdateStatus { State = UpdateState.UpToDate, Unfinished = true, LocalVersion = 7007, ServerVersion = 7007 }, false),
         };
         foreach (var scale in new[] { 1.0, 1.5 })
@@ -90,15 +92,24 @@ internal static class UpdateSelfCheckShots
                         status.Text = "Your install (7010) is newer than the server's (7007). SKYNET does not install older versions.";
                         break;
                     case "steam-on":
-                        ((CheckBox)win.FindName("CSteamUpdate")).IsChecked = true;
+                        update.IsEnabled = true;
+                        break;
+                    case "steam-closing":
+                        status.Text = "Closing Steam... 12 s of up to " + SteamCloser.TimeoutSeconds + " s.";
+                        bar.Value = 0.42;
+                        bar.Visibility = Visibility.Visible;
+                        updateCancel.Visibility = Visibility.Visible;
+                        ((Button)win.FindName("BCheck")).IsEnabled = false;
+                        ((Button)win.FindName("BCheckFull")).IsEnabled = false;
+                        break;
+                    case "steam-close-timeout":
+                        status.Text = SteamCloser.TimedOutText(SteamCloser.TimeoutSeconds, true);
                         update.IsEnabled = true;
                         break;
                     case "steam-open":
-                        ((CheckBox)win.FindName("CSteamUpdate")).IsChecked = true;
                         status.Text = "Close Steam and press UPDATE again. Steam's helper (steamwebhelper) can take a few seconds to exit after the window closes.";
                         break;
                     case "steam-notpublished":
-                        ((CheckBox)win.FindName("CSteamUpdate")).IsChecked = true;
                         status.Text = "The server does not publish Steam's state for this version, so SKYNET cannot record an update in Steam. Update it from Steam; nothing was changed.";
                         break;
                     case "update-done":
@@ -137,8 +148,10 @@ internal static class UpdateSelfCheckShots
                 ow.Close();
             }
 
-            // the confirmation the Play button shows for an unfinished update
-            var dlg = Dialog.ForPicture("Unfinished update", InstallRecord.UnfinishedMessage(UnfinishedExe) ?? "", "LAUNCH ANYWAY");
+            // the confirmations: the Play button's for an unfinished update, and the one UPDATE shows when Steam is running
+            foreach (var (dtitle, dtext, dok, dfile) in new[] { ("Unfinished update", InstallRecord.UnfinishedMessage(UnfinishedExe) ?? "", "LAUNCH ANYWAY", "launch-anyway"), ("Close Steam", GameSettingsWindow.CloseSteamText, "CLOSE STEAM", "steam-close-confirm") })
+            {
+            var dlg = Dialog.ForPicture(dtitle, dtext, dok);
             dlg.WindowStartupLocation = WindowStartupLocation.Manual; dlg.Left = 40; dlg.Top = 40;
             dlg.Show();
             dlg.UpdateLayout();
@@ -148,8 +161,9 @@ internal static class UpdateSelfCheckShots
             dbmp.Render(dlg);
             var denc = new PngBitmapEncoder();
             denc.Frames.Add(BitmapFrame.Create(dbmp));
-            using (var dfs = File.Create(Path.Combine(dir, "launch-anyway-" + (int)(scale * 100) + ".png"))) denc.Save(dfs);
+            using (var dfs = File.Create(Path.Combine(dir, dfile + "-" + (int)(scale * 100) + ".png"))) denc.Save(dfs);
             dlg.Close();
+            }
             try { Directory.Delete(Path.Combine(Path.GetTempPath(), "skynet-shot-" + System.Diagnostics.Process.GetCurrentProcess().Id), true); } catch (Exception) { }
         }
     }
@@ -163,6 +177,7 @@ internal static class UpdateSelfCheckShots
         try
         {
             UpdateSelfCheck.Check(((UIElement)dota.FindName("PUpdates")).Visibility == Visibility.Visible, "section: Dota 2 (570) shows the UPDATES section");
+            UpdateSelfCheck.Check(dota.FindName("CSteamUpdate") == null, "section: there is no per-game option for updating a Steam install");
             UpdateSelfCheck.Check(((UIElement)other.FindName("PUpdates")).Visibility == Visibility.Collapsed && ((UIElement)none.FindName("PUpdates")).Visibility == Visibility.Collapsed, "section: another game (480) and a game without an App ID have no UPDATES section, not even collapsed text or buttons in the layout");
             var tb = (System.Windows.Controls.TextBox)other.FindName("TAppId");
             tb.Text = "570";

@@ -53,8 +53,8 @@ internal sealed class ApplyRequest
     public Action? BeforeFinish { get; set; }
     /// <summary>Receives one line per replan or wait (status, file, manifest ids, elapsed time; never the token). Null in the self-check.</summary>
     public Action<string>? Log { get; set; }
-    /// <summary>The per-game option: lets a Steam library install be updated and recorded in Steam's state file. Off means check only.</summary>
-    public bool AllowSteamUpdate { get; set; }
+    /// <summary>Set by the window only after the user confirmed closing Steam. Called once by the run, when files are about to change and Steam is running; null: a running Steam stops the run.</summary>
+    public Func<CancellationToken, Task<SteamCloseOutcome>>? EnsureSteamClosed { get; set; }
     /// <summary>Is Steam (steam.exe or steamwebhelper.exe) running? Replaced by the self-check.</summary>
     public Func<bool> SteamRunning { get; set; } = SteamProbe.IsRunning;
     public Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.Now;
@@ -73,11 +73,10 @@ internal static class UpdateGate
     {
         reason = "";
         if (s == null) { reason = "Run a check first."; return false; }
-        // a Steam library install is updated only with the option on, in a layout whose state file can be recorded, and when the server publishes Steam's state
+        // a Steam library install is updated only in a layout whose state file can be recorded, and when the server publishes Steam's state
         if (s.ManagedBySteam && !s.SteamUpdateOffered)
         {
-            reason = !s.SteamOptionOn ? "This install belongs to Steam: update it from Steam, or allow SKYNET to update it in this game's settings. SKYNET only checks."
-                : !s.SteamAcfSupported ? "This Steam install is not laid out as steamapps\\common\\<game> with its appmanifest beside it, so SKYNET cannot record an update in Steam. Update it from Steam."
+            reason = !s.SteamAcfSupported ? "This Steam install is not laid out as steamapps\\common\\<game> with its appmanifest beside it, so SKYNET cannot record an update in Steam. Update it from Steam."
                 : "The server does not publish Steam's state for this version, so SKYNET cannot record an update in Steam. Update it from Steam.";
             return false;
         }

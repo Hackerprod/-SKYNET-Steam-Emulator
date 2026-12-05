@@ -23,7 +23,7 @@ SKYNET lets x64 Steamworks games (clients and dedicated servers) run against a p
 | Developer tools | `DeveloperTools/` | Hook self-checks, GC capture/analysis, interface tracer, schema and spec generators. Never shipped. |
 | TS runtime | `external/Ts.NET-Runtime` | Git submodule: the TypeScript host that runs GC and backend scripts. |
 
-Scope limits: the hook is x64 only (32-bit executables are refused); SKYNET never touches a real Steam installation of the machine it runs on.
+Scope limits: the hook is x64 only (32-bit executables are refused); SKYNET never touches a real Steam installation of the machine it runs on, except that the launcher closes the Steam client (`steam.exe -shutdown`, never killed, never restarted) only when the user presses UPDATE on a Steam install and confirms.
 
 ## How to work
 
@@ -76,7 +76,7 @@ GC and backend scripts are written as idiomatic TypeScript. If the runtime fails
 - Before a long test, check that no earlier helper of yours is still burning CPU; kill your own PIDs when done and never touch processes you did not start.
 - Do not scan whole drives recursively; search inside `<repo>` and the folders you were given.
 - Temporary data, scratch databases and captures go in `<scratch>`, outside the repository. Self-checks use their own data and ports, never a running server's data.
-- Never run the launcher or hook against a real Steam installation, and do not run steamcmd or update/modify an installed game unless the user asked for exactly that.
+- Never run the launcher or hook against a real Steam installation (the launcher's confirmed close on UPDATE is tested only with fakes), and do not run steamcmd or update/modify an installed game unless the user asked for exactly that.
 - Things only the user can do (a real game session, capturing the real Steam flow, a visual check): say precisely what to run and what to bring back; do not claim them as verified.
 
 ## Documentation rules

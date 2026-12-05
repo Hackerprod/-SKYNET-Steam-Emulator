@@ -34,7 +34,6 @@ public partial class GameSettingsWindow : Window
         CActiveWeb.IsChecked = s.UseActiveWebUser;
         CDiagnose.IsChecked = s.DiagnoseProblems;
         CDiagDump.IsChecked = s.DiagnoseDump;
-        CSteamUpdate.IsChecked = s.AllowSteamUpdate;
         ShowUpdatesSection();
         TAppId.TextChanged += (_, _) => ShowUpdatesSection();
         // One directory listing when the window opens: shown whenever a report folder exists for the game, also while the setting is off.
@@ -61,7 +60,6 @@ public partial class GameSettingsWindow : Window
         s.UseActiveWebUser = CActiveWeb.IsChecked == true;
         s.DiagnoseProblems = CDiagnose.IsChecked == true;
         s.DiagnoseDump = CDiagDump.IsChecked == true;
-        s.AllowSteamUpdate = CSteamUpdate.IsChecked == true;
         return true;
     }
 
@@ -131,12 +129,6 @@ public partial class GameSettingsWindow : Window
         PUpdates.Visibility = ok ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void SteamOption_Click(object sender, RoutedEventArgs e)
-    {
-        _lastStatus = null;
-        RefreshUpdateButton();
-    }
-
     private void Check_Click(object sender, RoutedEventArgs e) => _ = RunCheckAsync(false);
 
     private void CheckFull_Click(object sender, RoutedEventArgs e) => _ = RunCheckAsync(true);
@@ -158,7 +150,7 @@ public partial class GameSettingsWindow : Window
         TUpdateStatus.Text = full ? "Reading files..." : "Checking...";
         try
         {
-            var req = new UpdateCheckRequest { ExePath = TExe.Text.Trim(), BaseUrl = App.Server.BaseUrl, FullCheck = full, AllowSteamUpdate = CSteamUpdate.IsChecked == true };
+            var req = new UpdateCheckRequest { ExePath = TExe.Text.Trim(), BaseUrl = App.Server.BaseUrl, FullCheck = full };
             if (!uint.TryParse(TAppId.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var appId)) appId = _game.AppId;
             req.AppId = appId;
             Action<long, long> progress = (done, total) => Dispatcher.BeginInvoke(new Action(() =>
@@ -189,7 +181,7 @@ public partial class GameSettingsWindow : Window
         }
     }
 
-    // ---- Updates: apply the server's version (never on a Steam-managed install, never to an older version) ----
+    // ---- Updates: apply the server's version (a Steam install only where its state file can be recorded, never to an older version) ----
     private System.Threading.CancellationTokenSource? _updateCts;
     private UpdateStatus? _lastStatus;
 
@@ -207,9 +199,47 @@ public partial class GameSettingsWindow : Window
         try { _updateCts?.Cancel(); } catch { }
     }
 
+    private bool _preparingUpdate;
+
+    internal const string CloseSteamText = "Steam is running. To update this game SKYNET asks Steam to close, once the update is ready to change files; if the update stops before that, Steam stays open. "
+        + "Downloads in progress in Steam are paused and resume when you open it again; a game started from Steam must be closed first. Save anything open in Steam. "
+        + "SKYNET waits up to 60 seconds, never forces Steam to close and does not open it again.";
+
     private async void Update_Click(object sender, RoutedEventArgs e)
     {
-        if (_updateCts != null || _checkCts != null || PUpdates.Visibility != Visibility.Visible) return;
+        if (_updateCts != null || _checkCts != null || _preparingUpdate || PUpdates.Visibility != Visibility.Visible) return;
+        // A Steam install with Steam running: ask first (modal, nothing changes on Cancel), and never when the game itself is running or the layout is unsupported.
+        var closeSteam = false;
+        if (_lastStatus?.ManagedBySteam == true)
+        {
+            _preparingUpdate = true;
+            BUpdate.IsEnabled = false;
+            try
+            {
+                var exe = TExe.Text.Trim();
+                (bool running, string? busy) = await Task.Run(() =>
+                {
+                    var r = SteamCloser.NeedsClose(true, SteamProbe.IsRunning());
+                    var root = r ? SKYNET.Client.Services.Updates.UpdateLayout.FindRoot(exe) : null;
+                    return (r && root != null, root == null ? null : GameBusyGuard.FindBusy(root, GameBusyGuard.Real()));
+                });
+                if (running && busy != null)
+                {
+                    TUpdateStatus.Text = "Close the game or the dedicated server first (" + busy + " is running). Steam was not closed.";
+                    return;
+                }
+                if (running)
+                {
+                    if (!Dialog.Confirm(this, "Close Steam", CloseSteamText, "CLOSE STEAM", cancelIsDefault: true)) return;
+                    closeSteam = true;
+                }
+            }
+            finally
+            {
+                _preparingUpdate = false;
+                RefreshUpdateButton();
+            }
+        }
         var cts = _updateCts = new System.Threading.CancellationTokenSource();
         BUpdate.IsEnabled = false;
         BCheck.IsEnabled = false;
@@ -226,7 +256,8 @@ public partial class GameSettingsWindow : Window
             if (!uint.TryParse(TAppId.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var appId)) appId = _game.AppId;
             var req = new ApplyRequest
             {
-                ExePath = TExe.Text.Trim(), AppId = appId, BaseUrl = App.Server.BaseUrl, Token = SessionTokenAsync, AllowSteamUpdate = CSteamUpdate.IsChecked == true,
+                ExePath = TExe.Text.Trim(), AppId = appId, BaseUrl = App.Server.BaseUrl, Token = SessionTokenAsync,
+                EnsureSteamClosed = closeSteam ? (ct => SteamCloser.CloseAsync(new SteamCloseDeps(), ct, sec => Dispatcher.BeginInvoke(new Action(() => ShowClosingSteam(sec))))) : null,
                 Progress = p => Dispatcher.BeginInvoke(new Action(() => ShowApplyProgress(p))),
                 Log = App.LogToFile
             };
@@ -249,6 +280,13 @@ public partial class GameSettingsWindow : Window
             PUpdate.Visibility = Visibility.Collapsed;
             RefreshUpdateButton();
         }
+    }
+
+    private void ShowClosingSteam(int seconds)
+    {
+        if (_updateCts == null || !BUpdateCancel.IsEnabled) return;
+        TUpdateStatus.Text = "Closing Steam... " + seconds + " s of up to " + SteamCloser.TimeoutSeconds + " s.";
+        TUpdateDetail.Visibility = Visibility.Collapsed;
     }
 
     private void ShowApplyProgress(ApplyProgress p)

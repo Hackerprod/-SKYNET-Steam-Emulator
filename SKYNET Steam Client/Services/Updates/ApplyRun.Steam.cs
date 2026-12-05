@@ -4,9 +4,9 @@ using SKYNET.Content;
 namespace SKYNET.Client.Services.Updates;
 
 /// <summary>
-/// The Steam part of a run: with the per-game option on, an install owned by a Steam library is updated like any other and, once every
-/// file is verified, Steam's own state file is made to say so. Steam must be closed for the whole run (steam.exe and steamwebhelper.exe), it
-/// is looked at again before every file swap and right before the state file is written. A cut between the files and the state file
+/// The Steam part of a run: an install owned by a Steam library whose layout allows it is updated like any other and, once every
+/// file is verified, Steam's own state file is made to say so. Steam must be closed while files change (steam.exe and steamwebhelper.exe; the
+/// window may close it first, see <see cref="ApplyRequest.EnsureSteamClosed"/>), it is looked at again before every file swap and right before the state file is written. A cut between the files and the state file
 /// leaves a record that the next UPDATE finishes (the version guard does not skip that step).
 /// </summary>
 internal sealed partial class ApplyRun
@@ -28,18 +28,31 @@ internal sealed partial class ApplyRun
             throw new ApplyStop(R(ApplyOutcome.SteamOpen, "Steam is running. Close it and press UPDATE to continue; nothing more was changed. (steamwebhelper can take a few seconds to exit.)", true));
     }
 
-    /// <summary>Called at the start: an install owned by Steam is updated only with the option on and a layout whose state file can be recorded.</summary>
+    /// <summary>Called at the start: an install owned by Steam is updated only in a layout whose state file can be recorded.</summary>
     private ApplyResult? SteamEntry()
     {
         if (!UpdateLayout.IsSteamManaged(_root, _req.AppId)) return null;
-        if (!_req.AllowSteamUpdate)
-            return R(ApplyOutcome.SteamManaged, "This install belongs to Steam: update it from Steam, or allow SKYNET to update it in this game's settings. SKYNET only checks.");
         _acfPath = UpdateLayout.FindSteamAcf(_root, _req.AppId);
         if (_acfPath == null)
             return R(ApplyOutcome.SteamManaged, "This Steam install is not laid out as steamapps\\common\\<game> with its appmanifest beside it, so SKYNET cannot record an update in Steam. Update it from Steam.");
         _writer = new SteamAcfWriter(_req.SteamRunning, _req.Now, _req.AcfHook);
-        if (_req.SteamRunning()) return R(ApplyOutcome.SteamOpen, SteamOpenMessage);
+        // with a confirmed close the decision is deferred to the moment files are about to change
+        if (_req.EnsureSteamClosed == null && _req.SteamRunning()) return R(ApplyOutcome.SteamOpen, SteamOpenMessage);
         return null;
+    }
+
+    /// <summary>Right before the first file changes (and before the state-file-only step): Steam is closed through the confirmed request. Null: go on (CheckSteam still decides before every swap).</summary>
+    private async Task<ApplyResult?> EnsureSteamClosedAsync(CancellationToken ct)
+    {
+        if (!SteamMode || _req.EnsureSteamClosed == null || !_req.SteamRunning()) return null;
+        var o = await _req.EnsureSteamClosed(ct).ConfigureAwait(false);
+        switch (o.Result)
+        {
+            case SteamCloseResult.Closed:
+            case SteamCloseResult.NotRunning: return null;
+            case SteamCloseResult.Cancelled: return R(ApplyOutcome.Cancelled, o.Message, true);
+            default: return R(ApplyOutcome.SteamOpen, o.Message, true);
+        }
     }
 
     // Steam install: what the version guard decides is refined by what Steam's state file says.

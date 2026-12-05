@@ -8,11 +8,9 @@ internal sealed class UpdateStatus
 {
     public UpdateState State { get; set; }
     public bool ManagedBySteam { get; set; }
-    /// <summary>A Steam install and the per-game option is on.</summary>
-    public bool SteamOptionOn { get; set; }
     /// <summary>The install is a Steam library folder whose state file SKYNET can record an update in.</summary>
     public bool SteamAcfSupported { get; set; }
-    /// <summary>A Steam install that UPDATE may change: the option is on, the layout is supported and the server publishes Steam's state.</summary>
+    /// <summary>A Steam install that UPDATE may change: the layout is supported and the server publishes Steam's state.</summary>
     public bool SteamUpdateOffered { get; set; }
     public bool Verified { get; set; }
     /// <summary>An update begun by this launcher was not finished (install.json says updating or needs-repair).</summary>
@@ -80,9 +78,12 @@ internal sealed class UpdateStatus
         if (State == UpdateState.UpdateAvailable && Verified && ChangedFiles > 0 && LocalVersion != 0 && LocalVersion == ServerVersion && !HotfixBuild && (!ManagedBySteam || SteamUpdateOffered)) text += " The version matches but files differ: UPDATE repairs them.";
         if (Unfinished && (!ManagedBySteam || SteamUpdateOffered) && (State == UpdateState.UpToDate || State == UpdateState.UpdateAvailable)) text += " A previous update was not finished: UPDATE checks every file against the server and finishes it.";
         if (ManagedBySteam && State != UpdateState.Unsupported)
-            text += SteamUpdateOffered ? " This install belongs to Steam: close Steam before UPDATE; SKYNET changes the files and records it in Steam."
-                : SteamOptionOn ? " This install belongs to Steam and SKYNET cannot record an update in it here: update it from Steam; SKYNET only checks."
-                : " This install belongs to Steam: update it from Steam; SKYNET only checks.";
+        {
+            var known = State == UpdateState.UpToDate || State == UpdateState.UpdateAvailable;
+            if (SteamUpdateOffered) text += " This install belongs to Steam: UPDATE asks to close Steam if it is running, then changes the files and records it in Steam.";
+            else if (!SteamAcfSupported) text += " This install belongs to Steam and is not laid out as steamapps\\common\\<game> with its appmanifest beside it, so SKYNET cannot record an update in it: update it from Steam; SKYNET only checks.";
+            else if (known) text += " This install belongs to Steam and the server does not publish Steam's state for this version, so SKYNET cannot record an update in it: update it from Steam; SKYNET only checks.";
+        }
         return text;
     }
 }
@@ -93,8 +94,6 @@ internal sealed class UpdateCheckRequest
     public uint AppId { get; set; }
     public string BaseUrl { get; set; } = "";
     public bool FullCheck { get; set; }
-    /// <summary>The per-game option (see <see cref="ApplyRequest.AllowSteamUpdate"/>).</summary>
-    public bool AllowSteamUpdate { get; set; }
 }
 
 /// <summary>Runs one read-only check: layout, local version, server info, manifest, comparison. Never writes to the game folder.</summary>
@@ -118,8 +117,7 @@ internal static class UpdateChecker
 
         status.Root = root;
         status.ManagedBySteam = UpdateLayout.IsSteamManaged(root, req.AppId);
-        status.SteamOptionOn = status.ManagedBySteam && req.AllowSteamUpdate;
-        status.SteamAcfSupported = status.SteamOptionOn && UpdateLayout.FindSteamAcf(root, req.AppId) != null;
+        status.SteamAcfSupported = status.ManagedBySteam && UpdateLayout.FindSteamAcf(root, req.AppId) != null;
         status.LocalVersion = UpdateLayout.ReadClientVersion(root);
         var recHeader = InstallRecord.ReadHeader(root);
         var recordState = recHeader?.State;

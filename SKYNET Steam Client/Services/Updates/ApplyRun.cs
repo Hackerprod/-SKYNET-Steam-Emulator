@@ -285,7 +285,9 @@ internal sealed partial class ApplyRun
             var again = Guard(_manifest.ClientVersion != 0 ? _manifest.ClientVersion : info.ClientVersion, info.BuildId);
             if (!again.Proceed) return FromGuard(again);
             if (!_acfOnly) return R(ApplyOutcome.AlreadyCurrent, "You already have the server's version, and every file matches it.");
-            return AcfOnly(TakeLock());
+            var acfLock = TakeLock();
+            if (acfLock == null) { var stopAcf = await EnsureSteamClosedAsync(ct).ConfigureAwait(false); if (stopAcf != null) return stopAcf; }
+            return AcfOnly(acfLock);
         }
 
         var staging = Path.Combine(InstallRecord.Folder(_root), "staging");
@@ -325,6 +327,8 @@ internal sealed partial class ApplyRun
 
         var lockFailure = TakeLock();
         if (lockFailure != null) return lockFailure;
+        var steamStop = await EnsureSteamClosedAsync(ct).ConfigureAwait(false);
+        if (steamStop != null) return steamStop;
 
         var prev = InstallRecord.ReadHeader(_root) ?? new InstallHeader();
         var fromVersion = UpdateLayout.ReadClientVersion(_root);

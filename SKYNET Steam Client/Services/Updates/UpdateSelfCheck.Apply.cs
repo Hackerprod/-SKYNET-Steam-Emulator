@@ -169,7 +169,7 @@ internal static partial class UpdateSelfCheck
         public Func<int, CancellationToken, Task>? DelayFn;
         public Action? BeforeFinish;
         public Action<string>? Log;
-        public bool Allow;
+        public Func<CancellationToken, Task<SteamCloseOutcome>>? EnsureClosed;
         public Func<bool> SteamRunning = () => false;
         public Action? BeforeAcf;
         public Action<string>? AcfHook;
@@ -182,7 +182,7 @@ internal static partial class UpdateSelfCheck
                 Processes = () => Procs, MinMargin = 1024 * 1024, BeforeFinish = BeforeFinish, Log = Log,
                 Delay = DelayFn ?? ((ms, c) => { lock (Delays) Delays.Add(ms); c.ThrowIfCancellationRequested(); return Task.CompletedTask; }),
                 Progress = p => OnProgress?.Invoke(p),
-                AllowSteamUpdate = Allow, SteamRunning = SteamRunning, BeforeAcf = BeforeAcf, AcfHook = AcfHook, AltBackupFolder = Alt,
+                EnsureSteamClosed = EnsureClosed, SteamRunning = SteamRunning, BeforeAcf = BeforeAcf, AcfHook = AcfHook, AltBackupFolder = Alt,
                 Now = () => new DateTimeOffset(2026, 12, 4, 13, 0, 0, TimeSpan.Zero)
             }, ct);
         }

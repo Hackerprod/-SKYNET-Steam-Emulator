@@ -101,10 +101,6 @@
                                 ToolTip="Reads every file and compares its contents with the server. Can take a long while on a big game; you can cancel." />
                         <Button x:Name="BCheckCancel" Content="CANCEL CHECK" Style="{StaticResource GhostButton}" Click="CheckCancel_Click" Visibility="Collapsed" Margin="0,0,10,6" />
                     </WrapPanel>
-                    <CheckBox x:Name="CSteamUpdate" Content="Allow SKYNET to update this Steam install" Click="SteamOption_Click"
-                              ToolTip="Off: an install owned by Steam is only checked. On: UPDATE changes its files and then records the new version in Steam's own file, only with Steam closed." />
-                    <TextBlock Text="Only for installs in a Steam library. Close Steam first; Steam may still want to verify the game, so turn off its automatic updates for Dota 2."
-                               Foreground="{StaticResource SkynetMuted}" FontSize="11" TextWrapping="Wrap" Margin="20,3,0,6" />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
