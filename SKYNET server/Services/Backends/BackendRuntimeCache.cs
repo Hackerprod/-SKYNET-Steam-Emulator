@@ -31,6 +31,11 @@ public sealed class BackendRuntimeCache : IDisposable
         public DateTime? LoadedUtc;
         public string? Error;
 
+        /// <summary>Set when the runtime was discarded after a failed initialization: the same sources are not rebuilt before this time (null for ordinary build errors, which wait for a source change).</summary>
+        public DateTime? RetryAfterUtc;
+
+        public int FailureCount;
+
         /// <summary>Incremented every time a runtime is disposed; a WebSocket connection belongs to the generation its <c>open</c> ran in.</summary>
         public int Generation;
 
@@ -98,6 +103,8 @@ public sealed class BackendRuntimeCache : IDisposable
                     slot.Runtime = null;
                     slot.Key = null;
                     slot.Error = null;
+                    slot.RetryAfterUtc = null;
+                    slot.FailureCount = 0;
                     slot.LoadedUtc = null;
                 }
                 finally
@@ -155,7 +162,13 @@ public sealed class BackendRuntimeCache : IDisposable
             try
             {
                 slot.Runtime!.InvokeAsync<bool>(definition.Id, "handle").GetAwaiter().GetResult();
+                slot.FailureCount = 0;
                 return exchange.Response;
+            }
+            catch (Exception ex)
+            {
+                DiscardIfUnusable(definition.Id, slot, ex);
+                throw;
             }
             finally
             {
@@ -198,6 +211,13 @@ public sealed class BackendRuntimeCache : IDisposable
                     slot.WsMissing = true;
                     return new WsInvocation(slot.Generation, false, true, null);
                 }
+                catch (Exception ex)
+                {
+                    DiscardIfUnusable(definition.Id, slot, ex);
+                    throw;
+                }
+
+                slot.FailureCount = 0;
 
                 if (ws.Kind == "open" && ws.Accepted)
                 {
@@ -239,18 +259,59 @@ public sealed class BackendRuntimeCache : IDisposable
         };
     }
 
+    /// <summary>
+    /// A failed initialization of the module (top-level script error, limit, timeout) makes the runtime unusable. Under the module lock the runtime is released and disposed, the original
+    /// failure is logged once, and the same sources are rebuilt on a later call only after a bounded backoff; edited sources rebuild at once.
+    /// </summary>
+    private void DiscardIfUnusable(string id, Slot slot, Exception failure)
+    {
+        var runtime = slot.Runtime;
+        if (runtime == null || runtime.IsReusable)
+        {
+            return;
+        }
+
+        slot.Runtime = null;
+        slot.LoadedUtc = null;
+        slot.Error = "module initialization failed: " + (runtime.InitializationFailure?.Message ?? failure.Message);
+        slot.FailureCount = Math.Min(slot.FailureCount + 1, 30);
+        slot.RetryAfterUtc = DateTime.UtcNow + TimeSpan.FromSeconds(Math.Min(1L << Math.Min(slot.FailureCount - 1, 5), 30));
+        _logger.LogError(runtime.InitializationFailure ?? failure, "Backend module {Module}: initialization failed; the runtime is discarded and will be rebuilt", id);
+        _trace.Note(id, "error", slot.Error);
+        Release(id, slot);
+        try
+        {
+            runtime.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Releasing the discarded runtime of backend module {Module} failed", id);
+        }
+    }
+
     private void Refresh(Slot slot, BackendDefinition definition)
     {
         var key = SourceKey(definition);
         if (slot.Key == key)
         {
-            if (slot.Runtime == null)
+            if (slot.Runtime != null)
+            {
+                return;
+            }
+
+            if (slot.RetryAfterUtc == null || DateTime.UtcNow < slot.RetryAfterUtc)
             {
                 throw new InvalidOperationException(slot.Error ?? "module is not loaded");
             }
 
-            return;
+            // The backoff after a failed initialization has expired: build the same sources again.
         }
+        else
+        {
+            slot.FailureCount = 0;
+        }
+
+        slot.RetryAfterUtc = null;
 
         slot.Key = key;
         slot.Error = null;

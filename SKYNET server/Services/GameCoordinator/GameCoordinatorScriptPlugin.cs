@@ -19,6 +19,9 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
     private readonly Dictionary<uint, CachedScript> _cache = new();
     // Mirror of the switch, guarded by _cacheSync: apps whose runtime must not be (re)built. Set by Unload, cleared by Reload.
     private readonly HashSet<uint> _unloaded = new();
+    // Apps whose runtime was discarded after a failed initialization (guarded by _cacheSync); bounded by the number of coordinators.
+    private readonly Dictionary<uint, BuildFailure> _failures = new();
+    private sealed record BuildFailure(string CacheKey, DateTime RetryAfterUtc, int Count);
     private readonly GameCoordinatorSwitchService? _switch;
     private readonly object _runtimeInfoSync = new();
     private readonly Dictionary<uint, AppRuntimeFacts> _facts = new();
@@ -92,10 +95,11 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
             return new ApiGCExchangeResponse { Handled = false };
         }
 
+        CachedScript? cacheEntry = null;
         try
         {
             TestHook?.Invoke("before-runtime", context.AppId);
-            var cacheEntry = GetRunnableScript(app);
+            cacheEntry = GetRunnableScript(app);
             if (cacheEntry == null)
             {
                 // Disabled (or being disabled): no runtime is built and no script runs.
@@ -138,6 +142,7 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
                 context.AppId, request.MessageType);
             _trace.Record("error", context.AppId, context.SteamId, request.MessageType, 0, ex.ToString());
             NoteError(context.AppId, ex);
+            DiscardIfUnusable(context.AppId, cacheEntry);
             return new ApiGCExchangeResponse { Handled = false };
         }
     }
@@ -154,7 +159,8 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
         List<uint> appIds;
         lock (_cacheSync)
         {
-            appIds = _cache.Keys.ToList();
+            // An app whose runtime was discarded after a failed initialization stays in the tick set: its rebuild is retried with a backoff.
+            appIds = _cache.Keys.Concat(_failures.Keys).Distinct().ToList();
         }
 
         foreach (var appId in appIds)
@@ -170,9 +176,10 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
                 continue;
             }
 
+            CachedScript? cacheEntry = null;
             try
             {
-                var cacheEntry = GetRunnableScript(app);
+                cacheEntry = GetRunnableScript(app);
                 if (cacheEntry == null)
                 {
                     continue;
@@ -198,9 +205,11 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
                             .InvokeAsync<object?>(appId.ToString(), "tick")
                             .GetAwaiter()
                             .GetResult();
+                        ClearFailure(appId);
                     }
                     catch (InvalidOperationException ex) when (ex.Message.Contains("Function 'tick' not found", StringComparison.Ordinal))
                     {
+                        ClearFailure(appId);
                     }
                     finally
                     {
@@ -213,7 +222,69 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
                 _logger.LogError(ex, "GC script tick failed for app {AppId}", appId);
                 _trace.Record("error", appId, 0, 0, 0, $"tick: {ex.Message}");
                 NoteError(appId, ex);
+                DiscardIfUnusable(appId, cacheEntry);
             }
+        }
+    }
+
+    // A failed initialization of the modules makes the runtime unusable (IsReusable false): every later call would only throw TypeSharpModuleInitializationException.
+    // The entry is evicted and released only if the cache still holds that same instance (a concurrent rebuild may have replaced it), the original failure is logged
+    // once (by whoever evicts it), and the next build is delayed by a bounded backoff unless the sources changed. The failed exchange is not retried.
+    private void DiscardIfUnusable(uint appId, CachedScript? entry)
+    {
+        if (entry == null || entry.Runtime.IsReusable)
+        {
+            return;
+        }
+
+        var evicted = false;
+        lock (_cacheSync)
+        {
+            if (_cache.TryGetValue(appId, out var current) && ReferenceEquals(current, entry))
+            {
+                _cache.Remove(appId);
+                current.Disposed = true;
+                evicted = true;
+                _failures.TryGetValue(appId, out var previous);
+                var count = Math.Min((previous?.Count ?? 0) + 1, 30);
+                var delay = TimeSpan.FromSeconds(Math.Min(1L << Math.Min(count - 1, 5), 30));
+                _failures[appId] = new BuildFailure(entry.CacheKey, DateTime.UtcNow + delay, count);
+            }
+        }
+
+        if (!evicted)
+        {
+            return;
+        }
+
+        _logger.LogError(entry.Runtime.InitializationFailure, "GC script initialization failed for app {AppId}; the runtime is discarded and will be rebuilt", appId);
+        try
+        {
+            lock (entry.Sync)
+            {
+                entry.Runtime.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Releasing the discarded GC runtime of app {AppId} failed", appId);
+        }
+    }
+
+    private void ClearFailure(uint appId)
+    {
+        lock (_cacheSync)
+        {
+            _failures.Remove(appId);
+        }
+    }
+
+    /// <summary>Self-check seam: whether the cache holds a runtime for the app and whether a discarded runtime is waiting to be rebuilt.</summary>
+    internal (bool Cached, bool FailureRecorded) TestCacheState(uint appId)
+    {
+        lock (_cacheSync)
+        {
+            return (_cache.ContainsKey(appId), _failures.ContainsKey(appId));
         }
     }
 
@@ -250,6 +321,12 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
             if (_cache.TryGetValue(appId, out var cached) && cached.CacheKey == cacheKey)
             {
                 return cached;
+            }
+
+            // The last runtime of these exact sources failed to initialize: do not rebuild it before the backoff expires. Changed sources rebuild at once.
+            if (_failures.TryGetValue(appId, out var failure) && failure.CacheKey == cacheKey && DateTime.UtcNow < failure.RetryAfterUtc)
+            {
+                return null;
             }
 
             _codec.ConfigureApp(app, typeof(GameCoordinatorScriptPlugin).Assembly);
@@ -506,6 +583,7 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
 
     private void NoteOk(uint appId)
     {
+        ClearFailure(appId);
         lock (_runtimeInfoSync)
         {
             GetFacts(appId).LastOkAtUtc = DateTime.UtcNow;

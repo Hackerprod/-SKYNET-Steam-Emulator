@@ -303,6 +303,33 @@ public static class BackendSelfCheck
             log("SKIP no module of the repository to compile");
         }
 
+        // A module whose top-level code throws leaves an unusable runtime: the call fails with the original error, the runtime is discarded, and edited sources run again.
+        {
+            var failFolder = Path.Combine(root, "initfail", "failing");
+            Directory.CreateDirectory(failFolder);
+            var failMain = Path.Combine(failFolder, "main.ts");
+            File.WriteAllText(failMain, "const config: any = null;\nconfig.name;\nexport function handle(): number {\n    return 1;\n}\n");
+            File.SetLastWriteTimeUtc(failMain, new DateTime(2026, 1, 1, 0, 0, 1, DateTimeKind.Utc));
+            var failing = new BackendDefinition("failing", "failing", true, [], ["api.failing.test"], failFolder, null, []);
+            var failRequest = new BackendRequest("GET", "api.failing.test", "/", "", new List<string[]>(), Array.Empty<byte>(), "s", "127.0.0.1", 1, true);
+            Exception? firstFailure = null;
+            try { runtimes.Invoke(failing, failRequest); } catch (Exception ex) { firstFailure = ex; }
+            check(firstFailure != null && firstFailure is not TypeSharp.VM.Interpreter.TypeSharpModuleInitializationException && !runtimes.Holds("failing"),
+                "init failure: the first call fails with the original script error and the runtime is discarded" + (firstFailure == null ? string.Empty : " (" + firstFailure.Message + ")"));
+            Exception? secondFailure = null;
+            try { runtimes.Invoke(failing, failRequest); } catch (Exception ex) { secondFailure = ex; }
+            check(secondFailure != null && !runtimes.Holds("failing"), "init failure: inside the backoff the same sources are not rebuilt");
+            File.WriteAllText(failMain, "export function handle(): boolean {\n    return true;\n}\n\nexport function other(): number { return 2; }\n");
+            File.SetLastWriteTimeUtc(failMain, new DateTime(2026, 1, 1, 0, 0, 2, DateTimeKind.Utc));
+            Exception? afterEdit = null;
+            try { runtimes.Invoke(failing, failRequest); } catch (Exception ex) { afterEdit = ex; }
+            check(afterEdit == null && runtimes.Holds("failing"), "init failure: edited sources run again without a restart" + (afterEdit == null ? string.Empty : " (" + afterEdit.Message + ")"));
+            Exception? healthyAgain = null;
+            try { runtimes.Invoke(failing, failRequest); } catch (Exception ex) { healthyAgain = ex; }
+            check(healthyAgain == null && runtimes.Holds("failing"), "init failure: without a failure the runtime is kept between calls");
+            try { Directory.Delete(Path.Combine(root, "initfail"), recursive: true); } catch { /* best effort */ }
+        }
+
         var caDir = Path.Combine(root, "NetRelay");
         using var ca = new NetRelayCa(caDir);
         using var upstreamCert = NetRelaySelfCheck.SelfSigned("upstream.test");

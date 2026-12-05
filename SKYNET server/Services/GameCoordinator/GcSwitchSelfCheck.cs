@@ -38,6 +38,7 @@ public static partial class GcSwitchSelfCheck
         {
             var fixture = new Fixture(work);
             RunCore(fixture, Check, write);
+            RunInitFailure(fixture, Check, write);
             RunHttp(fixture, Check, write);
         }
         catch (Exception ex)
@@ -192,6 +193,76 @@ public static partial class GcSwitchSelfCheck
         check(profileBefore.AccountId == profileAfter.AccountId && profileAfter.AccountId == 15892202, "re-enable: durable state written before the disable is still there");
         check(f.Catalog.Get(Dota) is { Enabled: true, State: GcCatalogService.StateActive or GcCatalogService.StateIdle, ChangedBy: "alice" }, "catalog: the row of a re-enabled coordinator shows its state and who changed it");
         write("core checks done");
+    }
+
+    // A module whose top-level code throws makes the runtime generation unusable (IsReusable false): the host logs the original failure once, discards the entry,
+    // does not retry the failed exchange, and rebuilds when the sources change (or after the backoff) without a restart.
+    private static void RunInitFailure(Fixture f, Action<bool, string> check, Action<string> write)
+    {
+        const uint App = 4243;
+        var logger = new CountingLogger<GameCoordinatorScriptPlugin>();
+        var plugin = new GameCoordinatorScriptPlugin(new CheckEnvironment(Path.Combine(f.Work, "content")), logger, f.Trace);
+        var folder = Path.Combine(f.GcRoot, App.ToString());
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "gc.json"), "{ \"appId\": 4243, \"name\": \"Init failure\" }");
+        var main = Path.Combine(folder, "main.ts");
+        File.WriteAllText(main, "const config: any = null;\nconfig.name;\nexport function handle(): boolean {\n    reply(1, new Uint8Array([1]), false);\n    return true;\n}\n");
+        File.SetLastWriteTimeUtc(main, new DateTime(2026, 1, 1, 0, 0, 1, DateTimeKind.Utc));
+
+        var first = plugin.Exchange(f.Context(App, PlayerSteamId), f.Request(App, 1, PlayerSteamId));
+        var info = plugin.GetRuntimeInfo(App);
+        var state = plugin.TestCacheState(App);
+        check(!first.Handled && info is { ErrorCount: 1 } && info.LastError != null && !info.LastError.Contains("initializ", StringComparison.OrdinalIgnoreCase),
+            $"init failure: the first call fails with the original script error ({info?.LastError})");
+        check(!state.Cached && state.FailureRecorded && logger.Errors == 2, $"init failure: the entry is discarded and the failure is logged once more by the host ({logger.Errors} error log(s))");
+
+        var again = plugin.Exchange(f.Context(App, PlayerSteamId), f.Request(App, 1, PlayerSteamId));
+        check(!again.Handled && plugin.GetRuntimeInfo(App)!.ErrorCount == 1 && logger.Errors == 2, "init failure: the same sources are not rebuilt or retried inside the backoff and nothing is logged again");
+
+        plugin.Tick();
+        check(plugin.GetRuntimeInfo(App)!.ErrorCount == 1 && logger.Errors == 2, "init failure: the tick keeps the app id but does not rebuild inside the backoff");
+
+        File.WriteAllText(main, "export function handle(): boolean {\n    reply(1, new Uint8Array([2, 3]), false);\n    return true;\n}\n\nexport function tick(): void {\n}\n");
+        File.SetLastWriteTimeUtc(main, new DateTime(2026, 1, 1, 0, 0, 2, DateTimeKind.Utc));
+        var fixedReply = plugin.Exchange(f.Context(App, PlayerSteamId), f.Request(App, 1, PlayerSteamId));
+        check(fixedReply.Handled && fixedReply.Messages.Count == 1 && plugin.TestCacheState(App) is { Cached: true, FailureRecorded: false },
+            "init failure: with changed sources the next call works without restarting the server");
+
+        File.WriteAllText(main, "const config: any = null;\nconfig.other;\nexport function handle(): boolean {\n    return true;\n}\n\nexport function tick(): void {\n}\n");
+        File.SetLastWriteTimeUtc(main, new DateTime(2026, 1, 1, 0, 0, 3, DateTimeKind.Utc));
+        plugin.Tick();
+        var tickState = plugin.TestCacheState(App);
+        check(!tickState.Cached && tickState.FailureRecorded, "init failure: a failing tick discards the entry too and the app id stays in the tick set");
+        File.WriteAllText(main, "export function handle(): boolean {\n    return true;\n}\n");
+        File.SetLastWriteTimeUtc(main, new DateTime(2026, 1, 1, 0, 0, 4, DateTimeKind.Utc));
+        plugin.Tick();
+        check(plugin.TestCacheState(App) is { Cached: true, FailureRecorded: false }, "init failure: the next tick rebuilds the repaired sources");
+
+        // No failure: the healthy Dota and sample coordinators keep their runtime and report no error.
+        const uint Healthy = 4244;
+        var healthy = Path.Combine(f.GcRoot, Healthy.ToString());
+        Directory.CreateDirectory(healthy);
+        File.WriteAllText(Path.Combine(healthy, "gc.json"), "{ \"appId\": 4244, \"name\": \"Healthy\" }");
+        File.WriteAllText(Path.Combine(healthy, "main.ts"), "export function handle(): boolean {\n    reply(1, new Uint8Array([1]), false);\n    return true;\n}\n");
+        var errorsBefore = logger.Errors;
+        var okReply = plugin.Exchange(f.Context(Healthy, PlayerSteamId), f.Request(Healthy, 1, PlayerSteamId));
+        var okSecond = plugin.Exchange(f.Context(Healthy, PlayerSteamId), f.Request(Healthy, 1, PlayerSteamId));
+        check(okReply.Handled && okSecond.Handled && plugin.TestCacheState(Healthy) is { Cached: true, FailureRecorded: false } && logger.Errors == errorsBefore && plugin.GetRuntimeInfo(Healthy)!.ErrorCount == 0,
+            "init failure: without a failure nothing changes (runtime kept, nothing recorded, nothing logged)");
+        try { Directory.Delete(healthy, recursive: true); } catch { /* best effort */ }
+        try { Directory.Delete(folder, recursive: true); } catch { /* best effort */ }
+        write("init failure checks done");
+    }
+
+    private sealed class CountingLogger<T> : ILogger<T>
+    {
+        public int Errors;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel >= LogLevel.Error) Interlocked.Increment(ref Errors);
+        }
     }
 
     // The HTTP gating of the admin page (anonymous, non-admin, CSRF, body cap) lives in GcSwitchSelfCheck.Http.cs.
