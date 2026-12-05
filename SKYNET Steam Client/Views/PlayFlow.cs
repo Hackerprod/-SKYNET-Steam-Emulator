@@ -17,6 +17,9 @@ public static class PlayFlow
     public static async Task<LaunchResult?> PlayAsync(Window owner, GameEntry game, WebUser? user)
     {
         var cfg = App.Store.Config;
+        // A half-applied update is a warning, never a wall: the player decides, and UPDATE in the game's settings finishes it.
+        var unfinished = SKYNET.Client.Services.Updates.InstallRecord.UnfinishedMessage(game.ExecutablePath);
+        if (unfinished != null && !Dialog.Confirm(owner, "Unfinished update", unfinished, "LAUNCH ANYWAY", cancelIsDefault: true)) return null;
         if (user?.IsAdmin != true || cfg.Emulation)
         {
             // One query per launch, off the UI thread; the certificate step and the launch both use its answer.

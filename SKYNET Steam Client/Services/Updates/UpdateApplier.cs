@@ -3,7 +3,7 @@ namespace SKYNET.Client.Services.Updates;
 internal enum ApplyOutcome
 {
     Done, AlreadyCurrent, LocalNewer, CannotDetermine, SteamManaged, Unsupported, GameRunning, AnotherUpdate, NotSignedIn,
-    NoNetwork, NoIndex, ServerBusy, NotEnoughSpace, DiskFull, FileInUse, UnsafePath, BadManifest, Cancelled, Failed
+    NoNetwork, NoIndex, ServerBusy, NotEnoughSpace, DiskFull, FileInUse, AccessDenied, PathTooLong, UnsafePath, BadManifest, Cancelled, Failed
 }
 
 internal sealed class ApplyResult
@@ -46,6 +46,8 @@ internal sealed class ApplyRequest
     public Func<int, CancellationToken, Task> Delay { get; set; } = (ms, ct) => Task.Delay(ms, ct);
     public long MinMargin { get; set; } = DiskSpace.DefaultMinMargin;
     public int LockWaitMs { get; set; } = 30000;
+    /// <summary>Called when the files are all in place and the record is about to be finished (the self-check cuts here).</summary>
+    public Action? BeforeFinish { get; set; }
 }
 
 /// <summary>The settings window's decision on whether UPDATE can be offered, from the last check. Final authority stays with the runner.</summary>
@@ -55,6 +57,7 @@ internal static class UpdateGate
     {
         reason = "";
         if (s == null) { reason = "Run a check first."; return false; }
+        if (s.Unfinished && !s.ManagedBySteam && (s.State == UpdateState.UpToDate || s.State == UpdateState.UpdateAvailable) && !(s.LocalVersion > s.ServerVersion && s.ServerVersion != 0)) return true;
         if (s.ManagedBySteam) { reason = "This install belongs to Steam: update it from Steam. SKYNET only checks."; return false; }
         if (s.State != UpdateState.UpdateAvailable) { reason = s.State == UpdateState.UpToDate ? "Nothing to update." : "Not available right now."; return false; }
         if (s.LocalVersion != 0 && s.ServerVersion != 0 && s.LocalVersion >= s.ServerVersion)

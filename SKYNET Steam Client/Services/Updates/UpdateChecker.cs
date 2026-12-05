@@ -9,6 +9,8 @@ internal sealed class UpdateStatus
     public UpdateState State { get; set; }
     public bool ManagedBySteam { get; set; }
     public bool Verified { get; set; }
+    /// <summary>An update begun by this launcher was not finished (install.json says updating or needs-repair).</summary>
+    public bool Unfinished { get; set; }
     public uint LocalVersion { get; set; }
     public uint ServerVersion { get; set; }
     public int MissingFiles { get; set; }
@@ -50,6 +52,7 @@ internal sealed class UpdateStatus
                 default: text = "The check failed."; break;
             }
             if (Detail.Length > 0 && (State == UpdateState.Error || State == UpdateState.Unsupported)) text += " " + Detail;
+            if (Unfinished && !ManagedBySteam && (State == UpdateState.UpToDate || State == UpdateState.UpdateAvailable)) text += " A previous update was not finished: UPDATE checks every file against the server and finishes it.";
             if (ManagedBySteam && State != UpdateState.Unsupported) text += " This install belongs to Steam: update it from Steam; SKYNET only checks.";
             return text;
         }
@@ -86,6 +89,8 @@ internal static class UpdateChecker
         status.Root = root;
         status.ManagedBySteam = UpdateLayout.IsSteamManaged(root, req.AppId);
         status.LocalVersion = UpdateLayout.ReadClientVersion(root);
+        var recordState = InstallRecord.ReadHeader(root)?.State;
+        status.Unfinished = recordState == "updating" || recordState == "needs-repair";
 
         var bearer = await token(ct).ConfigureAwait(false);
         if (string.IsNullOrEmpty(bearer)) { status.State = UpdateState.NotSignedIn; return status; }

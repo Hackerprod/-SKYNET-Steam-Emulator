@@ -50,6 +50,7 @@ internal sealed partial class ApplyRun
         ContentPathRules.TryResolve(_root, rel, out var full);
         _current = rel;
         Report(true);
+        RecheckPath(rel, full);
         var count = ContentHasher.ChunkCount(file.Size);
         var staging = Path.Combine(InstallRecord.Folder(_root), "staging");
         var partPath = Path.Combine(staging, ApplyJournal.PartId(rel) + ".part");
@@ -226,6 +227,14 @@ internal sealed partial class ApplyRun
         return code == 32 || code == 33 || code == 5 || code == 1224 || ex is IOException;
     }
 
+    // The tree can change while an update runs: a folder turned into a link must not receive a write.
+    private void RecheckPath(string rel, string full)
+    {
+        if (!ContentPathRules.TryResolve(_root, rel, out var again) || !string.Equals(again, full, StringComparison.OrdinalIgnoreCase)
+            || PathSafety.HasReparse(_root, InstallRecord.Folder(_root)) || PathSafety.HasReparse(_root, full))
+            throw new ApplyStop(R(ApplyOutcome.UnsafePath, "A folder on the path of " + rel + " became a link or junction while updating, so it was not written. Nothing was lost; press UPDATE after removing the link.", true));
+    }
+
     private async Task CommitAsync(ManifestFile file, string dest, string partPath, CancellationToken ct)
     {
         var backup = Path.Combine(InstallRecord.Folder(_root), "backup", ApplyJournal.PartId(file.Path) + ".bak");
@@ -233,68 +242,93 @@ internal sealed partial class ApplyRun
         var waited = 0;
         var step = 200;
         var committed = false;
-        while (!committed)
+        var denied = false;
+        FileAttributes original = 0;
+        var wasReadOnly = false;
+        if (existed)
         {
-            var busy = Busy(false);
-            if (busy != null) throw new ApplyStop(R(ApplyOutcome.GameRunning, "The game was started while updating (" + busy + "). Close it and press UPDATE to continue.", true));
-            try
-            {
-                var dir = Path.GetDirectoryName(dest)!;
-                if (!Directory.Exists(dir))
-                {
-                    Directory.CreateDirectory(dir);
-                    if (PathSafety.HasReparse(_root, dest)) throw new ApplyStop(R(ApplyOutcome.UnsafePath, "A folder for " + file.Path + " is a link or junction, so it was not written.", true));
-                }
-                if (existed)
-                {
-                    _ops.ProbeExclusive(dest);
-                    if (File.Exists(backup)) _ops.Delete(backup);
-                    _ops.Replace(partPath, dest, backup);
-                }
-                else _ops.Move(partPath, dest);
-                committed = true;
-            }
-            catch (ApplyStop) { throw; }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-            {
-                if (DiskSpace.IsDiskFull(ex)) throw FromIo(ex, "replacing " + file.Path);
-                var code = ex.HResult & 0xFFFF;
-                if (code >= 1175 && code <= 1177 && RecoverAfterReplace(file, dest, partPath, backup, existed, out var done))
-                {
-                    if (done) { committed = true; break; }
-                }
-                if (waited >= _req.LockWaitMs)
-                    throw new ApplyStop(R(ApplyOutcome.FileInUse, file.Path + " is in use by another program (an antivirus or indexer?). The original is untouched; close it and press UPDATE to continue.", true));
-                await _req.Delay(step, ct).ConfigureAwait(false);
-                waited += step;
-                step = Math.Min(5000, step * 2);
-            }
+            try { original = File.GetAttributes(dest); wasReadOnly = (original & FileAttributes.ReadOnly) != 0; } catch (Exception) { }
         }
+        var success = false;
+        try
+        {
+            while (!committed)
+            {
+                var busy = Busy(false);
+                if (busy != null) throw new ApplyStop(R(ApplyOutcome.GameRunning, "The game was started while updating (" + busy + "). Close it and press UPDATE to continue.", true));
+                RecheckPath(file.Path, dest);
+                try
+                {
+                    var dir = Path.GetDirectoryName(dest)!;
+                    if (!Directory.Exists(dir))
+                    {
+                        Directory.CreateDirectory(dir);
+                        RecheckPath(file.Path, dest);
+                    }
+                    if (existed)
+                    {
+                        // a read-only file is the player's setting, not a lock: lift it for the swap and put it back afterwards
+                        if (wasReadOnly) File.SetAttributes(dest, original & ~FileAttributes.ReadOnly);
+                        _ops.ProbeExclusive(dest);
+                        if (File.Exists(backup)) _ops.Delete(backup);
+                        _ops.Replace(partPath, dest, backup);
+                    }
+                    else _ops.Move(partPath, dest);
+                    committed = true;
+                }
+                catch (ApplyStop) { throw; }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    if (DiskSpace.IsDiskFull(ex)) throw FromIo(ex, "replacing " + file.Path);
+                    var code = ex.HResult & 0xFFFF;
+                    denied = ex is UnauthorizedAccessException || code == 5;
+                    if (code >= 1175 && code <= 1177 && RecoverAfterReplace(file, dest, partPath, backup, existed, out var done))
+                    {
+                        if (done) { committed = true; break; }
+                    }
+                    if (waited >= _req.LockWaitMs)
+                    {
+                        throw new ApplyStop(denied
+                            ? R(ApplyOutcome.AccessDenied, "Windows denied access to " + file.Path + " (permissions or a protected file). The original is untouched; fix its permissions and press UPDATE to continue.", true)
+                            : R(ApplyOutcome.FileInUse, file.Path + " is in use by another program (an antivirus or indexer?). The original is untouched; close it and press UPDATE to continue.", true));
+                    }
+                    await _req.Delay(step, ct).ConfigureAwait(false);
+                    waited += step;
+                    step = Math.Min(5000, step * 2);
+                }
+            }
 
-        if (!Matches(dest, file))
-        {
-            // the new file did not read back right: put the previous one back
-            var restored = false;
-            try
+            if (!Matches(dest, file))
             {
-                if (existed && File.Exists(backup))
+                // the new file did not read back right: put the previous one back
+                var restored = false;
+                try
                 {
-                    if (File.Exists(dest)) _ops.Delete(dest);
-                    _ops.Move(backup, dest);
-                    restored = true;
+                    if (existed && File.Exists(backup))
+                    {
+                        if (File.Exists(dest)) _ops.Delete(dest);
+                        _ops.Move(backup, dest);
+                        restored = true;
+                    }
+                    else if (!existed)
+                    {
+                        if (File.Exists(dest)) _ops.Delete(dest);
+                        restored = true;
+                    }
                 }
-                else if (!existed)
-                {
-                    if (File.Exists(dest)) _ops.Delete(dest);
-                    restored = true;
-                }
+                catch (Exception) { }
+                var stop = R(ApplyOutcome.Failed, file.Path + " did not read back correctly after it was written" + (restored ? "; the previous copy was put back." : "; restoring the previous copy failed, the install needs a repair."), true);
+                stop.NeedsRepair = !restored;
+                throw new ApplyStop(stop);
             }
-            catch (Exception) { }
-            var stop = R(ApplyOutcome.Failed, file.Path + " did not read back correctly after it was written" + (restored ? "; the previous copy was put back." : "; restoring the previous copy failed, the install needs a repair."), true);
-            stop.NeedsRepair = !restored;
-            throw new ApplyStop(stop);
+            success = true;
         }
-        try { if (File.Exists(backup)) _ops.Delete(backup); } catch (Exception) { }
+        finally
+        {
+            // the player's read-only mark goes back on whichever file is at the destination now (the new one, or the restored original)
+            if (wasReadOnly) { try { if (File.Exists(dest)) File.SetAttributes(dest, File.GetAttributes(dest) | FileAttributes.ReadOnly); } catch (Exception) { } }
+            if (success) { try { if (File.Exists(backup)) _ops.Delete(backup); } catch (Exception) { } }
+        }
     }
 
     // File.Replace can fail half way (1175-1177). Look at what is left: put the original back, or accept a destination that already is the new file.

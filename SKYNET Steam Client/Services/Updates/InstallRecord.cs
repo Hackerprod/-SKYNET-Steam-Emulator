@@ -35,8 +35,8 @@ internal static class InstallRecord
         {
             var root = UpdateLayout.FindRoot(exePath);
             var state = root == null ? null : ReadHeader(root)?.State;
-            if (state == "updating") return "The update from the server was not finished, so the game files are a mix of two versions." + Environment.NewLine + "Open the game's settings and press UPDATE to finish it.";
-            if (state == "needs-repair") return "A file could not be restored after a failed update, so the game needs a repair." + Environment.NewLine + "Open the game's settings and press UPDATE to try again.";
+            if (state == "updating") return "The update from the server was not finished, so the game files are a mix of two versions." + Environment.NewLine + "Open the game's settings and press UPDATE to finish it, or launch anyway at your own risk.";
+            if (state == "needs-repair") return "A file could not be restored after a failed update, so the game needs a repair." + Environment.NewLine + "Open the game's settings and press UPDATE to repair it, or launch anyway at your own risk.";
         }
         catch (Exception) { }
         return null;

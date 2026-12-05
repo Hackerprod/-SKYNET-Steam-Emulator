@@ -16,7 +16,7 @@ internal static partial class UpdateSelfCheck
         public Func<long>? FreeFn;
         public int WriteFailAfter = -1, Writes, WriteCode = 0x70;
         public int OpenPartFailures;
-        public int ProbeFailures;
+        public int ProbeFailures, ProbeDenied;
         public int ReplaceFailures, ReplaceCode = 32, ReplaceCalls;
         public string PartialReplace = "";           // a File.Replace error code: really moves dest to backup, then throws it
         public bool CorruptAfterReplace;
@@ -34,6 +34,7 @@ internal static partial class UpdateSelfCheck
         }
         public override void ProbeExclusive(string dest)
         {
+            if (ProbeDenied > 0) { ProbeDenied--; throw new UnauthorizedAccessException("access denied"); }
             if (ProbeFailures > 0) { ProbeFailures--; throw new IOException("in use", Ioe(32)); }
             base.ProbeExclusive(dest);
         }
@@ -163,12 +164,13 @@ internal static partial class UpdateSelfCheck
         public UpdateClient? Client;
         public Func<CancellationToken, Task<string?>> Token = Tok;
         public Func<int, CancellationToken, Task>? DelayFn;
+        public Action? BeforeFinish;
         public Task<ApplyResult> Go(Fake f, string root, CancellationToken ct = default)
         {
             return UpdateApplier.ApplyAsync(new ApplyRequest
             {
                 ExePath = Exe(root), AppId = 570, BaseUrl = f.BaseUrl, Token = Token, Ops = Ops, Client = Client,
-                Processes = () => Procs, MinMargin = 1024 * 1024,
+                Processes = () => Procs, MinMargin = 1024 * 1024, BeforeFinish = BeforeFinish,
                 Delay = DelayFn ?? ((ms, c) => { lock (Delays) Delays.Add(ms); c.ThrowIfCancellationRequested(); return Task.CompletedTask; }),
                 Progress = p => OnProgress?.Invoke(p)
             }, ct);
@@ -575,8 +577,110 @@ internal static partial class UpdateSelfCheck
         h.Token = Tok;
         Check(fake.Methods.All(m => m == "GET"), "client: every request of the whole run was a GET");
 
+        await AdversarialChecks(work, fake, A, B);
+
         // ---------- a real process killed mid-update
         await KillChild(work, fake, A, B);
+    }
+
+    private static void Junction(string link, string target)
+    {
+        var mk = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c mklink /J \"" + link + "\" \"" + target + "\"") { UseShellExecute = false, CreateNoWindow = true })!;
+        mk.WaitForExit(15000);
+    }
+
+    // Failures a user can hit for real: every one must leave UPDATE working and the game with a way out.
+    private static async Task AdversarialChecks(string work, Fake fake, List<Entry> A, List<Entry> B)
+    {
+        var h = new Harness();
+        ApplyResult r;
+        Serve(fake, B, 7007, "mB", 200);
+
+        // adv1: cut after steam.inf was replaced, before the record is finished
+        var root1 = NewInstall(work, "adv1", A);
+        h.BeforeFinish = () => throw new IOException("the disk went away");
+        r = await h.Go(fake, root1);
+        h.BeforeFinish = null;
+        Check(r.Outcome == ApplyOutcome.Failed && r.Resumable && Is(root1, B[0]) && InstallRecord.ReadHeader(root1)?.State == "updating", "adv1: a fault after steam.inf was replaced leaves the record 'updating' and says so (" + r.Message + ")");
+        var stuck = new UpdateStatus { State = UpdateState.UpToDate, Unfinished = true, LocalVersion = 7007, ServerVersion = 7007 };
+        Check(UpdateGate.CanUpdate(stuck, out _) && stuck.Headline.Contains("not finished"), "adv1: UPDATE is enabled in that state and the text says what it does");
+        Check(InstallRecord.UnfinishedMessage(Exe(root1))!.Contains("launch anyway"), "adv1: the game is offered a 'launch anyway' way out with the reason");
+        r = await h.Go(fake, root1);
+        Check(r.Ok && r.Message.Contains("completed") && TreeIs(root1, B) && InstallRecord.ReadHeader(root1)?.State == "clean" && InstallRecord.ReadFiles(root1) != null && InstallRecord.UnfinishedMessage(Exe(root1)) == null, "adv1: UPDATE verifies by hash and finishes the record instead of saying 'already current' (" + r.Message + ")");
+        Check((await h.Go(fake, root1)).Outcome == ApplyOutcome.AlreadyCurrent, "adv1: afterwards it is a normal up-to-date install");
+        var root1b = NewInstall(work, "adv1b", B);
+        Directory.CreateDirectory(InstallRecord.Folder(root1b));
+        InstallRecord.WriteHeader(root1b, 570, new InstallHeader { ManifestId = "old", ClientVersion = 7004, State = "needs-repair" });
+        File.WriteAllBytes(P(root1b, "game/dota/pak01_dir.vpk"), Noise(5000, 99));
+        r = await h.Go(fake, root1b);
+        Check(r.Ok && TreeIs(root1b, B) && InstallRecord.ReadHeader(root1b)?.State == "clean", "adv1: 'needs-repair' with steam.inf already new: a damaged file is found by hash, fixed, and the install is clean again");
+        Serve(fake, A, 7004, "mA", 100);
+        var root1c = NewInstall(work, "adv1c", B);
+        Directory.CreateDirectory(InstallRecord.Folder(root1c));
+        InstallRecord.WriteHeader(root1c, 570, new InstallHeader { ManifestId = "x", ClientVersion = 7004, State = "updating" });
+        r = await h.Go(fake, root1c);
+        Check(r.Outcome == ApplyOutcome.LocalNewer && r.Message.Contains("launch the game anyway") && InstallRecord.UnfinishedMessage(Exe(root1c)) != null && Is(root1c, B[0]), "adv1: a server that went back to an older build never downgrades; the message points to launching anyway");
+        Serve(fake, B, 7007, "mB", 200);
+        r = await h.Go(fake, root1c);
+        Check(r.Ok && InstallRecord.ReadHeader(root1c)?.State == "clean", "adv1: when the server serves the right build again, UPDATE finishes the repair");
+
+        // adv2: read-only files
+        var root2 = NewInstall(work, "adv2", A);
+        var pak = P(root2, "game/dota/pak01_dir.vpk");
+        File.SetAttributes(pak, FileAttributes.ReadOnly);
+        r = await h.Go(fake, root2);
+        Check(r.Ok && TreeIs(root2, B) && (File.GetAttributes(pak) & FileAttributes.ReadOnly) != 0, "adv2: a read-only file is replaced and keeps its read-only mark (" + r.Message + ")");
+        File.SetAttributes(pak, FileAttributes.Normal);
+        var root2b = NewInstall(work, "adv2b", A);
+        var pakB = P(root2b, "game/dota/pak01_dir.vpk");
+        File.SetAttributes(pakB, FileAttributes.ReadOnly);
+        h.Ops = new TestOps { Free = Plenty, CorruptAfterReplace = true };
+        r = await h.Go(fake, root2b);
+        Check(r.Outcome == ApplyOutcome.Failed && Is(root2b, A[2]) && (File.GetAttributes(pakB) & FileAttributes.ReadOnly) != 0, "adv2: a read-only file that fails to read back is restored byte for byte, still read-only");
+        File.SetAttributes(pakB, FileAttributes.Normal);
+        h.Ops = new TestOps { Free = Plenty };
+        Check((await h.Go(fake, root2b)).Ok && TreeIs(root2b, B), "adv2: UPDATE works afterwards");
+        var root2c = NewInstall(work, "adv2c", A);
+        var waited = 0;
+        h.DelayFn = (ms, c) => { waited += ms; return Task.CompletedTask; };
+        h.Ops = new TestOps { Free = Plenty, ProbeDenied = 1000 };
+        r = await h.Go(fake, root2c);
+        h.DelayFn = null;
+        Check(r.Outcome == ApplyOutcome.AccessDenied && r.Message.Contains("denied") && !r.Message.Contains("in use") && waited >= 30000 && Is(root2c, A[2]), "adv2: access denied is reported as access denied (not 'in use') and the original is intact");
+        h.Ops = new TestOps { Free = Plenty };
+        Check((await h.Go(fake, root2c)).Ok && TreeIs(root2c, B), "adv2: UPDATE works once the permissions are fixed");
+
+        // adv3: a folder becomes a junction while the update runs
+        var outside = Path.Combine(work, "outside3"); Directory.CreateDirectory(outside); File.WriteAllText(Path.Combine(outside, "marker.txt"), "outside");
+        var root3 = NewInstall(work, "adv3", A);
+        var subDir = P(root3, "sub dir");
+        var done3 = false;
+        fake.OnFile = rel =>
+        {
+            if (done3 || !rel.EndsWith("new.bin")) return;
+            done3 = true;
+            Directory.Delete(subDir, true);
+            Junction(subDir, outside);
+        };
+        var before3 = Snapshot(outside);
+        r = await h.Go(fake, root3);
+        fake.OnFile = null;
+        Check(r.Outcome == ApplyOutcome.UnsafePath && r.Resumable && Snapshot(outside) == before3 && Is(root3, A[0]) && InstallRecord.ReadHeader(root3)?.State == "updating", "adv3: a junction created mid-update is caught before the next write; the target is untouched (" + r.Outcome + " " + r.Message + ")");
+        try { Directory.Delete(subDir); } catch { }
+        Write(root3, A.Where(e => e.Path.StartsWith("sub dir")).ToList());
+        r = await h.Go(fake, root3);
+        Check(r.Ok && TreeIs(root3, B), "adv3: with the link removed UPDATE finishes");
+
+        // adv4: a path longer than Windows allows
+        var longRel = string.Join("/", Enumerable.Range(0, 6).Select(i => "very_long_folder_name_number_" + i + "_xxxxxxxxxxxxxxxxxxxx")) + "/file.bin";
+        var withLong = B.Concat(new[] { new Entry(longRel, Noise(20, 5)) }).ToList();
+        Serve(fake, withLong, 7007, "mBL", 200);
+        var root4 = NewInstall(work, "adv4", A);
+        var snap4 = Snapshot(root4);
+        r = await h.Go(fake, root4);
+        Check(r.Outcome == ApplyOutcome.PathTooLong && r.Message.Contains("too long") && Snapshot(root4) == snap4 && NoUpdateFolder(root4), "adv4: a destination path over 259 characters is refused in planning; nothing written, state never 'updating'");
+        Serve(fake, B, 7007, "mB", 200);
+        Check((await h.Go(fake, root4)).Ok && TreeIs(root4, B), "adv4: UPDATE works once the server's list is fine");
     }
 
     private static async Task KillChild(string work, Fake fake, List<Entry> A, List<Entry> B)

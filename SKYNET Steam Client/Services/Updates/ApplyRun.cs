@@ -136,10 +136,17 @@ internal sealed partial class ApplyRun
 
     private static int Backoff(int attempt) => attempt <= 1 ? 1000 : attempt == 2 ? 3000 : 9000;
 
+    private bool _repair;
+
+    // An unfinished earlier update (steam.inf may already be the new one) is never "already current": it is verified and finished.
     private GuardResult Guard(uint serverVersion, ulong serverBuild)
     {
         var header = InstallRecord.ReadHeader(_root);
-        return VersionGuard.Evaluate(UpdateLayout.ReadClientVersion(_root), header?.ClientVersion ?? 0, header?.BuildId ?? 0, serverVersion, serverBuild);
+        var g = VersionGuard.Evaluate(UpdateLayout.ReadClientVersion(_root), header?.ClientVersion ?? 0, header?.BuildId ?? 0, serverVersion, serverBuild);
+        var unfinished = header != null && (header.State == "updating" || header.State == "needs-repair");
+        if (unfinished && g.Verdict == GuardVerdict.AlreadyCurrent) { _repair = true; return new GuardResult { Verdict = GuardVerdict.Proceed }; }
+        if (unfinished && g.Verdict == GuardVerdict.LocalNewer) g.Message += " An earlier update was not finished and cannot be completed from this server; you can still launch the game anyway.";
+        return g;
     }
 
     private static ApplyResult FromGuard(GuardResult g)
@@ -176,10 +183,18 @@ internal sealed partial class ApplyRun
         var cache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         if (PathSafety.HasReparse(_root, InstallRecord.Folder(_root)))
             return R(ApplyOutcome.UnsafePath, "The update folder is a link or junction, so nothing was changed.");
+        // Windows paths over 259 characters are not handled: refused up front, before anything is written
+        var stagingLen = Path.Combine(InstallRecord.Folder(_root), "staging").Length + 1 + 16 + ".part".Length;
+        if (stagingLen > MaxPath)
+            return R(ApplyOutcome.PathTooLong, "The install folder path is too long for the update's staging area (over " + MaxPath + " characters), so nothing was changed.");
         foreach (var f in _manifest.Files)
         {
-            if (!ContentPathRules.TryResolve(_root, f.Path, out var path) || PathSafety.HasReparse(_root, path, cache))
-                return R(ApplyOutcome.UnsafePath, "A folder of the install is a link or junction (or a path is too long), so nothing was changed.");
+            if (_root.TrimEnd('\\').Length + 1 + f.Path.Length > MaxPath)
+                return R(ApplyOutcome.PathTooLong, "The path of " + ShortPath(f.Path) + " is too long for Windows (over " + MaxPath + " characters), so nothing was changed.");
+            if (!ContentPathRules.TryResolve(_root, f.Path, out var path))
+                return R(ApplyOutcome.PathTooLong, "The path of " + ShortPath(f.Path) + " cannot be used inside this folder, so nothing was changed.");
+            if (PathSafety.HasReparse(_root, path, cache))
+                return R(ApplyOutcome.UnsafePath, "A folder of the install is a link or junction, so nothing was changed.");
         }
 
         _phase = "Reading files";
@@ -202,7 +217,7 @@ internal sealed partial class ApplyRun
         }
         var required = DiskSpace.Required(plan, existing, _req.MinMargin);
         var free = _ops.FreeSpace(_root);
-        if (free < required)
+        if (plan.ChangedList.Count > 0 && free < required)
             return R(ApplyOutcome.NotEnoughSpace, "The update needs " + UpdateStatus.Size(required) + " free on " + DriveName() + " and there is " + UpdateStatus.Size(free) + ". Free some space and try again.");
 
         // before anything is written: the version guard once more, with the manifest that will be applied
@@ -256,13 +271,26 @@ internal sealed partial class ApplyRun
                 _fileIndex = i + 1;
                 await ProcessFileAsync(ordered[i], ct).ConfigureAwait(false);
             }
-            return Finish(info, full, header, ordered.Count);
+            try
+            {
+                _req.BeforeFinish?.Invoke();
+                return Finish(info, full, header, ordered.Count);
+            }
+            catch (Exception ex) when (!(ex is ApplyStop) && !(ex is OperationCanceledException))
+            {
+                // the files are in place but the record is not finished: it stays "updating", so UPDATE verifies and finishes it
+                throw new ApplyStop(R(ApplyOutcome.Failed, "The files were updated but the record could not be finished (" + ex.Message + "). Press UPDATE to finish it.", true));
+            }
         }
         finally
         {
             try { _journal.Flush(true); } catch (Exception) { }
         }
     }
+
+    private const int MaxPath = 259;
+
+    private static string ShortPath(string rel) => rel.Length <= 60 ? rel : rel.Substring(0, 28) + "..." + rel.Substring(rel.Length - 29);
 
     private string DriveName()
     {
@@ -338,7 +366,7 @@ internal sealed partial class ApplyRun
         return new ApplyResult
         {
             Outcome = ApplyOutcome.Done, FilesChanged = changed, BytesDownloaded = _downloaded,
-            Message = "Updated to version " + header.ClientVersion + ": " + changed + (changed == 1 ? " file" : " files") + " changed, " + UpdateStatus.Size(_downloaded) + " downloaded."
+            Message = changed == 0 ? "The unfinished update was completed: every file matches the server's version " + header.ClientVersion + "." : "Updated to version " + header.ClientVersion + ": " + changed + (changed == 1 ? " file" : " files") + " changed, " + UpdateStatus.Size(_downloaded) + " downloaded."
         };
     }
 
