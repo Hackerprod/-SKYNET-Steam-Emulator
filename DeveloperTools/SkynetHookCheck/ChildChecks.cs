@@ -112,6 +112,7 @@ internal static class ChildChecks
         var bad = 0;
         void Chk(bool ok, string what) { if (!ok) { bad++; Console.WriteLine("selftest childhook: " + what); } }
         var game = Path.Combine(Path.GetTempPath(), "skynet-childhook", "game"); var other = Path.Combine(Path.GetTempPath(), "skynet-childhook", "other");
+        try { Directory.Delete(Path.Combine(game, "SKYNET"), true); } catch (DirectoryNotFoundException) { }   // files of earlier runs (legitimate steam_api.pid logs) must not count
         foreach (var d in new[] { game, other, Path.Combine(game, "SKYNET") }) Directory.CreateDirectory(d);
         string Put(string dir, string name, string from) { var p = Path.Combine(dir, name); File.Copy(from, p, true); return p; }
         var sys = Environment.SystemDirectory; var wow = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SysWOW64");

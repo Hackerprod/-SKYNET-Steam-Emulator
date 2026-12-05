@@ -828,8 +828,12 @@ internal static class NetFamilies
             PumpUntil(() => Log.Count >= 3);
             Check(CU(v, "IsRefreshing", hr) == 0 && CU(v, "GetServerCount", hr) == 2, v + ": a finished list is not refreshing, count 2");
             Log.Clear();
+            // the fetch runs on a pool thread: hold the server list back until IsRefreshing was read, or a fast fetch finishes first and the answer is a (correct) 0
+            var hold = new ManualResetEventSlim(false);
+            SteamMatchmakingServers.Source = app => { hold.Wait(5000); return servers.ToList(); };
             CU(v, "RefreshQuery", hr);
             Check(CU(v, "IsRefreshing", hr) == 1, v + ": IsRefreshing right after RefreshQuery");
+            hold.Set(); SteamMatchmakingServers.Source = app => servers.ToList();
             PumpUntil(() => Log.Count >= 3);
             Check(Log.Count == 3 && Log.Last() == "complete:0" && CU(v, "IsRefreshing", hr) == 0, v + ": RefreshQuery answers the list again: " + string.Join(",", Log));
             Log.Clear();
