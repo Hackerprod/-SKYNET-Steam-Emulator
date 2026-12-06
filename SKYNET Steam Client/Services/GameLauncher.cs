@@ -362,7 +362,7 @@ public sealed class GameLauncher
                 if (clrRva >= va && clrRva < va + Math.Max(vsize, rawSize))
                 {
                     fs.Position = raw + (clrRva - va) + 16;   // IMAGE_COR20_HEADER.Flags
-                    return (br.ReadUInt32() & 2) != 0;
+                    var cf = br.ReadUInt32(); return (cf & 2) != 0 || (cf & 1) == 0;   // ILONLY clear = mixed mode, runs 32-bit
                 }
             }
             return true;
