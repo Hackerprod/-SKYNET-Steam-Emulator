@@ -140,7 +140,9 @@ export async function run(): Promise<string> {
     expectError("unknown route", unknown, 404);
     check(
         "the unhandled path is logged",
-        beTestLogs().some((l: string) => l.indexOf("unhandled GET api.battlerite.net/matchmaking/queue/v1") >= 0)
+        beTestLogs().some(
+            (l: string) => l.indexOf("unhandled GET api.battlerite.net len=" + "/matchmaking/queue/v1".length) >= 0
+        )
     );
     expectError("wrong method on a known route", await send("POST", "/auth/current-game-version/v1"), 404);
 
