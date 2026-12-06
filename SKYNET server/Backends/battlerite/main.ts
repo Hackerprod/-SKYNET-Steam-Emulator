@@ -24,7 +24,7 @@ app.ws("/connect", rtmHandlers);
 
 // Anything else on a claimed host: answered locally, never forwarded, with a log line so gaps are visible.
 app.any("/*rest", (req) => {
-    log.warn(`unhandled ${req.method} ${req.host}${req.path}`);
+    log.warn(`unhandled ${req.method} ${String(req.host).slice(0, 64)} len=${String(req.path).length}`);
     return res.json({ status: 404, code: 0, message: "not found", property: "" }, 404);
 });
 

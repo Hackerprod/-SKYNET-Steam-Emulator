@@ -65,3 +65,6 @@
 # Generated Battlerite web-protocol schema: byte-stable, LF on every platform.
 SKYNET[[:space:]]server/Backends/battlerite/schema/*.json -text eol=lf
 SKYNET[[:space:]]server/Backends/battlerite/fixtures/** -text eol=lf
+# Byte-exact test fixtures of existing modules: LF on every platform (CRLF checkouts broke their checks).
+SKYNET[[:space:]]server/Backends/tbh/fixtures/** -text eol=lf
+SKYNET[[:space:]]server/Backends/tests/vm/data/fixtures/** -text eol=lf
