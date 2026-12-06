@@ -10,10 +10,11 @@
         "format:check": "prettier --check .",
         "boundaries": "powershell -ExecutionPolicy Bypass -File tools/verify-backends-boundaries.ps1",
         "host-functions": "powershell -ExecutionPolicy Bypass -File tools/verify-host-functions.ps1",
+        "battlerite-schema": "powershell -ExecutionPolicy Bypass -File tools/battlerite-schema/verify-schema.ps1",
         "vm": "powershell -ExecutionPolicy Bypass -File tools/run-vm-tests.ps1",
         "gen": "node tools/capture-to-module/gen.mjs",
         "gen:test": "node --test tools/capture-to-module/test/*.test.mjs",
-        "test": "npm run typecheck && npm run lint && npm run format:check && npm run boundaries && npm run host-functions && npm run vm"
+        "test": "npm run typecheck && npm run lint && npm run format:check && npm run boundaries && npm run host-functions && npm run battlerite-schema && npm run vm"
     },
     "devDependencies": {
         "@eslint/js": "^9.0.0",
