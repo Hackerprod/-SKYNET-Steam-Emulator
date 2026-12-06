@@ -10,7 +10,7 @@ ClientUnifiedMessageHandle|u64|8|8|1|plan-K
 ControllerActionSetHandle_t|u64|8|8|1|plan-K
 ControllerAnalogActionData_t|struct|13|13|1|wrapper
 ControllerAnalogActionHandle_t|u64|8|8|1|plan-K
-ControllerDigitalActionData_t|struct|2|2|1|wrapper
+ControllerDigitalActionData_t|struct|2|2|0|wrapper
 ControllerDigitalActionHandle_t|u64|8|8|1|plan-K
 ControllerHandle_t|u64|8|8|1|alias
 ControllerMotionData_t|struct|40|40|1|wrapper
@@ -122,7 +122,7 @@ HTTPRequestHandle|u32|4|4|1|alias
 InputActionSetHandle_t|u64|8|8|1|metadata
 InputAnalogActionData_t|struct|13|13|1|metadata
 InputAnalogActionHandle_t|u64|8|8|1|metadata
-InputDigitalActionData_t|struct|2|2|1|metadata
+InputDigitalActionData_t|struct|2|2|0|metadata
 InputDigitalActionHandle_t|u64|8|8|1|metadata
 InputHandle_t|u64|8|8|1|alias
 InputMotionData_t|struct|40|40|1|metadata

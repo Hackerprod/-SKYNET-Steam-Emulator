@@ -3983,7 +3983,7 @@ SteamController003	5	GetActionSetHandle	ControllerActionSetHandle_t	const char *
 SteamController003	6	ActivateActionSet	void	ControllerHandle_t controllerHandle, ControllerActionSetHandle_t actionSetHandle	16	void	0										derived	0	
 SteamController003	7	GetCurrentActionSet	ControllerActionSetHandle_t	ControllerHandle_t controllerHandle	8	edx_eax	0										derived	0	
 SteamController003	8	GetDigitalActionHandle	ControllerDigitalActionHandle_t	const char *pszActionName	4	edx_eax	0										derived	0	
-SteamController003	9	GetDigitalActionData	ControllerDigitalActionData_t	ControllerHandle_t controllerHandle, ControllerDigitalActionHandle_t digitalActionHandle	16	eax	0										derived	0	
+SteamController003	9	GetDigitalActionData	ControllerDigitalActionData_t	ControllerHandle_t controllerHandle, ControllerDigitalActionHandle_t digitalActionHandle	20	hidden	1										derived	0	
 SteamController003	10	GetDigitalActionOrigins	int	ControllerHandle_t controllerHandle, ControllerActionSetHandle_t actionSetHandle, ControllerDigitalActionHandle_t digitalActionHandle, EControllerActionOrigin *originsOut	28	eax	0										derived	0	
 SteamController003	11	GetAnalogActionHandle	ControllerAnalogActionHandle_t	const char *pszActionName	4	edx_eax	0										derived	0	
 SteamController003	12	GetAnalogActionData	ControllerAnalogActionData_t	ControllerHandle_t controllerHandle, ControllerAnalogActionHandle_t analogActionHandle	20	hidden	1										derived	0	
@@ -4000,7 +4000,7 @@ SteamController004	5	GetActionSetHandle	ControllerActionSetHandle_t	const char *
 SteamController004	6	ActivateActionSet	void	ControllerHandle_t controllerHandle, ControllerActionSetHandle_t actionSetHandle	16	void	0										derived	0	
 SteamController004	7	GetCurrentActionSet	ControllerActionSetHandle_t	ControllerHandle_t controllerHandle	8	edx_eax	0										derived	0	
 SteamController004	8	GetDigitalActionHandle	ControllerDigitalActionHandle_t	const char *pszActionName	4	edx_eax	0										derived	0	
-SteamController004	9	GetDigitalActionData	ControllerDigitalActionData_t	ControllerHandle_t controllerHandle, ControllerDigitalActionHandle_t digitalActionHandle	16	eax	0										derived	0	
+SteamController004	9	GetDigitalActionData	ControllerDigitalActionData_t	ControllerHandle_t controllerHandle, ControllerDigitalActionHandle_t digitalActionHandle	20	hidden	1										derived	0	
 SteamController004	10	GetDigitalActionOrigins	int	ControllerHandle_t controllerHandle, ControllerActionSetHandle_t actionSetHandle, ControllerDigitalActionHandle_t digitalActionHandle, EControllerActionOrigin *originsOut	28	eax	0										derived	0	
 SteamController004	11	GetAnalogActionHandle	ControllerAnalogActionHandle_t	const char *pszActionName	4	edx_eax	0										derived	0	
 SteamController004	12	GetAnalogActionData	ControllerAnalogActionData_t	ControllerHandle_t controllerHandle, ControllerAnalogActionHandle_t analogActionHandle	20	hidden	1										derived	0	
@@ -4022,7 +4022,7 @@ SteamController005	5	GetActionSetHandle	ControllerActionSetHandle_t	const char *
 SteamController005	6	ActivateActionSet	void	ControllerHandle_t controllerHandle, ControllerActionSetHandle_t actionSetHandle	16	void	0										derived	0	
 SteamController005	7	GetCurrentActionSet	ControllerActionSetHandle_t	ControllerHandle_t controllerHandle	8	edx_eax	0										derived	0	
 SteamController005	8	GetDigitalActionHandle	ControllerDigitalActionHandle_t	const char *pszActionName	4	edx_eax	0										derived	0	
-SteamController005	9	GetDigitalActionData	ControllerDigitalActionData_t	ControllerHandle_t controllerHandle, ControllerDigitalActionHandle_t digitalActionHandle	16	eax	0										derived	0	
+SteamController005	9	GetDigitalActionData	ControllerDigitalActionData_t	ControllerHandle_t controllerHandle, ControllerDigitalActionHandle_t digitalActionHandle	20	hidden	1										derived	0	
 SteamController005	10	GetDigitalActionOrigins	int	ControllerHandle_t controllerHandle, ControllerActionSetHandle_t actionSetHandle, ControllerDigitalActionHandle_t digitalActionHandle, EControllerActionOrigin *originsOut	28	eax	0										derived	0	
 SteamController005	11	GetAnalogActionHandle	ControllerAnalogActionHandle_t	const char *pszActionName	4	edx_eax	0										derived	0	
 SteamController005	12	GetAnalogActionData	ControllerAnalogActionData_t	ControllerHandle_t controllerHandle, ControllerAnalogActionHandle_t analogActionHandle	20	hidden	1										derived	0	
@@ -4052,7 +4052,7 @@ SteamController006	9	DeactivateActionSetLayer	void	ControllerHandle_t controller
 SteamController006	10	DeactivateAllActionSetLayers	void	ControllerHandle_t controllerHandle	8	void	0										derived	0	
 SteamController006	11	GetActiveActionSetLayers	int	ControllerHandle_t controllerHandle, ControllerActionSetHandle_t *handlesOut	12	eax	0										derived	0	
 SteamController006	12	GetDigitalActionHandle	ControllerDigitalActionHandle_t	const char *pszActionName	4	edx_eax	0										derived	0	
-SteamController006	13	GetDigitalActionData	ControllerDigitalActionData_t	ControllerHandle_t controllerHandle, ControllerDigitalActionHandle_t digitalActionHandle	16	eax	0										derived	0	
+SteamController006	13	GetDigitalActionData	ControllerDigitalActionData_t	ControllerHandle_t controllerHandle, ControllerDigitalActionHandle_t digitalActionHandle	20	hidden	1										derived	0	
 SteamController006	14	GetDigitalActionOrigins	int	ControllerHandle_t controllerHandle, ControllerActionSetHandle_t actionSetHandle, ControllerDigitalActionHandle_t digitalActionHandle, EControllerActionOrigin *originsOut	28	eax	0										derived	0	
 SteamController006	15	GetAnalogActionHandle	ControllerAnalogActionHandle_t	const char *pszActionName	4	edx_eax	0										derived	0	
 SteamController006	16	GetAnalogActionData	ControllerAnalogActionData_t	ControllerHandle_t controllerHandle, ControllerAnalogActionHandle_t analogActionHandle	20	hidden	1										derived	0	
@@ -4082,7 +4082,7 @@ SteamController007	8	DeactivateActionSetLayer	void	ControllerHandle_t controller
 SteamController007	9	DeactivateAllActionSetLayers	void	ControllerHandle_t controllerHandle	8	void	0			battlerite	8	0	passthru			DeactivateAllActionSetLayers	verified	0	
 SteamController007	10	GetActiveActionSetLayers	int	ControllerHandle_t controllerHandle, ControllerActionSetHandle_t *handlesOut	12	eax	0			battlerite	12	0	passthru			GetActiveActionSetLayers	verified	0	
 SteamController007	11	GetDigitalActionHandle	ControllerDigitalActionHandle_t	const char *pszActionName	4	edx_eax	0			battlerite	4	0	passthru			GetDigitalActionHandle	verified	0	
-SteamController007	12	GetDigitalActionData	ControllerDigitalActionData_t	ControllerHandle_t controllerHandle, ControllerDigitalActionHandle_t digitalActionHandle	16	eax	0			battlerite	20	1	hidden			GetDigitalActionData	derived	1	
+SteamController007	12	GetDigitalActionData	ControllerDigitalActionData_t	ControllerHandle_t controllerHandle, ControllerDigitalActionHandle_t digitalActionHandle	20	hidden	1			battlerite	20	1	hidden			GetDigitalActionData	verified	0	
 SteamController007	13	GetDigitalActionOrigins	int	ControllerHandle_t controllerHandle, ControllerActionSetHandle_t actionSetHandle, ControllerDigitalActionHandle_t digitalActionHandle, EControllerActionOrigin *originsOut	28	eax	0			battlerite	28	0	passthru			GetDigitalActionOrigins	verified	0	
 SteamController007	14	GetAnalogActionHandle	ControllerAnalogActionHandle_t	const char *pszActionName	4	edx_eax	0			battlerite	4	0	passthru			GetAnalogActionHandle	verified	0	
 SteamController007	15	GetAnalogActionData	ControllerAnalogActionData_t	ControllerHandle_t controllerHandle, ControllerAnalogActionHandle_t analogActionHandle	20	hidden	1			battlerite	20	1	hidden			GetAnalogActionData	verified	0	
@@ -4116,7 +4116,7 @@ SteamController008	8	DeactivateActionSetLayer	void	ControllerHandle_t controller
 SteamController008	9	DeactivateAllActionSetLayers	void	ControllerHandle_t controllerHandle	8	void	0			horsefarm,swnet	8	0	passthru			DeactivateAllActionSetLayers	verified	0	
 SteamController008	10	GetActiveActionSetLayers	int	ControllerHandle_t controllerHandle, ControllerActionSetHandle_t *handlesOut	12	eax	0			horsefarm,swnet	12	0	passthru			GetActiveActionSetLayers	verified	0	
 SteamController008	11	GetDigitalActionHandle	ControllerDigitalActionHandle_t	const char *pszActionName	4	edx_eax	0			horsefarm,swnet	4	0	passthru			GetDigitalActionHandle	verified	0	
-SteamController008	12	GetDigitalActionData	ControllerDigitalActionData_t	ControllerHandle_t controllerHandle, ControllerDigitalActionHandle_t digitalActionHandle	16	eax	0			horsefarm,swnet	20	1	hidden			GetDigitalActionData	derived	1	
+SteamController008	12	GetDigitalActionData	ControllerDigitalActionData_t	ControllerHandle_t controllerHandle, ControllerDigitalActionHandle_t digitalActionHandle	20	hidden	1			horsefarm,swnet	20	1	hidden			GetDigitalActionData	verified	0	
 SteamController008	13	GetDigitalActionOrigins	int	ControllerHandle_t controllerHandle, ControllerActionSetHandle_t actionSetHandle, ControllerDigitalActionHandle_t digitalActionHandle, EControllerActionOrigin *originsOut	28	eax	0			horsefarm,swnet	28	0	passthru			GetDigitalActionOrigins	verified	0	
 SteamController008	14	GetAnalogActionHandle	ControllerAnalogActionHandle_t	const char *pszActionName	4	edx_eax	0			horsefarm,swnet	4	0	passthru			GetAnalogActionHandle	verified	0	
 SteamController008	15	GetAnalogActionData	ControllerAnalogActionData_t	ControllerHandle_t controllerHandle, ControllerAnalogActionHandle_t analogActionHandle	20	hidden	1			horsefarm,swnet	20	1	hidden			GetAnalogActionData	verified	0	
@@ -5395,7 +5395,7 @@ SteamInput001	8	DeactivateActionSetLayer	void	InputHandle_t inputHandle, InputAc
 SteamInput001	9	DeactivateAllActionSetLayers	void	InputHandle_t inputHandle	8	void	0			battlerite	8	0	passthru			DeactivateAllActionSetLayers	verified	0	
 SteamInput001	10	GetActiveActionSetLayers	int	InputHandle_t inputHandle, InputActionSetHandle_t *handlesOut	12	eax	0			battlerite	12	0	passthru			GetActiveActionSetLayers	verified	0	
 SteamInput001	11	GetDigitalActionHandle	InputDigitalActionHandle_t	const char *pszActionName	4	edx_eax	0			battlerite	4	0	passthru			GetDigitalActionHandle	verified	0	
-SteamInput001	12	GetDigitalActionData	InputDigitalActionData_t	InputHandle_t inputHandle, InputDigitalActionHandle_t digitalActionHandle	16	eax	0			battlerite	20	1	hidden			GetDigitalActionData	derived	1	
+SteamInput001	12	GetDigitalActionData	InputDigitalActionData_t	InputHandle_t inputHandle, InputDigitalActionHandle_t digitalActionHandle	20	hidden	1			battlerite	20	1	hidden			GetDigitalActionData	verified	0	
 SteamInput001	13	GetDigitalActionOrigins	int	InputHandle_t inputHandle, InputActionSetHandle_t actionSetHandle, InputDigitalActionHandle_t digitalActionHandle, EInputActionOrigin *originsOut	28	eax	0			battlerite	28	0	passthru			GetDigitalActionOrigins	verified	0	
 SteamInput001	14	GetAnalogActionHandle	InputAnalogActionHandle_t	const char *pszActionName	4	edx_eax	0			battlerite	4	0	passthru			GetAnalogActionHandle	verified	0	
 SteamInput001	15	GetAnalogActionData	InputAnalogActionData_t	InputHandle_t inputHandle, InputAnalogActionHandle_t analogActionHandle	20	hidden	1			battlerite	20	1	hidden			GetAnalogActionData	verified	0	
@@ -5430,7 +5430,7 @@ SteamInput002	8	DeactivateActionSetLayer	void	InputHandle_t inputHandle, InputAc
 SteamInput002	9	DeactivateAllActionSetLayers	void	InputHandle_t inputHandle	8	void	0										derived	0	
 SteamInput002	10	GetActiveActionSetLayers	int	InputHandle_t inputHandle, InputActionSetHandle_t *handlesOut	12	eax	0										derived	0	
 SteamInput002	11	GetDigitalActionHandle	InputDigitalActionHandle_t	const char *pszActionName	4	edx_eax	0										derived	0	
-SteamInput002	12	GetDigitalActionData	InputDigitalActionData_t	InputHandle_t inputHandle, InputDigitalActionHandle_t digitalActionHandle	16	eax	0										derived	0	
+SteamInput002	12	GetDigitalActionData	InputDigitalActionData_t	InputHandle_t inputHandle, InputDigitalActionHandle_t digitalActionHandle	20	hidden	1										derived	0	
 SteamInput002	13	GetDigitalActionOrigins	int	InputHandle_t inputHandle, InputActionSetHandle_t actionSetHandle, InputDigitalActionHandle_t digitalActionHandle, EInputActionOrigin *originsOut	28	eax	0										derived	0	
 SteamInput002	14	GetAnalogActionHandle	InputAnalogActionHandle_t	const char *pszActionName	4	edx_eax	0										derived	0	
 SteamInput002	15	GetAnalogActionData	InputAnalogActionData_t	InputHandle_t inputHandle, InputAnalogActionHandle_t analogActionHandle	20	hidden	1										derived	0	
@@ -5470,7 +5470,7 @@ SteamInput005	13	DeactivateActionSetLayer	void	InputHandle_t inputHandle, InputA
 SteamInput005	14	DeactivateAllActionSetLayers	void	InputHandle_t inputHandle	8	void	0										derived	0	
 SteamInput005	15	GetActiveActionSetLayers	int	InputHandle_t inputHandle, InputActionSetHandle_t *handlesOut	12	eax	0										derived	0	
 SteamInput005	16	GetDigitalActionHandle	InputDigitalActionHandle_t	const char *pszActionName	4	edx_eax	0										derived	0	
-SteamInput005	17	GetDigitalActionData	InputDigitalActionData_t	InputHandle_t inputHandle, InputDigitalActionHandle_t digitalActionHandle	16	eax	0										derived	0	
+SteamInput005	17	GetDigitalActionData	InputDigitalActionData_t	InputHandle_t inputHandle, InputDigitalActionHandle_t digitalActionHandle	20	hidden	1										derived	0	
 SteamInput005	18	GetDigitalActionOrigins	int	InputHandle_t inputHandle, InputActionSetHandle_t actionSetHandle, InputDigitalActionHandle_t digitalActionHandle, EInputActionOrigin *originsOut	28	eax	0										derived	0	
 SteamInput005	19	GetStringForDigitalActionName	const char *	InputDigitalActionHandle_t eActionHandle	8	eax	0										derived	0	
 SteamInput005	20	GetAnalogActionHandle	InputAnalogActionHandle_t	const char *pszActionName	4	edx_eax	0										derived	0	
@@ -5517,7 +5517,7 @@ SteamInput006	13	DeactivateActionSetLayer	void	InputHandle_t inputHandle, InputA
 SteamInput006	14	DeactivateAllActionSetLayers	void	InputHandle_t inputHandle	8	void	0			horsefarm	8	0	passthru			DeactivateAllActionSetLayers	verified	0	
 SteamInput006	15	GetActiveActionSetLayers	int	InputHandle_t inputHandle, InputActionSetHandle_t *handlesOut	12	eax	0			horsefarm	12	0	passthru			GetActiveActionSetLayers	verified	0	
 SteamInput006	16	GetDigitalActionHandle	InputDigitalActionHandle_t	const char *pszActionName	4	edx_eax	0			horsefarm	4	0	passthru			GetDigitalActionHandle	verified	0	
-SteamInput006	17	GetDigitalActionData	InputDigitalActionData_t	InputHandle_t inputHandle, InputDigitalActionHandle_t digitalActionHandle	16	eax	0			horsefarm	20	1	hidden			GetDigitalActionData	derived	1	
+SteamInput006	17	GetDigitalActionData	InputDigitalActionData_t	InputHandle_t inputHandle, InputDigitalActionHandle_t digitalActionHandle	20	hidden	1			horsefarm	20	1	hidden			GetDigitalActionData	verified	0	
 SteamInput006	18	GetDigitalActionOrigins	int	InputHandle_t inputHandle, InputActionSetHandle_t actionSetHandle, InputDigitalActionHandle_t digitalActionHandle, EInputActionOrigin *originsOut	28	eax	0			horsefarm	28	0	passthru			GetDigitalActionOrigins	verified	0	
 SteamInput006	19	GetStringForDigitalActionName	const char *	InputDigitalActionHandle_t eActionHandle	8	eax	0			horsefarm	8	0	passthru			GetStringForDigitalActionName	verified	0	
 SteamInput006	20	GetAnalogActionHandle	InputAnalogActionHandle_t	const char *pszActionName	4	edx_eax	0			horsefarm	4	0	passthru			GetAnalogActionHandle	verified	0	
@@ -5565,7 +5565,7 @@ SteamInput007	13	DeactivateActionSetLayer	void	InputHandle_t inputHandle, InputA
 SteamInput007	14	DeactivateAllActionSetLayers	void	InputHandle_t inputHandle	8	void	0			swnet	8	0	passthru			DeactivateAllActionSetLayers	verified	0	
 SteamInput007	15	GetActiveActionSetLayers	int	InputHandle_t inputHandle, InputActionSetHandle_t *handlesOut	12	eax	0			swnet	12	0	passthru			GetActiveActionSetLayers	verified	0	
 SteamInput007	16	GetDigitalActionHandle	InputDigitalActionHandle_t	const char *pszActionName	4	edx_eax	0			swnet	4	0	passthru			GetDigitalActionHandle	verified	0	
-SteamInput007	17	GetDigitalActionData	InputDigitalActionData_t	InputHandle_t inputHandle, InputDigitalActionHandle_t digitalActionHandle	16	eax	0			swnet	20	1	hidden			GetDigitalActionData	derived	1	
+SteamInput007	17	GetDigitalActionData	InputDigitalActionData_t	InputHandle_t inputHandle, InputDigitalActionHandle_t digitalActionHandle	20	hidden	1			swnet	20	1	hidden			GetDigitalActionData	verified	0	
 SteamInput007	18	GetDigitalActionOrigins	int	InputHandle_t inputHandle, InputActionSetHandle_t actionSetHandle, InputDigitalActionHandle_t digitalActionHandle, EInputActionOrigin *originsOut	28	eax	0			swnet	28	0	passthru			GetDigitalActionOrigins	verified	0	
 SteamInput007	19	GetStringForDigitalActionName	const char *	InputDigitalActionHandle_t eActionHandle	8	eax	0			swnet	8	0	passthru			GetStringForDigitalActionName	verified	0	
 SteamInput007	20	GetAnalogActionHandle	InputAnalogActionHandle_t	const char *pszActionName	4	edx_eax	0			swnet	4	0	passthru			GetAnalogActionHandle	verified	0	

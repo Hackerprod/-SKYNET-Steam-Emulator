@@ -131,8 +131,8 @@ SteamController003|17|0|17|0|0|-
 SteamController004|22|0|22|0|0|-
 SteamController005|26|0|26|0|0|-
 SteamController006|31|0|31|0|0|-
-SteamController007|34|32|2|0|2|battlerite
-SteamController008|34|33|1|0|1|horsefarm,swnet
+SteamController007|34|33|1|0|1|battlerite
+SteamController008|34|34|0|0|0|horsefarm,swnet
 SteamFriends001|27|0|27|0|0|-
 SteamFriends002|30|0|30|0|0|-
 SteamFriends003|20|0|20|0|0|-
@@ -167,11 +167,11 @@ SteamGameServer014|44|0|44|0|0|-
 SteamGameServer015|44|41|3|0|0|horsefarm,swnet
 SteamGameServerStats001|10|10|0|0|0|battlerite,horsefarm,swnet
 SteamGameStats001|13|0|13|0|0|-
-SteamInput001|35|34|1|0|1|battlerite
+SteamInput001|35|35|0|0|0|battlerite
 SteamInput002|35|0|35|0|0|-
 SteamInput005|47|0|47|0|0|-
-SteamInput006|48|47|1|0|1|horsefarm
-SteamInput007|48|47|1|0|1|swnet
+SteamInput006|48|48|0|0|0|horsefarm
+SteamInput007|48|48|0|0|0|swnet
 SteamMasterServerUpdater001|14|0|14|0|0|-
 SteamMatchGameSearch001|14|0|14|0|0|-
 SteamMatchMaking001|22|0|22|0|0|-
@@ -247,7 +247,7 @@ SteamUtils008|28|0|28|0|0|-
 SteamUtils009|34|0|34|0|0|-
 SteamUtils010|39|38|1|0|0|battlerite,horsefarm
 SteamUtils011|40|39|1|0|0|swnet
-# total|7374|1552|5791|31
+# total|7374|1557|5786|31
 
 # gate games: versions the game requests (explicit), then the rest of the versions its steam_api.dll lists
 # HorseFarm requested
@@ -259,7 +259,7 @@ HorseFarm|RemoteStorage016|STEAMREMOTESTORAGE_INTERFACE_VERSION016|methods 59|ve
 HorseFarm|UserStats013|STEAMUSERSTATS_INTERFACE_VERSION013|methods 44|verified 44|derived 0|unknown 0|review 0|dlls horsefarm,swnet|GATE-OK
 # HorseFarm: the rest of the versions its DLL lists
 HorseFarm|SteamApps008|STEAMAPPS_INTERFACE_VERSION008|methods 33|verified 33|derived 0|unknown 0|review 0
-HorseFarm|SteamController008|SteamController008|methods 34|verified 33|derived 1|unknown 0|review 1
+HorseFarm|SteamController008|SteamController008|methods 34|verified 34|derived 0|unknown 0|review 0
 HorseFarm|SteamFriends018|SteamFriends018|methods 78|verified 78|derived 0|unknown 0|review 0
 HorseFarm|SteamGameSearch001|no spec file
 HorseFarm|SteamGameServer015|SteamGameServer015|methods 44|verified 41|derived 3|unknown 0|review 0
@@ -273,7 +273,7 @@ HorseFarm|SteamGameServerUGC021|no spec file
 HorseFarm|SteamGameServerUtils010|no spec file
 HorseFarm|SteamHTMLSurface005|STEAMHTMLSURFACE_INTERFACE_VERSION_005|methods 38|verified 37|derived 1|unknown 0|review 0
 HorseFarm|SteamHTTP003|STEAMHTTP_INTERFACE_VERSION003|methods 25|verified 25|derived 0|unknown 0|review 0
-HorseFarm|SteamInput006|SteamInput006|methods 48|verified 47|derived 1|unknown 0|review 1
+HorseFarm|SteamInput006|SteamInput006|methods 48|verified 48|derived 0|unknown 0|review 0
 HorseFarm|SteamInventory003|STEAMINVENTORY_INTERFACE_V003|methods 38|verified 38|derived 0|unknown 0|review 0
 HorseFarm|SteamMatchmaking009|SteamMatchMaking009|methods 38|verified 38|derived 0|unknown 0|review 0
 HorseFarm|SteamMatchmakingServers002|SteamMatchMakingServers002|methods 17|verified 17|derived 0|unknown 0|review 0
@@ -301,7 +301,7 @@ Battlerite|SteamNetworking006|SteamNetworking006|methods 22|verified 22|derived 
 Battlerite|UserStats012|STEAMUSERSTATS_INTERFACE_VERSION012|methods 45|verified 45|derived 0|unknown 0|review 0|dlls battlerite|GATE-OK
 # Battlerite: the rest of the versions its DLL lists
 Battlerite|SteamAppList001|STEAMAPPLIST_INTERFACE_VERSION001|methods 5|verified 5|derived 0|unknown 0|review 0
-Battlerite|SteamController007|SteamController007|methods 34|verified 32|derived 2|unknown 0|review 2
+Battlerite|SteamController007|SteamController007|methods 34|verified 33|derived 1|unknown 0|review 1
 Battlerite|SteamGameSearch001|no spec file
 Battlerite|SteamGameServer013|SteamGameServer013|methods 44|verified 43|derived 1|unknown 0|review 0
 Battlerite|SteamGameServerApps008|no spec file
@@ -315,7 +315,7 @@ Battlerite|SteamGameServerUGC014|no spec file
 Battlerite|SteamGameServerUtils010|no spec file
 Battlerite|SteamHTMLSurface005|STEAMHTMLSURFACE_INTERFACE_VERSION_005|methods 38|verified 37|derived 1|unknown 0|review 0
 Battlerite|SteamHTTP003|STEAMHTTP_INTERFACE_VERSION003|methods 25|verified 25|derived 0|unknown 0|review 0
-Battlerite|SteamInput001|SteamInput001|methods 35|verified 34|derived 1|unknown 0|review 1
+Battlerite|SteamInput001|SteamInput001|methods 35|verified 35|derived 0|unknown 0|review 0
 Battlerite|SteamInventory003|STEAMINVENTORY_INTERFACE_V003|methods 38|verified 38|derived 0|unknown 0|review 0
 Battlerite|SteamMatchmaking009|SteamMatchMaking009|methods 38|verified 38|derived 0|unknown 0|review 0
 Battlerite|SteamMatchmakingServers002|SteamMatchMakingServers002|methods 17|verified 17|derived 0|unknown 0|review 0

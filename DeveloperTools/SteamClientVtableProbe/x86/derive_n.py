@@ -5,7 +5,8 @@ flat_wrappers.py extracts from Valve's own flat-API wrappers.
 
 Rules: every parameter takes round4(size32) stack bytes (8-byte values 8, float 4, double 8, pointers 4, by-value structs
 round4(size)); a hidden return pointer adds 4; a destructor row (`~X`) has N = 4; `unknown_ret*` rows have N = 0 and are
-ABI-UNKNOWN. Return class: void / EAX / EDX:EAX / ST0 float / ST0 double / hidden (non-POD or larger than 8 bytes).
+ABI-UNKNOWN. Return class: void / EAX / EDX:EAX / ST0 float / ST0 double / hidden (pod=0 in the table, or larger than 8 bytes;
+the 2-byte Controller/Input DigitalActionData_t structs are pod=0 because Valve's wrappers return them through a hidden pointer).
 
 A wrapper value NEVER overwrites a derived value. Status per row: `verified` (a clean wrapper of the same spec version and
 slot agrees on N and hidden, and no wrapper of that version disagrees), `derived` (everything else derivable), `ABI-UNKNOWN`
@@ -358,6 +359,13 @@ def main():
     print("spec rows: %d; derived rows: %d" % (spec_rows_total, total))
     print("verified %d, derived %d, ABI-UNKNOWN %d (sum %d)" % (sums["verified"], sums["derived"], sums["ABI-UNKNOWN"], sum(sums.values())))
     print("review rows: %d" % len(review))
+    allow_name_only = "--allow-name-only" in sys.argv
+    real = [r for r in review if r["triage"] != "name only: no ABI effect"]
+    names = [r for r in review if r["triage"] == "name only: no ABI effect"]
+    if real or (names and not allow_name_only):
+        print("REVIEW LIST NOT RESOLVED: %d real difference(s), %d name-only row(s)%s" % (
+            len(real), len(names), "" if allow_name_only else " (pass --allow-name-only to accept the name-only rows)"))
+        sys.exit(4)
     if total != spec_rows_total or sum(sums.values()) != total:
         print("COUNT MISMATCH")
         sys.exit(3)

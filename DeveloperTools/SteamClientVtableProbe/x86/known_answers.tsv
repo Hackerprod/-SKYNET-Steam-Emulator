@@ -35,3 +35,15 @@ SteamAPI_ISteamParties_GetBeaconLocationData	swnet	28	0	-	by-value 16-byte Steam
 SteamAPI_ISteamNetworking_CreateConnectionSocket	battlerite	28	0	-	by-value 20-byte SteamIPAddress_t: sub esp,0x14 + five stores, plus two pushes = 20+8
 SteamAPI_ISteamNetworking_CreateConnectionSocket	horsefarm	28	0	-	by-value 20-byte SteamIPAddress_t: sub esp,0x14 + five stores, plus two pushes = 20+8
 SteamAPI_ISteamNetworking_CreateConnectionSocket	swnet	28	0	-	by-value 20-byte SteamIPAddress_t: sub esp,0x14 + five stores, plus two pushes = 20+8
+SteamAPI_ISteamController_GetDigitalActionData	battlerite	20	1	-	hidden pointer (lea of the local, pushed first) + two u64 handles; the 2-byte result is read back through EAX with mov ax,[eax]
+SteamAPI_ISteamController_GetDigitalActionData	horsefarm	20	1	-	hidden pointer (lea of the local, pushed first) + two u64 handles; the 2-byte result is read back through EAX with mov ax,[eax]
+SteamAPI_ISteamController_GetDigitalActionData	swnet	20	1	-	hidden pointer (lea of the local, pushed first) + two u64 handles; the 2-byte result is read back through EAX with mov ax,[eax]
+SteamAPI_ISteamInput_GetDigitalActionData	battlerite	20	1	-	same shape as the Controller wrapper: hidden pointer + 2 x u64 = 4+16
+SteamAPI_ISteamInput_GetDigitalActionData	horsefarm	20	1	-	same shape as the Controller wrapper: hidden pointer + 2 x u64 = 4+16
+SteamAPI_ISteamInput_GetDigitalActionData	swnet	20	1	-	same shape as the Controller wrapper: hidden pointer + 2 x u64 = 4+16
+SteamAPI_ISteamController_GetAnalogActionData	battlerite	20	1	-	hidden pointer + 2 x u64; the 13-byte struct is copied back from [eax+0..0xc]
+SteamAPI_ISteamController_GetAnalogActionData	horsefarm	20	1	-	hidden pointer + 2 x u64; the 13-byte struct is copied back from [eax+0..0xc]
+SteamAPI_ISteamController_GetAnalogActionData	swnet	20	1	-	hidden pointer + 2 x u64; the 13-byte struct is copied back from [eax+0..0xc]
+SteamAPI_ISteamInput_GetAnalogActionData	battlerite	20	1	-	same as the Controller wrapper
+SteamAPI_ISteamInput_GetAnalogActionData	horsefarm	20	1	-	same as the Controller wrapper
+SteamAPI_ISteamInput_GetAnalogActionData	swnet	20	1	-	same as the Controller wrapper

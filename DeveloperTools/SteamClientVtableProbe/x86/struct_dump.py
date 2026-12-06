@@ -337,18 +337,19 @@ def load():
 
 
 # ---------------------------------------------------------------- abi_types table
-# (name, class, size32, size64, pod). Anything not starred is a standard Steamworks typedef [K] unless metadata says otherwise.
+# (name, class, size32, size64, pod). pod=0 means "returned through a hidden pointer": Valve's wrappers do this even for the
+# 2-byte *DigitalActionData_t structs, so pod is not the C++ POD property. Anything not starred is a standard Steamworks typedef [K] unless metadata says otherwise.
 PLAN = [
     ("AccountID_t", "u32", 4, 4, 1), ("AudioPlayback_Status", "enum", 4, 4, 1), ("CGameID", "class", 8, 8, 0),
     ("CSteamIDgroupIDs[]", "ptr", 4, 8, 1), ("ClientUnifiedMessageHandle", "u64", 8, 8, 1),
     ("ControllerActionSetHandle_t", "u64", 8, 8, 1), ("ControllerAnalogActionData_t", "struct", 16, 16, 1),
-    ("ControllerAnalogActionHandle_t", "u64", 8, 8, 1), ("ControllerDigitalActionData_t", "struct", 2, 2, 1),
+    ("ControllerAnalogActionHandle_t", "u64", 8, 8, 1), ("ControllerDigitalActionData_t", "struct", 2, 2, 0),
     ("ControllerDigitalActionHandle_t", "u64", 8, 8, 1), ("ControllerMotionData_t", "struct", 40, 40, 1),
     ("FSteamNetworkingSocketsDebugOutput", "fnptr", 4, 8, 1), ("GID_t", "u64", 8, 8, 1),
     ("HNewItemRequest", "u32", 4, 4, 1), ("HServerListRequest", "ptr", 4, 8, 1), ("HServerQuery", "i32", 4, 4, 1),
     ("HSteamNetPollGroup", "u32", 4, 4, 1), ("HTTPCookieContainerHandle", "u32", 4, 4, 1),
     ("InputActionSetHandle_t", "u64", 8, 8, 1), ("InputAnalogActionData_t", "struct", 16, 16, 1),
-    ("InputAnalogActionHandle_t", "u64", 8, 8, 1), ("InputDigitalActionData_t", "struct", 2, 2, 1),
+    ("InputAnalogActionHandle_t", "u64", 8, 8, 1), ("InputDigitalActionData_t", "struct", 2, 2, 0),
     ("InputDigitalActionHandle_t", "u64", 8, 8, 1), ("InputMotionData_t", "struct", 40, 40, 1),
     ("PartyBeaconID_t", "u64", 8, 8, 1), ("RemotePlayCursorID_t", "u32", 4, 4, 1),
     ("RemoteStorageUpdatePublishedFileRequest_t", "struct", 0, 0, 1), ("SNetListenSocket_t", "u32", 4, 4, 1),
