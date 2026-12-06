@@ -111,13 +111,16 @@ foreach ($t in $all) {
         $respT = $args[3].Value
         $rows += [pscustomobject]@{
             Path = [string]$args[2].Value; Method = [int]$args[0].Value; Kind = [int]$args[1].Value
-            Auth = [bool]$args[4].Value; Req = $t; Res = $respT
+            Req = $t; Res = $respT
         }
     }
 }
+# `auth` = a bearer session is required. Measured on real traffic: only the Steam login is called without one (the
+# attribute flag of the game classes does not say this: it is true for the login and for unrelated endpoints).
+$anonymous = @('/auth/steam-async/v1#2')
 foreach ($r in ($rows | Sort-Object Path, Method)) {
     $key = $r.Path + '#' + $r.Method
-    $endpoints[$key] = [ordered]@{ kind = $r.Kind; auth = $r.Auth; request = (TypeRef $r.Req); response = (TypeRef $r.Res) }
+    $endpoints[$key] = [ordered]@{ kind = $r.Kind; auth = (-not ($anonymous -contains $key)); request = (TypeRef $r.Req); response = (TypeRef $r.Res) }
 }
 while ($queue.Count -gt 0) {
     $t = $queue.Dequeue()

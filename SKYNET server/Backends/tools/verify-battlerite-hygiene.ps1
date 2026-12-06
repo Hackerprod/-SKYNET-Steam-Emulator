@@ -1,6 +1,9 @@
 # Game data must never be committed. Checks the tracked files under Backends/battlerite: no file over 64 KiB (the
 # generated schema may be up to 96 KiB), no *.def.json, *.sjson or *.bin, no gamedata folder, and that the folder
 # fixtures/gamedata is not present in the source tree. Uses git ls-files, so it needs a git checkout.
+# Also covers the Battlerite test folders (tests/vm/battlerite*) with the same rules, and scans the replay fixtures for
+# values: they may hold structure only (type words), never a long number, hex or base64 text.
+param([string]$ReplayFixtures = "")
 $ErrorActionPreference = "Stop"
 $backends = (Resolve-Path "$PSScriptRoot\..").Path
 $fails = 0
@@ -8,7 +11,7 @@ function Fail([string]$message) { Write-Host "FAIL $message"; $script:fails++ }
 
 Push-Location $backends
 try {
-    $files = @(& git ls-files -- battlerite)
+    $files = @(& git ls-files -- battlerite "tests/vm/battlerite*")
     if ($LASTEXITCODE -ne 0) { throw "git ls-files failed" }
 }
 finally { Pop-Location }
@@ -28,6 +31,28 @@ if ($onDisk.Count -gt 0) { Fail "a gamedata folder exists in the source tree: $(
 foreach ($other in @(Get-ChildItem -LiteralPath $backends -Directory | Where-Object { $_.Name -notin @("node_modules", "tools", "tests", "framework") })) {
     $stray = @(Get-ChildItem -LiteralPath $other.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name.EndsWith(".def.json") -or $_.Name.EndsWith(".sjson") })
     if ($stray.Count -gt 0) { Fail "game document in the source tree: $($stray[0].FullName)" }
+}
+
+# Replay fixtures: structure only.
+if ($ReplayFixtures -eq "") { $ReplayFixtures = Join-Path $backends "tests\vm\battlerite-replay\fixtures" }
+$typeWord = '^(string|number|boolean|null|any|binary|unparsed)(\|(string|number|boolean|null|any))*$'
+function Leaves($node, [string]$where) {
+    if ($node -is [string]) { if ($node -notmatch $typeWord) { Fail "$where holds a value that is not a type word" } }
+    elseif ($node -is [System.Collections.IEnumerable]) { foreach ($item in $node) { Leaves $item $where } }
+    elseif ($node -is [pscustomobject]) { foreach ($p in $node.PSObject.Properties) { Leaves $p.Value $where } }
+}
+foreach ($file in @(Get-ChildItem -LiteralPath $ReplayFixtures -File -Recurse -Force -ErrorAction SilentlyContinue)) {
+    $text = [System.IO.File]::ReadAllText($file.FullName)
+    if ($text -match "[0-9]{7,}") { Fail "$($file.Name) has a run of 7 or more digits" }
+    if ($text -match "[0-9A-Fa-f]{32,}") { Fail "$($file.Name) has a hex text of 32 or more characters" }
+    if ($text -match "[A-Za-z0-9+/=]{40,}") { Fail "$($file.Name) has a base64-like text of 40 or more characters" }
+    if ($file.Extension -eq ".json") {
+        $doc = $text | ConvertFrom-Json
+        foreach ($e in @($doc.endpoints)) {
+            Leaves $e.request "$($file.Name) request of $($e.path)"
+            Leaves $e.response "$($file.Name) response of $($e.path)"
+        }
+    }
 }
 
 if ($fails -gt 0) { Write-Host "battlerite hygiene: $fails problem(s)"; exit 1 }

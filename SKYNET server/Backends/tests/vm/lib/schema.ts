@@ -1,7 +1,8 @@
 // Conformance check of a JSON document against the committed Battlerite web protocol schema
 // (battlerite/schema/web-protocol.json, read through the suite's "schema" fixture alias). Property names match
 // case-insensitively like the game's JSON reader. An extra field, a missing field or a wrong JSON type is an error.
-// `strict` (responses) requires every declared field; requests may omit fields and carry unknown ones.
+// `strict` (responses) rejects undeclared fields; a declared field may be absent unless `requireAll` is set (the real
+// service omits defaults, nulls and base fields; the exact field sets are checked by the replay suite).
 import { fixtures } from "../../../framework/backend";
 
 interface SchemaType {
@@ -77,6 +78,8 @@ function isWhole(value: any): boolean {
     return typeof value === "number" && Math.floor(value) === value;
 }
 
+let requireAll = false;
+
 function checkValue(typeText: string, value: any, where: string, strict: boolean, errors: string[]): void {
     let t = typeText.replace(/ \[[^\]]*\]$/, "").trim();
     const stringEnum = typeText.indexOf("[stringEnum]") >= 0;
@@ -100,6 +103,10 @@ function checkValue(typeText: string, value: any, where: string, strict: boolean
     }
     if (t === "Int32" || t === "Int64" || t === "UInt32" || t === "UInt64" || t === "Int16" || t === "Byte") {
         const unsigned = t.startsWith("U");
+        // 64-bit ids are JSON strings in the real responses: a decimal string is accepted for them
+        if ((t === "UInt64" || t === "Int64") && typeof value === "string" && /^[0-9]{1,20}$/.test(value)) {
+            return;
+        }
         if (!isWhole(value) || (unsigned && (value as number) < 0)) {
             errors.push(`${where}: expected ${t}`);
         } else if (t === "Int32" && Math.abs(value as number) > 2147483647) {
@@ -186,7 +193,7 @@ function checkObject(typeName: string, value: any, where: string, strict: boolea
         seen[canonical] = true;
         checkValue(declared[canonical], obj[key], `${where}.${key}`, strict, errors);
     }
-    if (strict) {
+    if (strict && requireAll) {
         for (const key of Object.keys(declared)) {
             if (!seen[key]) {
                 errors.push(`${where}.${key}: declared field missing`);
@@ -196,13 +203,15 @@ function checkObject(typeName: string, value: any, where: string, strict: boolea
 }
 
 // Errors of a response document against the response class of the endpoint ([] when it conforms exactly).
-export function responseErrors(method: string, path: string, body: any): string[] {
+export function responseErrors(method: string, path: string, body: any, all: boolean = false): string[] {
     const ep = endpointOf(method, path);
     if (ep == null) {
         return [`no endpoint ${method} ${path} in the schema`];
     }
     const errors: string[] = [];
+    requireAll = all;
     checkObject(ep.response, body, "response", true, errors);
+    requireAll = false;
     return errors;
 }
 
@@ -214,12 +223,5 @@ export function requestErrors(method: string, path: string, body: any): string[]
     }
     const errors: string[] = [];
     checkObject(ep.request, body, "request", false, errors);
-    return errors;
-}
-
-// A BaseResponse-shaped error body.
-export function baseResponseErrors(body: any): string[] {
-    const errors: string[] = [];
-    checkObject("BaseResponse", body, "error", true, errors);
     return errors;
 }

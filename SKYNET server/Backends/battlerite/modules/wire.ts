@@ -1,11 +1,10 @@
-// Request reading and wire responses. Every wire document is built by an explicit builder from the stored document, so
+// Request reading and wire documents. Every wire document is built by an explicit builder from the stored document, so
 // internal fields (such as inventory operations) cannot reach the client.
-import { BackendRequest, BackendResponse, res } from "../../framework/backend";
+import { BackendRequest } from "../../framework/backend";
 import { MAX_BODY_BYTES, MAX_SAFE_ID } from "./limits";
 import {
     AccountDoc,
     AccountProfileData,
-    BaseResponseFields,
     Config,
     GetAccountResponse,
     GetCurrentGameVersionResponse,
@@ -14,18 +13,8 @@ import {
     InventoryData,
     InventoryDoc,
     RefreshSessionResponse,
-    SteamAuthResponse
+    SessionResponse
 } from "./types";
-
-export function okBase(): BaseResponseFields {
-    return { status: 0, code: 0, message: "", property: "" };
-}
-
-// Error answer: a BaseResponse-shaped body with the HTTP status repeated in `status`.
-export function errorReply(status: number, code: number, message: string, property: string = ""): BackendResponse {
-    const body: BaseResponseFields = { status: status, code: code, message: message, property: property };
-    return res.json(body, status);
-}
 
 // Property names are matched case-insensitively, like the game's JSON reader; the exact spelling wins.
 export function pick(source: Record<string, unknown>, name: string): unknown {
@@ -72,7 +61,7 @@ export function safeId(value: unknown): number | null {
 
 export function profileOf(account: AccountDoc): AccountProfileData {
     return {
-        userId: account.userId,
+        userId: String(account.userId),
         name: account.name,
         title: account.title,
         picture: account.picture,
@@ -82,24 +71,16 @@ export function profileOf(account: AccountDoc): AccountProfileData {
 
 export function inventoryOf(doc: InventoryDoc): InventoryData {
     const stackables = doc.stackables.map((s) => ({ type: s.type, amount: s.amount }));
-    const quests = doc.quests.map((q) => ({ id: q.id, progress: q.progress }));
-    return { userId: doc.userId, version: doc.version, stackables: stackables, quests: quests };
+    return { userId: String(doc.userId), version: doc.version, stackables: stackables };
 }
 
 export function toWireAccount(account: AccountDoc, inventory: InventoryDoc): GetAccountResponse {
-    const base = okBase();
     return {
-        status: base.status,
-        code: base.code,
-        message: base.message,
-        property: base.property,
         profile: profileOf(account),
         inventory: inventoryOf(inventory),
-        newQuests: [],
         emailVerificationState: 3,
         stackableChanges: [],
-        createTime: account.createdAt,
-        hasDoneAccountTransfer: false
+        createTime: account.createdAt
     };
 }
 
@@ -108,67 +89,27 @@ export function toWireSession(
     refreshToken: string,
     timeUntilExpire: number,
     userId: number
-): SteamAuthResponse {
-    const base = okBase();
-    return {
-        status: base.status,
-        code: base.code,
-        message: base.message,
-        property: base.property,
-        sessionID: sessionId,
-        refreshToken: refreshToken,
-        timeUntilExpire: timeUntilExpire,
-        userID: userId,
-        position: 0
-    };
+): SessionResponse {
+    return { sessionID: sessionId, refreshToken: refreshToken, timeUntilExpire: timeUntilExpire, userId: userId };
+}
+
+// The login answer is a stream: the queue position, then the session.
+export function toWireLogin(session: SessionResponse): unknown[] {
+    return [{ position: 0 }, session];
 }
 
 export function toWireRefresh(refreshToken: string, timeUntilExpire: number, userId: number): RefreshSessionResponse {
-    const base = okBase();
-    return {
-        status: base.status,
-        code: base.code,
-        message: base.message,
-        property: base.property,
-        refreshToken: refreshToken,
-        timeUntilExpire: timeUntilExpire,
-        userID: userId
-    };
+    return { refreshToken: refreshToken, timeUntilExpire: timeUntilExpire, userId: userId };
 }
 
 export function toWireVersion(config: Config): GetCurrentGameVersionResponse {
-    const base = okBase();
-    return {
-        status: base.status,
-        code: base.code,
-        message: base.message,
-        property: base.property,
-        currentBloodgateVersion: config.bloodgateVersion,
-        currentGameplayVersion: config.gameplayVersion,
-        currentNexonVersion: null,
-        skipVersionCheck: config.skipVersionCheck
-    };
+    return { currentBloodgateVersion: config.bloodgateVersion, currentGameplayVersion: config.gameplayVersion };
 }
 
 export function toWireSteamInfo(config: Config): GetSteamInfoResponse {
-    const base = okBase();
-    return {
-        status: base.status,
-        code: base.code,
-        message: base.message,
-        property: base.property,
-        currency: config.currency,
-        country: config.country
-    };
+    return { currency: config.currency, country: config.country };
 }
 
 export function toWireGameDataInfo(config: Config): GetGameDataInfoResponse {
-    const base = okBase();
-    return {
-        status: base.status,
-        code: base.code,
-        message: base.message,
-        property: base.property,
-        shopVersion: config.shopVersion
-    };
+    return { shopVersion: config.shopVersion };
 }

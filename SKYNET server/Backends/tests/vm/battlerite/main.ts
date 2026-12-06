@@ -3,7 +3,18 @@
 import { enc, json, store } from "../../../framework/backend";
 import { handle, handleWs } from "../../../battlerite/main";
 import { decodePublish, encodeSubUnsub, SUBSCRIBE, UNSUBSCRIBE } from "../../../battlerite/modules/protobuf";
-import { API, bearer, expectError, login, parsed, send, sha256Hex, useEntry } from "../lib/battlerite";
+import {
+    API,
+    bearer,
+    expectError,
+    expectNotFound,
+    expectUnauthorized,
+    login,
+    parsed,
+    send,
+    sha256Hex,
+    useEntry
+} from "../lib/battlerite";
 import { check, eq, must, summarize } from "../lib/check";
 import { requestErrors, responseErrors } from "../lib/schema";
 import { wsBinary, wsClosed, wsOpen } from "../lib/ws";
@@ -16,14 +27,8 @@ function conforms(name: string, method: string, path: string, doc: unknown): voi
 export async function run(): Promise<string> {
     useEntry(handle);
 
-    // 1. versions: no login needed
-    const version = await send("GET", "/auth/current-game-version/v1");
-    eq("version status", version.status, 200);
-    const versionDoc = parsed(version);
-    conforms("version response", "GET", "/auth/current-game-version/v1", versionDoc);
-    eq("version bloodgate comes from fixtures/config.json", versionDoc.currentBloodgateVersion, 410);
-    eq("version gameplay", versionDoc.currentGameplayVersion, 409);
-    eq("version nexon is null", versionDoc.currentNexonVersion, null);
+    // 1. the version check needs a session, like every call except the login
+    expectUnauthorized("version without a bearer", await send("GET", "/auth/current-game-version/v1"));
 
     // 2. auth
     const first = await login([], true);
@@ -35,6 +40,14 @@ export async function run(): Promise<string> {
     eq("same address, same account", second.userId, first.userId);
     check("a new login makes a new session", second.sessionId !== first.sessionId);
     eq("the account counter did not grow", must(store.get("meta", "counters")).accounts, 1);
+
+    const version = await send("GET", "/auth/current-game-version/v1", bearer(second.sessionId));
+    eq("version status", version.status, 200);
+    const versionDoc = parsed(version);
+    conforms("version response", "GET", "/auth/current-game-version/v1", versionDoc);
+    eq("version bloodgate comes from fixtures/config.json", versionDoc.currentBloodgateVersion, 411);
+    eq("version gameplay", versionDoc.currentGameplayVersion, 410);
+    eq("version has exactly two fields", Object.keys(versionDoc).length, 2);
 
     // secrets are never stored
     const sessDoc = must(store.get("sess", String(first.userId)));
@@ -50,15 +63,15 @@ export async function run(): Promise<string> {
     eq("account status", account.status, 200);
     const accountDoc = parsed(account);
     conforms("account response", "GET", "/account/v1", accountDoc);
-    eq("account profile id", accountDoc.profile.userId, first.userId);
-    eq("account inventory id", accountDoc.inventory.userId, first.userId);
+    eq("account profile id is a string", accountDoc.profile.userId, String(first.userId));
+    eq("account inventory id is a string", accountDoc.inventory.userId, String(first.userId));
     check("internal inventory fields never reach the wire", json.stringify(accountDoc).indexOf('"ops"') < 0);
     const info = await send("GET", "/account/steam-info", bearer(second.sessionId));
     conforms("steam-info response", "GET", "/account/steam-info", parsed(info));
     eq("steam-info country from config", parsed(info).country, "US");
     const gameData = await send("GET", "/account/gamedata/info/v1", bearer(second.sessionId));
     conforms("gamedata info response", "GET", "/account/gamedata/info/v1", parsed(gameData));
-    expectError("account without a session", await send("GET", "/account/v1"), 401);
+    expectUnauthorized("account without a session", await send("GET", "/account/v1"));
 
     // 4. validate
     const validateBody = json.stringify({ sessionID: second.sessionId });
@@ -69,7 +82,7 @@ export async function run(): Promise<string> {
     const validate = await send("POST", "/auth/validate/v1", [], validateBody);
     eq("validate status", validate.status, 200);
     conforms("validate response", "POST", "/auth/validate/v1", parsed(validate));
-    eq("validate user", parsed(validate).userID, first.userId);
+    eq("validate user", parsed(validate).userId, first.userId);
     expectError(
         "validate of an unknown session",
         await send("POST", "/auth/validate/v1", [], json.stringify({ sessionID: "ABCDEF" })),
@@ -137,14 +150,14 @@ export async function run(): Promise<string> {
 
     // 7. unknown documents answer 404 locally, with a log line
     const unknown = await send("GET", "/matchmaking/queue/v1");
-    expectError("unknown route", unknown, 404);
+    expectNotFound("unknown route", unknown);
     check(
         "the unhandled path is logged",
         beTestLogs().some(
             (l: string) => l.indexOf("unhandled GET api.battlerite.net len=" + "/matchmaking/queue/v1".length) >= 0
         )
     );
-    expectError("wrong method on a known route", await send("POST", "/auth/current-game-version/v1"), 404);
+    expectError("wrong method on a known route", await send("POST", "/auth/current-game-version/v1"), 405);
 
     // The schema check itself: extra field, missing field and wrong types are errors, a different name case is not.
     const good = parsed(await send("GET", "/account/steam-info", bearer(second.sessionId)));
@@ -155,7 +168,11 @@ export async function run(): Promise<string> {
     );
     const lacking: any = { ...good };
     delete lacking.country;
-    check("the checker rejects a missing field", responseErrors("GET", "/account/steam-info", lacking).length === 1);
+    check("the checker accepts an absent field", responseErrors("GET", "/account/steam-info", lacking).length === 0);
+    check(
+        "the checker can require every field",
+        responseErrors("GET", "/account/steam-info", lacking, true).length > 0
+    );
     check(
         "the checker rejects a wrong type",
         responseErrors("GET", "/account/steam-info", { ...good, country: 5 }).length === 1

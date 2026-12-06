@@ -4,9 +4,8 @@ import { Config } from "./types";
 
 function defaults(): Config {
     return {
-        bloodgateVersion: 410,
-        gameplayVersion: 409,
-        skipVersionCheck: false,
+        bloodgateVersion: 411,
+        gameplayVersion: 410,
         maxAccounts: 1000,
         maxGuests: 64,
         guestIdleDays: 30,
@@ -58,7 +57,6 @@ export function readConfig(): Config {
     const raw = parsed as Record<string, unknown>;
     out.bloodgateVersion = whole(raw, "bloodgateVersion", out.bloodgateVersion, 0, 100000);
     out.gameplayVersion = whole(raw, "gameplayVersion", out.gameplayVersion, 0, 100000);
-    out.skipVersionCheck = raw["skipVersionCheck"] === true;
     out.maxAccounts = whole(raw, "maxAccounts", out.maxAccounts, 1, 100000);
     out.maxGuests = whole(raw, "maxGuests", out.maxGuests, 1, 10000);
     out.guestIdleDays = whole(raw, "guestIdleDays", out.guestIdleDays, 1, 3650);

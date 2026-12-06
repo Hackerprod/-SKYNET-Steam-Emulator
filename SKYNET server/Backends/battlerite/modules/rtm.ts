@@ -6,7 +6,7 @@ import { readConfig } from "./config";
 import { MAX_FRAME_BYTES, MAX_SUBSCRIPTIONS_PER_CONNECTION } from "./limits";
 import { decodeSubUnsub, encodePublish, SUBSCRIBE, UNSUBSCRIBE } from "./protobuf";
 import { sessionFor } from "./sessions";
-import { errorReply } from "./wire";
+import { unauthorized } from "./http";
 
 const WS_POLICY = 1008;
 const WS_BAD_PAYLOAD = 1007;
@@ -59,11 +59,11 @@ export const rtmHandlers: WsHandlers = {
         const sessionId = c.req.queryParam("sessionId");
         const gameText = c.req.queryParam("gameId");
         if (userText == null || sessionId == null || !/^[0-9]{1,16}$/.test(userText)) {
-            return errorReply(401, 9, "not logged in");
+            return unauthorized();
         }
         const session = sessionFor(sessionId, time.nowMs());
         if (session == null || String(session.userId) !== userText) {
-            return errorReply(401, 9, "not logged in");
+            return unauthorized();
         }
         c.data.userId = session.userId;
         c.data.sessionId = sessionId;
@@ -71,6 +71,12 @@ export const rtmHandlers: WsHandlers = {
         c.data.subs = 0;
     },
     message: (c: WsConn, m: WsMessage) => {
+        // The connection lives only as long as its session: an expired or revoked one closes it on the next frame.
+        const live = sessionFor(c.data.sessionId, time.nowMs());
+        if (live == null || live.userId !== c.data.userId) {
+            c.close(WS_POLICY, "session expired");
+            return;
+        }
         if (m.bytes == null) {
             c.close(WS_UNSUPPORTED, "binary frames only");
             return;

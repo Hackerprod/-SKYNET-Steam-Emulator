@@ -2,7 +2,7 @@
 import { crypto, enc, json } from "../../../framework/backend";
 import { check, eq, must } from "./check";
 import type { Decision } from "./check";
-import { baseResponseErrors, requestErrors, responseErrors } from "./schema";
+import { requestErrors, responseErrors } from "./schema";
 
 export const API = "api.battlerite.net";
 
@@ -27,6 +27,28 @@ export async function send(
 
 export function parsed(d: Decision): any {
     return json.parse(must(beUtf8Decode(must(d.body))));
+}
+
+// The documents of a CR-terminated stream (the login answer).
+export function parsedStream(d: Decision): any[] {
+    const text = must(beUtf8Decode(must(d.body)));
+    const docs: any[] = [];
+    for (const part of text.split("\r")) {
+        if (part.length > 0) {
+            docs.push(json.parse(part));
+        }
+    }
+    return docs;
+}
+
+export function headerValue(d: Decision, name: string): string | null {
+    const wanted = name.toLowerCase();
+    for (const pair of d.headers) {
+        if (pair[0].toLowerCase() === wanted) {
+            return pair[1];
+        }
+    }
+    return null;
 }
 
 export function bearer(token: string): string[][] {
@@ -61,22 +83,38 @@ export async function login(
     }
     const d = await send("POST", "/auth/steam-async/v1", extraHeaders, body);
     eq("login status", d.status, 200);
-    const doc = parsed(d);
+    const docs = parsedStream(d);
+    eq("login answer is two documents", docs.length, 2);
+    const doc = docs[1];
     if (verify) {
-        const errors = responseErrors("POST", "/auth/steam-async/v1", doc);
+        const errors = responseErrors("POST", "/auth/steam-async/v1", { ...docs[0], ...doc });
         check("login response conforms to SteamAuthResponse", errors.length === 0, errors.join("; "));
     }
-    return { userId: doc.userID, sessionId: doc.sessionID, refreshToken: doc.refreshToken };
+    return { userId: doc.userId, sessionId: doc.sessionID, refreshToken: doc.refreshToken };
 }
 
+// An application error: JSON {code, message} with code = the HTTP status.
 export function expectError(name: string, d: Decision, status: number): void {
     eq(`${name}: HTTP status`, d.status, status);
     const doc = d.body == null ? null : json.parse(must(beUtf8Decode(d.body)));
-    const errors = baseResponseErrors(doc);
-    check(`${name}: BaseResponse-shaped body`, errors.length === 0, errors.join("; "));
+    check(`${name}: {code, message} body`, doc != null && Object.keys(doc).join(",") === "code,message");
     if (doc != null) {
-        eq(`${name}: status in body`, doc.status, status);
+        eq(`${name}: code in body`, doc.code, status);
     }
+}
+
+// The gateway's plain-text 401.
+export function expectUnauthorized(name: string, d: Decision): void {
+    eq(`${name}: HTTP status`, d.status, 401);
+    eq(`${name}: text body`, must(beUtf8Decode(must(d.body))), "Credentials are required to access this resource.");
+    eq(`${name}: content type`, headerValue(d, "Content-Type"), "text/plain");
+    eq(`${name}: WWW-Authenticate`, headerValue(d, "WWW-Authenticate"), 'Token, Bearer realm="realm"');
+}
+
+export function expectNotFound(name: string, d: Decision): void {
+    eq(`${name}: HTTP status`, d.status, 404);
+    eq(`${name}: html body`, must(beUtf8Decode(must(d.body))), "404 - File not found");
+    eq(`${name}: content type`, headerValue(d, "Content-Type"), "text/html");
 }
 
 export function sha256Hex(text: string): string {

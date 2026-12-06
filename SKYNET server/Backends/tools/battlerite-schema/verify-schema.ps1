@@ -23,6 +23,8 @@ $endpoints = @($doc.endpoints.PSObject.Properties)
 $types = @{}
 foreach ($p in $doc.types.PSObject.Properties) { $types[$p.Name] = $p.Value }
 Check "142 endpoints" ($endpoints.Count -eq 142) "$($endpoints.Count)"
+$anon = @($endpoints | Where-Object { -not $_.Value.auth } | ForEach-Object { $_.Name })
+Check "only the Steam login is without a bearer" ($anon.Count -eq 1 -and $anon[0] -eq "/auth/steam-async/v1#2") ($anon -join ",")
 Check "types present" ($types.Count -gt 0) "$($types.Count)"
 
 $known = @("String", "Boolean", "Int32", "UInt32", "Int64", "UInt64", "Single", "Double", "Int16", "UInt16", "Byte", "SByte",

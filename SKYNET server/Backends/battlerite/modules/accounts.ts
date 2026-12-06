@@ -100,12 +100,12 @@ function takeFromWindow(doc: WindowDoc, now: number, windowMs: number, limit: nu
 
 export interface Resolved {
     userId: number;
-    // null when the account could be resolved or created; otherwise [HTTP status, code, message]
-    refusal: [number, number, string] | null;
+    // null when the account could be resolved or created; otherwise [HTTP status, message]
+    refusal: [number, string] | null;
 }
 
-function refused(status: number, code: number, message: string): Resolved {
-    return { userId: 0, refusal: [status, code, message] };
+function refused(status: number, message: string): Resolved {
+    return { userId: 0, refusal: [status, message] };
 }
 
 // The account of a guest identity, created on first use. Creation is limited by maxAccounts, maxGuests (an idle guest
@@ -117,7 +117,7 @@ export function accountForGuest(identity: string, config: Config, now: number): 
     }
     const rate: WindowDoc = store.get("meta", "guestRate") ?? { windowStart: now, count: 0 };
     if (!takeFromWindow(rate, now, GUEST_WINDOW_MS, config.newGuestsPer5Min)) {
-        return refused(429, 3, "too many new accounts, try again later");
+        return refused(429, "too many new accounts, try again later");
     }
     let index = loadGuestIndex();
     if (index.entries.length >= config.maxGuests) {
@@ -131,7 +131,7 @@ export function accountForGuest(identity: string, config: Config, now: number): 
             }
         }
         if (oldest == null) {
-            return refused(503, 4, "guest account limit reached");
+            return refused(503, "guest account limit reached");
         }
         log.warn(`evicting idle guest account ${oldest.userId}`);
         purgeAccount(oldest.userId);
@@ -139,7 +139,7 @@ export function accountForGuest(identity: string, config: Config, now: number): 
     }
     const counters = loadCounters();
     if (counters.accounts >= config.maxAccounts) {
-        return refused(503, 5, "account limit reached");
+        return refused(503, "account limit reached");
     }
     const userId = counters.nextUserId;
     counters.nextUserId = userId + 1;

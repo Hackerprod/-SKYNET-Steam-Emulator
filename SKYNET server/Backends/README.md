@@ -18,6 +18,8 @@ Backends/
     verify-backends-boundaries.ps1  modules may not call be* functions
     vm-harness/              console harness with an in-memory fake of the host functions
     verify-battlerite-hygiene.ps1  tracked files of battlerite/: size caps, no game data file types
+    battlerite-schema/       generates and verifies the Battlerite web protocol schema
+    battlerite-replay/       derives the replay shapes (structure only) from a redacted real capture
     verify-publish-gamedata.ps1    build-publish.cmd: no game data in the published tree or the zip
   package.json tsconfig.json eslint.config.js prettier.config.js
   _selftest/                 disabled sample module; compiled by every module check, never claims traffic
@@ -33,10 +35,16 @@ module (routes, `store`, `fixture`, `jsonOrFail`): `tools/run-vm-tests.ps1` and 
 real runtime, so the module compile check never skips. To try it as a module, copy it to `<id>`, set `id` and
 `enabled: true` in its `backend.json`.
 
-`battlerite` (app 504370) answers the boot reads and the login of the game's web service and its RealTimeMessaging socket.
-It is `enabled: false` in its manifest (nothing claims its hosts) until a hook that can run the game exists. Login is
-a temporary guest rule: one account per client address; operator values come only from `battlerite/fixtures/config.json`.
-Request bodies ignore unknown fields. Answers are checked against `battlerite/schema/web-protocol.json` in the VM suites.
+`battlerite` (app 504370) answers the boot of the game's web service (login, version, account, regions, seasons,
+schedules, shop document, quests, profiles), the static `client-files` and `landingpage` documents and its
+RealTimeMessaging socket. Answers have the shapes of a real capture: success bodies hold only the payload, the login
+answer is two CR-terminated JSON documents, ids inside profile and inventory are strings, a missing bearer is the
+gateway's plain-text 401, an unknown path the HTML 404, a wrong method the JSON `{code, message}` 405. All data is
+synthetic. The chat host (ejabberd BOSH on `chat2`) is not served; it needs its own slice. It is `enabled: false` in
+its manifest (nothing claims its hosts) until a hook that can run the game exists. Login is a temporary guest rule:
+one account per client address; operator values come only from `battlerite/fixtures/config.json`. Request bodies
+ignore unknown fields. The VM suites check answers against `battlerite/schema/web-protocol.json` and replay
+`tests/vm/battlerite-replay/fixtures/shapes.json` (exact field sets of the captured requests).
 Game data of the service never belongs in the repository or the package: the build, `build-publish.cmd` and
 `npm test` fail when it appears (`fixtures/gamedata` is only filled in a deployed module).
 
