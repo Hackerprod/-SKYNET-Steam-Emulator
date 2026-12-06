@@ -27,7 +27,7 @@ namespace SKYNET.Hook;
 /// the name is resolved here, the call is made with the relay's address and port instead (blocking call, so the preamble follows at once; it carries the resolved IPv4 and the name).
 /// getpeername on a redirected socket answers the relay's address.
 /// Trust: the relay presents certificates of its own CA. crypt32!CertVerifyCertificateChainPolicy returns TRUE when it ran and reports the verdict in
-/// CERT_CHAIN_POLICY_STATUS.dwError (+4; the chain/element indexes follow at +8/+12); for the base (1) and SSL (4) policies a failing verdict is replaced by "no error". That
+/// CERT_CHAIN_POLICY_STATUS.dwError (+4; the chain/element indexes follow at +8/+12); for the base (1) and SSL (4) policies a failing verdict is replaced by "no error" only when the root of the chain is the relay CA of the configured server (its thumbprint comes from api/netrelay/info of that server; a chain of any other root keeps its real verdict). That
 /// covers SChannel, WinHTTP and TLS layers that ask CryptoAPI for the policy verdict; a client that reads CERT_CHAIN_CONTEXT.TrustStatus itself, or has its own root store,
 /// needs the CA in the Windows root store instead.
 /// Host filter (the optional pattern list of Install; see HostPatterns): only a connect to an address that the process resolved for a matching name (NetNames) is redirected, the preamble then
@@ -86,6 +86,11 @@ internal static class NetRelay
     private static string _session = "-";
     private static string[]? _hosts;                // null = every connection is redirected; else only those to an address resolved for a matching name
     private static int _pid;
+    private static string _caThumbprint = "";       // SHA-1 (hex, upper case) of the relay CA of the configured server; empty = the verdict is never overridden
+    /// <summary>Self-check seam: the CA thumbprint to use instead of asking the server (null = ask).</summary>
+    internal static string? CaThumbprintOverride;
+    /// <summary>Self-checks: replaces the CA thumbprint of the installed relay.</summary>
+    internal static string CaThumbprintForCheck { get => _caThumbprint; set => _caThumbprint = value; }
 
     private static ConnectD? _connect; private static WsaConnectD? _wsaConnect; private static ConnectExD? _connectEx;
     private static ConnectByNameD? _byNameW, _byNameA;
@@ -139,6 +144,7 @@ internal static class NetRelay
                 try { probe.EndConnect(ar); } catch (Exception ex) { throw new InvalidOperationException("relay " + relay + ":" + relayPort + " refused: " + ex.Message); }
             }
 
+            _caThumbprint = CaThumbprintOverride ?? FetchCaThumbprint(serverUrl);
             WSAStartup(0x0202, new byte[512]);
             var ex4 = ConnectExPointer(2); var ex6 = ConnectExPointer(23);
             ConnectExPointersMatch = ex4 != IntPtr.Zero && ex4 == ex6;
@@ -159,6 +165,21 @@ internal static class NetRelay
             _armed = _connect != null || _wsaConnect != null || _connectEx != null || _byNameW != null || _byNameA != null;
             _installed = true;
         }
+    }
+
+    /// <summary>The thumbprint the configured server reports for its relay CA (GET api/netrelay/info, short timeout); empty when it cannot be read.</summary>
+    private static string FetchCaThumbprint(string serverUrl)
+    {
+        try
+        {
+            var req = System.Net.WebRequest.Create((serverUrl.EndsWith("/") ? serverUrl : serverUrl + "/") + "api/netrelay/info");
+            req.Timeout = 2000;
+            using var resp = req.GetResponse();
+            using var rd = new System.IO.StreamReader(resp.GetResponseStream());
+            var m = System.Text.RegularExpressions.Regex.Match(rd.ReadToEnd(), "\"caThumbprint\"\\s*:\\s*\"([0-9A-Fa-f]{40})\"");
+            return m.Success ? m.Groups[1].Value.ToUpperInvariant() : "";
+        }
+        catch { return ""; }
     }
 
     private static uint ToUInt(byte[] b) => (uint)(b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]);
@@ -477,6 +498,30 @@ internal static class NetRelay
 
     // ------------------------------------------------------------------ detour: certificate policy
 
+    /// <summary>
+    /// True when the last element of the first simple chain is the relay CA (SHA-1 of its encoded certificate). CERT_CHAIN_CONTEXT {cbSize, TrustStatus (8), cChain at 12, rgpChain at 16};
+    /// CERT_SIMPLE_CHAIN {cbSize, TrustStatus (8), cElement at 12, rgpElement at 16}; CERT_CHAIN_ELEMENT {cbSize, pCertContext at pointer size}; CERT_CONTEXT {type, pbCertEncoded at pointer size, cbCertEncoded at twice the pointer size}.
+    /// An unreadable chain, a chain of another root and an unknown CA thumbprint all answer false: the real verdict then stands.
+    /// </summary>
+    private static bool RootIsRelayCa(IntPtr chain)
+    {
+        try
+        {
+            if (_caThumbprint.Length == 0 || chain == IntPtr.Zero || Marshal.ReadInt32(chain, 12) < 1) return false;
+            var simple = Marshal.ReadIntPtr(Marshal.ReadIntPtr(chain, 16));
+            var count = Marshal.ReadInt32(simple, 12);
+            if (count < 1 || count > 64) return false;
+            var element = Marshal.ReadIntPtr(Marshal.ReadIntPtr(simple, 16), (count - 1) * IntPtr.Size);
+            var context = Marshal.ReadIntPtr(element, IntPtr.Size);
+            var len = Marshal.ReadInt32(context, IntPtr.Size * 2);
+            if (len < 16 || len > 16384) return false;
+            var der = new byte[len]; Marshal.Copy(Marshal.ReadIntPtr(context, IntPtr.Size), der, 0, len);
+            using var sha = System.Security.Cryptography.SHA1.Create();
+            return BitConverter.ToString(sha.ComputeHash(der)).Replace("-", "") == _caThumbprint;
+        }
+        catch { return false; }
+    }
+
     /// <summary>CertVerifyCertificateChainPolicy: the first argument is an LPCSTR OID or, below 0x10000, a predefined policy number (1 = base, 4 = SSL).</summary>
     private static int CertVerify(IntPtr policy, IntPtr chain, IntPtr para, IntPtr status)
     {
@@ -484,7 +529,7 @@ internal static class NetRelay
         try
         {
             var id = (long)policy;
-            if (rc != 0 && (id == 1 || id == 4) && status != IntPtr.Zero && Marshal.ReadInt32(status) >= 16 && Marshal.ReadInt32(status, 4) != 0)
+            if (rc != 0 && (id == 1 || id == 4) && status != IntPtr.Zero && RootIsRelayCa(chain) && Marshal.ReadInt32(status) >= 16 && Marshal.ReadInt32(status, 4) != 0)
             {
                 Marshal.WriteInt32(status, 4, 0);
                 Marshal.WriteInt32(status, 8, -1);

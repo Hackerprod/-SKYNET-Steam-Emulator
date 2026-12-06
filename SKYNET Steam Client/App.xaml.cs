@@ -67,10 +67,17 @@ public partial class App : Application
 
     public App()
     {
+        // A run's relay CA file in Mono's store must not outlive the launcher: stale ones of a dead launcher go now, ours go on every way out.
+        try { var n = Services.MonoRelayTrust.Sweep(); if (n > 0) LogToFile($"swept {n} relay CA file(s) of a launcher that no longer runs"); } catch { } // i18n-ignore: launcher.log line, English by design
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Services.MonoRelayTrust.ReleaseAll();
         AppDomain.CurrentDomain.UnhandledException += (_, ev) =>
+        {
+            Services.MonoRelayTrust.ReleaseAll();
             Crash("AppDomain", ev.ExceptionObject as Exception);
+        };
         DispatcherUnhandledException += (_, ev) =>
         {
+            Services.MonoRelayTrust.ReleaseAll();
             Crash("Dispatcher", ev.Exception);
             ev.Handled = false;
         };
@@ -152,6 +159,7 @@ public partial class App : Application
 
         Exit += (_, _) =>
         {
+            Services.MonoRelayTrust.ReleaseAll();
             Server.GoOffline();
             _tray?.Dispose();
             _singleInstance?.Dispose();

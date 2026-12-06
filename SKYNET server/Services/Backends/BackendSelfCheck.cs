@@ -360,6 +360,25 @@ public static partial class BackendSelfCheck
         check(hello.IsSuccessStatusCode && helloJson.GetProperty("hello").GetString() == "one" && upstream.RequestCount == 0, "claimed host: answered by the module, upstream saw 0 requests");
         check(helloJson.GetProperty("session").GetString() == session && helloJson.GetProperty("ip").GetString() == "127.0.0.1" && helloJson.GetProperty("pid").GetInt32() == Environment.ProcessId
             && helloJson.GetProperty("host").GetString() == "api.selftest.test" && helloJson.GetProperty("query").GetString() == "x=1" && helloJson.GetProperty("tls").GetBoolean(), "claimed host: request carries session, client ip, pid, host, query, tls");
+        // A client that sends no SNI (Mono's TLS): the host of the hook's preamble claims the connection, the module answers.
+        {
+            var requestsBefore = upstream.RequestCount;
+            using var rawSocket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+            await rawSocket.ConnectAsync(IPAddress.Loopback, relay.Port);
+            using var rawNet = new NetworkStream(rawSocket, false);
+            await rawNet.WriteAsync(Encoding.ASCII.GetBytes(NetRelayPreamble.Format("127.0.0.1", upstream.Port, "api.selftest.test", session, Environment.ProcessId)));
+            using var noSni = new SslStream(rawNet, false, (_, cert, _, _) => cert != null && NetRelaySelfCheck.ChainsToCa(ca, new System.Security.Cryptography.X509Certificates.X509Certificate2(cert)));
+            await noSni.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = "127.0.0.1" });   // an IP literal: no SNI extension
+            await noSni.WriteAsync(Encoding.ASCII.GetBytes("GET /hello?nosni=1 HTTP/1.1\r\nHost: api.selftest.test\r\nConnection: close\r\n\r\n"));
+            var text = string.Empty;
+            using (var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
+            {
+                var chunk = new byte[4096];
+                try { while (!text.Contains("\"hello\":\"one\"", StringComparison.Ordinal)) { var n = await noSni.ReadAsync(chunk, limit.Token); if (n == 0) break; text += Encoding.ASCII.GetString(chunk, 0, n); } }
+                catch (OperationCanceledException) { }
+            }
+            check(text.StartsWith("HTTP/1.1 200", StringComparison.Ordinal) && text.Contains("\"hello\":\"one\"") && upstream.RequestCount == requestsBefore, "claimed host: a TLS client without SNI is claimed by the preamble host and answered by the module (" + text.Replace(((char)13).ToString(), "").Replace(((char)10).ToString(), "|") + ", upstream " + upstream.RequestCount + "/" + requestsBefore + ")");
+        }
         check(hello.Headers.Date != null && hello.Content.Headers.ContentLength > 0 && hello.Content.Headers.ContentType?.MediaType == "application/json", "response framing: Date, Content-Length and the module's Content-Type");
 
         // Unclaimed host: transparent forward.

@@ -19,6 +19,40 @@ internal static unsafe class MiscChecks
 
     private const string Nowhere = @"C:\skynet-selftest-does-not-exist\";
 
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int ThunkD(IntPtr a, int b, int c);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate int Thunk10D(int a, int b, int c, int d, int e, int f, int g, int h, int i, int j);
+    [DllImport("msvcrt.dll")] private static extern uint _control87(uint value, uint mask);
+    [DllImport("kernel32.dll")] private static extern uint GetLastError();
+    [DllImport("kernel32.dll")] private static extern void SetLastError(uint e);
+    private static uint _cwInside;
+
+    /// <summary>The x86 NetThunk stub: arguments in order (3 and 10 of them), `ret 4N` balance, the managed call runs with the CLR's 53-bit control word and the caller's is back afterwards, the pending last error is set last.</summary>
+    public static int NetThunk()
+    {
+        _bad = 0;
+        var thunk = SKYNET.Hook.NetThunk.Wrap(new ThunkD((a, b, c) => { _cwInside = _control87(0, 0) & 0x30000; SKYNET.Hook.NetThunk.Error(1234); return (int)a + b * 10 + c * 100; }));
+        var old = _control87(0, 0) & 0x30000;
+        _control87(0x20000, 0x30000);                       // the game left a 24-bit control word
+        SetLastError(0);
+        var r = thunk((IntPtr)1, 2, 3);
+        var err = GetLastError();
+        var after = _control87(0, 0) & 0x30000;
+        _control87(old, 0x30000);
+        Chk(r == 321, "NetThunk x86: three arguments arrive in order (" + r + ")");
+        Chk(_cwInside == 0x10000, "NetThunk x86: the managed detour runs with the 53-bit control word (0x" + _cwInside.ToString("X") + ")");
+        Chk(after == 0x20000, "NetThunk x86: the caller's control word is back (0x" + after.ToString("X") + ")");
+        Chk(err == 1234, "NetThunk x86: the pending last error is set after the managed call (" + err + ")");
+        var thunk10 = SKYNET.Hook.NetThunk.Wrap(new Thunk10D((a, b, c, d, e, f, g, h, i, j) => a + b * 2 + c * 3 + d * 4 + e * 5 + f * 6 + g * 7 + h * 8 + i * 9 + j * 10));
+        var sum = 0; for (var k = 1; k <= 10; k++) sum += k * k;
+        Chk(thunk10(1, 2, 3, 4, 5, 6, 7, 8, 9, 10) == sum, "NetThunk x86: ten arguments, stack balanced");
+        var sp = new int[3];
+        for (var k = 0; k < 3; k++) sp[k] = thunk10(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);   // repeated calls would corrupt a frame that was not balanced
+        Chk(sp.All(x => x == sum), "NetThunk x86: repeated calls stay correct");
+        Console.WriteLine("selftest netthunk: x86 stdcall stub " + (_bad == 0 ? "ok" : "FAIL"));
+        return _bad;
+    }
+
     public static int Safety()
     {
         _bad = 0;

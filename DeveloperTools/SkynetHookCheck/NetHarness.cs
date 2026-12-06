@@ -180,6 +180,7 @@ internal static class NetHarness
             var serverUrl = "http://127.0.0.1:" + Ingest.Port + "/";
             CertBaselineSsl = Task.Run(() => CertVerdict(4)).GetAwaiter().GetResult();
             CertBaselineAuthenticode = Task.Run(() => CertVerdict(2)).GetAwaiter().GetResult();
+            NetRelay.CaThumbprintOverride = FirstRootThumbprint();   // the verdict is only overridden for a chain that ends in the relay CA: the check treats the first trusted root as that CA
             // the relay alone first (a relay port without the network recording): the relay is installed, NetTap is not; the role then adds NetTap to the same relay
             NetRecorders.Install(serverUrl, Relay.Port, Session, RelayHosts, false, (text, warning) => RelayOnlyReports.Add((warning ? "W " : "I ") + text));
             RelayOnlyNetTap = NetTap.IsInstalled;
@@ -188,6 +189,18 @@ internal static class NetHarness
         }
         catch (Exception ex) { _error = ex.ToString(); }
         return _error;
+    }
+
+    public static string FirstRootThumbprint()
+    {
+        try
+        {
+            var store = new X509Store(StoreName.Root, StoreLocation.LocalMachine);
+            store.Open(OpenFlags.ReadOnly);
+            try { foreach (var c in store.Certificates) return c.Thumbprint!.ToUpperInvariant(); } finally { store.Close(); }
+        }
+        catch { }
+        return "";
     }
 
     [DllImport("crypt32.dll", SetLastError = true)] private static extern bool CertVerifyCertificateChainPolicy(IntPtr policy, IntPtr chain, IntPtr para, IntPtr status);
@@ -214,9 +227,9 @@ internal static class NetHarness
             try
             {
                 for (var i = 0; i < 24; i++) { Marshal.WriteByte(ssl, i, 0); Marshal.WriteByte(status, i, 0); }
-                Marshal.WriteInt32(ssl, 0, 24); Marshal.WriteInt32(ssl, 4, 2); Marshal.WriteIntPtr(ssl, 16, name);
+                Marshal.WriteInt32(ssl, 0, IntPtr.Size * 2 + 8); Marshal.WriteInt32(ssl, 4, 2); Marshal.WriteIntPtr(ssl, IntPtr.Size == 8 ? 16 : 12, name);   // HTTPSPolicyCallbackData: pwszServerName at 16 (x64) / 12 (x86)
                 Marshal.WriteInt32(para, 0, 16); Marshal.WriteInt32(para, 4, 0); Marshal.WriteIntPtr(para, 8, policy == 4 ? ssl : IntPtr.Zero);
-                Marshal.WriteInt32(status, 0, 24);
+                Marshal.WriteInt32(status, 0, IntPtr.Size == 8 ? 24 : 20);
                 if (!CertVerifyCertificateChainPolicy((IntPtr)policy, chain.ChainContext, para, status)) return -1;
                 return (uint)Marshal.ReadInt32(status, 4);
             }

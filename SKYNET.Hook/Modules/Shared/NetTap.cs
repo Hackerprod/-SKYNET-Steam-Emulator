@@ -196,19 +196,21 @@ internal static class NetTap
         return b;
     }
 
-    /// <summary>Concatenates the first <paramref name="total"/> bytes of a WSABUF array (x64: ULONG len; PVOID buf at +8, 16 bytes each).</summary>
+    /// <summary>Concatenates the first <paramref name="total"/> bytes of a WSABUF array (ULONG len; PVOID buf at +pointer size; x64 16 bytes each, x86 8).</summary>
     private static byte[] Gather(IntPtr bufs, uint count, int total)
     {
         var b = new byte[total];
         var at = 0;
         for (var i = 0; i < count && at < b.Length; i++)
         {
-            var len = Marshal.ReadInt32(bufs, i * 16); var ptr = Marshal.ReadIntPtr(bufs, i * 16 + 8);
+            var len = Marshal.ReadInt32(bufs, i * WsaBufSize); var ptr = Marshal.ReadIntPtr(bufs, i * WsaBufSize + IntPtr.Size);
             var n = Math.Min(Math.Min(len, b.Length - at), int.MaxValue);
             if (n > 0 && ptr != IntPtr.Zero) { Marshal.Copy(ptr, b, at, n); at += n; }
         }
         return b;
     }
+
+    private static readonly int WsaBufSize = IntPtr.Size * 2, SecBufSize = 8 + IntPtr.Size;
 
     private static bool IsServer(string? peer) => peer != null && ServerEndpoints.Contains(peer);
 
@@ -402,7 +404,7 @@ internal static class NetTap
 
     // ------------------------------------------------------------------ detours: SChannel plaintext
 
-    /// <summary>Concatenates the SECBUFFER_DATA buffers of a SecBufferDesc (x64: {ULONG ver; ULONG count; PSecBuffer}, SecBuffer {ULONG cb; ULONG type; PVOID pv}, 16 bytes).</summary>
+    /// <summary>Concatenates the SECBUFFER_DATA buffers of a SecBufferDesc ({ULONG ver; ULONG count; PSecBuffer at +8}, SecBuffer {ULONG cb; ULONG type; PVOID pv at +8}, 16 bytes on x64, 12 on x86).</summary>
     private static byte[]? DataBuffers(IntPtr desc, out int size)
     {
         size = 0;
@@ -412,7 +414,7 @@ internal static class NetTap
         var ms = new MemoryStream();
         for (var i = 0; i < count; i++)
         {
-            var cb = Marshal.ReadInt32(arr, i * 16); var type = (uint)Marshal.ReadInt32(arr, i * 16 + 4); var pv = Marshal.ReadIntPtr(arr, i * 16 + 8);
+            var cb = Marshal.ReadInt32(arr, i * SecBufSize); var type = (uint)Marshal.ReadInt32(arr, i * SecBufSize + 4); var pv = Marshal.ReadIntPtr(arr, i * SecBufSize + 8);
             if ((type & SecBufferTypeMask) != SecBufferData || pv == IntPtr.Zero || cb <= 0) continue;
             size += cb;
             var b = new byte[cb]; Marshal.Copy(pv, b, 0, cb); ms.Write(b, 0, cb);

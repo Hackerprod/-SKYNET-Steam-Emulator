@@ -14,7 +14,7 @@ description: Load when changing SKYNET.Hook or the launcher (Steam interface ove
 5. `CreateProcessInternalW` is hooked so children of the same bitness under the game folder get the same hook (`Core/ChildProcessHook.cs`); children log to `steam_api.pid<pid>.log`.
 6. Roles: `client`, `dedicated` (registers a game server, routes GC traffic as game-server traffic, can run hidden), `capture` (`Entry/CaptureRole.cs`: only recorders, no emulation).
 
-Launcher CLI: `"SKYNET Steam Client.exe" --launch <game exe|game id> [--role client|dedicated] [--log-suffix S] [--hidden] [--pid-file F] [-- game args]`. Launcher log: `%AppData%\SKYNET\client\launcher.log`. A 32-bit exe gets `SKYNET.Hook.x86.dll` (client role only; refused when that file is missing beside the launcher). The launcher log names the hook chosen.
+Launcher CLI: `"SKYNET Steam Client.exe" --launch <game exe|game id> [--role client|dedicated] [--log-suffix S] [--hidden] [--pid-file F] [-- game args]`. Launcher log: `%AppData%\SKYNET\client\launcher.log`. A 32-bit exe gets `SKYNET.Hook.x86.dll` (client role only, backend relay yes, capture no; refused when that file is missing beside the launcher). The launcher log names the hook chosen.
 
 ## Code conventions
 

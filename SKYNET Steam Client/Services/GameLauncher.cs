@@ -104,6 +104,7 @@ public sealed class GameLauncher
             return LaunchResult.Fail(new LocText("Launch.NoAppId", game.Name, game.ExecutablePath));
         game.AppId = appId;
 
+        NetRelayInfo? trustInfo = null; string? trustServer = null;
         try
         {
             if (options.ObserveOnly) IniWriter.Write(game, app, user);   // self-check: no server query at all
@@ -130,12 +131,11 @@ public sealed class GameLauncher
             // The relay also serves the server's backend modules, for any player: when no capture set a relay and the server has an enabled module for this AppID,
             // only the hosts of the modules go through the relay, which stores them in the launch's session folder on the server like any relayed flow (nothing is kept on this PC).
             // The network capture redirects every connection instead.
-            if (arch == HookArch.X86) App.LogToFile($"launch: {game.Name} is a 32-bit game, no backend relay (the 32-bit hook has no network layer)"); // i18n-ignore: launcher.log line, English by design
-            if (relayPort == 0 && arch == HookArch.X64)
+            if (relayPort == 0)
             {
                 // Asked here only when the caller did not ask already (a headless launch has no UI thread to spare).
                 var answer = backendRelay ?? Task.Run(() => QueryBackendRelayAsync(IniWriter.ResolveServerUrl(game.Ini, app), appId)).GetAwaiter().GetResult();
-                if (answer.Info != null && answer.Hosts.Count > 0) { relayPort = answer.Info.Port; relayHosts = answer.Hosts; }
+                if (answer.Info != null && answer.Hosts.Count > 0) { relayPort = answer.Info.Port; relayHosts = answer.Hosts; trustInfo = answer.Info; trustServer = IniWriter.ResolveServerUrl(game.Ini, app); }
             }
             if (relayPort > 0 && captureSession == null) captureSession = CaptureSessions.New(game.Name);
             IniWriter.Write(game, app, user, captureSession, relayPort, captureNet, captureGc, relayHosts);
@@ -160,6 +160,20 @@ public sealed class GameLauncher
                 observer.Finished += r => DiagFinished?.Invoke(r);
             }
             catch (Exception ex) { App.LogToFile("diagnosis not started: " + ex.Message); observer?.Dispose(); observer = null; }
+        }
+
+        // A Mono game (Unity) validates TLS with Mono's own certificate store, not Windows': the relay CA goes there for the length of this run only (MonoRelayTrust).
+        MonoRelayTrust.Hold? monoTrust = null;
+        if (arch == HookArch.X86 && trustInfo != null && trustServer != null && MonoRelayTrust.UsesMono(game.ExeFolder))
+        {
+            try
+            {
+                var der = Task.Run(() => App.Server.GetNetRelayCaAsync(trustServer)).GetAwaiter().GetResult();
+                // trustServer is IniWriter.ResolveServerUrl: the server URL of the launcher's own settings, the same one that gave the module list and the thumbprint.
+                monoTrust = der == null ? null : MonoRelayTrust.Place(der, trustInfo.CaThumbprint);
+                App.LogToFile(monoTrust != null ? $"launch: relay CA placed in Mono's user store for this run ({monoTrust.Path})" : "launch: relay CA not placed for Mono (the server gave no matching certificate)"); // i18n-ignore: launcher.log line, English by design
+            }
+            catch (Exception ex) { App.LogToFile("launch: relay CA for Mono failed: " + ex.Message); } // i18n-ignore: launcher.log line, English by design
         }
 
         Process proc;
@@ -188,13 +202,16 @@ public sealed class GameLauncher
                 }
             }
             proc.EnableRaisingEvents = true;
-            proc.Exited += (_, _) => GameExited?.Invoke(game);
+            var trustHold = monoTrust;
+            proc.Exited += (_, _) => { if (trustHold != null) { trustHold.Release(); App.LogToFile("relay CA file removed from Mono's user store (the game ended)"); } GameExited?.Invoke(game); }; // i18n-ignore: launcher.log line, English by design
+            if (proc.HasExited) trustHold?.Release();
             observer?.Attach(proc);
             if (!options.Hidden && !options.ObserveOnly)
                 GameWindowActivator.BringToFrontWhenReady(proc);
         }
         catch (Exception ex)
         {
+            monoTrust?.Release();
             observer?.Dispose();
             App.LogToFile($"injection into {game.Name} (appId={appId}, {game.ExecutablePath}) failed: {ex}");
             return LaunchResult.Fail(new LocText("Launch.InjectFailed", ex.Message));
@@ -279,7 +296,7 @@ public sealed class GameLauncher
     }
 
     /// <summary>
-    /// What the 32-bit hook does not do: only the client role, no network/GC capture (their native layer is x64 only), and its files must be beside the launcher.
+    /// What the 32-bit hook does not do: only the client role, no network/GC capture (the recorders and the capture role are x64 only; the backend relay of a game's modules does work on x86), and its files must be beside the launcher.
     /// Null when the launch may go on. A refused launch has started nothing and written nothing.
     /// </summary>
     internal static LocText? CheckX86Launch(GameEntry game, AppConfig app, WebUser? user, LaunchOptions options)

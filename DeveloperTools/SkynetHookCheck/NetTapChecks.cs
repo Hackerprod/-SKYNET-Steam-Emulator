@@ -16,6 +16,7 @@ internal static class NetTapChecks
     [StructLayout(LayoutKind.Sequential)] private struct SecBuffer { public uint cb, type; public IntPtr pv; }
     [StructLayout(LayoutKind.Sequential)] private struct SecBufferDesc { public uint ver, count; public IntPtr buffers; }
     [DllImport("sspicli.dll")] private static extern int EncryptMessage(IntPtr ctx, uint qop, ref SecBufferDesc desc, uint seq);
+    [DllImport("sspicli.dll")] private static extern int DecryptMessage(IntPtr ctx, ref SecBufferDesc desc, uint seq, IntPtr qop);
 
     private static Socket Listen(out int port)
     {
@@ -62,6 +63,9 @@ internal static class NetTapChecks
             var ctx = Marshal.AllocHGlobal(16); Marshal.WriteInt64(ctx, 0x1234); Marshal.WriteInt64(ctx, 8, 0x5678);
             var desc = new SecBufferDesc { ver = 0, count = 1, buffers = bufs };
             var d2 = desc; Task.Run(() => EncryptMessage(ctx, 0, ref d2, 0)).GetAwaiter().GetResult();
+            // DecryptMessage through the hook with the same fake context: the real call fails, the 4-argument stub returns its error and the stack stays balanced (a bad ret N would crash the calls below)
+            var d3 = desc; var decRc = Task.Run(() => { var a = DecryptMessage(ctx, ref d3, 0, IntPtr.Zero); var b = DecryptMessage(ctx, ref d3, 0, IntPtr.Zero); return a != 0 && b != 0; }).GetAwaiter().GetResult();
+            if (!decRc) { bad++; Console.WriteLine("selftest nettap: DecryptMessage on a fake context did not fail as the real call does"); }
             pin.Free(); Marshal.FreeHGlobal(bufs); Marshal.FreeHGlobal(ctx);
 
             if (!NetTap.Drain(5000)) { bad++; Console.WriteLine("selftest nettap: queue not drained"); }

@@ -19,6 +19,8 @@
     <Compile Include="..\SkynetHookCheck\ChildChecks.cs" Link="shared\ChildChecks.cs" />
     <Compile Include="..\SkynetHookCheck\StallChecks.cs" Link="shared\StallChecks.cs" />
     <Compile Include="..\SkynetHookCheck\NetHarness.cs" Link="shared\NetHarness.cs" />
+    <Compile Include="..\SkynetHookCheck\NetRelayChecks.cs" Link="shared\NetRelayChecks.cs" />
+    <Compile Include="..\SkynetHookCheck\NetTapChecks.cs" Link="shared\NetTapChecks.cs" />
     <Compile Include="..\SkynetHookCheck\CaptureUploaderChecks.cs" Link="shared\CaptureUploaderChecks.cs" />
     <Compile Include="..\SkynetGc\Capture\GcTapSelfTest.cs" Link="shared\GcTapSelfTest.cs" />
     <!-- The launcher's module lister, linked unchanged (WaitForModules uses it for 32-bit targets). -->

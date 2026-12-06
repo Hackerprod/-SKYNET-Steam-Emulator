@@ -6,4 +6,4 @@ Offline self-test of `SKYNET.Hook.x86` (assembly name `SkynetHookCheck`, output 
 
 The last lines are `selftest x86: suites run=R skipped=S (...)` and `selftest: 247 interface objects, 7374 slots built, N problems`; `baseline\suites_x86.txt` holds the least `R` that is accepted. `bindmatrix --write FILE` regenerates `baseline\bindmatrix_x86.tsv`.
 
-Skipped on x86 until ported: the suites that call through x64 `calli` helpers, the network layer and the capture role. Run it with a temp folder on a scratch drive (`TEMP`).
+Skipped on x86: the suites that call through x64 `calli` helpers (port is slice 1c) and the capture role. The network layer runs: `relay` and `nettap` (the same checks as x64) and `netthunk-x86` (the stdcall stub). Run it with a temp folder on a scratch drive (`TEMP`).

@@ -203,6 +203,16 @@ internal static class NetRelayChecks
                 Check("CertVerifyCertificateChainPolicy SSL: failing verdict (0x" + NetHarness.CertBaselineSsl.ToString("X") + ") becomes 0", after == 0, "dwError " + after);
             }
             else Console.WriteLine("selftest netrelay: certificate policy check skipped (baseline " + NetHarness.CertBaselineSsl + ")");
+            if (NetHarness.CertBaselineSsl > 0)
+            {
+                var real = NetRelay.CaThumbprintForCheck;
+                NetRelay.CaThumbprintForCheck = "0000000000000000000000000000000000000000";
+                var other = Task.Run(() => NetHarness.CertVerdict(4)).GetAwaiter().GetResult();
+                NetRelay.CaThumbprintForCheck = "";
+                var none = Task.Run(() => NetHarness.CertVerdict(4)).GetAwaiter().GetResult();
+                NetRelay.CaThumbprintForCheck = real;
+                Check("CertVerifyCertificateChainPolicy SSL: a chain that does not end in the relay CA (or an unknown relay CA) keeps its real verdict", other == NetHarness.CertBaselineSsl && none == NetHarness.CertBaselineSsl, "other " + other + " none " + none + " baseline " + NetHarness.CertBaselineSsl);
+            }
             if (NetHarness.CertBaselineAuthenticode > 0)
             {
                 var after = Task.Run(() => NetHarness.CertVerdict(2)).GetAwaiter().GetResult();
