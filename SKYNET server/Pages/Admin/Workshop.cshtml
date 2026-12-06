@@ -158,7 +158,7 @@
                         <img src="?handler=Preview&id=@item.Id&m=@item.MetaRev" width="64" height="64" loading="lazy" alt="" class="h-16 w-16 shrink-0 rounded-lg border border-skynet-border bg-skynet-black object-cover" />
                         <div class="min-w-0 flex-1 basis-52">
                             <p class="break-words font-bold text-white">@item.Title</p>
-                            <p class="mt-0.5 break-all font-mono text-[11px] text-skynet-muted">@(item.SourceId == 0 ? item.Id.ToString() : L["Admin.Workshop.Hosted.IdAliased", item.SourceId, item.Id].Value)</p>
+                            <p class="mt-0.5 break-words font-mono text-[11px] text-skynet-muted">@(item.SourceId == 0 ? item.Id.ToString() : L["Admin.Workshop.Hosted.IdAliased", item.SourceId, item.Id].Value)</p>
                             @if (item.Description.Length > 0)
                             {
                                 <p class="mt-1 line-clamp-2 break-words text-xs text-zinc-400">@(item.Description.Length > 160 ? item.Description[..160] + "..." : item.Description)</p>
@@ -218,17 +218,17 @@
                                 <p class="mt-1 break-words text-xs text-skynet-muted"><span class="font-bold">@L["Admin.Workshop.Source.Label"]</span> @item.SourceNote</p>
                             }
                         </div>
-                        <dl class="grid grid-cols-4 gap-x-4 gap-y-1 text-center text-xs max-sm:order-3 max-sm:w-full sm:w-64">
+                        <dl class="ws-stats text-center text-xs max-sm:order-3 max-sm:w-full sm:w-64">
                             <div><dt class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">@L["Admin.Workshop.Stat.Rev"]</dt><dd class="font-mono text-white">@item.Revision</dd></div>
                             <div><dt class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">@L["Admin.Workshop.Stat.Size"]</dt><dd class="font-mono text-white">@WorkshopModel.FormatSize(item.PackageSize)</dd></div>
                             <div><dt class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">@L["Admin.Workshop.Stat.Files"]</dt><dd class="font-mono text-white">@item.FileCount</dd></div>
                             <div><dt class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">@L["Admin.Workshop.Stat.Subs"]</dt><dd class="font-mono text-white">@item.Subscribers</dd></div>
-                            <div class="col-span-4 text-[11px] text-skynet-muted">@L["Admin.Workshop.Stat.Updated", WorkshopModel.FormatTime(item.TimeUpdated)]</div>
+                            <div class="ws-wide text-[11px] text-skynet-muted">@L["Admin.Workshop.Stat.Updated", WorkshopModel.FormatTime(item.TimeUpdated)]</div>
                         </dl>
-                        <div class="flex flex-wrap items-center justify-end gap-2 max-sm:ml-auto">
+                        <div class="ws-actions flex flex-wrap items-center gap-2">
                             @if (item.CanFetchMetadata)
                             {
-                                <form method="post" asp-page-handler="FetchMetadata" OnComplete="onWsMetaStarted" class="flex flex-wrap items-center justify-end gap-2">
+                                <form method="post" asp-page-handler="FetchMetadata" OnComplete="onWsMetaStarted" class="ws-fetch flex flex-wrap items-center gap-2">
                                     <input type="hidden" name="id" value="@item.Id" />
                                     <label class="inline-flex h-[44px] min-h-[44px] min-w-[44px] items-center gap-2 text-[11px] text-skynet-muted"><input type="checkbox" name="overwriteEdits" value="true" class="h-5 w-5" /> @L["Admin.Workshop.Row.Overwrite"]</label>
                                     <button type="submit" class="h-[44px] min-h-[44px] min-w-[44px] rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all disabled:opacity-40" title="@L["Admin.Workshop.Row.FetchMetadataHint"]">@L["Admin.Workshop.Row.FetchMetadata"]</button>

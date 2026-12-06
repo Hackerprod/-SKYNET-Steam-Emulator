@@ -146,3 +146,11 @@ input::-webkit-inner-spin-button {
     .sn-tile { padding-left: 0.375rem; padding-right: 0.375rem; }
     .sn-tile-label { font-size: 8px; letter-spacing: 0.02em; }
 }
+
+/* Workshop item rows: stats in two columns on phones, actions start-aligned with a full-width fetch form. */
+.ws-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
+.ws-stats .ws-wide { grid-column: 1 / -1; }
+.ws-actions { justify-content: flex-start; }
+.ws-fetch { width: 100%; }
+.ws-fetch button { width: 100%; }
+@media (min-width: 640px) { .ws-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ws-actions { justify-content: flex-end; } .ws-fetch { width: auto; } .ws-fetch button { width: auto; } }
