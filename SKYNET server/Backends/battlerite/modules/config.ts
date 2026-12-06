@@ -1,5 +1,6 @@
 // Operator settings: fixtures/config.json of the deployed module, validated, with defaults. Nothing else is read.
 import { fixtures } from "../../framework/backend";
+import { LOOTBOX_ID_MIN } from "./limits";
 import { Config } from "./types";
 
 function defaults(): Config {
@@ -21,7 +22,10 @@ function defaults(): Config {
         country: "US",
         currency: "USD",
         shopVersion: 1,
-        announcement: ""
+        announcement: "",
+        legalTermsAcceptedByDefault: true,
+        lootboxRewardType: 0,
+        lootboxRewardAmount: 0
     };
 }
 
@@ -81,5 +85,12 @@ export function readConfig(): Config {
     out.currency = text(raw, "currency", out.currency, 8);
     out.shopVersion = whole(raw, "shopVersion", out.shopVersion, 0, 2147483647);
     out.announcement = text(raw, "announcement", out.announcement, 256);
+    out.legalTermsAcceptedByDefault = flag(raw, "legalTermsAcceptedByDefault", out.legalTermsAcceptedByDefault);
+    out.lootboxRewardType = whole(raw, "lootboxRewardType", out.lootboxRewardType, 0, 2147483647);
+    // The reward is never a system stackable or another box: no reward chain.
+    if (out.lootboxRewardType > 0 && (out.lootboxRewardType < 1000 || out.lootboxRewardType >= LOOTBOX_ID_MIN)) {
+        out.lootboxRewardType = 0;
+    }
+    out.lootboxRewardAmount = whole(raw, "lootboxRewardAmount", out.lootboxRewardAmount, 0, 1000);
     return out;
 }

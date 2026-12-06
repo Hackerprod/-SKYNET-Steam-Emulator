@@ -29,23 +29,9 @@ interface Entry {
     stream?: boolean;
 }
 
-// Captured but not implemented by the module yet: they must answer the 404 page, not a wrong shape.
-const NOT_YET = [
-    "/account/lootbox/open",
-    "/account/matchmaking-ticket/v1",
-    "/account/rewards/get/v1",
-    "/auth/steam-users/v1",
-    "/leaderboards/get/v1",
-    "/matchmaking/queue/v1",
-    "/ranking/team",
-    "/ranking/teams-from-id/v2",
-    "/ranking/teams/create",
-    "/ranking/teams/repair",
-    "/social/add-friend-event",
-    "/social/follow",
-    "/social/users",
-    "/twitch/users"
-];
+// Captured, answered with a different shape on purpose: the real queue answers a stream that ends in a match, which
+// needs a game server this module does not have (see the services suite).
+const NOT_YET = ["/matchmaking/queue/v1"];
 
 const EXPIRES = /^[A-Z][a-z]{2}, [0-9]{2} [A-Z][a-z]{2} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2} GMT$/;
 
@@ -165,9 +151,19 @@ export async function run(): Promise<string> {
     const inventory = must(store.get("inventory", String(userId)));
     inventory.stackables = [
         { type: 2, amount: 1 },
-        { type: 3, amount: 9 }
+        { type: 3, amount: 9 },
+        { type: 1000, amount: 1 }
     ];
     store.put("inventory", String(userId), inventory);
+
+    // The team the sample requests point at (team ids start at 1000, the sample season is 1000).
+    await sendTo(
+        "api.battlerite.net",
+        "POST",
+        "/ranking/teams/create",
+        [["Authorization", "Bearer " + session.sessionId]],
+        json.stringify({ members: [userId], season: 1000 })
+    );
 
     // Landing page versions come from its meta document.
     const meta = json.parse(
@@ -188,7 +184,7 @@ export async function run(): Promise<string> {
                 [["Authorization", "Bearer " + session.sessionId]],
                 "{}"
             );
-            eq(`${e.method} ${e.path} is not served yet`, gone.status, 404);
+            eq(`${e.method} ${e.path} answers its own shape`, gone.status, 200);
             continue;
         }
         let path = e.path;
