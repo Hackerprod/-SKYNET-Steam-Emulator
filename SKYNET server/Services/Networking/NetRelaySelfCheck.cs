@@ -152,6 +152,8 @@ public static class NetRelaySelfCheck
             check(echoed.SequenceEqual(rawSent), "raw flow: bytes echoed unchanged");
         }
 
+        // The split ClientHello and split plain checks below are regression guards (the old code already passed them). The two checks that
+        // discriminate old from new are the 0x16-then-non-0x03 flow and the stalled start.
         // Split starts: a ClientHello delivered in pieces must still be handled as TLS; a split plain request as plain; a stalled start is closed.
         foreach (var plan in new[] { new[] { 1 }, new[] { 1, 4 }, new[] { 2, 3, 7 } })
         {
@@ -196,6 +198,39 @@ public static class NetRelaySelfCheck
 
             var text = await ReadAllTextAsync(ns);
             check(text.StartsWith("HTTP/1.1 200", StringComparison.Ordinal) && text.EndsWith("hello", StringComparison.Ordinal), "split plain HTTP request is handled as plain");
+        }
+
+        // 0x16 arrives alone, then a non-0x03 byte: not a TLS record, so the flow is plain/raw and echoed (the old code took the lone 0x16 for TLS and closed).
+        using (var raw = new TcpClient { NoDelay = true })
+        {
+            await raw.ConnectAsync(IPAddress.Loopback, relay.Port);
+            var ns = raw.GetStream();
+            await ns.WriteAsync(Encoding.ASCII.GetBytes(NetRelayPreamble.Format("127.0.0.1", rawUpstream.Port, null, "selfcheck-split", 14)));
+            await ns.WriteAsync(new byte[] { 0x16 });
+            await Task.Delay(300);
+            var tail = new byte[] { 0x41, 0x42, 0x43, 0x44, 0x45 };
+            await ns.WriteAsync(tail);
+            var echoed = new byte[6];
+            var have = 0;
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            try
+            {
+                while (have < echoed.Length)
+                {
+                    var n = await ns.ReadAsync(echoed.AsMemory(have), cts.Token);
+                    if (n == 0)
+                    {
+                        break;
+                    }
+
+                    have += n;
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            check(have == 6 && echoed[0] == 0x16 && echoed.Skip(1).SequenceEqual(tail), "0x16 then a non-0x03 byte in a later segment is a plain/raw flow (echoed unchanged)");
         }
 
         var savedTimeout = NetRelayConnection.SniffTimeout;
