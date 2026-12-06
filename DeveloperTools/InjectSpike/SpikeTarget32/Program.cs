@@ -108,7 +108,7 @@ internal static class Program
         Log("ShellExecuteExW '" + text + "' -> " + ok + " err " + Marshal.GetLastWin32Error());
         var si = new STARTUPINFO { cb = Marshal.SizeOf(typeof(STARTUPINFO)) };
         PROCESS_INFORMATION pi;
-        var exe = @"D:\SkynetScratch\c157\fake\steam.exe";   // never exists: even an unblocked call cannot start anything
+        var exe = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "skynet-spike-nonexistent", "steam.exe");   // never exists: even an unblocked call cannot start anything
         var ok2 = CreateProcessW(null, new StringBuilder("\"" + exe + "\""), IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null, ref si, out pi);
         Log("CreateProcessW '" + exe + "' -> " + ok2 + " err " + Marshal.GetLastWin32Error());
     }
