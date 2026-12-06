@@ -1,0 +1,12 @@
+{
+    "id": "battlerite",
+    "name": "Battlerite backend",
+    "enabled": false,
+    "appIds": [504370],
+    "hosts": [
+        "api.battlerite.net",
+        "client-files.battlerite.net",
+        "landingpage.battlerite.net",
+        "api-proxy-fe474664.battlerite.net"
+    ]
+}

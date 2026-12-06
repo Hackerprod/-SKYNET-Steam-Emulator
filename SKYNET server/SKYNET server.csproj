@@ -30,7 +30,7 @@
     <Compile Remove="Backends\**\*.cs" />
     <Content Remove="Backends\**" />
     <None Remove="Backends\**" />
-    <Content Include="Backends\**\*" Exclude="Backends\**\node_modules\**;Backends\tools\**;Backends\tests\**;Backends\package.json;Backends\package-lock.json;Backends\tsconfig.json;Backends\eslint.config.js;Backends\prettier.config.js">
+    <Content Include="Backends\**\*" Exclude="Backends\**\node_modules\**;Backends\tools\**;Backends\tests\**;Backends\package.json;Backends\package-lock.json;Backends\tsconfig.json;Backends\eslint.config.js;Backends\prettier.config.js;Backends\**\fixtures\gamedata\**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <None Include="..\languages\README.md" Link="languages\README.md" CopyToOutputDirectory="PreserveNewest" />
@@ -111,6 +111,17 @@
   <Target Name="VerifySpanishResourcesPublished" AfterTargets="Publish">
     <Error Condition="!Exists('$(PublishDir)es\$(AssemblyName).resources.dll')"
            Text="The Spanish satellite assembly es\$(AssemblyName).resources.dll is missing from the publish output, so the web UI would be English only. Check that Resources\SharedResource.es.resx is part of the project and that the publish settings keep the project's own satellite assemblies." />
+  </Target>
+
+  <!--
+    Game data of an online service (Backends\<id>\fixtures\gamedata) is imported into the deployed module by the owner and must
+    never be built from the source tree: the build stops when such files exist next to the sources.
+  -->
+  <Target Name="GuardBackendGameData" BeforeTargets="BeforeBuild;CoreCompile">
+    <ItemGroup>
+      <BackendGameDataInSource Include="$(MSBuildProjectDirectory)\Backends\*\fixtures\gamedata\**\*" />
+    </ItemGroup>
+    <Error Condition="'@(BackendGameDataInSource)' != ''" Text="Game data found in the source tree (Backends\*\fixtures\gamedata). It must only exist in the deployed module folder: @(BackendGameDataInSource, ', ')" />
   </Target>
 
 </Project>

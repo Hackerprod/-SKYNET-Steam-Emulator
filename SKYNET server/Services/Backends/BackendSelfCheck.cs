@@ -290,6 +290,15 @@ public static class BackendSelfCheck
             compiled++;
         }
 
+        // A disabled module of the repository claims no host, and its sources still compile (it is switched on by its manifest only).
+        foreach (var definition in realCatalog.List().Where(d => !d.Enabled && d.Error == null && File.Exists(d.MainScriptPath)))
+        {
+            check(definition.Hosts.All(h => realCatalog.FindByHost(h)?.Id != definition.Id), "module '" + definition.Id + "' is disabled and claims no host");
+            var state = runtimes.Ensure(definition with { Enabled = true });
+            check(state.Loaded, "disabled module '" + definition.Id + "' compiles in the VM" + (state.Error == null ? string.Empty : ": " + state.Error));
+            compiled++;
+        }
+
         var selftestFolder = Path.Combine(realRoot, "_selftest");
         if (File.Exists(Path.Combine(selftestFolder, "main.ts")))
         {

@@ -427,3 +427,6 @@ FodyWeavers.xsd
 .temp
 .atl
 runtime
+
+# Game data imported into a deployed backend module (never committed, never packaged)
+SKYNET server/Backends/*/fixtures/gamedata/

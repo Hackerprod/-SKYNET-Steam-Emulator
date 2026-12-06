@@ -52,6 +52,43 @@ jobs:
         working-directory: SKYNET server
         run: dotnet "bin/Release/net8.0/SKYNET server.dll" --verify-compat
 
+  backends:
+    name: Backend modules (TypeScript checks and self-checks)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20.x"
+
+      - name: Install Backends packages
+        working-directory: SKYNET server/Backends
+        run: npm ci
+
+      # typecheck, eslint, prettier, boundaries, host functions, schema, battlerite hygiene and the VM suites
+      - name: Backends tests
+        working-directory: SKYNET server/Backends
+        run: npm test
+
+      - name: Build
+        run: dotnet build "SKYNET server/SKYNET server.csproj" -c Release
+
+      - name: Verify backend modules
+        working-directory: SKYNET server
+        run: dotnet "bin/Release/net8.0/SKYNET server.dll" --verify-backends
+
+      - name: Verify network relay
+        working-directory: SKYNET server
+        run: dotnet "bin/Release/net8.0/SKYNET server.dll" --verify-netrelay
+
   client:
     name: Build SKYNET Steam Client
     runs-on: windows-latest
