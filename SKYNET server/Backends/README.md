@@ -17,6 +17,8 @@ Backends/
     verify-host-functions.ps1  drift check: .d.ts vs C# host vs test harness
     verify-backends-boundaries.ps1  modules may not call be* functions
     vm-harness/              console harness with an in-memory fake of the host functions
+    verify-battlerite-hygiene.ps1  tracked files of battlerite/: size caps, no game data file types
+    verify-publish-gamedata.ps1    build-publish.cmd: no game data in the published tree or the zip
   package.json tsconfig.json eslint.config.js prettier.config.js
   _selftest/                 disabled sample module; compiled by every module check, never claims traffic
   <id>/                      one folder per module
@@ -30,6 +32,13 @@ Folders whose name starts with `_` are ignored by the module catalog. `_selftest
 module (routes, `store`, `fixture`, `jsonOrFail`): `tools/run-vm-tests.ps1` and `--verify-backends` compile it with the
 real runtime, so the module compile check never skips. To try it as a module, copy it to `<id>`, set `id` and
 `enabled: true` in its `backend.json`.
+
+`battlerite` (app 504370) answers the boot reads and the login of the game's web service and its RealTimeMessaging socket.
+It is `enabled: false` in its manifest (nothing claims its hosts) until a hook that can run the game exists. Login is
+a temporary guest rule: one account per client address; operator values come only from `battlerite/fixtures/config.json`.
+Request bodies ignore unknown fields. Answers are checked against `battlerite/schema/web-protocol.json` in the VM suites.
+Game data of the service never belongs in the repository or the package: the build, `build-publish.cmd` and
+`npm test` fail when it appears (`fixtures/gamedata` is only filled in a deployed module).
 
 ## How a request flows
 

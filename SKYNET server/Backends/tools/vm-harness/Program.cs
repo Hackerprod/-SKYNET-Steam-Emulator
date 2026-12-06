@@ -77,6 +77,10 @@ static class Runner
             var config = Path.Combine(suite, "suite.json");
             var moduleId = File.Exists(config) ? JsonDocument.Parse(File.ReadAllText(config)).RootElement.GetProperty("module").GetString() : null;
             var host = new FakeHost(moduleId == null ? Path.Combine(suite, "fixtures") : Path.Combine(root, moduleId, "fixtures"));
+            // suite.json {"fixtureAliases": {"schema": "battlerite/schema"}} makes the fixture path "schema/<file>" read
+            // <backendsRoot>/battlerite/schema/<file> (read-only test input that is not a module fixture).
+            if (File.Exists(config) && JsonDocument.Parse(File.ReadAllText(config)).RootElement.TryGetProperty("fixtureAliases", out var aliases))
+                foreach (var alias in aliases.EnumerateObject()) host.AddAlias(alias.Name, Path.Combine(root, alias.Value.GetString()!));
             var extraDirs = moduleId == null ? new[] { Path.Combine(suitesRoot, "lib") } : new[] { Path.Combine(suitesRoot, "lib"), Path.Combine(root, moduleId) };
             string report;
             try
@@ -174,6 +178,9 @@ sealed class FakeHost
     }
 
     public FakeHost(string fixtureDir) { _fixtureDir = fixtureDir; }
+
+    readonly Dictionary<string, string> _aliases = new(StringComparer.Ordinal);
+    public void AddAlias(string name, string dir) => _aliases[name] = dir;
 
     static string Str(TsValue[] a, int i) => a.Length > i && a[i] is TsStringValue s ? s.Value : throw new ArgumentException($"argument {i} must be a string");
     static byte[] Bytes(TsValue[] a, int i) => a.Length > i && a[i] is TsUint8ArrayValue b ? b.Value : throw new ArgumentException($"argument {i} must be a Uint8Array");
@@ -279,8 +286,11 @@ sealed class FakeHost
     {
         if (rel.Length == 0 || rel.Contains("..") || Path.IsPathRooted(rel) || rel.Contains(':') || rel.Contains('\\'))
             throw new ArgumentException("bad fixture path");
-        var full = Path.GetFullPath(Path.Combine(_fixtureDir, rel));
-        if (!full.StartsWith(Path.GetFullPath(_fixtureDir), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("bad fixture path");
+        var dir = _fixtureDir;
+        var slash = rel.IndexOf('/');
+        if (slash > 0 && _aliases.TryGetValue(rel.Substring(0, slash), out var aliasDir)) { dir = aliasDir; rel = rel.Substring(slash + 1); }
+        var full = Path.GetFullPath(Path.Combine(dir, rel));
+        if (!full.StartsWith(Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("bad fixture path");
         return full;
     }
 

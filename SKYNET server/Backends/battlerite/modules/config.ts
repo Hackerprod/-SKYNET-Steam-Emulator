@@ -1,0 +1,77 @@
+// Operator settings: fixtures/config.json of the deployed module, validated, with defaults. Nothing else is read.
+import { fixtures } from "../../framework/backend";
+import { Config } from "./types";
+
+function defaults(): Config {
+    return {
+        bloodgateVersion: 410,
+        gameplayVersion: 409,
+        skipVersionCheck: false,
+        maxAccounts: 1000,
+        maxGuests: 64,
+        guestIdleDays: 30,
+        newGuestsPer5Min: 5,
+        failedLoginsPer5Min: 20,
+        sessionSeconds: 900,
+        refreshSeconds: 604800,
+        defaultTitle: 504,
+        defaultPicture: 30000,
+        defaultDisplayFlags: 1,
+        country: "US",
+        currency: "USD",
+        shopVersion: 1,
+        announcement: ""
+    };
+}
+
+function whole(raw: Record<string, unknown>, key: string, fallback: number, min: number, max: number): number {
+    const value = raw[key];
+    if (typeof value === "number") {
+        const n = value as number;
+        if (Math.floor(n) === n && n >= min && n <= max) {
+            return n;
+        }
+    }
+    return fallback;
+}
+
+function text(raw: Record<string, unknown>, key: string, fallback: string, maxChars: number): string {
+    const value = raw[key];
+    if (typeof value === "string") {
+        const t = value as string;
+        if (t.length <= maxChars) {
+            return t;
+        }
+    }
+    return fallback;
+}
+
+export function readConfig(): Config {
+    const out = defaults();
+    if (!fixtures.exists("config.json")) {
+        return out;
+    }
+    const parsed: unknown = fixtures.json("config.json");
+    if (parsed == null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return out;
+    }
+    const raw = parsed as Record<string, unknown>;
+    out.bloodgateVersion = whole(raw, "bloodgateVersion", out.bloodgateVersion, 0, 100000);
+    out.gameplayVersion = whole(raw, "gameplayVersion", out.gameplayVersion, 0, 100000);
+    out.skipVersionCheck = raw["skipVersionCheck"] === true;
+    out.maxAccounts = whole(raw, "maxAccounts", out.maxAccounts, 1, 100000);
+    out.maxGuests = whole(raw, "maxGuests", out.maxGuests, 1, 10000);
+    out.guestIdleDays = whole(raw, "guestIdleDays", out.guestIdleDays, 1, 3650);
+    out.newGuestsPer5Min = whole(raw, "newGuestsPer5Min", out.newGuestsPer5Min, 1, 1000);
+    out.failedLoginsPer5Min = whole(raw, "failedLoginsPer5Min", out.failedLoginsPer5Min, 1, 10000);
+    out.sessionSeconds = whole(raw, "sessionSeconds", out.sessionSeconds, 30, 86400);
+    out.refreshSeconds = whole(raw, "refreshSeconds", out.refreshSeconds, 60, 31536000);
+    out.defaultTitle = whole(raw, "defaultTitle", out.defaultTitle, 0, 2147483647);
+    out.defaultPicture = whole(raw, "defaultPicture", out.defaultPicture, 0, 2147483647);
+    out.defaultDisplayFlags = whole(raw, "defaultDisplayFlags", out.defaultDisplayFlags, 0, 2147483647);
+    out.country = text(raw, "country", out.country, 8);
+    out.currency = text(raw, "currency", out.currency, 8);
+    out.shopVersion = whole(raw, "shopVersion", out.shopVersion, 0, 2147483647);
+    out.announcement = text(raw, "announcement", out.announcement, 256);
+    return out;
+}
