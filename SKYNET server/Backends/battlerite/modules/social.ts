@@ -4,7 +4,7 @@ import { store } from "../../framework/backend";
 import { loadAccount } from "./accounts";
 import { secured } from "./boot";
 import { errorReply, ok } from "./http";
-import { MAX_FOLLOWS } from "./limits";
+import { MAX_FOLLOWERS, MAX_FOLLOWS } from "./limits";
 import { IdListDoc } from "./types";
 import { bodyObject, pick } from "./wire";
 
@@ -21,7 +21,7 @@ export function anyId(value: unknown): number | null {
     return Math.floor(n) === n && n >= 1 && n <= 9007199254740991 ? n : null;
 }
 
-function load(collection: string, id: number): number[] {
+export function load(collection: string, id: number): number[] {
     const doc: IdListDoc | null = store.get(collection, String(id));
     return doc == null ? [] : doc.ids;
 }
@@ -81,7 +81,7 @@ export const handleFollow = secured((req, session) => {
         return ok({ success: false });
     }
     const theirs = load("followers", target);
-    if (theirs.length >= MAX_FOLLOWS) {
+    if (theirs.length >= MAX_FOLLOWERS) {
         return ok({ success: false });
     }
     theirs.push(session.userId);
@@ -97,16 +97,23 @@ export const handleUnfollow = secured((req, session) => {
     if (target == null) {
         return ok({ success: false });
     }
-    save(
-        "follows",
-        session.userId,
-        load("follows", session.userId).filter((i) => i !== target)
-    );
-    save(
-        "followers",
-        target,
-        load("followers", target).filter((i) => i !== session.userId)
-    );
+    // Documents are written only when the list really changes.
+    const mine = load("follows", session.userId);
+    if (mine.indexOf(target) >= 0) {
+        save(
+            "follows",
+            session.userId,
+            mine.filter((i) => i !== target)
+        );
+    }
+    const theirs = load("followers", target);
+    if (theirs.indexOf(session.userId) >= 0) {
+        save(
+            "followers",
+            target,
+            theirs.filter((i) => i !== session.userId)
+        );
+    }
     return ok({ success: true });
 });
 

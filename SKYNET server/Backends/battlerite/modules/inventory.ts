@@ -1,5 +1,6 @@
 // Stackable arithmetic on a stored inventory. Every change bumps the inventory version once; the client applies the
 // returned modifications as DELTAS on top of its copy and expects the new version.
+import { crypto, enc } from "../../framework/backend";
 import { MAX_OPS, STACKABLE_AGE_VERIFIED, STACKABLE_LEGAL_ACCEPTED } from "./limits";
 import { InventoryDoc, PlayerStackableData } from "./types";
 
@@ -36,15 +37,14 @@ export function bumpVersion(inventory: InventoryDoc): number {
     return inventory.version;
 }
 
-// True the first time a request id is seen; it is remembered (the last MAX_OPS only). An empty id is never remembered.
+// True the first time a request id is seen; it is remembered (the last MAX_OPS only). An id over 64 characters is
+// remembered by its SHA-256. Callers refuse an empty id before asking.
 export function firstTime(inventory: InventoryDoc, modId: string): boolean {
-    if (modId.length === 0 || modId.length > 64) {
-        return true;
-    }
-    if (inventory.ops.indexOf(modId) >= 0) {
+    const key = modId.length > 64 ? enc.hex(crypto.sha256(enc.utf8(modId))) : modId;
+    if (inventory.ops.indexOf(key) >= 0) {
         return false;
     }
-    inventory.ops.push(modId);
+    inventory.ops.push(key);
     while (inventory.ops.length > MAX_OPS) {
         inventory.ops.shift();
     }

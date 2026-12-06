@@ -6,7 +6,7 @@ import { secured } from "./boot";
 import { readConfig } from "./config";
 import { errorReply, ok } from "./http";
 import { addAmount, amountOf, bumpVersion, firstTime, modification } from "./inventory";
-import { MAX_FILE_CHARS, MAX_FILE_NAME_CHARS, MAX_FILES_PER_USER } from "./limits";
+import { LOOTBOX_ID_MIN, MAX_STACK, MAX_FILE_CHARS, MAX_FILE_NAME_CHARS, MAX_FILES_PER_USER } from "./limits";
 import { FileDoc, PlayerStackableData } from "./types";
 import { bodyObject, pick, safeId } from "./wire";
 
@@ -17,7 +17,7 @@ export const handleLootboxOpen = secured((req, session) => {
     const type = body == null ? null : safeId(pick(body, "stackableId"));
     const modId = body == null ? undefined : pick(body, "modId");
     const inventory = loadInventory(session.userId);
-    if (type == null || inventory == null) {
+    if (type == null || inventory == null || typeof modId !== "string" || (modId as string).length === 0) {
         return errorReply(400, "invalid request");
     }
     const refused = {
@@ -27,14 +27,19 @@ export const handleLootboxOpen = secured((req, session) => {
         duplicates: [],
         itemsReceived: []
     };
-    if (amountOf(inventory, type) <= 0 || !firstTime(inventory, typeof modId === "string" ? (modId as string) : "")) {
+    // Only box-range stackables open; system state (legal terms, age) never does.
+    if (type < LOOTBOX_ID_MIN || amountOf(inventory, type) <= 0 || !firstTime(inventory, modId as string)) {
         return ok(refused);
     }
     const config = readConfig();
     const mods: PlayerStackableData[] = [modification(type, -1)];
     const items: PlayerStackableData[] = [];
     addAmount(inventory, type, -1);
-    if (config.lootboxRewardType > 0 && config.lootboxRewardAmount > 0) {
+    if (
+        config.lootboxRewardType > 0 &&
+        config.lootboxRewardAmount > 0 &&
+        amountOf(inventory, config.lootboxRewardType) + config.lootboxRewardAmount <= MAX_STACK
+    ) {
         items.push(modification(config.lootboxRewardType, config.lootboxRewardAmount));
         mods.push(modification(config.lootboxRewardType, config.lootboxRewardAmount));
         addAmount(inventory, config.lootboxRewardType, config.lootboxRewardAmount);

@@ -8,12 +8,13 @@ import { errorReply, ok } from "./http";
 import {
     FIRST_TEAM_ID,
     MAX_LEADERBOARD_ROWS,
+    MAX_LEADERBOARD_TEAMS,
     MAX_NAME_CHARS,
     MAX_TEAMS_PER_USER,
     MAX_TEAM_MEMBERS,
     MIN_NAME_CHARS
 } from "./limits";
-import { anyId } from "./social";
+import { anyId, load } from "./social";
 import { TeamDoc, TeamsOfDoc } from "./types";
 import { bodyObject, pick, safeId } from "./wire";
 
@@ -149,6 +150,10 @@ export const handleTeamCreate = secured((req, session) => {
         if (loadAccount(m) == null) {
             return errorReply(400, "unknown member");
         }
+        // A member other than the caller must already follow the caller (consent).
+        if (m !== session.userId && load("follows", m).indexOf(session.userId) < 0) {
+            return errorReply(403, "member has not agreed");
+        }
     }
     const key = `${season}:${members.join(",")}`;
     const known: { teamID: number } | null = store.get("teamKey", key);
@@ -156,10 +161,10 @@ export const handleTeamCreate = secured((req, session) => {
     if (existing != null) {
         return ok({ team: wireTeam(existing) });
     }
-    for (const m of members) {
-        if (teamIdsOf(m).length >= MAX_TEAMS_PER_USER) {
-            return errorReply(400, "team limit reached");
-        }
+    // The limit counts the teams the caller created, never teams others made with the caller as a member.
+    const created = load("teamsBy", session.userId);
+    if (created.length >= MAX_TEAMS_PER_USER) {
+        return errorReply(400, "team limit reached");
     }
     const counter: { next: number } | null = store.get("meta", "teamCounter");
     const id = counter == null ? FIRST_TEAM_ID : counter.next;
@@ -170,10 +175,13 @@ export const handleTeamCreate = secured((req, session) => {
         name: "Team" + String(id),
         avatar: 0,
         season: season,
-        version: 1
+        version: 1,
+        creator: session.userId
     };
     store.put("teams", String(id), team);
     store.put("teamKey", key, { teamID: id });
+    created.push(id);
+    store.put("teamsBy", String(session.userId), { ids: created });
     for (const m of members) {
         const ids = teamIdsOf(m);
         ids.push(id);
@@ -244,10 +252,11 @@ export const handleLeaderboard = secured((req) => {
     const endValue = body == null ? undefined : pick(body, "end");
     const start = typeof startValue === "number" ? Math.max(0, Math.floor(startValue as number)) : 0;
     const end = typeof endValue === "number" ? Math.floor(endValue as number) : start + 10;
-    const rows: { id: string }[] = store.list("teams", "", MAX_LEADERBOARD_ROWS);
+    const rows: { id: string }[] = store.list("teams", "", MAX_LEADERBOARD_TEAMS);
+    const ids = rows.map((r) => Number(r.id)).sort((a, b) => a - b);
     const entries: { teamId: number }[] = [];
-    for (let i = start; i < rows.length && i < end && entries.length < MAX_LEADERBOARD_ROWS; i++) {
-        entries.push({ teamId: Number(rows[i].id) });
+    for (let i = start; i < ids.length && i < end && entries.length < MAX_LEADERBOARD_ROWS; i++) {
+        entries.push({ teamId: ids[i] });
     }
     return ok({ entryData: entries });
 });

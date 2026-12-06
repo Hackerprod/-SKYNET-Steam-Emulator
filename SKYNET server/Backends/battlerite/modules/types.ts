@@ -185,6 +185,7 @@ export interface TeamDoc {
     avatar: number;
     season: number;
     version: number;
+    creator: number;
 }
 
 // teamsOf/<userId>: ids of the teams a user belongs to; teamKey/<sorted member ids joined by ","> -> { teamID }
