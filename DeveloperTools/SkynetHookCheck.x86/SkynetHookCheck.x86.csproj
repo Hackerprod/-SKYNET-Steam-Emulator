@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- SkynetHookCheck.exe (x86): the offline selftest of SKYNET.Hook.x86. Assembly name stays SkynetHookCheck (the hook grants internal access to that name); the folder and output path differ from the x64 check. -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>SkynetHookCheck</AssemblyName>
+    <RootNamespace>SKYNET.Hook.Check</RootNamespace>
+    <PlatformTarget>x86</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);SKYNET_X86</DefineConstants>
+    <NoWarn>$(NoWarn);NU1701;CS8618;CS8625;CS8601;CS8602;CS8603;CS8604;CS0649;CS0169</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Suites that are managed-only and bitness-neutral are linked from the x64 check unchanged. -->
+    <Compile Include="..\SkynetHookCheck\StallChecks.cs" Link="shared\StallChecks.cs" />
+    <Compile Include="..\SkynetHookCheck\NetHarness.cs" Link="shared\NetHarness.cs" />
+    <Compile Include="..\SkynetHookCheck\CaptureUploaderChecks.cs" Link="shared\CaptureUploaderChecks.cs" />
+    <Compile Include="..\SkynetGc\Capture\GcTapSelfTest.cs" Link="shared\GcTapSelfTest.cs" />
+    <!-- The launcher's module lister, linked unchanged (WaitForModules uses it for 32-bit targets). -->
+    <Compile Include="..\..\SKYNET Steam Client\Services\ModuleList.cs" Link="shared\ModuleList.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="EasyHook" Version="2.7.7097" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.IO.Compression" />
+    <ProjectReference Include="..\..\SKYNET.Hook.x86\SKYNET.Hook.x86.csproj" />
+  </ItemGroup>
+</Project>

@@ -15,6 +15,12 @@ internal sealed class ObjSlot
     public byte Traced;   // UgcTrace: 0 = not decided yet (decided at the first call while the trace is on), 1 = followed, 2 = not
     public Func<IfaceObj, long[], long>? Impl;
     public Delegate Del = null!;
+    // x86 only (the native stub of the slot and its call shape; see Core/Abi)
+    public AbiPlan? Abi;
+    public IntPtr Stub;
+    public int AbiId;
+    public bool Verified;       // a Valve flat-API wrapper confirmed N and the return class of this slot
+    public int GuessLogged;
 }
 
 // On x64 an argument travels in RCX,RDX,R8,R9 when integer and in XMM0..3 when float, chosen by its POSITION (this = 0); from position 4 on everything is on the
@@ -41,7 +47,7 @@ internal sealed class IfaceObj
 /// vtable sized from SKYNET.Hook\specs\&lt;version&gt;.txt, every slot a logging default (returns 0; "" for
 /// const char*; zeroed buffer for CSteamID returns) unless an override binds it by method name.
 /// </summary>
-internal static class Factory
+internal static partial class Factory
 {
     private static readonly ConcurrentDictionary<string, IfaceObj?> Objs = new ConcurrentDictionary<string, IfaceObj?>();
     private static readonly object Build = new object();
@@ -83,6 +89,7 @@ internal static class Factory
             rows = Enumerable.Range(0, GenericSlots).Select(i => new SpecRow { Index = i, Name = "slot" + i }).ToList();
         }
         var n = rows!.Max(r => r.Index) + 1;
+        if (Abi.Is32) return MakeX86(rows!, specName, generic, gs, n);
         var obj = new IfaceObj { Spec = specName, Gs = gs, Slots = new ObjSlot[n] };
         obj.Vtable = Marshal.AllocHGlobal(n * 8);
         obj.Ptr = Marshal.AllocHGlobal(16);
@@ -143,7 +150,7 @@ internal static class Factory
     private static int _faults;
 
     /// <summary>Every game call into an interface object lands here; the handler timer (StallWatch) brackets it.</summary>
-    private static long Dispatch(ObjSlot s, long[] r)
+    internal static long Dispatch(ObjSlot s, long[] r)
     {
         var tok = StallWatch.Enter(s.Name);
         try { return Invoke(s, r); }

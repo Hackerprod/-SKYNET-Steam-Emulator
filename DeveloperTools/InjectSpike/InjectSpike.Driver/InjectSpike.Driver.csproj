@@ -20,6 +20,7 @@
     <Compile Include="..\..\..\SKYNET Steam Client\Services\HookInjector.cs" Link="Launcher\HookInjector.cs" />
     <Compile Include="..\..\..\SKYNET Steam Client\Services\HiddenStart.cs" Link="Launcher\HiddenStart.cs" />
     <Compile Include="..\..\..\SKYNET Steam Client\Services\LongPath.cs" Link="Launcher\LongPath.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\ModuleList.cs" Link="Launcher\ModuleList.cs" />
     <Compile Include="..\..\..\SKYNET Steam Client\Services\HookShadow.cs" Link="Launcher\HookShadow.cs" />
     <Compile Include="..\..\..\SKYNET Steam Client\Services\FileUnblocker.cs" Link="Launcher\FileUnblocker.cs" />
     <!-- The spike hook (x86) is built separately (dotnet build of InjectSpike.Hook32) and copied beside the driver as SKYNET.Hook.dll by the run script. -->

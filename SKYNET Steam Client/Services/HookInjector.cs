@@ -95,10 +95,16 @@ internal static class HookInjector
         return (new List<string>(), 0, false);
     }
 
-    /// <summary>Polls the module list of the process every 50 ms until all the named modules are loaded; false on timeout. Throws when the process exits first.</summary>
+    /// <summary>
+    /// Polls the module list of the process every 50 ms until all the named modules are loaded; false on timeout. Throws when the process exits first.
+    /// A 32-bit (WOW64) target is listed with EnumProcessModulesEx(LIST_MODULES_ALL): Process.Modules of a 64-bit launcher never shows its 32-bit modules, so the wait would run out the whole
+    /// timeout and the hook would go in 30 s late. ERROR_PARTIAL_COPY (the loader has not run yet) is retried; any other error that persists for a second ends the wait at once instead of a blind timeout.
+    /// (The default for a 32-bit target stays the suspended path of Start: inject before the game's first instruction, no module wait.)
+    /// </summary>
     internal static bool WaitForModules(int pid, IReadOnlyList<string> modules, int timeoutMs)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
+        var hardFailSince = -1L;
         while (sw.ElapsedMilliseconds < timeoutMs)
         {
             try
@@ -106,7 +112,31 @@ internal static class HookInjector
                 using var p = System.Diagnostics.Process.GetProcessById(pid);
                 if (p.HasExited) throw new InvalidOperationException("the game exited before the hook was injected");
                 var loaded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (System.Diagnostics.ProcessModule m in p.Modules) loaded.Add(m.ModuleName);
+                var wow = ModuleList.IsWow64(pid);
+                if (wow == null)   // cannot tell 32 from 64 bit: never fall back to Process.Modules, it would be blind to a WOW64 target
+                {
+                    if (hardFailSince < 0) hardFailSince = sw.ElapsedMilliseconds;
+                    else if (sw.ElapsedMilliseconds - hardFailSince > 1000) { App.LogToFile("inject: cannot open the game process to tell whether it is 32-bit, not waiting"); return false; }
+                    System.Threading.Thread.Sleep(50);
+                    continue;
+                }
+                if (wow == true)
+                {
+                    var names = ModuleList.Names(pid, out var err);
+                    if (names == null)
+                    {
+                        if (err != ModuleList.ErrPartialCopy)
+                        {
+                            if (hardFailSince < 0) hardFailSince = sw.ElapsedMilliseconds;
+                            else if (sw.ElapsedMilliseconds - hardFailSince > 1000) { App.LogToFile($"inject: module list of the 32-bit game failed (error {err}), not waiting"); return false; }
+                        }
+                        System.Threading.Thread.Sleep(50);
+                        continue;
+                    }
+                    hardFailSince = -1;
+                    foreach (var n in names) loaded.Add(n);
+                }
+                else foreach (System.Diagnostics.ProcessModule m in p.Modules) loaded.Add(m.ModuleName);
                 if (modules.All(loaded.Contains)) return true;
             }
             catch (InvalidOperationException) { throw; }

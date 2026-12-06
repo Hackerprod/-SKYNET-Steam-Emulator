@@ -104,7 +104,7 @@ internal static unsafe class SteamClientShim
     private static IntPtr CreateInterface_T(IntPtr name, IntPtr rc)
     {
         Interlocked.Increment(ref ShimStats.ExpCreate);
-        var v = N.ReadStr((long)name);
+        var v = N.ReadStr(Abi.Addr(name));
         var p = Factory.Get(v, false);
         if (rc != IntPtr.Zero) Marshal.WriteInt32(rc, p == IntPtr.Zero ? 1 : 0);
         Log.W("export CreateInterface(\"" + v + "\") -> 0x" + ((long)p).ToString("X"));
@@ -121,7 +121,7 @@ internal static unsafe class SteamClientShim
         public readonly IntPtr[] Bufs = new IntPtr[4];
         public int Next;
         public Ring() { for (var i = 0; i < Bufs.Length; i++) if (!Pool.TryTake(out Bufs[i])) Bufs[i] = Marshal.AllocHGlobal(BufSize); }
-        ~Ring() { foreach (var b in Bufs) Pool.Add(b); }
+        ~Ring() { try { foreach (var b in Bufs) Pool.Add(b); } catch { } }   // at managed shutdown the bag's thread-local lists are already disposed
     }
     [ThreadStatic] private static Ring? _ring;
 
@@ -178,7 +178,8 @@ internal static unsafe class SteamClientShim
             *(int*)m = gs ? GsHandle : Hub.ClientUser;                           // m_hSteamUser
             *(int*)(m + 4) = p.Id;                                               // m_iCallback
             *(IntPtr*)(m + 8) = buf;                                             // m_pubParam
-            *(int*)(m + 16) = n;                                                 // m_cubParam
+            if (Abi.Is32) *(int*)(m + 12) = n;                                   // m_cubParam (x86: hUser@0 iCallback@4 pubParam@8 cubParam@12)
+            else *(int*)(m + 16) = n;                                            // m_cubParam
             Interlocked.Increment(ref ShimStats.BGetDeliver);
             if (p.Id != 703)
             {

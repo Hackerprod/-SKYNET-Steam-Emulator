@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SKYNET.Hook.x86: the 32-bit build of SKYNET.Hook. Same sources (..\SKYNET.Hook), compiled for x86 with SKYNET_X86 defined; the 32-bit branches of Core\Abi are the ones that run.
+    Library = the EasyHook entry assembly (HookEntryPoint) injected into 32-bit game executables by SKYNET Steam Client.exe. Kept in its own folder so that obj\ and bin\ never collide with the x64 project.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>SKYNET.Hook.x86</AssemblyName>
+    <RootNamespace>SKYNET.Hook</RootNamespace>
+    <PlatformTarget>x86</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);SKYNET_X86</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>$(NoWarn);NU1701;CS8618;CS8625;CS8601;CS8602;CS8603;CS8604;CS0649;CS0169</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="SKYNET.Diag" />
+    <PackageReference Include="EasyHook" Version="2.7.7097" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\SKYNET.Hook\**\*.cs" Exclude="..\SKYNET.Hook\obj\**;..\SKYNET.Hook\bin\**" Link="hook\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="*.cs" />
+    <!-- Spec/type/interposer code shared with the interface tracer (DeveloperTools\SkynetIfaceHook), linked unchanged. -->
+    <Compile Include="..\DeveloperTools\SkynetIfaceHook\Spec.cs" Link="reused\Spec.cs" />
+    <Compile Include="..\DeveloperTools\SkynetIfaceHook\Types.cs" Link="reused\Types.cs" />
+    <Compile Include="..\DeveloperTools\SkynetIfaceHook\Interposers.cs" Link="reused\Interposers.cs" />
+    <Compile Include="..\Shared\GcTap.cs" Link="reused\GcTap.cs" />
+    <Compile Include="..\Shared\DiagMarkers.cs" Link="reused\DiagMarkers.cs" />
+    <Compile Include="..\Shared\CaptureUploader.cs" Link="reused\CaptureUploader.cs" />
+    <!-- The spec files are embedded as "specs/<name>.txt" (SpecStore); the x86 ABI tables as "abi/<name>.txt" (AbiTable), a prefix SpecStore does not count. -->
+    <EmbeddedResource Include="..\SKYNET.Hook\specs\*.txt" LogicalName="specs/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\SKYNET.Hook\abi\*.txt" LogicalName="abi/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

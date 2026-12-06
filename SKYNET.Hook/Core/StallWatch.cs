@@ -278,6 +278,12 @@ internal static unsafe class StallWatch
 
     private static IntPtr _buf; private static int _bufSize = 1 << 20;
 
+    private struct InfoLayout { public int Pid, Threads, Entry, Tid, Start, Ctx, State, Wait; public bool PidWide; }
+    // x64: UniqueProcessId@80 (8 bytes), threads@256, 0x50 per thread (Start@32 ClientId.UniqueThread@48 ContextSwitches@64 State@68 WaitReason@72).
+    private static readonly InfoLayout Layout64 = new InfoLayout { Pid = 80, Threads = 256, Entry = 0x50, Tid = 48, Start = 32, Ctx = 64, State = 68, Wait = 72, PidWide = true };
+    // x86: UniqueProcessId@68 (4 bytes), threads@184, 0x40 per thread (Start@28 ClientId.UniqueThread@36 ContextSwitches@48 State@52 WaitReason@56). Proven by StallChecks, which finds the check's own pid and thread ids.
+    private static readonly InfoLayout Layout86 = new InfoLayout { Pid = 68, Threads = 184, Entry = 0x40, Tid = 36, Start = 28, Ctx = 48, State = 52, Wait = 56, PidWide = false };
+
     private static bool TryThread(uint tid, out ThreadInfo ti)
     {
         ti = default;
@@ -294,14 +300,21 @@ internal static unsafe class StallWatch
             if (st < 0) return false;
             var pid = (long)GetCurrentProcessId();
             var p = (byte*)_buf;
+            // SYSTEM_PROCESS_INFORMATION / SYSTEM_THREAD_INFORMATION as the process sees them (a 32-bit process gets the x86-shaped records, also under WOW64)
+            var l = Abi.Is32 ? Layout86 : Layout64;
             while (true)
             {
-                if (*(long*)(p + 80) == pid)
+                if ((l.PidWide ? *(long*)(p + l.Pid) : *(uint*)(p + l.Pid)) == pid)
                 {
                     var n = *(uint*)(p + 4);
-                    var t = p + 256;   // SYSTEM_THREAD_INFORMATION entries of 0x50 bytes (x64)
-                    for (var i = 0; i < n; i++, t += 0x50)
-                        if (*(long*)(t + 48) == tid) { ti = new ThreadInfo { Start = *(long*)(t + 32), Ctx = *(uint*)(t + 64), State = *(int*)(t + 68), Wait = *(int*)(t + 72) }; return true; }
+                    var t = p + l.Threads;
+                    for (var i = 0; i < n; i++, t += l.Entry)
+                        if ((l.PidWide ? *(long*)(t + l.Tid) : *(uint*)(t + l.Tid)) == tid)
+                        {
+                            ti = new ThreadInfo { Start = l.PidWide ? *(long*)(t + l.Start) : *(uint*)(t + l.Start), Ctx = *(uint*)(t + l.Ctx), State = *(int*)(t + l.State), Wait = *(int*)(t + l.Wait) };
+                            if (Abi.Is32) { var w = Win32Start(tid); if (w != 0) ti.Start = w; }   // under WOW64 the table's StartAddress is a truncated 64-bit address: the thread's own Win32 start routine names the module
+                            return true;
+                        }
                     return false;
                 }
                 var next = *(uint*)p;
@@ -312,22 +325,32 @@ internal static unsafe class StallWatch
         catch { return false; }
     }
 
+    /// <summary>ThreadQuerySetWin32StartAddress of a thread of this process (0 when it cannot be read).</summary>
+    private static long Win32Start(uint tid)
+    {
+        var h = OpenThread(0x40, false, tid);
+        if (h == IntPtr.Zero) return 0;
+        try { var buf = Marshal.AllocHGlobal(8); try { Marshal.WriteInt64(buf, 0); return NtQueryInformationThread(h, 9, buf, IntPtr.Size, out _) >= 0 ? Abi.ReadSlot(buf) : 0; } finally { Marshal.FreeHGlobal(buf); } }
+        finally { CloseHandle(h); }
+    }
+
     /// <summary>module+offset of an address (the thread's start routine).</summary>
     private static string Where(long pc)
     {
         try
         {
-            var b = RtlPcToFileHeader((IntPtr)pc, out var img);
+            var b = RtlPcToFileHeader(Abi.Ptr(pc), out var img);
             if (b == IntPtr.Zero) return "0x" + pc.ToString("X");
             var sb = new System.Text.StringBuilder(260);
             GetModuleFileNameW(img, sb, 260);
-            return System.IO.Path.GetFileName(sb.ToString()) + "+0x" + (pc - (long)img).ToString("X");
+            return System.IO.Path.GetFileName(sb.ToString()) + "+0x" + (pc - Abi.Addr(img)).ToString("X");
         }
         catch { return "0x" + pc.ToString("X"); }
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct IoCounters { public ulong ReadOps, WriteOps, OtherOps, ReadTransferCount, WriteTransferCount, OtherTransferCount; }
     [DllImport("ntdll.dll")] private static extern int NtQuerySystemInformation(int cls, IntPtr buf, int len, out int needed);
+    [DllImport("ntdll.dll")] private static extern int NtQueryInformationThread(IntPtr h, int cls, IntPtr buf, int len, out int returned);
     [DllImport("ntdll.dll")] private static extern IntPtr RtlPcToFileHeader(IntPtr pc, out IntPtr baseOfImage);
     [DllImport("kernel32.dll")] private static extern IntPtr OpenThread(uint access, bool inherit, uint tid);
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);

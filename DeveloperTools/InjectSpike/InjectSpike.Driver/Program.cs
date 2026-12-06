@@ -126,6 +126,8 @@ internal static class Program
             R($"  Process.Modules: {names.Count} modules: {string.Join(",", names.Take(40))}");
         }
         catch (Exception ex) { R($"  Process.Modules THREW {ex.GetType().Name}: {ex.Message}"); }
+        var ml = ModuleList.Names(pid, out var mlErr);   // the launcher's own lister (what HookInjector.WaitForModules uses for a WOW64 target)
+        R(ml == null ? $"  ModuleList.Names: failed, error {mlErr}{(mlErr == ModuleList.ErrPartialCopy ? " (loader has not run: retry)" : "")}" : $"  ModuleList.Names: {ml.Count} modules, kernel32.dll={(ml.Contains("kernel32.dll", StringComparer.OrdinalIgnoreCase) ? "yes" : "no")}: {string.Join(",", ml.Take(40))}");
         if (h == IntPtr.Zero) { R("  EnumProcessModulesEx: OpenProcess failed " + Marshal.GetLastWin32Error()); return; }
         try
         {

@@ -1,0 +1,4 @@
+# label|patched imports (the members of the shim's 18-function set that the DLL's own import table names; read with pefile, independent of the hook's walker)
+battlerite|FreeLibrary,GetFileAttributesW,GetModuleFileNameA,GetModuleFileNameW,GetModuleHandleA,GetModuleHandleExW,GetModuleHandleW,GetProcAddress,LoadLibraryExA,LoadLibraryExW,RegCloseKey,RegOpenKeyExW,RegQueryValueExW,ShellExecuteW
+horsefarm|FreeLibrary,GetFileAttributesExW,GetFileAttributesW,GetModuleFileNameW,GetModuleHandleA,GetModuleHandleExW,GetModuleHandleW,GetProcAddress,LoadLibraryExA,LoadLibraryExW,RegCloseKey,RegOpenKeyExW,RegQueryValueExW,ShellExecuteW
+swnet|FreeLibrary,GetFileAttributesExW,GetFileAttributesW,GetModuleFileNameW,GetModuleHandleA,GetModuleHandleExW,GetModuleHandleW,GetProcAddress,LoadLibraryExA,LoadLibraryExW,RegCloseKey,RegOpenKeyExW,RegQueryValueExW,ShellExecuteW
