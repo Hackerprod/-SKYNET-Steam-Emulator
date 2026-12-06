@@ -214,9 +214,9 @@ internal static class NetHarness
             try
             {
                 for (var i = 0; i < 24; i++) { Marshal.WriteByte(ssl, i, 0); Marshal.WriteByte(status, i, 0); }
-                Marshal.WriteInt32(ssl, 0, 24); Marshal.WriteInt32(ssl, 4, 2); Marshal.WriteIntPtr(ssl, 16, name);
+                Marshal.WriteInt32(ssl, 0, IntPtr.Size * 2 + 8); Marshal.WriteInt32(ssl, 4, 2); Marshal.WriteIntPtr(ssl, IntPtr.Size == 8 ? 16 : 12, name);   // HTTPSPolicyCallbackData: pwszServerName at 16 (x64) / 12 (x86)
                 Marshal.WriteInt32(para, 0, 16); Marshal.WriteInt32(para, 4, 0); Marshal.WriteIntPtr(para, 8, policy == 4 ? ssl : IntPtr.Zero);
-                Marshal.WriteInt32(status, 0, 24);
+                Marshal.WriteInt32(status, 0, IntPtr.Size == 8 ? 24 : 20);
                 if (!CertVerifyCertificateChainPolicy((IntPtr)policy, chain.ChainContext, para, status)) return -1;
                 return (uint)Marshal.ReadInt32(status, 4);
             }

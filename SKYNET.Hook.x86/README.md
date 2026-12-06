@@ -10,6 +10,8 @@ How the x86 side differs:
 
 Launcher: the PE header of the game exe picks this build; it is shipped beside `SKYNET.Hook.dll` and shadow-copied with it (the shadow key covers both DLLs). A 32-bit game is never started without it, and never as a dedicated server or with the capture toggles on. Children of the game that are 32-bit are followed, x64 children are not.
 
-Limits: client role only; no network tap, capture role or interface tracer on x86 yet.
+Network layer: the Winsock redirect to the server's relay (`connect`, `WSAConnect`, `ConnectEx`, `WSAConnectByName`, the `getaddrinfo` family that teaches which name an address belongs to) and the certificate-verdict hook are the x64 code with an x86 `NetThunk` (stdcall stub: arguments pushed again, `ret 4N`, x87 control word switched and restored, last error set last) and 32-bit struct offsets. Only hosts a backend module claims go to the relay, with the relay preamble naming the real upstream; everything else is untouched. A Mono game does not read the Windows store: the launcher writes the relay CA into `%APPDATA%\.mono\certs\Trust` as `skynet-relay-<launcher pid>-<thumbprint>.cer` for the length of the run and deletes it when the game ends (a file left by a dead launcher is swept at the next launch).
+
+Limits: client role only; no capture role or interface tracer on x86 (the network tap code is ported and self-tested, the launcher still refuses the capture toggles for 32-bit games).
 
 Build: `dotnet build SKYNET.Hook.x86\SKYNET.Hook.x86.csproj -c Release`. Self-test: `DeveloperTools\SkynetHookCheck.x86`.

@@ -20,7 +20,10 @@ internal static class NetNames
     private const int MaxNamesPerAddress = 16;
     private const int MaxResults = 64;
     // x64 layouts: ADDRINFOA/W {flags, family, socktype, protocol: int; addrlen: size_t at 16; canonname at 24; addr at 32; next at 40}, ADDRINFOEXW has blob/bloblen/provider before next (64).
-    private const int OffFamily = 4, OffAddr = 32, OffNext = 40, OffNextEx = 64;
+    // x86: {flags, family, socktype, protocol: int; addrlen: size_t at 16; canonname at 20; addr at 24; next at 28}, ADDRINFOEXW next at 40.
+    private static readonly int OffFamily = 4, OffAddr = Abi.Is32 ? 24 : 32, OffNext = Abi.Is32 ? 28 : 40, OffNextEx = Abi.Is32 ? 40 : 64;
+    // hostent: x64 {name 0, aliases 8, addrtype short 16, length short 18, addr_list 24}, x86 {0, 4, 8, 10, 12}.
+    private static readonly int HostentType = Abi.Is32 ? 8 : 16, HostentLength = Abi.Is32 ? 10 : 18, HostentList = Abi.Is32 ? 12 : 24;
 
     private static readonly Dictionary<string, List<string>> Names = new Dictionary<string, List<string>>();
     private static readonly object Gate = new object();
@@ -123,17 +126,17 @@ internal static class NetNames
         return rc;
     }
 
-    /// <summary>gethostbyname: hostent {name at 0, aliases at 8, addrtype short at 16, length short at 18, addr_list at 24}.</summary>
+    /// <summary>gethostbyname: hostent, offsets above.</summary>
     private static IntPtr GetHostByName(IntPtr name)
     {
         var rc = _getHostByName!(name);
         var err = Marshal.GetLastWin32Error();
         try
         {
-            if (rc != IntPtr.Zero && name != IntPtr.Zero && Marshal.ReadInt16(rc, 16) == 2 && Marshal.ReadInt16(rc, 18) == 4)
+            if (rc != IntPtr.Zero && name != IntPtr.Zero && Marshal.ReadInt16(rc, HostentType) == 2 && Marshal.ReadInt16(rc, HostentLength) == 4)
             {
                 var asked = Marshal.PtrToStringAnsi(name);
-                var list = Marshal.ReadIntPtr(rc, 24);
+                var list = Marshal.ReadIntPtr(rc, HostentList);
                 for (var i = 0; list != IntPtr.Zero && i < MaxResults; i++)
                 {
                     var entry = Marshal.ReadIntPtr(list, i * IntPtr.Size);

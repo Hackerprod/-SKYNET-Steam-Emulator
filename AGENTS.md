@@ -23,7 +23,7 @@ SKYNET lets x64 Steamworks games (clients and dedicated servers) and 32-bit Stea
 | Developer tools | `DeveloperTools/` | Hook self-checks, GC capture/analysis, interface tracer, schema and spec generators. Never shipped. |
 | TS runtime | `external/Ts.NET-Runtime` | Git submodule: the TypeScript host that runs GC and backend scripts. |
 
-Scope limits: the 32-bit hook runs the client role only (no network layer, no capture, no dedicated role); SKYNET never touches a real Steam installation of the machine it runs on, except that the launcher closes the Steam client (`steam.exe -shutdown`, never killed, never restarted) only when the user presses UPDATE on a Steam install and confirms.
+Scope limits: the 32-bit hook runs the client role only (the backend relay works, as does the Winsock/getaddrinfo redirect behind it; no network or GC capture, no dedicated role); SKYNET never touches a real Steam installation of the machine it runs on, except that the launcher closes the Steam client (`steam.exe -shutdown`, never killed, never restarted) only when the user presses UPDATE on a Steam install and confirms.
 
 ## How to work
 

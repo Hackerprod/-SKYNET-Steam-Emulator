@@ -165,9 +165,11 @@ internal sealed class NetRelayConnection
         }
 
         // A claimed server name is answered by a module: no upstream connection is made until a request has to be forwarded.
-        if (clientSsl != null && sni != null && _backends != null && IsName(sni) && !IPAddress.TryParse(sni, out _) && _backends.Claims(sni))
+        // A client that sends no SNI (Mono's TLS does not) is claimed by the host the hook's preamble names, the same name its certificate was made for.
+        var claimName = string.IsNullOrEmpty(sni) ? pre.Host : sni;
+        if (clientSsl != null && claimName != null && _backends != null && IsName(claimName) && !IPAddress.TryParse(claimName, out _) && _backends.Claims(claimName))
         {
-            var claimed = sni;
+            var claimed = claimName;
             extra["sni"] = claimed;
             extra["tls"] = true;
             extra["alpn"] = alpn;

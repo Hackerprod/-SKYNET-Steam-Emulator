@@ -20,13 +20,11 @@ internal static class Program
     private static readonly Dictionary<string, string> Skips = new Dictionary<string, string>
     {
         ["struct-layouts"] = "x64 DFD delegates; the x86 abi canaries cover struct returns and float/double arguments",
-        ["netsockets"] = "x64 calli callers, network layer is slice 5",
+        ["netsockets"] = "x64 calli callers (the game-side socket flavours are covered by the relay suite)",
         ["matchmaking-servers"] = "x64 calli callers and the Winapi game vtable calls (thiscall port is slice 1c)",
         ["small-ifaces"] = "x64 calli callers (port is slice 1c)",
         ["content"] = "x64 calli callers (port is slice 1c)",
-        ["netfamilies"] = "x64 calli callers, network layer is slice 5",
-        ["relay"] = "network layer is slice 5",
-        ["nettap"] = "network layer is slice 5",
+        ["netfamilies"] = "x64 calli callers",
         ["capture-role"] = "the capture role is x64 only",
         ["gc-bridge"] = "its harness installs the network tap, whose native thunks are x64 code (slice 5)",
         ["float-shapes"] = "x64 register-position float shapes do not exist on x86",
@@ -166,6 +164,9 @@ internal static class Program
             if (eps.Count != 1 || eps[0] != nameof(HookEntryPoint)) { Console.WriteLine("selftest entry points: expected exactly HookEntryPoint, found " + string.Join(",", eps)); return 1; }
             return 0;
         });
+        bad += Suite("netthunk-x86", MiscChecks.NetThunk);
+        bad += Suite("relay", NetRelayChecks.Run);
+        bad += Suite("nettap", NetTapChecks.Run);
         bad += Suite("childhook", ChildChecks.Run);
         bad += Suite("launch-guards", MiscChecks.Safety);
         bad += Suite("module-list", MiscChecks.Modules);
