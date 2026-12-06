@@ -1,0 +1,4 @@
+{
+    "module": "battlerite",
+    "fixtureAliases": { "schema": "battlerite/schema", "replay": "tests/vm/battlerite-replay/fixtures" }
+}

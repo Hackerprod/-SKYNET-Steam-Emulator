@@ -4,7 +4,18 @@ import { enc, json, store } from "../../../framework/backend";
 import { handle, handleWs } from "../../../battlerite/main";
 import { setIdentityResolver } from "../../../battlerite/modules/identity";
 import { encodePublish, encodeSubUnsub, SUBSCRIBE } from "../../../battlerite/modules/protobuf";
-import { bearer, expectError, login, loginBody, parsed, send, sha256Hex, ticketKey, useEntry } from "../lib/battlerite";
+import {
+    bearer,
+    expectError,
+    expectUnauthorized,
+    login,
+    loginBody,
+    parsed,
+    send,
+    sha256Hex,
+    ticketKey,
+    useEntry
+} from "../lib/battlerite";
 import { check, eq, must, summarize } from "../lib/check";
 import { wsBinary, wsOpen, wsText } from "../lib/ws";
 
@@ -71,56 +82,52 @@ async function bearerCases(): Promise<void> {
     eq(
         "the account belongs to the token's user",
         parsed(await send("GET", "/account/v1", bearer(b.sessionId))).profile.userId,
-        b.userId
+        String(b.userId)
     );
-    expectError(
+    expectUnauthorized(
         "lower case scheme",
-        await send("GET", "/account/v1", [["Authorization", "bearer " + a.sessionId]]),
-        401
+        await send("GET", "/account/v1", [["Authorization", "bearer " + a.sessionId]])
     );
-    expectError("two spaces", await send("GET", "/account/v1", [["Authorization", "Bearer  " + a.sessionId]]), 401);
-    expectError(
+    expectUnauthorized("two spaces", await send("GET", "/account/v1", [["Authorization", "Bearer  " + a.sessionId]]));
+    expectUnauthorized(
         "trailing space",
-        await send("GET", "/account/v1", [["Authorization", "Bearer " + a.sessionId + " "]]),
-        401
+        await send("GET", "/account/v1", [["Authorization", "Bearer " + a.sessionId + " "]])
     );
-    expectError("no scheme", await send("GET", "/account/v1", [["Authorization", a.sessionId]]), 401);
-    expectError("empty token", await send("GET", "/account/v1", [["Authorization", "Bearer "]]), 401);
-    expectError("long token", await send("GET", "/account/v1", bearer("A".repeat(5000))), 401);
-    expectError("token with a separator", await send("GET", "/account/v1", bearer(a.sessionId + ",x")), 401);
-    expectError(
+    expectUnauthorized("no scheme", await send("GET", "/account/v1", [["Authorization", a.sessionId]]));
+    expectUnauthorized("empty token", await send("GET", "/account/v1", [["Authorization", "Bearer "]]));
+    expectUnauthorized("long token", await send("GET", "/account/v1", bearer("A".repeat(5000))));
+    expectUnauthorized("token with a separator", await send("GET", "/account/v1", bearer(a.sessionId + ",x")));
+    expectUnauthorized(
         "duplicated Authorization header",
         await send("GET", "/account/v1", [
             ["Authorization", "Bearer " + a.sessionId],
             ["authorization", "Bearer " + b.sessionId]
-        ]),
-        401
+        ])
     );
     eq(
         "header name case does not matter",
         (await send("GET", "/account/v1", [["authorization", "Bearer " + a.sessionId]])).status,
         200
     );
-    expectError(
+    expectUnauthorized(
         "the hash of a token is not a token",
-        await send("GET", "/account/v1", bearer(sha256Hex(a.sessionId))),
-        401
+        await send("GET", "/account/v1", bearer(sha256Hex(a.sessionId)))
     );
 
     // Expired token (seeded row): refused and the row is purged on presentation.
     const h = sha256Hex(a.sessionId);
     store.put("tok", h, { userId: a.userId, exp: 1 });
-    expectError("expired token", await send("GET", "/account/v1", bearer(a.sessionId)), 401);
+    expectUnauthorized("expired token", await send("GET", "/account/v1", bearer(a.sessionId)));
     eq("the expired tok row is deleted when presented", store.get("tok", h), null);
 
     // Orphan tok row (not listed in sess/<userId>) does not authenticate.
     const orphan = "ABCDEF0123456789ABCDEF0123456789";
     store.put("tok", sha256Hex(orphan), { userId: b.userId, exp: 9000000000000 });
-    expectError("orphan tok row", await send("GET", "/account/v1", bearer(orphan)), 401);
+    expectUnauthorized("orphan tok row", await send("GET", "/account/v1", bearer(orphan)));
     // A tok row of another user than the one whose sess lists it does not authenticate either.
     const stolen = await login(ipHeader("10.0.0.3"));
     store.put("tok", sha256Hex(stolen.sessionId), { userId: a.userId, exp: 9000000000000 });
-    expectError("tok row pointing at another user", await send("GET", "/account/v1", bearer(stolen.sessionId)), 401);
+    expectUnauthorized("tok row pointing at another user", await send("GET", "/account/v1", bearer(stolen.sessionId)));
     store.put("tok", sha256Hex(stolen.sessionId), { userId: stolen.userId, exp: 9000000000000 });
     eq("restored row authenticates again", (await send("GET", "/account/v1", bearer(stolen.sessionId))).status, 200);
 
@@ -128,7 +135,7 @@ async function bearerCases(): Promise<void> {
     const acc = must(store.get("accounts", String(stolen.userId)));
     acc.banned = true;
     store.put("accounts", String(stolen.userId), acc);
-    expectError("banned account", await send("GET", "/account/v1", bearer(stolen.sessionId)), 401);
+    expectUnauthorized("banned account", await send("GET", "/account/v1", bearer(stolen.sessionId)));
 }
 
 async function refreshCases(): Promise<void> {
@@ -451,6 +458,66 @@ async function wsCases(): Promise<void> {
     eq("the 65th subscription closes the connection", closedAt, 64);
 }
 
+async function expiryCases(): Promise<void> {
+    resetFails();
+    // A refresh never revives an expired session: it is dropped, and with no live session the refresh is refused.
+    const a = await login(ipHeader("10.3.0.1"));
+    store.put("tok", sha256Hex(a.sessionId), { userId: a.userId, exp: 1 });
+    expectError(
+        "refresh with only an expired session",
+        await send("POST", REFRESH, [], json.stringify({ refreshToken: a.refreshToken, userId: a.userId })),
+        401
+    );
+    expectUnauthorized("the expired session stays dead", await send("GET", "/account/v1", bearer(a.sessionId)));
+    // One live and one expired session: the refresh extends only the live one.
+    const old = await login(ipHeader("10.3.0.2"));
+    const live = await login(ipHeader("10.3.0.2"));
+    store.put("tok", sha256Hex(old.sessionId), { userId: old.userId, exp: 1 });
+    const refreshed = await send(
+        "POST",
+        REFRESH,
+        [],
+        json.stringify({ refreshToken: live.refreshToken, userId: live.userId })
+    );
+    eq("refresh with a live session works", refreshed.status, 200);
+    expectUnauthorized("the expired sibling is not revived", await send("GET", "/account/v1", bearer(old.sessionId)));
+    eq("the live session works", (await send("GET", "/account/v1", bearer(live.sessionId))).status, 200);
+    eq("the expired tok row is gone", store.get("tok", sha256Hex(old.sessionId)), null);
+
+    // A bearer is exactly 32 hex characters.
+    expectUnauthorized("31 hex characters", await send("GET", "/account/v1", bearer(live.sessionId.substring(1))));
+    expectUnauthorized("33 hex characters", await send("GET", "/account/v1", bearer(live.sessionId + "A")));
+    expectUnauthorized("non-hex letters", await send("GET", "/account/v1", bearer("G".repeat(32))));
+
+    // A WebSocket ends with its session: the next frame after the expiry closes it.
+    const host = "api-proxy-fe474664.battlerite.net";
+    const w = await login(ipHeader("10.3.0.3"));
+    await wsOpen(handleWs, 40, "/connect", `userId=${w.userId}&sessionId=${w.sessionId}&gameId=1`, [], host);
+    const frame = encodeSubUnsub({ userId: BigInt(w.userId), type: SUBSCRIBE, topic: `${w.userId}_login` });
+    eq("a live session keeps the socket", (await wsBinary(handleWs, 40, frame)).closeCode, null);
+    store.put("tok", sha256Hex(w.sessionId), { userId: w.userId, exp: 1 });
+    const closed = await wsBinary(handleWs, 40, frame);
+    eq("the frame after the expiry closes the socket", closed.closeCode, 1008);
+    eq("and publishes nothing", closed.sends.length, 0);
+
+    // The version header is read leniently and never decides access; a mismatch is only logged.
+    resetFails();
+    const odd = await send(
+        "POST",
+        STEAM,
+        [
+            ["Client-Version", "Bloodgate=1,Gameplay=2"],
+            ["GameId", "x"]
+        ],
+        loginBody()
+    );
+    eq("a mismatched client version still logs in", odd.status, 200);
+    check(
+        "the mismatch is logged",
+        beTestLogs().some((l: string) => l.indexOf("client version 1/2 differs") >= 0)
+    );
+}
+
 function varintOf(value: number): number[] {
     const out: number[] = [];
     let rest: number = value;
@@ -473,6 +540,7 @@ export async function run(): Promise<string> {
         await guestCases();
         await failureCap();
         await wsCases();
+        await expiryCases();
     } catch (e) {
         check("CRASH", false, String(e));
     }

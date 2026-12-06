@@ -1,35 +1,34 @@
 // Wire documents (field names and types as the game's classes declare them) and the stored documents.
 
-export interface BaseResponseFields {
-    status: number;
+// Wire documents. Real success bodies carry only the payload fields (no status/code/message/property), and uint64 ids
+// are JSON strings inside profile and inventory documents but numbers in the login answer and in requests.
+
+// An error body: `code` repeats the HTTP status.
+export interface ErrorBody {
     code: number;
     message: string;
-    property: string;
 }
 
-export interface SteamAuthResponse extends BaseResponseFields {
+export interface SessionResponse {
     sessionID: string;
     refreshToken: string;
     timeUntilExpire: number;
-    userID: number;
-    position: number;
+    userId: number;
 }
 
-export interface RefreshSessionResponse extends BaseResponseFields {
+export interface RefreshSessionResponse {
     refreshToken: string;
     timeUntilExpire: number;
-    userID: number;
+    userId: number;
 }
 
-export interface GetCurrentGameVersionResponse extends BaseResponseFields {
+export interface GetCurrentGameVersionResponse {
     currentBloodgateVersion: number;
     currentGameplayVersion: number;
-    currentNexonVersion: number | null;
-    skipVersionCheck: boolean;
 }
 
 export interface AccountProfileData {
-    userId: number;
+    userId: string;
     name: string;
     title: number;
     picture: number;
@@ -47,39 +46,25 @@ export interface PlayerQuestData {
 }
 
 export interface InventoryData {
-    userId: number;
+    userId: string;
     version: number;
     stackables: PlayerStackableData[];
-    quests: PlayerQuestData[];
 }
 
-export interface StackableChangeEntry {
-    tag: number | null;
-    type: number;
-    amount: number;
-}
-
-export interface StackableChangeData {
-    type: number;
-    stackables: StackableChangeEntry[];
-}
-
-export interface GetAccountResponse extends BaseResponseFields {
+export interface GetAccountResponse {
     profile: AccountProfileData;
     inventory: InventoryData;
-    newQuests: number[];
     emailVerificationState: number;
-    stackableChanges: StackableChangeData[];
+    stackableChanges: unknown[];
     createTime: number;
-    hasDoneAccountTransfer: boolean;
 }
 
-export interface GetSteamInfoResponse extends BaseResponseFields {
+export interface GetSteamInfoResponse {
     currency: string;
     country: string;
 }
 
-export interface GetGameDataInfoResponse extends BaseResponseFields {
+export interface GetGameDataInfoResponse {
     shopVersion: number;
 }
 
@@ -161,7 +146,6 @@ export interface FailsDoc {
 export interface Config {
     bloodgateVersion: number;
     gameplayVersion: number;
-    skipVersionCheck: boolean;
     maxAccounts: number;
     maxGuests: number;
     guestIdleDays: number;

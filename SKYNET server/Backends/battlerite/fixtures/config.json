@@ -1,7 +1,6 @@
 {
-    "bloodgateVersion": 410,
-    "gameplayVersion": 409,
-    "skipVersionCheck": false,
+    "bloodgateVersion": 411,
+    "gameplayVersion": 410,
     "maxAccounts": 1000,
     "maxGuests": 64,
     "guestIdleDays": 30,
