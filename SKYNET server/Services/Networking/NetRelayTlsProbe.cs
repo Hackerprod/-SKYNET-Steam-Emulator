@@ -37,12 +37,23 @@ public static class NetRelayTlsProbe
         }
         finally
         {
-            try
+            for (var attempt = 1; attempt <= 5 && Directory.Exists(root); attempt++)
             {
-                Directory.Delete(root, true);
-            }
-            catch (Exception)
-            {
+                try
+                {
+                    Directory.Delete(root, true);
+                }
+                catch (Exception ex)
+                {
+                    if (attempt == 5)
+                    {
+                        log("tls probe: could not delete the temporary folder " + root + ": " + ex.GetType().Name);
+                    }
+                    else
+                    {
+                        Thread.Sleep(300 * attempt);
+                    }
+                }
             }
         }
     }

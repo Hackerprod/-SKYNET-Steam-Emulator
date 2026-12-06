@@ -121,10 +121,10 @@ function hex(data: Uint8Array): string {
 
 export async function run(): Promise<string> {
     // G3: Int64 round trip through json.parse and json.stringify, documented exact up to 2^63.
-    const text = '{"userID":1357145039997902848,"steamId":76561198429375037,"big":9223372036854775807}';
+    const text = '{"userID":4611686018427387905,"steamId":76561197960265729,"big":9223372036854775807}';
     const parsed = json.parse(text);
     eq("int64 round trip keeps every digit", json.stringify(parsed), text);
-    check("int64 userID compares to its literal", parsed.userID === 1357145039997902848);
+    eq("int64 userID keeps its digits", json.stringify(parsed.userID), "4611686018427387905");
     eq("int64 max keeps its digits", json.stringify(parsed.big), "9223372036854775807");
 
     // SubUnsubMessage layout.
@@ -146,7 +146,7 @@ export async function run(): Promise<string> {
     check("UNSUBSCRIBE carries type 1", unsub != null && unsub[1].number === 1);
 
     // A userId above 2^53 as a varint (uint64 field).
-    const bigId = 1357145039997902848;
+    const bigId: number = json.parse("4611686018427387905");
     const bigBytes = varint(bigId);
     const bigBack = readVarint(new Uint8Array(bigBytes), 0);
     eq("uint64 userId varint length", bigBytes.length, 9);
