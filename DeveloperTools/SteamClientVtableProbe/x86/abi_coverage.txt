@@ -1,0 +1,331 @@
+# spec version -> methods verified/derived/ABI-UNKNOWN (wrapper-covered versions come from the three x86 steam_api.dll copies)
+# columns: spec|methods|verified|derived|unknown|review rows|wrapper dlls
+STEAMAPPLIST_INTERFACE_VERSION001|5|5|0|0|0|battlerite
+STEAMAPPS_INTERFACE_VERSION001|1|0|1|0|0|-
+STEAMAPPS_INTERFACE_VERSION002|8|0|8|0|0|-
+STEAMAPPS_INTERFACE_VERSION003|8|0|8|0|0|-
+STEAMAPPS_INTERFACE_VERSION004|14|0|14|0|0|-
+STEAMAPPS_INTERFACE_VERSION005|20|0|20|0|0|-
+STEAMAPPS_INTERFACE_VERSION006|23|0|23|0|0|-
+STEAMAPPS_INTERFACE_VERSION007|25|0|25|0|0|-
+STEAMAPPS_INTERFACE_VERSION008|33|33|0|0|0|battlerite,horsefarm
+STEAMAPPS_INTERFACE_VERSION009|35|35|0|0|0|swnet
+STEAMAPPTICKET_INTERFACE_VERSION001|1|0|1|0|0|-
+STEAMCONTROLLER_INTERFACE_VERSION|6|0|6|0|0|-
+STEAMGAMESERVERITEMS_INTERFACE_VERSION001|9|0|5|4|0|-
+STEAMGAMESERVERITEMS_INTERFACE_VERSION002|12|0|8|4|0|-
+STEAMGAMESERVERITEMS_INTERFACE_VERSION003|19|0|11|8|0|-
+STEAMGAMESERVERITEMS_INTERFACE_VERSION004|19|0|11|8|0|-
+STEAMHTMLSURFACE_INTERFACE_VERSION_001|33|0|33|0|0|-
+STEAMHTMLSURFACE_INTERFACE_VERSION_002|35|0|35|0|0|-
+STEAMHTMLSURFACE_INTERFACE_VERSION_003|36|0|36|0|0|-
+STEAMHTMLSURFACE_INTERFACE_VERSION_004|37|0|37|0|0|-
+STEAMHTMLSURFACE_INTERFACE_VERSION_005|38|37|1|0|0|battlerite,horsefarm,swnet
+STEAMHTTP_INTERFACE_VERSION001|15|0|15|0|0|-
+STEAMHTTP_INTERFACE_VERSION002|25|0|25|0|0|-
+STEAMHTTP_INTERFACE_VERSION003|25|25|0|0|0|battlerite,horsefarm,swnet
+STEAMINVENTORY_INTERFACE_V001|24|0|24|0|0|-
+STEAMINVENTORY_INTERFACE_V002|37|0|37|0|0|-
+STEAMINVENTORY_INTERFACE_V003|38|38|0|0|0|battlerite,horsefarm,swnet
+STEAMMUSICREMOTE_INTERFACE_VERSION001|32|32|0|0|0|battlerite,horsefarm
+STEAMMUSIC_INTERFACE_VERSION001|9|9|0|0|0|battlerite,horsefarm,swnet
+STEAMPARENTALSETTINGS_INTERFACE_VERSION001|6|6|0|0|0|battlerite,horsefarm,swnet
+STEAMREMOTEPLAY_INTERFACE_VERSION001|7|7|0|0|0|battlerite
+STEAMREMOTEPLAY_INTERFACE_VERSION002|8|0|8|0|0|-
+STEAMREMOTEPLAY_INTERFACE_VERSION003|15|15|0|0|0|horsefarm
+STEAMREMOTEPLAY_INTERFACE_VERSION004|20|20|0|0|0|swnet
+STEAMREMOTESTORAGE_INTERFACE_VERSION001|8|0|8|0|0|-
+STEAMREMOTESTORAGE_INTERFACE_VERSION002|7|0|7|0|0|-
+STEAMREMOTESTORAGE_INTERFACE_VERSION003|20|0|20|0|0|-
+STEAMREMOTESTORAGE_INTERFACE_VERSION004|22|0|22|0|0|-
+STEAMREMOTESTORAGE_INTERFACE_VERSION005|31|0|30|1|0|-
+STEAMREMOTESTORAGE_INTERFACE_VERSION006|47|0|47|0|0|-
+STEAMREMOTESTORAGE_INTERFACE_VERSION007|47|0|47|0|0|-
+STEAMREMOTESTORAGE_INTERFACE_VERSION008|51|0|51|0|0|-
+STEAMREMOTESTORAGE_INTERFACE_VERSION009|51|0|51|0|0|-
+STEAMREMOTESTORAGE_INTERFACE_VERSION010|52|0|52|0|0|-
+STEAMREMOTESTORAGE_INTERFACE_VERSION011|52|0|52|0|0|-
+STEAMREMOTESTORAGE_INTERFACE_VERSION012|52|0|52|0|0|-
+STEAMREMOTESTORAGE_INTERFACE_VERSION013|55|0|55|0|0|-
+STEAMREMOTESTORAGE_INTERFACE_VERSION014|55|55|0|0|0|battlerite
+STEAMREMOTESTORAGE_INTERFACE_VERSION015|57|0|57|0|0|-
+STEAMREMOTESTORAGE_INTERFACE_VERSION016|59|59|0|0|0|horsefarm,swnet
+STEAMSCREENSHOTS_INTERFACE_VERSION001|6|0|6|0|0|-
+STEAMSCREENSHOTS_INTERFACE_VERSION002|7|0|7|0|0|-
+STEAMSCREENSHOTS_INTERFACE_VERSION003|9|9|0|0|0|battlerite,horsefarm,swnet
+STEAMTIMELINE_INTERFACE_V001|4|0|4|0|0|-
+STEAMTIMELINE_INTERFACE_V002|20|0|18|2|0|-
+STEAMTIMELINE_INTERFACE_V003|20|0|18|2|0|-
+STEAMTIMELINE_INTERFACE_V004|18|18|0|0|0|horsefarm,swnet
+STEAMTV_INTERFACE_V001|7|0|7|0|0|-
+STEAMUGC_INTERFACE_VERSION001|14|0|14|0|0|-
+STEAMUGC_INTERFACE_VERSION002|31|0|31|0|0|-
+STEAMUGC_INTERFACE_VERSION003|31|0|31|0|0|-
+STEAMUGC_INTERFACE_VERSION004|33|0|33|0|0|-
+STEAMUGC_INTERFACE_VERSION005|46|0|46|0|0|-
+STEAMUGC_INTERFACE_VERSION006|50|0|50|0|0|-
+STEAMUGC_INTERFACE_VERSION007|58|0|58|0|0|-
+STEAMUGC_INTERFACE_VERSION008|66|0|66|0|0|-
+STEAMUGC_INTERFACE_VERSION009|67|0|67|0|0|-
+STEAMUGC_INTERFACE_VERSION010|74|0|74|0|0|-
+STEAMUGC_INTERFACE_VERSION011|75|0|75|0|0|-
+STEAMUGC_INTERFACE_VERSION012|76|0|76|0|0|-
+STEAMUGC_INTERFACE_VERSION013|78|0|78|0|0|-
+STEAMUGC_INTERFACE_VERSION014|79|79|0|0|0|battlerite
+STEAMUGC_INTERFACE_VERSION015|84|0|84|0|0|-
+STEAMUGC_INTERFACE_VERSION016|86|0|86|0|0|-
+STEAMUGC_INTERFACE_VERSION017|90|0|90|0|0|-
+STEAMUGC_INTERFACE_VERSION018|90|0|90|0|0|-
+STEAMUGC_INTERFACE_VERSION019|91|0|91|0|0|-
+STEAMUGC_INTERFACE_VERSION020|94|0|94|0|0|-
+STEAMUGC_INTERFACE_VERSION021|99|99|0|0|0|horsefarm,swnet
+STEAMUNIFIEDMESSAGES_INTERFACE_VERSION001|5|0|5|0|0|-
+STEAMUSERITEMS_INTERFACE_VERSION001|7|0|7|0|0|-
+STEAMUSERITEMS_INTERFACE_VERSION002|9|0|9|0|0|-
+STEAMUSERITEMS_INTERFACE_VERSION003|9|0|9|0|0|-
+STEAMUSERITEMS_INTERFACE_VERSION004|10|0|10|0|0|-
+STEAMUSERSTATS_INTERFACE_VERSION001|22|0|22|0|0|-
+STEAMUSERSTATS_INTERFACE_VERSION002|18|0|18|0|0|-
+STEAMUSERSTATS_INTERFACE_VERSION003|13|0|13|0|0|-
+STEAMUSERSTATS_INTERFACE_VERSION004|18|0|18|0|0|-
+STEAMUSERSTATS_INTERFACE_VERSION005|27|0|27|0|0|-
+STEAMUSERSTATS_INTERFACE_VERSION006|28|0|28|0|0|-
+STEAMUSERSTATS_INTERFACE_VERSION007|30|0|30|0|0|-
+STEAMUSERSTATS_INTERFACE_VERSION008|31|0|31|0|0|-
+STEAMUSERSTATS_INTERFACE_VERSION009|32|0|32|0|0|-
+STEAMUSERSTATS_INTERFACE_VERSION010|41|0|41|0|0|-
+STEAMUSERSTATS_INTERFACE_VERSION011|43|0|43|0|0|-
+STEAMUSERSTATS_INTERFACE_VERSION012|45|45|0|0|0|battlerite
+STEAMUSERSTATS_INTERFACE_VERSION013|44|44|0|0|0|horsefarm,swnet
+STEAMVIDEO_INTERFACE_V001|2|0|2|0|0|-
+STEAMVIDEO_INTERFACE_V002|4|4|0|0|0|battlerite
+STEAMVIDEO_INTERFACE_V007|4|4|0|0|0|horsefarm,swnet
+SteamAppDisableUpdate001|1|0|1|0|0|-
+SteamBilling002|43|0|43|0|0|-
+SteamClient001|13|0|13|0|0|-
+SteamClient002|14|0|14|0|0|-
+SteamClient003|14|0|14|0|0|-
+SteamClient004|8|0|8|0|0|-
+SteamClient005|16|0|16|0|0|-
+SteamClient006|21|0|21|0|0|-
+SteamClient007|22|0|22|0|0|-
+SteamClient008|21|0|21|0|0|-
+SteamClient009|22|0|22|0|0|-
+SteamClient010|24|0|24|0|0|-
+SteamClient011|25|0|25|0|0|-
+SteamClient012|27|0|27|0|0|-
+SteamClient013|30|0|30|0|0|-
+SteamClient014|29|0|29|0|0|-
+SteamClient015|30|0|30|0|0|-
+SteamClient016|34|0|34|0|0|-
+SteamClient017|37|0|37|0|0|-
+SteamClient018|40|0|40|0|0|-
+SteamClient019|41|0|41|0|0|-
+SteamClient020|42|0|42|0|0|-
+SteamClient021|40|0|40|0|0|-
+SteamClient022|39|0|39|0|0|-
+SteamClient023|38|0|38|0|0|-
+SteamController001|6|0|6|0|0|-
+SteamController002|9|0|7|2|0|-
+SteamController003|17|0|17|0|0|-
+SteamController004|22|0|22|0|0|-
+SteamController005|26|0|26|0|0|-
+SteamController006|31|0|31|0|0|-
+SteamController007|34|32|2|0|2|battlerite
+SteamController008|34|33|1|0|1|horsefarm,swnet
+SteamFriends001|27|0|27|0|0|-
+SteamFriends002|30|0|30|0|0|-
+SteamFriends003|20|0|20|0|0|-
+SteamFriends004|20|0|20|0|0|-
+SteamFriends005|24|0|24|0|0|-
+SteamFriends006|26|0|26|0|0|-
+SteamFriends007|29|0|29|0|0|-
+SteamFriends008|34|0|34|0|0|-
+SteamFriends009|44|0|44|0|0|-
+SteamFriends010|59|0|59|0|0|-
+SteamFriends011|63|0|63|0|0|-
+SteamFriends012|63|0|63|0|0|-
+SteamFriends013|63|0|63|0|0|-
+SteamFriends014|64|0|64|0|0|-
+SteamFriends015|72|0|72|0|0|-
+SteamFriends016|73|0|73|0|0|-
+SteamFriends017|80|75|5|0|0|battlerite
+SteamFriends018|78|78|0|0|0|horsefarm,swnet
+SteamGameCoordinator001|3|0|3|0|0|-
+SteamGameServer001|4|0|4|0|0|-
+SteamGameServer002|21|0|21|0|0|-
+SteamGameServer003|17|0|17|0|0|-
+SteamGameServer004|14|0|14|0|0|-
+SteamGameServer005|15|0|15|0|0|-
+SteamGameServer008|17|0|17|0|0|-
+SteamGameServer009|19|0|19|0|0|-
+SteamGameServer010|23|0|23|0|0|-
+SteamGameServer011|44|0|44|0|0|-
+SteamGameServer012|44|0|44|0|0|-
+SteamGameServer013|44|43|1|0|0|battlerite
+SteamGameServer014|44|0|44|0|0|-
+SteamGameServer015|44|41|3|0|0|horsefarm,swnet
+SteamGameServerStats001|10|10|0|0|0|battlerite,horsefarm,swnet
+SteamGameStats001|13|0|13|0|0|-
+SteamInput001|35|34|1|0|1|battlerite
+SteamInput002|35|0|35|0|0|-
+SteamInput005|47|0|47|0|0|-
+SteamInput006|48|47|1|0|1|horsefarm
+SteamInput007|48|47|1|0|1|swnet
+SteamMasterServerUpdater001|14|0|14|0|0|-
+SteamMatchGameSearch001|14|0|14|0|0|-
+SteamMatchMaking001|22|0|22|0|0|-
+SteamMatchMaking002|20|0|20|0|0|-
+SteamMatchMaking003|28|0|28|0|0|-
+SteamMatchMaking004|27|0|27|0|0|-
+SteamMatchMaking005|31|0|31|0|0|-
+SteamMatchMaking006|28|0|28|0|0|-
+SteamMatchMaking007|34|0|34|0|0|-
+SteamMatchMaking008|36|0|36|0|0|-
+SteamMatchMaking009|38|38|0|0|0|battlerite,horsefarm,swnet
+SteamMatchMakingServers001|16|0|16|0|0|-
+SteamMatchMakingServers002|17|17|0|0|0|battlerite,horsefarm
+SteamMatchMakingServers003|18|18|0|0|0|swnet
+SteamNetworking001|12|0|12|0|0|-
+SteamNetworking002|14|0|14|0|0|-
+SteamNetworking003|20|0|20|0|0|-
+SteamNetworking004|20|0|20|0|0|-
+SteamNetworking005|22|0|22|0|0|-
+SteamNetworking006|22|22|0|0|0|battlerite,horsefarm,swnet
+SteamNetworkingFakeUDPPort001|4|0|4|0|0|-
+SteamNetworkingMessages002|6|6|0|0|0|battlerite,horsefarm,swnet
+SteamNetworkingSockets001|36|0|36|0|0|-
+SteamNetworkingSockets002|28|0|28|0|0|-
+SteamNetworkingSockets003|29|0|29|0|0|-
+SteamNetworkingSockets004|31|0|31|0|0|-
+SteamNetworkingSockets006|34|0|34|0|0|-
+SteamNetworkingSockets008|39|0|39|0|0|-
+SteamNetworkingSockets009|41|40|1|0|0|battlerite
+SteamNetworkingSockets010|46|0|46|0|0|-
+SteamNetworkingSockets011|46|0|46|0|0|-
+SteamNetworkingSockets012|47|47|0|0|0|horsefarm
+SteamNetworkingSockets013|47|47|0|0|0|swnet
+SteamNetworkingSocketsSerialized002|8|0|8|0|0|-
+SteamNetworkingSocketsSerialized003|8|0|8|0|0|-
+SteamNetworkingSocketsSerialized004|10|0|10|0|0|-
+SteamNetworkingSocketsSerialized005|11|0|11|0|0|-
+SteamNetworkingUtils001|21|0|21|0|0|-
+SteamNetworkingUtils002|21|0|21|0|0|-
+SteamNetworkingUtils003|22|22|0|0|0|battlerite
+SteamNetworkingUtils004|25|23|2|0|1|horsefarm,swnet
+SteamParties002|12|12|0|0|0|battlerite,horsefarm,swnet
+SteamUser001|28|0|28|0|0|-
+SteamUser002|30|0|30|0|0|-
+SteamUser004|26|0|26|0|0|-
+SteamUser005|39|0|39|0|0|-
+SteamUser006|12|0|12|0|0|-
+SteamUser007|13|0|13|0|0|-
+SteamUser008|7|0|7|0|0|-
+SteamUser009|7|0|7|0|0|-
+SteamUser010|6|0|6|0|0|-
+SteamUser011|11|0|11|0|0|-
+SteamUser012|16|0|16|0|0|-
+SteamUser013|17|0|17|0|0|-
+SteamUser014|21|0|21|0|0|-
+SteamUser015|22|0|22|0|0|-
+SteamUser016|22|0|22|0|0|-
+SteamUser017|24|0|24|0|0|-
+SteamUser018|25|0|25|0|0|-
+SteamUser019|29|0|29|0|0|-
+SteamUser020|31|0|31|0|0|-
+SteamUser021|32|32|0|0|0|battlerite
+SteamUser022|32|0|32|0|0|-
+SteamUser023|33|33|0|0|0|horsefarm,swnet
+SteamUtils001|7|0|7|0|0|-
+SteamUtils002|11|0|11|0|0|-
+SteamUtils003|17|0|17|0|0|-
+SteamUtils004|18|0|18|0|0|-
+SteamUtils005|23|0|23|0|0|-
+SteamUtils006|25|0|25|0|0|-
+SteamUtils007|27|0|27|0|0|-
+SteamUtils008|28|0|28|0|0|-
+SteamUtils009|34|0|34|0|0|-
+SteamUtils010|39|38|1|0|0|battlerite,horsefarm
+SteamUtils011|40|39|1|0|0|swnet
+# total|7374|1552|5791|31
+
+# gate games: versions the game requests (explicit), then the rest of the versions its steam_api.dll lists
+# HorseFarm requested
+HorseFarm|SteamClient021|SteamClient021|methods 40|verified 0|derived 40|unknown 0|review 0|dlls -|GATE-OPEN
+HorseFarm|SteamUser023|SteamUser023|methods 33|verified 33|derived 0|unknown 0|review 0|dlls horsefarm,swnet|GATE-OK
+HorseFarm|SteamNetworkingSockets012|SteamNetworkingSockets012|methods 47|verified 47|derived 0|unknown 0|review 0|dlls horsefarm|GATE-OK
+HorseFarm|UGC021|STEAMUGC_INTERFACE_VERSION021|methods 99|verified 99|derived 0|unknown 0|review 0|dlls horsefarm,swnet|GATE-OK
+HorseFarm|RemoteStorage016|STEAMREMOTESTORAGE_INTERFACE_VERSION016|methods 59|verified 59|derived 0|unknown 0|review 0|dlls horsefarm,swnet|GATE-OK
+HorseFarm|UserStats013|STEAMUSERSTATS_INTERFACE_VERSION013|methods 44|verified 44|derived 0|unknown 0|review 0|dlls horsefarm,swnet|GATE-OK
+# HorseFarm: the rest of the versions its DLL lists
+HorseFarm|SteamApps008|STEAMAPPS_INTERFACE_VERSION008|methods 33|verified 33|derived 0|unknown 0|review 0
+HorseFarm|SteamController008|SteamController008|methods 34|verified 33|derived 1|unknown 0|review 1
+HorseFarm|SteamFriends018|SteamFriends018|methods 78|verified 78|derived 0|unknown 0|review 0
+HorseFarm|SteamGameSearch001|no spec file
+HorseFarm|SteamGameServer015|SteamGameServer015|methods 44|verified 41|derived 3|unknown 0|review 0
+HorseFarm|SteamGameServerHTTP003|no spec file
+HorseFarm|SteamGameServerInventory003|no spec file
+HorseFarm|SteamGameServerNetworking006|no spec file
+HorseFarm|SteamGameServerNetworkingMessages002|no spec file
+HorseFarm|SteamGameServerNetworkingSockets012|no spec file
+HorseFarm|SteamGameServerStats001|SteamGameServerStats001|methods 10|verified 10|derived 0|unknown 0|review 0
+HorseFarm|SteamGameServerUGC021|no spec file
+HorseFarm|SteamGameServerUtils010|no spec file
+HorseFarm|SteamHTMLSurface005|STEAMHTMLSURFACE_INTERFACE_VERSION_005|methods 38|verified 37|derived 1|unknown 0|review 0
+HorseFarm|SteamHTTP003|STEAMHTTP_INTERFACE_VERSION003|methods 25|verified 25|derived 0|unknown 0|review 0
+HorseFarm|SteamInput006|SteamInput006|methods 48|verified 47|derived 1|unknown 0|review 1
+HorseFarm|SteamInventory003|STEAMINVENTORY_INTERFACE_V003|methods 38|verified 38|derived 0|unknown 0|review 0
+HorseFarm|SteamMatchmaking009|SteamMatchMaking009|methods 38|verified 38|derived 0|unknown 0|review 0
+HorseFarm|SteamMatchmakingServers002|SteamMatchMakingServers002|methods 17|verified 17|derived 0|unknown 0|review 0
+HorseFarm|SteamMusic001|STEAMMUSIC_INTERFACE_VERSION001|methods 9|verified 9|derived 0|unknown 0|review 0
+HorseFarm|SteamMusicRemote001|STEAMMUSICREMOTE_INTERFACE_VERSION001|methods 32|verified 32|derived 0|unknown 0|review 0
+HorseFarm|SteamNetworking006|SteamNetworking006|methods 22|verified 22|derived 0|unknown 0|review 0
+HorseFarm|SteamNetworkingMessages002|SteamNetworkingMessages002|methods 6|verified 6|derived 0|unknown 0|review 0
+HorseFarm|SteamNetworkingUtils004|SteamNetworkingUtils004|methods 25|verified 23|derived 2|unknown 0|review 1
+HorseFarm|SteamParentalSettings001|STEAMPARENTALSETTINGS_INTERFACE_VERSION001|methods 6|verified 6|derived 0|unknown 0|review 0
+HorseFarm|SteamParties002|SteamParties002|methods 12|verified 12|derived 0|unknown 0|review 0
+HorseFarm|SteamRemotePlay003|STEAMREMOTEPLAY_INTERFACE_VERSION003|methods 15|verified 15|derived 0|unknown 0|review 0
+HorseFarm|SteamScreenshots003|STEAMSCREENSHOTS_INTERFACE_VERSION003|methods 9|verified 9|derived 0|unknown 0|review 0
+HorseFarm|SteamTimeline004|STEAMTIMELINE_INTERFACE_V004|methods 18|verified 18|derived 0|unknown 0|review 0
+HorseFarm|SteamUtils010|SteamUtils010|methods 39|verified 38|derived 1|unknown 0|review 0
+HorseFarm|SteamVideo007|STEAMVIDEO_INTERFACE_V007|methods 4|verified 4|derived 0|unknown 0|review 0
+# Battlerite requested
+Battlerite|SteamClient020|SteamClient020|methods 42|verified 0|derived 42|unknown 0|review 0|dlls -|GATE-OPEN
+Battlerite|SteamUser021|SteamUser021|methods 32|verified 32|derived 0|unknown 0|review 0|dlls battlerite|GATE-OK
+Battlerite|SteamFriends017|SteamFriends017|methods 80|verified 75|derived 5|unknown 0|review 0|dlls battlerite|GATE-OPEN
+Battlerite|SteamUtils010|SteamUtils010|methods 39|verified 38|derived 1|unknown 0|review 0|dlls battlerite,horsefarm|GATE-OPEN
+Battlerite|SteamApps008|STEAMAPPS_INTERFACE_VERSION008|methods 33|verified 33|derived 0|unknown 0|review 0|dlls battlerite,horsefarm|GATE-OK
+Battlerite|SteamNetworkingSockets009|SteamNetworkingSockets009|methods 41|verified 40|derived 1|unknown 0|review 0|dlls battlerite|GATE-OPEN
+Battlerite|SteamNetworkingUtils003|SteamNetworkingUtils003|methods 22|verified 22|derived 0|unknown 0|review 0|dlls battlerite|GATE-OK
+Battlerite|SteamNetworking006|SteamNetworking006|methods 22|verified 22|derived 0|unknown 0|review 0|dlls battlerite,horsefarm,swnet|GATE-OK
+Battlerite|UserStats012|STEAMUSERSTATS_INTERFACE_VERSION012|methods 45|verified 45|derived 0|unknown 0|review 0|dlls battlerite|GATE-OK
+# Battlerite: the rest of the versions its DLL lists
+Battlerite|SteamAppList001|STEAMAPPLIST_INTERFACE_VERSION001|methods 5|verified 5|derived 0|unknown 0|review 0
+Battlerite|SteamController007|SteamController007|methods 34|verified 32|derived 2|unknown 0|review 2
+Battlerite|SteamGameSearch001|no spec file
+Battlerite|SteamGameServer013|SteamGameServer013|methods 44|verified 43|derived 1|unknown 0|review 0
+Battlerite|SteamGameServerApps008|no spec file
+Battlerite|SteamGameServerHTTP003|no spec file
+Battlerite|SteamGameServerInventory003|no spec file
+Battlerite|SteamGameServerNetworking006|no spec file
+Battlerite|SteamGameServerNetworkingMessages002|no spec file
+Battlerite|SteamGameServerNetworkingSockets009|no spec file
+Battlerite|SteamGameServerStats001|SteamGameServerStats001|methods 10|verified 10|derived 0|unknown 0|review 0
+Battlerite|SteamGameServerUGC014|no spec file
+Battlerite|SteamGameServerUtils010|no spec file
+Battlerite|SteamHTMLSurface005|STEAMHTMLSURFACE_INTERFACE_VERSION_005|methods 38|verified 37|derived 1|unknown 0|review 0
+Battlerite|SteamHTTP003|STEAMHTTP_INTERFACE_VERSION003|methods 25|verified 25|derived 0|unknown 0|review 0
+Battlerite|SteamInput001|SteamInput001|methods 35|verified 34|derived 1|unknown 0|review 1
+Battlerite|SteamInventory003|STEAMINVENTORY_INTERFACE_V003|methods 38|verified 38|derived 0|unknown 0|review 0
+Battlerite|SteamMatchmaking009|SteamMatchMaking009|methods 38|verified 38|derived 0|unknown 0|review 0
+Battlerite|SteamMatchmakingServers002|SteamMatchMakingServers002|methods 17|verified 17|derived 0|unknown 0|review 0
+Battlerite|SteamMusic001|STEAMMUSIC_INTERFACE_VERSION001|methods 9|verified 9|derived 0|unknown 0|review 0
+Battlerite|SteamMusicRemote001|STEAMMUSICREMOTE_INTERFACE_VERSION001|methods 32|verified 32|derived 0|unknown 0|review 0
+Battlerite|SteamNetworkingMessages002|SteamNetworkingMessages002|methods 6|verified 6|derived 0|unknown 0|review 0
+Battlerite|SteamParentalSettings001|STEAMPARENTALSETTINGS_INTERFACE_VERSION001|methods 6|verified 6|derived 0|unknown 0|review 0
+Battlerite|SteamParties002|SteamParties002|methods 12|verified 12|derived 0|unknown 0|review 0
+Battlerite|SteamRemotePlay001|STEAMREMOTEPLAY_INTERFACE_VERSION001|methods 7|verified 7|derived 0|unknown 0|review 0
+Battlerite|SteamRemoteStorage014|STEAMREMOTESTORAGE_INTERFACE_VERSION014|methods 55|verified 55|derived 0|unknown 0|review 0
+Battlerite|SteamScreenshots003|STEAMSCREENSHOTS_INTERFACE_VERSION003|methods 9|verified 9|derived 0|unknown 0|review 0
+Battlerite|SteamUGC014|STEAMUGC_INTERFACE_VERSION014|methods 79|verified 79|derived 0|unknown 0|review 0
+Battlerite|SteamVideo002|STEAMVIDEO_INTERFACE_V002|methods 4|verified 4|derived 0|unknown 0|review 0

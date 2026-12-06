@@ -1,0 +1,37 @@
+# export<TAB>dll<TAB>N<TAB>hidden<TAB>slot or -<TAB>reasoning (N established by hand-reading the disassembly)
+SteamAPI_ISteamUser_GetSteamID	battlerite	4	1	2	hidden CSteamID return: lea edx,[ebp-8] is the 8-byte local, pushed as the single argument; the sub esp,8 is the local buffer, not argument space; result read back through EAX
+SteamAPI_ISteamUser_GetSteamID	horsefarm	4	1	2	hidden CSteamID return: lea edx,[ebp-8] is the 8-byte local, pushed as the single argument; the sub esp,8 is the local buffer, not argument space; result read back through EAX
+SteamAPI_ISteamUser_GetSteamID	swnet	4	1	2	hidden CSteamID return: lea edx,[ebp-8] is the 8-byte local, pushed as the single argument; the sub esp,8 is the local buffer, not argument space; result read back through EAX
+SteamAPI_ISteamFriends_GetFriendByIndex	battlerite	12	1	-	hidden pointer (lea of local, lowest word) + two pushes (int index, int flags) = 4+4+4
+SteamAPI_ISteamFriends_GetFriendByIndex	horsefarm	12	1	-	hidden pointer (lea of local, lowest word) + two pushes (int index, int flags) = 4+4+4
+SteamAPI_ISteamFriends_GetFriendByIndex	swnet	12	1	-	hidden pointer (lea of local, lowest word) + two pushes (int index, int flags) = 4+4+4
+SteamAPI_ISteamUtils_GetAppID	battlerite	0	0	-	tail jmp [eax+0x24] after pop ebp: no outgoing stack arguments
+SteamAPI_ISteamUtils_GetAppID	horsefarm	0	0	-	tail jmp [eax+0x24] after pop ebp: no outgoing stack arguments
+SteamAPI_ISteamUtils_GetAppID	swnet	0	0	-	tail jmp [eax+0x24] after pop ebp: no outgoing stack arguments
+SteamAPI_ISteamUserStats_GetStatFloat	battlerite	8	0	-	two pushes: name pointer and float* out pointer
+SteamAPI_ISteamUserStats_GetStatFloat	horsefarm	8	0	-	two pushes: name pointer and float* out pointer
+SteamAPI_ISteamUserStats_GetStatFloat	swnet	8	0	-	two pushes: name pointer and float* out pointer
+SteamAPI_ISteamUserStats_SetStatFloat	battlerite	8	0	-	push ecx reserves one word that fstp dword [esp] fills with the float, plus one push for the name
+SteamAPI_ISteamUserStats_SetStatFloat	horsefarm	8	0	-	push ecx reserves one word that fstp dword [esp] fills with the float, plus one push for the name
+SteamAPI_ISteamUserStats_SetStatFloat	swnet	8	0	-	push ecx reserves one word that fstp dword [esp] fills with the float, plus one push for the name
+SteamAPI_ISteamUserStats_UpdateAvgRateStat	battlerite	16	0	-	sub esp,0xc is argument space: fstp dword [esp] (float), fstp qword [esp+4] (double) and one push for the name = 4+4+8
+SteamAPI_ISteamUserStats_UpdateAvgRateStat	horsefarm	16	0	-	sub esp,0xc is argument space: fstp dword [esp] (float), fstp qword [esp+4] (double) and one push for the name = 4+4+8
+SteamAPI_ISteamUserStats_UpdateAvgRateStat	swnet	16	0	-	sub esp,0xc is argument space: fstp dword [esp] (float), fstp qword [esp+4] (double) and one push for the name = 4+4+8
+SteamAPI_ISteamUserStats_RequestUserStats	battlerite	8	0	-	two pushes: CSteamID by value is 8 bytes (two words) so this is one int64 argument
+SteamAPI_ISteamUserStats_RequestUserStats	horsefarm	8	0	-	two pushes: CSteamID by value is 8 bytes (two words) so this is one int64 argument
+SteamAPI_ISteamUserStats_RequestUserStats	swnet	8	0	-	two pushes: CSteamID by value is 8 bytes (two words) so this is one int64 argument
+SteamAPI_ISteamMatchmaking_RequestLobbyData	battlerite	8	0	-	int64 argument (CSteamID): push [ebp+0x10]; push [ebp+0xc] = two words, N=8
+SteamAPI_ISteamMatchmaking_RequestLobbyData	horsefarm	8	0	-	int64 argument (CSteamID): push [ebp+0x10]; push [ebp+0xc] = two words, N=8
+SteamAPI_ISteamMatchmaking_RequestLobbyData	swnet	8	0	-	int64 argument (CSteamID): push [ebp+0x10]; push [ebp+0xc] = two words, N=8
+SteamAPI_ISteamRemoteStorage_GetPublishedFileDetails	battlerite	12	0	-	int64 argument (PublishedFileId_t) + uint32: three pushes ebp+0x14, 0x10, 0xc = 12
+SteamAPI_ISteamRemoteStorage_GetPublishedFileDetails	horsefarm	12	0	-	int64 argument (PublishedFileId_t) + uint32: three pushes ebp+0x14, 0x10, 0xc = 12
+SteamAPI_ISteamRemoteStorage_GetPublishedFileDetails	swnet	12	0	-	int64 argument (PublishedFileId_t) + uint32: three pushes ebp+0x14, 0x10, 0xc = 12
+SteamAPI_ISteamUser_TrackAppUsageEvent	battlerite	16	0	-	by-value CGameID (8 bytes): sub esp,8 + two stores through the copied esp alias, then two pushes = 8+4+4
+SteamAPI_ISteamUser_TrackAppUsageEvent	horsefarm	16	0	-	by-value CGameID (8 bytes): sub esp,8 + two stores through the copied esp alias, then two pushes = 8+4+4
+SteamAPI_ISteamUser_TrackAppUsageEvent	swnet	16	0	-	by-value CGameID (8 bytes): sub esp,8 + two stores through the copied esp alias, then two pushes = 8+4+4
+SteamAPI_ISteamParties_GetBeaconLocationData	battlerite	28	0	-	by-value 16-byte SteamPartyBeaconLocation_t: sub esp,0x10 + four stores (edx=esp alias), plus three pushes = 16+12
+SteamAPI_ISteamParties_GetBeaconLocationData	horsefarm	28	0	-	by-value 16-byte SteamPartyBeaconLocation_t: sub esp,0x10 + four stores (edx=esp alias), plus three pushes = 16+12
+SteamAPI_ISteamParties_GetBeaconLocationData	swnet	28	0	-	by-value 16-byte SteamPartyBeaconLocation_t: sub esp,0x10 + four stores (edx=esp alias), plus three pushes = 16+12
+SteamAPI_ISteamNetworking_CreateConnectionSocket	battlerite	28	0	-	by-value 20-byte SteamIPAddress_t: sub esp,0x14 + five stores, plus two pushes = 20+8
+SteamAPI_ISteamNetworking_CreateConnectionSocket	horsefarm	28	0	-	by-value 20-byte SteamIPAddress_t: sub esp,0x14 + five stores, plus two pushes = 20+8
+SteamAPI_ISteamNetworking_CreateConnectionSocket	swnet	28	0	-	by-value 20-byte SteamIPAddress_t: sub esp,0x14 + five stores, plus two pushes = 20+8

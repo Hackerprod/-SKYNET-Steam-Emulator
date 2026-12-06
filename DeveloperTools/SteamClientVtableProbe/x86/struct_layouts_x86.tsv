@@ -1,0 +1,903 @@
+struct	kind	size_x86	size_x64	pack	callback_id	field	field_type	offset_x86	offset_x64	field_size_x86	field_size_x64
+AccountID_t	struct	4	4	0		m_AccountID	uint	0	0	4	4
+ActiveBeaconsUpdated_t	struct	1	1	8	5306						
+AddAppDependencyResult_t	struct	24	24	8	3414	m_eResult	EResult	0	0	4	4
+AddAppDependencyResult_t	struct	24	24	8	3414	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+AddAppDependencyResult_t	struct	24	24	8	3414	m_nAppID	AppId_t	16	16	4	4
+AddUGCDependencyResult_t	struct	24	24	8	3412	m_eResult	EResult	0	0	4	4
+AddUGCDependencyResult_t	struct	24	24	8	3412	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+AddUGCDependencyResult_t	struct	24	24	8	3412	m_nChildPublishedFileId	PublishedFileId_t	16	16	8	8
+AppId_t	struct	4	4	0		m_AppId	uint	0	0	4	4
+AppProofOfPurchaseKeyResponse_t	struct	252	252	8	1021	m_eResult	EResult	0	0	4	4
+AppProofOfPurchaseKeyResponse_t	struct	252	252	8	1021	m_nAppID	uint	4	4	4	4
+AppProofOfPurchaseKeyResponse_t	struct	252	252	8	1021	m_cchKeyLength	uint	8	8	4	4
+AppProofOfPurchaseKeyResponse_t	struct	252	252	8	1021	m_rgchKey_	byte[240]	12	12	240	240
+AppResumingFromSuspend_t	struct	1	1	8	736						
+AssociateWithClanResult_t	struct	4	4	8	210	m_eResult	EResult	0	0	4	4
+AvailableBeaconLocationsUpdated_t	struct	1	1	8	5305						
+AvatarImageLoaded_t	struct	20	20	4	334	m_steamID	CSteamID	0	0	8	8
+AvatarImageLoaded_t	struct	20	20	4	334	m_iImage	int	8	8	4	4
+AvatarImageLoaded_t	struct	20	20	4	334	m_iWide	int	12	12	4	4
+AvatarImageLoaded_t	struct	20	20	4	334	m_iTall	int	16	16	4	4
+BroadcastUploadStart_t	struct	1	1	8	4604	m_bIsRTMP	bool	0	0	1	1
+BroadcastUploadStop_t	struct	4	4	8	4605	m_eResult	EBroadcastUploadResult	0	0	4	4
+CGameID	struct	8	8	0		m_GameID	ulong	0	0	8	8
+CSteamID	struct	8	8	4		m_SteamID	ulong	0	0	8	8
+CallResult	class	0	0	0							
+Callback	class	0	0	0							
+CallbackIdentities	class	0	0	0							
+CallbackMsg_t	struct	16	24	8		m_hSteamUser	int	0	0	4	4
+CallbackMsg_t	struct	16	24	8		m_iCallback	int	4	4	4	4
+CallbackMsg_t	struct	16	24	8		m_pubParam	IntPtr	8	8	4	8
+CallbackMsg_t	struct	16	24	8		m_cubParam	int	12	16	4	4
+ChangeNumOpenSlotsCallback_t	struct	4	4	8	5304	m_eResult	EResult	0	0	4	4
+CheckFileSignature_t	struct	4	4	8	705	m_eCheckFileSignature	ECheckFileSignature	0	0	4	4
+ClanOfficerListResponse_t	struct	16	16	8	335	m_steamIDClan	CSteamID	0	0	8	8
+ClanOfficerListResponse_t	struct	16	16	8	335	m_cOfficers	int	8	8	4	4
+ClanOfficerListResponse_t	struct	16	16	8	335	m_bSuccess	byte	12	12	1	1
+ClientGameServerDeny_t	struct	16	16	8	113	m_uAppID	uint	0	0	4	4
+ClientGameServerDeny_t	struct	16	16	8	113	m_unGameServerIP	uint	4	4	4	4
+ClientGameServerDeny_t	struct	16	16	8	113	m_usGameServerPort	ushort	8	8	2	2
+ClientGameServerDeny_t	struct	16	16	8	113	m_bSecure	ushort	10	10	2	2
+ClientGameServerDeny_t	struct	16	16	8	113	m_uReason	uint	12	12	4	4
+ComputeNewPlayerCompatibilityResult_t	struct	24	24	8	211	m_eResult	EResult	0	0	4	4
+ComputeNewPlayerCompatibilityResult_t	struct	24	24	8	211	m_cPlayersThatDontLikeCandidate	int	4	4	4	4
+ComputeNewPlayerCompatibilityResult_t	struct	24	24	8	211	m_cPlayersThatCandidateDoesntLike	int	8	8	4	4
+ComputeNewPlayerCompatibilityResult_t	struct	24	24	8	211	m_cClanPlayersThatDontLikeCandidate	int	12	12	4	4
+ComputeNewPlayerCompatibilityResult_t	struct	24	24	8	211	m_SteamIDCandidate	CSteamID	16	16	8	8
+CreateBeaconCallback_t	struct	16	16	8	5302	m_eResult	EResult	0	0	4	4
+CreateBeaconCallback_t	struct	16	16	8	5302	m_ulBeaconID	PartyBeaconID_t	8	8	8	8
+CreateItemResult_t	struct	24	24	8	3403	m_eResult	EResult	0	0	4	4
+CreateItemResult_t	struct	24	24	8	3403	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+CreateItemResult_t	struct	24	24	8	3403	m_bUserNeedsToAcceptWorkshopLegalAgreement	bool	16	16	1	1
+DeleteItemResult_t	struct	16	16	8	3417	m_eResult	EResult	0	0	4	4
+DeleteItemResult_t	struct	16	16	8	3417	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+DepotId_t	struct	4	4	0		m_DepotId	uint	0	0	4	4
+DlcInstalled_t	struct	4	4	8	1005	m_nAppID	AppId_t	0	0	4	4
+DllCheck	class	0	0	0							
+DownloadClanActivityCountsResult_t	struct	1	1	8	341	m_bSuccess	bool	0	0	1	1
+DownloadItemResult_t	struct	24	24	8	3406	m_unAppID	AppId_t	0	0	4	4
+DownloadItemResult_t	struct	24	24	8	3406	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+DownloadItemResult_t	struct	24	24	8	3406	m_eResult	EResult	16	16	4	4
+DurationControl_t	struct	32	32	8	167	m_eResult	EResult	0	0	4	4
+DurationControl_t	struct	32	32	8	167	m_appid	AppId_t	4	4	4	4
+DurationControl_t	struct	32	32	8	167	m_bApplicable	bool	8	8	1	1
+DurationControl_t	struct	32	32	8	167	m_csecsLast5h	int	12	12	4	4
+DurationControl_t	struct	32	32	8	167	m_progress	EDurationControlProgress	16	16	4	4
+DurationControl_t	struct	32	32	8	167	m_notification	EDurationControlNotification	20	20	4	4
+DurationControl_t	struct	32	32	8	167	m_csecsToday	int	24	24	4	4
+DurationControl_t	struct	32	32	8	167	m_csecsRemaining	int	28	28	4	4
+EncryptedAppTicketResponse_t	struct	4	4	8	154	m_eResult	EResult	0	0	4	4
+EndGameResultCallback_t	struct	16	16	8	5215	m_eResult	EResult	0	0	4	4
+EndGameResultCallback_t	struct	16	16	8	5215	ullUniqueGameID	ulong	8	8	8	8
+EquippedProfileItemsChanged_t	struct	8	8	8	350	m_steamID	CSteamID	0	0	8	8
+EquippedProfileItems_t	struct	20	20	8	351	m_eResult	EResult	0	0	4	4
+EquippedProfileItems_t	struct	20	20	8	351	m_steamID	CSteamID	4	4	8	8
+EquippedProfileItems_t	struct	20	20	8	351	m_bHasAnimatedAvatar	bool	12	12	1	1
+EquippedProfileItems_t	struct	20	20	8	351	m_bHasAvatarFrame	bool	13	13	1	1
+EquippedProfileItems_t	struct	20	20	8	351	m_bHasProfileModifier	bool	14	14	1	1
+EquippedProfileItems_t	struct	20	20	8	351	m_bHasProfileBackground	bool	15	15	1	1
+EquippedProfileItems_t	struct	20	20	8	351	m_bHasMiniProfileBackground	bool	16	16	1	1
+EquippedProfileItems_t	struct	20	20	8	351	m_bFromCache	bool	17	17	1	1
+FavoritesListAccountsUpdated_t	struct	4	4	8	516	m_eResult	EResult	0	0	4	4
+FavoritesListChanged_t	struct	28	28	8	502	m_nIP	uint	0	0	4	4
+FavoritesListChanged_t	struct	28	28	8	502	m_nQueryPort	uint	4	4	4	4
+FavoritesListChanged_t	struct	28	28	8	502	m_nConnPort	uint	8	8	4	4
+FavoritesListChanged_t	struct	28	28	8	502	m_nAppID	uint	12	12	4	4
+FavoritesListChanged_t	struct	28	28	8	502	m_nFlags	uint	16	16	4	4
+FavoritesListChanged_t	struct	28	28	8	502	m_bAdd	bool	20	20	1	1
+FavoritesListChanged_t	struct	28	28	8	502	m_unAccountId	AccountID_t	24	24	4	4
+FileDetailsResult_t	struct	40	40	8	1023	m_eResult	EResult	0	0	4	4
+FileDetailsResult_t	struct	40	40	8	1023	m_ulFileSize	ulong	8	8	8	8
+FileDetailsResult_t	struct	40	40	8	1023	m_FileSHA	byte[20]	16	16	20	20
+FileDetailsResult_t	struct	40	40	8	1023	m_unFlags	uint	36	36	4	4
+FilterTextDictionaryChanged_t	struct	4	4	8	739	m_eLanguage	int	0	0	4	4
+FloatingGamepadTextInputDismissed_t	struct	1	1	8	738						
+FriendGameInfo_t	struct	24	24	8		m_gameID	CGameID	0	0	8	8
+FriendGameInfo_t	struct	24	24	8		m_unGameIP	uint	8	8	4	4
+FriendGameInfo_t	struct	24	24	8		m_usGamePort	ushort	12	12	2	2
+FriendGameInfo_t	struct	24	24	8		m_usQueryPort	ushort	14	14	2	2
+FriendGameInfo_t	struct	24	24	8		m_steamIDLobby	CSteamID	16	16	8	8
+FriendRichPresenceUpdate_t	struct	12	12	4	336	m_steamIDFriend	CSteamID	0	0	8	8
+FriendRichPresenceUpdate_t	struct	12	12	4	336	m_nAppID	AppId_t	8	8	4	4
+FriendsEnumerateFollowingList_t	struct	412	412	4	346	m_eResult	EResult	0	0	4	4
+FriendsEnumerateFollowingList_t	struct	412	412	4	346	m_rgSteamID	CSteamID[50]	4	4	400	400
+FriendsEnumerateFollowingList_t	struct	412	412	4	346	m_nResultsReturned	int	404	404	4	4
+FriendsEnumerateFollowingList_t	struct	412	412	4	346	m_nTotalResultCount	int	408	408	4	4
+FriendsGetFollowerCount_t	struct	16	16	4	344	m_eResult	EResult	0	0	4	4
+FriendsGetFollowerCount_t	struct	16	16	4	344	m_steamID	CSteamID	4	4	8	8
+FriendsGetFollowerCount_t	struct	16	16	4	344	m_nCount	int	12	12	4	4
+FriendsGroupID_t	struct	2	2	0		m_FriendsGroupID	short	0	0	2	2
+FriendsIsFollowing_t	struct	16	16	4	345	m_eResult	EResult	0	0	4	4
+FriendsIsFollowing_t	struct	16	16	4	345	m_steamID	CSteamID	4	4	8	8
+FriendsIsFollowing_t	struct	16	16	4	345	m_bIsFollowing	bool	12	12	1	1
+GCMessageAvailable_t	struct	4	4	8	1701	m_nMessageSize	uint	0	0	4	4
+GCMessageFailed_t	struct	1	1	8	1702						
+GSClientAchievementStatus_t	struct	144	144	8	206	m_SteamID	ulong	0	0	8	8
+GSClientAchievementStatus_t	struct	144	144	8	206	m_pchAchievement_	byte[128]	8	8	128	128
+GSClientAchievementStatus_t	struct	144	144	8	206	m_bUnlocked	bool	136	136	1	1
+GSClientApprove_t	struct	16	16	8	201	m_SteamID	CSteamID	0	0	8	8
+GSClientApprove_t	struct	16	16	8	201	m_OwnerSteamID	CSteamID	8	8	8	8
+GSClientDeny_t	struct	140	140	4	202	m_SteamID	CSteamID	0	0	8	8
+GSClientDeny_t	struct	140	140	4	202	m_eDenyReason	EDenyReason	8	8	4	4
+GSClientDeny_t	struct	140	140	4	202	m_rgchOptionalText_	byte[128]	12	12	128	128
+GSClientGroupStatus_t	struct	18	18	1	208	m_SteamIDUser	CSteamID	0	0	8	8
+GSClientGroupStatus_t	struct	18	18	1	208	m_SteamIDGroup	CSteamID	8	8	8	8
+GSClientGroupStatus_t	struct	18	18	1	208	m_bMember	bool	16	16	1	1
+GSClientGroupStatus_t	struct	18	18	1	208	m_bOfficer	bool	17	17	1	1
+GSClientKick_t	struct	12	12	4	203	m_SteamID	CSteamID	0	0	8	8
+GSClientKick_t	struct	12	12	4	203	m_eDenyReason	EDenyReason	8	8	4	4
+GSGameplayStats_t	struct	16	16	8	207	m_eResult	EResult	0	0	4	4
+GSGameplayStats_t	struct	16	16	8	207	m_nRank	int	4	4	4	4
+GSGameplayStats_t	struct	16	16	8	207	m_unTotalConnects	uint	8	8	4	4
+GSGameplayStats_t	struct	16	16	8	207	m_unTotalMinutesPlayed	uint	12	12	4	4
+GSPolicyResponse_t	struct	1	1	8	115	m_bSecure	byte	0	0	1	1
+GSReputation_t	struct	40	40	8	209	m_eResult	EResult	0	0	4	4
+GSReputation_t	struct	40	40	8	209	m_unReputationScore	uint	4	4	4	4
+GSReputation_t	struct	40	40	8	209	m_bBanned	bool	8	8	1	1
+GSReputation_t	struct	40	40	8	209	m_unBannedIP	uint	12	12	4	4
+GSReputation_t	struct	40	40	8	209	m_usBannedPort	ushort	16	16	2	2
+GSReputation_t	struct	40	40	8	209	m_ulBannedGameID	ulong	24	24	8	8
+GSReputation_t	struct	40	40	8	209	m_unBanExpires	uint	32	32	4	4
+GSStatsReceived_t	struct	12	12	4	1800	m_eResult	EResult	0	0	4	4
+GSStatsReceived_t	struct	12	12	4	1800	m_steamIDUser	CSteamID	4	4	8	8
+GSStatsStored_t	struct	12	12	4	1801	m_eResult	EResult	0	0	4	4
+GSStatsStored_t	struct	12	12	4	1801	m_steamIDUser	CSteamID	4	4	8	8
+GSStatsUnloaded_t	struct	8	8	8	1108	m_steamIDUser	CSteamID	0	0	8	8
+GameConnectedChatJoin_t	struct	16	16	8	339	m_steamIDClanChat	CSteamID	0	0	8	8
+GameConnectedChatJoin_t	struct	16	16	8	339	m_steamIDUser	CSteamID	8	8	8	8
+GameConnectedChatLeave_t	struct	18	18	1	340	m_steamIDClanChat	CSteamID	0	0	8	8
+GameConnectedChatLeave_t	struct	18	18	1	340	m_steamIDUser	CSteamID	8	8	8	8
+GameConnectedChatLeave_t	struct	18	18	1	340	m_bKicked	bool	16	16	1	1
+GameConnectedChatLeave_t	struct	18	18	1	340	m_bDropped	bool	17	17	1	1
+GameConnectedClanChatMsg_t	struct	20	20	4	338	m_steamIDClanChat	CSteamID	0	0	8	8
+GameConnectedClanChatMsg_t	struct	20	20	4	338	m_steamIDUser	CSteamID	8	8	8	8
+GameConnectedClanChatMsg_t	struct	20	20	4	338	m_iMessageID	int	16	16	4	4
+GameConnectedFriendChatMsg_t	struct	12	12	4	343	m_steamIDUser	CSteamID	0	0	8	8
+GameConnectedFriendChatMsg_t	struct	12	12	4	343	m_iMessageID	int	8	8	4	4
+GameLobbyJoinRequested_t	struct	16	16	8	333	m_steamIDLobby	CSteamID	0	0	8	8
+GameLobbyJoinRequested_t	struct	16	16	8	333	m_steamIDFriend	CSteamID	8	8	8	8
+GameOverlayActivated_t	struct	12	12	8	331	m_bActive	byte	0	0	1	1
+GameOverlayActivated_t	struct	12	12	8	331	m_bUserInitiated	bool	1	1	1	1
+GameOverlayActivated_t	struct	12	12	8	331	m_nAppID	AppId_t	4	4	4	4
+GameOverlayActivated_t	struct	12	12	8	331	m_dwOverlayPID	uint	8	8	4	4
+GameRichPresenceJoinRequested_t	struct	264	264	8	337	m_steamIDFriend	CSteamID	0	0	8	8
+GameRichPresenceJoinRequested_t	struct	264	264	8	337	m_rgchConnect_	byte[256]	8	8	256	256
+GameServerChangeRequested_t	struct	128	128	8	332	m_rgchServer_	byte[64]	0	0	64	64
+GameServerChangeRequested_t	struct	128	128	8	332	m_rgchPassword_	byte[64]	64	64	64	64
+GameWebCallback_t	struct	256	256	8	164	m_szURL_	byte[256]	0	0	256	256
+GamepadTextInputDismissed_t	struct	12	12	8	714	m_bSubmitted	bool	0	0	1	1
+GamepadTextInputDismissed_t	struct	12	12	8	714	m_unSubmittedText	uint	4	4	4	4
+GamepadTextInputDismissed_t	struct	12	12	8	714	m_unAppID	AppId_t	8	8	4	4
+GetAppDependenciesResult_t	struct	152	152	8	3416	m_eResult	EResult	0	0	4	4
+GetAppDependenciesResult_t	struct	152	152	8	3416	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+GetAppDependenciesResult_t	struct	152	152	8	3416	m_rgAppIDs	AppId_t[32]	16	16	128	128
+GetAppDependenciesResult_t	struct	152	152	8	3416	m_nNumAppDependencies	uint	144	144	4	4
+GetAppDependenciesResult_t	struct	152	152	8	3416	m_nTotalNumAppDependencies	uint	148	148	4	4
+GetAuthSessionTicketResponse_t	struct	8	8	8	163	m_hAuthTicket	HAuthTicket	0	0	4	4
+GetAuthSessionTicketResponse_t	struct	8	8	8	163	m_eResult	EResult	4	4	4	4
+GetOPFSettingsResult_t	struct	8	8	8	4624	m_eResult	EResult	0	0	4	4
+GetOPFSettingsResult_t	struct	8	8	8	4624	m_unVideoAppID	AppId_t	4	4	4	4
+GetTicketForWebApiResponse_t	struct	2572	2572	8	168	m_hAuthTicket	HAuthTicket	0	0	4	4
+GetTicketForWebApiResponse_t	struct	2572	2572	8	168	m_eResult	EResult	4	4	4	4
+GetTicketForWebApiResponse_t	struct	2572	2572	8	168	m_cubTicket	int	8	8	4	4
+GetTicketForWebApiResponse_t	struct	2572	2572	8	168	m_rgubTicket	byte[2560]	12	12	2560	2560
+GetUserItemVoteResult_t	struct	16	16	8	3409	m_nPublishedFileId	PublishedFileId_t	0	0	8	8
+GetUserItemVoteResult_t	struct	16	16	8	3409	m_eResult	EResult	8	8	4	4
+GetUserItemVoteResult_t	struct	16	16	8	3409	m_bVotedUp	bool	12	12	1	1
+GetUserItemVoteResult_t	struct	16	16	8	3409	m_bVotedDown	bool	13	13	1	1
+GetUserItemVoteResult_t	struct	16	16	8	3409	m_bVoteSkipped	bool	14	14	1	1
+GetVideoURLResult_t	struct	264	264	8	4611	m_eResult	EResult	0	0	4	4
+GetVideoURLResult_t	struct	264	264	8	4611	m_unVideoAppID	AppId_t	4	4	4	4
+GetVideoURLResult_t	struct	264	264	8	4611	m_rgchURL_	byte[256]	8	8	256	256
+GlobalAchievementPercentagesReady_t	struct	16	16	8	1110	m_nGameID	ulong	0	0	8	8
+GlobalAchievementPercentagesReady_t	struct	16	16	8	1110	m_eResult	EResult	8	8	4	4
+GlobalStatsReceived_t	struct	16	16	8	1112	m_nGameID	ulong	0	0	8	8
+GlobalStatsReceived_t	struct	16	16	8	1112	m_eResult	EResult	8	8	4	4
+HAuthTicket	struct	4	4	0		m_HAuthTicket	uint	0	0	4	4
+HHTMLBrowser	struct	4	4	0		m_HHTMLBrowser	uint	0	0	4	4
+HServerListRequest	struct	4	8	0		m_HServerListRequest	IntPtr	0	0	4	8
+HServerQuery	struct	4	4	0		m_HServerQuery	int	0	0	4	4
+HSteamListenSocket	struct	4	4	0		m_HSteamListenSocket	uint	0	0	4	4
+HSteamNetConnection	struct	4	4	0		m_HSteamNetConnection	uint	0	0	4	4
+HSteamNetPollGroup	struct	4	4	0		m_HSteamNetPollGroup	uint	0	0	4	4
+HSteamPipe	struct	4	4	0		m_HSteamPipe	int	0	0	4	4
+HSteamUser	struct	4	4	0		m_HSteamUser	int	0	0	4	4
+HTML_BrowserReady_t	struct	4	4	8	4501	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_BrowserRestarted_t	struct	8	8	8	4527	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_BrowserRestarted_t	struct	8	8	8	4527	unOldBrowserHandle	HHTMLBrowser	4	4	4	4
+HTML_CanGoBackAndForward_t	struct	8	8	8	4510	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_CanGoBackAndForward_t	struct	8	8	8	4510	bCanGoBack	bool	4	4	1	1
+HTML_CanGoBackAndForward_t	struct	8	8	8	4510	bCanGoForward	bool	5	5	1	1
+HTML_ChangedTitle_t	struct	8	16	8	4508	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_ChangedTitle_t	struct	8	16	8	4508	pchTitle	string(ptr)	4	8	4	8
+HTML_CloseBrowser_t	struct	4	4	8	4504	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_FileOpenDialog_t	struct	12	24	8	4516	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_FileOpenDialog_t	struct	12	24	8	4516	pchTitle	string(ptr)	4	8	4	8
+HTML_FileOpenDialog_t	struct	12	24	8	4516	pchInitialFile	string(ptr)	8	16	4	8
+HTML_FinishedRequest_t	struct	12	24	8	4506	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_FinishedRequest_t	struct	12	24	8	4506	pchURL	string(ptr)	4	8	4	8
+HTML_FinishedRequest_t	struct	12	24	8	4506	pchPageTitle	string(ptr)	8	16	4	8
+HTML_HideToolTip_t	struct	4	4	8	4526	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_HorizontalScroll_t	struct	24	24	8	4511	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_HorizontalScroll_t	struct	24	24	8	4511	unScrollMax	uint	4	4	4	4
+HTML_HorizontalScroll_t	struct	24	24	8	4511	unScrollCurrent	uint	8	8	4	4
+HTML_HorizontalScroll_t	struct	24	24	8	4511	flPageScale	float	12	12	4	4
+HTML_HorizontalScroll_t	struct	24	24	8	4511	bVisible	bool	16	16	1	1
+HTML_HorizontalScroll_t	struct	24	24	8	4511	unPageSize	uint	20	20	4	4
+HTML_JSAlert_t	struct	8	16	8	4514	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_JSAlert_t	struct	8	16	8	4514	pchMessage	string(ptr)	4	8	4	8
+HTML_JSConfirm_t	struct	8	16	8	4515	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_JSConfirm_t	struct	8	16	8	4515	pchMessage	string(ptr)	4	8	4	8
+HTML_LinkAtPosition_t	struct	20	32	8	4513	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_LinkAtPosition_t	struct	20	32	8	4513	x	uint	4	4	4	4
+HTML_LinkAtPosition_t	struct	20	32	8	4513	y	uint	8	8	4	4
+HTML_LinkAtPosition_t	struct	20	32	8	4513	pchURL	string(ptr)	12	16	4	8
+HTML_LinkAtPosition_t	struct	20	32	8	4513	bInput	bool	16	24	1	1
+HTML_LinkAtPosition_t	struct	20	32	8	4513	bLiveLink	bool	17	25	1	1
+HTML_NeedsPaint_t	struct	48	56	8	4502	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_NeedsPaint_t	struct	48	56	8	4502	pBGRA	IntPtr	4	8	4	8
+HTML_NeedsPaint_t	struct	48	56	8	4502	unWide	uint	8	16	4	4
+HTML_NeedsPaint_t	struct	48	56	8	4502	unTall	uint	12	20	4	4
+HTML_NeedsPaint_t	struct	48	56	8	4502	unUpdateX	uint	16	24	4	4
+HTML_NeedsPaint_t	struct	48	56	8	4502	unUpdateY	uint	20	28	4	4
+HTML_NeedsPaint_t	struct	48	56	8	4502	unUpdateWide	uint	24	32	4	4
+HTML_NeedsPaint_t	struct	48	56	8	4502	unUpdateTall	uint	28	36	4	4
+HTML_NeedsPaint_t	struct	48	56	8	4502	unScrollX	uint	32	40	4	4
+HTML_NeedsPaint_t	struct	48	56	8	4502	unScrollY	uint	36	44	4	4
+HTML_NeedsPaint_t	struct	48	56	8	4502	flPageScale	float	40	48	4	4
+HTML_NeedsPaint_t	struct	48	56	8	4502	unPageSerial	uint	44	52	4	4
+HTML_NewWindow_t	struct	28	40	8	4521	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_NewWindow_t	struct	28	40	8	4521	pchURL	string(ptr)	4	8	4	8
+HTML_NewWindow_t	struct	28	40	8	4521	unX	uint	8	16	4	4
+HTML_NewWindow_t	struct	28	40	8	4521	unY	uint	12	20	4	4
+HTML_NewWindow_t	struct	28	40	8	4521	unWide	uint	16	24	4	4
+HTML_NewWindow_t	struct	28	40	8	4521	unTall	uint	20	28	4	4
+HTML_NewWindow_t	struct	28	40	8	4521	unNewWindow_BrowserHandle_IGNORE	HHTMLBrowser	24	32	4	4
+HTML_OpenLinkInNewTab_t	struct	8	16	8	4507	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_OpenLinkInNewTab_t	struct	8	16	8	4507	pchURL	string(ptr)	4	8	4	8
+HTML_SearchResults_t	struct	12	12	8	4509	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_SearchResults_t	struct	12	12	8	4509	unResults	uint	4	4	4	4
+HTML_SearchResults_t	struct	12	12	8	4509	unCurrentMatch	uint	8	8	4	4
+HTML_SetCursor_t	struct	8	8	8	4522	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_SetCursor_t	struct	8	8	8	4522	eMouseCursor	uint	4	4	4	4
+HTML_ShowToolTip_t	struct	8	16	8	4524	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_ShowToolTip_t	struct	8	16	8	4524	pchMsg	string(ptr)	4	8	4	8
+HTML_StartRequest_t	struct	20	40	8	4503	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_StartRequest_t	struct	20	40	8	4503	pchURL	string(ptr)	4	8	4	8
+HTML_StartRequest_t	struct	20	40	8	4503	pchTarget	string(ptr)	8	16	4	8
+HTML_StartRequest_t	struct	20	40	8	4503	pchPostData	string(ptr)	12	24	4	8
+HTML_StartRequest_t	struct	20	40	8	4503	bIsRedirect	bool	16	32	1	1
+HTML_StatusText_t	struct	8	16	8	4523	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_StatusText_t	struct	8	16	8	4523	pchMsg	string(ptr)	4	8	4	8
+HTML_URLChanged_t	struct	24	48	8	4505	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_URLChanged_t	struct	24	48	8	4505	pchURL	string(ptr)	4	8	4	8
+HTML_URLChanged_t	struct	24	48	8	4505	pchPostData	string(ptr)	8	16	4	8
+HTML_URLChanged_t	struct	24	48	8	4505	bIsRedirect	bool	12	24	1	1
+HTML_URLChanged_t	struct	24	48	8	4505	pchPageTitle	string(ptr)	16	32	4	8
+HTML_URLChanged_t	struct	24	48	8	4505	bNewNavigation	bool	20	40	1	1
+HTML_UpdateToolTip_t	struct	8	16	8	4525	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_UpdateToolTip_t	struct	8	16	8	4525	pchMsg	string(ptr)	4	8	4	8
+HTML_VerticalScroll_t	struct	24	24	8	4512	unBrowserHandle	HHTMLBrowser	0	0	4	4
+HTML_VerticalScroll_t	struct	24	24	8	4512	unScrollMax	uint	4	4	4	4
+HTML_VerticalScroll_t	struct	24	24	8	4512	unScrollCurrent	uint	8	8	4	4
+HTML_VerticalScroll_t	struct	24	24	8	4512	flPageScale	float	12	12	4	4
+HTML_VerticalScroll_t	struct	24	24	8	4512	bVisible	bool	16	16	1	1
+HTML_VerticalScroll_t	struct	24	24	8	4512	unPageSize	uint	20	20	4	4
+HTTPCookieContainerHandle	struct	4	4	0		m_HTTPCookieContainerHandle	uint	0	0	4	4
+HTTPRequestCompleted_t	struct	32	32	8	2101	m_hRequest	HTTPRequestHandle	0	0	4	4
+HTTPRequestCompleted_t	struct	32	32	8	2101	m_ulContextValue	ulong	8	8	8	8
+HTTPRequestCompleted_t	struct	32	32	8	2101	m_bRequestSuccessful	bool	16	16	1	1
+HTTPRequestCompleted_t	struct	32	32	8	2101	m_eStatusCode	EHTTPStatusCode	20	20	4	4
+HTTPRequestCompleted_t	struct	32	32	8	2101	m_unBodySize	uint	24	24	4	4
+HTTPRequestDataReceived_t	struct	24	24	8	2103	m_hRequest	HTTPRequestHandle	0	0	4	4
+HTTPRequestDataReceived_t	struct	24	24	8	2103	m_ulContextValue	ulong	8	8	8	8
+HTTPRequestDataReceived_t	struct	24	24	8	2103	m_cOffset	uint	16	16	4	4
+HTTPRequestDataReceived_t	struct	24	24	8	2103	m_cBytesReceived	uint	20	20	4	4
+HTTPRequestHandle	struct	4	4	0		m_HTTPRequestHandle	uint	0	0	4	4
+HTTPRequestHeadersReceived_t	struct	16	16	8	2102	m_hRequest	HTTPRequestHandle	0	0	4	4
+HTTPRequestHeadersReceived_t	struct	16	16	8	2102	m_ulContextValue	ulong	8	8	8	8
+IPCFailure_t	struct	1	1	8	117	m_eFailureType	byte	0	0	1	1
+IPCountry_t	struct	1	1	8	701						
+ISteamMatchmakingPingResponse	class	20	40	0		m_VTable	ref	0	0	4	8
+ISteamMatchmakingPingResponse	class	20	40	0		m_pVTable	IntPtr	4	8	4	8
+ISteamMatchmakingPingResponse	class	20	40	0		m_pGCHandle	GCHandle(ptr)	8	16	4	8
+ISteamMatchmakingPingResponse	class	20	40	0		m_ServerResponded	ref	12	24	4	8
+ISteamMatchmakingPingResponse	class	20	40	0		m_ServerFailedToRespond	ref	16	32	4	8
+ISteamMatchmakingPlayersResponse	class	24	48	0		m_VTable	ref	0	0	4	8
+ISteamMatchmakingPlayersResponse	class	24	48	0		m_pVTable	IntPtr	4	8	4	8
+ISteamMatchmakingPlayersResponse	class	24	48	0		m_pGCHandle	GCHandle(ptr)	8	16	4	8
+ISteamMatchmakingPlayersResponse	class	24	48	0		m_AddPlayerToList	ref	12	24	4	8
+ISteamMatchmakingPlayersResponse	class	24	48	0		m_PlayersFailedToRespond	ref	16	32	4	8
+ISteamMatchmakingPlayersResponse	class	24	48	0		m_PlayersRefreshComplete	ref	20	40	4	8
+ISteamMatchmakingRulesResponse	class	24	48	0		m_VTable	ref	0	0	4	8
+ISteamMatchmakingRulesResponse	class	24	48	0		m_pVTable	IntPtr	4	8	4	8
+ISteamMatchmakingRulesResponse	class	24	48	0		m_pGCHandle	GCHandle(ptr)	8	16	4	8
+ISteamMatchmakingRulesResponse	class	24	48	0		m_RulesResponded	ref	12	24	4	8
+ISteamMatchmakingRulesResponse	class	24	48	0		m_RulesFailedToRespond	ref	16	32	4	8
+ISteamMatchmakingRulesResponse	class	24	48	0		m_RulesRefreshComplete	ref	20	40	4	8
+ISteamMatchmakingServerListResponse	class	24	48	0		m_VTable	ref	0	0	4	8
+ISteamMatchmakingServerListResponse	class	24	48	0		m_pVTable	IntPtr	4	8	4	8
+ISteamMatchmakingServerListResponse	class	24	48	0		m_pGCHandle	GCHandle(ptr)	8	16	4	8
+ISteamMatchmakingServerListResponse	class	24	48	0		m_ServerResponded	ref	12	24	4	8
+ISteamMatchmakingServerListResponse	class	24	48	0		m_ServerFailedToRespond	ref	16	32	4	8
+ISteamMatchmakingServerListResponse	class	24	48	0		m_RefreshComplete	ref	20	40	4	8
+ISteamNetworkingConnectionSignaling	struct	0	0	0							
+ISteamNetworkingSignalingRecvContext	struct	0	0	0							
+InputActionSetHandle_t	struct	8	8	0		m_InputActionSetHandle	ulong	0	0	8	8
+InputAnalogActionData_t	struct	13	13	1		eMode	EInputSourceMode	0	0	4	4
+InputAnalogActionData_t	struct	13	13	1		x	float	4	4	4	4
+InputAnalogActionData_t	struct	13	13	1		y	float	8	8	4	4
+InputAnalogActionData_t	struct	13	13	1		bActive	byte	12	12	1	1
+InputAnalogActionHandle_t	struct	8	8	0		m_InputAnalogActionHandle	ulong	0	0	8	8
+InputDigitalActionData_t	struct	2	2	1		bState	byte	0	0	1	1
+InputDigitalActionData_t	struct	2	2	1		bActive	byte	1	1	1	1
+InputDigitalActionHandle_t	struct	8	8	0		m_InputDigitalActionHandle	ulong	0	0	8	8
+InputHandle_t	struct	8	8	0		m_InputHandle	ulong	0	0	8	8
+InputMotionData_t	struct	40	40	8		rotQuatX	float	0	0	4	4
+InputMotionData_t	struct	40	40	8		rotQuatY	float	4	4	4	4
+InputMotionData_t	struct	40	40	8		rotQuatZ	float	8	8	4	4
+InputMotionData_t	struct	40	40	8		rotQuatW	float	12	12	4	4
+InputMotionData_t	struct	40	40	8		posAccelX	float	16	16	4	4
+InputMotionData_t	struct	40	40	8		posAccelY	float	20	20	4	4
+InputMotionData_t	struct	40	40	8		posAccelZ	float	24	24	4	4
+InputMotionData_t	struct	40	40	8		rotVelX	float	28	28	4	4
+InputMotionData_t	struct	40	40	8		rotVelY	float	32	32	4	4
+InputMotionData_t	struct	40	40	8		rotVelZ	float	36	36	4	4
+InteropHelp	class	0	0	0							
+ItemInstalled_t	struct	32	32	8	3405	m_unAppID	AppId_t	0	0	4	4
+ItemInstalled_t	struct	32	32	8	3405	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+ItemInstalled_t	struct	32	32	8	3405	m_hLegacyContent	UGCHandle_t	16	16	8	8
+ItemInstalled_t	struct	32	32	8	3405	m_unManifestID	ulong	24	24	8	8
+JoinClanChatRoomCompletionResult_t	struct	12	12	4	342	m_steamIDClanChat	CSteamID	0	0	8	8
+JoinClanChatRoomCompletionResult_t	struct	12	12	4	342	m_eChatRoomEnterResponse	EChatRoomEnterResponse	8	8	4	4
+JoinPartyCallback_t	struct	280	280	8	5301	m_eResult	EResult	0	0	4	4
+JoinPartyCallback_t	struct	280	280	8	5301	m_ulBeaconID	PartyBeaconID_t	8	8	8	8
+JoinPartyCallback_t	struct	280	280	8	5301	m_SteamIDBeaconOwner	CSteamID	16	16	8	8
+JoinPartyCallback_t	struct	280	280	8	5301	m_rgchConnectString_	byte[256]	24	24	256	256
+LeaderboardEntry_t	struct	32	32	8		m_steamIDUser	CSteamID	0	0	8	8
+LeaderboardEntry_t	struct	32	32	8		m_nGlobalRank	int	8	8	4	4
+LeaderboardEntry_t	struct	32	32	8		m_nScore	int	12	12	4	4
+LeaderboardEntry_t	struct	32	32	8		m_cDetails	int	16	16	4	4
+LeaderboardEntry_t	struct	32	32	8		m_hUGC	UGCHandle_t	24	24	8	8
+LeaderboardFindResult_t	struct	16	16	8	1104	m_hSteamLeaderboard	SteamLeaderboard_t	0	0	8	8
+LeaderboardFindResult_t	struct	16	16	8	1104	m_bLeaderboardFound	byte	8	8	1	1
+LeaderboardScoreUploaded_t	struct	32	32	8	1106	m_bSuccess	byte	0	0	1	1
+LeaderboardScoreUploaded_t	struct	32	32	8	1106	m_hSteamLeaderboard	SteamLeaderboard_t	8	8	8	8
+LeaderboardScoreUploaded_t	struct	32	32	8	1106	m_nScore	int	16	16	4	4
+LeaderboardScoreUploaded_t	struct	32	32	8	1106	m_bScoreChanged	byte	20	20	1	1
+LeaderboardScoreUploaded_t	struct	32	32	8	1106	m_nGlobalRankNew	int	24	24	4	4
+LeaderboardScoreUploaded_t	struct	32	32	8	1106	m_nGlobalRankPrevious	int	28	28	4	4
+LeaderboardScoresDownloaded_t	struct	24	24	8	1105	m_hSteamLeaderboard	SteamLeaderboard_t	0	0	8	8
+LeaderboardScoresDownloaded_t	struct	24	24	8	1105	m_hSteamLeaderboardEntries	SteamLeaderboardEntries_t	8	8	8	8
+LeaderboardScoresDownloaded_t	struct	24	24	8	1105	m_cEntryCount	int	16	16	4	4
+LeaderboardUGCSet_t	struct	16	16	8	1111	m_eResult	EResult	0	0	4	4
+LeaderboardUGCSet_t	struct	16	16	8	1111	m_hSteamLeaderboard	SteamLeaderboard_t	8	8	8	8
+LicensesUpdated_t	struct	1	1	8	125						
+LobbyChatMsg_t	struct	24	24	8	507	m_ulSteamIDLobby	ulong	0	0	8	8
+LobbyChatMsg_t	struct	24	24	8	507	m_ulSteamIDUser	ulong	8	8	8	8
+LobbyChatMsg_t	struct	24	24	8	507	m_eChatEntryType	byte	16	16	1	1
+LobbyChatMsg_t	struct	24	24	8	507	m_iChatID	uint	20	20	4	4
+LobbyChatUpdate_t	struct	32	32	8	506	m_ulSteamIDLobby	ulong	0	0	8	8
+LobbyChatUpdate_t	struct	32	32	8	506	m_ulSteamIDUserChanged	ulong	8	8	8	8
+LobbyChatUpdate_t	struct	32	32	8	506	m_ulSteamIDMakingChange	ulong	16	16	8	8
+LobbyChatUpdate_t	struct	32	32	8	506	m_rgfChatMemberStateChange	uint	24	24	4	4
+LobbyCreated_t	struct	16	16	8	513	m_eResult	EResult	0	0	4	4
+LobbyCreated_t	struct	16	16	8	513	m_ulSteamIDLobby	ulong	8	8	8	8
+LobbyDataUpdate_t	struct	24	24	8	505	m_ulSteamIDLobby	ulong	0	0	8	8
+LobbyDataUpdate_t	struct	24	24	8	505	m_ulSteamIDMember	ulong	8	8	8	8
+LobbyDataUpdate_t	struct	24	24	8	505	m_bSuccess	byte	16	16	1	1
+LobbyEnter_t	struct	24	24	8	504	m_ulSteamIDLobby	ulong	0	0	8	8
+LobbyEnter_t	struct	24	24	8	504	m_rgfChatPermissions	uint	8	8	4	4
+LobbyEnter_t	struct	24	24	8	504	m_bLocked	bool	12	12	1	1
+LobbyEnter_t	struct	24	24	8	504	m_EChatRoomEnterResponse	uint	16	16	4	4
+LobbyGameCreated_t	struct	24	24	8	509	m_ulSteamIDLobby	ulong	0	0	8	8
+LobbyGameCreated_t	struct	24	24	8	509	m_ulSteamIDGameServer	ulong	8	8	8	8
+LobbyGameCreated_t	struct	24	24	8	509	m_unIP	uint	16	16	4	4
+LobbyGameCreated_t	struct	24	24	8	509	m_usPort	ushort	20	20	2	2
+LobbyInvite_t	struct	24	24	8	503	m_ulSteamIDUser	ulong	0	0	8	8
+LobbyInvite_t	struct	24	24	8	503	m_ulSteamIDLobby	ulong	8	8	8	8
+LobbyInvite_t	struct	24	24	8	503	m_ulGameID	ulong	16	16	8	8
+LobbyKicked_t	struct	24	24	8	512	m_ulSteamIDLobby	ulong	0	0	8	8
+LobbyKicked_t	struct	24	24	8	512	m_ulSteamIDAdmin	ulong	8	8	8	8
+LobbyKicked_t	struct	24	24	8	512	m_bKickedDueToDisconnect	byte	16	16	1	1
+LobbyMatchList_t	struct	4	4	8	510	m_nLobbiesMatching	uint	0	0	4	4
+LowBatteryPower_t	struct	1	1	8	702	m_nMinutesBatteryLeft	byte	0	0	1	1
+MMKVPMarshaller	class	8	16	0		m_pNativeArray	IntPtr	0	0	4	8
+MMKVPMarshaller	class	8	16	0		m_pArrayEntries	IntPtr	4	8	4	8
+MarketEligibilityResponse_t	struct	20	20	8	166	m_bAllowed	bool	0	0	1	1
+MarketEligibilityResponse_t	struct	20	20	8	166	m_eNotAllowedReason	EMarketNotAllowedReasonFlags	4	4	4	4
+MarketEligibilityResponse_t	struct	20	20	8	166	m_rtAllowedAtTime	RTime32	8	8	4	4
+MarketEligibilityResponse_t	struct	20	20	8	166	m_cdaySteamGuardRequiredDays	int	12	12	4	4
+MarketEligibilityResponse_t	struct	20	20	8	166	m_cdayNewDeviceCooldown	int	16	16	4	4
+MatchMakingKeyValuePair_t	struct	512	512	0		m_szKey	string[256]	0	0	256	256
+MatchMakingKeyValuePair_t	struct	512	512	0		m_szValue	string[256]	256	256	256	256
+MicroTxnAuthorizationResponse_t	struct	24	24	8	152	m_unAppID	uint	0	0	4	4
+MicroTxnAuthorizationResponse_t	struct	24	24	8	152	m_ulOrderID	ulong	8	8	8	8
+MicroTxnAuthorizationResponse_t	struct	24	24	8	152	m_bAuthorized	byte	16	16	1	1
+MusicPlayerRemoteToFront_t	struct	1	1	8	4103						
+MusicPlayerRemoteWillActivate_t	struct	1	1	8	4101						
+MusicPlayerRemoteWillDeactivate_t	struct	1	1	8	4102						
+MusicPlayerSelectsPlaylistEntry_t	struct	4	4	8	4013	nID	int	0	0	4	4
+MusicPlayerSelectsQueueEntry_t	struct	4	4	8	4012	nID	int	0	0	4	4
+MusicPlayerWantsLooped_t	struct	1	1	8	4110	m_bLooped	bool	0	0	1	1
+MusicPlayerWantsPause_t	struct	1	1	8	4106						
+MusicPlayerWantsPlayNext_t	struct	1	1	8	4108						
+MusicPlayerWantsPlayPrevious_t	struct	1	1	8	4107						
+MusicPlayerWantsPlay_t	struct	1	1	8	4105						
+MusicPlayerWantsPlayingRepeatStatus_t	struct	4	4	8	4114	m_nPlayingRepeatStatus	int	0	0	4	4
+MusicPlayerWantsShuffled_t	struct	1	1	8	4109	m_bShuffled	bool	0	0	1	1
+MusicPlayerWantsVolume_t	struct	4	4	8	4011	m_flNewVolume	float	0	0	4	4
+MusicPlayerWillQuit_t	struct	1	1	8	4104						
+NewUrlLaunchParameters_t	struct	1	1	8	1014						
+NumberOfCurrentPlayers_t	struct	8	8	8	1107	m_bSuccess	byte	0	0	1	1
+NumberOfCurrentPlayers_t	struct	8	8	8	1107	m_cPlayers	int	4	4	4	4
+OverlayBrowserProtocolNavigation_t	struct	1024	1024	8	349	rgchURI_	byte[1024]	0	0	1024	1024
+P2PSessionConnectFail_t	struct	9	9	1	1203	m_steamIDRemote	CSteamID	0	0	8	8
+P2PSessionConnectFail_t	struct	9	9	1	1203	m_eP2PSessionError	byte	8	8	1	1
+P2PSessionRequest_t	struct	8	8	8	1202	m_steamIDRemote	CSteamID	0	0	8	8
+P2PSessionState_t	struct	20	20	8		m_bConnectionActive	byte	0	0	1	1
+P2PSessionState_t	struct	20	20	8		m_bConnecting	byte	1	1	1	1
+P2PSessionState_t	struct	20	20	8		m_eP2PSessionError	byte	2	2	1	1
+P2PSessionState_t	struct	20	20	8		m_bUsingRelay	byte	3	3	1	1
+P2PSessionState_t	struct	20	20	8		m_nBytesQueuedForSend	int	4	4	4	4
+P2PSessionState_t	struct	20	20	8		m_nPacketsQueuedForSend	int	8	8	4	4
+P2PSessionState_t	struct	20	20	8		m_nRemoteIP	uint	12	12	4	4
+P2PSessionState_t	struct	20	20	8		m_nRemotePort	ushort	16	16	2	2
+PartyBeaconID_t	struct	8	8	0		m_PartyBeaconID	ulong	0	0	8	8
+PersonaStateChange_t	struct	16	16	8	304	m_ulSteamID	ulong	0	0	8	8
+PersonaStateChange_t	struct	16	16	8	304	m_nChangeFlags	EPersonaChange	8	8	4	4
+PlaybackStatusHasChanged_t	struct	1	1	8	4001						
+PublishedFileId_t	struct	8	8	0		m_PublishedFileId	ulong	0	0	8	8
+PublishedFileUpdateHandle_t	struct	8	8	0		m_PublishedFileUpdateHandle	ulong	0	0	8	8
+RTime32	struct	4	4	0		m_RTime32	uint	0	0	4	4
+RemotePlayCursorID_t	struct	4	4	0		m_RemotePlayCursorID	uint	0	0	4	4
+RemotePlayInputKey_t	struct	12	12	8		m_eScancode	int	0	0	4	4
+RemotePlayInputKey_t	struct	12	12	8		m_unModifiers	uint	4	4	4	4
+RemotePlayInputKey_t	struct	12	12	8		m_unKeycode	uint	8	8	4	4
+RemotePlayInputMouseMotion_t	struct	20	20	8		m_bAbsolute	bool	0	0	1	1
+RemotePlayInputMouseMotion_t	struct	20	20	8		m_flNormalizedX	float	4	4	4	4
+RemotePlayInputMouseMotion_t	struct	20	20	8		m_flNormalizedY	float	8	8	4	4
+RemotePlayInputMouseMotion_t	struct	20	20	8		m_nDeltaX	int	12	12	4	4
+RemotePlayInputMouseMotion_t	struct	20	20	8		m_nDeltaY	int	16	16	4	4
+RemotePlayInputMouseWheel_t	struct	8	8	8		m_eDirection	ERemotePlayMouseWheelDirection	0	0	4	4
+RemotePlayInputMouseWheel_t	struct	8	8	8		m_flAmount	float	4	4	4	4
+RemotePlayInput_t	struct	64	64	8		m_unSessionID	RemotePlaySessionID_t	0	0	4	4
+RemotePlayInput_t	struct	64	64	8		m_eType	ERemotePlayInputType	4	4	4	4
+RemotePlayInput_t	struct	64	64	8		m_val	OptionValue	8	8	56	56
+RemotePlaySessionID_t	struct	4	4	0		m_RemotePlaySessionID	uint	0	0	4	4
+RemoteStorageDeletePublishedFileResult_t	struct	16	16	8	1311	m_eResult	EResult	0	0	4	4
+RemoteStorageDeletePublishedFileResult_t	struct	16	16	8	1311	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+RemoteStorageDownloadUGCResult_t	struct	296	296	8	1317	m_eResult	EResult	0	0	4	4
+RemoteStorageDownloadUGCResult_t	struct	296	296	8	1317	m_hFile	UGCHandle_t	8	8	8	8
+RemoteStorageDownloadUGCResult_t	struct	296	296	8	1317	m_nAppID	AppId_t	16	16	4	4
+RemoteStorageDownloadUGCResult_t	struct	296	296	8	1317	m_nSizeInBytes	int	20	20	4	4
+RemoteStorageDownloadUGCResult_t	struct	296	296	8	1317	m_pchFileName_	byte[260]	24	24	260	260
+RemoteStorageDownloadUGCResult_t	struct	296	296	8	1317	m_ulSteamIDOwner	ulong	288	288	8	8
+RemoteStorageEnumeratePublishedFilesByUserActionResult_t	struct	616	616	8	1328	m_eResult	EResult	0	0	4	4
+RemoteStorageEnumeratePublishedFilesByUserActionResult_t	struct	616	616	8	1328	m_eAction	EWorkshopFileAction	4	4	4	4
+RemoteStorageEnumeratePublishedFilesByUserActionResult_t	struct	616	616	8	1328	m_nResultsReturned	int	8	8	4	4
+RemoteStorageEnumeratePublishedFilesByUserActionResult_t	struct	616	616	8	1328	m_nTotalResultCount	int	12	12	4	4
+RemoteStorageEnumeratePublishedFilesByUserActionResult_t	struct	616	616	8	1328	m_rgPublishedFileId	PublishedFileId_t[50]	16	16	400	400
+RemoteStorageEnumeratePublishedFilesByUserActionResult_t	struct	616	616	8	1328	m_rgRTimeUpdated	uint[50]	416	416	200	200
+RemoteStorageEnumerateUserPublishedFilesResult_t	struct	416	416	8	1312	m_eResult	EResult	0	0	4	4
+RemoteStorageEnumerateUserPublishedFilesResult_t	struct	416	416	8	1312	m_nResultsReturned	int	4	4	4	4
+RemoteStorageEnumerateUserPublishedFilesResult_t	struct	416	416	8	1312	m_nTotalResultCount	int	8	8	4	4
+RemoteStorageEnumerateUserPublishedFilesResult_t	struct	416	416	8	1312	m_rgPublishedFileId	PublishedFileId_t[50]	16	16	400	400
+RemoteStorageEnumerateUserSharedWorkshopFilesResult_t	struct	416	416	8	1326	m_eResult	EResult	0	0	4	4
+RemoteStorageEnumerateUserSharedWorkshopFilesResult_t	struct	416	416	8	1326	m_nResultsReturned	int	4	4	4	4
+RemoteStorageEnumerateUserSharedWorkshopFilesResult_t	struct	416	416	8	1326	m_nTotalResultCount	int	8	8	4	4
+RemoteStorageEnumerateUserSharedWorkshopFilesResult_t	struct	416	416	8	1326	m_rgPublishedFileId	PublishedFileId_t[50]	16	16	400	400
+RemoteStorageEnumerateUserSubscribedFilesResult_t	struct	616	616	8	1314	m_eResult	EResult	0	0	4	4
+RemoteStorageEnumerateUserSubscribedFilesResult_t	struct	616	616	8	1314	m_nResultsReturned	int	4	4	4	4
+RemoteStorageEnumerateUserSubscribedFilesResult_t	struct	616	616	8	1314	m_nTotalResultCount	int	8	8	4	4
+RemoteStorageEnumerateUserSubscribedFilesResult_t	struct	616	616	8	1314	m_rgPublishedFileId	PublishedFileId_t[50]	16	16	400	400
+RemoteStorageEnumerateUserSubscribedFilesResult_t	struct	616	616	8	1314	m_rgRTimeSubscribed	uint[50]	416	416	200	200
+RemoteStorageEnumerateWorkshopFilesResult_t	struct	624	624	8	1319	m_eResult	EResult	0	0	4	4
+RemoteStorageEnumerateWorkshopFilesResult_t	struct	624	624	8	1319	m_nResultsReturned	int	4	4	4	4
+RemoteStorageEnumerateWorkshopFilesResult_t	struct	624	624	8	1319	m_nTotalResultCount	int	8	8	4	4
+RemoteStorageEnumerateWorkshopFilesResult_t	struct	624	624	8	1319	m_rgPublishedFileId	PublishedFileId_t[50]	16	16	400	400
+RemoteStorageEnumerateWorkshopFilesResult_t	struct	624	624	8	1319	m_rgScore	float[50]	416	416	200	200
+RemoteStorageEnumerateWorkshopFilesResult_t	struct	624	624	8	1319	m_nAppId	AppId_t	616	616	4	4
+RemoteStorageEnumerateWorkshopFilesResult_t	struct	624	624	8	1319	m_unStartIndex	uint	620	620	4	4
+RemoteStorageFileReadAsyncComplete_t	struct	24	24	8	1332	m_hFileReadAsync	SteamAPICall_t	0	0	8	8
+RemoteStorageFileReadAsyncComplete_t	struct	24	24	8	1332	m_eResult	EResult	8	8	4	4
+RemoteStorageFileReadAsyncComplete_t	struct	24	24	8	1332	m_nOffset	uint	12	12	4	4
+RemoteStorageFileReadAsyncComplete_t	struct	24	24	8	1332	m_cubRead	uint	16	16	4	4
+RemoteStorageFileShareResult_t	struct	280	280	8	1307	m_eResult	EResult	0	0	4	4
+RemoteStorageFileShareResult_t	struct	280	280	8	1307	m_hFile	UGCHandle_t	8	8	8	8
+RemoteStorageFileShareResult_t	struct	280	280	8	1307	m_rgchFilename_	byte[260]	16	16	260	260
+RemoteStorageFileWriteAsyncComplete_t	struct	4	4	8	1331	m_eResult	EResult	0	0	4	4
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_eResult	EResult	0	0	4	4
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_nCreatorAppID	AppId_t	16	16	4	4
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_nConsumerAppID	AppId_t	20	20	4	4
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_rgchTitle_	byte[129]	24	24	129	129
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_rgchDescription_	byte[8000]	153	153	8000	8000
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_hFile	UGCHandle_t	8160	8160	8	8
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_hPreviewFile	UGCHandle_t	8168	8168	8	8
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_ulSteamIDOwner	ulong	8176	8176	8	8
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_rtimeCreated	uint	8184	8184	4	4
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_rtimeUpdated	uint	8188	8188	4	4
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_eVisibility	ERemoteStoragePublishedFileVisibility	8192	8192	4	4
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_bBanned	bool	8196	8196	1	1
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_rgchTags_	byte[1025]	8197	8197	1025	1025
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_bTagsTruncated	bool	9222	9222	1	1
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_pchFileName_	byte[260]	9223	9223	260	260
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_nFileSize	int	9484	9484	4	4
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_nPreviewFileSize	int	9488	9488	4	4
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_rgchURL_	byte[256]	9492	9492	256	256
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_eFileType	EWorkshopFileType	9748	9748	4	4
+RemoteStorageGetPublishedFileDetailsResult_t	struct	9760	9760	8	1318	m_bAcceptedForUse	bool	9752	9752	1	1
+RemoteStorageGetPublishedItemVoteDetailsResult_t	struct	32	32	8	1320	m_eResult	EResult	0	0	4	4
+RemoteStorageGetPublishedItemVoteDetailsResult_t	struct	32	32	8	1320	m_unPublishedFileId	PublishedFileId_t	8	8	8	8
+RemoteStorageGetPublishedItemVoteDetailsResult_t	struct	32	32	8	1320	m_nVotesFor	int	16	16	4	4
+RemoteStorageGetPublishedItemVoteDetailsResult_t	struct	32	32	8	1320	m_nVotesAgainst	int	20	20	4	4
+RemoteStorageGetPublishedItemVoteDetailsResult_t	struct	32	32	8	1320	m_nReports	int	24	24	4	4
+RemoteStorageGetPublishedItemVoteDetailsResult_t	struct	32	32	8	1320	m_fScore	float	28	28	4	4
+RemoteStorageLocalFileChange_t	struct	1	1	8	1333						
+RemoteStoragePublishFileProgress_t	struct	16	16	8	1329	m_dPercentFile	double	0	0	8	8
+RemoteStoragePublishFileProgress_t	struct	16	16	8	1329	m_bPreview	bool	8	8	1	1
+RemoteStoragePublishFileResult_t	struct	24	24	8	1309	m_eResult	EResult	0	0	4	4
+RemoteStoragePublishFileResult_t	struct	24	24	8	1309	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+RemoteStoragePublishFileResult_t	struct	24	24	8	1309	m_bUserNeedsToAcceptWorkshopLegalAgreement	bool	16	16	1	1
+RemoteStoragePublishedFileDeleted_t	struct	16	16	8	1323	m_nPublishedFileId	PublishedFileId_t	0	0	8	8
+RemoteStoragePublishedFileDeleted_t	struct	16	16	8	1323	m_nAppID	AppId_t	8	8	4	4
+RemoteStoragePublishedFileSubscribed_t	struct	16	16	8	1321	m_nPublishedFileId	PublishedFileId_t	0	0	8	8
+RemoteStoragePublishedFileSubscribed_t	struct	16	16	8	1321	m_nAppID	AppId_t	8	8	4	4
+RemoteStoragePublishedFileUnsubscribed_t	struct	16	16	8	1322	m_nPublishedFileId	PublishedFileId_t	0	0	8	8
+RemoteStoragePublishedFileUnsubscribed_t	struct	16	16	8	1322	m_nAppID	AppId_t	8	8	4	4
+RemoteStoragePublishedFileUpdated_t	struct	24	24	8	1330	m_nPublishedFileId	PublishedFileId_t	0	0	8	8
+RemoteStoragePublishedFileUpdated_t	struct	24	24	8	1330	m_nAppID	AppId_t	8	8	4	4
+RemoteStoragePublishedFileUpdated_t	struct	24	24	8	1330	m_ulUnused	ulong	16	16	8	8
+RemoteStorageSetUserPublishedFileActionResult_t	struct	24	24	8	1327	m_eResult	EResult	0	0	4	4
+RemoteStorageSetUserPublishedFileActionResult_t	struct	24	24	8	1327	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+RemoteStorageSetUserPublishedFileActionResult_t	struct	24	24	8	1327	m_eAction	EWorkshopFileAction	16	16	4	4
+RemoteStorageSubscribePublishedFileResult_t	struct	16	16	8	1313	m_eResult	EResult	0	0	4	4
+RemoteStorageSubscribePublishedFileResult_t	struct	16	16	8	1313	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+RemoteStorageUnsubscribePublishedFileResult_t	struct	16	16	8	1315	m_eResult	EResult	0	0	4	4
+RemoteStorageUnsubscribePublishedFileResult_t	struct	16	16	8	1315	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+RemoteStorageUpdatePublishedFileResult_t	struct	24	24	8	1316	m_eResult	EResult	0	0	4	4
+RemoteStorageUpdatePublishedFileResult_t	struct	24	24	8	1316	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+RemoteStorageUpdatePublishedFileResult_t	struct	24	24	8	1316	m_bUserNeedsToAcceptWorkshopLegalAgreement	bool	16	16	1	1
+RemoteStorageUpdateUserPublishedItemVoteResult_t	struct	16	16	8	1324	m_eResult	EResult	0	0	4	4
+RemoteStorageUpdateUserPublishedItemVoteResult_t	struct	16	16	8	1324	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+RemoteStorageUserVoteDetails_t	struct	24	24	8	1325	m_eResult	EResult	0	0	4	4
+RemoteStorageUserVoteDetails_t	struct	24	24	8	1325	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+RemoteStorageUserVoteDetails_t	struct	24	24	8	1325	m_eVote	EWorkshopVote	16	16	4	4
+RemoveAppDependencyResult_t	struct	24	24	8	3415	m_eResult	EResult	0	0	4	4
+RemoveAppDependencyResult_t	struct	24	24	8	3415	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+RemoveAppDependencyResult_t	struct	24	24	8	3415	m_nAppID	AppId_t	16	16	4	4
+RemoveUGCDependencyResult_t	struct	24	24	8	3413	m_eResult	EResult	0	0	4	4
+RemoveUGCDependencyResult_t	struct	24	24	8	3413	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+RemoveUGCDependencyResult_t	struct	24	24	8	3413	m_nChildPublishedFileId	PublishedFileId_t	16	16	8	8
+RequestPlayersForGameFinalResultCallback_t	struct	24	24	8	5213	m_eResult	EResult	0	0	4	4
+RequestPlayersForGameFinalResultCallback_t	struct	24	24	8	5213	m_ullSearchID	ulong	8	8	8	8
+RequestPlayersForGameFinalResultCallback_t	struct	24	24	8	5213	m_ullUniqueGameID	ulong	16	16	8	8
+RequestPlayersForGameProgressCallback_t	struct	16	16	8	5211	m_eResult	EResult	0	0	4	4
+RequestPlayersForGameProgressCallback_t	struct	16	16	8	5211	m_ullSearchID	ulong	8	8	8	8
+RequestPlayersForGameResultCallback_t	struct	64	64	8	5212	m_eResult	EResult	0	0	4	4
+RequestPlayersForGameResultCallback_t	struct	64	64	8	5212	m_ullSearchID	ulong	8	8	8	8
+RequestPlayersForGameResultCallback_t	struct	64	64	8	5212	m_SteamIDPlayerFound	CSteamID	16	16	8	8
+RequestPlayersForGameResultCallback_t	struct	64	64	8	5212	m_SteamIDLobby	CSteamID	24	24	8	8
+RequestPlayersForGameResultCallback_t	struct	64	64	8	5212	m_ePlayerAcceptState	PlayerAcceptState_t	32	32	4	4
+RequestPlayersForGameResultCallback_t	struct	64	64	8	5212	m_nPlayerIndex	int	36	36	4	4
+RequestPlayersForGameResultCallback_t	struct	64	64	8	5212	m_nTotalPlayersFound	int	40	40	4	4
+RequestPlayersForGameResultCallback_t	struct	64	64	8	5212	m_nTotalPlayersAcceptedGame	int	44	44	4	4
+RequestPlayersForGameResultCallback_t	struct	64	64	8	5212	m_nSuggestedTeamIndex	int	48	48	4	4
+RequestPlayersForGameResultCallback_t	struct	64	64	8	5212	m_ullUniqueGameID	ulong	56	56	8	8
+ReservationNotificationCallback_t	struct	16	16	8	5303	m_ulBeaconID	PartyBeaconID_t	0	0	8	8
+ReservationNotificationCallback_t	struct	16	16	8	5303	m_steamIDJoiner	CSteamID	8	8	8	8
+SNetListenSocket_t	struct	4	4	0		m_SNetListenSocket	uint	0	0	4	4
+SNetSocket_t	struct	4	4	0		m_SNetSocket	uint	0	0	4	4
+ScreenshotHandle	struct	4	4	0		m_ScreenshotHandle	uint	0	0	4	4
+ScreenshotReady_t	struct	8	8	8	2301	m_hLocal	ScreenshotHandle	0	0	4	4
+ScreenshotReady_t	struct	8	8	8	2301	m_eResult	EResult	4	4	4	4
+ScreenshotRequested_t	struct	1	1	8	2302						
+SearchForGameProgressCallback_t	struct	40	40	8	5201	m_ullSearchID	ulong	0	0	8	8
+SearchForGameProgressCallback_t	struct	40	40	8	5201	m_eResult	EResult	8	8	4	4
+SearchForGameProgressCallback_t	struct	40	40	8	5201	m_lobbyID	CSteamID	12	12	8	8
+SearchForGameProgressCallback_t	struct	40	40	8	5201	m_steamIDEndedSearch	CSteamID	20	20	8	8
+SearchForGameProgressCallback_t	struct	40	40	8	5201	m_nSecondsRemainingEstimate	int	28	28	4	4
+SearchForGameProgressCallback_t	struct	40	40	8	5201	m_cPlayersSearching	int	32	32	4	4
+SearchForGameResultCallback_t	struct	32	32	8	5202	m_ullSearchID	ulong	0	0	8	8
+SearchForGameResultCallback_t	struct	32	32	8	5202	m_eResult	EResult	8	8	4	4
+SearchForGameResultCallback_t	struct	32	32	8	5202	m_nCountPlayersInGame	int	12	12	4	4
+SearchForGameResultCallback_t	struct	32	32	8	5202	m_nCountAcceptedGame	int	16	16	4	4
+SearchForGameResultCallback_t	struct	32	32	8	5202	m_steamIDHost	CSteamID	20	20	8	8
+SearchForGameResultCallback_t	struct	32	32	8	5202	m_bFinalCallback	bool	28	28	1	1
+SetUserItemVoteResult_t	struct	16	16	8	3408	m_nPublishedFileId	PublishedFileId_t	0	0	8	8
+SetUserItemVoteResult_t	struct	16	16	8	3408	m_eResult	EResult	8	8	4	4
+SetUserItemVoteResult_t	struct	16	16	8	3408	m_bVoteUp	bool	12	12	1	1
+SocketStatusCallback_t	struct	20	20	4	1201	m_hSocket	SNetSocket_t	0	0	4	4
+SocketStatusCallback_t	struct	20	20	4	1201	m_hListenSocket	SNetListenSocket_t	4	4	4	4
+SocketStatusCallback_t	struct	20	20	4	1201	m_steamIDRemote	CSteamID	8	8	8	8
+SocketStatusCallback_t	struct	20	20	4	1201	m_eSNetSocketState	int	16	16	4	4
+StartPlaytimeTrackingResult_t	struct	4	4	8	3410	m_eResult	EResult	0	0	4	4
+SteamAPICallCompleted_t	struct	16	16	8	703	m_hAsyncCall	SteamAPICall_t	0	0	8	8
+SteamAPICallCompleted_t	struct	16	16	8	703	m_iCallback	int	8	8	4	4
+SteamAPICallCompleted_t	struct	16	16	8	703	m_cubParam	uint	12	12	4	4
+SteamAPICall_t	struct	8	8	0		m_SteamAPICall	ulong	0	0	8	8
+SteamDatagramHostedAddress	struct	132	132	8		m_cbSize	int	0	0	4	4
+SteamDatagramHostedAddress	struct	132	132	8		m_data	byte[128]	4	4	128	128
+SteamDatagramRelayAuthTicket	struct	3240	3240	8		m_identityGameserver	SteamNetworkingIdentity	0	0	136	136
+SteamDatagramRelayAuthTicket	struct	3240	3240	8		m_identityAuthorizedClient	SteamNetworkingIdentity	136	136	136	136
+SteamDatagramRelayAuthTicket	struct	3240	3240	8		m_unPublicIP	uint	272	272	4	4
+SteamDatagramRelayAuthTicket	struct	3240	3240	8		m_rtimeTicketExpiry	RTime32	276	276	4	4
+SteamDatagramRelayAuthTicket	struct	3240	3240	8		m_routing	SteamDatagramHostedAddress	280	280	132	132
+SteamDatagramRelayAuthTicket	struct	3240	3240	8		m_nAppID	uint	412	412	4	4
+SteamDatagramRelayAuthTicket	struct	3240	3240	8		m_nRestrictToVirtualPort	int	416	416	4	4
+SteamDatagramRelayAuthTicket	struct	3240	3240	8		m_nExtraFields	int	420	420	4	4
+SteamDatagramRelayAuthTicket	struct	3240	3240	8		m_vecExtraFields	ExtraField[16]	424	424	2816	2816
+SteamIPAddress_t	struct	20	20	1		m_ip0	long	0	0	8	8
+SteamIPAddress_t	struct	20	20	1		m_ip1	long	8	8	8	8
+SteamIPAddress_t	struct	20	20	1		m_eType	ESteamIPType	16	16	4	4
+SteamInputActionEvent_t	struct	56	56	0		controllerHandle	InputHandle_t	0	0	8	8
+SteamInputActionEvent_t	struct	56	56	0		eEventType	ESteamInputActionEventType	8	8	4	4
+SteamInputActionEvent_t	struct	56	56	0		m_val	OptionValue	16	16	40	40
+SteamInputConfigurationLoaded_t	struct	40	40	8	2803	m_unAppID	AppId_t	0	0	4	4
+SteamInputConfigurationLoaded_t	struct	40	40	8	2803	m_ulDeviceHandle	InputHandle_t	8	8	8	8
+SteamInputConfigurationLoaded_t	struct	40	40	8	2803	m_ulMappingCreator	CSteamID	16	16	8	8
+SteamInputConfigurationLoaded_t	struct	40	40	8	2803	m_unMajorRevision	uint	24	24	4	4
+SteamInputConfigurationLoaded_t	struct	40	40	8	2803	m_unMinorRevision	uint	28	28	4	4
+SteamInputConfigurationLoaded_t	struct	40	40	8	2803	m_bUsesSteamInputAPI	bool	32	32	1	1
+SteamInputConfigurationLoaded_t	struct	40	40	8	2803	m_bUsesGamepadAPI	bool	33	33	1	1
+SteamInputDeviceConnected_t	struct	8	8	8	2801	m_ulConnectedDeviceHandle	InputHandle_t	0	0	8	8
+SteamInputDeviceDisconnected_t	struct	8	8	8	2802	m_ulDisconnectedDeviceHandle	InputHandle_t	0	0	8	8
+SteamInputGamepadSlotChange_t	struct	32	32	8	2804	m_unAppID	AppId_t	0	0	4	4
+SteamInputGamepadSlotChange_t	struct	32	32	8	2804	m_ulDeviceHandle	InputHandle_t	8	8	8	8
+SteamInputGamepadSlotChange_t	struct	32	32	8	2804	m_eDeviceType	ESteamInputType	16	16	4	4
+SteamInputGamepadSlotChange_t	struct	32	32	8	2804	m_nOldGamepadSlot	int	20	20	4	4
+SteamInputGamepadSlotChange_t	struct	32	32	8	2804	m_nNewGamepadSlot	int	24	24	4	4
+SteamInventoryDefinitionUpdate_t	struct	1	1	8	4702						
+SteamInventoryEligiblePromoItemDefIDs_t	struct	20	20	8	4703	m_result	EResult	0	0	4	4
+SteamInventoryEligiblePromoItemDefIDs_t	struct	20	20	8	4703	m_steamID	CSteamID	4	4	8	8
+SteamInventoryEligiblePromoItemDefIDs_t	struct	20	20	8	4703	m_numEligiblePromoItemDefs	int	12	12	4	4
+SteamInventoryEligiblePromoItemDefIDs_t	struct	20	20	8	4703	m_bCachedData	bool	16	16	1	1
+SteamInventoryFullUpdate_t	struct	4	4	8	4701	m_handle	SteamInventoryResult_t	0	0	4	4
+SteamInventoryRequestPricesResult_t	struct	8	8	8	4705	m_result	EResult	0	0	4	4
+SteamInventoryRequestPricesResult_t	struct	8	8	8	4705	m_rgchCurrency_	byte[4]	4	4	4	4
+SteamInventoryResultReady_t	struct	8	8	8	4700	m_handle	SteamInventoryResult_t	0	0	4	4
+SteamInventoryResultReady_t	struct	8	8	8	4700	m_result	EResult	4	4	4	4
+SteamInventoryResult_t	struct	4	4	0		m_SteamInventoryResult	int	0	0	4	4
+SteamInventoryStartPurchaseResult_t	struct	24	24	8	4704	m_result	EResult	0	0	4	4
+SteamInventoryStartPurchaseResult_t	struct	24	24	8	4704	m_ulOrderID	ulong	8	8	8	8
+SteamInventoryStartPurchaseResult_t	struct	24	24	8	4704	m_ulTransID	ulong	16	16	8	8
+SteamInventoryUpdateHandle_t	struct	8	8	0		m_SteamInventoryUpdateHandle	ulong	0	0	8	8
+SteamItemDef_t	struct	4	4	0		m_SteamItemDef	int	0	0	4	4
+SteamItemDetails_t	struct	16	16	8		m_itemId	SteamItemInstanceID_t	0	0	8	8
+SteamItemDetails_t	struct	16	16	8		m_iDefinition	SteamItemDef_t	8	8	4	4
+SteamItemDetails_t	struct	16	16	8		m_unQuantity	ushort	12	12	2	2
+SteamItemDetails_t	struct	16	16	8		m_unFlags	ushort	14	14	2	2
+SteamItemInstanceID_t	struct	8	8	0		m_SteamItemInstanceID	ulong	0	0	8	8
+SteamLeaderboardEntries_t	struct	8	8	0		m_SteamLeaderboardEntries	ulong	0	0	8	8
+SteamLeaderboard_t	struct	8	8	0		m_SteamLeaderboard	ulong	0	0	8	8
+SteamNetAuthenticationStatus_t	struct	260	260	8	1222	m_eAvail	ESteamNetworkingAvailability	0	0	4	4
+SteamNetAuthenticationStatus_t	struct	260	260	8	1222	m_debugMsg_	byte[256]	4	4	256	256
+SteamNetConnectionInfo_t	struct	696	696	8		m_identityRemote	SteamNetworkingIdentity	0	0	136	136
+SteamNetConnectionInfo_t	struct	696	696	8		m_nUserData	long	136	136	8	8
+SteamNetConnectionInfo_t	struct	696	696	8		m_hListenSocket	HSteamListenSocket	144	144	4	4
+SteamNetConnectionInfo_t	struct	696	696	8		m_addrRemote	SteamNetworkingIPAddr	148	148	18	18
+SteamNetConnectionInfo_t	struct	696	696	8		m__pad1	ushort	166	166	2	2
+SteamNetConnectionInfo_t	struct	696	696	8		m_idPOPRemote	SteamNetworkingPOPID	168	168	4	4
+SteamNetConnectionInfo_t	struct	696	696	8		m_idPOPRelay	SteamNetworkingPOPID	172	172	4	4
+SteamNetConnectionInfo_t	struct	696	696	8		m_eState	ESteamNetworkingConnectionState	176	176	4	4
+SteamNetConnectionInfo_t	struct	696	696	8		m_eEndReason	int	180	180	4	4
+SteamNetConnectionInfo_t	struct	696	696	8		m_szEndDebug_	byte[128]	184	184	128	128
+SteamNetConnectionInfo_t	struct	696	696	8		m_szConnectionDescription_	byte[128]	312	312	128	128
+SteamNetConnectionInfo_t	struct	696	696	8		m_nFlags	int	440	440	4	4
+SteamNetConnectionInfo_t	struct	696	696	8		reserved	uint[63]	444	444	252	252
+SteamNetConnectionRealTimeLaneStatus_t	struct	64	64	8		m_cbPendingUnreliable	int	0	0	4	4
+SteamNetConnectionRealTimeLaneStatus_t	struct	64	64	8		m_cbPendingReliable	int	4	4	4	4
+SteamNetConnectionRealTimeLaneStatus_t	struct	64	64	8		m_cbSentUnackedReliable	int	8	8	4	4
+SteamNetConnectionRealTimeLaneStatus_t	struct	64	64	8		_reservePad1	int	12	12	4	4
+SteamNetConnectionRealTimeLaneStatus_t	struct	64	64	8		m_usecQueueTime	SteamNetworkingMicroseconds	16	16	8	8
+SteamNetConnectionRealTimeLaneStatus_t	struct	64	64	8		reserved	uint[10]	24	24	40	40
+SteamNetConnectionRealTimeStatus_t	struct	120	120	8		m_eState	ESteamNetworkingConnectionState	0	0	4	4
+SteamNetConnectionRealTimeStatus_t	struct	120	120	8		m_nPing	int	4	4	4	4
+SteamNetConnectionRealTimeStatus_t	struct	120	120	8		m_flConnectionQualityLocal	float	8	8	4	4
+SteamNetConnectionRealTimeStatus_t	struct	120	120	8		m_flConnectionQualityRemote	float	12	12	4	4
+SteamNetConnectionRealTimeStatus_t	struct	120	120	8		m_flOutPacketsPerSec	float	16	16	4	4
+SteamNetConnectionRealTimeStatus_t	struct	120	120	8		m_flOutBytesPerSec	float	20	20	4	4
+SteamNetConnectionRealTimeStatus_t	struct	120	120	8		m_flInPacketsPerSec	float	24	24	4	4
+SteamNetConnectionRealTimeStatus_t	struct	120	120	8		m_flInBytesPerSec	float	28	28	4	4
+SteamNetConnectionRealTimeStatus_t	struct	120	120	8		m_nSendRateBytesPerSecond	int	32	32	4	4
+SteamNetConnectionRealTimeStatus_t	struct	120	120	8		m_cbPendingUnreliable	int	36	36	4	4
+SteamNetConnectionRealTimeStatus_t	struct	120	120	8		m_cbPendingReliable	int	40	40	4	4
+SteamNetConnectionRealTimeStatus_t	struct	120	120	8		m_cbSentUnackedReliable	int	44	44	4	4
+SteamNetConnectionRealTimeStatus_t	struct	120	120	8		m_usecQueueTime	SteamNetworkingMicroseconds	48	48	8	8
+SteamNetConnectionRealTimeStatus_t	struct	120	120	8		reserved	uint[16]	56	56	64	64
+SteamNetConnectionStatusChangedCallback_t	struct	712	712	8	1221	m_hConn	HSteamNetConnection	0	0	4	4
+SteamNetConnectionStatusChangedCallback_t	struct	712	712	8	1221	m_info	SteamNetConnectionInfo_t	8	8	696	696
+SteamNetConnectionStatusChangedCallback_t	struct	712	712	8	1221	m_eOldState	ESteamNetworkingConnectionState	704	704	4	4
+SteamNetworkPingLocation_t	struct	512	512	8		m_data	byte[512]	0	0	512	512
+SteamNetworkingConfigValue_t	struct	40	48	0		m_eValue	ESteamNetworkingConfigValue	0	0	4	4
+SteamNetworkingConfigValue_t	struct	40	48	0		m_eDataType	ESteamNetworkingConfigDataType	4	4	4	4
+SteamNetworkingConfigValue_t	struct	40	48	0		m_val	OptionValue	8	8	32	40
+SteamNetworkingErrMsg	struct	1024	1024	0		m_SteamNetworkingErrMsg	byte[1024]	0	0	1024	1024
+SteamNetworkingFakeIPResult_t	struct	160	160	8	1223	m_eResult	EResult	0	0	4	4
+SteamNetworkingFakeIPResult_t	struct	160	160	8	1223	m_identity	SteamNetworkingIdentity	4	4	136	136
+SteamNetworkingFakeIPResult_t	struct	160	160	8	1223	m_unIP	uint	140	140	4	4
+SteamNetworkingFakeIPResult_t	struct	160	160	8	1223	m_unPorts	ushort[8]	144	144	16	16
+SteamNetworkingIPAddr	struct	18	18	1		m_ipv6	byte[16]	0	0	16	16
+SteamNetworkingIPAddr	struct	18	18	1		m_port	ushort	16	16	2	2
+SteamNetworkingIdentity	struct	136	136	1		m_eType	ESteamNetworkingIdentityType	0	0	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_cbSize	int	4	4	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved0	uint	8	8	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved1	uint	12	12	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved2	uint	16	16	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved3	uint	20	20	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved4	uint	24	24	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved5	uint	28	28	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved6	uint	32	32	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved7	uint	36	36	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved8	uint	40	40	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved9	uint	44	44	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved10	uint	48	48	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved11	uint	52	52	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved12	uint	56	56	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved13	uint	60	60	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved14	uint	64	64	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved15	uint	68	68	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved16	uint	72	72	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved17	uint	76	76	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved18	uint	80	80	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved19	uint	84	84	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved20	uint	88	88	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved21	uint	92	92	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved22	uint	96	96	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved23	uint	100	100	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved24	uint	104	104	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved25	uint	108	108	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved26	uint	112	112	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved27	uint	116	116	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved28	uint	120	120	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved29	uint	124	124	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved30	uint	128	128	4	4
+SteamNetworkingIdentity	struct	136	136	1		m_reserved31	uint	132	132	4	4
+SteamNetworkingMessage_t	struct	208	216	0		m_pData	IntPtr	0	0	4	8
+SteamNetworkingMessage_t	struct	208	216	0		m_cbSize	int	4	8	4	4
+SteamNetworkingMessage_t	struct	208	216	0		m_conn	HSteamNetConnection	8	12	4	4
+SteamNetworkingMessage_t	struct	208	216	0		m_identityPeer	SteamNetworkingIdentity	12	16	136	136
+SteamNetworkingMessage_t	struct	208	216	0		m_nConnUserData	long	152	152	8	8
+SteamNetworkingMessage_t	struct	208	216	0		m_usecTimeReceived	SteamNetworkingMicroseconds	160	160	8	8
+SteamNetworkingMessage_t	struct	208	216	0		m_nMessageNumber	long	168	168	8	8
+SteamNetworkingMessage_t	struct	208	216	0		m_pfnFreeData	IntPtr	176	176	4	8
+SteamNetworkingMessage_t	struct	208	216	0		m_pfnRelease	IntPtr	180	184	4	8
+SteamNetworkingMessage_t	struct	208	216	0		m_nChannel	int	184	192	4	4
+SteamNetworkingMessage_t	struct	208	216	0		m_nFlags	int	188	196	4	4
+SteamNetworkingMessage_t	struct	208	216	0		m_nUserData	long	192	200	8	8
+SteamNetworkingMessage_t	struct	208	216	0		m_idxLane	ushort	200	208	2	2
+SteamNetworkingMessage_t	struct	208	216	0		_pad1__	ushort	202	210	2	2
+SteamNetworkingMessagesSessionFailed_t	struct	696	696	8	1252	m_info	SteamNetConnectionInfo_t	0	0	696	696
+SteamNetworkingMessagesSessionRequest_t	struct	136	136	8	1251	m_identityRemote	SteamNetworkingIdentity	0	0	136	136
+SteamNetworkingMicroseconds	struct	8	8	0		m_SteamNetworkingMicroseconds	long	0	0	8	8
+SteamNetworkingPOPID	struct	4	4	0		m_SteamNetworkingPOPID	uint	0	0	4	4
+SteamParamStringArray_t	struct	8	16	8		m_ppStrings	IntPtr	0	0	4	8
+SteamParamStringArray_t	struct	8	16	8		m_nNumStrings	int	4	8	4	4
+SteamParentalSettingsChanged_t	struct	1	1	0	5001						
+SteamPartyBeaconLocation_t	struct	16	16	8		m_eType	ESteamPartyBeaconLocationType	0	0	4	4
+SteamPartyBeaconLocation_t	struct	16	16	8		m_ulLocationID	ulong	8	8	8	8
+SteamRelayNetworkStatus_t	struct	272	272	0	1281	m_eAvail	ESteamNetworkingAvailability	0	0	4	4
+SteamRelayNetworkStatus_t	struct	272	272	0	1281	m_bPingMeasurementInProgress	int	4	4	4	4
+SteamRelayNetworkStatus_t	struct	272	272	0	1281	m_eAvailNetworkConfig	ESteamNetworkingAvailability	8	8	4	4
+SteamRelayNetworkStatus_t	struct	272	272	0	1281	m_eAvailAnyRelay	ESteamNetworkingAvailability	12	12	4	4
+SteamRelayNetworkStatus_t	struct	272	272	0	1281	m_debugMsg_	byte[256]	16	16	256	256
+SteamRemotePlaySessionConnected_t	struct	4	4	8	5701	m_unSessionID	RemotePlaySessionID_t	0	0	4	4
+SteamRemotePlaySessionDisconnected_t	struct	4	4	8	5702	m_unSessionID	RemotePlaySessionID_t	0	0	4	4
+SteamRemotePlayTogetherGuestInvite_t	struct	1024	1024	8	5703	m_szConnectURL_	byte[1024]	0	0	1024	1024
+SteamServerConnectFailure_t	struct	8	8	8	102	m_eResult	EResult	0	0	4	4
+SteamServerConnectFailure_t	struct	8	8	8	102	m_bStillRetrying	bool	4	4	1	1
+SteamServersConnected_t	struct	1	1	8	101						
+SteamServersDisconnected_t	struct	4	4	8	103	m_eResult	EResult	0	0	4	4
+SteamShutdown_t	struct	1	1	8	704						
+SteamTimelineEventRecordingExists_t	struct	16	16	8	6002	m_ulEventID	ulong	0	0	8	8
+SteamTimelineEventRecordingExists_t	struct	16	16	8	6002	m_bRecordingExists	bool	8	8	1	1
+SteamTimelineGamePhaseRecordingExists_t	struct	88	88	8	6001	m_rgchPhaseID_	byte[64]	0	0	64	64
+SteamTimelineGamePhaseRecordingExists_t	struct	88	88	8	6001	m_ulRecordingMS	ulong	64	64	8	8
+SteamTimelineGamePhaseRecordingExists_t	struct	88	88	8	6001	m_ulLongestClipMS	ulong	72	72	8	8
+SteamTimelineGamePhaseRecordingExists_t	struct	88	88	8	6001	m_unClipCount	uint	80	80	4	4
+SteamTimelineGamePhaseRecordingExists_t	struct	88	88	8	6001	m_unScreenshotCount	uint	84	84	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_nPublishedFileId	PublishedFileId_t	0	0	8	8
+SteamUGCDetails_t	struct	9784	9784	8		m_eResult	EResult	8	8	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_eFileType	EWorkshopFileType	12	12	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_nCreatorAppID	AppId_t	16	16	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_nConsumerAppID	AppId_t	20	20	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_rgchTitle_	byte[129]	24	24	129	129
+SteamUGCDetails_t	struct	9784	9784	8		m_rgchDescription_	byte[8000]	153	153	8000	8000
+SteamUGCDetails_t	struct	9784	9784	8		m_ulSteamIDOwner	ulong	8160	8160	8	8
+SteamUGCDetails_t	struct	9784	9784	8		m_rtimeCreated	uint	8168	8168	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_rtimeUpdated	uint	8172	8172	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_rtimeAddedToUserList	uint	8176	8176	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_eVisibility	ERemoteStoragePublishedFileVisibility	8180	8180	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_bBanned	bool	8184	8184	1	1
+SteamUGCDetails_t	struct	9784	9784	8		m_bAcceptedForUse	bool	8185	8185	1	1
+SteamUGCDetails_t	struct	9784	9784	8		m_bTagsTruncated	bool	8186	8186	1	1
+SteamUGCDetails_t	struct	9784	9784	8		m_rgchTags_	byte[1025]	8187	8187	1025	1025
+SteamUGCDetails_t	struct	9784	9784	8		m_hFile	UGCHandle_t	9216	9216	8	8
+SteamUGCDetails_t	struct	9784	9784	8		m_hPreviewFile	UGCHandle_t	9224	9224	8	8
+SteamUGCDetails_t	struct	9784	9784	8		m_pchFileName_	byte[260]	9232	9232	260	260
+SteamUGCDetails_t	struct	9784	9784	8		m_nFileSize	int	9492	9492	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_nPreviewFileSize	int	9496	9496	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_rgchURL_	byte[256]	9500	9500	256	256
+SteamUGCDetails_t	struct	9784	9784	8		m_unVotesUp	uint	9756	9756	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_unVotesDown	uint	9760	9760	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_flScore	float	9764	9764	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_unNumChildren	uint	9768	9768	4	4
+SteamUGCDetails_t	struct	9784	9784	8		m_ulTotalFilesSize	ulong	9776	9776	8	8
+SteamUGCQueryCompleted_t	struct	280	280	8	3401	m_handle	UGCQueryHandle_t	0	0	8	8
+SteamUGCQueryCompleted_t	struct	280	280	8	3401	m_eResult	EResult	8	8	4	4
+SteamUGCQueryCompleted_t	struct	280	280	8	3401	m_unNumResultsReturned	uint	12	12	4	4
+SteamUGCQueryCompleted_t	struct	280	280	8	3401	m_unTotalMatchingResults	uint	16	16	4	4
+SteamUGCQueryCompleted_t	struct	280	280	8	3401	m_bCachedData	bool	20	20	1	1
+SteamUGCQueryCompleted_t	struct	280	280	8	3401	m_rgchNextCursor_	byte[256]	21	21	256	256
+SteamUGCRequestUGCDetailsResult_t	struct	9792	9792	8	3402	m_details	SteamUGCDetails_t	0	0	9784	9784
+SteamUGCRequestUGCDetailsResult_t	struct	9792	9792	8	3402	m_bCachedData	bool	9784	9784	1	1
+StopPlaytimeTrackingResult_t	struct	4	4	8	3411	m_eResult	EResult	0	0	4	4
+StoreAuthURLResponse_t	struct	512	512	8	165	m_szURL_	byte[512]	0	0	512	512
+SubmitItemUpdateResult_t	struct	16	16	8	3404	m_eResult	EResult	0	0	4	4
+SubmitItemUpdateResult_t	struct	16	16	8	3404	m_bUserNeedsToAcceptWorkshopLegalAgreement	bool	4	4	1	1
+SubmitItemUpdateResult_t	struct	16	16	8	3404	m_nPublishedFileId	PublishedFileId_t	8	8	8	8
+SubmitPlayerResultResultCallback_t	struct	24	24	8	5214	m_eResult	EResult	0	0	4	4
+SubmitPlayerResultResultCallback_t	struct	24	24	8	5214	ullUniqueGameID	ulong	8	8	8	8
+SubmitPlayerResultResultCallback_t	struct	24	24	8	5214	steamIDPlayer	CSteamID	16	16	8	8
+TimedTrialStatus_t	struct	16	16	8	1030	m_unAppID	AppId_t	0	0	4	4
+TimedTrialStatus_t	struct	16	16	8	1030	m_bIsOffline	bool	4	4	1	1
+TimedTrialStatus_t	struct	16	16	8	1030	m_unSecondsAllowed	uint	8	8	4	4
+TimedTrialStatus_t	struct	16	16	8	1030	m_unSecondsPlayed	uint	12	12	4	4
+TimelineEventHandle_t	struct	8	8	0		m_TimelineEventHandle	ulong	0	0	8	8
+UGCFileWriteStreamHandle_t	struct	8	8	0		m_UGCFileWriteStreamHandle	ulong	0	0	8	8
+UGCHandle_t	struct	8	8	0		m_UGCHandle	ulong	0	0	8	8
+UGCQueryHandle_t	struct	8	8	0		m_UGCQueryHandle	ulong	0	0	8	8
+UGCUpdateHandle_t	struct	8	8	0		m_UGCUpdateHandle	ulong	0	0	8	8
+UnreadChatMessagesChanged_t	struct	1	1	8	348						
+UserAchievementIconFetched_t	struct	144	144	8	1109	m_nGameID	CGameID	0	0	8	8
+UserAchievementIconFetched_t	struct	144	144	8	1109	m_rgchAchievementName_	byte[128]	8	8	128	128
+UserAchievementIconFetched_t	struct	144	144	8	1109	m_bAchieved	bool	136	136	1	1
+UserAchievementIconFetched_t	struct	144	144	8	1109	m_nIconHandle	int	140	140	4	4
+UserAchievementStored_t	struct	152	152	8	1103	m_nGameID	ulong	0	0	8	8
+UserAchievementStored_t	struct	152	152	8	1103	m_bGroupAchievement	bool	8	8	1	1
+UserAchievementStored_t	struct	152	152	8	1103	m_rgchAchievementName_	byte[128]	9	9	128	128
+UserAchievementStored_t	struct	152	152	8	1103	m_nCurProgress	uint	140	140	4	4
+UserAchievementStored_t	struct	152	152	8	1103	m_nMaxProgress	uint	144	144	4	4
+UserFavoriteItemsListChanged_t	struct	16	16	8	3407	m_nPublishedFileId	PublishedFileId_t	0	0	8	8
+UserFavoriteItemsListChanged_t	struct	16	16	8	3407	m_eResult	EResult	8	8	4	4
+UserFavoriteItemsListChanged_t	struct	16	16	8	3407	m_bWasAddRequest	bool	12	12	1	1
+UserStatsReceived_t	struct	24	24	8	1101	m_nGameID	ulong	0	0	8	8
+UserStatsReceived_t	struct	24	24	8	1101	m_eResult	EResult	8	8	4	4
+UserStatsReceived_t	struct	24	24	8	1101	m_steamIDUser	CSteamID	12	12	8	8
+UserStatsStored_t	struct	16	16	8	1102	m_nGameID	ulong	0	0	8	8
+UserStatsStored_t	struct	16	16	8	1102	m_eResult	EResult	8	8	4	4
+UserStatsUnloaded_t	struct	8	8	8	1108	m_steamIDUser	CSteamID	0	0	8	8
+UserSubscribedItemsListChanged_t	struct	4	4	8	3418	m_nAppID	AppId_t	0	0	4	4
+ValidateAuthTicketResponse_t	struct	20	20	4	143	m_SteamID	CSteamID	0	0	8	8
+ValidateAuthTicketResponse_t	struct	20	20	4	143	m_eAuthSessionResponse	EAuthSessionResponse	8	8	4	4
+ValidateAuthTicketResponse_t	struct	20	20	4	143	m_OwnerSteamID	CSteamID	12	12	8	8
+VolumeHasChanged_t	struct	4	4	8	4002	m_flNewVolume	float	0	0	4	4
+WorkshopEULAStatus_t	struct	20	20	8	3420	m_eResult	EResult	0	0	4	4
+WorkshopEULAStatus_t	struct	20	20	8	3420	m_nAppID	AppId_t	4	4	4	4
+WorkshopEULAStatus_t	struct	20	20	8	3420	m_unVersion	uint	8	8	4	4
+WorkshopEULAStatus_t	struct	20	20	8	3420	m_rtAction	RTime32	12	12	4	4
+WorkshopEULAStatus_t	struct	20	20	8	3420	m_bAccepted	bool	16	16	1	1
+WorkshopEULAStatus_t	struct	20	20	8	3420	m_bNeedsAction	bool	17	17	1	1
+gameserveritem_t	class	372	372	4		m_NetAdr	servernetadr_t	0	0	8	8
+gameserveritem_t	class	372	372	4		m_nPing	int	8	8	4	4
+gameserveritem_t	class	372	372	4		m_bHadSuccessfulResponse	bool	12	12	1	1
+gameserveritem_t	class	372	372	4		m_bDoNotRefresh	bool	13	13	1	1
+gameserveritem_t	class	372	372	4		m_szGameDir	byte[32]	14	14	32	32
+gameserveritem_t	class	372	372	4		m_szMap	byte[32]	46	46	32	32
+gameserveritem_t	class	372	372	4		m_szGameDescription	byte[64]	78	78	64	64
+gameserveritem_t	class	372	372	4		m_nAppID	uint	144	144	4	4
+gameserveritem_t	class	372	372	4		m_nPlayers	int	148	148	4	4
+gameserveritem_t	class	372	372	4		m_nMaxPlayers	int	152	152	4	4
+gameserveritem_t	class	372	372	4		m_nBotPlayers	int	156	156	4	4
+gameserveritem_t	class	372	372	4		m_bPassword	bool	160	160	1	1
+gameserveritem_t	class	372	372	4		m_bSecure	bool	161	161	1	1
+gameserveritem_t	class	372	372	4		m_ulTimeLastPlayed	uint	164	164	4	4
+gameserveritem_t	class	372	372	4		m_nServerVersion	int	168	168	4	4
+gameserveritem_t	class	372	372	4		m_szServerName	byte[64]	172	172	64	64
+gameserveritem_t	class	372	372	4		m_szGameTags	byte[128]	236	236	128	128
+gameserveritem_t	class	372	372	4		m_steamID	CSteamID	364	364	8	8
+servernetadr_t	struct	8	8	0		m_usConnectionPort	ushort	0	0	2	2
+servernetadr_t	struct	8	8	0		m_usQueryPort	ushort	2	2	2	2
+servernetadr_t	struct	8	8	0		m_unIP	uint	4	4	4	4
