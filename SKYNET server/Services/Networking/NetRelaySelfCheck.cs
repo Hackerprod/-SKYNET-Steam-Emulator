@@ -152,6 +152,70 @@ public static class NetRelaySelfCheck
             check(echoed.SequenceEqual(rawSent), "raw flow: bytes echoed unchanged");
         }
 
+        // Split starts: a ClientHello delivered in pieces must still be handled as TLS; a split plain request as plain; a stalled start is closed.
+        foreach (var plan in new[] { new[] { 1 }, new[] { 1, 4 }, new[] { 2, 3, 7 } })
+        {
+            var name = "split" + string.Join("-", plan) + ".test";
+            using var raw = new TcpClient { NoDelay = true };
+            await raw.ConnectAsync(IPAddress.Loopback, relay.Port);
+            var ns = raw.GetStream();
+            await ns.WriteAsync(Encoding.ASCII.GetBytes(NetRelayPreamble.Format("127.0.0.1", tlsUpstream.Port, null, Session, 11)));
+            using var ssl = new SslStream(new SplitWriteStream(ns, plan), false, (_, cert, _, _) => cert != null && ChainsToCa(ca, new X509Certificate2(cert)));
+            var ok = false;
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+                await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = name, ApplicationProtocols = [SslApplicationProtocol.Http11] }, cts.Token);
+                ok = true;
+            }
+            catch (Exception ex)
+            {
+                log("  split handshake error: " + ex.Message);
+            }
+
+            check(ok, "split ClientHello (" + string.Join("+", plan) + (plan.Length == 1 ? " byte at a time" : " byte segments, then the rest") + ") handshakes as TLS");
+            if (ok)
+            {
+                await ssl.WriteAsync(Encoding.ASCII.GetBytes("GET /hello HTTP/1.1\r\nHost: " + name + "\r\nConnection: close\r\n\r\n"));
+                var text = await ReadAllTextAsync(ssl);
+                check(text.StartsWith("HTTP/1.1 200", StringComparison.Ordinal) && text.EndsWith("hello", StringComparison.Ordinal), "split ClientHello (" + string.Join("+", plan) + "): request served through the TLS flow");
+            }
+        }
+
+        using (var raw = new TcpClient { NoDelay = true })
+        {
+            await raw.ConnectAsync(IPAddress.Loopback, relay.Port);
+            var ns = raw.GetStream();
+            await ns.WriteAsync(Encoding.ASCII.GetBytes(NetRelayPreamble.Format("127.0.0.1", plainUpstream.Port, null, Session, 12)));
+            foreach (var part in new[] { "G", "ET /hel", "lo HTTP/1.1\r\nHost: split.plain\r\n", "Connection: close\r\n\r\n" })
+            {
+                await ns.WriteAsync(Encoding.ASCII.GetBytes(part));
+                await ns.FlushAsync();
+                await Task.Delay(150);
+            }
+
+            var text = await ReadAllTextAsync(ns);
+            check(text.StartsWith("HTTP/1.1 200", StringComparison.Ordinal) && text.EndsWith("hello", StringComparison.Ordinal), "split plain HTTP request is handled as plain");
+        }
+
+        var savedTimeout = NetRelayConnection.SniffTimeout;
+        NetRelayConnection.SniffTimeout = TimeSpan.FromSeconds(1.5);
+        try
+        {
+            using var raw = new TcpClient { NoDelay = true };
+            await raw.ConnectAsync(IPAddress.Loopback, relay.Port);
+            var ns = raw.GetStream();
+            await ns.WriteAsync(Encoding.ASCII.GetBytes(NetRelayPreamble.Format("127.0.0.1", tlsUpstream.Port, null, Session, 13)));
+            await ns.WriteAsync(new byte[] { 0x16, 0x03 });
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var closed = await ReadsEofAsync(ns);
+            check(closed && watch.Elapsed < TimeSpan.FromSeconds(7), "stalled TLS start (2 bytes, then nothing) is closed at the sniff timeout (" + (int)watch.ElapsedMilliseconds + " ms)");
+        }
+        finally
+        {
+            NetRelayConnection.SniffTimeout = savedTimeout;
+        }
+
         // Refusals.
         using (var bad = new TcpClient())
         {
@@ -231,6 +295,77 @@ public static class NetRelaySelfCheck
         check((long)((Dictionary<string, object?>)((Dictionary<string, object?>)fresh.Info("ing")["files"]!)["gc"]!)["records"]! == 4, "info: counts recomputed from disk by a new store");
         check(store.List().Any(s => (string?)s["session"] == "ing") && store.List().Any(s => (string?)s["session"] == Session), "list: sessions listed");
         log("TLS upstream certificate used by the fake upstream: " + upstreamCert.Subject + " (not trusted by the relay clients, not validated by the relay)");
+    }
+
+    /// <summary>Writes the first write call in pieces of the planned sizes (then the rest of that call as one piece), flushing and pausing between pieces.</summary>
+    private sealed class SplitWriteStream(Stream inner, int[] plan) : Stream
+    {
+        private bool _done;
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_done)
+            {
+                await inner.WriteAsync(buffer, cancellationToken);
+                return;
+            }
+
+            _done = true;
+            var pos = 0;
+            while (pos < buffer.Length)
+            {
+                // A single-entry plan means one byte at a time for the whole write.
+                var take = plan.Length == 1 ? 1 : NextSize(pos, buffer.Length);
+                await inner.WriteAsync(buffer.Slice(pos, take), cancellationToken);
+                await inner.FlushAsync(cancellationToken);
+                if (pos < 12)
+{await Task.Delay(30, cancellationToken);}
+
+                pos += take;
+            }
+        }
+
+        private int _step;
+
+        private int NextSize(int pos, int length)
+            => _step < plan.Length ? plan[_step++] : length - pos;
+
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override void Write(byte[] buffer, int offset, int count) => WriteAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => inner.ReadAsync(buffer, cancellationToken);
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => inner.ReadAsync(buffer, offset, count, cancellationToken);
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+        public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+        public override void Flush() => inner.Flush();
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+    }
+
+    private static async Task<string> ReadAllTextAsync(Stream stream)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var ms = new MemoryStream();
+        var buf = new byte[4096];
+        try
+        {
+            int n;
+            while ((n = await stream.ReadAsync(buf, cts.Token)) > 0)
+            {
+                ms.Write(buf, 0, n);
+            }
+        }
+        catch (Exception)
+        {
+        }
+
+        return Encoding.ASCII.GetString(ms.ToArray());
     }
 
     /// <summary>Relay log lines (including handled connection errors) are shown in the check output.</summary>
