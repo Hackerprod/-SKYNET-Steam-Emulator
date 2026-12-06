@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Injection spike driver (S0b), 64-bit like the launcher. Links the launcher's real HookInjector.cs, HiddenStart.cs, LongPath.cs (and the two tiny helpers they call, HookShadow.cs and
+    FileUnblocker.cs) UNCHANGED; Shims.cs supplies only the types they need from the rest of the launcher. The spike hook is built as SKYNET.Hook.dll into this folder:
+    that file name is the only substitution of the hook path. Never shipped.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>InjectSpike.Driver</AssemblyName>
+    <RootNamespace>InjectSpike.Driver</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <PackageReference Include="EasyHook" Version="2.7.7097" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\HookInjector.cs" Link="Launcher\HookInjector.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\HiddenStart.cs" Link="Launcher\HiddenStart.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\LongPath.cs" Link="Launcher\LongPath.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\HookShadow.cs" Link="Launcher\HookShadow.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\FileUnblocker.cs" Link="Launcher\FileUnblocker.cs" />
+    <!-- The spike hook (x86) is built separately (dotnet build of InjectSpike.Hook32) and copied beside the driver as SKYNET.Hook.dll by the run script. -->
+  </ItemGroup>
+</Project>

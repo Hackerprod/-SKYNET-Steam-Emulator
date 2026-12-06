@@ -1,0 +1,42 @@
+// Only what the linked launcher sources (HookInjector, HiddenStart, LongPath, HookShadow, FileUnblocker) need from the rest of the launcher. Compiled into the driver only.
+namespace SKYNET.Client
+{
+    internal static class App
+    {
+        internal static readonly object Gate = new object();
+        internal static string? LogPath;
+        /// <summary>The launcher's App.LogToFile writes launcher.log in the owner's config folder; the spike writes into its own file (never the real one).</summary>
+        internal static void LogToFile(string msg)
+        {
+            lock (Gate)
+            {
+                try { if (LogPath != null) System.IO.File.AppendAllText(LogPath, System.DateTimeOffset.Now.ToString("HH:mm:ss.fff") + "  " + msg + System.Environment.NewLine); } catch { }
+            }
+        }
+    }
+}
+
+namespace SKYNET.Client.Models
+{
+    internal sealed class GameEntry { public uint AppId { get; set; } public string ExecutablePath { get; set; } = ""; }
+
+    internal sealed class GameCompatHint { public System.Collections.Generic.List<string> InjectAfterModules { get; set; } = new System.Collections.Generic.List<string>(); public int InjectSettleMs { get; set; } }
+}
+
+namespace SKYNET.Client.Services
+{
+    internal sealed class LaunchOptions
+    {
+        public string Role { get; set; } = "client";
+        public string LogSuffix { get; set; } = "";
+        public bool Hidden { get; set; }
+        public SKYNET.Client.Models.GameCompatHint? Compat { get; set; }
+    }
+
+    /// <summary>The launcher's IniWriter.SkynetDir is "&lt;game folder&gt;\SKYNET"; the spike redirects the hook's log folder into scratch so nothing is written beside a game.</summary>
+    internal static class IniWriter
+    {
+        internal static string OutDir = "";
+        internal static string SkynetDir(SKYNET.Client.Models.GameEntry game) => OutDir;
+    }
+}
