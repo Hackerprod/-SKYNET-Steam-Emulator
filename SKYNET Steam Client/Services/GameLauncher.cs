@@ -169,6 +169,7 @@ public sealed class GameLauncher
             try
             {
                 var der = Task.Run(() => App.Server.GetNetRelayCaAsync(trustServer)).GetAwaiter().GetResult();
+                // trustServer is IniWriter.ResolveServerUrl: the server URL of the launcher's own settings, the same one that gave the module list and the thumbprint.
                 monoTrust = der == null ? null : MonoRelayTrust.Place(der, trustInfo.CaThumbprint);
                 App.LogToFile(monoTrust != null ? $"launch: relay CA placed in Mono's user store for this run ({monoTrust.Path})" : "launch: relay CA not placed for Mono (the server gave no matching certificate)"); // i18n-ignore: launcher.log line, English by design
             }
@@ -202,7 +203,7 @@ public sealed class GameLauncher
             }
             proc.EnableRaisingEvents = true;
             var trustHold = monoTrust;
-            proc.Exited += (_, _) => { trustHold?.Release(); GameExited?.Invoke(game); };
+            proc.Exited += (_, _) => { if (trustHold != null) { trustHold.Release(); App.LogToFile("relay CA file removed from Mono's user store (the game ended)"); } GameExited?.Invoke(game); }; // i18n-ignore: launcher.log line, English by design
             if (proc.HasExited) trustHold?.Release();
             observer?.Attach(proc);
             if (!options.Hidden && !options.ObserveOnly)

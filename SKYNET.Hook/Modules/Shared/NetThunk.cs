@@ -7,7 +7,7 @@ namespace SKYNET.Hook;
 /// A managed detour cannot: the CLR clears the thread's last error when the detour returns to native code (measured on Windows 10 and 11: a managed detour that called
 /// WSASetLastError(10035) returns to its caller with last error 0, so a non-blocking connect looked like a failed connect, curl reported "Could not connect", and the relay
 /// never got its preamble). So the hook points at a small native stub that forwards the arguments to the managed detour and, as the very last thing before returning, sets the
-/// last error the detour left with <see cref="Error"/> (an unset value leaves the error alone). The stub keeps the arguments (up to 10) and the result. x86 twin: a stdcall stub (arguments pushed again right to left, the callee pops them, `ret 4*N`), which also switches the x87 control word to the CLR's 0x027F for the managed call and restores the caller's before returning.
+/// last error the detour left with <see cref="Error"/> (a detour that sets none leaves the error at 0: TlsGetValue clears it; every detour sets one through Keep or Error). The stub keeps the arguments (up to 10) and the result. x86 twin: a stdcall stub (arguments pushed again right to left, the callee pops them, `ret 4*N`), which also saves and restores MXCSR and switches the x87 control word to the CLR's 0x027F for the managed call and restores the caller's before returning.
 /// Detours read the error of a real call with Marshal.GetLastWin32Error (their delegate types are SetLastError = true) and return through <see cref="Keep"/> or <see cref="Error"/>.
 /// </summary>
 internal static class NetThunk
@@ -61,7 +61,7 @@ internal static class NetThunk
 
 #if SKYNET_X86
     /// <summary>
-    /// x86 stdcall stub for a detour of <paramref name="n"/> 32-bit arguments (4 bytes each). Frame: [ebp-4] result, [ebp-8] the caller's x87 control word, [ebp-12] pending error, [ebp-16] the CLR control word.
+    /// x86 stdcall stub for a detour of <paramref name="n"/> 32-bit arguments (4 bytes each). Frame: [ebp-4] result, [ebp-8] the caller's x87 control word, [ebp-12] pending error, [ebp-16] the CLR control word, [ebp-20] the caller's MXCSR.
     /// The managed delegate is stdcall too (the callee pops what the stub pushed); the stub itself returns with `ret 4*n`.
     /// </summary>
     internal static byte[] Build32(int n, IntPtr target, uint slot, IntPtr tlsGet, IntPtr tlsSet, IntPtr setLastError)
@@ -71,7 +71,8 @@ internal static class NetThunk
         void Imm32(int v) { c.AddRange(BitConverter.GetBytes(v)); }
         B(0x55);                                                   // push ebp
         B(0x89, 0xE5);                                             // mov ebp, esp
-        B(0x83, 0xEC, 0x10);                                       // sub esp, 16
+        B(0x83, 0xEC, 0x14);                                       // sub esp, 20
+        B(0x0F, 0xAE, 0x5D, 0xEC);                                 // stmxcsr [ebp-20]   (the caller's SSE control/status word)
         B(0xD9, 0x7D, 0xF8);                                       // fnstcw [ebp-8]
         B(0xC7, 0x45, 0xF0); Imm32(0x027F);                        // mov dword [ebp-16], 0x027F
         B(0xD9, 0x6D, 0xF0);                                       // fldcw [ebp-16]
@@ -80,6 +81,7 @@ internal static class NetThunk
         B(0xFF, 0xD0);                                             // call eax        (stdcall: pops the arguments)
         B(0x89, 0x45, 0xFC);                                       // mov [ebp-4], eax
         B(0xD9, 0x6D, 0xF8);                                       // fldcw [ebp-8]   (the game's control word again before anything else)
+        B(0x0F, 0xAE, 0x55, 0xEC);                                 // ldmxcsr [ebp-20]
         B(0x68); Imm32((int)slot);                                 // push slot
         B(0xB8); Imm32(tlsGet.ToInt32());                          // mov eax, TlsGetValue
         B(0xFF, 0xD0);                                             // call eax

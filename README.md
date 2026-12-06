@@ -106,7 +106,7 @@ Server (default `http://0.0.0.0:27080`, UI and API; UDP discovery on `27081`):
 dotnet run --project "SKYNET server\SKYNET server.csproj"
 ```
 
-Launcher: start `SKYNET Steam Client.exe`, add a game executable (an x64 or 32-bit exe, the PE header picks the hook; the AppID comes from `steam_appid.txt` next to the exe, else from the library entry, and a launch without one is refused; a 32-bit game runs as a client only, without network or GC capture (the relay of the server's backend modules works; for a Unity Mono game the launcher puts the relay CA in Mono's per-user store for the length of the run), and is not started when `SKYNET.Hook.x86.dll` is missing beside the launcher), set the server URL in Options (or let it discover the server on the LAN) and press play. Headless:
+Launcher: start `SKYNET Steam Client.exe`, add a game executable (an x64 or 32-bit exe, the PE header picks the hook; the AppID comes from `steam_appid.txt` next to the exe, else from the library entry, and a launch without one is refused; a 32-bit game runs as a client only, without network or GC capture (the relay of the server's backend modules works; for a Unity Mono game the launcher puts the public relay CA of the configured server in Mono's per-user store, `%APPDATA%\.mono\certs\Trust`, for the length of the run: it is logged in `launcher.log` and removed when the game or the launcher ends, or at the next launcher start), and is not started when `SKYNET.Hook.x86.dll` is missing beside the launcher), set the server URL in Options (or let it discover the server on the LAN) and press play. Headless:
 
 ```powershell
 & "SKYNET Steam Client\bin\Release\net472\SKYNET Steam Client.exe" --launch "<game folder>\game.exe" -- <game args>

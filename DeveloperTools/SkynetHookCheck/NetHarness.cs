@@ -180,6 +180,7 @@ internal static class NetHarness
             var serverUrl = "http://127.0.0.1:" + Ingest.Port + "/";
             CertBaselineSsl = Task.Run(() => CertVerdict(4)).GetAwaiter().GetResult();
             CertBaselineAuthenticode = Task.Run(() => CertVerdict(2)).GetAwaiter().GetResult();
+            NetRelay.CaThumbprintOverride = FirstRootThumbprint();   // the verdict is only overridden for a chain that ends in the relay CA: the check treats the first trusted root as that CA
             // the relay alone first (a relay port without the network recording): the relay is installed, NetTap is not; the role then adds NetTap to the same relay
             NetRecorders.Install(serverUrl, Relay.Port, Session, RelayHosts, false, (text, warning) => RelayOnlyReports.Add((warning ? "W " : "I ") + text));
             RelayOnlyNetTap = NetTap.IsInstalled;
@@ -188,6 +189,18 @@ internal static class NetHarness
         }
         catch (Exception ex) { _error = ex.ToString(); }
         return _error;
+    }
+
+    public static string FirstRootThumbprint()
+    {
+        try
+        {
+            var store = new X509Store(StoreName.Root, StoreLocation.LocalMachine);
+            store.Open(OpenFlags.ReadOnly);
+            try { foreach (var c in store.Certificates) return c.Thumbprint!.ToUpperInvariant(); } finally { store.Close(); }
+        }
+        catch { }
+        return "";
     }
 
     [DllImport("crypt32.dll", SetLastError = true)] private static extern bool CertVerifyCertificateChainPolicy(IntPtr policy, IntPtr chain, IntPtr para, IntPtr status);
