@@ -11,6 +11,9 @@ What it cannot catch (read the output before sharing it):
 
 - display names, chat text, game names, any free-text secret without a recognisable key or shape;
 - values in unknown custom headers (only header names containing auth/token/ticket/session/cookie/key/secret are redacted);
+- values under the key `code` (status codes are common; `auth_code`, `otp_code` are handled);
 - short base64 or code-like values under a non-secret key name.
 
 A gzip layer that cannot be decoded is reported as a leak (exit 1), since its content cannot be checked. Decoded gzip bodies are stored decompressed (`bodyDecoded`). multipart/form-data parts and URL path segments after session/ticket/token/key/auth/sid words are redacted.
+
+Limits: decompressed output is capped at 64 MB per body (all layers together) and a body over 32 MB is dropped; either is reported as a leak (exit 1). Processing is linear in the size of the session.
