@@ -83,7 +83,7 @@ internal static unsafe class AbiChecks
         Chk(real == 0, real + " review row(s) with a real difference (a reviewer must resolve them)");
         Chk(mismatches == 0, mismatches + " mismatch(es) between the hook's derivation and the ledger");
         Chk(slots == verified + unknown + derived, "ledger covers every slot");
-        Console.WriteLine("abi n: " + slots + " slots; derived " + slots + "; verified by flat wrapper " + verified + "; ABI-UNKNOWN " + unknown + "; mismatches " + mismatches + "; review rows " + (real + nameOnly) + " (real " + real + ", name only " + nameOnly + ")");
+        Console.WriteLine("abi n: " + slots + " slots; derived " + slots + "; verified (wrapper, call site or sibling version) " + verified + "; ABI-UNKNOWN " + unknown + "; mismatches " + mismatches + "; review rows " + (real + nameOnly) + " (real " + real + ", name only " + nameOnly + ")");
         Console.WriteLine("selftest abi ledger: " + (_bad == 0 ? "ok" : "FAIL"));
         return _bad;
     }

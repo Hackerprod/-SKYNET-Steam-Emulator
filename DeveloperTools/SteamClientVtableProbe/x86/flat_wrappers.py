@@ -360,6 +360,10 @@ def load_pe(path):
     return pe
 
 
+# ISteamClient has no versioned accessor export; its flat wrappers follow the layout of the SteamClient version the DLL's own
+# SteamAPI_Init requests (the string it passes to CreateInterface, and whose slots its own call sites use).
+CLIENT_VERSION = {"battlerite": "020", "horsefarm": "021", "swnet": "023"}
+
 ACCESSOR = re.compile(r"^SteamAPI_Steam([A-Za-z0-9]+?)(?:_SteamAPI)?_v(\d+)$")
 METHOD = re.compile(r"^SteamAPI_ISteam([A-Za-z0-9]+?)_(.+)$")
 
@@ -382,6 +386,8 @@ def extract_dll(label, path):
         if not m:
             continue
         fam, meth = m.group(1), m.group(2)
+        if fam == "Client" and label in CLIENT_VERSION:
+            acc = dict(acc, Client=CLIENT_VERSION[label])
         # family token may include a leading part of the method when the family has no underscore split; use accessor table
         if fam not in acc:
             # the non-greedy family can be too short for names like ISteamNetworkingMessages_X: retry with longer matches
