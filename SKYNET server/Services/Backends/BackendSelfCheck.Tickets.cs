@@ -85,7 +85,13 @@ public static partial class BackendSelfCheck
         check(variants.Where(v => v != canonical).All(v => !SteamTicketVerifier.TryVerify(v, app, key, now, out _)) && canonicalOk,
             "tickets: only the canonical base64 text is accepted (whitespace, missing padding, URL-safe alphabet are not)");
         // A length that is not a multiple of 3 has padding characters whose unused bits must be zero.
-        var padded = Convert.ToBase64String(EncryptedAppTicketCodec.Create(steamId, app, new byte[16], key, now, now + 3600, tagged: true));
+        // The ticket length varies (the CRC32 is a 1 to 5 byte varint), so try user data lengths until the text is padded.
+        var padded = string.Empty;
+        for (var extra = 16; extra < 22 && !padded.Contains('='); extra++)
+        {
+            padded = Convert.ToBase64String(EncryptedAppTicketCodec.Create(steamId, app, new byte[extra], key, now, now + 3600, tagged: true));
+        }
+
         canonical = padded;
         var padAt = canonical.IndexOf('=');
         check(padAt > 0, "tickets: the padded test ticket has padding characters");
