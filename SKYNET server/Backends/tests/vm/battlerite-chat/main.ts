@@ -16,6 +16,7 @@ const NS_SASL = "urn:ietf:params:xml:ns:xmpp-sasl";
 const NS_BIND = "urn:ietf:params:xml:ns:xmpp-bind";
 
 interface Reply {
+    idle: boolean;
     status: number;
     text: string;
     root: XmlNode | null;
@@ -38,6 +39,7 @@ function resetRate(): void {
     store.delete("meta", "guestRate");
     store.delete("meta", "fails");
     store.delete("meta", "chatNew");
+    store.delete("meta", "chatFails");
 }
 
 // One BOSH connection of the test client.
@@ -50,7 +52,12 @@ interface Conn {
 async function post(body: string): Promise<Reply> {
     const d = await sendTo(HOST, "POST", "/http-bind", [["Content-Type", "text/xml; charset=utf-8"]], body);
     const text = d.body == null ? "" : must(beUtf8Decode(d.body));
-    return { status: d.status, text: text, root: d.status === 200 ? parseXml(text) : null };
+    return {
+        idle: d.headers.some((h) => h[0].toLowerCase() === "x-skynet-idle"),
+        status: d.status,
+        text: text,
+        root: d.status === 200 ? parseXml(text) : null
+    };
 }
 
 function kids(r: Reply): XmlNode[] {
@@ -84,7 +91,7 @@ async function open(user: LoggedIn, rid: number = 1000): Promise<{ conn: Conn; r
     const reply = await post(
         `<body xmlns='${NS_BOSH}' xmlns:xmpp='urn:xmpp:xbosh' to='${HOST}' rid='${rid}' wait='10' hold='1' ver='1.6' xmpp:version='1.0'/>`
     );
-    const sid = reply.root == null ? "" : reply.root.attrs["sid"];
+    const sid = reply.root == null || reply.root.attrs["sid"] === undefined ? "" : reply.root.attrs["sid"];
     return { conn: { user: user, sid: sid, rid: rid }, reply: reply };
 }
 
@@ -192,7 +199,8 @@ async function handshake(): Promise<void> {
         ).length,
         1
     );
-    check("a failed login is counted against the address", must(store.get("meta", "fails")).addresses.length > 0);
+    check("a failed login is counted against the address", must(store.get("meta", "chatFails")).addresses.length > 0);
+    eq("and not against the API login counter", store.get("meta", "fails"), null);
     const good = await auth(conn);
     eq("the right credentials log in", named(good, "success").length, 1);
     eq("a second login on the same connection fails", named(await auth(conn), "failure").length, 1);
@@ -551,6 +559,117 @@ async function abuse(): Promise<void> {
     eq("a start request id must be a number", must(badRid.root).attrs["condition"], "bad-request");
 }
 
+async function fixes(): Promise<void> {
+    resetRate();
+    const ua = await login(ip("10.6.0.1"));
+    const ub = await login(ip("10.6.0.2"));
+    const a = await connect(ua);
+    const b = await connect(ub);
+    const B = String(ub.userId);
+    const room = "PrivateLobby_fx";
+    const subjectOf = (c: Conn, text: string): string =>
+        `<message xmlns="jabber:client" type="groupchat" to="${room}@${MUC}"><subject>${text}</subject></message>`;
+    // only a moderator publishes the room state
+    await send(a, join(a, room));
+    await send(b, join(b, room));
+    await poll(a);
+    await send(a, subjectOf(a, '{"s":1}'));
+    const hijack = await send(b, subjectOf(b, "HIJACKED"));
+    eq(
+        "a participant cannot publish the subject",
+        named(hijack, "message").some((m) => m.attrs["type"] === "error"),
+        true
+    );
+    eq("the subject is unchanged", must(store.get("rooms", room)).subject, '{"s":1}');
+    // a leader handover names the new leader, who may publish afterwards
+    await send(a, subjectOf(a, `{"RoomLeader":${B}}`));
+    const now = await send(b, subjectOf(b, `{"RoomLeader":${B},"n":2}`));
+    eq(
+        "the named leader can publish",
+        named(now, "message").some((m) => m.attrs["type"] === "error"),
+        false
+    );
+    eq("and the subject changed", must(store.get("rooms", room)).subject, `{"RoomLeader":${B},"n":2}`);
+    // a room named after another account's live public lobby cannot be taken first
+    const lobbyDoc = {
+        lobbyData: { version: 1, id: "PrivateLobby_sq", settings: {}, players: [], observers: [], isInMatch: false }
+    };
+    const up = await sendTo(
+        "api.battlerite.net",
+        "POST",
+        "/match-lobby/public/update/v1",
+        bearer(ua.sessionId),
+        JSON.stringify(lobbyDoc)
+    );
+    eq("the public lobby is posted", up.status, 200);
+    const squat = await send(b, join(b, "PrivateLobby_sq"));
+    eq("another account cannot create the room of that lobby", named(squat, "presence")[0].attrs["type"], "error");
+    check("and no room exists", store.get("rooms", "PrivateLobby_sq") == null);
+    const owned = await send(a, join(a, "PrivateLobby_sq"));
+    eq("its owner creates it", codes(named(owned, "presence")[0]), ["110", "201"]);
+    // requests that arrive out of order are processed in order, none is dropped
+    const text = (n: string): string =>
+        `<message xmlns="jabber:client" type="groupchat" to="${room}@${MUC}"><body>${n}</body></message>`;
+    await poll(b);
+    await poll(a);
+    const rid = a.rid;
+    const wrap = (r: number, inner: string): string =>
+        `<body xmlns="${NS_BOSH}" sid="${a.sid}" rid="${r}">${inner}</body>`;
+    const second = await post(wrap(rid + 2, text("two")));
+    eq(
+        "a request ahead of the missing one is answered with nothing",
+        [second.status, kids(second).length, second.idle],
+        [200, 0, true]
+    );
+    const first = await post(wrap(rid + 1, text("one")));
+    eq(
+        "the missing one releases both, in order",
+        named(first, "message").map((m) => must(childNamed(m, "body")).text),
+        ["one", "two"]
+    );
+    eq("the request id moved past both", must(store.get("chat", a.sid)).rid, rid + 2);
+    a.rid = rid + 2;
+    const heard = named(await poll(b), "message").map((m) => must(childNamed(m, "body")).text);
+    eq("the room heard them in order", heard, ["one", "two"]);
+    const dup = await post(wrap(rid + 2, text("again")));
+    eq("a repeated one is not processed again", kids(dup).length, 0);
+    // characters outside the XML range are refused
+    for (const bad of [String.fromCharCode(1), String.fromCharCode(0xffff), String.fromCharCode(0xfffe)]) {
+        const r = await send(a, text("x" + bad + "y"));
+        check("a character outside the XML range is refused", r.status === 400, String(r.status));
+    }
+    // refused bodies do not consume a request id
+    a.rid -= 3;
+    const astral = await send(a, groupMessage(room, "ok " + String.fromCharCode(0xd83d, 0xde00)));
+    eq("a valid surrogate pair is accepted", astral.status, 200);
+    // an idle poll is marked, a poll with content is not
+    const empty = await poll(a);
+    eq("an empty poll is marked idle", empty.idle, true);
+    const busy = await send(a, groupMessage(room, "x"));
+    eq("an answer with a stanza is not", busy.idle, false);
+    // failed chat logins have their own counter: the API login still works
+    store.delete("meta", "fails");
+    store.delete("meta", "chatFails");
+    for (let i = 0; i < 25; i++) {
+        const c = await open(ua, 7000 + i);
+        if (c.conn.sid === "") {
+            break;
+        }
+        await auth(c.conn, "0".repeat(32));
+        store.delete("chat", c.conn.sid);
+        store.delete("meta", "chatNew");
+    }
+    check("the chat counter is full", must(store.get("meta", "chatFails")).addresses[0].count >= 20);
+    const api = await sendTo(
+        "api.battlerite.net",
+        "POST",
+        "/auth/refresh/v1",
+        [],
+        JSON.stringify({ userId: ua.userId, refreshToken: ua.refreshToken })
+    );
+    eq("the API login is not locked out", api.status, 200);
+}
+
 async function throttle(): Promise<void> {
     resetRate();
     // a connection that never logs in is dropped after a short window
@@ -657,6 +776,7 @@ export async function run(): Promise<string> {
         await handshake();
         await rooms();
         await abuse();
+        await fixes();
         await throttle();
         await sessions();
     } catch (e) {

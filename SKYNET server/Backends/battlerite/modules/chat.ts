@@ -11,7 +11,6 @@
 // requests a second) picks queued stanzas up on its next one. Everything is bounded: connections, rooms, occupants,
 // queued stanzas, stanza size. The sender of a stanza is always the authenticated account; a `from` in a stanza is ignored.
 import { BackendRequest, BackendResponse, crypto, enc, res, store, time } from "../../framework/backend";
-import { failuresLeft, recordFailure } from "./accounts";
 import { leaveRoom, onRoomIq, onRoomMessage, onRoomPresence, roomOf, roomHas } from "./chatrooms";
 import {
     Ctx,
@@ -64,12 +63,49 @@ function bodyXml(inner: string, attrs: Record<string, string> = {}): string {
     return element("body", all, inner);
 }
 
-function xmlResponse(body: string): BackendResponse {
-    return res.text(body, 200, "text/xml; charset=utf-8", [["Cache-Control", "no-cache, no-store"]]);
+// `idle`: the answer carries nothing (an empty poll); the relay records a run of these once and counts the rest.
+function xmlResponse(body: string, idle: boolean = false): BackendResponse {
+    const headers: [string, string][] = [["Cache-Control", "no-cache, no-store"]];
+    if (idle) {
+        headers.push(["X-Skynet-Idle", "1"]);
+    }
+    return res.text(body, 200, "text/xml; charset=utf-8", headers);
 }
 
 function terminate(condition: string): BackendResponse {
     return xmlResponse(bodyXml("", { type: "terminate", condition: condition }));
+}
+
+// Failed chat logins per address have their own counter: they never lock the address out of the API login.
+function chatFailuresLeft(ip: string, config: Config): boolean {
+    const doc: FailsDoc = store.get("meta", "chatFails") ?? { addresses: [] };
+    const now = time.nowMs();
+    for (const entry of doc.addresses) {
+        if (entry.ip === ip) {
+            return now - entry.windowStart >= FAIL_WINDOW_MS || entry.count < config.failedLoginsPer5Min;
+        }
+    }
+    return true;
+}
+
+function recordChatFailure(ip: string): void {
+    const doc: FailsDoc = store.get("meta", "chatFails") ?? { addresses: [] };
+    const now = time.nowMs();
+    const live: AddressWindow[] = doc.addresses.filter((e: AddressWindow) => now - e.windowStart < FAIL_WINDOW_MS);
+    let found = false;
+    for (const entry of live) {
+        if (entry.ip === ip) {
+            entry.count++;
+            found = true;
+        }
+    }
+    if (!found) {
+        live.push({ ip: ip, windowStart: now, count: 1 });
+    }
+    while (live.length > MAX_TRACKED_ADDRESSES) {
+        live.shift();
+    }
+    store.put("meta", "chatFails", { addresses: live });
 }
 
 // How long a connection may go unpolled: a connection that has not logged in yet gets a short window.
@@ -152,10 +188,10 @@ function onAuth(ctx: Ctx, node: XmlNode, req: BackendRequest): void {
     const s = ctx.session;
     const ip = addressOf(req);
     const fail = (): void => {
-        recordFailure(ip);
+        recordChatFailure(ip);
         ctx.out.push(element("failure", { xmlns: NS_SASL }, element("not-authorized", {})));
     };
-    if (s.authed || node.attrs["mechanism"] !== "PLAIN" || !failuresLeft(ip, ctx.config)) {
+    if (s.authed || node.attrs["mechanism"] !== "PLAIN" || !chatFailuresLeft(ip, ctx.config)) {
         fail();
         return;
     }
@@ -334,7 +370,7 @@ function createSession(root: XmlNode, ctx: Ctx, req: BackendRequest): BackendRes
         return terminate("bad-request");
     }
     const ip = addressOf(req);
-    if (!failuresLeft(ip, ctx.config) || !takeNewConnection(ip, ctx.now)) {
+    if (!chatFailuresLeft(ip, ctx.config) || !takeNewConnection(ip, ctx.now)) {
         return terminate("policy-violation");
     }
     const count = store.list("chat", "", ctx.config.maxChatSessions + 1).length;
@@ -425,19 +461,42 @@ export function handleBind(req: BackendRequest): BackendResponse {
         endSession(ctx, stored);
         return terminate("item-not-found");
     }
-    stored.rid = number;
     stored.lastSeen = now;
-    const quit = root.attrs["type"] === "terminate";
-    if (root.attrs["xmpp:restart"] === "true") {
-        ctx.out.push(features(stored));
+    const held: { rid: number; text: string }[] = stored.held == null ? [] : stored.held;
+    if (number > stored.rid + 1) {
+        // Ahead of an earlier request that has not arrived yet (two requests are in flight at most): kept and processed,
+        // in request id order, when the missing one arrives. The request itself is answered with nothing.
+        let bytes = 0;
+        for (const h of held) {
+            bytes += h.text.length;
+        }
+        if (
+            held.length < RID_WINDOW &&
+            !held.some((h) => h.rid === number) &&
+            bytes + (text ?? "").length <= MAX_CHAT_BODY_BYTES
+        ) {
+            held.push({ rid: number, text: text ?? "" });
+        }
+        stored.held = held;
+        saveSession(stored);
+        return xmlResponse(bodyXml(""), true);
     }
-    let handled = 0;
-    for (const child of root.children) {
-        if (++handled > MAX_CHAT_STANZAS_PER_REQUEST) {
+    stored.rid = number;
+    let quit = runBody(ctx, root, req);
+    // Held requests that are now next in line.
+    for (;;) {
+        const next = held.findIndex((h) => h.rid === stored.rid + 1);
+        if (next < 0 || quit) {
             break;
         }
-        onStanza(ctx, child, req);
+        const entry = held.splice(next, 1)[0];
+        const parsed = parseXml(entry.text);
+        stored.rid = entry.rid;
+        if (parsed != null) {
+            quit = runBody(ctx, parsed, req);
+        }
     }
+    stored.held = held.length === 0 ? undefined : held;
     flush(ctx);
     if (quit) {
         endSession(ctx, stored);
@@ -454,7 +513,23 @@ export function handleBind(req: BackendRequest): BackendResponse {
         inner += o;
     }
     const answer = bodyXml(inner);
-    stored.last = answer.length <= MAX_CHAT_BODY_BYTES ? { rid: number, body: answer } : null;
+    const idle = inner === "";
+    stored.last = !idle && answer.length <= MAX_CHAT_BODY_BYTES ? { rid: number, body: answer } : null;
     saveSession(stored);
-    return xmlResponse(answer);
+    return xmlResponse(answer, idle);
+}
+
+// One body of a connection: the stream restart, then its stanzas in order. True when the body ends the connection.
+function runBody(ctx: Ctx, root: XmlNode, req: BackendRequest): boolean {
+    if (root.attrs["xmpp:restart"] === "true") {
+        ctx.out.push(features(ctx.session));
+    }
+    let handled = 0;
+    for (const child of root.children) {
+        if (++handled > MAX_CHAT_STANZAS_PER_REQUEST) {
+            break;
+        }
+        onStanza(ctx, child, req);
+    }
+    return root.attrs["type"] === "terminate";
 }

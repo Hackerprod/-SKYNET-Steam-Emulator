@@ -22,6 +22,12 @@ internal sealed class NetRelayBackendConnection
 
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(5);
 
+    /// <summary>A module marks a response as an idle exchange (a poll that carried nothing) with this header; the relay strips it before the client sees it.</summary>
+    public const string IdleHeader = "X-Skynet-Idle";
+
+    /// <summary>Most bytes of emulated exchanges recorded for one connection; after it only a note is written.</summary>
+    private const long RecordedBytesCap = 16L * 1024 * 1024;
+
     private readonly NetRelayRecorder _recorder;
     private readonly IBackendRouter _router;
     private readonly ILogger _logger;
@@ -43,6 +49,23 @@ internal sealed class NetRelayBackendConnection
         long s2c = 0;
         var demoted = false;
         NetRelayWsSummary? wsSummary = null;
+        // Consecutive idle answers of a module (marked with IdleHeader) are recorded once and then counted; the bytes recorded for one connection are capped.
+        var idleRun = false;
+        var idleCount = 0;
+        DateTime idleFirst = default, idleLast = default;
+        long recordedBytes = 0;
+        var capped = false;
+        void FlushIdle()
+        {
+            if (idleCount > 0)
+            {
+                _recorder.Meta(flow, "idle-exchanges", $"{idleCount} identical idle exchanges not recorded", new Dictionary<string, object?> { ["count"] = idleCount, ["first"] = idleFirst.ToString("O"), ["last"] = idleLast.ToString("O") });
+            }
+
+            idleCount = 0;
+            idleRun = false;
+        }
+
         try
         {
             while (true)
@@ -100,12 +123,44 @@ internal sealed class NetRelayBackendConnection
 
                 var mode = decision.Error != null ? "error" : decision.Action == BackendAction.Respond ? "emulated" : "forward";
                 var seq = flow.NextSeq();
-                _recorder.WriteRequest(flow, seq, request.A, request.B, request.C, request.Headers, request.Body, request.Body.Length, request.Chunked, Marker(decision, mode, null));
+                var isIdle = decision.Action == BackendAction.Respond && decision.Response!.Headers.Any(h => h.Length > 0 && h[0].Equals(IdleHeader, StringComparison.OrdinalIgnoreCase));
+                var record = !capped;
+                if (isIdle && idleRun)
+                {
+                    idleCount++;
+                    idleLast = DateTime.UtcNow;
+                    record = false;
+                }
+                else
+                {
+                    FlushIdle();
+                    if (isIdle)
+                    {
+                        idleRun = true;
+                        idleFirst = idleLast = DateTime.UtcNow;
+                    }
+                }
+
+                if (record)
+                {
+                    _recorder.WriteRequest(flow, seq, request.A, request.B, request.C, request.Headers, request.Body, request.Body.Length, request.Chunked, Marker(decision, mode, null));
+                }
 
                 if (decision.Action == BackendAction.Respond)
                 {
-                    var response = HttpWireWriter.Build(decision.Response!.Status, decision.Response.Headers, decision.Response.Body, request.A.Equals("HEAD", StringComparison.OrdinalIgnoreCase), close);
-                    _recorder.WriteResponse(flow, seq, decision.Response.Status, response.Reason, "HTTP/1.1", response.Headers, response.Body, response.Body.Length, false, Marker(decision, mode, null));
+                    var headers = decision.Response!.Headers.Where(h => h.Length == 0 || !h[0].Equals(IdleHeader, StringComparison.OrdinalIgnoreCase)).ToList();
+                    var response = HttpWireWriter.Build(decision.Response.Status, headers, decision.Response.Body, request.A.Equals("HEAD", StringComparison.OrdinalIgnoreCase), close);
+                    if (record)
+                    {
+                        _recorder.WriteResponse(flow, seq, decision.Response.Status, response.Reason, "HTTP/1.1", response.Headers, response.Body, response.Body.Length, false, Marker(decision, mode, null));
+                        recordedBytes += request.Body.Length + response.Body.Length;
+                        if (recordedBytes > RecordedBytesCap)
+                        {
+                            capped = true;
+                            _recorder.Meta(flow, "capture-cap", $"recording of this connection stopped after {recordedBytes} bytes");
+                        }
+                    }
+
                     await client.WriteAsync(response.Head, ct);
                     await client.WriteAsync(response.Body, ct);
                     s2c += response.Head.Length + response.Body.Length;
@@ -143,6 +198,7 @@ internal sealed class NetRelayBackendConnection
         {
             if (!demoted)
             {
+                FlushIdle();
                 upstream?.Dispose();
                 var fields = new Dictionary<string, object?> { ["c2sBytes"] = reader.BytesRead + (wsSummary?.BytesIn ?? 0), ["s2cBytes"] = s2c };
                 if (wsSummary != null)

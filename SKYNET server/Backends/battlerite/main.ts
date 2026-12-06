@@ -1,6 +1,6 @@
 // Battlerite backend module: login, the boot reads, the legal terms, profile, social, ranking and matchmaking answers
-// of the game, aligned with a real capture. Claims only the API host (see backend.json); the static hosts and the chat
-// stay on the real services. Chat (BOSH on chat2) is not served here: see the README.
+// of the game, aligned with a real capture, plus the lobby services and the chat (BOSH on chat2). Claims the API, realtime
+// proxy and chat hosts (see backend.json); the static hosts stay on the real services.
 import { backend, BackendRequest, BackendResponse, Handler, log, res } from "../framework/backend";
 import * as chat from "./modules/chat";
 import { CHAT_HOST } from "./modules/chatcore";

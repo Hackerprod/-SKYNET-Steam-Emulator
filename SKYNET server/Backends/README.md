@@ -45,7 +45,10 @@ hold only the payload, as in a real capture; state lives in the module store wit
 deltas with a new version. Everything is synthetic: no match is ever found (the queue answers "no server in the
 region"), and shops, other platforms, posting, uploads and game-server sessions answer `501`. The manifest
 claims the API, realtime proxy and chat hosts; the static hosts stay on the real services. The module cannot hold a request
-open, so the chat answers every poll at once (the game polls about twice a second). Its manifest switches it on
+open, so the chat answers every poll at once (the game polls about twice a second); the relay records a run of idle polls
+once and counts the rest, and stops recording a connection after 16 MiB. In every run observed the game never opened
+the realtime socket (its log says it found no server address for it, and no proxy flow appears in the capture), so the
+`/connect` handler is only exercised by the suites. Its manifest switches it on
 (`enabled`). Login identity is the Steam account proven by the encrypted app ticket
 (`encryptedAppTickets`; without it, one guest account per client address). Operator values come only from
 `battlerite/fixtures/config.json`.
@@ -60,7 +63,8 @@ Game data of the service never belongs in the repository or the package: the bui
 2. The server runs the module's `handle()` with the request. The module either answers (`beRespond`) or does not
    (`beFallthrough`, or no route matched). A request that is not answered is forwarded to the real server unchanged.
 3. Request and response are recorded in the capture session like any other flow, tagged with the module id and
-   `emulated`, `forward` or `error`.
+   `emulated`, `forward` or `error`. A module may mark an answer that carried nothing (an empty poll) with the header
+   `X-Skynet-Idle`: the relay removes it, records the first of a run of such exchanges and writes one note with the count.
 
 Limits worth knowing:
 

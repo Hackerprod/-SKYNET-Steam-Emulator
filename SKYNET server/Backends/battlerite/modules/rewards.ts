@@ -67,7 +67,11 @@ export const handleLootboxOpen = secured((req, session) => {
     const config = readConfig();
     const reward = pickReward(config);
     // A payout that would pass the stack cap is refused before anything is consumed (the request id is not spent either).
-    if (reward != null && amountOf(inventory, reward[2]) + reward[3] > MAX_STACK) {
+    const duplicate =
+        reward != null && reward[2] === reward[0] && reward[0] >= ITEM_ID_MIN && amountOf(inventory, reward[0]) > 0;
+    const paidType = reward == null ? 0 : duplicate ? STACKABLE_DUST : reward[2];
+    const paidAmount = reward == null ? 0 : duplicate ? DUPLICATE_DUST : reward[3];
+    if (reward != null && amountOf(inventory, paidType) + paidAmount > MAX_STACK) {
         return ok(refused);
     }
     if (!firstTime(inventory, modId as string)) {
@@ -80,13 +84,13 @@ export const handleLootboxOpen = secured((req, session) => {
     if (reward != null) {
         items.push(modification(reward[0], reward[1]));
         // An item the account already owns pays dust instead (a currency or a shown currency drop is never a duplicate).
-        if (reward[2] === reward[0] && reward[0] >= ITEM_ID_MIN && amountOf(inventory, reward[0]) > 0) {
+        if (duplicate) {
             duplicates.push({ stackableId: reward[0], dustGain: DUPLICATE_DUST });
             mods.push(modification(STACKABLE_DUST, DUPLICATE_DUST));
             addAmount(inventory, STACKABLE_DUST, DUPLICATE_DUST);
         } else {
-            mods.push(modification(reward[2], reward[3]));
-            addAmount(inventory, reward[2], reward[3]);
+            mods.push(modification(paidType, paidAmount));
+            addAmount(inventory, paidType, paidAmount);
         }
     }
     const version = bumpVersion(inventory);

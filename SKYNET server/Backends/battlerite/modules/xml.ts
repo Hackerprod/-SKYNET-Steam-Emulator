@@ -235,7 +235,29 @@ function readElement(r: Reader, depth: number, scope: Record<string, string>): X
 }
 
 // The root element of a document, or null for anything malformed or over a bound.
+// True when every character is in the XML 1.0 Char range (no control codes, no U+FFFE or U+FFFF, no lone surrogates).
+export function xmlChars(text: string): boolean {
+    for (let i = 0; i < text.length; i++) {
+        const c = text.charCodeAt(i);
+        if (c === 9 || c === 10 || c === 13 || (c >= 32 && c < 0xd800) || (c >= 0xe000 && c <= 0xfffd)) {
+            continue;
+        }
+        if (c >= 0xd800 && c <= 0xdbff && i + 1 < text.length) {
+            const d = text.charCodeAt(i + 1);
+            if (d >= 0xdc00 && d <= 0xdfff) {
+                i++;
+                continue;
+            }
+        }
+        return false;
+    }
+    return true;
+}
+
 export function parseXml(text: string): XmlNode | null {
+    if (!xmlChars(text)) {
+        return null;
+    }
     const r = new Reader(text);
     try {
         r.skipSpace();

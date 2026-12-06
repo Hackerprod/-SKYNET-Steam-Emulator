@@ -251,6 +251,8 @@ export interface ChatSessionDoc {
     rooms: string[];
     // The answer to request `last.rid`, sent again when the client repeats that request.
     last: { rid: number; body: string } | null;
+    // Requests that arrived ahead of an earlier one (BOSH allows two in flight): processed in request id order.
+    held?: { rid: number; text: string }[];
 }
 
 export interface RoomOccupant {

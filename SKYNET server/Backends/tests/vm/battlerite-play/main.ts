@@ -129,6 +129,33 @@ async function names(): Promise<void> {
     await login([], false, fresh(ID_5));
     const taken = (await account(e.sessionId)).profile.name;
     check("another account's chosen name is not taken", taken !== "Chosen Name", taken);
+    // a suffixed name that is already owned is not taken over, and long ids keep the name within 20 characters
+    const ID_6 = ["76561198", "000000206"].join("");
+    const ID_7 = ["76561198", "000000207"].join("");
+    beTestSetPersona(ID_6, "Shared Name");
+    const f = await login([], false, fresh(ID_6));
+    const fName = (await account(f.sessionId)).profile.name;
+    beTestSetPersona(ID_7, "Shared Name");
+    const g = await login([], false, fresh(ID_7));
+    const gName = (await account(g.sessionId)).profile.name;
+    check("the second user gets the suffixed name", gName === "Shared Name_" + String(g.userId), gName);
+    // a third account that already owns exactly that suffixed name through the game keeps it: the new one is not given it
+    store.put("names", gName.toLowerCase(), { userId: f.userId });
+    const ID_8 = ["76561198", "000000208"].join("");
+    beTestSetPersona(ID_8, "Shared Name");
+    const counters = must(store.get("meta", "counters"));
+    counters.nextUserId = 12345678;
+    store.put("meta", "counters", counters);
+    const h = await login([], false, fresh(ID_8));
+    const hName = (await account(h.sessionId)).profile.name;
+    check(
+        "a long id keeps the name within 20 characters",
+        hName.length <= 20 && /^[A-Za-z0-9 ._-]{3,20}$/.test(hName),
+        hName
+    );
+    check("and the name is not one that is owned", store.get("names", hName.toLowerCase()).userId === h.userId, hName);
+    check("the owner of a name row is never replaced", store.get("names", gName.toLowerCase()).userId === f.userId);
+    void fName;
     // without the ticket opt-in the host gives no names
     beTestTicketSetup(APP, null);
 }
@@ -245,6 +272,18 @@ async function rewardTable(): Promise<void> {
     eq("a second copy is a duplicate", second.duplicates, [{ stackableId: 600005, dustGain: 50 }]);
     eq("the duplicate pays dust", second.stackableModifications[1], { type: 101, amount: 50 });
     eq("the item count did not grow", amountIn(await account(a.sessionId), 600005), 1);
+    // the duplicate dust respects the stack cap too: nothing is consumed and the request id is not spent
+    const full = must(store.get("inventory", String(a.userId)));
+    full.stackables = [
+        { type: 400002, amount: 2 },
+        { type: 600005, amount: 1 },
+        { type: 101, amount: 999980 }
+    ];
+    store.put("inventory", String(a.userId), full);
+    const dustCapped = await post("/account/lootbox/open", a.sessionId, { modId: "d1", stackableId: 400002 });
+    eq("a duplicate whose dust would pass the cap is refused", dustCapped.success, false);
+    eq("the chest is kept", amountIn(await account(a.sessionId), 400002), 2);
+    eq("the dust is unchanged", amountIn(await account(a.sessionId), 101), 999980);
     // the weights are respected: a heavy row wins nearly always, a zero-width table never indexes out of range
     setConfigOverride(
         configWith({
