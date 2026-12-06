@@ -120,11 +120,12 @@ input::-webkit-inner-spin-button {
 .sn-lang-btn { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #222222; background: #161616; color: #888888; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; white-space: nowrap; transition: color 0.2s ease, border-color 0.2s ease; }
 .sn-lang-btn:hover, .sn-lang[open] > .sn-lang-btn { color: #ffffff; border-color: #3b82f6; }
 .sn-lang-chev { font-size: 9px; }
-.sn-lang-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 100%; z-index: 30; padding: 4px; border-radius: 10px; border: 1px solid #222222; background: #161616; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
+.sn-lang-menu { max-height: min(70vh, 440px); overflow-y: auto; position: absolute; right: 0; top: calc(100% + 6px); min-width: 100%; z-index: 30; padding: 4px; border-radius: 10px; border: 1px solid #222222; background: #161616; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
 .sn-lang-opt { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 8px; color: #888888; font-size: 12px; font-weight: 700; white-space: nowrap; transition: color 0.2s ease, background-color 0.2s ease; }
 .sn-lang-opt:hover { color: #ffffff; background: rgba(255, 255, 255, 0.05); }
 .sn-lang-opt[aria-current="true"] { color: #3b82f6; background: rgba(59, 130, 246, 0.08); }
-.sn-lang-opt-box { flex: 1 1 0; justify-content: center; border: 1px solid #222222; }
+.sn-lang-opt-box { justify-content: center; text-align: center; white-space: normal; min-width: 0; border: 1px solid #222222; }
+.sn-lang-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .sn-lang-opt-box[aria-current="true"] { border-color: rgba(59, 130, 246, 0.5); }
 @media (min-width: 768px) and (max-width: 1299px) { .sn-lang-btn span { display: none; } .sn-lang-btn { padding: 0 8px; } }
 /* Pages without the app shell (login, register, setup): the language menu sits alone in a bar above the page and keeps its name at every width. */
