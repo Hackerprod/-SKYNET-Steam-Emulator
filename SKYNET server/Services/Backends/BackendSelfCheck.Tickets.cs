@@ -285,5 +285,15 @@ public static partial class BackendSelfCheck
         check(optOutFunctions["beSteamTicket"]([TsValue.FromInt32((int)app), TsValue.FromString(issued.TicketBase64!)]) is TsNull, "host: a module without the flag gets null");
         var expired = Convert.ToBase64String(EncryptedAppTicketCodec.Create(steamId, app, [], storedKey, now - 7200, now - 3600, tagged: true));
         check(optInFunctions["beSteamTicket"]([TsValue.FromInt32((int)app), TsValue.FromString(expired)]) is TsNull, "host: an expired ticket gives null");
+
+        // The SKYNET user name of a verified Steam id: the name only, null for unknown ids, bad text and modules without the opt-in.
+        string? NameOf(ulong id) => id == steamId ? "Skynet Pilot" : null;
+        var names = new BackendSteamUserApi(NameOf, true).Functions().ToDictionary(f => f.Name, f => f.Function);
+        var namesOff = new BackendSteamUserApi(NameOf, false).Functions().ToDictionary(f => f.Name, f => f.Function);
+        check(names["beSteamUserName"]([TsValue.FromString(steamId.ToString())]) is TsStringValue { Value: "Skynet Pilot" }, "host: beSteamUserName returns the SKYNET user name of a Steam id");
+        check(names["beSteamUserName"]([TsValue.FromString((steamId + 1).ToString())]) is TsNull, "host: beSteamUserName gives null for an unknown user");
+        check(names["beSteamUserName"]([TsValue.FromString("abc")]) is TsNull && names["beSteamUserName"]([TsValue.FromString("")]) is TsNull && names["beSteamUserName"]([TsValue.FromString("0")]) is TsNull && names["beSteamUserName"]([TsValue.FromString("1" + new string('9', 40))]) is TsNull,
+            "host: beSteamUserName gives null for ids that are not SteamID64 text");
+        check(namesOff["beSteamUserName"]([TsValue.FromString(steamId.ToString())]) is TsNull, "host: a module without the ticket opt-in gets no names");
     }
 }

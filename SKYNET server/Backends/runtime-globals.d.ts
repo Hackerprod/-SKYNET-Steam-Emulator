@@ -106,6 +106,9 @@ declare global {
         appId: number,
         ticketBase64: string
     ): { steamId: string; appId: number; issuedAt: number; validUntil: number; ticketId: string } | null;
+    // The display name of the SKYNET user that owns a SteamID64 (decimal text): the name only, null for an unknown user, an invalid id
+    // or a module without the ticket opt-in.
+    function beSteamUserName(steamId: string): string | null;
 
     // Storage (per module, durable)
     function beDbGet(collection: string, id: string): unknown;

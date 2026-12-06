@@ -54,6 +54,7 @@ public sealed class BackendRuntimeCache : IDisposable
     private readonly BackendTraceService _trace;
     private readonly ILogger _logger;
     private readonly EncryptedAppTicketKeyStore? _ticketKeys;
+    private readonly SteamApiStateService? _users;
     private readonly Timer _sweeper;
 
     /// <summary>
@@ -61,15 +62,18 @@ public sealed class BackendRuntimeCache : IDisposable
     /// </summary>
     public event Action<string>? RuntimeReleased;
 
-    public BackendRuntimeCache(BackendCatalog catalog, BackendDocumentStore store, BackendTraceService trace, ILogger<BackendRuntimeCache> logger, EncryptedAppTicketKeyStore? ticketKeys = null)
+    public BackendRuntimeCache(BackendCatalog catalog, BackendDocumentStore store, BackendTraceService trace, ILogger<BackendRuntimeCache> logger, EncryptedAppTicketKeyStore? ticketKeys = null, SteamApiStateService? users = null)
     {
         _ticketKeys = ticketKeys;
+        _users = users;
         _catalog = catalog;
         _store = store;
         _trace = trace;
         _logger = logger;
         _sweeper = new Timer(_ => Sweep(), null, SweepInterval, SweepInterval);
     }
+
+    private string? UserName(ulong steamId) => _users?.TryGetDisplayName(steamId);
 
     public void Dispose()
     {
@@ -334,7 +338,7 @@ public sealed class BackendRuntimeCache : IDisposable
                 options.MaximumInstructions = MaximumInstructions;
                 options.MaximumMemoryBytes = MemoryLimitBytes;
             });
-            foreach (var (name, function) in BackendHostFunctions.Create(definition.Id, definition.FixturesPath, slot.Exchange, _store, _trace, _logger, BackendTicketSettings.For(definition, _ticketKeys)).SelectMany(api => api.Functions()))
+            foreach (var (name, function) in BackendHostFunctions.Create(definition.Id, definition.FixturesPath, slot.Exchange, _store, _trace, _logger, BackendTicketSettings.For(definition, _ticketKeys), UserName).SelectMany(api => api.Functions()))
             {
                 builder.RegisterHostFunction("be", name, Guard(definition.Id, _trace, _logger, function));
             }

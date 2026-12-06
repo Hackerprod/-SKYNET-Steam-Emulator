@@ -136,7 +136,7 @@ sealed class FakeHost
         "beReq", "beReqBody", "beReqText", "beRespond", "beFallthrough",
         "beUtf8Decode", "beBase64Encode", "beBase64Decode", "beHexEncode", "beHexDecode",
         "beSha256", "beHmacSha256", "beRandomBytes", "beRsaEncrypt",
-        "beSteamTicketsEnabled", "beSteamTicket",
+        "beSteamTicketsEnabled", "beSteamTicket", "beSteamUserName",
         "beDbGet", "beDbPut", "beDbDelete", "beDbList", "beFixtureExists", "beFixtureBytes", "beLog",
         "beWsEvent", "beWsAccept", "beWsSend", "beWsSendBinary", "beWsClose"
     };
@@ -148,6 +148,8 @@ sealed class FakeHost
     uint _ticketApp;
     byte[]? _ticketKey;
     bool _ticketsOn;
+    // SKYNET user names by SteamID64 text, set by a suite (beTestSetPersona); read through beSteamUserName only while the ticket opt-in is on.
+    readonly Dictionary<string, string> _personas = new(StringComparer.Ordinal);
     string _method = "GET", _host = "", _path = "/", _query = "";
     List<string[]> _headers = new();
     byte[] _body = Array.Empty<byte>();
@@ -410,6 +412,16 @@ sealed class FakeHost
         });
 
         // Same verification as the server host (the codec file is linked into this project); the key is chosen by the suite.
+        b.RegisterHostFunction("be", "beSteamUserName", a =>
+        {
+            var id = Str(a, 0);
+            return _ticketsOn && _personas.TryGetValue(id, out var name) ? TsValue.FromString(name) : TsValue.Null;
+        });
+        b.RegisterHostFunction("be", "beTestSetPersona", a =>
+        {
+            if (a.Length > 1 && a[1] is TsStringValue n) _personas[Str(a, 0)] = n.Value; else _personas.Remove(Str(a, 0));
+            return TsValue.Void;
+        });
         b.RegisterHostFunction("be", "beSteamTicketsEnabled", _ => TsValue.FromBool(_ticketsOn));
         b.RegisterHostFunction("be", "beSteamTicket", a =>
         {

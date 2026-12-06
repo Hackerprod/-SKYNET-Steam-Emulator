@@ -4,9 +4,9 @@
 // Multi-document writes put the source-of-truth document last (steamIndex for "who is this identity"), so a crash leaves
 // only harmless orphans.
 import { log, store, time } from "../../framework/backend";
-import { purgeSocial } from "./cleanup";
+import { purgeLobby, purgeSocial } from "./cleanup";
 import { isGuestIdentity } from "./identity";
-import { grantLegal } from "./inventory";
+import { grantLegal, grantStarter } from "./inventory";
 import { FAIL_WINDOW_MS, FIRST_USER_ID, GUEST_WINDOW_MS, MAX_TRACKED_ADDRESSES } from "./limits";
 import {
     AccountDoc,
@@ -64,6 +64,7 @@ export function purgeAccount(userId: number): void {
     }
     store.delete("sess", id);
     purgeSocial(userId);
+    purgeLobby(userId);
     store.delete("inventory", id);
     store.delete("quests", id);
     const storage: StoreRow[] = store.list("storage", id + "/", 1000);
@@ -136,6 +137,7 @@ export function accountForIdentity(identity: string, config: Config, now: number
     if (config.legalTermsAcceptedByDefault) {
         grantLegal(inventory);
     }
+    grantStarter(inventory, config);
     store.put("inventory", String(userId), inventory);
     const account: AccountDoc = {
         userId: userId,
@@ -196,6 +198,7 @@ export function accountForGuest(identity: string, config: Config, now: number): 
     if (config.legalTermsAcceptedByDefault) {
         grantLegal(inventory);
     }
+    grantStarter(inventory, config);
     store.put("inventory", String(userId), inventory);
     const account: AccountDoc = {
         userId: userId,

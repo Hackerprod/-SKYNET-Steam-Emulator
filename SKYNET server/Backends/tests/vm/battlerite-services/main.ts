@@ -220,7 +220,7 @@ async function items(): Promise<void> {
     const version = inventory.version;
     const opened = await postJson("/account/lootbox/open", a.sessionId, { modId: "L1", stackableId: 400600 });
     eq("lootbox opened", opened.success, true);
-    eq("the box is consumed as a delta", opened.stackableModifications, [{ type: 400600, amount: -1 }]);
+    eq("the box is consumed as a delta", opened.stackableModifications[0], { type: 400600, amount: -1 });
     eq("the version moved by one", opened.newInventoryVersion, version + 1);
     eq("one box is left", must(store.get("inventory", String(a.userId))).stackables[0].amount, 1);
     const repeat = await postJson("/account/lootbox/open", a.sessionId, { modId: "L1", stackableId: 400600 });
@@ -624,11 +624,12 @@ async function coverage(): Promise<void> {
 
 function manifest(): void {
     const doc = fixtures.json("manifest/backend.json") as any;
-    eq("the module claims the API host and the realtime proxy only", doc.hosts, [
+    eq("the module claims the API, realtime proxy and chat hosts only", doc.hosts, [
         "api.battlerite.net",
-        "api-proxy-fe474664.battlerite.net"
+        "api-proxy-fe474664.battlerite.net",
+        "chat2.battlerite.net"
     ]);
-    eq("the module stays disabled until validated", doc.enabled, false);
+    eq("the module is enabled", doc.enabled, true);
 }
 
 export async function run(): Promise<string> {

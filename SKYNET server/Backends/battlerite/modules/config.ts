@@ -1,7 +1,7 @@
 // Operator settings: fixtures/config.json of the deployed module, validated, with defaults. Nothing else is read.
 import { fixtures } from "../../framework/backend";
-import { LOOTBOX_ID_MIN } from "./limits";
-import { Config } from "./types";
+import { LOOTBOX_ID_MAX, LOOTBOX_ID_MIN, MAX_CHEST_AMOUNT, MAX_CHEST_ROWS, MAX_STARTER_AMOUNT } from "./limits";
+import { ChestReward, ChestStack, Config } from "./types";
 
 function defaults(): Config {
     return {
@@ -25,7 +25,20 @@ function defaults(): Config {
         announcement: "",
         legalTermsAcceptedByDefault: true,
         lootboxRewardType: 0,
-        lootboxRewardAmount: 0
+        lootboxRewardAmount: 0,
+        starterVersion: 1,
+        starterChests: [{ type: 400002, amount: 3 }],
+        chestRewards: [
+            { type: 901, amount: 100, weight: 60, currency: 100 },
+            { type: 902, amount: 250, weight: 25, currency: 100 },
+            { type: 903, amount: 500, weight: 10, currency: 100 },
+            { type: 904, amount: 1000, weight: 5, currency: 100 }
+        ],
+        maxLobbies: 256,
+        lobbySeconds: 90,
+        chatSessionSeconds: 90,
+        maxChatSessions: 256,
+        maxChatRooms: 256
     };
 }
 
@@ -56,7 +69,87 @@ function flag(raw: Record<string, unknown>, key: string, fallback: boolean): boo
     return typeof value === "boolean" ? (value as boolean) : fallback;
 }
 
+// Rows of an operator list: null (use the default) when it is not an array or is longer than the cap.
+function rows(value: unknown): unknown[] | null {
+    return Array.isArray(value) && (value as unknown[]).length <= MAX_CHEST_ROWS ? (value as unknown[]) : null;
+}
+
+function int(value: unknown, min: number, max: number): number | null {
+    if (typeof value !== "number") {
+        return null;
+    }
+    const n = value as number;
+    return Math.floor(n) === n && n >= min && n <= max ? n : null;
+}
+
+function starterList(value: unknown, fallback: ChestStack[]): ChestStack[] {
+    const list = rows(value);
+    if (list == null) {
+        return fallback;
+    }
+    const out: ChestStack[] = [];
+    for (const row of list) {
+        if (row == null || typeof row !== "object") {
+            return fallback;
+        }
+        const r = row as Record<string, unknown>;
+        const type = int(r["type"], LOOTBOX_ID_MIN + 1, LOOTBOX_ID_MAX - 1);
+        const amount = int(r["amount"], 1, MAX_STARTER_AMOUNT);
+        if (type == null || amount == null) {
+            return fallback;
+        }
+        out.push({ type: type, amount: amount });
+    }
+    return out;
+}
+
+// A reward row shows a stackable of the currency drops (900 to 999), a currency (100 to 106) or an item (500000 to 799999);
+// `currency`, when set, is the currency that is paid instead. Never a system stackable or another chest.
+export function rewardTypeOk(type: number): boolean {
+    return (type >= 100 && type <= 106) || (type >= 900 && type < 1000) || (type >= 500000 && type < 800000);
+}
+
+function rewardList(value: unknown, fallback: ChestReward[]): ChestReward[] {
+    const list = rows(value);
+    if (list == null) {
+        return fallback;
+    }
+    const out: ChestReward[] = [];
+    for (const row of list) {
+        if (row == null || typeof row !== "object") {
+            return fallback;
+        }
+        const r = row as Record<string, unknown>;
+        const type = int(r["type"], 1, 2147483647);
+        const amount = int(r["amount"], 1, MAX_CHEST_AMOUNT);
+        const weight = int(r["weight"], 1, 1000);
+        const currency = r["currency"] === undefined ? 0 : int(r["currency"], 0, 106);
+        if (type == null || amount == null || weight == null || currency == null || !rewardTypeOk(type)) {
+            return fallback;
+        }
+        if (currency !== 0 && (currency < 100 || currency > 106)) {
+            return fallback;
+        }
+        out.push({ type: type, amount: amount, weight: weight, currency: currency });
+    }
+    return out;
+}
+
+// Test seam: a configuration set by a test replaces the fixture file.
+let injected: Config | null = null;
+
+export function setConfigOverride(next: Config | null): void {
+    injected = next;
+}
+
+export function defaultConfig(): Config {
+    return defaults();
+}
+
 export function readConfig(): Config {
+    if (injected != null) {
+        return injected;
+    }
     const out = defaults();
     if (!fixtures.exists("config.json")) {
         return out;
@@ -92,5 +185,13 @@ export function readConfig(): Config {
         out.lootboxRewardType = 0;
     }
     out.lootboxRewardAmount = whole(raw, "lootboxRewardAmount", out.lootboxRewardAmount, 0, 1000);
+    out.starterVersion = whole(raw, "starterVersion", out.starterVersion, 0, 1000000);
+    out.starterChests = starterList(raw["starterChests"], out.starterChests);
+    out.chestRewards = rewardList(raw["chestRewards"], out.chestRewards);
+    out.maxLobbies = whole(raw, "maxLobbies", out.maxLobbies, 1, 10000);
+    out.lobbySeconds = whole(raw, "lobbySeconds", out.lobbySeconds, 40, 3600);
+    out.chatSessionSeconds = whole(raw, "chatSessionSeconds", out.chatSessionSeconds, 30, 3600);
+    out.maxChatSessions = whole(raw, "maxChatSessions", out.maxChatSessions, 1, 10000);
+    out.maxChatRooms = whole(raw, "maxChatRooms", out.maxChatRooms, 1, 10000);
     return out;
 }

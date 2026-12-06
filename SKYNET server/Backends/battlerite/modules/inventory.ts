@@ -1,8 +1,8 @@
 // Stackable arithmetic on a stored inventory. Every change bumps the inventory version once; the client applies the
 // returned modifications as DELTAS on top of its copy and expects the new version.
 import { crypto, enc } from "../../framework/backend";
-import { MAX_OPS, STACKABLE_AGE_VERIFIED, STACKABLE_LEGAL_ACCEPTED } from "./limits";
-import { InventoryDoc, PlayerStackableData } from "./types";
+import { MAX_OPS, MAX_STACK, STACKABLE_AGE_VERIFIED, STACKABLE_LEGAL_ACCEPTED } from "./limits";
+import { Config, InventoryDoc, PlayerStackableData } from "./types";
 
 export function amountOf(inventory: InventoryDoc, type: number): number {
     for (const s of inventory.stackables) {
@@ -60,6 +60,23 @@ export function grantLegal(inventory: InventoryDoc): boolean {
         return true;
     }
     return false;
+}
+
+// The starter chests of the configured version, granted once per inventory (a later version grants its list again).
+// Returns true when the inventory changed.
+export function grantStarter(inventory: InventoryDoc, config: Config): boolean {
+    if (
+        config.starterChests.length === 0 ||
+        (inventory.starter !== undefined && inventory.starter >= config.starterVersion)
+    ) {
+        return false;
+    }
+    for (const stack of config.starterChests) {
+        setAmount(inventory, stack.type, Math.min(MAX_STACK, amountOf(inventory, stack.type) + stack.amount));
+    }
+    inventory.starter = config.starterVersion;
+    bumpVersion(inventory);
+    return true;
 }
 
 export function modification(type: number, amount: number): PlayerStackableData {

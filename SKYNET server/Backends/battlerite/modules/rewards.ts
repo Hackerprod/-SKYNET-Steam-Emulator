@@ -1,16 +1,49 @@
 // Items and files of an account: lootbox opening, reward lookups, quest sponsors, the game's cloud files. No game data is
-// shipped, so no reward table exists: a lootbox is consumed and grants only what fixtures/config.json names.
-import { BackendRequest, store } from "../../framework/backend";
+// shipped: a chest pays a row of the small synthetic table in fixtures/config.json (chestRewards).
+import { BackendRequest, crypto, store } from "../../framework/backend";
 import { loadInventory } from "./accounts";
 import { secured } from "./boot";
 import { readConfig } from "./config";
 import { errorReply, ok } from "./http";
 import { addAmount, amountOf, bumpVersion, firstTime, modification } from "./inventory";
 import { LOOTBOX_ID_MIN, MAX_STACK, MAX_FILE_CHARS, MAX_FILE_NAME_CHARS, MAX_FILES_PER_USER } from "./limits";
-import { FileDoc, PlayerStackableData } from "./types";
+import { Config, DuplicateDustGain, FileDoc, PlayerStackableData } from "./types";
 import { bodyObject, pick, safeId } from "./wire";
 
 const MAX_LIST = 64;
+// Items (emotes and the like) start here; owning one again pays DUPLICATE_DUST of the dust stackable instead.
+const ITEM_ID_MIN = 500000;
+const STACKABLE_DUST = 101;
+const DUPLICATE_DUST = 50;
+
+// What one opened chest pays: [shown stackable, amount shown, stackable paid, amount paid]. The fixed reward of the older
+// settings wins when it is set; otherwise one row of the weighted table (the table may be empty: the chest then pays nothing).
+function pickReward(config: Config): [number, number, number, number] | null {
+    if (config.lootboxRewardType > 0 && config.lootboxRewardAmount > 0) {
+        return [
+            config.lootboxRewardType,
+            config.lootboxRewardAmount,
+            config.lootboxRewardType,
+            config.lootboxRewardAmount
+        ];
+    }
+    let total = 0;
+    for (const row of config.chestRewards) {
+        total += row.weight;
+    }
+    if (total <= 0) {
+        return null;
+    }
+    const bytes = crypto.randomBytes(4);
+    let roll = ((bytes[0] * 256 + bytes[1]) * 256 + bytes[2]) % total;
+    for (const row of config.chestRewards) {
+        if (roll < row.weight) {
+            return [row.type, row.amount, row.currency > 0 ? row.currency : row.type, row.amount];
+        }
+        roll -= row.weight;
+    }
+    return null;
+}
 
 export const handleLootboxOpen = secured((req, session) => {
     const body = bodyObject(req);
@@ -28,21 +61,33 @@ export const handleLootboxOpen = secured((req, session) => {
         itemsReceived: []
     };
     // Only box-range stackables open; system state (legal terms, age) never does.
-    if (type < LOOTBOX_ID_MIN || amountOf(inventory, type) <= 0 || !firstTime(inventory, modId as string)) {
+    if (type < LOOTBOX_ID_MIN || amountOf(inventory, type) <= 0) {
         return ok(refused);
     }
     const config = readConfig();
+    const reward = pickReward(config);
+    // A payout that would pass the stack cap is refused before anything is consumed (the request id is not spent either).
+    if (reward != null && amountOf(inventory, reward[2]) + reward[3] > MAX_STACK) {
+        return ok(refused);
+    }
+    if (!firstTime(inventory, modId as string)) {
+        return ok(refused);
+    }
     const mods: PlayerStackableData[] = [modification(type, -1)];
     const items: PlayerStackableData[] = [];
+    const duplicates: DuplicateDustGain[] = [];
     addAmount(inventory, type, -1);
-    if (
-        config.lootboxRewardType > 0 &&
-        config.lootboxRewardAmount > 0 &&
-        amountOf(inventory, config.lootboxRewardType) + config.lootboxRewardAmount <= MAX_STACK
-    ) {
-        items.push(modification(config.lootboxRewardType, config.lootboxRewardAmount));
-        mods.push(modification(config.lootboxRewardType, config.lootboxRewardAmount));
-        addAmount(inventory, config.lootboxRewardType, config.lootboxRewardAmount);
+    if (reward != null) {
+        items.push(modification(reward[0], reward[1]));
+        // An item the account already owns pays dust instead (a currency or a shown currency drop is never a duplicate).
+        if (reward[2] === reward[0] && reward[0] >= ITEM_ID_MIN && amountOf(inventory, reward[0]) > 0) {
+            duplicates.push({ stackableId: reward[0], dustGain: DUPLICATE_DUST });
+            mods.push(modification(STACKABLE_DUST, DUPLICATE_DUST));
+            addAmount(inventory, STACKABLE_DUST, DUPLICATE_DUST);
+        } else {
+            mods.push(modification(reward[2], reward[3]));
+            addAmount(inventory, reward[2], reward[3]);
+        }
     }
     const version = bumpVersion(inventory);
     store.put("inventory", String(session.userId), inventory);
@@ -50,7 +95,7 @@ export const handleLootboxOpen = secured((req, session) => {
         success: true,
         newInventoryVersion: version,
         stackableModifications: mods,
-        duplicates: [],
+        duplicates: duplicates,
         itemsReceived: items
     });
 });

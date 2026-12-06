@@ -40,6 +40,12 @@ export interface PlayerStackableData {
     amount: number;
 }
 
+// An item the account already owned: shown as a duplicate that paid dust.
+export interface DuplicateDustGain {
+    stackableId: number;
+    dustGain: number;
+}
+
 export interface PlayerQuestData {
     id: number;
     progress: number;
@@ -81,6 +87,9 @@ export interface AccountDoc {
     createdAt: number;
     lastSeen: number;
     banned: boolean;
+    // Where the name comes from: "skynet" (the SKYNET user's name, kept in step at login) or "user" (chosen in the game).
+    // Absent on a default name and on accounts that predate the field.
+    nameSource?: string;
 }
 
 // inventory/<userId>: wire InventoryData plus internal fields that never reach the wire.
@@ -90,6 +99,8 @@ export interface InventoryDoc {
     stackables: PlayerStackableData[];
     quests: PlayerQuestData[];
     ops: string[];
+    // The starter chest version this inventory was granted (absent: never).
+    starter?: number;
 }
 
 export interface TokenEntry {
@@ -175,6 +186,29 @@ export interface Config {
     legalTermsAcceptedByDefault: boolean;
     lootboxRewardType: number;
     lootboxRewardAmount: number;
+    starterVersion: number;
+    starterChests: ChestStack[];
+    chestRewards: ChestReward[];
+    maxLobbies: number;
+    lobbySeconds: number;
+    chatSessionSeconds: number;
+    maxChatSessions: number;
+    maxChatRooms: number;
+}
+
+// A chest stack granted once per starter version (type is a stackable id of the lootbox range).
+export interface ChestStack {
+    type: number;
+    amount: number;
+}
+
+// One row of the chest reward table. `type` is what the chest screen shows and `amount` how many; `currency` > 0 is the stackable
+// that actually receives the amount (a currency drop is shown as its own id but pays coins); 0 grants `type` itself.
+export interface ChestReward {
+    type: number;
+    amount: number;
+    weight: number;
+    currency: number;
 }
 
 // teams/<teamId>
@@ -201,4 +235,33 @@ export interface IdListDoc {
 // storage/<userId>/<filename>
 export interface FileDoc {
     content: string;
+}
+
+// chat/<sid>: one BOSH connection of an account. `queue` holds stanzas (XML text) waiting for its next request.
+export interface ChatSessionDoc {
+    sid: string;
+    userId: number;
+    authed: boolean;
+    bound: boolean;
+    resource: string;
+    rid: number;
+    lastSeen: number;
+    queue: string[];
+    queueBytes: number;
+    rooms: string[];
+    // The answer to request `last.rid`, sent again when the client repeats that request.
+    last: { rid: number; body: string } | null;
+}
+
+export interface RoomOccupant {
+    userId: number;
+    affiliation: string;
+    role: string;
+}
+
+// rooms/<name>: a group chat room (a private lobby). `subject` is the text the room's leader published.
+export interface RoomDoc {
+    name: string;
+    subject: string;
+    occupants: RoomOccupant[];
 }
