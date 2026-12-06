@@ -1,7 +1,7 @@
 // Multi-user rooms of the chat service (the game's private lobbies): who is in a room, the subject its leader publishes,
 // group messages, and the presence stanzas the game's client reads to know the room exists and who is in it.
 // A room is created by its first joiner (owner, moderator); it disappears with its last occupant.
-import { store } from "../../framework/backend";
+import { json, store } from "../../framework/backend";
 import {
     Ctx,
     MUC_DOMAIN,
@@ -164,6 +164,13 @@ function joinRoom(ctx: Ctx, name: string, nick: string): void {
         occupants: [{ userId: me, affiliation: "owner", role: "moderator" }]
     };
     if (existing == null) {
+        // A room is created by the owner of its public lobby (or by anyone when no live public lobby has that id): the room
+        // named after another account's live lobby cannot be taken before its leader.
+        const lobby: { owner: number; expires: number } | null = store.get("lobbies", name);
+        if (lobby != null && lobby.owner !== me && lobby.expires > ctx.now) {
+            ctx.out.push(stanzaError("presence", "forbidden", "auth", "", { from: from }));
+            return;
+        }
         const rooms: { id: string }[] = store.list("rooms", "", ctx.config.maxChatRooms + 1);
         if (s.rooms.length >= MAX_ROOMS_PER_USER || rooms.length >= ctx.config.maxChatRooms) {
             ctx.out.push(stanzaError("presence", "service-unavailable", "cancel", "", { from: from }));
@@ -219,6 +226,17 @@ export function onRoomPresence(ctx: Ctx, node: XmlNode, name: string, nick: stri
     joinRoom(ctx, name, nick);
 }
 
+// The RoomLeader of a published subject (the game's JSON), or null.
+function leaderOf(subject: string): number | null {
+    const doc = json.parse(subject) as Record<string, unknown> | null;
+    const v = doc == null || typeof doc !== "object" ? undefined : doc["RoomLeader"];
+    if (typeof v !== "number") {
+        return null;
+    }
+    const n = v as number;
+    return Math.floor(n) === n && n > 0 ? n : null;
+}
+
 export function onRoomMessage(ctx: Ctx, node: XmlNode, name: string): void {
     const room = loadRoom(name);
     const me = ctx.session.userId;
@@ -230,11 +248,27 @@ export function onRoomMessage(ctx: Ctx, node: XmlNode, name: string): void {
     const subject = childNamed(node, "subject");
     const body = childNamed(node, "body");
     if (subject != null) {
+        // Only a moderator publishes the room state (the lobby's leader); anyone else gets a refusal.
+        const speaker = occupantOf(room, me);
+        if (speaker == null || speaker.role !== "moderator") {
+            ctx.out.push(stanzaError("message", "forbidden", "auth", "", { from: roomJid(name) }));
+            return;
+        }
         if (subject.text.length > MAX_ROOM_SUBJECT_CHARS) {
             ctx.out.push(stanzaError("message", "not-acceptable", "modify", "", { from: roomJid(name) }));
             return;
         }
         room.subject = subject.text;
+        // A leader handover: the subject names the new room leader, who becomes a moderator so it can publish next.
+        const named = leaderOf(subject.text);
+        const heir = named == null ? null : occupantOf(room, named);
+        if (heir != null && heir.role !== "moderator") {
+            heir.role = "moderator";
+            heir.affiliation = "admin";
+            for (const o of room.occupants) {
+                deliver(ctx, o.userId, presenceOf(name, heir, o.userId, [], false));
+            }
+        }
         store.put("rooms", name, room);
         for (const o of room.occupants) {
             deliver(ctx, o.userId, subjectStanza(name, from, o.userId, subject.text));

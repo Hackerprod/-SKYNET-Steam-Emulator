@@ -40,14 +40,24 @@ export function nameOwner(name: string): number | null {
     return row == null ? null : row.userId;
 }
 
-// The wanted name, or the wanted name with "_<userId>" when it is reserved or taken by another account.
-function uniqueFor(wanted: string, userId: number): string {
-    const owner = nameOwner(wanted);
-    if (!reservedName(wanted) && (owner == null || owner === userId)) {
+// The wanted name when it is free; otherwise the wanted name with "_<userId>" (and "_<n>" when even that is taken), always
+// within MAX_NAME_CHARS and never reserved or owned by another account. Null when no free name is found.
+function uniqueFor(wanted: string, userId: number): string | null {
+    const free = (name: string): boolean => {
+        const owner = nameOwner(name);
+        return !reservedName(name) && (owner == null || owner === userId);
+    };
+    if (free(wanted)) {
         return wanted;
     }
-    const suffix = "_" + String(userId);
-    return wanted.substring(0, Math.max(MIN_NAME_CHARS, MAX_NAME_CHARS - suffix.length)).trim() + suffix;
+    for (let n = 0; n < 6; n++) {
+        const suffix = "_" + String(userId) + (n === 0 ? "" : "_" + String(n));
+        const candidate = wanted.substring(0, Math.max(0, MAX_NAME_CHARS - suffix.length)).trim() + suffix;
+        if (validName(candidate) && free(candidate)) {
+            return candidate;
+        }
+    }
+    return null;
 }
 
 // Brings the account name to the SKYNET user's name when the account name is still the default or came from SKYNET.
@@ -70,6 +80,9 @@ export function syncSkynetName(userId: number, identity: string): boolean {
         return false;
     }
     const wanted = uniqueFor(cleaned, userId);
+    if (wanted == null) {
+        return false;
+    }
     if (wanted === account.name && source === "skynet") {
         return false;
     }

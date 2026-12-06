@@ -1,0 +1,26 @@
+# Long literals that the Battlerite sources and suites may contain (protocol limits, wire test vectors, the 1x1 PNG, route
+# paths). The hygiene guard fails on any other run of 7+ digits, 32+ hex or 40+ base64 characters; zero-led digit strings
+# (the suites build test ids from a prefix and such a suffix) are always allowed. Add a line only for a value that is not data.
+/matches/sessions/public/player/create/v1
+/steam/regions/steam/000000000000000000000009/news/es/entries
+00112233445566778899AABBCCDDEEFF
+1000000
+12345678
+18446744073709551615
+2147483647
+31536000
+3600000
+4611686018427387905
+536870911
+76561197960265729
+76561198
+76561198000000001
+8071000
+818080808080808040
+8446744073709551615
+9000000000000
+9007199254740991
+9223372036854775807
+ABCDEF0123456789ABCDEF0123456789
+ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==

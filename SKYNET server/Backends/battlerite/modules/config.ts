@@ -1,5 +1,5 @@
 // Operator settings: fixtures/config.json of the deployed module, validated, with defaults. Nothing else is read.
-import { fixtures } from "../../framework/backend";
+import { fixtures, time } from "../../framework/backend";
 import { LOOTBOX_ID_MAX, LOOTBOX_ID_MIN, MAX_CHEST_AMOUNT, MAX_CHEST_ROWS, MAX_STARTER_AMOUNT } from "./limits";
 import { ChestReward, ChestStack, Config } from "./types";
 
@@ -142,6 +142,11 @@ export function setConfigOverride(next: Config | null): void {
     injected = next;
 }
 
+// The parsed fixture is kept for a few seconds: a chat poll reads the configuration on every request.
+const CACHE_MS = 5000;
+let cached: Config | null = null;
+let cachedAt = 0;
+
 export function defaultConfig(): Config {
     return defaults();
 }
@@ -150,6 +155,17 @@ export function readConfig(): Config {
     if (injected != null) {
         return injected;
     }
+    const now = time.nowMs();
+    if (cached != null && now - cachedAt < CACHE_MS && now >= cachedAt) {
+        return cached;
+    }
+    const fresh = readFixture();
+    cached = fresh;
+    cachedAt = now;
+    return fresh;
+}
+
+function readFixture(): Config {
     const out = defaults();
     if (!fixtures.exists("config.json")) {
         return out;

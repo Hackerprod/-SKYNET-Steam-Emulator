@@ -54,6 +54,10 @@ public static partial class BackendSelfCheck
             calls = calls + 1;
             const r = beReq();
             const p = r.path;
+            if (p === "/idle") {
+                beRespond(200, [["Content-Type", "application/json"], ["X-Skynet-Idle", "1"]], new TextEncoder().encode("{}"));
+                return true;
+            }
             if (p === "/hello") {
                 json(200, { hello: "one", session: r.session, ip: r.clientIp, pid: r.pid, host: r.host, query: r.query, tls: r.tls });
                 return true;
@@ -548,6 +552,16 @@ public static partial class BackendSelfCheck
         check(docs.Count("sample") >= 3 && docs.Get("other", "c", "n") == "{\"v\":99}", "storage: rows exist in backends.db, keyed per module");
         check(docs.DeleteModule("sample") >= 3 && docs.Count("sample") == 0 && docs.Get("other", "c", "n") != null, "storage: deleting a module's data leaves other modules alone");
 
+        // Idle answers: a run of them is recorded once and counted, and the marker header never reaches the client.
+        var idleHeaderSeen = false;
+        for (var i = 0; i < 6; i++)
+        {
+            using var idleResponse = await http.GetAsync(Url("api.selftest.test", "/idle"));
+            idleHeaderSeen |= idleResponse.Headers.Contains("X-Skynet-Idle");
+        }
+
+        check(!idleHeaderSeen, "idle: the marker header is stripped before the client sees the answer");
+
         // Records.
         var flows = Path.Combine(root, "Captures", session, "flows.jsonl");
         List<JsonElement> records = [];
@@ -568,6 +582,7 @@ public static partial class BackendSelfCheck
             return record.ValueKind == JsonValueKind.Object && record.TryGetProperty("backend", out var b) ? b.GetProperty("module").GetString() + ":" + b.GetProperty("mode").GetString() : null;
         }
 
+        check(records.Count(r => NetRelaySelfCheck.Str(r, "kind") == "req" && NetRelaySelfCheck.Str(r, "url") == "/idle") <= 3, "idle: a run of identical idle exchanges is recorded once, not six times");
         var helloReq = records.First(r => NetRelaySelfCheck.Str(r, "kind") == "req" && NetRelaySelfCheck.Str(r, "url") == "/hello?x=1");
         var helloRes = records.First(r => NetRelaySelfCheck.Str(r, "kind") == "res" && r.TryGetProperty("reqSeq", out var q) && q.GetInt32() == helloReq.GetProperty("seq").GetInt32());
         check(Mode("req", "/hello?x=1") == "sample:emulated" && helloRes.GetProperty("backend").GetProperty("mode").GetString() == "emulated" && helloRes.GetProperty("status").GetInt32() == 200, "records: emulated exchange carries the marker on req and res, res paired by reqSeq");
