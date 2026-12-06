@@ -1,0 +1,119 @@
+# struct|source(metadata/wrapper/none)|status(confirmed/unverified/pack-4-exception)|size x86/x64|x86 vs x64|note
+# grep: Hub.Post / Hub.CompleteCall sites with a literal callback id under SKYNET.Hook/Modules (89 sites, 63 distinct ids),
+# plus every Steamworks.NET struct or class whose name appears in the Modules sources (structs read through game pointers).
+# CallbackMsg_t cross-check battlerite: site 3B406586: message local ebp-0x14, bool local ebp-0x4, size 16, offsets read 0
+# CallbackMsg_t cross-check battlerite: site 3B406731: message local ebp-0x14, bool local ebp-0x4, size 16, offsets read 0
+# CallbackMsg_t cross-check horsefarm: site 3B406B96: message local ebp-0x14, bool local ebp-0x4, size 16, offsets read 0
+# CallbackMsg_t cross-check horsefarm: site 3B407333: message local ebp-0x1C, bool local ebp-0xC, size 16, offsets read 0,4,8,12
+# CallbackMsg_t cross-check swnet: site 3B406AF6: message local ebp-0x14, bool local ebp-0x4, size 16, offsets read 0,4,8
+# CallbackMsg_t cross-check swnet: site 3B407323: message local ebp-0x1C, bool local ebp-0xC, size 16, offsets read 0,4,8,12
+AppId_t|metadata|confirmed|4/4|same|named in the Modules sources
+AvatarImageLoaded_t|metadata|confirmed|20/20|same|callback id 334; files Avatars.cs
+CSteamID|metadata|confirmed|8/8|same|named in the Modules sources
+CallbackMsg_t|metadata+wrapper|confirmed|16/24|ptr-width|x86 offsets 0/4/8/12 from metadata; wrapper cross-check below
+CheckFileSignature_t|metadata|confirmed|4/4|same|callback id 705; files SteamUtils.cs
+DlcInstalled_t|metadata|confirmed|4/4|same|callback id 1005; files SteamApps.cs
+DownloadItemResult_t|metadata|confirmed|24/24|same|callback id 3406; files SteamUGC.Download.cs
+DurationControl_t|metadata|confirmed|32/32|same|callback id 167; files SteamUser.cs
+EncryptedAppTicketResponse_t|metadata|confirmed|4/4|same|callback id 154; files SteamUser.cs
+FriendGameInfo_t|metadata|confirmed|24/24|same|named in the Modules sources
+FriendRichPresenceUpdate_t|metadata|confirmed|12/12|same|callback id 336; files Social.cs
+GCMessageAvailable_t|metadata|confirmed|4/4|same|callback id 1701; files GcBridge.cs
+GSClientApprove_t|metadata|confirmed|16/16|same|callback id 201; files GameServer.cs
+GSClientGroupStatus_t|metadata|confirmed|18/18|same|named in the Modules sources
+GSPolicyResponse_t|metadata|confirmed|1/1|same|callback id 115; files GameServer.cs
+GSStatsReceived_t|metadata|pack-4-exception|12/12|same|callback id 1800; files SteamGameServerStats.cs; SteamGameServerStats.cs lines 13/123 pack 4 (12 bytes)
+GSStatsStored_t|metadata|pack-4-exception|12/12|same|callback id 1801; files SteamGameServerStats.cs; SteamGameServerStats.cs line 13 pack 4 (12 bytes)
+GameLobbyJoinRequested_t|metadata|confirmed|16/16|same|callback id 333; files OverlayHost.cs
+GameOverlayActivated_t|metadata|confirmed|12/12|same|callback id 331; files OverlayHost.cs
+GameRichPresenceJoinRequested_t|metadata|confirmed|264/264|same|callback id 337; files OverlayHost.cs
+GamepadTextInputDismissed_t|metadata|confirmed|12/12|same|callback id 714; files SteamUtils.cs
+GetAuthSessionTicketResponse_t|metadata|confirmed|8/8|same|callback id 163; files GameServer.cs
+GetTicketForWebApiResponse_t|metadata|confirmed|2572/2572|same|callback id 168; files GameServer.cs
+GlobalStatsReceived_t|metadata|confirmed|16/16|same|named in the Modules sources
+HAuthTicket|metadata|confirmed|4/4|same|named in the Modules sources
+HServerListRequest|metadata|confirmed|4/8|ptr-width|named in the Modules sources
+HSteamListenSocket|metadata|confirmed|4/4|same|named in the Modules sources
+HSteamNetConnection|metadata|confirmed|4/4|same|named in the Modules sources
+HSteamPipe|metadata|confirmed|4/4|same|named in the Modules sources
+HTML_BrowserReady_t|metadata|confirmed|4/4|same|callback id 4501; files HtmlSurfaceHost.cs,SteamHTMLSurface.cs
+HTML_JSAlert_t|metadata|confirmed|8/16|ptr-width|named in the Modules sources
+HTML_JSConfirm_t|metadata|confirmed|8/16|ptr-width|named in the Modules sources
+HTML_NeedsPaint_t|metadata|confirmed|48/56|ptr-width|named in the Modules sources
+HTTPRequestCompleted_t|metadata|confirmed|32/32|same|named in the Modules sources
+ISteamMatchmakingPingResponse|metadata|confirmed|20/40|ptr-width|named in the Modules sources
+ISteamMatchmakingPlayersResponse|metadata|confirmed|24/48|ptr-width|named in the Modules sources
+ISteamMatchmakingRulesResponse|metadata|confirmed|24/48|ptr-width|named in the Modules sources
+ISteamMatchmakingServerListResponse|metadata|confirmed|24/48|ptr-width|named in the Modules sources
+InputAnalogActionData_t|metadata|confirmed|13/13|same|named in the Modules sources
+InputDigitalActionData_t|metadata|confirmed|2/2|same|named in the Modules sources
+InputMotionData_t|metadata|confirmed|40/40|same|named in the Modules sources
+ItemInstalled_t|metadata|confirmed|32/32|same|callback id 3405; files SteamUGC.Download.cs,SteamUGC.cs
+JoinClanChatRoomCompletionResult_t|metadata|confirmed|12/12|same|callback id 342; files Social.cs
+LeaderboardEntry_t|metadata|confirmed|32/32|same|named in the Modules sources
+LeaderboardFindResult_t|metadata|confirmed|16/16|same|callback id 1104; files SteamUserStats.cs
+LeaderboardScoreUploaded_t|metadata|confirmed|32/32|same|callback id 1106; files SteamUserStats.cs
+LeaderboardScoresDownloaded_t|metadata|confirmed|24/24|same|callback id 1105; files SteamUserStats.cs
+LobbyChatMsg_t|metadata|confirmed|24/24|same|callback id 507; files Lobbies.cs
+LobbyChatUpdate_t|metadata|confirmed|32/32|same|callback id 506; files Lobbies.cs
+LobbyCreated_t|metadata|confirmed|16/16|same|callback id 513; files Lobbies.cs
+LobbyDataUpdate_t|metadata|confirmed|24/24|same|callback id 505; files Lobbies.cs
+LobbyEnter_t|metadata|confirmed|24/24|same|callback id 504; files Lobbies.cs
+LobbyGameCreated_t|metadata|confirmed|24/24|same|callback id 509; files Lobbies.cs
+LobbyInvite_t|metadata|confirmed|24/24|same|callback id 503; files OverlayHost.cs
+LobbyMatchList_t|metadata|confirmed|4/4|same|callback id 510; files Lobbies.cs
+MatchMakingKeyValuePair_t|metadata|confirmed|512/512|same|named in the Modules sources
+NumberOfCurrentPlayers_t|metadata|confirmed|8/8|same|callback id 1107; files SteamUserStats.cs
+P2PSessionRequest_t|metadata|confirmed|8/8|same|callback id 1202; files SteamNetworking.cs
+P2PSessionState_t|metadata|confirmed|20/20|same|named in the Modules sources
+PersonaStateChange_t|metadata|confirmed|16/16|same|callback id 304; files Avatars.cs,Social.cs
+PlaybackStatusHasChanged_t|metadata|confirmed|1/1|same|callback id 4001; files SteamMusic.cs
+PublishedFileId_t|metadata|confirmed|8/8|same|named in the Modules sources
+RemoteStorageDownloadUGCResult_t|metadata|confirmed|296/296|same|callback id 1317; files RemoteStorage.cs
+RemoteStorageEnumerateUserPublishedFilesResult_t|metadata|confirmed|416/416|same|named in the Modules sources
+RemoteStorageEnumerateUserSharedWorkshopFilesResult_t|metadata|confirmed|416/416|same|named in the Modules sources
+RemoteStorageFileReadAsyncComplete_t|metadata|confirmed|24/24|same|callback id 1332; files RemoteStorage.cs
+RemoteStorageFileShareResult_t|metadata|confirmed|280/280|same|callback id 1307; files RemoteStorage.cs
+RemoteStorageFileWriteAsyncComplete_t|metadata|confirmed|4/4|same|callback id 1331; files RemoteStorage.cs
+RemoteStorageSubscribePublishedFileResult_t|metadata|confirmed|16/16|same|callback id 1313; files SteamUGC.cs
+RemoteStorageUnsubscribePublishedFileResult_t|metadata|confirmed|16/16|same|callback id 1315; files SteamUGC.cs
+ScreenshotReady_t|metadata|confirmed|8/8|same|callback id 2301; files SteamScreenshots.cs
+ScreenshotRequested_t|metadata|confirmed|1/1|same|callback id 2302; files SteamScreenshots.cs
+SocketStatusCallback_t|metadata|confirmed|20/20|same|named in the Modules sources
+SteamAPICall_t|metadata|confirmed|8/8|same|named in the Modules sources
+SteamIPAddress_t|metadata|confirmed|20/20|same|named in the Modules sources
+SteamInventoryDefinitionUpdate_t|metadata|confirmed|1/1|same|callback id 4702; files SteamInventory.cs
+SteamInventoryEligiblePromoItemDefIDs_t|metadata|confirmed|20/20|same|callback id 4703; files SteamInventory.cs
+SteamInventoryFullUpdate_t|metadata|confirmed|4/4|same|callback id 4701; files SteamInventory.cs
+SteamInventoryRequestPricesResult_t|metadata|confirmed|8/8|same|callback id 4705; files SteamInventory.cs
+SteamInventoryResultReady_t|metadata|confirmed|8/8|same|callback id 4700; files SteamInventory.cs
+SteamInventoryResult_t|metadata|confirmed|4/4|same|named in the Modules sources
+SteamInventoryStartPurchaseResult_t|metadata|confirmed|24/24|same|callback id 4704; files SteamInventory.cs
+SteamInventoryUpdateHandle_t|metadata|confirmed|8/8|same|named in the Modules sources
+SteamItemDetails_t|metadata|confirmed|16/16|same|named in the Modules sources
+SteamNetAuthenticationStatus_t|metadata|confirmed|260/260|same|named in the Modules sources
+SteamNetConnectionInfo_t|metadata|confirmed|696/696|same|named in the Modules sources
+SteamNetConnectionStatusChangedCallback_t|metadata|confirmed|712/712|same|named in the Modules sources
+SteamNetworkingConfigValue_t|metadata|confirmed|40/48|ptr-width|named in the Modules sources
+SteamNetworkingIPAddr|metadata|confirmed|18/18|same|named in the Modules sources
+SteamNetworkingIdentity|metadata|confirmed|136/136|same|named in the Modules sources
+SteamNetworkingMessage_t|metadata|confirmed|208/216|ptr-width|named in the Modules sources
+SteamNetworkingMessagesSessionFailed_t|metadata|confirmed|696/696|same|named in the Modules sources
+SteamNetworkingMessagesSessionRequest_t|metadata|confirmed|136/136|same|callback id 1251; files SteamNetworkingMessages.cs
+SteamParamStringArray_t|metadata|confirmed|8/16|ptr-width|named in the Modules sources
+SteamRelayNetworkStatus_t|metadata|confirmed|272/272|same|named in the Modules sources
+SteamServersConnected_t|metadata|confirmed|1/1|same|callback id 101; files GameServer.cs
+SteamServersDisconnected_t|metadata|confirmed|4/4|same|callback id 103; files GameServer.cs
+SteamTimelineEventRecordingExists_t|metadata|confirmed|16/16|same|callback id 6002; files SteamTimeline.cs
+SteamTimelineGamePhaseRecordingExists_t|metadata|confirmed|88/88|same|callback id 6001; files SteamTimeline.cs
+SteamUGCDetails_t|metadata|confirmed|9784/9784|same|named in the Modules sources
+SteamUGCQueryCompleted_t|metadata|confirmed|280/280|same|callback id 3401; files SteamUGC.Query.cs
+SteamUGCRequestUGCDetailsResult_t|metadata|confirmed|9792/9792|same|callback id 3402; files SteamUGC.cs
+UGCHandle_t|metadata|confirmed|8/8|same|named in the Modules sources
+UserAchievementStored_t|metadata|confirmed|152/152|same|callback id 1103; files SteamUserStats.cs
+UserStatsReceived_t|metadata|confirmed|24/24|same|callback id 1101; files SteamUserStats.cs
+UserStatsStored_t|metadata|confirmed|16/16|same|callback id 1102; files SteamUserStats.cs
+ValidateAuthTicketResponse_t|metadata|confirmed|20/20|same|callback id 143; files GameServer.cs
+VolumeHasChanged_t|metadata|confirmed|4/4|same|callback id 4002; files SteamMusic.cs
+callback id 347|none|unverified|-|-|callback id has no definition in the assembly; files Social.cs
+gameserveritem_t|metadata|confirmed|372/372|same|named in the Modules sources

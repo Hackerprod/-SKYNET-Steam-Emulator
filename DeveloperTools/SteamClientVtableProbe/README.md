@@ -36,3 +36,23 @@ class of the build downloaded 2026-10-19.
 
 [`InterfaceLayoutGen`](../InterfaceLayoutGen/README.md) derives the specs embedded in `SKYNET.Hook` from the headers;
 the slot counts here are the reference for them.
+
+## x86 ABI ground truth (`x86/`)
+
+Static reads of 32-bit Valve binaries and a managed Steamworks.NET assembly; nothing is loaded or run. Python 3 with
+`pefile` and `capstone`; run each script as `python -I <script>` from `x86/`.
+
+| Script | Output |
+|--------|--------|
+| `flat_wrappers.py` | Aborts if `known_answers.tsv` fails, then writes `flat_wrappers.tsv`: slot, stack size N, return class per `SteamAPI_ISteam<Family>_<Method>` wrapper. |
+| `derive_n.py` | Derives N and return class of every spec row from `SKYNET.Hook/abi/abi_types.txt`; writes `flat_wrapper_abi.tsv`, `flat_wrapper_review.tsv` (every disagreement with a wrapper) and `abi_coverage.txt`. |
+| `struct_dump.py` | Reads struct layouts by metadata only; writes `struct_layouts_x86.tsv`, `layout_audit_checklist.txt` and `SKYNET.Hook/abi/abi_types.txt`. |
+| `steamclient_hints.py` | Optional hint: `ret N` per `CAdapterSteam<Family><NNN>` slot of `steamclient.dll`, tail jumps reported as unknown. |
+
+Inputs (read in place, read-only): `D:\TestGames\battlerite\Battlerite_Data\Plugins\steam_api.dll`,
+`D:\TestGames\horsefarmsteam\HorseFarm_Data\Plugins\x86\steam_api.dll`, `D:\TestGames\swnet\Windows-x86\steam_api.dll`;
+`D:\TestGames\horsefarmsteam\HorseFarm_Data\Managed\com.rlabrecque.steamworks.net.dll`; `D:\TestGames\steamcmd\steamclient.dll`.
+
+Limits: N comes from a symbolic stack walk of each wrapper and only `clean` rows count; a wrapper never overwrites a derived
+value (disagreements go to the review list); the SDK headers are not available, so interfaces with no flat wrapper
+(for example `SteamClient`) stay derived; wrapper float flags appear only where the wrapper uses x87 moves.

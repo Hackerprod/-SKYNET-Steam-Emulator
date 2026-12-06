@@ -1,0 +1,4 @@
+spec	idx	name	dll	export	kind	derived_n	wrapper_n	derived_hidden	wrapper_hidden	derived_ret	wrapper_ret	extraction	detail	triage
+SteamController007	31	GetActionOriginFromXboxOrigin_	battlerite	SteamAPI_ISteamController_GetActionOriginFromXboxOrigin	name	12	12	0	0	eax	passthru	clean	name derived GetActionOriginFromXboxOrigin_ wrapper GetActionOriginFromXboxOrigin	name only: no ABI effect
+SteamNetworkingUtils004	14	GetIPv4FakeIPType	horsefarm	SteamAPI_ISteamNetworkingUtils_IsFakeIPv4	name	4	4	0	0	eax	passthru	clean	name derived GetIPv4FakeIPType wrapper IsFakeIPv4	name only: no ABI effect
+SteamNetworkingUtils004	14	GetIPv4FakeIPType	swnet	SteamAPI_ISteamNetworkingUtils_IsFakeIPv4	name	4	4	0	0	eax	passthru	clean	name derived GetIPv4FakeIPType wrapper IsFakeIPv4	name only: no ABI effect
