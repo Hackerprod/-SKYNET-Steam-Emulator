@@ -271,6 +271,48 @@ export async function run(): Promise<string> {
         403
     );
 
+    // Hosts: static documents exist only on their own host; API paths do not exist on the static hosts.
+    for (const p of [
+        "/live/Regions.def.json",
+        "/live/AccountVanity/Pictures/a.png",
+        "/steam/regions/steam/meta.json",
+        "/steam/images/a.png"
+    ]) {
+        const wrongHost = await sendTo("api.battlerite.net", "GET", p, [], "");
+        eq(`${p} on the API host is the 404 page`, wrongHost.status, 404);
+        eq(`${p} on the API host: html`, must(beUtf8Decode(must(wrongHost.body))), "404 - File not found");
+    }
+    eq(
+        "client-files path on landingpage",
+        (await sendTo("landingpage.battlerite.net", "GET", "/live/Regions.def.json", [], "")).status,
+        403
+    );
+    eq(
+        "API path on a static host",
+        (
+            await sendTo(
+                "client-files.battlerite.net",
+                "GET",
+                "/account/steam-info",
+                [["Authorization", "Bearer " + session.sessionId]],
+                ""
+            )
+        ).status,
+        403
+    );
+
+    // OPTIONS lists the methods of a known path; HEAD is GET without a body.
+    const options = await send("OPTIONS", "/account/steam-info");
+    eq("OPTIONS status", options.status, 200);
+    eq("OPTIONS body", must(beUtf8Decode(must(options.body))), "HEAD, GET, OPTIONS");
+    eq("OPTIONS content type", headerValue(options, "Content-Type"), "text/plain");
+    eq("OPTIONS on an unknown path", (await send("OPTIONS", "/nope")).status, 404);
+    const head = await send("HEAD", "/account/steam-info", bearer(session.sessionId));
+    eq("HEAD status", head.status, 200);
+    eq("HEAD has no body", head.body == null || head.body.length === 0, true);
+    eq("HEAD has the content type", headerValue(head, "Content-Type"), "application/json");
+    eq("HEAD without a bearer", (await send("HEAD", "/account/steam-info")).status, 401);
+
     // Real error shapes (live findings): 405 is JSON {code, message} with exactly these words.
     const wrong = await send("POST", "/auth/current-game-version/v1", bearer(session.sessionId));
     expectError("wrong method", wrong, 405);

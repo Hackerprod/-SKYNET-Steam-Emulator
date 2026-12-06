@@ -1,6 +1,6 @@
 // Battlerite backend module (slice 1b): boot reads and login, aligned with a real capture. Disabled in backend.json
 // until the x86 hook exists. Chat (BOSH on chat2) is not served here: see the README.
-import { backend, BackendRequest, Handler, log } from "../framework/backend";
+import { backend, BackendRequest, BackendResponse, Handler, log, res } from "../framework/backend";
 import { handleAccount, handleGameDataInfo, handleSteamInfo } from "./modules/account";
 import { handleRefresh, handleSteamAuth, handleValidate, handleVersion } from "./modules/auth";
 import * as boot from "./modules/boot";
@@ -14,12 +14,66 @@ const app = backend();
 // Oversized bodies are refused before any route reads them.
 app.use((req) => (req.body.length > MAX_BODY_BYTES ? errorReply(413, "request too large") : null));
 
-// API paths that exist: a known path with another method is a 405.
-const apiPaths: Record<string, boolean> = {};
+const CLIENT_FILES = "client-files.battlerite.net";
+const LANDING_PAGE = "landingpage.battlerite.net";
+const STATIC_HOSTS = [CLIENT_FILES, LANDING_PAGE];
 
+function hostOf(req: BackendRequest): string {
+    return String(req.host).toLowerCase();
+}
+
+// API paths that exist, with their methods: a known path with another method is a 405, OPTIONS lists the methods.
+const apiMethods: Record<string, string[]> = {};
+
+// HEAD answers like GET without a body.
+function headOf(handler: Handler): Handler {
+    return async (req: BackendRequest) => {
+        const result = await handler(req);
+        return result.kind === "respond"
+            ? {
+                  kind: "respond",
+                  status: (result as BackendResponse).status,
+                  headers: (result as BackendResponse).headers,
+                  body: null
+              }
+            : result;
+    };
+}
+
+// API routes belong to the API host: on a static host they are the CDN's AccessDenied.
 function api(method: string, path: string, handler: Handler): void {
-    apiPaths[path] = true;
-    app.route(method, path, handler);
+    if (apiMethods[path] === undefined) {
+        apiMethods[path] = [];
+    }
+    apiMethods[path].push(method);
+    const bound: Handler = (req: BackendRequest) =>
+        STATIC_HOSTS.indexOf(hostOf(req)) >= 0 ? accessDenied() : handler(req);
+    app.route(method, path, bound);
+    if (method === "GET") {
+        app.route("HEAD", path, headOf(bound));
+    }
+}
+
+// Static routes answer on their own host only; elsewhere the request falls to the catch-all (the API's 404 page).
+function onHost(host: string, handler: Handler): Handler {
+    return (req: BackendRequest) => (hostOf(req) === host ? handler(req) : unknownPath(req));
+}
+
+function allowOf(path: string): string {
+    return apiMethods[path].indexOf("GET") >= 0 ? "HEAD, GET, OPTIONS" : apiMethods[path].join(", ") + ", OPTIONS";
+}
+
+function unknownPath(req: BackendRequest): BackendResponse {
+    log.warn(`unhandled ${req.method} ${String(req.host).slice(0, 64)} len=${String(req.path).length}`);
+    if (STATIC_HOSTS.indexOf(hostOf(req)) >= 0) {
+        return accessDenied();
+    }
+    if (apiMethods[req.path] !== undefined) {
+        return req.method.toUpperCase() === "OPTIONS"
+            ? res.text(allowOf(req.path), 200, "text/plain")
+            : methodNotAllowed();
+    }
+    return notFoundHtml();
 }
 
 api("GET", "/auth/current-game-version/v1", handleVersion);
@@ -57,24 +111,16 @@ api("POST", "/docs/get/v1", boot.handleDocs);
 api("GET", "/twitch/all-streams", boot.handleStreams);
 
 // Static hosts (the paths do not overlap the API ones).
-app.get("/live/Regions.def.json", stat.handleRegionList);
-app.get("/live/AccountVanity/Pictures/:file", stat.handleAvatar);
-app.get("/steam/regions/steam/meta.json", stat.handleLandingMeta);
-app.get("/steam/regions/steam/:version/:kind/:lang/entries.json", stat.handleLandingEntries);
-app.get("/steam/images/:file", stat.handleLandingImage);
+app.get("/live/Regions.def.json", onHost(CLIENT_FILES, stat.handleRegionList));
+app.get("/live/AccountVanity/Pictures/:file", onHost(CLIENT_FILES, stat.handleAvatar));
+app.get("/steam/regions/steam/meta.json", onHost(LANDING_PAGE, stat.handleLandingMeta));
+app.get("/steam/regions/steam/:version/:kind/:lang/entries.json", onHost(LANDING_PAGE, stat.handleLandingEntries));
+app.get("/steam/images/:file", onHost(LANDING_PAGE, stat.handleLandingImage));
 
 app.ws("/connect", rtmHandlers);
 
-const STATIC_HOSTS = ["client-files.battlerite.net", "landingpage.battlerite.net"];
-
 // Anything else on a claimed host: answered locally, never forwarded, with a log line so gaps are visible.
-app.any("/*rest", (req: BackendRequest) => {
-    log.warn(`unhandled ${req.method} ${String(req.host).slice(0, 64)} len=${String(req.path).length}`);
-    if (STATIC_HOSTS.indexOf(String(req.host).toLowerCase()) >= 0) {
-        return accessDenied();
-    }
-    return apiPaths[req.path] === true ? methodNotAllowed() : notFoundHtml();
-});
+app.any("/*rest", unknownPath);
 
 export async function handle(): Promise<boolean> {
     return await app.dispatch();
