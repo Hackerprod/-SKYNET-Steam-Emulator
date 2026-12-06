@@ -1,13 +1,22 @@
-// Battlerite backend module (slice 1b): boot reads and login, aligned with a real capture. Disabled in backend.json
-// until the x86 hook exists. Chat (BOSH on chat2) is not served here: see the README.
+// Battlerite backend module: login, the boot reads, the legal terms, profile, social, ranking and matchmaking answers
+// of the game, aligned with a real capture. Claims only the API host (see backend.json); the static hosts and the chat
+// stay on the real services. Chat (BOSH on chat2) is not served here: see the README.
 import { backend, BackendRequest, BackendResponse, Handler, log, res } from "../framework/backend";
 import { handleAccount, handleGameDataInfo, handleSteamInfo } from "./modules/account";
 import { handleRefresh, handleSteamAuth, handleValidate, handleVersion } from "./modules/auth";
 import * as boot from "./modules/boot";
+import { secured } from "./modules/boot";
 import { accessDenied, errorReply, methodNotAllowed, notFoundHtml } from "./modules/http";
 import { MAX_BODY_BYTES } from "./modules/limits";
+import * as matchmaking from "./modules/matchmaking";
+import * as profile from "./modules/profile";
+import * as ranking from "./modules/ranking";
+import * as rewards from "./modules/rewards";
 import { rtmHandlers } from "./modules/rtm";
+import * as social from "./modules/social";
 import * as stat from "./modules/static";
+import * as twitch from "./modules/twitch";
+import { notSupported, UNSUPPORTED } from "./modules/unsupported";
 
 const app = backend();
 
@@ -95,12 +104,15 @@ api("POST", "/account/public/v1", boot.handlePublicInventories);
 
 api("GET", "/matches/regions/v1", boot.handleRegions);
 api("GET", "/matches/sessions/player/v1", boot.handleEmpty);
+api("POST", "/matches/sessions/player/v1", boot.handleEmpty);
 api("GET", "/match-lobby/public/get-all/v1", boot.handleLobbies);
 api("POST", "/matchmaking/leave/v1", boot.handleEmpty);
+api("POST", "/matchmaking/queue/v1", matchmaking.handleQueue);
+api("POST", "/account/matchmaking-ticket/v1", matchmaking.handleMatchmakingTicket);
 
 api("GET", "/ranking/seasons/current", boot.handleSeasonCurrent);
 api("GET", "/ranking/seasons/rewards", boot.handleSeasonRewards);
-api("POST", "/ranking/teams/v2", boot.handleTeams);
+api("POST", "/ranking/teams/v2", ranking.handleTeamsOfUsers);
 
 api("GET", "/quest/user/v1", boot.handleQuestState);
 api("POST", "/quest/getsponsor/v1", boot.handleSponsor);
@@ -109,6 +121,66 @@ api("POST", "/quest/reward/claim/ack/v3", boot.handleClaimAck);
 
 api("POST", "/docs/get/v1", boot.handleDocs);
 api("GET", "/twitch/all-streams", boot.handleStreams);
+api("POST", "/twitch/streams", boot.handleStreams);
+api("POST", "/twitch/users", twitch.handleTwitchUsers);
+api("GET", "/twitch/users", twitch.handleTwitchUserData);
+api("GET", "/twitch/goods", twitch.handleTwitchGoods);
+
+api("POST", "/account/legalterms/agree/v1", profile.handleLegalAgree);
+api("POST", "/account/legalterms/agree/v2", profile.handleLegalAgree);
+api("POST", "/account/tos/agree/v1", profile.handleAgreeVersion);
+api("POST", "/account/pp/agree/v1", profile.handleAgreeVersion);
+api("POST", "/account/name/available/v1", profile.handleNameAvailable);
+api("POST", "/account/name/change/v1", profile.handleNameChange);
+api("GET", "/account/profile/id/v1", profile.handleProfileId);
+api("POST", "/account/profile/title/v1", profile.handleSetTitle);
+api("POST", "/account/profile/picture/v1", profile.handleSetPicture);
+api("POST", "/account/profile/display-flags/v1", profile.handleSetDisplayFlags);
+api("GET", "/account/profile/email-verification-state/v1", profile.handleEmailState);
+api("POST", "/account/profile/newsletter-opt-in/v1", profile.handleNewsletter);
+api("POST", "/auth/steam-users/v1", boot.handleUsersFromSteamIds);
+
+api("POST", "/account/lootbox/open", rewards.handleLootboxOpen);
+api("POST", "/account/rewards/get/v1", rewards.handleRewardsGet);
+api("POST", "/account/questrewards/get/v1", rewards.handleQuestRewardsGet);
+api("GET", "/account/match-reward/v1", rewards.handleMatchReward);
+api("POST", "/account/steam-group-award", rewards.handleGroupAward);
+api("POST", "/quest/setsponsor/v1", rewards.handleSetSponsor);
+api("POST", "/quest/sponsor/discard/v1", rewards.handleDiscardSponsor);
+api("POST", "/ranking/seasons/leaguerewards", rewards.handleLeagueRewards);
+api("POST", "/storage/save/v1", rewards.handleStorageSave);
+api("POST", "/storage/load/v1", rewards.handleStorageLoad);
+api("POST", "/storage/delete/v1", rewards.handleStorageDelete);
+
+api("POST", "/social/users", social.handleSocialUsers);
+api("POST", "/social/follow", social.handleFollow);
+api("POST", "/social/unfollow", social.handleUnfollow);
+api("GET", "/social/followers", social.handleFollowers);
+api("GET", "/social/following", social.handleFollowing);
+api("POST", "/social/add-friend-event", social.handleFriendEvent);
+api("POST", "/social/friends-status-event", social.handleFriendEvent);
+api("GET", "/social/home_timeline", social.handleTimeline);
+api("GET", "/social/new_timeline", social.handleTimeline);
+api("GET", "/social/trending", social.handleTimeline);
+api("GET", "/social/user_timeline", social.handleTimeline);
+
+api("POST", "/ranking/teams/create", ranking.handleTeamCreate);
+api("POST", "/ranking/team", ranking.handleTeam);
+api("POST", "/ranking/teams/repair", ranking.handleTeamRepair);
+api("POST", "/ranking/teams/avatar", ranking.handleTeamAvatar);
+api("POST", "/ranking/teams/name", ranking.handleTeamName);
+api("POST", "/ranking/teams-from-id/v2", ranking.handleTeamsFromIds);
+api("POST", "/ranking/public-team-data/v1", ranking.handleTeamsFromIds);
+api("POST", "/leaderboards/get/v1", ranking.handleLeaderboard);
+
+// Everything else the game knows (purchases, other platforms, posting, uploads, reports, game-server sessions).
+for (const [method, path] of UNSUPPORTED) {
+    api(
+        method,
+        path,
+        secured((): BackendResponse => notSupported())
+    );
+}
 
 // Static hosts (the paths do not overlap the API ones).
 app.get("/live/Regions.def.json", onHost(CLIENT_FILES, stat.handleRegionList));

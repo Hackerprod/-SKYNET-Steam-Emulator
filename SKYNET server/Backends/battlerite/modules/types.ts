@@ -172,4 +172,32 @@ export interface Config {
     currency: string;
     shopVersion: number;
     announcement: string;
+    legalTermsAcceptedByDefault: boolean;
+    lootboxRewardType: number;
+    lootboxRewardAmount: number;
+}
+
+// teams/<teamId>
+export interface TeamDoc {
+    teamID: number;
+    members: number[];
+    name: string;
+    avatar: number;
+    season: number;
+    version: number;
+}
+
+// teamsOf/<userId>: ids of the teams a user belongs to; teamKey/<sorted member ids joined by ","> -> { teamID }
+export interface TeamsOfDoc {
+    ids: number[];
+}
+
+// follows/<userId>: ids the user follows; followers/<userId>: ids that follow the user
+export interface IdListDoc {
+    ids: number[];
+}
+
+// storage/<userId>/<filename>
+export interface FileDoc {
+    content: string;
 }

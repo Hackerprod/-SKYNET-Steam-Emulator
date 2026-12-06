@@ -4,10 +4,5 @@
     "enabled": false,
     "encryptedAppTickets": true,
     "appIds": [504370],
-    "hosts": [
-        "api.battlerite.net",
-        "client-files.battlerite.net",
-        "landingpage.battlerite.net",
-        "api-proxy-fe474664.battlerite.net"
-    ]
+    "hosts": ["api.battlerite.net", "api-proxy-fe474664.battlerite.net"]
 }

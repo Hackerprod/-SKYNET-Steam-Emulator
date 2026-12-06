@@ -30,3 +30,20 @@ export const MAX_SAFE_ID = 9007199254740991;
 export const MAX_TOPIC_BYTES = 256;
 export const MAX_SUBSCRIPTIONS_PER_CONNECTION = 64;
 export const MAX_FRAME_BYTES = 4096;
+// Stackables that carry the legal state of an account: the terms and privacy policy count as accepted when 203 holds
+// exactly 1, the age check is done when 204 is owned.
+export const STACKABLE_LEGAL_ACCEPTED = 203;
+export const STACKABLE_AGE_VERIFIED = 204;
+// Idempotency keys (request modIds) remembered per inventory.
+export const MAX_OPS = 64;
+// Names (account and team), stored files and social lists.
+export const MIN_NAME_CHARS = 3;
+export const MAX_NAME_CHARS = 20;
+export const MAX_FILES_PER_USER = 16;
+export const MAX_FILE_NAME_CHARS = 64;
+export const MAX_FILE_CHARS = 32768;
+export const MAX_FOLLOWS = 200;
+export const MAX_TEAMS_PER_USER = 8;
+export const MAX_TEAM_MEMBERS = 3;
+export const FIRST_TEAM_ID = 1000;
+export const MAX_LEADERBOARD_ROWS = 100;

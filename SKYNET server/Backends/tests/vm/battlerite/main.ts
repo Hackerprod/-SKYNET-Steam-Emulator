@@ -149,13 +149,11 @@ export async function run(): Promise<string> {
     eq("close event is handled", closed.faults.length, 0);
 
     // 7. unknown documents answer 404 locally, with a log line
-    const unknown = await send("GET", "/matchmaking/queue/v1");
+    const unknown = await send("GET", "/nope/v1");
     expectNotFound("unknown route", unknown);
     check(
         "the unhandled path is logged",
-        beTestLogs().some(
-            (l: string) => l.indexOf("unhandled GET api.battlerite.net len=" + "/matchmaking/queue/v1".length) >= 0
-        )
+        beTestLogs().some((l: string) => l.indexOf("unhandled GET api.battlerite.net len=" + "/nope/v1".length) >= 0)
     );
     expectError("wrong method on a known route", await send("POST", "/auth/current-game-version/v1"), 405);
 

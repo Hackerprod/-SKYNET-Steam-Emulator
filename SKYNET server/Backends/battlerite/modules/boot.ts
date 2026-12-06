@@ -1,7 +1,7 @@
 // The other endpoints of the real boot (after the login): lobby and shop data, schedules, seasons, quests, profiles.
 // Every answer is SYNTHETIC minimal data in the structure the real service uses; no game data is shipped. Each handler
 // needs a live bearer session (the real API answers 401 without one).
-import { BackendRequest, BackendResponse, Handler, time } from "../../framework/backend";
+import { BackendRequest, BackendResponse, Handler, store, time } from "../../framework/backend";
 import { loadAccount, loadInventory } from "./accounts";
 import { readConfig } from "./config";
 import { errorReply, ok, unauthorized } from "./http";
@@ -94,7 +94,6 @@ export const handleQuestState = fixed({ quests: [], pools: [], version: 1, secon
 
 export const handleSuccess = fixed({ success: true });
 export const handleEmpty = fixed({});
-export const handleTeams = fixed({ teams: [] });
 export const handleLobbies = fixed({ lobbies: [] });
 export const handleStreams = fixed({ streams: [] });
 export const handleSponsor = fixed({ success: true, sponsorHistory: [] });
@@ -123,6 +122,27 @@ export const handleSteamUsers = secured((req) => {
         if (account != null) {
             const steam = account.identity.startsWith("steam:") ? account.identity.substring(6) : "0";
             users.push({ steamId: steam, userId: String(id) });
+        }
+    }
+    return ok({ users: users });
+});
+
+// Steam ids to users of this server ("steam:<id>" identities); unknown ids are left out. A SteamID64 is above 2^53, so
+// the ids are read from the body text as decimal strings, never through a JSON number.
+export const handleUsersFromSteamIds = secured((req) => {
+    const text = req.text();
+    const list = text == null ? null : /"steamUsers"\s*:\s*\[([^\]]*)\]/i.exec(text);
+    if (list == null) {
+        return errorReply(400, "invalid request");
+    }
+    const users: { steamId: string; userId: string }[] = [];
+    for (const part of list[1].split(",")) {
+        const id = part.trim();
+        if (/^[0-9]{1,20}$/.test(id) && users.length < MAX_LIST) {
+            const known: { userId: number } | null = store.get("steamIndex", "steam:" + id);
+            if (known != null) {
+                users.push({ steamId: id, userId: String(known.userId) });
+            }
         }
     }
     return ok({ users: users });

@@ -21,7 +21,10 @@ function defaults(): Config {
         country: "US",
         currency: "USD",
         shopVersion: 1,
-        announcement: ""
+        announcement: "",
+        legalTermsAcceptedByDefault: true,
+        lootboxRewardType: 0,
+        lootboxRewardAmount: 0
     };
 }
 
@@ -81,5 +84,8 @@ export function readConfig(): Config {
     out.currency = text(raw, "currency", out.currency, 8);
     out.shopVersion = whole(raw, "shopVersion", out.shopVersion, 0, 2147483647);
     out.announcement = text(raw, "announcement", out.announcement, 256);
+    out.legalTermsAcceptedByDefault = flag(raw, "legalTermsAcceptedByDefault", out.legalTermsAcceptedByDefault);
+    out.lootboxRewardType = whole(raw, "lootboxRewardType", out.lootboxRewardType, 0, 2147483647);
+    out.lootboxRewardAmount = whole(raw, "lootboxRewardAmount", out.lootboxRewardAmount, 0, 1000000);
     return out;
 }

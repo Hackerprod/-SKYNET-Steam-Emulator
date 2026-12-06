@@ -16,5 +16,8 @@
     "country": "US",
     "currency": "USD",
     "shopVersion": 1,
-    "announcement": ""
+    "announcement": "",
+    "legalTermsAcceptedByDefault": true,
+    "lootboxRewardType": 0,
+    "lootboxRewardAmount": 0
 }

@@ -35,17 +35,25 @@ module (routes, `store`, `fixture`, `jsonOrFail`): `tools/run-vm-tests.ps1` and 
 real runtime, so the module compile check never skips. To try it as a module, copy it to `<id>`, set `id` and
 `enabled: true` in its `backend.json`.
 
-`battlerite` (app 504370) answers the boot of the game's web service (login, version, account, regions, seasons,
-schedules, shop document, quests, profiles), the static `client-files` and `landingpage` documents and its
+`battlerite` (app 504370) answers the web service of the game: login, the boot reads, the legal terms (an account is
+created with the terms and the age check accepted; `legalterms/agree` stores the same state), names and profile
+settings, follow lists, lootbox opening, ranked teams and leaderboards, the matchmaking queue, cloud files and its
 RealTimeMessaging socket. Answers have the shapes of a real capture: success bodies hold only the payload, the login
 answer is two CR-terminated JSON documents, ids inside profile and inventory are strings, a missing bearer is the
-gateway's plain-text 401, an unknown path the HTML 404, a wrong method the JSON `{code, message}` 405. All data is
-synthetic. The chat host (ejabberd BOSH on `chat2`) is not served; it needs its own slice. It is `enabled: false` in
-its manifest (nothing claims its hosts) until a hook that can run the game exists. Login identity is the Steam account
-proven by the encrypted app ticket (`encryptedAppTickets` in the manifest; see below); without that flag a temporary
-guest rule gives one account per client address. Operator values come only from `battlerite/fixtures/config.json`. Request bodies
-ignore unknown fields. The VM suites check answers against `battlerite/schema/web-protocol.json` and replay
-`tests/vm/battlerite-replay/fixtures/shapes.json` (exact field sets of the captured requests).
+gateway's plain-text 401, an unknown path the HTML 404, a wrong method the JSON `{code, message}` 405. State (accounts,
+inventory, follows, teams, files) is kept in the module store with fixed caps; inventory changes are deltas with a new
+version. All data is synthetic and no game data is shipped: a lootbox is consumed and grants only what
+`fixtures/config.json` names, no match is ever found (the queue answers "no server in the region"), shops and
+purchases, other platforms, posting, uploads and game-server sessions answer `501 {code, message}`. The manifest claims
+only the API host and the realtime proxy host. The static hosts (`client-files`, `landingpage`) and the chat host
+(`chat2`, ejabberd BOSH) stay on the real services, which carry game data this module must not ship; the static routes in
+the module exist for tests and for an operator who adds those hosts on purpose. The real realtime proxy host no longer
+exists, so the game may never connect to it. It is `enabled: false` in its manifest until it is validated. Login
+identity is the Steam account proven by the encrypted app ticket (`encryptedAppTickets` in the manifest; see below);
+without that flag a temporary guest rule gives one account per client address. Operator values come only from
+`battlerite/fixtures/config.json`. Request bodies ignore unknown fields. The VM suites check answers against
+`battlerite/schema/web-protocol.json`, replay `tests/vm/battlerite-replay/fixtures/shapes.json` (exact field sets of the
+captured requests) and check that every endpoint of the schema is answered or refused.
 Game data of the service never belongs in the repository or the package: the build, `build-publish.cmd` and
 `npm test` fail when it appears (`fixtures/gamedata` is only filled in a deployed module).
 

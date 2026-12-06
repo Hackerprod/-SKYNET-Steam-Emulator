@@ -1,6 +1,7 @@
 // account/* routes of the boot flow. All of them need a live bearer session.
-import { BackendRequest, BackendResponse, time } from "../../framework/backend";
+import { BackendRequest, BackendResponse, store, time } from "../../framework/backend";
 import { loadInventory } from "./accounts";
+import { grantLegal } from "./inventory";
 import { readConfig } from "./config";
 import { authed } from "./sessions";
 import { errorReply, ok, unauthorized } from "./http";
@@ -14,6 +15,10 @@ export function handleAccount(req: BackendRequest): BackendResponse {
     const inventory = loadInventory(session.userId);
     if (inventory == null) {
         return errorReply(404, "account data missing");
+    }
+    // An account that predates the setting (or was created without it) is brought to the accepted state on its next read.
+    if (readConfig().legalTermsAcceptedByDefault && grantLegal(inventory)) {
+        store.put("inventory", String(session.userId), inventory);
     }
     return ok(toWireAccount(session.account, inventory));
 }

@@ -5,6 +5,7 @@
 // only harmless orphans.
 import { log, store, time } from "../../framework/backend";
 import { isGuestIdentity } from "./identity";
+import { grantLegal } from "./inventory";
 import { FAIL_WINDOW_MS, FIRST_USER_ID, GUEST_WINDOW_MS, MAX_TRACKED_ADDRESSES } from "./limits";
 import {
     AccountDoc,
@@ -130,6 +131,9 @@ export function accountForIdentity(identity: string, config: Config, now: number
     counters.accounts++;
     store.put("meta", "counters", counters);
     const inventory: InventoryDoc = { userId: userId, version: 1, stackables: [], quests: [], ops: [] };
+    if (config.legalTermsAcceptedByDefault) {
+        grantLegal(inventory);
+    }
     store.put("inventory", String(userId), inventory);
     const account: AccountDoc = {
         userId: userId,
@@ -187,6 +191,9 @@ export function accountForGuest(identity: string, config: Config, now: number): 
     counters.guests++;
     store.put("meta", "counters", counters);
     const inventory: InventoryDoc = { userId: userId, version: 1, stackables: [], quests: [], ops: [] };
+    if (config.legalTermsAcceptedByDefault) {
+        grantLegal(inventory);
+    }
     store.put("inventory", String(userId), inventory);
     const account: AccountDoc = {
         userId: userId,
