@@ -102,6 +102,13 @@ if (args.Contains("--verify-netrelay"))
     return;
 }
 
+// Recorded tooling run (not a check, not in CI): which old TLS versions the relay's handshake path accepts, with and without SNI.
+if (args.Contains("--probe-relay-tls"))
+{
+    Environment.ExitCode = NetRelayTlsProbe.Run(Console.WriteLine) ? 0 : 1;
+    return;
+}
+
 // Self-check of the backend modules: host patterns, catalog, host functions, a sample module answering through the relay against a fake HTTPS upstream.
 if (args.Contains("--verify-backends"))
 {
