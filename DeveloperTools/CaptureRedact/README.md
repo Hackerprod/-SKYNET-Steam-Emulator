@@ -7,4 +7,10 @@ Writes a redacted copy of a server capture session (`flows.jsonl` and `bodies/`)
 
 What it removes: values of token/ticket/session/refresh/password/email/authorization style keys, user and account ids (replaced by stable `IDn` pseudonyms), Steam64 ids, JWTs, bearer tokens, emails, secret query values, cookies, very long base64-like strings. Key names are matched ignoring case, `_` and `-`, with suffix matching (access_token, sessionKey, authTicket), also inside JSON nested in strings, escaped JSON, form bodies and unquoted `token = x` text; header names containing auth/token/ticket/session/cookie/key/secret are redacted. After redaction the output is scanned again and the tool exits 1 if a secret-looking key still holds a value. It handles gzip bodies, raw chunks, and bodies that are not one JSON document (CR-separated or truncated records). A second pass replaces every collected value that is still present anywhere in the output, then the tool checks again.
 
-What it cannot catch: display names, chat text, game names, anything secret that has no recognisable key or shape. Read the output before sharing it.
+What it cannot catch (read the output before sharing it):
+
+- display names, chat text, game names, any free-text secret without a recognisable key or shape;
+- values in unknown custom headers (only header names containing auth/token/ticket/session/cookie/key/secret are redacted);
+- short base64 or code-like values under a non-secret key name.
+
+A gzip layer that cannot be decoded is reported as a leak (exit 1), since its content cannot be checked. Decoded gzip bodies are stored decompressed (`bodyDecoded`). multipart/form-data parts and URL path segments after session/ticket/token/key/auth/sid words are redacted.
