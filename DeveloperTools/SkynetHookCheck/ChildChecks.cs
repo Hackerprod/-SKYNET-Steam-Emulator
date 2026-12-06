@@ -6,7 +6,7 @@ namespace SKYNET.Hook.Check;
 
 /// <summary>
 /// selftest childhook / libwatch: the two system hooks of the hook assembly, against copies of system executables and DLLs in a temp "game folder" (no game files).
-/// childhook injects the real hook into real child processes (RemoteHooking.Inject from the hooked checker process), so it needs EasyHook64.dll beside the checker.
+/// childhook injects the real hook into real child processes (RemoteHooking.Inject from the hooked checker process), so it needs EasyHook64.dll (EasyHook32.dll in the x86 build) beside the checker.
 /// </summary>
 internal static class ChildChecks
 {
@@ -79,6 +79,11 @@ internal static class ChildChecks
         Chk(!ChildProcessHook.IsUnderRoot(@"C:\Windows\System32\cmd.exe", @"C:\Games\A"), "system folder");
         Chk(!ChildProcessHook.IsUnderRoot("", @"C:\Games\A") && !ChildProcessHook.IsUnderRoot(@"C:\Games\A\x.exe", ""), "empty image or root");
         Chk(ChildProcessHook.ChildSuffix("", 42) == "pid42" && ChildProcessHook.ChildSuffix("ds1", 42) == "ds1.pid42", "child suffix");
+#if SKYNET_X86
+        Chk(ChildProcessHook.SameBitness(true, true) && !ChildProcessHook.SameBitness(false, true) && ChildProcessHook.SameBitness(false, false), "x86 hook follows WOW64 children only (every process on a 32-bit OS)");
+#else
+        Chk(ChildProcessHook.SameBitness(false, true) && !ChildProcessHook.SameBitness(true, true), "x64 hook follows native children only");
+#endif
         Chk(ChildProcessHook.Followable(0x4) && ChildProcessHook.Followable(0x08000000) && !ChildProcessHook.Followable(0x1) && !ChildProcessHook.Followable(0x2 | 0x4), "followable flags");
         return bad;
     }
@@ -115,7 +120,12 @@ internal static class ChildChecks
         try { Directory.Delete(Path.Combine(game, "SKYNET"), true); } catch (DirectoryNotFoundException) { }   // files of earlier runs (legitimate steam_api.pid logs) must not count
         foreach (var d in new[] { game, other, Path.Combine(game, "SKYNET") }) Directory.CreateDirectory(d);
         string Put(string dir, string name, string from) { var p = Path.Combine(dir, name); File.Copy(from, p, true); return p; }
-        var sys = Environment.SystemDirectory; var wow = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SysWOW64");
+        var sys = Environment.SystemDirectory;   // the folder of this build's own bitness (a 32-bit process is given SysWOW64 by the redirector)
+#if SKYNET_X86
+        var wow = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Sysnative");   // the other bitness: 64-bit images, seen by a 32-bit process only through Sysnative
+#else
+        var wow = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SysWOW64");
+#endif
         var ping = Put(game, "ping.exe", Path.Combine(sys, "ping.exe")); var pingOther = Put(other, "ping.exe", Path.Combine(sys, "ping.exe"));
         var cmd = Put(game, "cmd.exe", Path.Combine(sys, "cmd.exe"));
         var at = LogLength();
@@ -152,14 +162,14 @@ internal static class ChildChecks
         TerminateProcess(pi.hProcess, 0); CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
         Chk(!LogFrom(at).Contains("CHILD"), "an outside or debugged child was followed: " + LogFrom(at));
 
-        // 4. a 32-bit child under the game folder is skipped and logged
+        // 4. a child of the other bitness under the game folder (32-bit for the x64 hook, 64-bit for the x86 hook) is skipped and logged
         var ping32 = Path.Combine(wow, "ping.exe");
         if (File.Exists(ping32))
         {
             at = LogLength();
             pi = Create(Put(game, "ping32.exe", ping32), Args, 0);
-            Chk(Exited(pi.hProcess, 15000, out code) && code == 0, "the 32-bit child did not run");
-            Chk(LogFrom(at).Contains("CHILD-SKIP pid " + pi.pid + " "), "the 32-bit child was not skipped and logged");
+            Chk(Exited(pi.hProcess, 15000, out code) && code == 0, "the other-bitness child did not run");
+            Chk(LogFrom(at).Contains("CHILD-SKIP pid " + pi.pid + " "), "the other-bitness child was not skipped and logged");
             CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
         }
 
@@ -170,7 +180,7 @@ internal static class ChildChecks
         var inner = Path.Combine(game, "SKYNET", "steam_api.pid" + pi.pid + ".log");
         Chk(File.Exists(inner) && File.ReadAllText(inner).Contains("hooked in") && File.ReadAllText(inner).Contains("child of pid " + Process.GetCurrentProcess().Id), "the grandchild was not followed by the child's hook (" + inner + ")");
         CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
-        Console.WriteLine("selftest childhook: child under the game folder hooked (" + took + " ms to create), suspended caller, outside/debug/32-bit skipped, grandchild followed" + (bad == 0 ? " ok" : " FAIL"));
+        Console.WriteLine("selftest childhook: child under the game folder hooked (" + took + " ms to create), suspended caller, outside/debug/other-bitness skipped, grandchild followed" + (bad == 0 ? " ok" : " FAIL"));
         return bad;
     }
 }

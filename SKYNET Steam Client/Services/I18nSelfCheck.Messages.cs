@@ -132,9 +132,12 @@ internal static partial class I18nSelfCheck
         yield return ("Launch.IniFailed", new object[] { err }, $"Failed to write steam_api.ini:\n{err}");
         yield return ("Launch.InjectFailed", new object[] { err }, $"Failed to inject into the game:\n{err}");
         yield return ("Launch.Arch.Read", new object[] { exe, err }, $"Cannot read the executable to check its architecture:\n{exe}\n{err}");
-        yield return ("Launch.Arch.X86", new object[] { "a.exe" }, $"{"a.exe"} is a 32-bit (x86) executable. SKYNET.Hook is x64 only, so only 64-bit games can be launched.");
+        yield return ("Launch.Arch.X86", new object[] { "a.exe" }, $"{"a.exe"} is a 32-bit (x86) executable, and this action works with 64-bit games only.");
         ushort machine = 0x01C4;
-        yield return ("Launch.Arch.Other", new object[] { "a.exe", machine.ToString("X4") }, $"{"a.exe"} is not an x64 executable (PE machine type 0x{machine:X4}). SKYNET.Hook is x64 only, so only 64-bit games can be launched.");
+        yield return ("Launch.Arch.Other", new object[] { "a.exe", machine.ToString("X4") }, $"{"a.exe"} is neither an x86 nor an x64 executable (PE machine type 0x{machine:X4}), so SKYNET cannot launch it.");
+        yield return ("Launch.X86.HookMissing", new object[] { "a.exe", "SKYNET.Hook.x86.dll" }, $"{"a.exe"} is a 32-bit game, and {"SKYNET.Hook.x86.dll"} is missing beside the launcher. The game was not started; reinstall SKYNET so the launcher folder is complete.");
+        yield return ("Launch.X86.Role", new object[] { "a.exe" }, $"{"a.exe"} is a 32-bit game. The 32-bit hook runs the client role only, so it cannot be started as a dedicated server.");
+        yield return ("Launch.X86.Capture", new object[] { "a.exe" }, $"{"a.exe"} is a 32-bit game. Recording network and GC traffic works with 64-bit games only: switch the capture options off in Options to launch it.");
         yield return ("Launch.Arch.NotPe", new object[] { "a.exe" }, $"{"a.exe"} is not a valid Windows executable (no PE header).");
         yield return ("CapErr.Busy", new object[0], "A capture is already running.");
         yield return ("CapErr.NoAppId", new object[] { gname }, "No AppID for " + gname + ": there is no steam_appid.txt next to the executable and the library entry has no AppID. Set the AppID in the game settings.");
@@ -226,6 +229,38 @@ internal static partial class I18nSelfCheck
         }
         finally { try { File.Delete(junk); } catch { } }
         Check(pre != null && pre.English == "Executable not found:\n" + missing, "messages: the capture pre-check keeps its English text");
+
+        // the architecture gate picks the hook build from the PE header (synthetic headers, no game file)
+        var peDir = Path.Combine(Path.GetTempPath(), "skynet-i18n-pe-" + System.Diagnostics.Process.GetCurrentProcess().Id);
+        try
+        {
+            Directory.CreateDirectory(peDir);
+            byte[] Pe(ushort machine, bool clr, uint corFlags)
+            {
+                var b = new byte[0x400]; b[0] = 0x4D; b[1] = 0x5A; BitConverter.GetBytes(0x80).CopyTo(b, 0x3C);
+                BitConverter.GetBytes(0x00004550).CopyTo(b, 0x80); BitConverter.GetBytes(machine).CopyTo(b, 0x84); BitConverter.GetBytes((ushort)1).CopyTo(b, 0x86);
+                BitConverter.GetBytes((ushort)0xE0).CopyTo(b, 0x94);                       // SizeOfOptionalHeader (PE32)
+                BitConverter.GetBytes((ushort)0x10B).CopyTo(b, 0x98); BitConverter.GetBytes(16u).CopyTo(b, 0x98 + 92);
+                if (clr) { BitConverter.GetBytes(0x1000u).CopyTo(b, 0x98 + 96 + 14 * 8); BitConverter.GetBytes(72u).CopyTo(b, 0x98 + 96 + 14 * 8 + 4); }
+                var sec = 0x98 + 0xE0; BitConverter.GetBytes(0x200u).CopyTo(b, sec + 8); BitConverter.GetBytes(0x1000u).CopyTo(b, sec + 12); BitConverter.GetBytes(0x200u).CopyTo(b, sec + 16); BitConverter.GetBytes(0x200u).CopyTo(b, sec + 20);
+                BitConverter.GetBytes(corFlags).CopyTo(b, 0x200 + 16);                      // IMAGE_COR20_HEADER.Flags
+                return b;
+            }
+            HookArch ArchOf(string name, byte[] bytes, out bool ok) { var f = Path.Combine(peDir, name); File.WriteAllBytes(f, bytes); var e = GameLauncher.CheckArch(f, out var arch); ok = e == null; return arch; }
+            var a64 = ArchOf("a64.exe", Pe(0x8664, false, 0), out var ok64);
+            var a86 = ArchOf("a86.exe", Pe(0x014C, false, 0), out var ok86);
+            var aAny = ArchOf("any.exe", Pe(0x014C, true, 1), out var okAny);          // managed Any CPU: runs as a 64-bit process
+            var a32req = ArchOf("req.exe", Pe(0x014C, true, 3), out var ok32);         // managed x86 / Prefer 32-bit
+            ArchOf("arm.exe", Pe(0x01C4, false, 0), out var okArm);
+            Check(ok64 && a64 == HookArch.X64 && ok86 && a86 == HookArch.X86 && okAny && aAny == HookArch.X64 && ok32 && a32req == HookArch.X86 && !okArm, "gate: the PE header picks the x64 or the x86 hook (a managed Any CPU exe gets x64), anything else is refused");
+            var x86Game = new GameEntry { Name = "Zed", ExecutablePath = Path.Combine(peDir, "a86.exe") };
+            var cfg = new AppConfig();
+            var dedicated = GameLauncher.CheckX86Launch(x86Game, cfg, null, new LaunchOptions { Role = "dedicated", ObserveOnly = true });
+            var client = GameLauncher.CheckX86Launch(x86Game, cfg, null, new LaunchOptions { Role = "client", ObserveOnly = true });
+            Loc.SetLanguage("es"); var dedEs = dedicated?.Display; Loc.SetLanguage("en");
+            Check(dedicated != null && dedicated.English.Contains("client role only") && dedEs != null && dedEs != dedicated.English && client == null, "gate: a 32-bit game is refused as a dedicated server (English and Spanish text) and accepted as a client");
+        }
+        finally { try { Directory.Delete(peDir, true); } catch { } }
 
         // diagnostics: every problem verdict, in English as before (verdict.json) and in Spanish for the dialog
         var th = new DiagThresholds();

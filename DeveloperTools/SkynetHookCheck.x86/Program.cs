@@ -25,7 +25,6 @@ internal static class Program
         ["small-ifaces"] = "x64 calli callers (port is slice 1c)",
         ["content"] = "x64 calli callers (port is slice 1c)",
         ["netfamilies"] = "x64 calli callers, network layer is slice 5",
-        ["childhook"] = "x86 flips it (an x86 child is followed, an x64 child is not): enabled from slice 2",
         ["relay"] = "network layer is slice 5",
         ["nettap"] = "network layer is slice 5",
         ["capture-role"] = "the capture role is x64 only",
@@ -167,6 +166,7 @@ internal static class Program
             if (eps.Count != 1 || eps[0] != nameof(HookEntryPoint)) { Console.WriteLine("selftest entry points: expected exactly HookEntryPoint, found " + string.Join(",", eps)); return 1; }
             return 0;
         });
+        bad += Suite("childhook", ChildChecks.Run);
         bad += Suite("launch-guards", MiscChecks.Safety);
         bad += Suite("module-list", MiscChecks.Modules);
         bad += Suite("attach-selftest", () => { var pr = ShimImports.SelfTestAttach(out var what); foreach (var x in pr) Console.WriteLine("selftest attach: " + x); Console.WriteLine("selftest attach: " + what + (pr.Count == 0 ? " ok" : " FAIL")); return pr.Count; });

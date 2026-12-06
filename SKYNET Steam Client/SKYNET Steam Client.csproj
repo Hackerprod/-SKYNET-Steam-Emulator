@@ -36,6 +36,8 @@
     <PackageReference Include="EasyHook" Version="2.7.7097" />
     <!-- SKYNET.Hook.dll is built into the launcher folder and injected into the game. -->
     <ProjectReference Include="..\SKYNET.Hook\SKYNET.Hook.csproj" />
+    <!-- SKYNET.Hook.x86.dll goes next to it (injected into 32-bit games). It is built, not referenced: the launcher is 64-bit and cannot load it. -->
+    <ProjectReference Include="..\SKYNET.Hook.x86\SKYNET.Hook.x86.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="System.Text.Json" Version="8.0.5" />
     <PackageReference Include="System.Net.Http.Json" Version="8.0.0" />
   </ItemGroup>

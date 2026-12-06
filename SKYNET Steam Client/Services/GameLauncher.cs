@@ -19,6 +19,9 @@ public sealed class LaunchResult
     public static LaunchResult Ok(Process p) => new() { Success = true, Process = p };
 }
 
+/// <summary>Which build of the hook goes into a game: SKYNET.Hook.dll (x64 exe) or SKYNET.Hook.x86.dll (32-bit exe).</summary>
+public enum HookArch { X64, X86 }
+
 /// <summary>How a launch differs from an interactive one: process role, log-file suffix and window visibility.</summary>
 public sealed class LaunchOptions
 {
@@ -43,6 +46,9 @@ public sealed class LaunchOptions
     /// <summary>Self-check seam, set only by `--verify-diag`: the exe is started with Process.Start, without the server queries and without injection.</summary>
     public bool ObserveOnly { get; set; }
 
+    /// <summary>The hook build of the game's exe, set by the launcher from the PE header (the gate in <see cref="GameLauncher.Launch"/>).</summary>
+    public HookArch Arch { get; set; } = HookArch.X64;
+
     /// <summary>Self-check seam: thresholds of the observer (null = the defaults).</summary>
     public Diag.DiagThresholds? DiagThresholds { get; set; }
 }
@@ -51,7 +57,7 @@ public sealed class LaunchOptions
 /// Starts a game with SKYNET.Hook.dll injected. Nothing is written into the game folder except the SKYNET\steam_api.ini
 /// settings and the logs. EasyHook creates the game suspended and loads the hook before the game's own code runs; the hook
 /// arms the game's own steam_api64.dll in memory (import slots only) (see <see cref="HookInjector"/>).
-/// Any x64 game exe can be launched; its AppID comes from steam_appid.txt beside the exe, else from the library entry.
+/// Any x64 or 32-bit (x86) game exe can be launched (the PE header picks the hook build); its AppID comes from steam_appid.txt beside the exe, else from the library entry.
 /// </summary>
 public sealed class GameLauncher
 {
@@ -81,10 +87,17 @@ public sealed class GameLauncher
         if (!game.ExeExists)
             return LaunchResult.Fail(new LocText("Launch.NotFound", game.ExecutablePath));
 
-        // The only gate: SKYNET.Hook is x64 only.
-        var archError = CheckX64Text(game.ExecutablePath);
+        // The gate: the PE header picks the hook build; what the 32-bit hook does not do yet is refused here, before anything is written or started.
+        var archError = CheckArch(game.ExecutablePath, out var arch);
         if (archError != null)
             return LaunchResult.Fail(archError);
+        options.Arch = arch;
+        if (arch == HookArch.X86)
+        {
+            var gateError = CheckX86Launch(game, app, user, options);
+            if (gateError != null)
+                return LaunchResult.Fail(gateError);
+        }
 
         var appId = ResolveAppId(game);
         if (appId == 0)
@@ -117,7 +130,8 @@ public sealed class GameLauncher
             // The relay also serves the server's backend modules, for any player: when no capture set a relay and the server has an enabled module for this AppID,
             // only the hosts of the modules go through the relay, which stores them in the launch's session folder on the server like any relayed flow (nothing is kept on this PC).
             // The network capture redirects every connection instead.
-            if (relayPort == 0)
+            if (arch == HookArch.X86) App.LogToFile($"launch: {game.Name} is a 32-bit game, no backend relay (the 32-bit hook has no network layer)"); // i18n-ignore: launcher.log line, English by design
+            if (relayPort == 0 && arch == HookArch.X64)
             {
                 // Asked here only when the caller did not ask already (a headless launch has no UI thread to spare).
                 var answer = backendRelay ?? Task.Run(() => QueryBackendRelayAsync(IniWriter.ResolveServerUrl(game.Ini, app), appId)).GetAwaiter().GetResult();
@@ -264,12 +278,38 @@ public sealed class GameLauncher
         catch { return 0; }
     }
 
+    /// <summary>
+    /// What the 32-bit hook does not do: only the client role, no network/GC capture (their native layer is x64 only), and its files must be beside the launcher.
+    /// Null when the launch may go on. A refused launch has started nothing and written nothing.
+    /// </summary>
+    internal static LocText? CheckX86Launch(GameEntry game, AppConfig app, WebUser? user, LaunchOptions options)
+    {
+        if (!options.ObserveOnly)
+        {
+            var missing = HookInjector.MissingX86Files();
+            if (missing != null) return new LocText("Launch.X86.HookMissing", Path.GetFileName(game.ExecutablePath), missing);
+        }
+        if (!string.Equals(options.Role, "client", StringComparison.OrdinalIgnoreCase))
+            return new LocText("Launch.X86.Role", Path.GetFileName(game.ExecutablePath));
+        if ((app.NetworkCapture || app.GcCapture) && user?.IsAdmin == true)
+            return new LocText("Launch.X86.Capture", Path.GetFileName(game.ExecutablePath));
+        return null;
+    }
+
     /// <summary>Null when the exe is a 64-bit (AMD64) PE image, else a message for the user.</summary>
     public static string? CheckX64(string exePath) => CheckX64Text(exePath)?.English;
 
     /// <summary>The same as a message code, for the dialogs.</summary>
     public static LocText? CheckX64Text(string exePath)
     {
+        var err = CheckArch(exePath, out var arch);
+        return err ?? (arch == HookArch.X64 ? null : new LocText("Launch.Arch.X86", Path.GetFileName(exePath)));
+    }
+
+    /// <summary>The hook build for an exe by its PE machine type (AMD64 = x64, I386 = x86); a message for anything else or an unreadable file.</summary>
+    public static LocText? CheckArch(string exePath, out HookArch arch)
+    {
+        arch = HookArch.X64;
         ushort machine;
         try
         {
@@ -288,12 +328,46 @@ public sealed class GameLauncher
             return new LocText("Launch.Arch.Read", exePath, ex.Message);
         }
 
-        return machine switch
+        if (machine == 0x8664) return null;
+        if (machine == 0x014C)
         {
-            0x8664 => null,
-            0x014C => new LocText("Launch.Arch.X86", Path.GetFileName(exePath)),
-            _ => new LocText("Launch.Arch.Other", Path.GetFileName(exePath), machine.ToString("X4"))
-        };
+            // A managed "Any CPU" exe is an I386 image too, but without the 32BITREQUIRED flag Windows runs it as a 64-bit process: it gets the x64 hook.
+            arch = RunsAs32Bit(exePath) ? HookArch.X86 : HookArch.X64;
+            return null;
+        }
+        return new LocText("Launch.Arch.Other", Path.GetFileName(exePath), machine.ToString("X4"));
+    }
+
+    /// <summary>False only for an I386 PE32 image with a CLR header whose 32BITREQUIRED flag is clear (managed Any CPU: starts as a 64-bit process on 64-bit Windows); true for every native 32-bit image and when anything cannot be read.</summary>
+    internal static bool RunsAs32Bit(string exePath)
+    {
+        try
+        {
+            using var fs = new FileStream(exePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var br = new BinaryReader(fs);
+            fs.Position = 0x3C; var pe = br.ReadInt32();
+            fs.Position = pe + 6; var sections = br.ReadUInt16();
+            fs.Position = pe + 20; var optSize = br.ReadUInt16();
+            var opt = pe + 24;
+            fs.Position = opt; if (br.ReadUInt16() != 0x10B) return true;
+            fs.Position = opt + 92; var dirs = br.ReadUInt32();
+            if (dirs <= 14) return true;
+            fs.Position = opt + 96 + 14 * 8; var clrRva = br.ReadUInt32(); var clrSize = br.ReadUInt32();
+            if (clrRva == 0 || clrSize < 20) return true;
+            var table = opt + optSize;
+            for (var i = 0; i < sections; i++)
+            {
+                fs.Position = table + i * 40 + 8;
+                var vsize = br.ReadUInt32(); var va = br.ReadUInt32(); var rawSize = br.ReadUInt32(); var raw = br.ReadUInt32();
+                if (clrRva >= va && clrRva < va + Math.Max(vsize, rawSize))
+                {
+                    fs.Position = raw + (clrRva - va) + 16;   // IMAGE_COR20_HEADER.Flags
+                    return (br.ReadUInt32() & 2) != 0;
+                }
+            }
+            return true;
+        }
+        catch { return true; }
     }
 
     private static LocText NotPe(string exePath) => new LocText("Launch.Arch.NotPe", Path.GetFileName(exePath));

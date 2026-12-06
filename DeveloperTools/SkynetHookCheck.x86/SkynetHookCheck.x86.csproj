@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <!-- Suites that are managed-only and bitness-neutral are linked from the x64 check unchanged. -->
+    <Compile Include="..\SkynetHookCheck\ChildChecks.cs" Link="shared\ChildChecks.cs" />
     <Compile Include="..\SkynetHookCheck\StallChecks.cs" Link="shared\StallChecks.cs" />
     <Compile Include="..\SkynetHookCheck\NetHarness.cs" Link="shared\NetHarness.cs" />
     <Compile Include="..\SkynetHookCheck\CaptureUploaderChecks.cs" Link="shared\CaptureUploaderChecks.cs" />
@@ -23,6 +24,11 @@
     <!-- The launcher's module lister, linked unchanged (WaitForModules uses it for 32-bit targets). -->
     <Compile Include="..\..\SKYNET Steam Client\Services\ModuleList.cs" Link="shared\ModuleList.cs" />
   </ItemGroup>
+
+  <!-- Large-address-aware, like the games (both real gate games are): the pointer-above-2-GB assertions of the abi suite need an address space that reaches there. -->
+  <Target Name="SetLargeAddressAware" AfterTargets="CopyFilesToOutputDirectory">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -Command &quot;$p='$(OutDir)$(TargetFileName)'; $b=[IO.File]::ReadAllBytes($p); $o=[BitConverter]::ToInt32($b,0x3C)+22; $b[$o]=$b[$o] -bor 0x20; [IO.File]::WriteAllBytes($p,$b)&quot;" />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="EasyHook" Version="2.7.7097" />

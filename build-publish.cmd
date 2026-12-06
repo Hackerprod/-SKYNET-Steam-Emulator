@@ -18,6 +18,11 @@ echo === Building SKYNET Client ===
 dotnet publish "%ROOT%SKYNET Steam Client\SKYNET Steam Client.csproj" -c Release -p:DebugType=None -p:DebugSymbols=false -o "%OUT%\SKYNET Client"
 if errorlevel 1 goto :error
 
+if not exist "%OUT%\SKYNET Client\SKYNET.Hook.x86.dll" (
+    echo The 32-bit hook SKYNET.Hook.x86.dll is missing from the client publish folder.
+    goto :error
+)
+
 echo === Packing SKYNET.zip ===
 if exist "%ROOT%Publish\SKYNET.zip" del "%ROOT%Publish\SKYNET.zip"
 powershell -NoProfile -Command "Compress-Archive -Path '%OUT%' -DestinationPath '%ROOT%Publish\SKYNET.zip' -CompressionLevel Optimal"

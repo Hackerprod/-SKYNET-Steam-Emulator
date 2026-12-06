@@ -32,13 +32,17 @@ internal static class N
     public static bool OnCallerStack(long p)
     {
         GetCurrentThreadStackLimits(out var low, out var high);
-        return (ulong)p >= (ulong)low && (ulong)p < (ulong)high;
+        var u = Addr(p);
+        return u >= (ulong)low && u < (ulong)high;
     }
+
+    /// <summary>A pointer argument as an unsigned address: on x86 the decoder hands pointers sign-extended (an address above 2 GB is negative), so only its low 32 bits count.</summary>
+    internal static ulong Addr(long p) => Abi.Is32 ? (uint)p : (ulong)p;
 
     /// <summary>Zero size bytes at the hidden return pointer and hand it back (an RAX-returned struct has no pointer here: answer 0 = zeroed).</summary>
     public static long Zeroed(long p, int size)
     {
-        if (p < 0x10000) return 0;
+        if (Addr(p) < 0x10000) return 0;
         for (var i = 0; i < size; i++) Marshal.WriteByte((IntPtr)p, i, 0);
         return p;
     }

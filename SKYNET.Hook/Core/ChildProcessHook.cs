@@ -12,7 +12,7 @@ namespace SKYNET.Hook;
 /// Follows the processes the game creates (a helper process that hosts Steamworks, a game that relaunches itself): one hook on KernelBase!CreateProcessInternalW, where
 /// CreateProcessA/W/AsUserW end. The child is created suspended, the same hook is injected into it from here (RemoteHooking.Inject: the pattern of the launcher's hidden
 /// start, with the child's own Local\SKYNET_HOOK_READY_&lt;pid&gt; event) and it is resumed once the hook is up, so the child is patched before it runs any code.
-/// Followed: native x64 children whose image lies under the game folder. Never followed: 32-bit children, debuggees (their debug events go to the creating thread, which waits
+/// Followed: native children of the hook's own bitness (x64 for SKYNET.Hook, 32-bit for SKYNET.Hook.x86) whose image lies under the game folder. Never followed: children of the other bitness, debuggees (their debug events go to the creating thread, which waits
 /// here), anything outside the game folder. A failed injection resumes the child unhooked: the game never depends on it.
 /// </summary>
 internal static class ChildProcessHook
@@ -63,6 +63,9 @@ internal static class ChildProcessHook
         catch { return false; }
     }
 
+    /// <summary>True when a child of this kind is hooked by this build: the x64 hook follows native 64-bit children, the x86 hook follows WOW64 children (on a 32-bit Windows every process is 32-bit).</summary>
+    internal static bool SameBitness(bool childIsWow64, bool os64) => Abi.Is32 ? (childIsWow64 || !os64) : !childIsWow64;
+
     private static string StripLongPrefix(string p) => p.StartsWith(@"\\?\", StringComparison.Ordinal) ? p.Substring(4) : p;
 
     /// <summary>Log/hits suffix of a child: the parent's suffix and the child's pid (steam_api.pid4312.log, steam_api.ds1.pid4312.log), so processes of one game never share a file.</summary>
@@ -83,7 +86,7 @@ internal static class ChildProcessHook
             var ok = _real!(token, app, cmd, pa, ta, inherit, flags | CreateSuspended, env, dir, si, pi, newToken);
             if (ok == 0) return 0;
             var err = GetLastError();
-            var hProcess = Marshal.ReadIntPtr(pi); var hThread = Marshal.ReadIntPtr(pi, 8); var pid = Marshal.ReadInt32(pi, 16);
+            var hProcess = Marshal.ReadIntPtr(pi); var hThread = Marshal.ReadIntPtr(pi, IntPtr.Size); var pid = Marshal.ReadInt32(pi, 2 * IntPtr.Size);
             try { Follow(hProcess, pid); }
             catch (Exception ex) { Log.Activate(); Log.W("CHILD-WARN pid " + pid + ": " + ex.Message); }
             finally { if (!callerSuspended) ResumeThread(hThread); }
@@ -99,7 +102,7 @@ internal static class ChildProcessHook
         var image = ImagePath(hProcess);
         if (!IsUnderRoot(image, _root)) return;
         Log.Activate();
-        if (wow) { Log.W("CHILD-SKIP pid " + pid + " " + image + ": 32-bit"); return; }
+        if (!SameBitness(wow, Environment.Is64BitOperatingSystem)) { Log.W("CHILD-SKIP pid " + pid + " " + image + ": " + (Abi.Is32 ? "64-bit" : "32-bit")); return; }
         var sw = Stopwatch.StartNew();
         var security = new EventWaitHandleSecurity();   // a restricted or low-integrity child can only signal an event that says so
         foreach (var sid in new[] { new SecurityIdentifier(WellKnownSidType.WorldSid, null), new SecurityIdentifier("S-1-15-2-1") })

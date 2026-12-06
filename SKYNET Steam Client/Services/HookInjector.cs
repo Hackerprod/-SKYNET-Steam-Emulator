@@ -4,7 +4,7 @@ using SKYNET.Client.Models;
 namespace SKYNET.Client.Services;
 
 /// <summary>
-/// Starts the game exe with SKYNET.Hook.dll injected (the hook arms the game's own steam_api64.dll copies: only their import slots change, in memory).
+/// Starts the game exe with SKYNET.Hook.dll (x64 exe) or SKYNET.Hook.x86.dll (32-bit exe, chosen by <see cref="LaunchOptions.Arch"/>) injected (the hook arms the game's own steam_api64.dll copies: only their import slots change, in memory).
 /// Injection arguments: the log folder, the process role, the log-file suffix and the parent pid (0 here; the hook injects itself into the game's child processes, see ChildProcessHook).
 /// A hidden start creates the game suspended with SW_HIDE, injects, waits for the hook's ready event (named
 /// Local\SKYNET_HOOK_READY_&lt;pid&gt;, signalled once the steam_api64.dll copies are armed) and only then resumes the game;
@@ -23,6 +23,16 @@ internal static class HookInjector
         var hookDll = Path.Combine(baseDir, "SKYNET.Hook.dll");
         if (!File.Exists(hookDll)) throw new FileNotFoundException("SKYNET.Hook.dll is missing beside the launcher", hookDll);
         var hook = LongPath.Normalize(HookShadow.Prepare(hookDll, Path.Combine(baseDir, "EasyHook.dll")));
+        if (options.Arch == HookArch.X86)
+        {
+            // A 32-bit game never starts without its own hook: a missing file is an error here, not a fallback to the x64 build (which cannot be loaded into it).
+            var missing = MissingX86Files(baseDir);
+            if (missing != null) throw new FileNotFoundException(missing + " is missing beside the launcher, so the 32-bit game was not started", Path.Combine(baseDir, missing));
+            hook = LongPath.Normalize(HookShadow.X86Of(hook) ?? throw new FileNotFoundException(HookShadow.X86HookName + " is missing in the hook shadow folder", hook));
+            // The 32-bit hook finds EasyHook32.dll for the children it follows through the injector's folder (a defensive default: the injection itself carries it).
+            Environment.SetEnvironmentVariable("SKYNET_LAUNCHER_DIR", baseDir.TrimEnd('\\'));
+        }
+        App.LogToFile($"inject: {game.Name} is a {(options.Arch == HookArch.X86 ? "32-bit game, x86" : "64-bit game, x64")} hook chosen ({Path.GetFileName(hook)})"); // i18n-ignore: launcher.log line, English by design
 
         var exePath = LongPath.Normalize(game.ExecutablePath);
         win64 = LongPath.Normalize(win64);
@@ -73,6 +83,15 @@ internal static class HookInjector
             finally { HiddenStart.Close(hThread); HiddenStart.Close(hProcess); }
         }
         return pid;
+    }
+
+    /// <summary>Name of the first file the 32-bit hook needs that is not beside the launcher (the hook itself, EasyHook32.dll, its WOW64 helper EasyHook32Svc.exe), null when all are there.</summary>
+    internal static string? MissingX86Files(string? baseDir = null)
+    {
+        baseDir ??= LongPath.Normalize(AppContext.BaseDirectory);
+        foreach (var f in new[] { HookShadow.X86HookName, "EasyHook32.dll", "EasyHook32Svc.exe" })
+            if (!File.Exists(Path.Combine(baseDir, f))) return f;
+        return null;
     }
 
     /// <summary>Settle after the awaited modules are loaded when the hint does not say (the game's own runtime start-up must be done before the hook goes in).</summary>
