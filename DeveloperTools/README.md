@@ -8,6 +8,7 @@ Tools for developing and validating SKYNET. None of them ships with the server o
 | [`SkynetHookCheck.x86`](SkynetHookCheck.x86/README.md) | .NET CLI (x86) | The same offline `selftest` for the 32-bit hook `SKYNET.Hook.x86` (stubs, ABI ledger, IAT patcher, Valve's x86 `steam_api.dll` as the caller). |
 | [`SkynetGc`](SkynetGc/README.md) | .NET CLI | Record the real Dota GC flow, analyze it, decode GC bodies, drive the game window, trace calls of any Steam interface (`iface`). |
 | [`SkynetMcp`](SkynetMcp/README.md) | MCP server | Expose the `SkynetGc` tools to AI agents over stdio. |
+| [`CaptureRedact`](CaptureRedact/README.md) | Python | Redact a server capture session (tokens, tickets, ids, JWTs, emails) before sharing it; has a self-test. |
 | [`DotaSchemaGen`](DotaSchemaGen/README.md) | .NET CLI | Regenerate the server's C# GC message contracts from the protobuf descriptors embedded in the installed game's `client.dll` / `server.dll`. |
 | [`InterfaceLayoutGen`](InterfaceLayoutGen/README.md) | Python generator | Derive the vtable specs embedded in `SKYNET.Hook` (`SKYNET.Hook/specs/*.txt`) from Valve's real headers. |
 | [`SteamClientVtableProbe`](SteamClientVtableProbe/README.md) | Python scripts | Read vtable layouts out of Valve's real `steamclient64.dll` (ground truth for the specs). |
