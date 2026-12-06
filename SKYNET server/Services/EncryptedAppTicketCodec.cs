@@ -4,7 +4,11 @@ using System.Security.Cryptography;
 namespace SKYNET_server.Services;
 
 /// <summary>What a verified encrypted app ticket says about its owner.</summary>
-internal readonly record struct DecodedAppTicket(ulong SteamId, uint AppId, uint IssueTime, uint ValidUntil);
+/// <summary>
+/// <paramref name="TicketId"/> is a hex value that identifies the ticket and cannot be changed without invalidating it (the SHA-256 of the
+/// keyed tag of a tagged ticket, else the SHA-1 authenticator inside it); it keys replay records, never the ticket text.
+/// </summary>
+internal readonly record struct DecodedAppTicket(ulong SteamId, uint AppId, uint IssueTime, uint ValidUntil, string TicketId);
 
 internal static class EncryptedAppTicketCodec
 {
@@ -17,13 +21,15 @@ internal static class EncryptedAppTicketCodec
     private const int DigestLength = 20;
     // The fixed part of the version 4 ownership ticket, before the AppID count.
     private const int OwnershipHeaderLength = 40;
+    // Tagged tickets (apps of backend modules with encryptedAppTickets) start their user data with a 32 byte HMAC-SHA256 tag.
+    public const int TagLength = 32;
 
     /// <summary>
     /// Inverse of <see cref="Create"/>: parses the outer message, decrypts with <paramref name="key"/> and checks the CRC32, the SHA-1
     /// authenticator and the ownership ticket layout. Any failure (wrong key, damaged, truncated, trailing bytes, oversize) gives false.
     /// The digest comparisons are constant-time. Nothing here logs or keeps the key.
     /// </summary>
-    public static bool TryDecode(ReadOnlySpan<byte> ticket, ReadOnlySpan<byte> key, out DecodedAppTicket decoded)
+    public static bool TryDecode(ReadOnlySpan<byte> ticket, ReadOnlySpan<byte> key, out DecodedAppTicket decoded, bool requireTag = false)
     {
         decoded = default;
         if (key.Length != 32 || ticket.Length == 0 || ticket.Length > MaxTicketBytes)
@@ -33,7 +39,7 @@ internal static class EncryptedAppTicketCodec
 
         try
         {
-            return Decode(ticket, key, out decoded);
+            return Decode(ticket, key, out decoded, requireTag);
         }
         catch (Exception ex) when (ex is CryptographicException or ArgumentException or OverflowException or IndexOutOfRangeException)
         {
@@ -42,7 +48,7 @@ internal static class EncryptedAppTicketCodec
         }
     }
 
-    private static bool Decode(ReadOnlySpan<byte> ticket, ReadOnlySpan<byte> key, out DecodedAppTicket decoded)
+    private static bool Decode(ReadOnlySpan<byte> ticket, ReadOnlySpan<byte> key, out DecodedAppTicket decoded, bool requireTag)
     {
         decoded = default;
         uint version = 0, crc = 0, userLength = 0, ownershipLength = 0;
@@ -106,7 +112,14 @@ internal static class EncryptedAppTicketCodec
         {
             aes.Key = key.ToArray();
             var iv = aes.DecryptEcb(encrypted[..EncryptedIvLength], PaddingMode.None);
-            plain = aes.DecryptCbc(encrypted[EncryptedIvLength..], iv, PaddingMode.PKCS7);
+            plain = aes.DecryptCbc(encrypted[EncryptedIvLength..], iv, PaddingMode.None);
+        }
+
+        // PKCS7 is checked by hand over the last block: a bad padding is an ordinary failure, not an exception.
+        plain = StripPadding(plain);
+        if (plain.Length == 0)
+        {
+            return false;
         }
 
         const int trailer = 8 + DigestLength + 4;
@@ -152,11 +165,30 @@ internal static class EncryptedAppTicketCodec
             return false;
         }
 
+        var ticketId = Convert.ToHexString(digest);
+        if (requireTag)
+        {
+            // The CRC and the SHA-1 are not keyed; only this tag authenticates the plaintext (SteamID, AppID, times, user data).
+            if (userLength < TagLength)
+            {
+                return false;
+            }
+
+            var expectedTag = ComputeTag(key, plain.AsSpan(TagLength, (int)userLength - TagLength), ownership);
+            if (!CryptographicOperations.FixedTimeEquals(expectedTag, plain.AsSpan(0, TagLength)))
+            {
+                return false;
+            }
+
+            ticketId = Convert.ToHexString(SHA256.HashData(expectedTag));
+        }
+
         decoded = new DecodedAppTicket(
             steamId,
             BinaryPrimitives.ReadUInt32LittleEndian(ownership[16..]),
             BinaryPrimitives.ReadUInt32LittleEndian(ownership[32..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(ownership[36..]));
+            BinaryPrimitives.ReadUInt32LittleEndian(ownership[36..]),
+            ticketId);
         return true;
     }
 
@@ -171,10 +203,16 @@ internal static class EncryptedAppTicketCodec
             }
 
             var b = data[position++];
+            // Only the shortest encoding of a value is accepted, and the fifth byte may carry only the top 4 bits of a uint.
+            if (shift == 28 && b > 0x0F)
+            {
+                return false;
+            }
+
             value |= (uint)(b & 0x7F) << shift;
             if ((b & 0x80) == 0)
             {
-                return true;
+                return shift == 0 || b != 0;
             }
         }
 
@@ -187,7 +225,8 @@ internal static class EncryptedAppTicketCodec
         ReadOnlySpan<byte> userData,
         ReadOnlySpan<byte> key,
         uint issueTime,
-        uint validUntil)
+        uint validUntil,
+        bool tagged = false)
     {
         if (key.Length != 32)
         {
@@ -195,6 +234,12 @@ internal static class EncryptedAppTicketCodec
         }
 
         var ownership = CreateOwnershipTicket(steamId, appId, issueTime, validUntil);
+        if (tagged)
+        {
+            // The tag goes in front of the user data and covers everything the server decides (ownership with SteamID, AppID, times).
+            userData = ComputeTag(key, userData, ownership).Concat(userData.ToArray()).ToArray();
+        }
+
         var plainTicket = CreatePlainTicket(userData, ownership);
         var encryptedTicket = Encrypt(plainTicket, key);
 
@@ -205,6 +250,37 @@ internal static class EncryptedAppTicketCodec
         WriteVarintField(output, 4, checked((uint)ownership.Length));
         WriteBytesField(output, 5, encryptedTicket);
         return output.ToArray();
+    }
+
+    /// <summary>HMAC-SHA256 under a key derived from the app key (domain separated), over the user data after the tag and the ownership ticket.</summary>
+    private static byte[] ComputeTag(ReadOnlySpan<byte> appKey, ReadOnlySpan<byte> userData, ReadOnlySpan<byte> ownership)
+    {
+        var tagKey = HMACSHA256.HashData(appKey, "SKYNET-APPTICKET-KEY-v1"u8);
+        using var message = new MemoryStream();
+        message.Write("SKYNET-APPTICKET-TAG-v1"u8);
+        WriteUInt32(message, checked((uint)userData.Length));
+        message.Write(userData);
+        message.Write(ownership);
+        return HMACSHA256.HashData(tagKey, message.ToArray());
+    }
+
+    /// <summary>Removes PKCS7 padding; an empty result means the padding was wrong. The padding bytes are examined without early exit.</summary>
+    private static byte[] StripPadding(byte[] block)
+    {
+        if (block.Length == 0)
+        {
+            return [];
+        }
+
+        int pad = block[^1];
+        var bad = pad is 0 or > 16 || pad > block.Length ? 1 : 0;
+        var checkedPad = Math.Min(Math.Max(pad, 1), Math.Min(16, block.Length));
+        for (var i = 1; i <= 16 && i <= block.Length; i++)
+        {
+            bad |= (i <= checkedPad && block[^i] != pad) ? 1 : 0;
+        }
+
+        return bad != 0 ? [] : block[..^pad];
     }
 
     private static byte[] CreatePlainTicket(ReadOnlySpan<byte> userData, byte[] ownership)
@@ -367,7 +443,7 @@ internal static class SteamTicketVerifier
     /// <summary>Base64 characters of the largest ticket the decoder accepts (with padding).</summary>
     public const int MaxBase64Chars = (EncryptedAppTicketCodec.MaxTicketBytes + 2) / 3 * 4;
 
-    public static bool TryVerify(string ticketBase64, uint appId, ReadOnlySpan<byte> key, long nowSeconds, out DecodedAppTicket decoded)
+    public static bool TryVerify(string ticketBase64, uint appId, ReadOnlySpan<byte> key, long nowSeconds, out DecodedAppTicket decoded, bool requireTag = true)
     {
         decoded = default;
         if (ticketBase64.Length == 0 || ticketBase64.Length > MaxBase64Chars)
@@ -376,8 +452,10 @@ internal static class SteamTicketVerifier
         }
 
         var buffer = new byte[EncryptedAppTicketCodec.MaxTicketBytes + 3];
+        // Only the canonical text of the bytes (standard alphabet, padded, no whitespace) is accepted: one ticket, one text.
         if (!Convert.TryFromBase64String(ticketBase64, buffer, out var written) ||
-            !EncryptedAppTicketCodec.TryDecode(buffer.AsSpan(0, written), key, out var candidate) ||
+            !string.Equals(Convert.ToBase64String(buffer, 0, written), ticketBase64, StringComparison.Ordinal) ||
+            !EncryptedAppTicketCodec.TryDecode(buffer.AsSpan(0, written), key, out var candidate, requireTag) ||
             candidate.AppId != appId || candidate.ValidUntil <= nowSeconds)
         {
             return false;

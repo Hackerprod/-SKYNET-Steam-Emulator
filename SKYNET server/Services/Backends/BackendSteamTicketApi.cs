@@ -17,12 +17,13 @@ internal sealed record BackendTicketSettings(IReadOnlyList<uint> AppIds, Func<ui
             return null;
         }
 
-        return new BackendTicketSettings(definition.AppIds, appId => keys.TryGetKey(appId, out var key) ? key : null);
+        // A missing key is created on demand; if that fails the module still refuses every ticket (it never falls back to guests).
+        return new BackendTicketSettings(definition.AppIds, appId => keys.EnsureKey(appId) && keys.TryGetKey(appId, out var key) ? key : null);
     }
 }
 
 /// <summary>
-/// <c>beSteamTicketsEnabled</c> says whether the module opted in and has a key for at least one of its apps; <c>beSteamTicket</c> verifies a
+/// <c>beSteamTicketsEnabled</c> says whether the module opted in (the manifest flag, nothing else); <c>beSteamTicket</c> verifies a
 /// posted encrypted app ticket (base64) for one of the module's apps and returns the owner, or null for anything invalid.
 /// The SteamID64 is returned as a decimal string and never as a number.
 /// </summary>
@@ -41,7 +42,8 @@ internal sealed class BackendSteamTicketApi : IBackendHostApi
         yield return ("beSteamTicket", a => Verify(BackendArgs.Int(a, 0, "beSteamTicket.appId"), BackendArgs.String(a, 1, "beSteamTicket.ticketBase64")));
     }
 
-    private bool Enabled() => _settings != null && _settings.AppIds.Any(id => _settings.KeyOf(id) != null);
+    // The manifest flag alone: with the flag on and no readable key every ticket is refused, never accepted as a guest.
+    private bool Enabled() => _settings != null;
 
     private TsValue Verify(int appId, string ticketBase64)
     {
@@ -67,6 +69,7 @@ internal sealed class BackendSteamTicketApi : IBackendHostApi
         result.SetField("appId", Seconds(ticket.AppId));
         result.SetField("issuedAt", Seconds(ticket.IssueTime));
         result.SetField("validUntil", Seconds(ticket.ValidUntil));
+        result.SetField("ticketId", TsValue.FromString(ticket.TicketId));
         return TsValue.FromObject(result);
     }
 

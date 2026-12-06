@@ -66,6 +66,9 @@ public sealed class EncryptedAppTicketKeyStore
                 lines.RemoveAll(line => IsEntryOf(line, appId));
                 lines.Add(appId + " = " + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(KeyLength)));
                 Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+                // The temp file is restricted before the key is written into it, and the ini keeps that restriction after the move.
+                File.WriteAllBytes(temp, []);
+                Restrict(temp);
                 File.WriteAllLines(temp, lines);
                 File.Move(temp, _path, overwrite: true);
                 _loadedWriteUtc = DateTime.MinValue;
@@ -80,6 +83,60 @@ public sealed class EncryptedAppTicketKeyStore
 
         _logger.LogInformation("Created an encrypted app ticket key for AppID {AppId}", appId);
         return TryGetKey(appId, out _);
+    }
+
+    /// <summary>Owner, SYSTEM and Administrators only on Windows (inheritance removed); mode 600 elsewhere.</summary>
+    private void Restrict(string file)
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                var security = new System.Security.AccessControl.FileSecurity();
+                security.SetAccessRuleProtection(true, false);
+                var identities = new[]
+                {
+                    System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+                    new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.LocalSystemSid, null),
+                    new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.BuiltinAdministratorsSid, null),
+                };
+                foreach (var identity in identities)
+                {
+                    security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                        identity, System.Security.AccessControl.FileSystemRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));
+                }
+
+                new FileInfo(file).SetAccessControl(security);
+            }
+            else
+            {
+                File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not restrict access to {Path}", file);
+        }
+    }
+
+    /// <summary>A crash between writing the temp file and moving it leaves a file that holds a key: remove such leftovers.</summary>
+    private void SweepTemp()
+    {
+        try
+        {
+            var folder = Path.GetDirectoryName(_path)!;
+            if (Directory.Exists(folder))
+            {
+                foreach (var stale in Directory.GetFiles(folder, Path.GetFileName(_path) + ".*.tmp"))
+                {
+                    File.Delete(stale);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not remove leftover temp files of {Path}", _path);
+        }
     }
 
     private static bool IsEntryOf(string rawLine, uint appId)
@@ -104,6 +161,7 @@ public sealed class EncryptedAppTicketKeyStore
 
     private void EnsureFile()
     {
+        SweepTemp();
         try
         {
             if (File.Exists(_path))

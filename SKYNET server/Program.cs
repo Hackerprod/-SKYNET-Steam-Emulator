@@ -195,7 +195,11 @@ builder.Services.AddSingleton<GameAchievementCatalogService>();
 builder.Services.AddSingleton<GameStatCatalogService>();
 builder.Services.AddSingleton<GameInventoryCatalogService>();
 builder.Services.AddSingleton<EncryptedAppTicketKeyStore>();
-builder.Services.AddSingleton<EncryptedAppTicketService>();
+builder.Services.AddSingleton(sp =>
+{
+    var catalog = sp.GetRequiredService<BackendCatalog>();
+    return new EncryptedAppTicketService(sp.GetRequiredService<EncryptedAppTicketKeyStore>(), appId => catalog.ForApp(appId).Any(d => d.EncryptedAppTickets));
+});
 builder.Services.AddSingleton<DotaDedicatedServerSupervisor>();
 builder.Services.AddSingleton<DotaDB>();
 builder.Services.AddSingleton<DedicatedServerService>();

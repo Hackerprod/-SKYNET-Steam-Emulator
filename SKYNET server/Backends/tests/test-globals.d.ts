@@ -30,9 +30,18 @@ declare global {
     };
     // Steam ticket identity of the fake host: setup(appId, key) turns it on for one app (null turns it off);
     // makeTicket builds a ticket from a decimal SteamID64 text, so the id never passes through a script number.
-    function beTestTicketSetup(appId: number, key: Uint8Array | null): void;
+    function beTestTicketSetup(appId: number, key: Uint8Array | null, flagOn?: boolean): void;
     function beTestMakeTicket(
         steamId: string,
+        appId: number,
+        key: Uint8Array,
+        issuedAt: number,
+        validUntil: number,
+        tagged?: boolean
+    ): string;
+    // The ticket the validation forged (see EncryptedAppTicketForgery): another SteamID cut out of a ticket with client user data.
+    function beTestForgedTicket(
+        victimSteamId: string,
         appId: number,
         key: Uint8Array,
         issuedAt: number,

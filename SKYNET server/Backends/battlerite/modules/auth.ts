@@ -44,9 +44,13 @@ export function handleSteamAuth(req: BackendRequest): BackendResponse {
     }
     const checked = identityOf(req, pick(body, "key") as string);
     if (checked.refusal != null) {
-        // The ticket and the Steam id never reach the log.
-        recordFailure(ip);
+        // The ticket and the Steam id never reach the log. A ticket sent twice (a retry after a lost answer) is not a failed
+        // login of the address; it gets its own answer.
         log.warn(`login refused: ticket ${checked.refusal}`);
+        if (checked.refusal === "replayed") {
+            return errorReply(401, "ticket already used");
+        }
+        recordFailure(ip);
         return errorReply(401, "invalid ticket");
     }
     const identity = checked.identity;

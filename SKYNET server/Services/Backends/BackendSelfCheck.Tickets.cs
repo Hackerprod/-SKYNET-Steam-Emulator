@@ -32,25 +32,84 @@ public static partial class BackendSelfCheck
         const ulong steamId = 76561198000000123UL;
         var key = RandomNumberGenerator.GetBytes(32);
         var now = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var ticket = EncryptedAppTicketCodec.Create(steamId, app, [1, 2, 3], key, now, now + 3600);
+        var ticket = EncryptedAppTicketCodec.Create(steamId, app, [1, 2, 3], key, now, now + 3600, tagged: true);
+        var plainTicket = EncryptedAppTicketCodec.Create(steamId, app, [1, 2, 3], key, now, now + 3600);
 
-        check(EncryptedAppTicketCodec.TryDecode(ticket, key, out var decoded) && decoded == new DecodedAppTicket(steamId, app, now, now + 3600),
+        check(EncryptedAppTicketCodec.TryDecode(ticket, key, out var decoded, requireTag: true) && decoded.SteamId == steamId && decoded.AppId == app && decoded.IssueTime == now && decoded.ValidUntil == now + 3600,
             "tickets: Create then TryDecode returns the SteamID64, AppID and times");
-        check(!EncryptedAppTicketCodec.TryDecode(ticket, RandomNumberGenerator.GetBytes(32), out _), "tickets: a wrong key is rejected");
-        check(!EncryptedAppTicketCodec.TryDecode(ticket, key.AsSpan(0, 16), out _), "tickets: a key of the wrong length is rejected");
+        check(EncryptedAppTicketCodec.TryDecode(plainTicket, key, out _) && !EncryptedAppTicketCodec.TryDecode(plainTicket, key, out _, requireTag: true),
+            "tickets: an untagged ticket decodes only when no tag is required");
+        check(!EncryptedAppTicketCodec.TryDecode(ticket, RandomNumberGenerator.GetBytes(32), out _, requireTag: true), "tickets: a wrong key is rejected");
+        check(!EncryptedAppTicketCodec.TryDecode(ticket, key.AsSpan(0, 16), out _, requireTag: true), "tickets: a key of the wrong length is rejected");
 
+        // Every bit of every byte, for a tagged ticket (tag required) and an untagged one (the old rule must now hold too).
         var flipped = 0;
+        var flippedPlain = 0;
         for (var i = 0; i < ticket.Length; i++)
         {
-            var copy = (byte[])ticket.Clone();
-            copy[i] ^= 0x01;
-            if (EncryptedAppTicketCodec.TryDecode(copy, key, out _))
+            for (var bit = 0; bit < 8; bit++)
             {
-                flipped++;
+                var copy = (byte[])ticket.Clone();
+                copy[i] ^= (byte)(1 << bit);
+                if (EncryptedAppTicketCodec.TryDecode(copy, key, out _, requireTag: true))
+                {
+                    flipped++;
+                }
             }
         }
 
-        check(flipped == 0, "tickets: a flipped bit in any of the " + ticket.Length + " bytes is rejected (" + flipped + " accepted)");
+        for (var i = 0; i < plainTicket.Length; i++)
+        {
+            for (var bit = 0; bit < 8; bit++)
+            {
+                var copy = (byte[])plainTicket.Clone();
+                copy[i] ^= (byte)(1 << bit);
+                if (EncryptedAppTicketCodec.TryDecode(copy, key, out _))
+                {
+                    flippedPlain++;
+                }
+            }
+        }
+
+        check(flipped == 0, "tickets: every flipped bit of the " + ticket.Length + " bytes of a tagged ticket is rejected (" + flipped + " accepted)");
+        check(flippedPlain == 0, "tickets: every flipped bit of the " + plainTicket.Length + " bytes of an untagged ticket is rejected (" + flippedPlain + " accepted; non-canonical varints included)");
+
+        // Several encodings of one ticket.
+        var longTag = new byte[] { 0x88, 0x00 }.Concat(ticket.Skip(1)).ToArray();
+        var overflow = new byte[] { 0x08, 0x81, 0x80, 0x80, 0x80, 0x70 }.Concat(ticket.Skip(2)).ToArray();
+        check(!EncryptedAppTicketCodec.TryDecode(longTag, key, out _, requireTag: true) && !EncryptedAppTicketCodec.TryDecode(overflow, key, out _, requireTag: true),
+            "tickets: a non-minimal varint and a varint with overflow bits are rejected");
+        var canonical = Convert.ToBase64String(ticket);
+        var variants = new[] { canonical.Insert(8, " "), canonical.Insert(12, "\n"), canonical + " ", canonical.TrimEnd('='), canonical.Replace('+', '-').Replace('/', '_') };
+        var canonicalOk = SteamTicketVerifier.TryVerify(canonical, app, key, now, out var viaText);
+        check(variants.Where(v => v != canonical).All(v => !SteamTicketVerifier.TryVerify(v, app, key, now, out _)) && canonicalOk,
+            "tickets: only the canonical base64 text is accepted (whitespace, missing padding, URL-safe alphabet are not)");
+        // A length that is not a multiple of 3 has padding characters whose unused bits must be zero.
+        var padded = Convert.ToBase64String(EncryptedAppTicketCodec.Create(steamId, app, new byte[16], key, now, now + 3600, tagged: true));
+        canonical = padded;
+        var padAt = canonical.IndexOf('=');
+        check(padAt > 0, "tickets: the padded test ticket has padding characters");
+        if (padAt > 0)
+        {
+            const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            var changed = canonical[..(padAt - 1)] + alphabet[alphabet.IndexOf(canonical[padAt - 1]) ^ 1] + canonical[padAt..];
+            check(SteamTicketVerifier.TryVerify(canonical, app, key, now, out _) && !SteamTicketVerifier.TryVerify(changed, app, key, now, out _), "tickets: non-canonical trailing base64 bits are rejected");
+        }
+
+        check(viaText.TicketId.Length > 0 && SteamTicketVerifier.TryVerify(Convert.ToBase64String(ticket), app, key, now, out var again2) && again2.TicketId == viaText.TicketId, "tickets: the ticket id is stable for one ticket");
+
+        // The forgery of the validation: client-chosen user data holding a complete forged plaintext for another SteamID.
+        const ulong victim = 76561198000000999UL;
+        var attackData = EncryptedAppTicketForgery.ForgedUserData(victim, app, now, now + 3600);
+        var issuedToAttacker = EncryptedAppTicketCodec.Create(steamId, app, attackData, key, now, now + 3600);
+        var forged = EncryptedAppTicketForgery.Cut(issuedToAttacker, attackData);
+        check(EncryptedAppTicketCodec.TryDecode(forged, key, out var forgedId) && forgedId.SteamId == victim,
+            "forgery: the attack works against an untagged ticket (the scenario is real: it decodes as the victim)");
+        check(!EncryptedAppTicketCodec.TryDecode(forged, key, out _, requireTag: true) && !SteamTicketVerifier.TryVerify(Convert.ToBase64String(forged), app, key, now, out _),
+            "forgery: the same forged ticket is REJECTED where a tag is required");
+        var taggedIssued = EncryptedAppTicketCodec.Create(steamId, app, attackData, key, now, now + 3600, tagged: true);
+        check(!EncryptedAppTicketCodec.TryDecode(EncryptedAppTicketForgery.Cut(taggedIssued, attackData), key, out _, requireTag: true),
+            "forgery: even when the server kept the attacker's user data, a tagged ticket cannot be cut into another SteamID");
 
         var truncated = 0;
         for (var length = 0; length < ticket.Length; length++)
@@ -112,9 +171,29 @@ public static partial class BackendSelfCheck
         var repaired = new EncryptedAppTicketKeyStore(iniPath, templatePath, new CapturingLogger<EncryptedAppTicketKeyStore>());
         check(repaired.EnsureKey(app) && repaired.TryGetKey(app, out _) && File.ReadAllLines(iniPath).Count(l => l.StartsWith("504370")) == 1, "ticket keys: a malformed entry is replaced by one valid key");
 
-        // The ticket issued with the stored key is the one the host function accepts.
-        var service = new EncryptedAppTicketService(repaired);
+        if (OperatingSystem.IsWindows())
+        {
+            var acl = new FileInfo(iniPath).GetAccessControl();
+            check(acl.AreAccessRulesProtected && acl.GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier)).Count == 3,
+                "ticket keys: the ini created by EnsureKey has a protected ACL for the owner, SYSTEM and Administrators only");
+        }
+
+        File.WriteAllText(iniPath + ".deadbeef.tmp", "stale");
+        _ = new EncryptedAppTicketKeyStore(iniPath, templatePath, new CapturingLogger<EncryptedAppTicketKeyStore>());
+        check(!File.Exists(iniPath + ".deadbeef.tmp"), "ticket keys: a leftover temp file is removed at startup");
+
+        // The ticket issued with the stored key is the one the host function accepts; client user data is dropped for opted-in apps.
+        var service = new EncryptedAppTicketService(repaired, id => id == app);
         var issued = service.Issue(steamId, app, ReadOnlySpan<byte>.Empty);
+        var issuedWithData = service.Issue(steamId + 1, app, attackData);
+        check(issuedWithData.Result == 1 && Convert.FromBase64String(issuedWithData.TicketBase64!).Length == Convert.FromBase64String(issued.TicketBase64!).Length,
+            "forgery: the service drops the user data a client sends for an opted-in app");
+        repaired.TryGetKey(app, out var serviceKey);
+        check(SteamTicketVerifier.TryVerify(issuedWithData.TicketBase64!, app, serviceKey, now, out var issuedOwner) && issuedOwner.SteamId == steamId + 1,
+            "tickets: the ticket of an opted-in app carries a tag the verifier accepts");
+        var legacy = new EncryptedAppTicketService(repaired).Issue(steamId, app, [9, 9, 9]);
+        check(EncryptedAppTicketCodec.TryDecode(Convert.FromBase64String(legacy.TicketBase64!), serviceKey, out _) && !EncryptedAppTicketCodec.TryDecode(Convert.FromBase64String(legacy.TicketBase64!), serviceKey, out _, requireTag: true),
+            "tickets: an app without the opt-in keeps the untagged format");
         check(issued.Result == 1 && issued.TicketBase64 != null, "tickets: the service issues a ticket once a key exists");
         var withoutKey = new EncryptedAppTicketService(new EncryptedAppTicketKeyStore(Path.Combine(keyFolder, "none.ini"), templatePath, new CapturingLogger<EncryptedAppTicketKeyStore>()));
         check(withoutKey.Issue(steamId, app, ReadOnlySpan<byte>.Empty).Result == 15, "tickets: without a key the service still answers AccessDenied");
@@ -126,12 +205,15 @@ public static partial class BackendSelfCheck
         var optInFunctions = optIn.Functions().ToDictionary(f => f.Name, f => f.Function);
         var optOutFunctions = optOut.Functions().ToDictionary(f => f.Name, f => f.Function);
         check(optInFunctions["beSteamTicketsEnabled"]([]) is TsBoolValue { Value: true } && optOutFunctions["beSteamTicketsEnabled"]([]) is TsBoolValue { Value: false }, "host: beSteamTicketsEnabled follows the manifest flag");
+        var keyless = new BackendSteamTicketApi(new BackendTicketSettings([app], _ => null)).Functions().ToDictionary(f => f.Name, f => f.Function);
+        check(keyless["beSteamTicketsEnabled"]([]) is TsBoolValue { Value: true } && keyless["beSteamTicket"]([TsValue.FromInt32((int)app), TsValue.FromString(issued.TicketBase64!)]) is TsNull,
+            "host: with the flag on and no readable key the flag stays on and every ticket is refused (no guest fallback)");
         var good = optInFunctions["beSteamTicket"]([TsValue.FromInt32((int)app), TsValue.FromString(issued.TicketBase64!)])!;
         check(Field(good, "steamId") == steamId.ToString() && good is TsObjectValue && !Field(good, "steamId").Contains('E'), "host: beSteamTicket returns the SteamID64 as exact decimal text");
         check(optInFunctions["beSteamTicket"]([TsValue.FromInt32((int)app), TsValue.FromString("AAAA")]) is TsNull, "host: an invalid ticket gives null");
         check(optInFunctions["beSteamTicket"]([TsValue.FromInt32(4242), TsValue.FromString(issued.TicketBase64!)]) is TsNull, "host: an app the module does not serve gives null");
         check(optOutFunctions["beSteamTicket"]([TsValue.FromInt32((int)app), TsValue.FromString(issued.TicketBase64!)]) is TsNull, "host: a module without the flag gets null");
-        var expired = Convert.ToBase64String(EncryptedAppTicketCodec.Create(steamId, app, [], storedKey, now - 7200, now - 3600));
+        var expired = Convert.ToBase64String(EncryptedAppTicketCodec.Create(steamId, app, [], storedKey, now - 7200, now - 3600, tagged: true));
         check(optInFunctions["beSteamTicket"]([TsValue.FromInt32((int)app), TsValue.FromString(expired)]) is TsNull, "host: an expired ticket gives null");
     }
 }

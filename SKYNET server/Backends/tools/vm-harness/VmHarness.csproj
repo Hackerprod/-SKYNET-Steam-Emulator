@@ -17,6 +17,7 @@
   <ItemGroup>
     <!-- The ticket codec of the server (no other dependency) so the fake host verifies tickets exactly like the real one. -->
     <Compile Include="..\..\..\Services\EncryptedAppTicketCodec.cs" Link="EncryptedAppTicketCodec.cs" />
+    <Compile Include="..\..\..\Services\EncryptedAppTicketForgery.cs" Link="EncryptedAppTicketForgery.cs" />
     <ProjectReference Include="..\..\..\..\external\Ts.NET-Runtime\src\TypeSharp.Hosting\TypeSharp.Hosting.csproj" />
     <ProjectReference Include="..\..\..\..\external\Ts.NET-Runtime\src\TypeSharp.VM\TypeSharp.VM.csproj" />
   </ItemGroup>

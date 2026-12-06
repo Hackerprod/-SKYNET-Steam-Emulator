@@ -147,6 +147,7 @@ sealed class FakeHost
     // Steam ticket identity of the fake: off until a suite sets up an app and its key (beTestTicketSetup).
     uint _ticketApp;
     byte[]? _ticketKey;
+    bool _ticketsOn;
     string _method = "GET", _host = "", _path = "/", _query = "";
     List<string[]> _headers = new();
     byte[] _body = Array.Empty<byte>();
@@ -409,7 +410,7 @@ sealed class FakeHost
         });
 
         // Same verification as the server host (the codec file is linked into this project); the key is chosen by the suite.
-        b.RegisterHostFunction("be", "beSteamTicketsEnabled", _ => TsValue.FromBool(_ticketKey != null));
+        b.RegisterHostFunction("be", "beSteamTicketsEnabled", _ => TsValue.FromBool(_ticketsOn));
         b.RegisterHostFunction("be", "beSteamTicket", a =>
         {
             var appId = (int)Num(a[0]);
@@ -421,6 +422,7 @@ sealed class FakeHost
             o.SetField("appId", Seconds(t.AppId));
             o.SetField("issuedAt", Seconds(t.IssueTime));
             o.SetField("validUntil", Seconds(t.ValidUntil));
+            o.SetField("ticketId", TsValue.FromString(t.TicketId));
             return TsValue.FromObject(o);
         });
 
@@ -483,14 +485,28 @@ sealed class FakeHost
         {
             _ticketApp = (uint)Num(a[0]);
             _ticketKey = a.Length > 1 && a[1] is TsUint8ArrayValue k ? k.Value : null;
+            // The manifest flag alone: on with a key, or on without one when the suite says so (a key that cannot be read).
+            _ticketsOn = a.Length > 2 && a[2] is TsBoolValue flag ? flag.Value : _ticketKey != null;
             return TsValue.Void;
         });
         // The SteamID64 comes in as decimal text and is parsed to a ulong here: no script number ever holds it.
         b.RegisterHostFunction("be", "beTestMakeTicket", a =>
         {
             var ticket = SKYNET_server.Services.EncryptedAppTicketCodec.Create(
-                ulong.Parse(Str(a, 0), System.Globalization.CultureInfo.InvariantCulture), (uint)Num(a[1]), Array.Empty<byte>(), Bytes(a, 2), (uint)Num(a[3]), (uint)Num(a[4]));
+                ulong.Parse(Str(a, 0), System.Globalization.CultureInfo.InvariantCulture), (uint)Num(a[1]), Array.Empty<byte>(), Bytes(a, 2), (uint)Num(a[3]), (uint)Num(a[4]),
+                tagged: !(a.Length > 5 && a[5] is TsBoolValue { Value: false }));
             return TsValue.FromString(Convert.ToBase64String(ticket));
+        });
+        // The validation forgery: a ticket issued to attackerId with client-chosen user data (an untagged server), cut into a ticket for victimId.
+        b.RegisterHostFunction("be", "beTestForgedTicket", a =>
+        {
+            var victim = ulong.Parse(Str(a, 0), System.Globalization.CultureInfo.InvariantCulture);
+            var app = (uint)Num(a[1]);
+            var issued = (uint)Num(a[3]);
+            var until = (uint)Num(a[4]);
+            var userData = SKYNET_server.Services.EncryptedAppTicketForgery.ForgedUserData(victim, app, issued, until);
+            var real = SKYNET_server.Services.EncryptedAppTicketCodec.Create(76561198000000001UL, app, userData, Bytes(a, 2), issued, until);
+            return TsValue.FromString(Convert.ToBase64String(SKYNET_server.Services.EncryptedAppTicketForgery.Cut(real, userData)));
         });
         b.RegisterHostFunction("be", "beTestRsaKeyPair", a =>
         {

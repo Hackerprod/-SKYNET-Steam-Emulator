@@ -97,15 +97,15 @@ declare global {
     function beRandomBytes(count: number): Uint8Array;
     function beRsaEncrypt(publicKeyPem: string, data: Uint8Array, padding: string): Uint8Array | null;
 
-    // Steam identity. beSteamTicketsEnabled: the module's manifest sets encryptedAppTickets and the server holds a key for
-    // one of its apps. beSteamTicket decodes a base64 encrypted app ticket for one of the module's apps with that key
+    // Steam identity. beSteamTicketsEnabled: the module's manifest sets encryptedAppTickets (the flag alone: with no readable key every
+    // ticket is simply refused). beSteamTicket decodes a base64 encrypted app ticket for one of the module's apps with that key
     // (the module never sees it): null for anything invalid, damaged, expired, of another app, or without the opt-in.
-    // steamId is the SteamID64 as decimal text (never a number); times are Unix seconds.
+    // steamId is the SteamID64 as decimal text (never a number); times are Unix seconds; ticketId is hex, stable for one ticket.
     function beSteamTicketsEnabled(): boolean;
     function beSteamTicket(
         appId: number,
         ticketBase64: string
-    ): { steamId: string; appId: number; issuedAt: number; validUntil: number } | null;
+    ): { steamId: string; appId: number; issuedAt: number; validUntil: number; ticketId: string } | null;
 
     // Storage (per module, durable)
     function beDbGet(collection: string, id: string): unknown;

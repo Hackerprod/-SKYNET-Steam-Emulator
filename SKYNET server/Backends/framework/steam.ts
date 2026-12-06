@@ -7,6 +7,8 @@ export interface SteamTicket {
     // Unix seconds
     issuedAt: number;
     validUntil: number;
+    // Identifies the ticket and cannot be changed without invalidating it (hex): key replay records on it, never on the text.
+    ticketId: string;
 }
 
 export const steam = {

@@ -3,7 +3,7 @@
 // address, reused across launches. The resolver is one function so tests can inject their own.
 import { BackendRequest, crypto, enc, steam, store, time } from "../../framework/backend";
 import { readConfig } from "./config";
-import { APP_ID, MAX_SEEN_TICKETS, TICKET_FUTURE_SKEW_SECONDS } from "./limits";
+import { APP_ID, MAX_SEEN_TICKETS, SEEN_SHARDS, TICKET_FUTURE_SKEW_SECONDS } from "./limits";
 import { SeenTicketsDoc } from "./types";
 
 // Returns a stable identity string ("steam:<SteamID64>" or "guest:<address>") or null when the request has none.
@@ -29,18 +29,20 @@ export interface TicketCheck {
     refusal: TicketRefusal | null;
 }
 
-// The ticket text is hashed for the replay window; the ticket itself is never stored or logged.
-function seenBefore(hash: string, nowMs: number, windowMs: number): boolean {
-    const doc: SeenTicketsDoc = store.get("meta", "ticketsSeen") ?? { entries: [] };
+// Replay record: the hash of the ticket id (not of the text, which has several encodings) goes into one of SEEN_SHARDS
+// bounded documents. Returns true when the same ticket was already used inside the window.
+export function seenBefore(hash: string, nowMs: number, windowMs: number): boolean {
+    const shard = hash.substring(0, 1);
+    const doc: SeenTicketsDoc = store.get("ticketsSeen", shard) ?? { entries: [] };
     const live = doc.entries.filter((e) => nowMs - e.at < windowMs);
     const replay = live.some((e) => e.h === hash);
     if (!replay) {
         live.push({ h: hash, at: nowMs });
-        while (live.length > MAX_SEEN_TICKETS) {
+        while (live.length > MAX_SEEN_TICKETS / SEEN_SHARDS) {
             live.shift();
         }
     }
-    store.put("meta", "ticketsSeen", { entries: live });
+    store.put("ticketsSeen", shard, { entries: live });
     return replay;
 }
 
@@ -57,7 +59,7 @@ export function steamIdentity(key: string, nowMs: number): TicketCheck {
         return { identity: null, refusal: "stale" };
     }
     if (config.ticketReplayCheck) {
-        const hash = enc.hex(crypto.sha256(enc.utf8(key)));
+        const hash = enc.hex(crypto.sha256(enc.utf8(info.ticketId)));
         if (seenBefore(hash, nowMs, config.ticketMaxAgeSeconds * 1000)) {
             return { identity: null, refusal: "replayed" };
         }

@@ -138,7 +138,7 @@ export interface AddressWindow {
     count: number;
 }
 
-// meta/ticketsSeen: hashes of the tickets logged in within the freshness window (bounded)
+// ticketsSeen/<first hex digit>: hashes of the tickets logged in within the freshness window (bounded)
 export interface SeenTicket {
     h: string;
     at: number;

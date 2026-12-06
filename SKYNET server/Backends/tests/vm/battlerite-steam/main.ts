@@ -3,6 +3,7 @@
 // (above 2^53) never pass through a script number.
 import { crypto, enc, store } from "../../../framework/backend";
 import { handle } from "../../../battlerite/main";
+import { seenBefore } from "../../../battlerite/modules/identity";
 import { expectError, login, loginBody, parsedStream, send, useEntry } from "../lib/battlerite";
 import { check, eq, must, summarize } from "../lib/check";
 
@@ -25,9 +26,13 @@ function ticket(
     return beTestMakeTicket(steamId, app, key, issuedAt, validUntil);
 }
 
+// A ticket is the same bytes for the same id and times, so each call uses another issue second (a real server issues one
+// ticket per id and minute); a repeat of one ticket is a replay.
+let serial = 0;
 function fresh(steamId: string, key: Uint8Array = KEY): string {
     const now = Math.floor(Date.now() / 1000);
-    return ticket(steamId, now, now + 3600, key);
+    serial = (serial + 1) % 500;
+    return ticket(steamId, now - serial, now + 3600, key);
 }
 
 function resetFails(): void {
@@ -106,21 +111,100 @@ async function replay(): Promise<void> {
     resetFails();
     const t = fresh(["76561198", "000000999"].join(""));
     eq("first use of a ticket", (await send("POST", STEAM, [], loginBody(t))).status, 200);
+    const strikes = JSON.stringify(store.get("meta", "fails"));
     expectError("the same ticket again", await send("POST", STEAM, [], loginBody(t)), 401);
-    const seen = JSON.stringify(store.get("meta", "ticketsSeen"));
+    eq("a replay is not a failed login of the address", JSON.stringify(store.get("meta", "fails")), strikes);
+    const seen = JSON.stringify(store.list("ticketsSeen", "", 100));
     check("the replay record holds a hash, not the ticket", seen.indexOf(t) < 0 && seen.indexOf("76561198") < 0);
-    // The record is bounded.
-    const entries: { h: string; at: number }[] = [];
-    for (let i = 0; i < 600; i++) {
-        entries.push({ h: "h" + i, at: Date.now() });
+    // The record is bounded per document (256 entries) and forgets entries older than the window.
+    for (let i = 0; i < 300; i++) {
+        seenBefore("a" + String(i).padStart(10, "0"), Date.now(), 600000);
     }
-    store.put("meta", "ticketsSeen", { entries: entries });
-    eq("a login after a full record", (await send("POST", STEAM, [], loginBody(fresh(ID_B)))).status, 200);
-    check("the record stays within its cap", must(store.get("meta", "ticketsSeen")).entries.length <= 512);
-    // Entries older than the window are forgotten.
-    store.put("meta", "ticketsSeen", { entries: [{ h: "old", at: Date.now() - 3600000 }] });
-    eq("an expired record is dropped", (await send("POST", STEAM, [], loginBody(fresh(ID_A)))).status, 200);
-    eq("the old entry is gone", must(store.get("meta", "ticketsSeen")).entries.length, 1);
+    const shard = must(store.get("ticketsSeen", "a"));
+    eq("a shard stays within its cap", shard.entries.length, 256);
+    check(
+        "the oldest entries were dropped, the newest kept",
+        seenBefore("a" + "299".padStart(10, "0"), Date.now(), 600000)
+    );
+    check("a dropped entry is new again", !seenBefore("a" + "0".padStart(10, "0"), Date.now(), 600000));
+    store.put("ticketsSeen", "b", { entries: [{ h: "bold", at: Date.now() - 3600000 }] });
+    check("an entry older than the window is forgotten", !seenBefore("bold", Date.now(), 600000));
+    eq("and the old entry is gone", must(store.get("ticketsSeen", "b")).entries.length, 1);
+}
+
+async function encodings(): Promise<void> {
+    resetFails();
+    const id = ["76561198", "000000777"].join("");
+    const text = fresh(id);
+    const bytes = must(enc.fromBase64(text));
+    eq("the original ticket logs in", (await send("POST", STEAM, [], loginBody(text))).status, 200);
+    const variants: [string, string][] = [];
+    variants.push(["whitespace in the text", text.substring(0, 8) + " " + text.substring(8)]);
+    variants.push(["newline in the text", text.substring(0, 12) + "\n" + text.substring(12)]);
+    variants.push(["trailing whitespace", text + " "]);
+    // The padding characters carry no data when the length is not a multiple of 3: change the last data character
+    // to another one with the same top bits (non-canonical trailing bits).
+    const padStart = text.indexOf("=");
+    if (padStart > 0) {
+        const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        const last = alphabet.indexOf(text.charAt(padStart - 1));
+        const other = alphabet.charAt(last ^ 1);
+        variants.push([
+            "non-canonical trailing bits",
+            text.substring(0, padStart - 1) + other + text.substring(padStart)
+        ]);
+    }
+    variants.push(["without padding", text.replace(/=+$/, "")]);
+    variants.push(["url-safe alphabet", text.replaceAll("+", "-").replaceAll("/", "_")]);
+    // Non-canonical varints in the outer message: tag 0x08 sent as 0x88 0x00, and a fifth byte with overflow bits.
+    const longTag = new Uint8Array(bytes.length + 1);
+    longTag[0] = 0x88;
+    longTag[1] = 0x00;
+    longTag.set(bytes.slice(1), 2);
+    variants.push(["non-minimal varint tag", enc.base64(longTag)]);
+    const overflow = new Uint8Array(bytes.length + 4);
+    overflow.set([0x08, 0x81, 0x80, 0x80, 0x80, 0x70]);
+    overflow.set(bytes.slice(2), 6);
+    variants.push(["varint with overflow bits", enc.base64(overflow)]);
+    for (const [name, variant] of variants) {
+        const d = await send("POST", STEAM, [], loginBody(variant));
+        check(`variant "${name}" is not accepted`, d.status !== 200, "status " + d.status);
+    }
+    resetFails();
+}
+
+// With the manifest flag on and no key that can be read, every login is refused: the guest rule is never reached.
+async function noKey(): Promise<void> {
+    resetFails();
+    store.delete("meta", "guestRate");
+    beTestTicketSetup(APP, null, true);
+    const before = must(store.get("meta", "counters")).accounts;
+    expectError("flag on, no key", await send("POST", STEAM, [], loginBody(ticketKeyText())), 401);
+    eq("no account was created", must(store.get("meta", "counters")).accounts, before);
+    check("no guest identity exists", store.get("steamIndex", "guest:127.0.0.1") == null);
+    beTestTicketSetup(APP, KEY);
+    resetFails();
+}
+
+function ticketKeyText(): string {
+    return enc.base64(crypto.randomBytes(24));
+}
+
+// The validation forgery: a client chose the user data of an issued ticket and cut a ticket for another SteamID out of it.
+async function forgery(): Promise<void> {
+    resetFails();
+    const now = Math.floor(Date.now() / 1000);
+    const victim = ["76561198", "000000888"].join("");
+    const forged = beTestForgedTicket(victim, APP, KEY, now, now + 3600);
+    expectError("forged ticket for another SteamID", await send("POST", STEAM, [], loginBody(forged)), 401);
+    check("no account exists for the victim", store.get("steamIndex", "steam:" + victim) == null);
+    expectError(
+        "a genuine ticket without the keyed tag",
+        await send("POST", STEAM, [], loginBody(beTestMakeTicket(victim, APP, KEY, now, now + 3600, false))),
+        401
+    );
+    check("still no account for the victim", store.get("steamIndex", "steam:" + victim) == null);
+    resetFails();
 }
 
 async function logs(): Promise<void> {
@@ -159,6 +243,9 @@ export async function run(): Promise<string> {
     await accepted();
     await refused();
     await replay();
+    await encodings();
+    await noKey();
+    await forgery();
     await failureCap();
     await logs();
     await guestDefault();

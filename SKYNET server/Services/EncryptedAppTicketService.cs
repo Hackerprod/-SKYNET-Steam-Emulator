@@ -14,12 +14,16 @@ public sealed class EncryptedAppTicketService
     private static readonly TimeSpan RequestLimit = TimeSpan.FromSeconds(60);
 
     private readonly EncryptedAppTicketKeyStore _keys;
+    private readonly Func<uint, bool> _tagged;
     private readonly ConcurrentDictionary<(ulong SteamId, uint AppId), long> _lastIssued =
         new();
 
-    public EncryptedAppTicketService(EncryptedAppTicketKeyStore keys)
+    /// <param name="keys">The per-app keys.</param>
+    /// <param name="tagged">Apps of backend modules with encryptedAppTickets: their tickets carry a keyed tag and never any client user data.</param>
+    public EncryptedAppTicketService(EncryptedAppTicketKeyStore keys, Func<uint, bool>? tagged = null)
     {
         _keys = keys;
+        _tagged = tagged ?? (_ => false);
     }
 
     public ApiEncryptedAppTicketResponse Issue(ulong steamId, uint appId, ReadOnlySpan<byte> userData)
@@ -42,13 +46,16 @@ public sealed class EncryptedAppTicketService
             return Failure(EResult.LimitExceeded);
         }
 
+        // A client must not shape the plaintext of a ticket a backend module trusts: its user data is dropped and a keyed tag is added.
+        var tagged = _tagged(appId);
         var ticket = EncryptedAppTicketCodec.Create(
             steamId,
             appId,
-            userData,
+            tagged ? ReadOnlySpan<byte>.Empty : userData,
             key,
             checked((uint)now),
-            checked((uint)(now + TicketLifetimeSeconds)));
+            checked((uint)(now + TicketLifetimeSeconds)),
+            tagged);
         _lastIssued[requestKey] = now;
 
         return new ApiEncryptedAppTicketResponse
