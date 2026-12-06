@@ -30,6 +30,7 @@ internal static class LibraryWatch
         _hook = LocalHook.Create(addr, _detour, null);
         _hook.ThreadACL.SetExclusiveACL(new[] { 0 });
         LoadLibraryW("kernel32.dll");                // JIT and IL stubs of the detour now, not inside somebody's loader lock
+        if (Abi.Is32) ScanLoaded();                  // x86: modules that were loaded before the hook (a detour never sees them), by file name, whatever their handle
         Check();
     }
 
@@ -42,6 +43,24 @@ internal static class LibraryWatch
         try { Check(); } catch { }
         finally { _inside = false; SetLastError(err); }
         return h;
+    }
+
+    /// <summary>
+    /// Walks every module already loaded in this process (EnumProcessModulesEx, LIST_MODULES_ALL) and arms each steam_api.dll / steam_api64.dll by file name, so a copy loaded before the hook went in
+    /// (or a second copy under another folder: GetModuleHandle by name returns only one) is patched too. Returns the IAT slots patched.
+    /// </summary>
+    internal static int ScanLoaded()
+    {
+        var armed = 0;
+        var mods = ModuleScan.List(IntPtr.Zero, out var err);
+        foreach (var m in mods)
+        {
+            var file = Path.GetFileName(ModuleScan.FileName(IntPtr.Zero, m));
+            if (!string.Equals(file, "steam_api.dll", StringComparison.OrdinalIgnoreCase) && !string.Equals(file, "steam_api64.dll", StringComparison.OrdinalIgnoreCase)) continue;
+            armed += ShimImports.Attach(m, "scan-loaded");
+        }
+        if (err != 0) Log.W(DiagMarkers.ShimWarn + " module scan failed, error " + err);
+        return armed;
     }
 
     /// <summary>Arms steam_api64.dll / steam_api.dll when loaded under a handle not handled yet.</summary>

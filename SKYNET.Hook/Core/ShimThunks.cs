@@ -74,7 +74,7 @@ internal static unsafe partial class ShimImports
     private static readonly IntPtr FakeBaseKey = (IntPtr)0x5E510001, FakeApKey = (IntPtr)0x5E510002;   // not multiples of 4: never a real kernel handle
 
     private const string FakeDir = @"C:\Program Files (x86)\Steam";
-    private static readonly string Fake64 = FakeDir + @"\steamclient64.dll";
+    private static readonly string Fake64 = FakeDir + (Abi.Is32 ? @"\steamclient.dll" : @"\steamclient64.dll");   // the name the process sees for the sentinel module
 
     // fake registry values, prebuilt in unmanaged memory
     private sealed class Val { public string Name = ""; public uint Type; public IntPtr Data; public int Len; }
@@ -513,7 +513,7 @@ internal static unsafe partial class ShimImports
         if (_installed) return;
         _installed = true;
         _pid = (int)K.GetCurrentProcessId();
-        ApVals = new[] { Dw("pid", (uint)_pid), Sz("SteamClientDll64", Fake64), Sz("SteamClientDll", FakeDir + @"\steamclient.dll") };
+        ApVals = new[] { Dw("pid", (uint)_pid), Sz("SteamClientDll64", FakeDir + @"\steamclient64.dll"), Sz("SteamClientDll", FakeDir + @"\steamclient.dll") };
         BaseVals = new[] { Sz("InstallPath", FakeDir), Sz("SteamPath", FakeDir.Replace('\\', '/')) };
         SteamClientShim.Build();
 
@@ -610,39 +610,40 @@ internal static unsafe partial class ShimImports
             if (todo.Count == 0) { Log.W("SHIM-SKIP " + path + ": no patchable import"); Attached[module] = "skipped"; return 0; }
 
             // the IAT range of exactly these slots; remember the protection of every region it covers
-            var lo = todo.Min(e => (long)e.Slot); var hi = todo.Max(e => (long)e.Slot) + 8;
-            var regions = new List<MemInfo>();
+            var slotW = Abi.SlotSize;
+            var lo = todo.Min(e => Abi.Addr(e.Slot)); var hi = todo.Max(e => Abi.Addr(e.Slot)) + slotW;
+            var regions = new List<(long Base, long Size, uint Protect)>();
             for (var a = lo; a < hi;)
             {
-                if (K.VirtualQuery((IntPtr)a, out var mi, (UIntPtr)Marshal.SizeOf(typeof(MemInfo))) == UIntPtr.Zero) { Log.W("SHIM-SKIP " + path + ": VirtualQuery failed " + Marshal.GetLastWin32Error()); return 0; }
-                regions.Add(mi);
-                var next = (long)mi.Base + (long)mi.Size;
+                if (!QueryRegion(Abi.Ptr(a), out var rb, out var rs, out var rp)) { Log.W("SHIM-SKIP " + path + ": VirtualQuery failed " + Marshal.GetLastWin32Error()); return 0; }
+                regions.Add((rb, rs, rp));
+                var next = rb + rs;
                 if (next <= a) break;
                 a = next;
             }
-            if (!K.VirtualProtect((IntPtr)lo, (UIntPtr)(hi - lo), 0x04, out _)) { Log.W("SHIM-SKIP " + path + ": VirtualProtect failed " + Marshal.GetLastWin32Error()); return 0; }
+            if (!K.VirtualProtect(Abi.Ptr(lo), (UIntPtr)(ulong)(hi - lo), 0x04, out _)) { Log.W("SHIM-SKIP " + path + ": VirtualProtect failed " + Marshal.GetLastWin32Error()); return 0; }
             var lines = new List<string>(); var n = 0;
             try
             {
                 foreach (var e in todo)
                 {
-                    var f = (int)e.Fn; var slot = (long*)e.Slot; var cur = *slot;
-                    if (cur == (long)Thunk[f]) continue;                        // already ours
+                    var f = (int)e.Fn; var cur = Abi.ReadSlot(e.Slot); var thunk = Abi.Addr(Thunk[f]);
+                    if (cur == thunk) continue;                                 // already ours
                     if (!OrigSeen[f])
                     {
                         OrigSeen[f] = true;
-                        if (Orig[f] != IntPtr.Zero && cur != (long)Orig[f]) { Orig[f] = (IntPtr)cur; RebindReal(e.Fn, (IntPtr)cur); lines.Add("  " + e.Name + ": original differs from the export (detour of another module in the chain)"); }
+                        if (Orig[f] != IntPtr.Zero && cur != Abi.Addr(Orig[f])) { Orig[f] = Abi.Ptr(cur); RebindReal(e.Fn, Abi.Ptr(cur)); lines.Add("  " + e.Name + ": original differs from the export (detour of another module in the chain)"); }
                     }
-                    else if (cur != (long)Orig[f]) lines.Add("  " + e.Name + ": slot holds 0x" + cur.ToString("X") + " but the saved original is 0x" + ((long)Orig[f]).ToString("X") + " (kept)");
-                    *slot = (long)Thunk[f];
-                    lines.Add("  " + e.Dll + "!" + e.Name + " slot 0x" + ((long)e.Slot).ToString("X") + " was 0x" + cur.ToString("X"));
+                    else if (cur != Abi.Addr(Orig[f])) lines.Add("  " + e.Name + ": slot holds 0x" + cur.ToString("X") + " but the saved original is 0x" + Abi.Addr(Orig[f]).ToString("X") + " (kept)");
+                    Abi.WriteSlot(e.Slot, thunk);
+                    lines.Add("  " + e.Dll + "!" + e.Name + " slot 0x" + Abi.Addr(e.Slot).ToString("X") + " was 0x" + cur.ToString("X"));
                     n++;
                 }
             }
             finally
             {
-                foreach (var r in regions) K.VirtualProtect(r.Base, r.Size, r.Protect, out _);
-                K.FlushInstructionCache(K.GetCurrentProcess(), (IntPtr)lo, (UIntPtr)(hi - lo));
+                foreach (var r in regions) K.VirtualProtect(Abi.Ptr(r.Base), (UIntPtr)(ulong)r.Size, r.Protect, out _);
+                K.FlushInstructionCache(K.GetCurrentProcess(), Abi.Ptr(lo), (UIntPtr)(ulong)(hi - lo));
             }
             Attached[module] = via;
             Interlocked.Add(ref ShimStats.Iat, n);
@@ -790,17 +791,17 @@ internal static unsafe partial class ShimImports
             var before = Parse(h, out var err, null);
             if (before == null || !before.Any(e => e.Fn == ShimFn.GetProcAddress)) { K.FreeLibrary(h); continue; }
             var todo = before.Where(e => e.Fn != ShimFn.None).ToList();
-            K.VirtualQuery(todo[0].Slot, out var mi0, (UIntPtr)Marshal.SizeOf(typeof(MemInfo)));
+            QueryRegion(todo[0].Slot, out _, out _, out var prot0);
             var n = Attach(h, "selftest", false);
             if (n != todo.Count) bad.Add("attached " + n + " slots, expected " + todo.Count);
             foreach (var e in todo)
             {
-                var cur = *(long*)e.Slot;
-                if (cur != (long)Thunk[(int)e.Fn]) bad.Add(e.Name + ": slot does not hold the thunk");
-                if (!OrigSeen[(int)e.Fn] || (long)Orig[(int)e.Fn] == 0) bad.Add(e.Name + ": original not saved");
+                var cur = Abi.ReadSlot(e.Slot);
+                if (cur != Abi.Addr(Thunk[(int)e.Fn])) bad.Add(e.Name + ": slot does not hold the thunk");
+                if (!OrigSeen[(int)e.Fn] || Abi.Addr(Orig[(int)e.Fn]) == 0) bad.Add(e.Name + ": original not saved");
             }
-            K.VirtualQuery(todo[0].Slot, out var mi1, (UIntPtr)Marshal.SizeOf(typeof(MemInfo)));
-            if (mi1.Protect != mi0.Protect) bad.Add("page protection not restored: 0x" + mi1.Protect.ToString("X") + " vs 0x" + mi0.Protect.ToString("X"));
+            QueryRegion(todo[0].Slot, out _, out _, out var prot1);
+            if (prot1 != prot0) bad.Add("page protection not restored: 0x" + prot1.ToString("X") + " vs 0x" + prot0.ToString("X"));
             if (Attach(h, "selftest", false) != 0) bad.Add("second Attach changed slots");
             // the patched slot of GetProcAddress now answers for the sentinel and passes the rest to the real function
             var gp = (GetProcD)Marshal.GetDelegateForFunctionPointer(*(IntPtr*)todo.First(e => e.Fn == ShimFn.GetProcAddress).Slot, typeof(GetProcD));
@@ -819,7 +820,7 @@ internal static unsafe partial class ShimImports
                 if (rc != 0 || rq != 0 || (uint)Marshal.ReadInt32(buf) != (uint)K.GetCurrentProcessId()) bad.Add("fake registry pid not served (" + rc + "/" + rq + ")");
             }
             if (ShimStats.RegPass != 0) bad.Add("real registry was consulted for a Valve key");
-            foreach (var e in todo) { K.VirtualProtect(e.Slot, (UIntPtr)8, 0x04, out var old); *(long*)e.Slot = e.Value; K.VirtualProtect(e.Slot, (UIntPtr)8, old, out _); }   // put the slots back (the copy is freed right after)
+            foreach (var e in todo) { K.VirtualProtect(e.Slot, (UIntPtr)Abi.SlotSize, 0x04, out var old); Abi.WriteSlot(e.Slot, e.Value); K.VirtualProtect(e.Slot, (UIntPtr)Abi.SlotSize, old, out _); }   // put the slots back (the copy is freed right after)
             K.FreeLibrary(h);
             what = name + " copy: " + todo.Count + " slots patched and restored";
             return bad;

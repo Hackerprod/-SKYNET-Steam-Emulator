@@ -65,6 +65,7 @@ internal static unsafe partial class ShimImports
     /// </summary>
     public static List<ImportEntry>? Parse(IntPtr module, out string err, List<string>? warn = null)
     {
+        if (Abi.Is32) return Parse32(module, out err, warn);
         err = "";
         var b = (byte*)module;
         if (b == null || *(ushort*)b != 0x5A4D) { err = "no MZ"; return null; }
@@ -123,6 +124,7 @@ internal static unsafe partial class ShimImports
     /// <summary>True when the module's export name table contains <paramref name="export"/>.</summary>
     public static bool HasExport(IntPtr module, string export)
     {
+        if (Abi.Is32) return HasExport32(module, export);
         var b = (byte*)module;
         if (b == null || *(ushort*)b != 0x5A4D) return false;
         var lfanew = *(int*)(b + 0x3C);

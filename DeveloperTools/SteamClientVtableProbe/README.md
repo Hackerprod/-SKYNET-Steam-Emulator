@@ -47,6 +47,7 @@ Static reads of 32-bit Valve binaries and a managed Steamworks.NET assembly; not
 | `flat_wrappers.py` | Aborts if `known_answers.tsv` fails, then writes `flat_wrappers.tsv`: slot, stack size N, return class per `SteamAPI_ISteam<Family>_<Method>` wrapper. |
 | `derive_n.py` | Derives N and return class of every spec row from `SKYNET.Hook/abi/abi_types.txt`; writes `flat_wrapper_abi.tsv`, `flat_wrapper_review.tsv` (every disagreement with a wrapper) and `abi_coverage.txt`. |
 | `struct_dump.py` | Reads struct layouts by metadata only; writes `struct_layouts_x86.tsv`, `layout_audit_checklist.txt` and `SKYNET.Hook/abi/abi_types.txt`. |
+| `gen_abi_verified.py` | Writes `SKYNET.Hook/abi/abi_verified.txt` (the slots a wrapper confirmed; the x86 hook embeds it). Run after `derive_n.py`. |
 | `steamclient_hints.py` | Optional hint: `ret N` per `CAdapterSteam<Family><NNN>` slot of `steamclient.dll`, tail jumps reported as unknown. |
 
 Inputs (read in place, read-only): `D:\TestGames\battlerite\Battlerite_Data\Plugins\steam_api.dll`,

@@ -160,7 +160,12 @@ internal static class StallChecks
 
     // ---- the handler timer ----
     private delegate long N4(IntPtr fn, long a, long b, long c, long d);
+#if SKYNET_X86
+    // x86: a vtable entry is a thiscall stub that pops exactly N bytes, so the call is built from the slot's own plan (the x86 check's native caller)
+    private static long Call4(IntPtr fn, long a, long b, long c, long d) => X86Slots.Call(fn, a, new[] { b, c, d });
+#else
     private static readonly N4 Call4 = Plumbing.Calli<N4>(typeof(long), typeof(long), typeof(long), typeof(long), typeof(long));
+#endif
 
     private static List<string> Capture(Action body)
     {
@@ -174,7 +179,7 @@ internal static class StallChecks
     {
         var o = Factory.ByPtr(Factory.Get("SteamFriends017", false))!;
         var slot = o.Slots.First(x => x != null && x.Impl == null && x.Plan.Arity <= 4);
-        var fn = Marshal.ReadIntPtr(o.Vtable, slot.Row.Index * 8);
+        var fn = Marshal.ReadIntPtr(o.Vtable, slot.Row.Index * Abi.SlotSize);
         var saved = slot.Impl; var hm = StallWatch.HandlerMs;
         try
         {
@@ -328,7 +333,7 @@ internal static class StallChecks
     // ---- RemoteStorage: staged writes while the disk step is stalled ----
     private static IfaceObj? _rs;
     private static long Rs(string method, long a = 0, long b = 0, long c = 0) =>
-        Call4(Marshal.ReadIntPtr(_rs!.Vtable, _rs.Slots.First(x => x != null && x.Row.Name == method).Row.Index * 8), (long)_rs.Ptr, a, b, c);
+        Call4(Marshal.ReadIntPtr(_rs!.Vtable, _rs.Slots.First(x => x != null && x.Row.Name == method).Row.Index * Abi.SlotSize), (long)_rs.Ptr, a, b, c);
 
     private static IntPtr Bytes(byte[] b) { var p = Marshal.AllocHGlobal(Math.Max(1, b.Length)); Marshal.Copy(b, 0, p, b.Length); return p; }
     private static int CallResult(ulong call) { var p = Marshal.AllocHGlobal(8); try { return Hub.GetCallResult(call, p, 4, 1331, out _) ? Marshal.ReadInt32(p) : -1; } finally { Marshal.FreeHGlobal(p); } }

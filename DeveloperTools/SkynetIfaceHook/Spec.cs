@@ -11,6 +11,7 @@ internal sealed class SpecRow
     public string Ret = "";
     public string[] ParamTypes = new string[0];
     public string[] ParamNames = new string[0];
+    public string[] ParamRaw = new string[0];   // the parameter texts exactly as written in the spec (an unnamed or function-pointer parameter does not split into type and name)
 }
 
 /// <summary>One method of one interface, with its signature resolved against the type tables. Skip != null = not patchable.</summary>
@@ -47,15 +48,15 @@ internal static class Spec
             var f = line.Split('|');
             if (f.Length < 4 || !int.TryParse(f[0], out var idx)) continue;
             var row = new SpecRow { Index = idx, Name = f[1], Ret = f[3].Trim() };
-            var types = new List<string>(); var names = new List<string>();
+            var types = new List<string>(); var names = new List<string>(); var raws = new List<string>();
             var ps = f.Length > 4 ? f[4].Trim() : "";
             if (ps.Length > 0)
                 foreach (var p in ps.Split(','))
                 {
                     var m = Regex.Match(p.Trim(), @"^(.*?)([A-Za-z_]\w*)$");
-                    types.Add(m.Groups[1].Value.Trim()); names.Add(m.Groups[2].Value);
+                    types.Add(m.Groups[1].Value.Trim()); names.Add(m.Groups[2].Value); raws.Add(p.Trim());
                 }
-            row.ParamTypes = types.ToArray(); row.ParamNames = names.ToArray();
+            row.ParamTypes = types.ToArray(); row.ParamNames = names.ToArray(); row.ParamRaw = raws.ToArray();
             rows.Add(row);
         }
         return rows;

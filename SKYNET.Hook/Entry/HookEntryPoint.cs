@@ -53,7 +53,8 @@ public sealed class HookEntryPoint : IEntryPoint
             try
             {
                 ThreadPool.GetMinThreads(out var minW, out var minIo);
-                var okMin = minW >= 32 || ThreadPool.SetMinThreads(32, minIo);
+                var wantMin = Abi.Is32 ? 8 : 32;   // 1 MB worker stacks in a 2-3 GB address space: fewer pre-started threads on x86
+                var okMin = minW >= wantMin || ThreadPool.SetMinThreads(wantMin, minIo);
                 ThreadPool.GetMinThreads(out var nowW, out var nowIo);
                 Log.W("threadpool min workers " + minW + "->" + nowW + " io " + minIo + "->" + nowIo + (okMin ? "" : " (not applied)"));
             }
@@ -68,6 +69,10 @@ public sealed class HookEntryPoint : IEntryPoint
             // and only then the game runs (a later LoadLibrary of the same file, by path or by name, reuses the patched module). The original steam_api64.dll runs
             // unmodified except for its import slots. A copy that is not there yet (a child process loads it as the dependency of an addon, from a folder nobody scanned) is
             // armed by LibraryWatch when it loads, before its LoadLibrary returns; the launcher's process installs that hook only when its scan found nothing.
+#if SKYNET_X86
+            // A game that calls SteamAPI_RestartAppIfNecessary must never be able to start the real Steam client: failing to install the guards aborts the launch.
+            if (!SafetyDetours.Install(text => { Log.Activate(); Log.W(text); })) { Log.Activate(); Log.W(DiagMarkers.HookFatal + " launch guards not installed, the launch is aborted"); Log.Flush(2000); Process.GetCurrentProcess().Kill(); return; }
+#endif
             int armed;
             try { ShimImports.Install(); armed = ShimImports.Arm(exeDir, cfg.AppId, !_child && !cfg.LazyShim); }
             catch (Exception ex) { Log.Activate(); Log.W(DiagMarkers.ShimFatal + " install/arm failed, the launch is aborted: " + ex); Log.Flush(2000); Process.GetCurrentProcess().Kill(); return; }

@@ -134,9 +134,11 @@ namespace InjectSpike
                 _hLoad = LocalHook.Create(loadAddr, _loadDetour, null); _hLoad.ThreadACL.SetExclusiveACL(new[] { 0 });
                 L("detour KernelBase!LoadLibraryExW installed at 0x" + loadAddr.ToInt32().ToString("X"));
 
-                InstallSafety();
             }
             catch (Exception ex) { L("HOOK-FATAL " + ex); }
+            // Fail closed: a game that calls SteamAPI_RestartAppIfNecessary must never be able to start the real Steam client, so a process whose guards are not all in is killed before it runs.
+            try { InstallSafety(); }
+            catch (Exception ex) { L("SAFETY-FATAL guards not installed, killing the process: " + ex); try { _log?.Flush(); } catch { } Process.GetCurrentProcess().Kill(); return; }
             Signal();
             var n = 0;
             while (true)
@@ -256,23 +258,23 @@ namespace InjectSpike
 
         private static IntPtr ShellDetour(IntPtr hwnd, IntPtr verb, IntPtr file, IntPtr args, IntPtr dir, int show)
         {
-            string f = null, p = null; try { f = Wide(file); p = Wide(args); } catch { }
-            if (Forbidden(f) || Forbidden(p)) { Interlocked.Increment(ref _blocked); L("SAFETY-BLOCKED ShellExecuteW file='" + f + "' args='" + p + "'"); SetLastError(5); return (IntPtr)5; }
+            string f = null, p = null; var unreadable = false; try { f = Wide(file); p = Wide(args); } catch { unreadable = true; }
+            if (unreadable || Forbidden(f) || Forbidden(p)) { Interlocked.Increment(ref _blocked); L("SAFETY-BLOCKED ShellExecuteW file='" + f + "' args='" + p + "'"); SetLastError(5); return (IntPtr)5; }
             return _realShell(hwnd, verb, file, args, dir, show);
         }
 
         private static int ShellExDetour(IntPtr info)
         {
-            string f = null, p = null;
-            try { f = Wide(Marshal.ReadIntPtr(info, 16)); p = Wide(Marshal.ReadIntPtr(info, 20)); } catch { }   // SHELLEXECUTEINFOW x86: lpFile @16, lpParameters @20
-            if (Forbidden(f) || Forbidden(p)) { Interlocked.Increment(ref _blocked); L("SAFETY-BLOCKED ShellExecuteExW file='" + f + "' args='" + p + "'"); SetLastError(5); return 0; }
+            string f = null, p = null; var unreadable = false;
+            try { f = Wide(Marshal.ReadIntPtr(info, 16)); p = Wide(Marshal.ReadIntPtr(info, 20)); } catch { unreadable = true; }   // SHELLEXECUTEINFOW x86: lpFile @16, lpParameters @20
+            if (unreadable || Forbidden(f) || Forbidden(p)) { Interlocked.Increment(ref _blocked); L("SAFETY-BLOCKED ShellExecuteExW file='" + f + "' args='" + p + "'"); SetLastError(5); return 0; }
             return _realShellEx(info);
         }
 
         private static int CreateDetour(IntPtr token, IntPtr app, IntPtr cmd, IntPtr pa, IntPtr ta, int inherit, uint flags, IntPtr env, IntPtr dir, IntPtr si, IntPtr pi, IntPtr newToken)
         {
-            string a = null, c = null; try { a = Wide(app); c = Wide(cmd); } catch { }
-            if (Forbidden(a) || Forbidden(c)) { Interlocked.Increment(ref _blocked); L("SAFETY-BLOCKED CreateProcessInternalW app='" + a + "' cmd='" + c + "'"); SetLastError(5); return 0; }
+            string a = null, c = null; var unreadable = false; try { a = Wide(app); c = Wide(cmd); } catch { unreadable = true; }
+            if (unreadable || Forbidden(a) || Forbidden(c)) { Interlocked.Increment(ref _blocked); L("SAFETY-BLOCKED CreateProcessInternalW app='" + a + "' cmd='" + c + "'"); SetLastError(5); return 0; }
             if (!_childMode || _in || pi == IntPtr.Zero || (flags & 3) != 0) return _realCreate(token, app, cmd, pa, ta, inherit, flags, env, dir, si, pi, newToken);
             _in = true;
             try
