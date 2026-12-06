@@ -9,6 +9,13 @@ namespace SKYNET_server.Services;
 public sealed class EncryptedAppTicketKeyStore
 {
     private const int KeyLength = 32;
+    private const long FailureBackoffMs = 60_000;
+
+    // The Spacewar sample key (AppID 480) published by Valve.
+    private static readonly byte[][] PublishedKeys = [Convert.FromHexString("ED9386073647CEA58B7721490D59ED445723F0F66E7414E1533BA33CD803BDBD")];
+
+    private readonly Dictionary<uint, long> _retryAfter = new();
+    private readonly List<byte[]> _templateKeys = [];
 
     private readonly object _sync = new();
     private readonly string _path;
@@ -45,15 +52,22 @@ public sealed class EncryptedAppTicketKeyStore
     /// </summary>
     public bool EnsureKey(uint appId)
     {
-        if (TryGetKey(appId, out _))
+        // A key published with a sample (Spacewar's) or shipped in the template is no secret: it is replaced like a missing one.
+        if (TryGetKey(appId, out var existing) && !IsPublished(existing))
         {
             return true;
         }
 
         lock (_sync)
         {
+            // While creation keeps failing, wait before trying (and warning) again.
+            if (_retryAfter.TryGetValue(appId, out var retryAt) && Environment.TickCount64 < retryAt)
+            {
+                return false;
+            }
+
             _loadedWriteUtc = DateTime.MinValue;
-            if (TryGetKey(appId, out _))
+            if (TryGetKey(appId, out existing) && !IsPublished(existing))
             {
                 return true;
             }
@@ -76,7 +90,8 @@ public sealed class EncryptedAppTicketKeyStore
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Could not create an encrypted app ticket key for AppID {AppId}", appId);
-                try { File.Delete(temp); } catch (IOException) { }
+                try { File.Delete(temp); } catch (Exception) { }
+                _retryAfter[appId] = Environment.TickCount64 + FailureBackoffMs;
                 return false;
             }
         }
@@ -84,6 +99,8 @@ public sealed class EncryptedAppTicketKeyStore
         _logger.LogInformation("Created an encrypted app ticket key for AppID {AppId}", appId);
         return TryGetKey(appId, out _);
     }
+
+    private bool IsPublished(byte[] key) => PublishedKeys.Any(published => System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(published, key)) || _templateKeys.Any(k => k.AsSpan().SequenceEqual(key));
 
     /// <summary>Owner, SYSTEM and Administrators only on Windows (inheritance removed); mode 600 elsewhere.</summary>
     private void Restrict(string file)
@@ -139,6 +156,30 @@ public sealed class EncryptedAppTicketKeyStore
         }
     }
 
+    private void LoadTemplateKeys()
+    {
+        try
+        {
+            if (!File.Exists(_templatePath))
+            {
+                return;
+            }
+
+            foreach (var line in File.ReadLines(_templatePath))
+            {
+                var separator = line.IndexOf('=');
+                if (separator > 0 && !line.TrimStart().StartsWith(';') && TryDecodeHex(line[(separator + 1)..].Trim(), out var key))
+                {
+                    _templateKeys.Add(key);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not read the template of the encrypted app ticket keys");
+        }
+    }
+
     private static bool IsEntryOf(string rawLine, uint appId)
     {
         var line = rawLine.Trim();
@@ -162,6 +203,7 @@ public sealed class EncryptedAppTicketKeyStore
     private void EnsureFile()
     {
         SweepTemp();
+        LoadTemplateKeys();
         try
         {
             if (File.Exists(_path))

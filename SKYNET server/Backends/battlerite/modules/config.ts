@@ -71,7 +71,8 @@ export function readConfig(): Config {
     out.failedLoginsPer5Min = whole(raw, "failedLoginsPer5Min", out.failedLoginsPer5Min, 1, 10000);
     out.sessionSeconds = whole(raw, "sessionSeconds", out.sessionSeconds, 30, 86400);
     out.refreshSeconds = whole(raw, "refreshSeconds", out.refreshSeconds, 60, 31536000);
-    out.ticketMaxAgeSeconds = whole(raw, "ticketMaxAgeSeconds", out.ticketMaxAgeSeconds, 30, 86400);
+    // At most 1800 s: the replay record holds 4096 tickets, so a longer window would forget tickets under a busy login rate.
+    out.ticketMaxAgeSeconds = whole(raw, "ticketMaxAgeSeconds", out.ticketMaxAgeSeconds, 30, 1800);
     out.ticketReplayCheck = flag(raw, "ticketReplayCheck", out.ticketReplayCheck);
     out.defaultTitle = whole(raw, "defaultTitle", out.defaultTitle, 0, 2147483647);
     out.defaultPicture = whole(raw, "defaultPicture", out.defaultPicture, 0, 2147483647);

@@ -182,6 +182,30 @@ public static partial class BackendSelfCheck
         _ = new EncryptedAppTicketKeyStore(iniPath, templatePath, new CapturingLogger<EncryptedAppTicketKeyStore>());
         check(!File.Exists(iniPath + ".deadbeef.tmp"), "ticket keys: a leftover temp file is removed at startup");
 
+        // A published key (Spacewar's, also in the template) is replaced for an opted-in app, not used.
+        const string published = "ED9386073647CEA58B7721490D59ED445723F0F66E7414E1533BA33CD803BDBD";
+        var rotIni = Path.Combine(keyFolder, "rotate.ini");
+        File.WriteAllText(rotIni, "[EncryptedAppTicketKeys]\n504370 = " + published + "\n");
+        var rotating = new EncryptedAppTicketKeyStore(rotIni, templatePath, new CapturingLogger<EncryptedAppTicketKeyStore>());
+        var rotatedOk = rotating.EnsureKey(app);
+        rotating.TryGetKey(app, out var rotated);
+        check(rotatedOk && rotated != null && !Convert.ToHexString(rotated!).Equals(published, StringComparison.OrdinalIgnoreCase),
+            "ticket keys: a published sample key of an opted-in app is rotated to a fresh one");
+        check(rotating.TryGetKey(app, out var rotatedAgain) && rotatedAgain.SequenceEqual(rotated) && rotating.EnsureKey(app) && rotating.TryGetKey(app, out var rotatedThird) && rotatedThird.SequenceEqual(rotated),
+            "ticket keys: the rotated key then stays (not rotated again)");
+
+        // While creation keeps failing it is not retried (nor warned about) at once.
+        var blocker = Path.Combine(keyFolder, "blocker");
+        File.WriteAllText(blocker, "file");
+        var failLog = new CapturingLogger<EncryptedAppTicketKeyStore>();
+        var failing = new EncryptedAppTicketKeyStore(Path.Combine(blocker, "keys.ini"), templatePath, failLog);
+        var warningsBefore = failLog.Lines.Count;
+        var failedOnce = !failing.EnsureKey(app);
+        var warningsAfterFirst = failLog.Lines.Count;
+        var failedTwice = !failing.EnsureKey(app) && !failing.EnsureKey(app);
+        check(failedOnce && failedTwice && warningsAfterFirst == warningsBefore + 1 && failLog.Lines.Count == warningsAfterFirst,
+            "ticket keys: a failing creation warns once, then backs off");
+
         // The ticket issued with the stored key is the one the host function accepts; client user data is dropped for opted-in apps.
         var service = new EncryptedAppTicketService(repaired, id => id == app);
         var issued = service.Issue(steamId, app, ReadOnlySpan<byte>.Empty);

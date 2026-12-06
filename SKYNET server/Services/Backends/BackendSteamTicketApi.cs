@@ -9,12 +9,17 @@ namespace SKYNET_server.Services.Backends;
 /// </summary>
 internal sealed record BackendTicketSettings(IReadOnlyList<uint> AppIds, Func<uint, byte[]?> KeyOf)
 {
-    /// <summary>Null (no ticket identity) unless the manifest sets <c>encryptedAppTickets</c> and a key store exists.</summary>
+    /// <summary>Null (no ticket identity) unless the manifest sets <c>encryptedAppTickets</c>. A flagged module without a key store gets settings that refuse every ticket, never the guest rule.</summary>
     public static BackendTicketSettings? For(BackendDefinition definition, EncryptedAppTicketKeyStore? keys)
     {
-        if (!definition.EncryptedAppTickets || keys == null)
+        if (!definition.EncryptedAppTickets)
         {
             return null;
+        }
+
+        if (keys == null)
+        {
+            return new BackendTicketSettings(definition.AppIds, _ => null);
         }
 
         // A missing key is created on demand; if that fails the module still refuses every ticket (it never falls back to guests).

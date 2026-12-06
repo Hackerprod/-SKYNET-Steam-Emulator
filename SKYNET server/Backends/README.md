@@ -104,7 +104,8 @@ Limits worth knowing:
 - `enabled: false` switches the module off; the file is the only switch.
 - `encryptedAppTickets: true` (boolean, default false) opts the module in to Steam ticket identity. The server then creates a
   ticket key for each of the module's apps if the ini has none (at startup and before a ticket is issued), so the game's
-  `RequestEncryptedAppTicket` succeeds without an operator edit. Without the flag nothing changes: no key, `AccessDenied`.
+  `RequestEncryptedAppTicket` succeeds without an operator edit (a published sample key such as Spacewar's is replaced). Tickets of
+  these apps ignore client user data and carry a keyed tag. Without the flag nothing changes: no key, `AccessDenied`.
 
 ## Writing a module
 
@@ -608,7 +609,7 @@ cross the boundary as: integers Int32 (Int64 when larger), fractions Float64, a 
 | Decision  | `beRespond(status, headers, body)`, `beFallthrough()` (the last call wins; none means forward)                                                                                                                                                                    |
 | Data      | `beUtf8Decode`, `beBase64Encode(bytes, urlSafe)`, `beBase64Decode`, `beHexEncode`, `beHexDecode`                                                                                                                                                                  |
 | Crypto    | `beSha256`, `beHmacSha256`, `beRandomBytes(n <= 4096)`, `beRsaEncrypt(pem, data, "pkcs1" or "oaep")`                                                                                                                                                              |
-| Steam     | `beSteamTicketsEnabled()`, `beSteamTicket(appId, ticketBase64)` (`{ steamId, appId, issuedAt, validUntil }` or `null`; `steamId` is decimal text, never a number; the module never sees the key)                                                                  |
+| Steam     | `beSteamTicketsEnabled()`, `beSteamTicket(appId, ticketBase64)` (`{ steamId, appId, issuedAt, validUntil, ticketId }` or `null`; `ticketId` is a stable hex id for replay records; `steamId` is decimal text, never a number; the module never sees the key)      |
 | Storage   | `beDbGet`, `beDbPut`, `beDbDelete`, `beDbList(collection, prefix, limit)`                                                                                                                                                                                         |
 | Fixtures  | `beFixtureExists`, `beFixtureBytes`                                                                                                                                                                                                                               |
 | Log       | `beLog(level, message)`                                                                                                                                                                                                                                           |
