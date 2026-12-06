@@ -19,5 +19,18 @@
     "announcement": "",
     "legalTermsAcceptedByDefault": true,
     "lootboxRewardType": 0,
-    "lootboxRewardAmount": 0
+    "lootboxRewardAmount": 0,
+    "starterVersion": 1,
+    "starterChests": [{ "type": 400002, "amount": 3 }],
+    "chestRewards": [
+        { "type": 901, "amount": 100, "weight": 60, "currency": 100 },
+        { "type": 902, "amount": 250, "weight": 25, "currency": 100 },
+        { "type": 903, "amount": 500, "weight": 10, "currency": 100 },
+        { "type": 904, "amount": 1000, "weight": 5, "currency": 100 }
+    ],
+    "maxLobbies": 256,
+    "lobbySeconds": 90,
+    "chatSessionSeconds": 90,
+    "maxChatSessions": 256,
+    "maxChatRooms": 256
 }

@@ -1,5 +1,5 @@
 // Endpoints the game knows (schema) that this module does not provide: purchases, other platforms, posting, uploads,
-// support reports, private lobbies and game-server sessions. They answer the application error shape with 501.
+// support reports and game-server sessions. They answer the application error shape with 501.
 import { errorReply } from "./http";
 import { BackendResponse } from "../../framework/backend";
 
@@ -46,10 +46,6 @@ export const UNSUPPORTED: [string, string][] = [
     ["POST", "/matches/regions/sessions/public/v1"],
     ["GET", "/matches/sessions/debug/v1"],
     ["POST", "/matches/sessions/public/player/create/v1"],
-    ["GET", "/match-lobby/public/get/v1"],
-    ["PUT", "/match-lobby/public/ping/v1"],
-    ["DELETE", "/match-lobby/public/remove/v1"],
-    ["POST", "/match-lobby/public/update/v1"],
     ["POST", "/quest/reward/claim/v1"],
     ["POST", "/quest/reward/claim/v2"],
     ["POST", "/quest/reward/claim/ack/v1"],

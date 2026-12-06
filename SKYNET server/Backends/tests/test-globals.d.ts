@@ -30,6 +30,8 @@ declare global {
     };
     // Steam ticket identity of the fake host: setup(appId, key) turns it on for one app (null turns it off);
     // makeTicket builds a ticket from a decimal SteamID64 text, so the id never passes through a script number.
+    // Names of the fake SKYNET users by decimal SteamID64 text (null removes one); visible to beSteamUserName only with the ticket opt-in on.
+    function beTestSetPersona(steamId: string, name: string | null): void;
     function beTestTicketSetup(appId: number, key: Uint8Array | null, flagOn?: boolean): void;
     function beTestMakeTicket(
         steamId: string,

@@ -345,6 +345,28 @@ public sealed partial class SteamApiStateService
         }
     }
 
+    /// <summary>The display name of the SKYNET user that owns a SteamID64: the persona name, else the web account's user name. Name only: nothing else of the user leaves.</summary>
+    public string? TryGetDisplayName(ulong steamId)
+    {
+        lock (_sync)
+        {
+            if (_state.Users.TryGetValue(steamId, out var user) && !string.IsNullOrWhiteSpace(user.PersonaName))
+            {
+                return user.PersonaName;
+            }
+
+            foreach (var account in _state.WebAccounts.Values)
+            {
+                if (account.SteamId == steamId && !string.IsNullOrWhiteSpace(account.Username))
+                {
+                    return account.Username;
+                }
+            }
+
+            return null;
+        }
+    }
+
     public ApiUser? GetSelf(string token)
     {
         lock (_sync)

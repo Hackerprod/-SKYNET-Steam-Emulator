@@ -94,7 +94,6 @@ export const handleQuestState = fixed({ quests: [], pools: [], version: 1, secon
 
 export const handleSuccess = fixed({ success: true });
 export const handleEmpty = fixed({});
-export const handleLobbies = fixed({ lobbies: [] });
 export const handleStreams = fixed({ streams: [] });
 export const handleSponsor = fixed({ success: true, sponsorHistory: [] });
 export const handleClaimAck = fixed({ stackables: [] });

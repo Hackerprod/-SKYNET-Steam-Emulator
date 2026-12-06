@@ -36,12 +36,17 @@ real runtime, so the module compile check never skips. To try it as a module, co
 `enabled: true` in its `backend.json`.
 
 `battlerite` (app 504370) answers the web service of the game: login, boot reads, legal terms (accounts start with them
-accepted), names, follow lists, lootboxes, ranked teams, the matchmaking queue and cloud files, plus the RealTimeMessaging
-socket. Success bodies hold only the payload, as in a real capture; state lives in the module store with fixed caps and
-inventory changes are deltas with a new version. Everything is synthetic: no match is ever found (the queue answers "no
-server in the region"), and shops, other platforms, posting, uploads and game-server sessions answer `501`. The manifest
-claims only the API host and the realtime proxy host; the static hosts and `chat2` stay on the real services. Its manifest
-switches it on (`enabled`). Login identity is the Steam account proven by the encrypted app ticket
+accepted), names, follow lists, lootboxes, ranked teams, public lobbies, the matchmaking queue and cloud files, plus the
+RealTimeMessaging socket and the chat service (XMPP over BOSH on `chat2`: login with the API session, rooms for private
+lobbies, group and direct messages, invitations; no friend list or presence). An account starts with the name of the
+SKYNET user that owns its Steam id (host function `beSteamUserName`, name only) until the player picks a name, and with
+a few starter chests; a chest pays one row of the synthetic table `chestRewards` in `fixtures/config.json`. Success bodies
+hold only the payload, as in a real capture; state lives in the module store with fixed caps and inventory changes are
+deltas with a new version. Everything is synthetic: no match is ever found (the queue answers "no server in the
+region"), and shops, other platforms, posting, uploads and game-server sessions answer `501`. The manifest
+claims the API, realtime proxy and chat hosts; the static hosts stay on the real services. The module cannot hold a request
+open, so the chat answers every poll at once (the game polls about twice a second). Its manifest switches it on
+(`enabled`). Login identity is the Steam account proven by the encrypted app ticket
 (`encryptedAppTickets`; without it, one guest account per client address). Operator values come only from
 `battlerite/fixtures/config.json`.
 Game data of the service never belongs in the repository or the package: the build, `build-publish.cmd` and
@@ -601,17 +606,17 @@ Declared in `runtime-globals.d.ts`, implemented by the server host, called only 
 cross the boundary as: integers Int32 (Int64 when larger), fractions Float64, a missing value `null` (a host function returns an explicit `null`), byte arrays as
 `Uint8Array`, nested arrays and objects as native values.
 
-| Group     | Functions                                                                                                                                                                                                                                                         |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Exchange  | `beReq()`, `beReqBody()`, `beReqText()`                                                                                                                                                                                                                           |
-| Decision  | `beRespond(status, headers, body)`, `beFallthrough()` (the last call wins; none means forward)                                                                                                                                                                    |
-| Data      | `beUtf8Decode`, `beBase64Encode(bytes, urlSafe)`, `beBase64Decode`, `beHexEncode`, `beHexDecode`                                                                                                                                                                  |
-| Crypto    | `beSha256`, `beHmacSha256`, `beRandomBytes(n <= 4096)`, `beRsaEncrypt(pem, data, "pkcs1" or "oaep")`                                                                                                                                                              |
-| Steam     | `beSteamTicketsEnabled()`, `beSteamTicket(appId, ticketBase64)` (`{ steamId, appId, issuedAt, validUntil, ticketId }` or `null`; `ticketId` is a stable hex id for replay records; `steamId` is decimal text, never a number; the module never sees the key)      |
-| Storage   | `beDbGet`, `beDbPut`, `beDbDelete`, `beDbList(collection, prefix, limit)`                                                                                                                                                                                         |
-| Fixtures  | `beFixtureExists`, `beFixtureBytes`                                                                                                                                                                                                                               |
-| Log       | `beLog(level, message)`                                                                                                                                                                                                                                           |
-| WebSocket | `beWsEvent()` (kind `open`/`message`/`close`, `connId`, `binary`, `text`, `bytes`, `code`, `reason`, `clean`), `beWsAccept()` (decision of `open`, next to `beRespond` and `beFallthrough`), `beWsSend(text)`, `beWsSendBinary(bytes)`, `beWsClose(code, reason)` |
+| Group     | Functions                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Exchange  | `beReq()`, `beReqBody()`, `beReqText()`                                                                                                                                                                                                                                                                                                                                                       |
+| Decision  | `beRespond(status, headers, body)`, `beFallthrough()` (the last call wins; none means forward)                                                                                                                                                                                                                                                                                                |
+| Data      | `beUtf8Decode`, `beBase64Encode(bytes, urlSafe)`, `beBase64Decode`, `beHexEncode`, `beHexDecode`                                                                                                                                                                                                                                                                                              |
+| Crypto    | `beSha256`, `beHmacSha256`, `beRandomBytes(n <= 4096)`, `beRsaEncrypt(pem, data, "pkcs1" or "oaep")`                                                                                                                                                                                                                                                                                          |
+| Steam     | `beSteamTicketsEnabled()`, `beSteamTicket(appId, ticketBase64)` (`{ steamId, appId, issuedAt, validUntil, ticketId }` or `null`; `ticketId` is a stable hex id for replay records; `steamId` is decimal text, never a number; the module never sees the key), `beSteamUserName(steamId)` (the SKYNET user name of a Steam id as text, or `null`; only for modules with `encryptedAppTickets`) |
+| Storage   | `beDbGet`, `beDbPut`, `beDbDelete`, `beDbList(collection, prefix, limit)`                                                                                                                                                                                                                                                                                                                     |
+| Fixtures  | `beFixtureExists`, `beFixtureBytes`                                                                                                                                                                                                                                                                                                                                                           |
+| Log       | `beLog(level, message)`                                                                                                                                                                                                                                                                                                                                                                       |
+| WebSocket | `beWsEvent()` (kind `open`/`message`/`close`, `connId`, `binary`, `text`, `bytes`, `code`, `reason`, `clean`), `beWsAccept()` (decision of `open`, next to `beRespond` and `beFallthrough`), `beWsSend(text)`, `beWsSendBinary(bytes)`, `beWsClose(code, reason)`                                                                                                                             |
 
 The `.d.ts`, the C# registration and the harness fake are three hand-kept copies of this list;
 `tools/verify-host-functions.ps1` fails when they differ. Change all three together.

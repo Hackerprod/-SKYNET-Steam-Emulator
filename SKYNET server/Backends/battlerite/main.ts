@@ -2,12 +2,15 @@
 // of the game, aligned with a real capture. Claims only the API host (see backend.json); the static hosts and the chat
 // stay on the real services. Chat (BOSH on chat2) is not served here: see the README.
 import { backend, BackendRequest, BackendResponse, Handler, log, res } from "../framework/backend";
+import * as chat from "./modules/chat";
+import { CHAT_HOST } from "./modules/chatcore";
 import { handleAccount, handleGameDataInfo, handleSteamInfo } from "./modules/account";
 import { handleRefresh, handleSteamAuth, handleValidate, handleVersion } from "./modules/auth";
 import * as boot from "./modules/boot";
 import { secured } from "./modules/boot";
 import { accessDenied, errorReply, methodNotAllowed, notFoundHtml } from "./modules/http";
 import { MAX_BODY_BYTES } from "./modules/limits";
+import * as lobbies from "./modules/lobbies";
 import * as matchmaking from "./modules/matchmaking";
 import * as profile from "./modules/profile";
 import * as ranking from "./modules/ranking";
@@ -26,6 +29,8 @@ app.use((req) => (req.body.length > MAX_BODY_BYTES ? errorReply(413, "request to
 const CLIENT_FILES = "client-files.battlerite.net";
 const LANDING_PAGE = "landingpage.battlerite.net";
 const STATIC_HOSTS = [CLIENT_FILES, LANDING_PAGE];
+// The chat host answers its BOSH endpoint only; the API routes below belong to the API host.
+const CHAT = CHAT_HOST;
 
 function hostOf(req: BackendRequest): string {
     return String(req.host).toLowerCase();
@@ -56,7 +61,7 @@ function api(method: string, path: string, handler: Handler): void {
     }
     apiMethods[path].push(method);
     const bound: Handler = (req: BackendRequest) =>
-        STATIC_HOSTS.indexOf(hostOf(req)) >= 0 ? accessDenied() : handler(req);
+        STATIC_HOSTS.indexOf(hostOf(req)) >= 0 ? accessDenied() : hostOf(req) === CHAT ? notFoundHtml() : handler(req);
     app.route(method, path, bound);
     if (method === "GET") {
         app.route("HEAD", path, headOf(bound));
@@ -105,7 +110,11 @@ api("POST", "/account/public/v1", boot.handlePublicInventories);
 api("GET", "/matches/regions/v1", boot.handleRegions);
 api("GET", "/matches/sessions/player/v1", boot.handleEmpty);
 api("POST", "/matches/sessions/player/v1", boot.handleEmpty);
-api("GET", "/match-lobby/public/get-all/v1", boot.handleLobbies);
+api("GET", "/match-lobby/public/get-all/v1", lobbies.handleLobbyList);
+api("GET", "/match-lobby/public/get/v1", lobbies.handleLobbyGet);
+api("POST", "/match-lobby/public/update/v1", lobbies.handleLobbyUpdate);
+api("PUT", "/match-lobby/public/ping/v1", lobbies.handleLobbyPing);
+api("DELETE", "/match-lobby/public/remove/v1", lobbies.handleLobbyRemove);
 api("POST", "/matchmaking/leave/v1", boot.handleEmpty);
 api("POST", "/matchmaking/queue/v1", matchmaking.handleQueue);
 api("POST", "/account/matchmaking-ticket/v1", matchmaking.handleMatchmakingTicket);
@@ -188,6 +197,9 @@ app.get("/live/AccountVanity/Pictures/:file", onHost(CLIENT_FILES, stat.handleAv
 app.get("/steam/regions/steam/meta.json", onHost(LANDING_PAGE, stat.handleLandingMeta));
 app.get("/steam/regions/steam/:version/:kind/:lang/entries.json", onHost(LANDING_PAGE, stat.handleLandingEntries));
 app.get("/steam/images/:file", onHost(LANDING_PAGE, stat.handleLandingImage));
+
+// Chat (BOSH) on its own host.
+app.post("/http-bind", onHost(CHAT, chat.handleBind));
 
 app.ws("/connect", rtmHandlers);
 

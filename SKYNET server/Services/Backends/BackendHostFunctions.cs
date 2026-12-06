@@ -3,7 +3,7 @@ namespace SKYNET_server.Services.Backends;
 /// <summary>The host function groups of one module runtime. <see cref="Names"/> is the registered list the declaration file must match.</summary>
 internal static class BackendHostFunctions
 {
-    public static IBackendHostApi[] Create(string module, string fixturesFolder, BackendExchangeSlot exchange, BackendDocumentStore store, BackendTraceService trace, ILogger logger, BackendTicketSettings? tickets = null)
+    public static IBackendHostApi[] Create(string module, string fixturesFolder, BackendExchangeSlot exchange, BackendDocumentStore store, BackendTraceService trace, ILogger logger, BackendTicketSettings? tickets = null, Func<ulong, string?>? userNameOf = null)
     {
         return
         [
@@ -15,6 +15,7 @@ internal static class BackendHostFunctions
             new BackendFixtureApi(fixturesFolder),
             new BackendLogApi(module, trace, logger),
             new BackendSteamTicketApi(tickets),
+            new BackendSteamUserApi(userNameOf, tickets != null),
         ];
     }
 

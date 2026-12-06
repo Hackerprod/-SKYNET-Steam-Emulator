@@ -13,6 +13,20 @@ export function useEntry(handle: () => Promise<boolean>): void {
     entry = handle;
 }
 
+// A request to any host the module claims.
+export async function sendTo(
+    host: string,
+    method: string,
+    path: string,
+    headers: string[][] = [],
+    body: string = "",
+    query: string = ""
+): Promise<Decision> {
+    beTestSetRequest(method, host, path, query, headers, new TextEncoder().encode(body));
+    await entry();
+    return beTestDecision();
+}
+
 export async function send(
     method: string,
     path: string,
@@ -20,9 +34,7 @@ export async function send(
     body: string = "",
     query: string = ""
 ): Promise<Decision> {
-    beTestSetRequest(method, API, path, query, headers, new TextEncoder().encode(body));
-    await entry();
-    return beTestDecision();
+    return sendTo(API, method, path, headers, body, query);
 }
 
 export function parsed(d: Decision): any {

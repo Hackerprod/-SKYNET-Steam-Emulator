@@ -56,3 +56,26 @@ export const FIRST_TEAM_ID = 1000;
 export const MAX_LEADERBOARD_ROWS = 100;
 // Teams read to build one leaderboard answer.
 export const MAX_LEADERBOARD_TEAMS = 1000;
+// Chests: stackable ids of the lootbox range, the reward table and the starter list are bounded.
+export const LOOTBOX_ID_MAX = 401000;
+export const MAX_CHEST_ROWS = 16;
+export const MAX_CHEST_AMOUNT = 100000;
+export const MAX_STARTER_AMOUNT = 100;
+// Public lobbies (REST): rows, list sizes and text lengths of one lobby document.
+export const MAX_LOBBY_PLAYERS = 16;
+export const MAX_LOBBY_OBSERVERS = 16;
+export const MAX_LOBBY_ID_CHARS = 128;
+export const MAX_LOBBY_TEXT_CHARS = 64;
+// Chat (BOSH/XMPP): one connection per account, frames and stanzas are small, queues and rooms are bounded.
+export const MAX_CHAT_BODY_BYTES = 64 * 1024;
+export const MAX_CHAT_STANZAS_PER_REQUEST = 32;
+export const MAX_CHAT_QUEUE = 128;
+export const MAX_CHAT_QUEUE_BYTES = 128 * 1024;
+export const MAX_ROOM_OCCUPANTS = 16;
+export const MAX_ROOMS_PER_USER = 2;
+export const MAX_ROOM_SUBJECT_CHARS = 8192;
+export const MAX_ROOM_MESSAGE_CHARS = 8192;
+export const MAX_ROOM_NAME_CHARS = 64;
+// New chat connections per client address in one failure window, and how long a connection may stay without its login.
+export const MAX_CHAT_NEW_PER_WINDOW = 60;
+export const CHAT_UNAUTH_SECONDS = 20;

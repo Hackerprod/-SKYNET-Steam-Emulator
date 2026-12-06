@@ -5,7 +5,7 @@ import { loadAccount, loadInventory } from "./accounts";
 import { secured } from "./boot";
 import { errorReply, ok } from "./http";
 import { grantLegal } from "./inventory";
-import { MAX_NAME_CHARS, MIN_NAME_CHARS } from "./limits";
+import { reservedName as reserved, validName } from "./skynetname";
 import { bodyObject, pick, safeId } from "./wire";
 import { profileOf } from "./wire";
 
@@ -32,21 +32,6 @@ export const handleAgreeVersion = secured((_req, session) => {
     }
     return ok({ inventoryVersion: inventory.version });
 });
-
-// A name is 3 to 20 characters of letters, digits, space, dash, dot and underscore; no leading or trailing space.
-function validName(name: string): boolean {
-    return (
-        name.length >= MIN_NAME_CHARS &&
-        name.length <= MAX_NAME_CHARS &&
-        name === name.trim() &&
-        /^[A-Za-z0-9 ._-]+$/.test(name)
-    );
-}
-
-// The default names of accounts ("Player1000", "Guest1000") are reserved so a name never collides with one.
-function reserved(name: string): boolean {
-    return /^(player|guest)[0-9]+$/i.test(name);
-}
 
 function takenBy(name: string): number | null {
     const row: { userId: number } | null = store.get("names", name.toLowerCase());
@@ -86,6 +71,7 @@ export const handleNameChange = secured((req, session) => {
         store.delete("names", account.name.toLowerCase());
     }
     account.name = wanted;
+    account.nameSource = "user";
     account.lastSeen = time.nowMs();
     store.put("accounts", String(session.userId), account);
     return ok({ result: 1 });

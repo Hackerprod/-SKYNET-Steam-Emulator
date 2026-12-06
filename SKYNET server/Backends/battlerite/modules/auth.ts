@@ -7,6 +7,7 @@ import { readConfig } from "./config";
 import { errorReply, ok, okStream, unauthorized } from "./http";
 import { addressOf, identityOf } from "./identity";
 import { MAX_KEY_BYTES, MAX_KEY_CHARS, MIN_KEY_BYTES } from "./limits";
+import { syncSkynetName } from "./skynetname";
 import { authed, issueSession, refreshSession, secondsLeft, sessionFor } from "./sessions";
 import { bodyObject, pick, safeId, toWireLogin, toWireRefresh, toWireSession, toWireVersion } from "./wire";
 
@@ -70,6 +71,7 @@ export function handleSteamAuth(req: BackendRequest): BackendResponse {
     ) {
         log.warn(`client version ${version.bloodgate}/${version.gameplay} differs from the configured one`);
     }
+    syncSkynetName(resolved.userId, identity);
     touchAccount(resolved.userId, now);
     const issued = issueSession(resolved.userId, config, now);
     return okStream(

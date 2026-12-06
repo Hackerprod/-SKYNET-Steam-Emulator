@@ -45,3 +45,15 @@ export function purgeSocial(userId: number): void {
     store.delete("teamsOf", String(userId));
     store.delete("teamsBy", String(userId));
 }
+
+// The public lobby of an account goes with it (the chat state is memory-like and expires on its own).
+export function purgeLobby(userId: number): void {
+    const mine: { id: string } | null = store.get("lobbyOf", String(userId));
+    if (mine != null) {
+        const row: { owner: number } | null = store.get("lobbies", mine.id);
+        if (row != null && row.owner === userId) {
+            store.delete("lobbies", mine.id);
+        }
+        store.delete("lobbyOf", String(userId));
+    }
+}

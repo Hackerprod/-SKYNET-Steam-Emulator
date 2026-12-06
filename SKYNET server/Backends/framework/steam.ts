@@ -16,5 +16,7 @@ export const steam = {
     ticketsEnabled: (): boolean => beSteamTicketsEnabled(),
     // The owner of a base64 encrypted app ticket for one of the module's apps, or null for anything invalid, expired,
     // of another app or when the module did not opt in. Never throws on bad input.
-    decodeTicket: (appId: number, ticketBase64: string): SteamTicket | null => beSteamTicket(appId, ticketBase64)
+    decodeTicket: (appId: number, ticketBase64: string): SteamTicket | null => beSteamTicket(appId, ticketBase64),
+    // The display name of the SKYNET user that owns a verified SteamID64, or null (unknown user, or the module has no ticket opt-in).
+    userName: (steamId: string): string | null => beSteamUserName(steamId)
 };
