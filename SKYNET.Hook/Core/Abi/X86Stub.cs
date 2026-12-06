@@ -127,10 +127,10 @@ internal static unsafe class X86Abi
     {
         var r = new long[RLen];
         var a = (byte*)args;
-        r[0] = (uint)self;
+        r[0] = self;                                          // sign-extended: (IntPtr)long throws OverflowException above 2 GB on a 32-bit CLR, (long)IntPtr agrees
         hiddenPtr = p.Hidden ? *(uint*)a : 0;
         var k = 1;
-        if (p.Hidden) r[k++] = hiddenPtr;                    // raw argument positions, as on x64: this, the hidden pointer of any struct return, then the parameters
+        if (p.Hidden) r[k++] = (int)hiddenPtr;                    // raw argument positions, as on x64: this, the hidden pointer of any struct return, then the parameters
         for (var i = 0; i < p.P.Length && k < RLen; i++, k++)
         {
             var q = a + p.P[i].Off;
@@ -138,14 +138,15 @@ internal static unsafe class X86Abi
             switch (p.P[i].Kind)
             {
                 case PK.S32: v = *(int*)q; break;
-                case PK.U32: case PK.Ptr: case PK.Unknown: v = *(uint*)q; break;
+                case PK.U32: case PK.Unknown: v = *(uint*)q; break;
+                case PK.Ptr: v = *(int*)q; break;                   // sign-extended so (IntPtr)r[n] never overflows on a 32-bit CLR
                 case PK.Bool: case PK.U8: v = *q; break;
                 case PK.S8: v = *(sbyte*)q; break;
                 case PK.S16: v = *(short*)q; break;
                 case PK.U16: v = *(ushort*)q; break;
                 case PK.B64: case PK.Double: v = *(long*)q; break;
                 case PK.Float: v = *(int*)q; break;                 // the IEEE bits, sign-extended exactly as the x64 float shapes hand them over
-                case PK.ByValStruct: v = (long)(ulong)q; break;       // the address of the inline bytes (what an x64 caller passes)
+                case PK.ByValStruct: v = (long)(int)q; break;       // the address of the inline bytes (what an x64 caller passes)
                 default: v = *(uint*)q; break;
             }
             r[k] = v;

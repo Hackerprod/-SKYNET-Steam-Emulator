@@ -18,12 +18,12 @@ internal static class ModuleList
     public const int ErrPartialCopy = 299;
     private const uint ProcessQueryInformation = 0x0400, ProcessVmRead = 0x0010, ListModulesAll = 3;
 
-    /// <summary>True when the process is a 32-bit process on 64-bit Windows.</summary>
-    public static bool IsWow64(int pid)
+    /// <summary>True when the process is a 32-bit process on 64-bit Windows; null when it cannot be opened or queried (the caller must not guess: Process.Modules of a 64-bit launcher is blind to a 32-bit target).</summary>
+    public static bool? IsWow64(int pid)
     {
         var h = OpenProcess(ProcessQueryInformation, false, pid);
-        if (h == IntPtr.Zero) return false;
-        try { return IsWow64Process(h, out var wow) && wow; }
+        if (h == IntPtr.Zero) return null;
+        try { return IsWow64Process(h, out var wow) ? wow : (bool?)null; }
         finally { CloseHandle(h); }
     }
 

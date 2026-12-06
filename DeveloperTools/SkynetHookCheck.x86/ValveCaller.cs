@@ -95,8 +95,9 @@ internal static unsafe class ValveCaller
 
         // hidden 13-byte struct (returned by the wrapper through its own hidden pointer) and the 2-byte struct in AX
         var dig = Fn<DigitalD>(dll, "SteamAPI_ISteamInput_GetDigitalActionData"); var ana = Fn<AnalogD>(dll, "SteamAPI_ISteamInput_GetAnalogActionData");
-        var d0 = dig(input, 0x1111222233334444UL, 0x5555666677778888UL);
-        Chk(d0 == 0 && Slot(input, "GetDigitalActionData").Hits >= 1, "GetDigitalActionData: 2-byte struct = 0x" + d0.ToString("X"));
+        var dsl = Slot(input, "GetDigitalActionData"); var dsaved = dsl.Impl; dsl.Impl = (o, r) => { Marshal.WriteInt16((IntPtr)r[1], 0x0201); return 0; };
+        ushort d0; try { d0 = dig(input, 0x1111222233334444UL, 0x5555666677778888UL); } finally { dsl.Impl = dsaved; }
+        Chk(d0 == 0x0201 && Slot(input, "GetDigitalActionData").Hits >= 1, "GetDigitalActionData: 2-byte struct in AX = 0x" + d0.ToString("X"));
         var buf = Marshal.AllocHGlobal(32); for (var i = 0; i < 32; i++) Marshal.WriteByte(buf, i, 0xEE);
         var ret = ana(buf, input, 1UL, 2UL);
         var okb = ret == buf; for (var i = 0; i < 32; i++) okb &= Marshal.ReadByte(buf, i) == (i < 13 ? 0 : 0xEE);

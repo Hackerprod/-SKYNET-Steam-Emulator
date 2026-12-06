@@ -138,6 +138,9 @@ internal static unsafe class AbiChecks
 
     private sealed class Cap { public long[] R = new long[0]; public byte[] Mem = new byte[0]; public int Cw; }
 
+        [DllImport("kernel32.dll")] private static extern IntPtr VirtualAlloc(IntPtr a, UIntPtr n, uint t, uint p);
+    [DllImport("kernel32.dll")] private static extern bool VirtualFree(IntPtr a, UIntPtr n, uint t);
+
     public static int Canaries()
     {
         _bad = 0;
@@ -166,7 +169,7 @@ internal static unsafe class AbiChecks
                 {
                     var ret = X86Native.Call(Fn(s), (IntPtr)0x1000, new X86Native.Args().U32(0xC0000001).F32(10.5f).F64(dv).ToArray(), out var d, out var cwAfter, cw);
                     Chk(d == 0 && (int)ret == 1, "UpdateAvgRateStat pops 16 and returns true (cw 0x" + cw.ToString("X") + ")");
-                    Chk(cap.R[1] == 0xC0000001L, "pointer argument zero-extended (0x" + cap.R[1].ToString("X") + ")");
+                    Chk(cap.R[1] == unchecked((long)(int)0xC0000001) && (long)(IntPtr)cap.R[1] == cap.R[1], "pointer argument sign-extended, (IntPtr) cast fits (0x" + cap.R[1].ToString("X") + ")");
                     Chk(cap.R[2] == BitConverter.ToInt32(BitConverter.GetBytes(10.5f), 0) && BitConverter.Int64BitsToDouble(cap.R[3]).Equals(dv) && BitConverter.DoubleToInt64Bits(dv) == cap.R[3], "float bits and double bits exact (cw 0x" + cw.ToString("X") + ", double " + dv + ")");
                     Chk(cap.Cw == 0x027F, "the managed side ran with control word 0x" + cap.Cw.ToString("X"));
                     Chk(cwAfter == cw, "the caller's control word 0x" + cw.ToString("X") + " came back as 0x" + cwAfter.ToString("X"));
@@ -268,6 +271,36 @@ internal static unsafe class AbiChecks
             finally { Marshal.FreeHGlobal(buf); }
         }
         Console.WriteLine("selftest abi canaries: " + (_bad == 0 ? "ok" : "FAIL"));
+        // 9. pointers at or above 2 GB (a large-address-aware 32-bit game): r[] holds them sign-extended so (IntPtr)r[n] and N.ReadStr never overflow on a 32-bit CLR; plain integers stay zero-extended
+        {
+            var s = Slot("STEAMUSERSTATS_INTERFACE_VERSION013", "UpdateAvgRateStat");
+            var high = VirtualAlloc((IntPtr)unchecked((int)0xC0000000), (UIntPtr)4096, 0x3000, 0x04);
+            var mapped = high != IntPtr.Zero && (uint)(int)high >= 0x80000000u;
+            var ptr = mapped ? (int)high : unchecked((int)0xC0000000);
+            if (mapped) { var b = System.Text.Encoding.ASCII.GetBytes("HighStat\0"); Marshal.Copy(b, 0, high, b.Length); }
+            var args = new X86Native.Args().U32((uint)ptr).F32(1f).F64(2.0).ToArray();
+            var self = unchecked((int)0xC0000000);
+            var ab = Marshal.AllocHGlobal(args.Length); Marshal.Copy(args, 0, ab, args.Length);
+            try
+            {
+                var r = X86Abi.Decode(s, s.Abi!, self, (int)ab, out _);
+                Chk(r[0] == unchecked((long)self) && r[1] == (long)ptr, "this and pointer argument sign-extended (0x" + r[0].ToString("X") + ", 0x" + r[1].ToString("X") + ")");
+                string? err = null; IntPtr c0 = IntPtr.Zero, c1 = IntPtr.Zero;
+                try { c0 = (IntPtr)r[0]; c1 = (IntPtr)r[1]; } catch (Exception e) { err = e.GetType().Name; }
+                Chk(err == null && (uint)(int)c0 == 0xC0000000u && (int)c1 == ptr, "(IntPtr)r[n] on a pointer above 2 GB does not throw (" + (err ?? "ok") + ")");
+                if (mapped)
+                {
+                    string? rs = null; try { rs = N.ReadStr(r[1]); } catch (Exception e) { rs = "EXC " + e.GetType().Name; }
+                    Chk(rs == "HighStat", "N.ReadStr on a string mapped at 0x" + ((uint)(int)high).ToString("X") + " returned '" + rs + "'");
+                }
+                else Console.WriteLine("selftest abi: address 0xC0000000 could not be mapped in this process (not large-address-aware); the string read at a high address was not exercised, the casts were");
+                var u = Slot("SteamNetworking006", "CreateConnectionSocket"); var ua = new X86Native.Args().Raw(new byte[20]).U32(0xFFFF9234).I32(-1).ToArray();
+                var ub = Marshal.AllocHGlobal(ua.Length); Marshal.Copy(ua, 0, ub, ua.Length);
+                try { var ur = X86Abi.Decode(u, u.Abi!, self, (int)ub, out _); Chk(ur[2] == 0x9234 && ur[3] == -1, "non-pointer parameters unaffected (uint16 0x" + ur[2].ToString("X") + ", int " + ur[3] + ")"); }
+                finally { Marshal.FreeHGlobal(ub); }
+            }
+            finally { Marshal.FreeHGlobal(ab); if (mapped) VirtualFree(high, UIntPtr.Zero, 0x8000); }
+        }
         return _bad;
     }
 

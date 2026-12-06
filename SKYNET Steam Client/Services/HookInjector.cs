@@ -112,7 +112,15 @@ internal static class HookInjector
                 using var p = System.Diagnostics.Process.GetProcessById(pid);
                 if (p.HasExited) throw new InvalidOperationException("the game exited before the hook was injected");
                 var loaded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                if (ModuleList.IsWow64(pid))
+                var wow = ModuleList.IsWow64(pid);
+                if (wow == null)   // cannot tell 32 from 64 bit: never fall back to Process.Modules, it would be blind to a WOW64 target
+                {
+                    if (hardFailSince < 0) hardFailSince = sw.ElapsedMilliseconds;
+                    else if (sw.ElapsedMilliseconds - hardFailSince > 1000) { App.LogToFile("inject: cannot open the game process to tell whether it is 32-bit, not waiting"); return false; }
+                    System.Threading.Thread.Sleep(50);
+                    continue;
+                }
+                if (wow == true)
                 {
                     var names = ModuleList.Names(pid, out var err);
                     if (names == null)

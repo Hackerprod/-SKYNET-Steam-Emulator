@@ -63,7 +63,7 @@ internal static unsafe class MiscChecks
         var self = Process.GetCurrentProcess().Id;
         var mine = ModuleList.Names(self, out var err);
         Chk(mine != null && mine.Contains("kernel32.dll", StringComparer.OrdinalIgnoreCase) && mine.Contains("SkynetHookCheck.exe", StringComparer.OrdinalIgnoreCase), "ModuleList.Names of this 32-bit process lists kernel32.dll and the exe (error " + err + ")");
-        Chk(ModuleList.IsWow64(self), "this process is a WOW64 process");
+        Chk(ModuleList.IsWow64(self) == true, "this process is a WOW64 process");
         var ping = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), "ping.exe");
         Process? p = null;
         try
