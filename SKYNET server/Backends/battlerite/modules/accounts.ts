@@ -4,6 +4,7 @@
 // Multi-document writes put the source-of-truth document last (steamIndex for "who is this identity"), so a crash leaves
 // only harmless orphans.
 import { log, store, time } from "../../framework/backend";
+import { isGuestIdentity } from "./identity";
 import { FAIL_WINDOW_MS, FIRST_USER_ID, GUEST_WINDOW_MS, MAX_TRACKED_ADDRESSES } from "./limits";
 import {
     AccountDoc,
@@ -79,7 +80,9 @@ export function purgeAccount(userId: number): void {
     if (account != null) {
         const counters = loadCounters();
         counters.accounts = Math.max(0, counters.accounts - 1);
-        counters.guests = Math.max(0, counters.guests - 1);
+        if (isGuestIdentity(account.identity)) {
+            counters.guests = Math.max(0, counters.guests - 1);
+        }
         store.put("meta", "counters", counters);
         store.delete("accounts", id);
     }
@@ -106,6 +109,43 @@ export interface Resolved {
 
 function refused(status: number, message: string): Resolved {
     return { userId: 0, refusal: [status, message] };
+}
+
+// The account of an identity ("steam:<SteamID64>" or "guest:<address>"), created on first use. A Steam identity is proven
+// by its ticket, so only maxAccounts limits it; the guest limits below apply to guests only.
+export function accountForIdentity(identity: string, config: Config, now: number): Resolved {
+    if (isGuestIdentity(identity)) {
+        return accountForGuest(identity, config, now);
+    }
+    const known: { userId: number } | null = store.get("steamIndex", identity);
+    if (known != null && loadAccount(known.userId) != null) {
+        return { userId: known.userId, refusal: null };
+    }
+    const counters = loadCounters();
+    if (counters.accounts >= config.maxAccounts) {
+        return refused(503, "account limit reached");
+    }
+    const userId = counters.nextUserId;
+    counters.nextUserId = userId + 1;
+    counters.accounts++;
+    store.put("meta", "counters", counters);
+    const inventory: InventoryDoc = { userId: userId, version: 1, stackables: [], quests: [], ops: [] };
+    store.put("inventory", String(userId), inventory);
+    const account: AccountDoc = {
+        userId: userId,
+        name: "Player" + String(userId),
+        title: config.defaultTitle,
+        picture: config.defaultPicture,
+        displayFlags: config.defaultDisplayFlags,
+        identity: identity,
+        createdAt: now,
+        lastSeen: now,
+        banned: false
+    };
+    store.put("accounts", String(userId), account);
+    store.put("steamIndex", identity, { userId: userId });
+    log.info(`steam account ${userId} created`);
+    return { userId: userId, refusal: null };
 }
 
 // The account of a guest identity, created on first use. Creation is limited by maxAccounts, maxGuests (an idle guest

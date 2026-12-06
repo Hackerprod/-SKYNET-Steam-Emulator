@@ -29,6 +29,66 @@ public sealed class EncryptedAppTicketKeyStore
         EnsureFile();
     }
 
+    /// <summary>Folder and template given directly (self-check and tests).</summary>
+    internal EncryptedAppTicketKeyStore(string path, string templatePath, ILogger<EncryptedAppTicketKeyStore> logger)
+    {
+        _logger = logger;
+        _path = path;
+        _templatePath = templatePath;
+        EnsureFile();
+    }
+
+    /// <summary>
+    /// Makes sure a valid key exists for the app: nothing happens when one is already configured, otherwise 32 random bytes are
+    /// written to the ini (temp file in the same folder, then a move over the ini, under the store lock). The key is never logged.
+    /// Returns false when the file could not be written.
+    /// </summary>
+    public bool EnsureKey(uint appId)
+    {
+        if (TryGetKey(appId, out _))
+        {
+            return true;
+        }
+
+        lock (_sync)
+        {
+            _loadedWriteUtc = DateTime.MinValue;
+            if (TryGetKey(appId, out _))
+            {
+                return true;
+            }
+
+            var temp = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                var lines = File.Exists(_path) ? File.ReadAllLines(_path).ToList() : new List<string> { "[EncryptedAppTicketKeys]" };
+                // A malformed entry of this app (it was ignored when loading) is replaced, not duplicated.
+                lines.RemoveAll(line => IsEntryOf(line, appId));
+                lines.Add(appId + " = " + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(KeyLength)));
+                Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+                File.WriteAllLines(temp, lines);
+                File.Move(temp, _path, overwrite: true);
+                _loadedWriteUtc = DateTime.MinValue;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not create an encrypted app ticket key for AppID {AppId}", appId);
+                try { File.Delete(temp); } catch (IOException) { }
+                return false;
+            }
+        }
+
+        _logger.LogInformation("Created an encrypted app ticket key for AppID {AppId}", appId);
+        return TryGetKey(appId, out _);
+    }
+
+    private static bool IsEntryOf(string rawLine, uint appId)
+    {
+        var line = rawLine.Trim();
+        var separator = line.IndexOf('=');
+        return separator > 0 && !line.StartsWith(';') && !line.StartsWith('#') && uint.TryParse(line[..separator].Trim(), out var id) && id == appId;
+    }
+
     public bool TryGetKey(uint appId, out byte[] key)
     {
         EnsureLoaded();

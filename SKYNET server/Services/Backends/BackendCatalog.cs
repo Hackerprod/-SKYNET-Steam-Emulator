@@ -19,6 +19,7 @@ public sealed partial class BackendCatalog
         public string? Id { get; set; }
         public string? Name { get; set; }
         public bool? Enabled { get; set; }
+        public bool? EncryptedAppTickets { get; set; }
         public List<uint>? AppIds { get; set; }
         public List<string>? Hosts { get; set; }
     }
@@ -233,7 +234,7 @@ public sealed partial class BackendCatalog
             error = "main.ts is missing";
         }
 
-        return new BackendDefinition(folderName, manifest.Name ?? folderName, manifest.Enabled ?? true, manifest.AppIds ?? [], hosts, folder, error, []);
+        return new BackendDefinition(folderName, manifest.Name ?? folderName, manifest.Enabled ?? true, manifest.AppIds ?? [], hosts, folder, error, [], manifest.EncryptedAppTickets ?? false);
     }
 
     private static BackendDefinition Failed(string id, string folder, string error)

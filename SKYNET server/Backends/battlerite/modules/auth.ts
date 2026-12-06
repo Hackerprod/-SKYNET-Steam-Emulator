@@ -1,7 +1,7 @@
 // auth/* routes: version, Steam login, refresh, validate. Request bodies are read leniently (unknown fields are
 // ignored, names match case-insensitively); the answers are exact.
 import { BackendRequest, BackendResponse, enc, log, time } from "../../framework/backend";
-import { accountForGuest, failuresLeft, recordFailure, touchAccount } from "./accounts";
+import { accountForIdentity, failuresLeft, recordFailure, touchAccount } from "./accounts";
 import { clientVersionOf } from "./client";
 import { readConfig } from "./config";
 import { errorReply, ok, okStream, unauthorized } from "./http";
@@ -18,7 +18,7 @@ export function handleVersion(req: BackendRequest): BackendResponse {
     return ok(toWireVersion(readConfig()));
 }
 
-// The key is the base64 text of the encrypted app ticket. Until the ticket decoder exists only its shape is checked.
+// The key is the base64 text of the encrypted app ticket. Here only its shape is checked; the identity step decodes it.
 function keyShapeOk(key: unknown): boolean {
     if (typeof key !== "string") {
         return false;
@@ -42,13 +42,20 @@ export function handleSteamAuth(req: BackendRequest): BackendResponse {
         recordFailure(ip);
         return errorReply(400, "invalid request");
     }
-    const identity = identityOf(req);
+    const checked = identityOf(req, pick(body, "key") as string);
+    if (checked.refusal != null) {
+        // The ticket and the Steam id never reach the log.
+        recordFailure(ip);
+        log.warn(`login refused: ticket ${checked.refusal}`);
+        return errorReply(401, "invalid ticket");
+    }
+    const identity = checked.identity;
     if (identity == null) {
         recordFailure(ip);
         return errorReply(400, "no identity");
     }
     const now = time.nowMs();
-    const resolved = accountForGuest(identity, config, now);
+    const resolved = accountForIdentity(identity, config, now);
     if (resolved.refusal != null) {
         return errorReply(resolved.refusal[0], resolved.refusal[1]);
     }

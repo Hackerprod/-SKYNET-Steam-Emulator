@@ -2,6 +2,7 @@
     "id": "battlerite",
     "name": "Battlerite backend",
     "enabled": false,
+    "encryptedAppTickets": true,
     "appIds": [504370],
     "hosts": [
         "api.battlerite.net",

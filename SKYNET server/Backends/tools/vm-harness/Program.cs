@@ -136,6 +136,7 @@ sealed class FakeHost
         "beReq", "beReqBody", "beReqText", "beRespond", "beFallthrough",
         "beUtf8Decode", "beBase64Encode", "beBase64Decode", "beHexEncode", "beHexDecode",
         "beSha256", "beHmacSha256", "beRandomBytes", "beRsaEncrypt",
+        "beSteamTicketsEnabled", "beSteamTicket",
         "beDbGet", "beDbPut", "beDbDelete", "beDbList", "beFixtureExists", "beFixtureBytes", "beLog",
         "beWsEvent", "beWsAccept", "beWsSend", "beWsSendBinary", "beWsClose"
     };
@@ -143,6 +144,9 @@ sealed class FakeHost
     readonly string _fixtureDir;
     readonly SortedDictionary<string, SortedDictionary<string, string>> _db = new(StringComparer.Ordinal);
     readonly List<string> _logs = new();
+    // Steam ticket identity of the fake: off until a suite sets up an app and its key (beTestTicketSetup).
+    uint _ticketApp;
+    byte[]? _ticketKey;
     string _method = "GET", _host = "", _path = "/", _query = "";
     List<string[]> _headers = new();
     byte[] _body = Array.Empty<byte>();
@@ -182,6 +186,7 @@ sealed class FakeHost
     readonly Dictionary<string, string> _aliases = new(StringComparer.Ordinal);
     public void AddAlias(string name, string dir) => _aliases[name] = dir;
 
+    static TsValue Seconds(uint v) => v <= int.MaxValue ? TsValue.FromInt32((int)v) : TsValue.FromFloat64(v);
     static string Str(TsValue[] a, int i) => a.Length > i && a[i] is TsStringValue s ? s.Value : throw new ArgumentException($"argument {i} must be a string");
     static byte[] Bytes(TsValue[] a, int i) => a.Length > i && a[i] is TsUint8ArrayValue b ? b.Value : throw new ArgumentException($"argument {i} must be a Uint8Array");
 
@@ -403,6 +408,22 @@ sealed class FakeHost
             });
         });
 
+        // Same verification as the server host (the codec file is linked into this project); the key is chosen by the suite.
+        b.RegisterHostFunction("be", "beSteamTicketsEnabled", _ => TsValue.FromBool(_ticketKey != null));
+        b.RegisterHostFunction("be", "beSteamTicket", a =>
+        {
+            var appId = (int)Num(a[0]);
+            var text = Str(a, 1);
+            if (_ticketKey == null || appId <= 0 || (uint)appId != _ticketApp) return TsValue.Null;
+            if (!SKYNET_server.Services.SteamTicketVerifier.TryVerify(text, (uint)appId, _ticketKey, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out var t)) return TsValue.Null;
+            var o = new TsObject("Object");
+            o.SetField("steamId", TsValue.FromString(t.SteamId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            o.SetField("appId", Seconds(t.AppId));
+            o.SetField("issuedAt", Seconds(t.IssueTime));
+            o.SetField("validUntil", Seconds(t.ValidUntil));
+            return TsValue.FromObject(o);
+        });
+
         b.RegisterHostFunction("be", "beDbGet", a =>
             Collection(Str(a, 0)).TryGetValue(Str(a, 1), out var json) ? FromJson(JsonDocument.Parse(json).RootElement.Clone()) : TsValue.Null);
         b.RegisterHostFunction("be", "beDbPut", a =>
@@ -457,6 +478,19 @@ sealed class FakeHost
             var arr = new TsArray();
             foreach (var l in _logs) arr.Add(TsValue.FromString(l));
             return new TsArrayValue(arr);
+        });
+        b.RegisterHostFunction("be", "beTestTicketSetup", a =>
+        {
+            _ticketApp = (uint)Num(a[0]);
+            _ticketKey = a.Length > 1 && a[1] is TsUint8ArrayValue k ? k.Value : null;
+            return TsValue.Void;
+        });
+        // The SteamID64 comes in as decimal text and is parsed to a ulong here: no script number ever holds it.
+        b.RegisterHostFunction("be", "beTestMakeTicket", a =>
+        {
+            var ticket = SKYNET_server.Services.EncryptedAppTicketCodec.Create(
+                ulong.Parse(Str(a, 0), System.Globalization.CultureInfo.InvariantCulture), (uint)Num(a[1]), Array.Empty<byte>(), Bytes(a, 2), (uint)Num(a[3]), (uint)Num(a[4]));
+            return TsValue.FromString(Convert.ToBase64String(ticket));
         });
         b.RegisterHostFunction("be", "beTestRsaKeyPair", a =>
         {
