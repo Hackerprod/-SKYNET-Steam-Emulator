@@ -1,0 +1,6 @@
+# dll	call_rva	window_rva	spec	idx	n	note
+# A call of the DLL's own code through an interface vtable. The stack bytes pushed between window_rva and call_rva are the callee's N (the callee pops them).
+horsefarm	0x9511	0x950a	SteamClient021	32	4	SteamAPI_Init: push callback, call [eax+0x80] on the ISteamClient it created
+horsefarm	0x9960	0x995e	SteamUtils010	14	0	SteamAPI_RunCallbacks: call [eax+0x38] on the ISteamUtils from GetISteamGenericInterface("SteamUtils010"), nothing pushed
+battlerite	0x8391	0x838a	SteamClient020	34	4	SteamAPI_Init: push callback, call [eax+0x88] on the ISteamClient it created
+battlerite	0x86ef	0x86ed	SteamUtils010	14	0	SteamAPI_RunCallbacks: call [eax+0x38] on the ISteamUtils from GetISteamGenericInterface("SteamUtils010"), nothing pushed

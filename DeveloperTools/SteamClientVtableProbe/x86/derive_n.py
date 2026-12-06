@@ -13,6 +13,11 @@ slot agrees on N and hidden, and no wrapper of that version disagrees), `derived
 (a type with no known width, or an unknown_ret row, and no verifying wrapper). Every disagreement is written to
 flat_wrapper_review.tsv.
 
+Two more ways to `verified`, both recorded in the row's note and never a guess: (1) call-site evidence (callsite_evidence.tsv: a call of
+the DLL's own code through the vtable, whose pushed bytes are N; checked against the DLL bytes); (2) a sibling version: the same
+family, same slot, same name, same parameter and return text and the same derived N/return class as a row that (1) or a wrapper
+verified (Valve only appends or removes methods between interface versions, so an unchanged slot keeps its ABI).
+
 Outputs (in this folder): flat_wrapper_abi.tsv, flat_wrapper_review.tsv, abi_coverage.txt.
 Usage: python -I derive_n.py
 """
@@ -23,6 +28,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
+import callsite_evidence as ce  # noqa: E402
 import flat_wrappers as fw  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -30,9 +36,11 @@ SPEC_DIR = os.path.join(REPO, "SKYNET.Hook", "specs")
 TYPES = os.path.join(REPO, "SKYNET.Hook", "abi", "abi_types.txt")
 
 GATE = [
-    ("HorseFarm", ["SteamClient021", "SteamUser023", "SteamNetworkingSockets012", "UGC021", "RemoteStorage016", "UserStats013"]),
+    ("HorseFarm", ["SteamClient021", "SteamUser023", "SteamNetworkingSockets012", "UGC021", "RemoteStorage016", "UserStats013",
+                  "SteamUtils010", "SteamFriends018"]),
     ("Battlerite", ["SteamClient020", "SteamUser021", "SteamFriends017", "SteamUtils010", "SteamApps008",
-                    "SteamNetworkingSockets009", "SteamNetworkingUtils003", "SteamNetworking006", "UserStats012"]),
+                    "SteamNetworkingSockets009", "SteamNetworkingUtils003", "SteamNetworking006", "UserStats012",
+                    "SteamUser020", "SteamUtils009", "UserStats011", "SteamNetworkingSockets008", "SteamMatchmaking009"]),
 ]
 GATE_DLL = {"HorseFarm": "horsefarm", "Battlerite": "battlerite"}
 
@@ -288,6 +296,57 @@ def main():
             cv["review"] += row_review
             for w in clean:
                 cv["dlls"].add(w["dll"])
+
+    # ---- call-site evidence, then sibling versions
+    by_spec_idx = {(r["spec"], r["idx"]): r for r in out_rows}
+    good, errs = ce.check()
+    if errs:
+        for e in errs:
+            print("CALL-SITE EVIDENCE FAIL: " + e)
+        sys.exit(5)
+    for ev in good:
+        spec = next((sp for sp in specs if sp.lower() == ev["spec"].lower()), None)
+        r = by_spec_idx.get((spec, ev["idx"]))
+        if r is not None and r["wrapper_ret"] == "callsite" and r["wrapper_n"] == ev["n"]:      # a second DLL shows the same call
+            r["wrapper_dlls"] = ",".join(sorted(set(r["wrapper_dlls"].split(",")) | {ev["dll"]}))
+            continue
+        if r is None or r["status"] != "derived" or r["derived_n"] != ev["n"]:
+            print("CALL-SITE EVIDENCE does not fit the ledger row: %s:%d (%s)" % (ev["spec"], ev["idx"], r["status"] + " N=" + str(r["derived_n"]) if r else "no row"))
+            sys.exit(5)
+        r.update(status="verified", wrapper_dlls=ev["dll"], wrapper_n=ev["n"], wrapper_hidden=r["derived_hidden"], wrapper_ret="callsite",
+                 wrapper_name=r["name"], note=(r["note"] + "; " if r["note"] else "") + "verified by call site: " + ev["note"])
+        r["primary"] = True
+    for r in out_rows:
+        if r["status"] == "verified" and "primary" not in r:
+            r["primary"] = True
+    prim = {}
+    for r in out_rows:
+        if r["status"] == "verified":
+            fam, ver = spec_key(r["spec"] + ".txt")
+            prim.setdefault((fam, r["idx"], r["name"], r["params"].replace(" ", ""), r["ret_type"].replace(" ", ""), r["derived_n"], r["derived_ret"], r["derived_hidden"],
+                             r["derived_float_offsets"], r["derived_double_offsets"]), r)
+    sib = 0
+    for r in out_rows:
+        if r["status"] != "derived" or r["review"]:
+            continue
+        fam, ver = spec_key(r["spec"] + ".txt")
+        src = prim.get((fam, r["idx"], r["name"], r["params"].replace(" ", ""), r["ret_type"].replace(" ", ""), r["derived_n"], r["derived_ret"], r["derived_hidden"],
+                        r["derived_float_offsets"], r["derived_double_offsets"]))
+        if src is None or src["spec"] == r["spec"]:
+            continue
+        r.update(status="verified", wrapper_dlls=src["wrapper_dlls"], wrapper_n=src["wrapper_n"], wrapper_hidden=src["wrapper_hidden"], wrapper_ret=src["wrapper_ret"],
+                 wrapper_float_offsets=src["wrapper_float_offsets"], wrapper_double_offsets=src["wrapper_double_offsets"], wrapper_name=src["wrapper_name"],
+                 note=(r["note"] + "; " if r["note"] else "") + "verified by sibling %s:%d" % (src["spec"], src["idx"]))
+        sib += 1
+    # coverage counters again from the final statuses
+    for cv in cover.values():
+        cv.update(verified=0, derived=0, unknown=0)
+    for r in out_rows:
+        cv = cover[r["spec"]]
+        cv[{"verified": "verified", "derived": "derived", "ABI-UNKNOWN": "unknown"}[r["status"]]] += 1
+        if r["status"] == "verified" and r["wrapper_dlls"]:
+            cv["dlls"].update(r["wrapper_dlls"].split(","))
+    print("call-site evidence rows: %d; rows verified by a sibling version: %d" % (len(good), sib))
 
     total = len(out_rows)
     sums = {s: sum(1 for r in out_rows if r["status"] == s) for s in ("verified", "derived", "ABI-UNKNOWN")}

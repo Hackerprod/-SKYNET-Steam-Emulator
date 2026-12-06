@@ -47,6 +47,7 @@ Static reads of 32-bit Valve binaries and a managed Steamworks.NET assembly; not
 | `flat_wrappers.py` | Aborts if `known_answers.tsv` fails, then writes `flat_wrappers.tsv`: slot, stack size N, return class per `SteamAPI_ISteam<Family>_<Method>` wrapper. |
 | `derive_n.py` | Derives N and return class of every spec row from `SKYNET.Hook/abi/abi_types.txt`; writes `flat_wrapper_abi.tsv`, `flat_wrapper_review.tsv` (every disagreement with a wrapper) and `abi_coverage.txt`. |
 | `struct_dump.py` | Reads struct layouts by metadata only; writes `struct_layouts_x86.tsv`, `layout_audit_checklist.txt` and `SKYNET.Hook/abi/abi_types.txt`. |
+| `callsite_evidence.py` | Checks `callsite_evidence.tsv` (calls of the DLL's own code through a vtable, e.g. `ISteamUtils::RunFrame`) against the DLL bytes; `derive_n.py` then marks those rows verified, and rows whose slot, name, parameters and derived ABI equal a verified row of another version of the same family (same N, same return class). |
 | `gen_abi_verified.py` | Writes `SKYNET.Hook/abi/abi_verified.txt` (the slots a wrapper confirmed; the x86 hook embeds it). Run after `derive_n.py`. |
 | `steamclient_hints.py` | Optional hint: `ret N` per `CAdapterSteam<Family><NNN>` slot of `steamclient.dll`, tail jumps reported as unknown. |
 
@@ -55,5 +56,5 @@ Inputs (read in place, read-only): `D:\TestGames\battlerite\Battlerite_Data\Plug
 `D:\TestGames\horsefarmsteam\HorseFarm_Data\Managed\com.rlabrecque.steamworks.net.dll`; `D:\TestGames\steamcmd\steamclient.dll`.
 
 Limits: N comes from a symbolic stack walk of each wrapper and only `clean` rows count; a wrapper never overwrites a derived
-value (disagreements go to the review list); the SDK headers are not available, so interfaces with no flat wrapper
-(for example `SteamClient`) stay derived; wrapper float flags appear only where the wrapper uses x87 moves.
+value (disagreements go to the review list); the SDK headers are not available, so methods with no flat wrapper and no call site
+(for example `ISteamClient::RunFrame`) stay derived; `ISteamClient` wrappers have no versioned accessor, so `flat_wrappers.py` takes the version from `CLIENT_VERSION` (what each DLL's own `SteamAPI_Init` requests); wrapper float flags appear only where the wrapper uses x87 moves.

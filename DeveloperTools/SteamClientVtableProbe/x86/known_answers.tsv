@@ -47,3 +47,7 @@ SteamAPI_ISteamController_GetAnalogActionData	swnet	20	1	-	hidden pointer + 2 x 
 SteamAPI_ISteamInput_GetAnalogActionData	battlerite	20	1	-	same as the Controller wrapper
 SteamAPI_ISteamInput_GetAnalogActionData	horsefarm	20	1	-	same as the Controller wrapper
 SteamAPI_ISteamInput_GetAnalogActionData	swnet	20	1	-	same as the Controller wrapper
+SteamAPI_ISteamClient_GetISteamUser	horsefarm	12	0	5	the DLL own call site at RVA 0x92fd: push version, push pipe, push user, call [eax+0x14]; three arguments
+SteamAPI_ISteamClient_CreateSteamPipe	battlerite	0	0	0	the DLL own call site at RVA 0x8194: call [eax] with nothing pushed
+SteamAPI_ISteamClient_ConnectToGlobalUser	battlerite	4	0	2	the DLL own call site at RVA 0x8165: push pipe, call [edx+8]
+SteamAPI_ISteamClient_CreateLocalUser	battlerite	8	0	3	the DLL own call site at RVA 0x8132: push 0xa, push &pipe, call [edx+0xc]
