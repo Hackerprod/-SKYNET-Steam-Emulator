@@ -41,7 +41,7 @@ socket. Success bodies hold only the payload, as in a real capture; state lives 
 inventory changes are deltas with a new version. Everything is synthetic: no match is ever found (the queue answers "no
 server in the region"), and shops, other platforms, posting, uploads and game-server sessions answer `501`. The manifest
 claims only the API host and the realtime proxy host; the static hosts and `chat2` stay on the real services. Its manifest
-is `enabled: false` until validated. Login identity is the Steam account proven by the encrypted app ticket
+switches it on (`enabled`). Login identity is the Steam account proven by the encrypted app ticket
 (`encryptedAppTickets`; without it, one guest account per client address). Operator values come only from
 `battlerite/fixtures/config.json`.
 Game data of the service never belongs in the repository or the package: the build, `build-publish.cmd` and
