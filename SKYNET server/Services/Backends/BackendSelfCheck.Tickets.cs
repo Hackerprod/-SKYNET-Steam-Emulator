@@ -24,6 +24,42 @@ public static partial class BackendSelfCheck
         return value is TsObjectValue o && o.Value.GetField(name) is { } f ? f.ToString() ?? string.Empty : string.Empty;
     }
 
+    /// <summary>The length-bearing fields of the outer ticket message: declared user data length and encrypted block length (the CRC varint varies in width and is ignored).</summary>
+    private static (uint UserLength, int EncryptedLength) TicketShape(byte[] ticket)
+    {
+        uint userLength = uint.MaxValue;
+        var encryptedLength = -1;
+        var position = 0;
+        uint Varint()
+        {
+            uint value = 0;
+            for (var shift = 0; ; shift += 7)
+            {
+                var b = ticket[position++];
+                value |= (uint)(b & 0x7F) << shift;
+                if ((b & 0x80) == 0) return value;
+            }
+        }
+
+        while (position < ticket.Length)
+        {
+            var tag = Varint();
+            if ((tag & 7) == 2)
+            {
+                var length = (int)Varint();
+                if (tag >> 3 == 5) encryptedLength = length;
+                position += length;
+            }
+            else
+            {
+                var value = Varint();
+                if (tag >> 3 == 3) userLength = value;
+            }
+        }
+
+        return (userLength, encryptedLength);
+    }
+
     /// <summary>Decoder round trip and damage matrix, key provisioning, the manifest flag and the two host functions.</summary>
     private static void TicketChecks(string root, Action<bool, string> check)
     {
@@ -216,7 +252,11 @@ public static partial class BackendSelfCheck
         var service = new EncryptedAppTicketService(repaired, id => id == app);
         var issued = service.Issue(steamId, app, ReadOnlySpan<byte>.Empty);
         var issuedWithData = service.Issue(steamId + 1, app, attackData);
-        check(issuedWithData.Result == 1 && Convert.FromBase64String(issuedWithData.TicketBase64!).Length == Convert.FromBase64String(issued.TicketBase64!).Length,
+        // The outer message holds the CRC as a varint (4 or 5 bytes by value), so the raw lengths of two tickets may differ by one byte;
+        // the declared user data length (the 32-byte tag only, when the data is dropped) and the encrypted block size are what the client data would change.
+        var issuedShape = TicketShape(Convert.FromBase64String(issued.TicketBase64!));
+        var issuedWithDataShape = TicketShape(Convert.FromBase64String(issuedWithData.TicketBase64!));
+        check(issuedWithData.Result == 1 && issuedWithDataShape == issuedShape,
             "forgery: the service drops the user data a client sends for an opted-in app");
         repaired.TryGetKey(app, out var serviceKey);
         check(SteamTicketVerifier.TryVerify(issuedWithData.TicketBase64!, app, serviceKey, now, out var issuedOwner) && issuedOwner.SteamId == steamId + 1,
