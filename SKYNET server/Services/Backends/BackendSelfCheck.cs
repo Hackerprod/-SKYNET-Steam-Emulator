@@ -19,7 +19,7 @@ namespace SKYNET_server.Services.Backends;
 /// through the relay in-process against a fake HTTPS upstream: emulated, forwarded and failing requests, hot reload, storage, upgrades, large bodies and the recorded markers.
 /// Temporary data folder, loopback only.
 /// </summary>
-public static class BackendSelfCheck
+public static partial class BackendSelfCheck
 {
     private const string SampleMain = """
         let calls = 0;
@@ -249,6 +249,9 @@ public static class BackendSelfCheck
         check(catalog.FindByHost("off.selftest.test") == null && catalog.Find("off")!.Enabled == false, "catalog: a disabled module claims nothing");
         check(catalog.Find("zdup")!.Conflicts.Count == 1 && catalog.FindByHost("api.selftest.test")!.Id == "sample", "catalog: a host owned twice stays with the smaller id, the other module shows a conflict");
         check(catalog.Find("badjson")!.Error != null && catalog.ForApp(4242).Select(d => d.Id).SequenceEqual(["sample"]), "catalog: a bad manifest is an error entry; for-app lists claiming modules only");
+
+        // Steam encrypted app ticket identity: decoder, key provisioning, manifest flag, host functions.
+        TicketChecks(root, check);
 
         // Host functions are the declared ones.
         var declared = Path.Combine(BackendCatalog.ResolveRoot(AppContext.BaseDirectory), "runtime-globals.d.ts");

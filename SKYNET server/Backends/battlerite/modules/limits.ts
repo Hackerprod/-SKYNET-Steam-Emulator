@@ -15,6 +15,13 @@ export const FAIL_WINDOW_MS = 5 * 60 * 1000;
 export const MAX_TRACKED_ADDRESSES = 256;
 // Guest creation window (milliseconds).
 export const GUEST_WINDOW_MS = 5 * 60 * 1000;
+// The Steam app this module serves (backend.json appIds); the ticket must be for it.
+export const APP_ID = 504370;
+// Tickets remembered for the replay check, and how far ahead of the module clock an issue time may lie (seconds).
+// (4096 ids, kept in 16 documents of 256 so a login reads and writes one small document).
+export const MAX_SEEN_TICKETS = 4096;
+export const SEEN_SHARDS = 16;
+export const TICKET_FUTURE_SKEW_SECONDS = 60;
 // First user id handed out.
 export const FIRST_USER_ID = 1000;
 // Largest user id that is handled as a JSON number (2^53 - 1).

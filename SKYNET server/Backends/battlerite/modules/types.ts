@@ -138,6 +138,16 @@ export interface AddressWindow {
     count: number;
 }
 
+// ticketsSeen/<first hex digit>: hashes of the tickets logged in within the freshness window (bounded)
+export interface SeenTicket {
+    h: string;
+    at: number;
+}
+
+export interface SeenTicketsDoc {
+    entries: SeenTicket[];
+}
+
 // meta/fails
 export interface FailsDoc {
     addresses: AddressWindow[];
@@ -153,6 +163,8 @@ export interface Config {
     failedLoginsPer5Min: number;
     sessionSeconds: number;
     refreshSeconds: number;
+    ticketMaxAgeSeconds: number;
+    ticketReplayCheck: boolean;
     defaultTitle: number;
     defaultPicture: number;
     defaultDisplayFlags: number;

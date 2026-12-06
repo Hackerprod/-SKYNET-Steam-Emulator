@@ -8,6 +8,8 @@
     "failedLoginsPer5Min": 20,
     "sessionSeconds": 900,
     "refreshSeconds": 604800,
+    "ticketMaxAgeSeconds": 600,
+    "ticketReplayCheck": true,
     "defaultTitle": 504,
     "defaultPicture": 30000,
     "defaultDisplayFlags": 1,

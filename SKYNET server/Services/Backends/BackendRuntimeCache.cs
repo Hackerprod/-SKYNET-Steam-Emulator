@@ -53,6 +53,7 @@ public sealed class BackendRuntimeCache : IDisposable
     private readonly BackendDocumentStore _store;
     private readonly BackendTraceService _trace;
     private readonly ILogger _logger;
+    private readonly EncryptedAppTicketKeyStore? _ticketKeys;
     private readonly Timer _sweeper;
 
     /// <summary>
@@ -60,8 +61,9 @@ public sealed class BackendRuntimeCache : IDisposable
     /// </summary>
     public event Action<string>? RuntimeReleased;
 
-    public BackendRuntimeCache(BackendCatalog catalog, BackendDocumentStore store, BackendTraceService trace, ILogger<BackendRuntimeCache> logger)
+    public BackendRuntimeCache(BackendCatalog catalog, BackendDocumentStore store, BackendTraceService trace, ILogger<BackendRuntimeCache> logger, EncryptedAppTicketKeyStore? ticketKeys = null)
     {
+        _ticketKeys = ticketKeys;
         _catalog = catalog;
         _store = store;
         _trace = trace;
@@ -332,7 +334,7 @@ public sealed class BackendRuntimeCache : IDisposable
                 options.MaximumInstructions = MaximumInstructions;
                 options.MaximumMemoryBytes = MemoryLimitBytes;
             });
-            foreach (var (name, function) in BackendHostFunctions.Create(definition.Id, definition.FixturesPath, slot.Exchange, _store, _trace, _logger).SelectMany(api => api.Functions()))
+            foreach (var (name, function) in BackendHostFunctions.Create(definition.Id, definition.FixturesPath, slot.Exchange, _store, _trace, _logger, BackendTicketSettings.For(definition, _ticketKeys)).SelectMany(api => api.Functions()))
             {
                 builder.RegisterHostFunction("be", name, Guard(definition.Id, _trace, _logger, function));
             }
@@ -373,7 +375,9 @@ public sealed class BackendRuntimeCache : IDisposable
 
     private static string SourceKey(BackendDefinition definition)
     {
-        return string.Join('|', SourceFiles(definition).Select(path =>
+        // The ticket opt-in and the app list are baked into the host functions of the runtime, so a change rebuilds it.
+        var manifest = "tickets:" + definition.EncryptedAppTickets + ":" + string.Join(',', definition.AppIds);
+        return manifest + "|" + string.Join('|', SourceFiles(definition).Select(path =>
         {
             var file = new FileInfo(path);
             return string.Join(':', Path.GetRelativePath(definition.RootPath, path), file.Exists ? file.Length : -1, file.Exists ? file.LastWriteTimeUtc.Ticks : 0);

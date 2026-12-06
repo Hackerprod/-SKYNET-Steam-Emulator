@@ -41,8 +41,9 @@ RealTimeMessaging socket. Answers have the shapes of a real capture: success bod
 answer is two CR-terminated JSON documents, ids inside profile and inventory are strings, a missing bearer is the
 gateway's plain-text 401, an unknown path the HTML 404, a wrong method the JSON `{code, message}` 405. All data is
 synthetic. The chat host (ejabberd BOSH on `chat2`) is not served; it needs its own slice. It is `enabled: false` in
-its manifest (nothing claims its hosts) until a hook that can run the game exists. Login is a temporary guest rule:
-one account per client address; operator values come only from `battlerite/fixtures/config.json`. Request bodies
+its manifest (nothing claims its hosts) until a hook that can run the game exists. Login identity is the Steam account
+proven by the encrypted app ticket (`encryptedAppTickets` in the manifest; see below); without that flag a temporary
+guest rule gives one account per client address. Operator values come only from `battlerite/fixtures/config.json`. Request bodies
 ignore unknown fields. The VM suites check answers against `battlerite/schema/web-protocol.json` and replay
 `tests/vm/battlerite-replay/fixtures/shapes.json` (exact field sets of the captured requests).
 Game data of the service never belongs in the repository or the package: the build, `build-publish.cmd` and
@@ -101,6 +102,10 @@ Limits worth knowing:
   case-insensitive, no ports. If two modules claim a host the smaller id wins.
 - `appIds` select which games get the relay for this module.
 - `enabled: false` switches the module off; the file is the only switch.
+- `encryptedAppTickets: true` (boolean, default false) opts the module in to Steam ticket identity. The server then creates a
+  ticket key for each of the module's apps if the ini has none (at startup and before a ticket is issued), so the game's
+  `RequestEncryptedAppTicket` succeeds without an operator edit (a published sample key such as Spacewar's is replaced). Tickets of
+  these apps ignore client user data and carry a keyed tag. Without the flag nothing changes: no key, `AccessDenied`.
 
 ## Writing a module
 
@@ -214,6 +219,8 @@ prefix = "", limit = 100)` (`[{ id, value }]` ordered by id, at most 1000 rows p
 - `crypto.sha256`, `crypto.hmacSha256`, `crypto.randomBytes`, `crypto.randomId(length)` (`[A-Za-z0-9]`),
   `crypto.uuid()` (v4 from random bytes), `crypto.rsaEncrypt(publicKeyPem, data, "pkcs1" | "oaep")` (OAEP is SHA-1; `null` for a key that is not a usable
   public key).
+- `steam.ticketsEnabled()` and `steam.decodeTicket(appId, ticketBase64)`: the owner of an encrypted app ticket of one of
+  the module's apps (`null` when invalid, expired, of another app or without the manifest opt-in). Keep `steamId` as text.
 - `jwt.signHs256(claims, secretBytes)` (header `{"alg":"HS256","typ":"JWT"}`, claims in insertion order),
   `jwt.verifyHs256(token, secretBytes, checkExpiry = true)` (claims or `null`), `jwt.decode(token)`
   (`{ header, payload }` or `null`, no signature check).
@@ -602,6 +609,7 @@ cross the boundary as: integers Int32 (Int64 when larger), fractions Float64, a 
 | Decision  | `beRespond(status, headers, body)`, `beFallthrough()` (the last call wins; none means forward)                                                                                                                                                                    |
 | Data      | `beUtf8Decode`, `beBase64Encode(bytes, urlSafe)`, `beBase64Decode`, `beHexEncode`, `beHexDecode`                                                                                                                                                                  |
 | Crypto    | `beSha256`, `beHmacSha256`, `beRandomBytes(n <= 4096)`, `beRsaEncrypt(pem, data, "pkcs1" or "oaep")`                                                                                                                                                              |
+| Steam     | `beSteamTicketsEnabled()`, `beSteamTicket(appId, ticketBase64)` (`{ steamId, appId, issuedAt, validUntil, ticketId }` or `null`; `ticketId` is a stable hex id for replay records; `steamId` is decimal text, never a number; the module never sees the key)      |
 | Storage   | `beDbGet`, `beDbPut`, `beDbDelete`, `beDbList(collection, prefix, limit)`                                                                                                                                                                                         |
 | Fixtures  | `beFixtureExists`, `beFixtureBytes`                                                                                                                                                                                                                               |
 | Log       | `beLog(level, message)`                                                                                                                                                                                                                                           |

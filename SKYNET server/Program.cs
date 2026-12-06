@@ -195,7 +195,11 @@ builder.Services.AddSingleton<GameAchievementCatalogService>();
 builder.Services.AddSingleton<GameStatCatalogService>();
 builder.Services.AddSingleton<GameInventoryCatalogService>();
 builder.Services.AddSingleton<EncryptedAppTicketKeyStore>();
-builder.Services.AddSingleton<EncryptedAppTicketService>();
+builder.Services.AddSingleton(sp =>
+{
+    var catalog = sp.GetRequiredService<BackendCatalog>();
+    return new EncryptedAppTicketService(sp.GetRequiredService<EncryptedAppTicketKeyStore>(), appId => catalog.ForApp(appId).Any(d => d.EncryptedAppTickets));
+});
 builder.Services.AddSingleton<DotaDedicatedServerSupervisor>();
 builder.Services.AddSingleton<DotaDB>();
 builder.Services.AddSingleton<DedicatedServerService>();
@@ -223,6 +227,7 @@ builder.Services.AddPooledDbContextFactory<DotaDbContext>(options =>
 builder.Services.AddPooledDbContextFactory<BackendsDbContext>(options =>
     options.UseSqlite($"Data Source={Path.Combine(dataRoot, "backends.db")}"));
 builder.Services.AddSingleton(sp => new BackendCatalog(BackendCatalog.ResolveRoot(builder.Environment.ContentRootPath), sp.GetRequiredService<ILogger<BackendCatalog>>()));
+builder.Services.AddSingleton<BackendTicketKeyProvisioner>();
 builder.Services.AddSingleton<BackendTraceService>();
 builder.Services.AddSingleton<BackendDocumentStore>();
 builder.Services.AddSingleton<BackendRuntimeCache>();
@@ -338,6 +343,9 @@ app.MapMcp("/mcp");
     steam.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
     dota.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
 }
+
+// Backend modules with encryptedAppTickets get their ticket key now, so the first ticket request already succeeds.
+app.Services.GetRequiredService<BackendTicketKeyProvisioner>().EnsureAll();
 
 app.Services.GetRequiredService<WorkshopStorage>().CleanupStaleWorkAreas();
 {
@@ -1085,7 +1093,8 @@ api.MapPost("/auth/tickets/encrypted", (
     HttpRequest request,
     ApiEncryptedAppTicketRequest payload,
     SteamApiStateService state,
-    EncryptedAppTicketService tickets) =>
+    EncryptedAppTicketService tickets,
+    BackendTicketKeyProvisioner keyProvisioner) =>
 {
     var token = SteamApiStateService.GetBearerToken(request) ?? string.Empty;
     if (!state.TryResolveCurrentSessionIdentity(token, out var steamId, out var appId))
@@ -1119,6 +1128,8 @@ api.MapPost("/auth/tickets/encrypted", (
         });
     }
 
+    // A module that opted in with encryptedAppTickets gets its key here, so no operator edit of the ini is needed.
+    keyProvisioner.EnsureFor(appId);
     return Results.Ok(tickets.Issue(steamId, appId, userData));
 });
 

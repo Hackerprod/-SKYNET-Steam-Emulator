@@ -8,6 +8,8 @@ export { jwt } from "./jwt";
 export { json } from "./json";
 export { log } from "./log";
 export { backend, App } from "./router";
+export { steam } from "./steam";
+export type { SteamTicket } from "./steam";
 export { store } from "./store";
 export { time } from "./time";
 export { WsConn } from "./ws";

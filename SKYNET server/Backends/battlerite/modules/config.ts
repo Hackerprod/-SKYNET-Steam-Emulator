@@ -13,6 +13,8 @@ function defaults(): Config {
         failedLoginsPer5Min: 20,
         sessionSeconds: 900,
         refreshSeconds: 604800,
+        ticketMaxAgeSeconds: 600,
+        ticketReplayCheck: true,
         defaultTitle: 504,
         defaultPicture: 30000,
         defaultDisplayFlags: 1,
@@ -45,6 +47,11 @@ function text(raw: Record<string, unknown>, key: string, fallback: string, maxCh
     return fallback;
 }
 
+function flag(raw: Record<string, unknown>, key: string, fallback: boolean): boolean {
+    const value = raw[key];
+    return typeof value === "boolean" ? (value as boolean) : fallback;
+}
+
 export function readConfig(): Config {
     const out = defaults();
     if (!fixtures.exists("config.json")) {
@@ -64,6 +71,9 @@ export function readConfig(): Config {
     out.failedLoginsPer5Min = whole(raw, "failedLoginsPer5Min", out.failedLoginsPer5Min, 1, 10000);
     out.sessionSeconds = whole(raw, "sessionSeconds", out.sessionSeconds, 30, 86400);
     out.refreshSeconds = whole(raw, "refreshSeconds", out.refreshSeconds, 60, 31536000);
+    // At most 1800 s: the replay record holds 4096 tickets, so a longer window would forget tickets under a busy login rate.
+    out.ticketMaxAgeSeconds = whole(raw, "ticketMaxAgeSeconds", out.ticketMaxAgeSeconds, 30, 1800);
+    out.ticketReplayCheck = flag(raw, "ticketReplayCheck", out.ticketReplayCheck);
     out.defaultTitle = whole(raw, "defaultTitle", out.defaultTitle, 0, 2147483647);
     out.defaultPicture = whole(raw, "defaultPicture", out.defaultPicture, 0, 2147483647);
     out.defaultDisplayFlags = whole(raw, "defaultDisplayFlags", out.defaultDisplayFlags, 0, 2147483647);
