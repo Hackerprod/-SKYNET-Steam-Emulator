@@ -289,7 +289,7 @@
   <data name="Admin.Index.Uptime.Minutes" xml:space="preserve"><value>{0} min {1} s</value></data>
   <data name="Admin.Index.Users.Title" xml:space="preserve"><value>Usuarios</value></data>
   <data name="Admin.Index.Users.Subtitle" xml:space="preserve"><value>Cuentas registradas en este servidor.</value></data>
-  <data name="Admin.Index.Users.New" xml:space="preserve"><value>Nuevo usuario</value></data>
+  <data name="Admin.Index.Users.New" xml:space="preserve"><value>Nuevo</value></data>
   <data name="Admin.Index.Table.User" xml:space="preserve"><value>Usuario</value></data>
   <data name="Admin.Index.Table.Role" xml:space="preserve"><value>Rol</value></data>
   <data name="Admin.Index.Table.Actions" xml:space="preserve"><value>Acciones</value></data>
