@@ -40,7 +40,13 @@ internal static class LibraryWatch
         if (_inside) return h;
         _inside = true;
         var err = GetLastError();
-        try { Check(); } catch { }
+        try
+        {
+            Check();
+            // x86: GetModuleHandle by name returns the first steam_api.dll only, so a second copy loaded by path is armed from the name the caller asked for and the handle it gets back.
+            if (Abi.Is32 && h != IntPtr.Zero && IsSteamApiName(name)) ShimImports.Attach(h, "lazy");
+        }
+        catch { }
         finally { _inside = false; SetLastError(err); }
         return h;
     }
@@ -61,6 +67,24 @@ internal static class LibraryWatch
         }
         if (err != 0) Log.W(DiagMarkers.ShimWarn + " module scan failed, error " + err);
         return armed;
+    }
+
+    /// <summary>True when the file-name part of a wide string names steam_api.dll or steam_api64.dll (no allocation; the loader call that produced the handle has read the string already).</summary>
+    private static unsafe bool IsSteamApiName(IntPtr p)
+    {
+        if (p == IntPtr.Zero) return false;
+        var s = (char*)p; var n = 0;
+        while (n < 520 && s[n] != 0) n++;
+        if (n >= 520) return false;
+        var start = n; while (start > 0 && s[start - 1] != '\\' && s[start - 1] != '/') start--;
+        return Same(s + start, n - start, "steam_api.dll") || Same(s + start, n - start, "steam_api64.dll");
+    }
+
+    private static unsafe bool Same(char* a, int len, string b)
+    {
+        if (len != b.Length) return false;
+        for (var i = 0; i < len; i++) if (char.ToLowerInvariant(a[i]) != b[i]) return false;
+        return true;
     }
 
     /// <summary>Arms steam_api64.dll / steam_api.dll when loaded under a handle not handled yet.</summary>

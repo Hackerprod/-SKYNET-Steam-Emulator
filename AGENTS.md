@@ -13,17 +13,17 @@ The skills are plain folders (`skills/<name>/SKILL.md`, with `name` and `descrip
 
 ## What SKYNET is
 
-SKYNET lets x64 Steamworks games (clients and dedicated servers) run against a private backend instead of Valve's services. The game keeps its own `steam_api64.dll`; a hook DLL injected at process start answers its Steamworks calls from the SKYNET server.
+SKYNET lets x64 Steamworks games (clients and dedicated servers) and 32-bit Steamworks games (clients) run against a private backend instead of Valve's services. The game keeps its own `steam_api64.dll`; a hook DLL injected at process start answers its Steamworks calls from the SKYNET server.
 
 | Component | Folder | Role |
 | --- | --- | --- |
 | Server | `SKYNET server/` | ASP.NET Core (.NET 8): identity, sessions, friends, lobbies, stats, storage, P2P/SDR relay, web UI and `/api`. Hosts the Game Coordinators (`GC/<AppID>`, TypeScript) and backend modules (`Backends/<id>`, TypeScript), and can start dedicated servers. |
 | Launcher | `SKYNET Steam Client/` | WPF (.NET Framework 4.7.2): game library, writes `steam_api.ini`, starts the game suspended, injects the hook. |
-| Hook | `SKYNET.Hook/` | In-process library (x64): in-memory `steamclient64`, interface objects built from `SKYNET.Hook/specs`, talks to the server. |
+| Hook | `SKYNET.Hook/` | In-process library (x64, plus `SKYNET.Hook.x86/`, the same sources built for 32-bit games): in-memory `steamclient64`, interface objects built from `SKYNET.Hook/specs`, talks to the server. |
 | Developer tools | `DeveloperTools/` | Hook self-checks, GC capture/analysis, interface tracer, schema and spec generators. Never shipped. |
 | TS runtime | `external/Ts.NET-Runtime` | Git submodule: the TypeScript host that runs GC and backend scripts. |
 
-Scope limits: the hook is x64 only (32-bit executables are refused); SKYNET never touches a real Steam installation of the machine it runs on, except that the launcher closes the Steam client (`steam.exe -shutdown`, never killed, never restarted) only when the user presses UPDATE on a Steam install and confirms.
+Scope limits: the 32-bit hook runs the client role only (no network layer, no capture, no dedicated role); SKYNET never touches a real Steam installation of the machine it runs on, except that the launcher closes the Steam client (`steam.exe -shutdown`, never killed, never restarted) only when the user presses UPDATE on a Steam install and confirms.
 
 ## How to work
 

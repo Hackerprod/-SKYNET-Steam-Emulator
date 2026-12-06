@@ -40,6 +40,15 @@ public sealed class HookEntryPoint : IEntryPoint
         try
         {
             _child = parentPid != 0;
+#if SKYNET_X86
+            // Children are injected from here: EasyHook32.dll is found through the launcher's folder, named by the launcher in the environment the game inherited.
+            try
+            {
+                var dir = Environment.GetEnvironmentVariable("SKYNET_LAUNCHER_DIR");
+                if (!string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, "EasyHook32.dll"))) { EasyHook.Config.DependencyPath = dir; EasyHook.Config.HelperLibraryLocation = dir; }
+            }
+            catch { }
+#endif
             var exeDir = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule!.FileName)!;
             // The ini sits in the SKYNET folder next to the game's main executable, which is not this process's exe folder for a child.
             var ini = Path.Combine(outDir, "steam_api.ini");
@@ -71,7 +80,8 @@ public sealed class HookEntryPoint : IEntryPoint
             // armed by LibraryWatch when it loads, before its LoadLibrary returns; the launcher's process installs that hook only when its scan found nothing.
 #if SKYNET_X86
             // A game that calls SteamAPI_RestartAppIfNecessary must never be able to start the real Steam client: failing to install the guards aborts the launch.
-            if (!SafetyDetours.Install(text => { Log.Activate(); Log.W(text); })) { Log.Activate(); Log.W(DiagMarkers.HookFatal + " launch guards not installed, the launch is aborted"); Log.Flush(2000); Process.GetCurrentProcess().Kill(); return; }
+            if (!SafetyDetours.Install(text => { if (!(_child && text.StartsWith("launch guards installed", StringComparison.Ordinal))) Log.Activate(); Log.W(text); }))   // a child that arms nothing leaves no file: the success line alone does not wake its log
+ { Log.Activate(); Log.W(DiagMarkers.HookFatal + " launch guards not installed, the launch is aborted"); Log.Flush(2000); Process.GetCurrentProcess().Kill(); return; }
 #endif
             int armed;
             try { ShimImports.Install(); armed = ShimImports.Arm(exeDir, cfg.AppId, !_child && !cfg.LazyShim); }

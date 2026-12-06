@@ -11,10 +11,10 @@ description: Load when changing SKYNET.Hook or the launcher (Steam interface ove
 2. In the suspended process the hook (`SKYNET.Hook/Entry/HookEntryPoint.cs`) loads the game's own `steam_api64.dll` copies and patches only their import slots (`Core/ShimImports.cs`, `Core/ShimThunks.cs`): the DLL sees a fake registry and "loads" an in-memory `steamclient64` (`Core/SteamClientShim.cs`). No export of the real DLL is patched. Then the game resumes.
 3. Interface objects come from the vtable specs in `SKYNET.Hook/specs/*.txt` (embedded in the DLL). A slot with no override logs and returns a neutral default; an interface version without a spec gets a generic table of default slots.
 4. Overrides call the server (`/api/auth/steam/session`, `/api/friends`, `/api/events`, `/api/gamecoordinator/exchange`, `/api/gameservers/*`, ...). Callbacks are queued and delivered from the game's own `RunCallbacks`.
-5. `CreateProcessInternalW` is hooked so x64 children under the game folder get the same hook (`Core/ChildProcessHook.cs`); children log to `steam_api.pid<pid>.log`.
+5. `CreateProcessInternalW` is hooked so children of the same bitness under the game folder get the same hook (`Core/ChildProcessHook.cs`); children log to `steam_api.pid<pid>.log`.
 6. Roles: `client`, `dedicated` (registers a game server, routes GC traffic as game-server traffic, can run hidden), `capture` (`Entry/CaptureRole.cs`: only recorders, no emulation).
 
-Launcher CLI: `"SKYNET Steam Client.exe" --launch <game exe|game id> [--role client|dedicated] [--log-suffix S] [--hidden] [--pid-file F] [-- game args]`. Launcher log: `%AppData%\SKYNET\client\launcher.log`. Limit: the hook is x64 only; a 32-bit exe is refused.
+Launcher CLI: `"SKYNET Steam Client.exe" --launch <game exe|game id> [--role client|dedicated] [--log-suffix S] [--hidden] [--pid-file F] [-- game args]`. Launcher log: `%AppData%\SKYNET\client\launcher.log`. A 32-bit exe gets `SKYNET.Hook.x86.dll` (client role only; refused when that file is missing beside the launcher). The launcher log names the hook chosen.
 
 ## Code conventions
 
