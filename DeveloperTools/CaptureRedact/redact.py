@@ -7,7 +7,7 @@
 Exit code 1 when a collected secret value or a secret-looking key with a value is still present in the output (also inside
 base64/gzip layers), when a gzip layer cannot be decoded, or when the self-test fails.
 """
-import base64, functools, gzip, json, os, re, shutil, sys, tempfile, urllib.parse, zlib
+import base64, functools, gzip, json, os, re, shutil, sys, tempfile, time, urllib.parse, zlib
 
 MAX_OUT = 64 * 1024 * 1024    # total decompressed bytes allowed per body, all nested layers together
 MAX_BODY = 32 * 1024 * 1024   # a body (after decoding) larger than this is not scrubbed but dropped and reported
@@ -36,7 +36,7 @@ ARR = re.compile(r"""(?<![A-Za-z0-9_\-])(?P<pre>(?P<q>\\?["']?)(?P<name>[A-Za-z]
 LONGB64 = re.compile(r"[A-Za-z0-9+/=_\-]{120,}")
 # name <sep> value in any text: JSON ("a":"b"), escaped JSON (\\"a\\":\\"b\\"), single quoted, unquoted (a = b; a: b), query strings (a=b&c=d).
 KV = re.compile(r"""(?<![A-Za-z0-9_\-])(?P<pre>(?P<q>\\?["']?)(?P<name>[A-Za-z][A-Za-z0-9_\-]{1,40})(?P=q)\s*[:=]\s*)"""
-                r"""(?P<val>\\?"(?:[^"\\]|\\.)*?\\?"|'[^']*'|-?\d+(?![\w\-]*\s*[:=])|(?![\w\-]+\s*[:=])[^\s;,&"'}\]\\]+)""")
+                r"""(?P<val>\\?"(?:[^"\\]|\\.){0,8192}?\\?"|'[^']{0,8192}'|-?\d+(?![\w\-]*\s*[:=])|(?![\w\-]+\s*[:=])[^\s;,&"'}\]\\]+)""")
 
 
 @functools.lru_cache(maxsize=4096)
@@ -89,7 +89,10 @@ class Redactor:
         self.undecodable = []
         self.max_out = MAX_OUT
         self._tab = None
+        self.decoded = False
         self._ops = 0
+        self._last_check = 0
+        self._deadline = time.monotonic() + self.TIME_LIMIT
 
     def pseud(self, v):
         v = str(v)
@@ -211,16 +214,19 @@ class Redactor:
         return self.scrub_str(b.decode("latin-1")).encode("latin-1", "replace")
 
     def scrub_form(self, s):
-        """k=v&k=v bodies: URL-decode before matching; secret keys and ids replaced, other values scrubbed."""
+        """k=v&k=v bodies: URL-decode before matching; secret keys and ids replaced, other values scrubbed. Untouched pairs keep their text."""
         out = []
-        for k, v in urllib.parse.parse_qsl(s.strip(), keep_blank_values=True):
+        for piece in s.strip().split("&"):
+            k, eq, raw = piece.partition("=")
+            k = urllib.parse.unquote_plus(k)
+            v = urllib.parse.unquote_plus(raw)
             if v and is_secret_key(k):
-                self.add(v); v = "<redacted>"
+                self.add(v); new = "<redacted>"
             elif v and is_id_key(k):
-                self.add(v); v = self.pseud(v)
+                self.add(v); new = self.pseud(v)
             else:
-                v = self.scrub_str(v)
-            out.append(urllib.parse.quote(k, safe="") + "=" + urllib.parse.quote(v, safe="<>:"))
+                new = self.scrub_str(v)
+            out.append(piece if new == v else urllib.parse.quote(k, safe="") + eq + urllib.parse.quote(new, safe="<>:"))
         return "&".join(out)
 
     MULTIPART = re.compile(r"(?is)(content-disposition:\s*form-data\s*;[^\r\n]*?\bname\s*=\s*(?:\"(?P<n>[^\"]*)\"|'(?P<n3>[^']*)'|(?P<n2>[^\s;\"']+))[^\r\n]*\r?\n(?:[^\r\n]+\r?\n)*\r?\n)(?P<v>.*?)(?=\r?\n--)")
@@ -289,6 +295,7 @@ class Redactor:
                             self.undecodable.append(what + ": undecodable gzip layer")
                             return data
                         if not eof:
+                            self.undecodable.append(what + ": truncated or corrupt gzip stream (decoded part kept)")
                             break
                         if tr[:2] == b"\x1f\x8b":
                             rest = tr
@@ -297,6 +304,7 @@ class Redactor:
                             self.undecodable.append(what + ": %d trailing byte(s) after a gzip stream" % len(tr))
                         break
                     data, budget = out, budget - len(out)
+                    self.decoded = True
                     continue
                 if data[:1] == b"\x78" and data[1:2] in (b"\x01", b"\x5e", b"\x9c", b"\xda"):
                     wb, probe = 15, False
@@ -314,15 +322,19 @@ class Redactor:
                     break
                 if probe and (not eof or tr or not out):
                     break  # not a deflate stream
+                if not eof:
+                    self.undecodable.append(what + ": truncated compressed stream (decoded part kept)")
                 if tr:
                     self.undecodable.append(what + ": %d trailing byte(s) after a compressed stream" % len(tr))
                 data, budget = out, budget - len(out)
+                self.decoded = True
             except Oversize:
                 self.undecodable.append(what + ": oversize layer (more than %d MB decompressed), dropped" % (self.max_out >> 20))
                 return b"<oversize decompressed layer dropped>"
         return data
 
     def scrub_blob(self, data, what, enc=""):
+        self.decoded = False
         data = self.unwrap(data, what, enc)
         if len(data) > MAX_BODY:
             self.undecodable.append(what + ": body larger than %d MB not scrubbed, dropped" % (MAX_BODY >> 20))
@@ -348,7 +360,7 @@ class Redactor:
                     except Exception:
                         done.append(p)
                 s = "".join(done)
-            elif re.fullmatch(r"[^\s{}\"']+=[^\s]*", s.strip()):
+            elif re.fullmatch(r"[A-Za-z0-9_.\-%\[\]+]+=[^\s/]*(?:&[A-Za-z0-9_.\-%\[\]+]+=[^\s/]*)*", s.strip()):
                 s = self.scrub_form(s)
         return self.scrub_str(s)
 
@@ -356,7 +368,7 @@ class Redactor:
     TOK = re.compile(rb"[^" + HARD + rb"]{6,}")
     SOFT = re.compile(rb"([=:/?#]+)")
 
-    OPS_LIMIT = 400_000_000    # window comparisons per run; beyond it the scan stops and the run fails (exit 1) instead of hanging
+    TIME_LIMIT = 120.0    # seconds for the substring scans of one run; beyond it the scan stops and the run fails (exit 1) instead of hanging
     DIGITS = re.compile(rb"\d{6,}")
     B64RUN = re.compile(rb"[A-Za-z0-9+/_\-]{16,400}={0,2}")
     _URLSAFE = bytes.maketrans(b"-_", b"+/")
@@ -396,28 +408,44 @@ class Redactor:
         exact = {}
         for L in lens:
             exact.update(byl[L])
+        # Index by the first P characters (P = shortest value): one window set over a token finds every candidate, whatever the number of lengths.
+        self._P = lens[0] if lens else 0
+        pd = {}
+        for L in lens:
+            for v in byl[L]:
+                pd.setdefault(v[:self._P], {}).setdefault(L, set()).add(v)
+        self._pdict = pd
         self._tab = (len(self.secrets), byl, lens, digits, rxs, exact)
         return self._tab
 
+    def _tick(self, n):
+        self._ops += n
+        if self._ops - self._last_check > 2_000_000:
+            self._last_check = self._ops
+            if time.monotonic() > self._deadline:
+                raise Oversize()
+
     def _locate(self, t, byl, lens, digits):
-        """Collected values found anywhere inside the token t (substring match, one window set per distinct length)."""
+        """Collected values found anywhere inside the token t (substring match). One window set of the shortest length P finds the
+        candidate positions; each candidate is checked against the values that start with that window."""
         hits = set()
         m = len(t)
-        for L in lens:
-            if L > m:
-                break
-            bucket = byl[L]
-            if L == m:
-                if t in bucket:
-                    hits.add(t)
-                continue
-            n = m - L + 1
-            self._ops += n
-            if self._ops > self.OPS_LIMIT:
-                raise Oversize()
+        P = self._P
+        if P and m >= P:
+            n = m - P + 1
+            pd = self._pdict
+            self._tick(n)
             for start in range(0, n, 1 << 16):
                 end = min(start + (1 << 16), n)
-                hits.update({t[i:i + L] for i in range(start, end)} & bucket.keys())
+                found = {t[i:i + P] for i in range(start, end)} & pd.keys()
+                for w in found:
+                    pos = t.find(w, start, end + P - 1)
+                    while pos != -1 and pos < end:
+                        for L, bucket in pd[w].items():
+                            cand = t[pos:pos + L]
+                            if cand in bucket:
+                                hits.add(cand)
+                        pos = t.find(w, pos + 1, end + P - 1)
         if digits and m >= 6:
             for dm in self.DIGITS.finditer(t):
                 if dm.group(0) in digits:
@@ -457,7 +485,6 @@ class Redactor:
         """Replace every collected value anywhere in d, also glued inside longer strings, and redact base64 runs that hide one.
         Linear: one pass over the tokens, one window set per distinct secret length."""
         _, byl, lens, digits, rxs, exact = self.tables()
-        self._ops = 0
 
         def cb(m):
             t = m.group(0)
@@ -477,7 +504,7 @@ class Redactor:
         try:
             d = self.TOK.sub(cb, d)
         except Oversize:
-            self.undecodable.append("secret scan budget exceeded (input too large for the substring scan); output not fully scrubbed")
+            self.undecodable.append("secret scan time limit exceeded (input too large for the substring scan); output not fully scrubbed")
             return d
         for rx in rxs:
             d = rx.sub(b"<redacted>", d)
@@ -486,7 +513,6 @@ class Redactor:
     def find_secrets(self, d):
         """Same logic as apply_secrets, but only reports: anything it finds in the output is a survivor."""
         _, byl, lens, digits, rxs, exact = self.tables()
-        self._ops = 0
         out = []
         try:
             for m in self.TOK.finditer(d):
@@ -499,13 +525,14 @@ class Redactor:
                             out.append(b"base64:" + rm.group(0)[:12])
                             break
         except Oversize:
-            out.append(b"secret scan budget exceeded")
+            out.append(b"secret scan time limit exceeded")
         for rx in rxs:
             if rx.search(d):
                 out.append(b"complex secret")
         return [h.decode("latin-1") for h in out]
 
     def second_pass(self, dst):
+        self._deadline = time.monotonic() + self.TIME_LIMIT
         """Replace every collected secret still present anywhere in the output, in one linear scan per file (also inside jsonl base64 fields)."""
         for root, _, files in os.walk(dst):
             for f in files:
@@ -559,6 +586,7 @@ class Redactor:
     def leaks(self, dst):
         """Collected values still present, plus secret-looking key names that still hold a value that is not redacted."""
         bad = []
+        self._deadline = time.monotonic() + self.TIME_LIMIT
         for root, _, files in os.walk(dst):
             for f in files:
                 with open(os.path.join(root, f), "rb") as fh:
@@ -607,7 +635,7 @@ def redact_session(src, dst, max_out=None):
             if "bodyB64" in r:
                 raw = base64.b64decode(r["bodyB64"])
                 clean = r_.scrub_blob(raw, "bodyB64 of record", enc)
-                if clean != raw and len(raw) > 2 and not r_._texty(raw):
+                if r_.decoded:
                     r["bodyDecoded"] = True  # stored decompressed
                 r["bodyB64"] = base64.b64encode(clean).decode()
             if "b64" in r:  # raw chunk (websocket after upgrade, non-HTTP): byte scrub only
@@ -620,8 +648,12 @@ def redact_session(src, dst, max_out=None):
                     with open(p, "rb") as fh:
                         data = fh.read()
                     clean = r_.scrub_blob(data, "bodies/" + name, enc)
+                    if r_.decoded:
+                        r["bodyDecoded"] = True
                     with open(os.path.join(dst, "bodies", name), "wb") as fh:
                         fh.write(clean)
+            if r.get("bodyDecoded"):  # the stored body is no longer compressed
+                r["headers"] = [h for h in r.get("headers", []) if h[0].lower() != "content-encoding"]
             for k in ("client", "pid"):
                 r.pop(k, None)
             fo.write(json.dumps(r, ensure_ascii=False) + "\n"); count += 1
@@ -737,6 +769,7 @@ def self_test():
         ok = ok and count == len(records) and not leaks
         ok = ok and perf_and_bomb_tests(tmp)
         ok = ok and round4_tests(tmp)
+        ok = ok and round5_tests(tmp)
         # A gzip layer that cannot be decoded must make the run fail (exit 1), not pass silently.
         src2, dst2 = os.path.join(tmp, "src2"), os.path.join(tmp, "dst2")
         os.makedirs(src2)
@@ -943,6 +976,81 @@ def round4_tests(tmp):
     res, secs, dst = go("keys4", records)
     out = output(dst)
     check(res is not None and not res[2] and all(v.encode() not in out for v in vals.values()), "user_pw, x_pw, hmac_sig, multipart name variants and Digest response are redacted")
+    return ok
+
+
+def round5_tests(tmp):
+    import time, tracemalloc
+    ok = True
+
+    def check(cond, what):
+        nonlocal ok
+        print("PASS" if cond else "FAIL", what)
+        ok = ok and cond
+
+    def run(name, records, bodies=None, trace=False):
+        src, dst = os.path.join(tmp, name + "-src"), os.path.join(tmp, name + "-dst")
+        os.makedirs(os.path.join(src, "bodies"), exist_ok=True)
+        with open(os.path.join(src, "flows.jsonl"), "w", encoding="utf-8") as fh:
+            for r in records:
+                fh.write(json.dumps(r) + "\n")
+        for n, d in (bodies or {}).items():
+            with open(os.path.join(src, "bodies", n), "wb") as fh:
+                fh.write(d)
+        if trace:
+            tracemalloc.start()
+        t = time.time()
+        res = redact_session(src, dst)
+        secs = time.time() - t
+        peak = 0
+        if trace:
+            peak = tracemalloc.get_traced_memory()[1] >> 20
+            tracemalloc.stop()
+        return res, secs, peak, dst
+
+    def gz(data):
+        return gzip.compress(data, 1)
+
+    b64 = lambda b: base64.b64encode(b).decode()
+    # memory: the key/value regex must not cost hundreds of bytes per character
+    cases = [
+        ("2 MB zeros gz body", [{"kind": "res", "seq": 1, "headers": [], "bodyB64": b64(gz(bytes(2 << 20)))}]),
+        ("6 MB JSON string", [{"kind": "res", "seq": 1, "headers": [], "body": json.dumps({"data": "ab cd " * (1 << 20)})}]),
+        ("1 MB random bodyB64", [{"kind": "res", "seq": 1, "headers": [], "bodyB64": b64(os.urandom(1 << 20))}]),
+        ("3 x 2 MB concatenated gzip members", [{"kind": "res", "seq": 1, "headers": [], "bodyB64": b64(gz(bytes(2 << 20)) * 3)}]),
+    ]
+    for what, recs in cases:
+        res, secs, peak, _ = run("mem", recs, trace=True)
+        check(secs < 40 and peak < 300, "%s: %.1f s, peak %d MB" % (what, secs, peak))
+        shutil.rmtree(os.path.join(tmp, "mem-src"), ignore_errors=True); shutil.rmtree(os.path.join(tmp, "mem-dst"), ignore_errors=True)
+    res, secs, peak, _ = run("rnd8", [{"kind": "res", "seq": 1, "headers": [], "bodyB64": b64(os.urandom(8 << 20))}])
+    check(secs < 60 and res[0] == 1, "8 MB random bodyB64 finishes: %.1f s" % secs)
+
+    # time: dotted tokens (no whitespace) with many distinct secret lengths must neither hang nor fail spuriously
+    for what, size, count, nbodies, lengths in (("8 MB dotted token, 60 secret lengths", 8 << 20, 1, 1, 60), ("2 MB dotted token, 200 secret lengths", 2 << 20, 1, 1, 200),
+                                                ("10 x 1 MB dotted bodies, 40 secret lengths", 1 << 20, 10, 1, 40)):
+        recs = [{"kind": "res", "seq": 0, "headers": [], "body": json.dumps({"sessionID": "Z%dz" % L + "q" * (L - 3)}) } for L in range(6, 6 + lengths)]
+        bodies = {}
+        for i in range(count):
+            recs.append({"kind": "res", "seq": 10 + i, "headers": [], "bodyFile": "bodies/d%d.txt" % i})
+            bodies["d%d.txt" % i] = (b"a1b2c3d4e." * (size // 10 + 1))[:size]
+        res, secs, peak, _ = run("dot", recs, bodies)
+        check(secs < 60 and not res[2], "%s: %.1f s, no spurious leaks" % (what, secs))
+        shutil.rmtree(os.path.join(tmp, "dot-src"), ignore_errors=True); shutil.rmtree(os.path.join(tmp, "dot-dst"), ignore_errors=True)
+
+    # structure of harmless data is kept; a stored decompressed body loses Content-Encoding; truncated/corrupt gzip is reported
+    res, secs, peak, dst = run("keep", [
+        {"kind": "res", "seq": 1, "headers": [["Location", "/next?x=1"], ["Content-Type", "text/plain"]], "body": "/next?x=1"},
+        {"kind": "res", "seq": 2, "headers": [["Content-Encoding", "gzip"], ["X-A", "b"]], "bodyB64": b64(gz(b'{"n":1}'))},
+        {"kind": "req", "seq": 3, "headers": [], "body": "mode=ok&page=2&name=bob"}])
+    recs = [json.loads(l) for l in open(os.path.join(dst, "flows.jsonl"), encoding="utf-8")]
+    check(recs[0]["headers"][0][1] == "/next?x=1" and recs[0]["body"] == "/next?x=1" and recs[2]["body"] == "mode=ok&page=2&name=bob", "harmless values (Location, k=v&k=v) are left untouched")
+    check(recs[1].get("bodyDecoded") and all(h[0].lower() != "content-encoding" for h in recs[1]["headers"]) and json.loads(base64.b64decode(recs[1]["bodyB64"])) == {"n": 1},
+          "a decompressed body is stored without Content-Encoding (bodyDecoded set)")
+    full = gz(b'{"a":"b"}' * 1000)
+    for what, blob in (("truncated gzip", full[:len(full) // 2]), ("corrupt second member", full + full[:12] + b"\x00" * 5), ("valid member then truncated member", full + full[:len(full) // 2])):
+        res, secs, peak, _ = run("trunc", [{"kind": "res", "seq": 1, "headers": [], "bodyB64": b64(blob)}])
+        check(bool(res[2]), "%s is reported as a leak (exit 1)" % what)
     return ok
 
 
