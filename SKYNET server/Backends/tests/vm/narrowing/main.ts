@@ -4,6 +4,12 @@
 // re-establish) cannot be written as a suite: the runtime's own tests lock them.
 import { check, summarize } from "../lib/check";
 
+// A positive integer read from an `unknown` value with the typeof guard kept in the && chain (RT-133).
+function positiveInt(doc: Record<string, unknown>): number | null {
+    const v: unknown = doc["RoomLeader"];
+    return typeof v === "number" && Math.floor(v) === v && v > 0 ? v : null;
+}
+
 class Item {
     n: number = 1;
 }
@@ -372,6 +378,14 @@ export async function run(): Promise<string> {
     check(
         "optional sub-message",
         details({}) === 0 && details({ details: null }) === 0 && details({ details: { id: 7 } }) === 7
+    );
+    check(
+        "typeof guard on unknown kept in an && chain",
+        positiveInt({}) === null &&
+            positiveInt({ RoomLeader: 3 }) === 3 &&
+            positiveInt({ RoomLeader: 2.5 }) === null &&
+            positiveInt({ RoomLeader: "x" }) === null &&
+            positiveInt({ RoomLeader: -4 }) === null
     );
     return summarize();
 }

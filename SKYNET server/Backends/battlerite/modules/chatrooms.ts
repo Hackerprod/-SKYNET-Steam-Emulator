@@ -229,12 +229,8 @@ export function onRoomPresence(ctx: Ctx, node: XmlNode, name: string, nick: stri
 // The RoomLeader of a published subject (the game's JSON), or null.
 function leaderOf(subject: string): number | null {
     const doc = json.parse(subject) as Record<string, unknown> | null;
-    const v = doc == null || typeof doc !== "object" ? undefined : doc["RoomLeader"];
-    if (typeof v !== "number") {
-        return null;
-    }
-    const n = v as number;
-    return Math.floor(n) === n && n > 0 ? n : null;
+    const v: unknown = doc == null || typeof doc !== "object" ? undefined : doc["RoomLeader"];
+    return typeof v === "number" && Math.floor(v) === v && v > 0 ? v : null;
 }
 
 export function onRoomMessage(ctx: Ctx, node: XmlNode, name: string): void {

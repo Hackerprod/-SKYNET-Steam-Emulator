@@ -35,7 +35,7 @@ interface LobbyRow {
 function intField(source: Record<string, unknown>, name: string, min: number, max: number, fallback: number): number {
     const value = pick(source, name);
     if (typeof value === "number") {
-        const n = value as number;
+        const n = value;
         if (Math.floor(n) === n && n >= min && n <= max) {
             return n;
         }
@@ -53,7 +53,7 @@ function textField(source: Record<string, unknown>, name: string, max: number): 
         return "";
     }
     // Control characters never reach other players' screens.
-    const text = (value as string).substring(0, max);
+    const text = value.substring(0, max);
     let out = "";
     for (let i = 0; i < text.length; i++) {
         if (text.charCodeAt(i) >= 32) {
@@ -72,7 +72,7 @@ function objectField(source: Record<string, unknown>, name: string): Record<stri
 
 // A user id as the client sends it: a JSON number or its decimal text; null when it is neither.
 function userIdOf(value: unknown): number | null {
-    if (typeof value === "string" && /^[0-9]{1,16}$/.test(value as string)) {
+    if (typeof value === "string" && /^[0-9]{1,16}$/.test(value)) {
         const n = Number(value);
         return n >= 1 && n <= MAX_SAFE_ID ? n : null;
     }
@@ -133,10 +133,7 @@ function cleanLobby(id: string, version: number, raw: Record<string, unknown>): 
             armoryEnabled: boolField(s, "armoryEnabled"),
             soulOrbEnabled: boolField(s, "soulOrbEnabled"),
             suddenDeathEnabled: boolField(s, "suddenDeathEnabled"),
-            cooldownModifier:
-                typeof modifier === "number" && (modifier as number) >= 0 && (modifier as number) <= 10
-                    ? (modifier as number)
-                    : 1,
+            cooldownModifier: typeof modifier === "number" && modifier >= 0 && modifier <= 10 ? modifier : 1,
             winScore: intField(s, "winScore", 0, 100, 0)
         },
         session: {
@@ -153,7 +150,7 @@ function validId(value: unknown): string | null {
     if (typeof value !== "string") {
         return null;
     }
-    const id = value as string;
+    const id = value;
     return id.length >= 1 && id.length <= MAX_LOBBY_ID_CHARS && LOBBY_ID.test(id) ? id : null;
 }
 

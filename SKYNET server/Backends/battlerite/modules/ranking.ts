@@ -232,7 +232,7 @@ export const handleTeamName = teamEdit((team, body) => {
     if (typeof name !== "string") {
         return false;
     }
-    const text = name as string;
+    const text = name;
     if (
         text.length < MIN_NAME_CHARS ||
         text.length > MAX_NAME_CHARS ||
