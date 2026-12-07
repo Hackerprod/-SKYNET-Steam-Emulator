@@ -7,7 +7,7 @@ description: Load when touching the Game Coordinator (SKYNET server/GC/<AppID>, 
 
 ## Architecture
 
-- One coordinator per AppID in `SKYNET server/GC/<appId>/`: `gc.json` (manifest: `entryPoint`, `hostServices`, `protoContracts`, `typeScript` paths), `main.ts` (exports `handle()`, usually `gc.dispatch()`, and optionally `tick()`), `framework/`, `modules/` (each exposes `registerX()`), `contracts/routes.json`, `contracts/extra-message-ids.json`, `generated/`, `runtime-globals.d.ts`.
+- One coordinator per AppID in `SKYNET server/GC/<appId>/`: `gc.json` (manifest: `entryPoint`, `hostServices` (`dota`, only for 570; `storage`: `gcDb*` documents under the key `gc:<appId>`, the Backends `beDb*` store), `protoContracts`, `typeScript` paths), `main.ts` (exports `handle()`, usually `gc.dispatch()`, and optionally `tick()`), `framework/`, `modules/` (each exposes `registerX()`), `contracts/routes.json`, `contracts/extra-message-ids.json`, `generated/`, `runtime-globals.d.ts`.
 - Flow: the hook's GC pipe posts to `POST /api/gamecoordinator/exchange` (client or dedicated server) -> `Services/GameCoordinator/GameCoordinatorScriptPlugin.cs` loads that app's TypeScript -> handler decodes into `ctx.request`, updates state through `ctx.services`, answers with `ctx.reply(...)` / `ctx.send(...)` -> the server returns the queued messages. Scripts hot reload when files change. `/Admin/GcConsole` shows live messages, replies, logs and errors; keep it open while implementing a flow.
 - State lives in `SKYNET server/Data/dota.db` (git-ignored). A coordinator can be switched off and on at runtime from the admin page without restarting; a disabled coordinator never answers.
 

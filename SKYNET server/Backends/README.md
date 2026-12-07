@@ -623,7 +623,16 @@ cross the boundary as: integers Int32 (Int64 when larger), fractions Float64, a 
 | WebSocket | `beWsEvent()` (kind `open`/`message`/`close`, `connId`, `binary`, `text`, `bytes`, `code`, `reason`, `clean`), `beWsAccept()` (decision of `open`, next to `beRespond` and `beFallthrough`), `beWsSend(text)`, `beWsSendBinary(bytes)`, `beWsClose(code, reason)`                                                                                                                             |
 
 The `.d.ts`, the C# registration and the harness fake are three hand-kept copies of this list;
-`tools/verify-host-functions.ps1` fails when they differ. Change all three together.
+`tools/verify-host-functions.ps1` fails when they differ. Change all three together. The data, crypto and storage groups are
+implemented in `Services/HostApi`, shared with the Game Coordinators; the script scans that folder too.
+
+### Storage shared with Game Coordinators
+
+A coordinator whose `gc.json` lists the host service `storage` gets `gcDbGet`, `gcDbPut`, `gcDbDelete` and `gcDbList` with the
+same semantics, limits and error contract as `beDb*`, over the same `backends.db` table. Its documents are keyed
+`gc:<appId>` (set by the server, never by the script); a backend id cannot contain `:`, so the keys never collide. The admin
+Backends page lists and deletes backend modules only, so it does not show or remove `gc:<appId>` documents. A write is not
+transactional with the Dota stores.
 
 ## Testing
 
