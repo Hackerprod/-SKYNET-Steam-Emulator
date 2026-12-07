@@ -17,6 +17,14 @@ public class IndexModel : StatusPageModel
     [BindProperty]
     public ulong TargetSteamId { get; set; }
 
+    // Name, SteamID or AccountID typed in the "send a request" field (for people not listed or not found by the search).
+    [BindProperty]
+    public string FriendIdentifier { get; set; } = string.Empty;
+
+    // all | friends | requests: which cards the page opens with (the pills switch it without a reload).
+    [BindProperty(SupportsGet = true, Name = "filter")]
+    public string Filter { get; set; } = "all";
+
     public IndexModel(SteamApiStateService state)
     {
         _state = state;
@@ -25,7 +33,19 @@ public class IndexModel : StatusPageModel
     public IActionResult OnGet()
     {
         ViewData["Title"] = UiText.T("Layout.Nav.Users");
+        Filter = Filter is "friends" or "requests" ? Filter : "all";
         return LoadPage();
+    }
+
+    // Free-form request (name, SteamID or AccountID); the cards' own buttons use Request below.
+    public IActionResult OnPostAdd()
+    {
+        var sent = _state.AddFriend(GetToken(), FriendIdentifier);
+        var message = sent ? UiText.T("Msg.Friends.Sent") : UiText.T("Msg.Friends.SendFailed");
+        if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+            return new JsonResult(new { success = sent, message });
+        SetStatus(message, sent);
+        return RedirectToPage();
     }
 
     public IActionResult OnPostRequest() => Act("request");

@@ -24,7 +24,7 @@ namespace SKYNET_server.Services.Localization;
 public static partial class I18nWebSelfCheck
 {
     // Keys whose Spanish text is legitimately identical to the English one (a name or a loanword shared by both).
-    private static readonly HashSet<string> SameInBoth = new(StringComparer.Ordinal) { "Layout.Nav.Admin", "Error.Page.Title", "Friends.Index.Eyebrow", "Friends.Index.Total", "Games.Index.HoursValue", "Stats.Index.BadgeOk", "Js.Admin.Index.RoleAdmin", "Admin.Workshop.Stat.Rev", "Admin.Workshop.Stat.Subs", "Js.Admin.Gc.ErrorLine", "Backends.View.ModeError", "Captures.Source.Gc", "Js.Backends.ModeWebSocket", "Js.Admin.Gc.AppLabel", "Admin.GcConsole.ColApp", "Admin.Gc.ColApp", "Js.Admin.Gc.StatusError", "Backends.View.ModeWebSocket", "Captures.View.HostPlaceholder", "Js.Captures.FieldSocket", "Js.Backends.ModeError", "Admin.GcConsole.ColBytes", "Js.Backends.AppIds", "Js.Backends.StateError", "Layout.Nav.Backends" };
+    private static readonly HashSet<string> SameInBoth = new(StringComparer.Ordinal) { "Layout.Nav.Admin", "Error.Page.Title", "Games.Index.HoursValue", "Stats.Index.BadgeOk", "Js.Admin.Index.RoleAdmin", "Admin.Workshop.Stat.Rev", "Admin.Workshop.Stat.Subs", "Js.Admin.Gc.ErrorLine", "Backends.View.ModeError", "Captures.Source.Gc", "Js.Backends.ModeWebSocket", "Js.Admin.Gc.AppLabel", "Admin.GcConsole.ColApp", "Admin.Gc.ColApp", "Js.Admin.Gc.StatusError", "Backends.View.ModeWebSocket", "Captures.View.HostPlaceholder", "Js.Captures.FieldSocket", "Js.Backends.ModeError", "Admin.GcConsole.ColBytes", "Js.Backends.AppIds", "Js.Backends.StateError", "Layout.Nav.Backends" };
 
     public static bool Run(Action<string> write)
     {
@@ -307,6 +307,7 @@ public static partial class I18nWebSelfCheck
         });
         app.UseSkynetLocalization();
         app.MapSkynetLang();
+        app.MapLegacyRoutes();
         app.MapRazorPages();
         Updates.ContentClientApi.Map(app.MapGroup("/api"));
         // What a request thread sees: both cultures, formatted values, and the same from a task started inside the request.

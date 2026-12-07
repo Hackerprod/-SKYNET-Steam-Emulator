@@ -6,7 +6,6 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="Layout.Nav.Dashboard" xml:space="preserve"><value>Inicio</value></data>
   <data name="Layout.Nav.Users" xml:space="preserve"><value>Usuarios</value></data>
-  <data name="Layout.Nav.Friends" xml:space="preserve"><value>Amigos</value></data>
   <data name="Layout.Nav.Games" xml:space="preserve"><value>Juegos</value></data>
   <data name="Layout.Nav.Stats" xml:space="preserve"><value>Estadísticas</value></data>
   <data name="Layout.Nav.Admin" xml:space="preserve"><value>Admin</value></data>
@@ -27,7 +26,6 @@
   <data name="Common.Status.Offline" xml:space="preserve"><value>Desconectado</value></data>
   <data name="Common.Action.Cancel" xml:space="preserve"><value>Cancelar</value></data>
   <data name="Common.Action.Save" xml:space="preserve"><value>Guardar</value></data>
-  <data name="Common.Action.Remove" xml:space="preserve"><value>Eliminar</value></data>
   <data name="Common.Label.Level" xml:space="preserve"><value>Nivel {0}</value></data>
   <data name="Common.Label.AppId" xml:space="preserve"><value>AppID {0}</value></data>
   <data name="Common.Label.Account" xml:space="preserve"><value>Cuenta {0}</value></data>
@@ -60,8 +58,6 @@
   <data name="Msg.Home.FriendRemoved" xml:space="preserve"><value>Amigo eliminado.</value></data>
   <data name="Msg.Friends.Sent" xml:space="preserve"><value>Solicitud enviada.</value></data>
   <data name="Msg.Friends.SendFailed" xml:space="preserve"><value>No se pudo enviar la solicitud.</value></data>
-  <data name="Msg.Friends.RemoveFailed" xml:space="preserve"><value>No se pudo eliminar al amigo.</value></data>
-  <data name="Msg.Friends.Updated" xml:space="preserve"><value>Relación actualizada.</value></data>
   <data name="Msg.Friends.ActionFailed" xml:space="preserve"><value>No se pudo actualizar la relación. {0}</value></data>
   <data name="Svc.Friends.SessionExpired" xml:space="preserve"><value>La sesión expiró. Inicia sesión de nuevo.</value></data>
   <data name="Svc.Friends.UserNotFound" xml:space="preserve"><value>Usuario no encontrado.</value></data>
@@ -131,6 +127,17 @@
   <data name="Users.Index.NoneHint" xml:space="preserve"><value>Registra otra cuenta web o inicia Dota con un AccountID distinto.</value></data>
   <data name="Users.Profile.PageTitle" xml:space="preserve"><value>Perfil</value></data>
   <data name="Users.Profile.Self" xml:space="preserve"><value>Tu perfil</value></data>
+  <data name="Users.Index.FilterLabel" xml:space="preserve"><value>Filtrar usuarios</value></data>
+  <data name="Users.Index.FilterAll" xml:space="preserve"><value>Todos</value></data>
+  <data name="Users.Index.FilterFriends" xml:space="preserve"><value>Amigos</value></data>
+  <data name="Users.Index.FilterRequests" xml:space="preserve"><value>Solicitudes</value></data>
+  <data name="Users.Index.FilterNone" xml:space="preserve"><value>Nadie coincide con este filtro.</value></data>
+  <data name="Users.Index.StatFriends" xml:space="preserve"><value>Amigos</value></data>
+  <data name="Users.Index.StatInGame" xml:space="preserve"><value>En juego</value></data>
+  <data name="Users.Index.AddSummary" xml:space="preserve"><value>Enviar solicitud por nombre o ID</value></data>
+  <data name="Users.Index.SendPlaceholder" xml:space="preserve"><value>Usuario, SteamID, AccountID o nombre</value></data>
+  <data name="Users.Index.Send" xml:space="preserve"><value>Enviar</value></data>
+  <data name="Users.Profile.Presence" xml:space="preserve"><value>Presencia enriquecida</value></data>
   <data name="Js.Friends.Status.None" xml:space="preserve"><value>Sin vínculo</value></data>
   <data name="Js.Friends.Status.Received" xml:space="preserve"><value>Solicitud recibida</value></data>
   <data name="Js.Friends.Status.Friend" xml:space="preserve"><value>Amigo</value></data>
@@ -146,20 +153,7 @@
   <data name="Js.Friends.Cancel.Title" xml:space="preserve"><value>Cancelar solicitud</value></data>
   <data name="Js.Friends.Cancel.Label" xml:space="preserve"><value>Cancelar solicitud</value></data>
   <data name="Js.Friends.ActionFailed" xml:space="preserve"><value>La acción falló.</value></data>
-  <data name="Friends.Index.Eyebrow" xml:space="preserve"><value>Social</value></data>
-  <data name="Friends.Index.Title" xml:space="preserve"><value>Amigos reales</value></data>
-  <data name="Friends.Index.Subtitle" xml:space="preserve"><value>Estas relaciones salen del estado guardado del servidor y son las mismas que usa la API de Steam.</value></data>
-  <data name="Friends.Index.Total" xml:space="preserve"><value>Total</value></data>
-  <data name="Friends.Index.Online" xml:space="preserve"><value>En línea</value></data>
-  <data name="Friends.Index.InGame" xml:space="preserve"><value>En juego</value></data>
-  <data name="Friends.Index.SendLabel" xml:space="preserve"><value>Enviar solicitud</value></data>
-  <data name="Friends.Index.SendPlaceholder" xml:space="preserve"><value>Usuario, SteamID, AccountID o nombre</value></data>
-  <data name="Friends.Index.Send" xml:space="preserve"><value>Enviar</value></data>
-  <data name="Friends.Index.Available" xml:space="preserve"><value>Usuarios disponibles</value></data>
-  <data name="Friends.Index.NoneTitle" xml:space="preserve"><value>Sin amigos vinculados</value></data>
-  <data name="Friends.Index.NoneHint" xml:space="preserve"><value>Envía una solicitud desde Usuarios o desde el formulario de arriba.</value></data>
   <data name="Js.Friends.SendFailed" xml:space="preserve"><value>No se pudo enviar la solicitud.</value></data>
-  <data name="Js.Friends.RemoveFailed" xml:space="preserve"><value>No se pudo eliminar al amigo.</value></data>
   <data name="Games.Index.Eyebrow" xml:space="preserve"><value>Biblioteca</value></data>
   <data name="Games.Index.Title" xml:space="preserve"><value>Tu colección de juegos.</value></data>
   <data name="Games.Index.Subtitle" xml:space="preserve"><value>Explora tus juegos instalados y sigue tu progreso de logros y tus horas de juego, sincronizados con el servidor.</value></data>

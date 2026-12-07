@@ -1,5 +1,13 @@
 @page "/users"
 @model SKYNET_server.Pages.Users.IndexModel
+@{
+    // Friends are users: this page lists everyone and the pills narrow it to friends or pending requests.
+    var friendUsers = Model.Users.Where(user => user.FriendRelationship == 3).ToList();
+    var requestCount = Model.Users.Count(user => user.FriendRelationship is 2 or 4);
+    var onlineCount = friendUsers.Count(friend => friend.PersonaState != 0);
+    var inGameCount = friendUsers.Count(friend => friend.RichPresence.Values.Any(value => value.Contains("game", StringComparison.OrdinalIgnoreCase) || value.Contains("DOTA", StringComparison.OrdinalIgnoreCase)));
+    var pills = new[] { ("all", L["Users.Index.FilterAll"].Value, Model.Users.Count), ("friends", L["Users.Index.FilterFriends"].Value, friendUsers.Count), ("requests", L["Users.Index.FilterRequests"].Value, requestCount) };
+}
 
 <div class="users-box">
 @* One antiforgery token for the buttons FriendActions.js draws (CallHelper.js sends it as a header). *@
@@ -17,6 +25,37 @@
         </div>
     </div>
 
+    <div class="users-stats">
+        <div class="ui-well ui-stat ui-stat--center">
+            <p class="ui-stat__value" data-users-stat="friends">@friendUsers.Count</p>
+            <p class="ui-stat__label">@L["Users.Index.StatFriends"]</p>
+        </div>
+        <div class="ui-well ui-stat ui-stat--center">
+            <p class="ui-stat__value" data-users-stat="online">@onlineCount</p>
+            <p class="ui-stat__label">@L["Common.Status.Online"]</p>
+        </div>
+        <div class="ui-well ui-stat ui-stat--center">
+            <p class="ui-stat__value" data-users-stat="ingame">@inGameCount</p>
+            <p class="ui-stat__label">@L["Users.Index.StatInGame"]</p>
+        </div>
+    </div>
+
+    <div class="users-toolbar">
+        <div class="users-pills" role="group" aria-label="@L["Users.Index.FilterLabel"]">
+            @foreach (var (key, label, count) in pills)
+            {
+                <button type="button" class="ui-pill users-pill @(Model.Filter == key ? "users-pill--on" : "")" data-users-filter="@key" aria-pressed="@(Model.Filter == key ? "true" : "false")">@label <span data-users-count="@key">@count</span></button>
+            }
+        </div>
+        <details class="ui-panel users-add">
+            <summary class="users-add-summary">@L["Users.Index.AddSummary"]</summary>
+            <form method="post" asp-page-handler="Add" OnComplete="onUsersAdd" class="users-add-form">
+                <input asp-for="FriendIdentifier" class="ui-input ui-input--md users-add-field" placeholder="@L["Users.Index.SendPlaceholder"]" aria-label="@L["Users.Index.AddSummary"]" />
+                <button type="submit" class="ui-btn ui-btn--light">@L["Users.Index.Send"]</button>
+            </form>
+        </details>
+    </div>
+
     <div class="users-grid">
         @if (Model.Users.Count == 0)
         {
@@ -28,10 +67,18 @@
         @foreach (var user in Model.Users)
         {
             var isOnline = user.PersonaState != 0;
+            var inGame = user.RichPresence.Values.Any(value => value.Contains("game", StringComparison.OrdinalIgnoreCase) || value.Contains("DOTA", StringComparison.OrdinalIgnoreCase));
+            var isFriend = user.FriendRelationship == 3;
+            var isRequest = user.FriendRelationship is 2 or 4;
+            var shown = Model.Filter == "friends" ? isFriend : Model.Filter == "requests" ? isRequest : true;
 
             string statusText = isOnline ? L["Common.Status.Online"].Value : L["Common.Status.Offline"].Value;
+            @* The first two rich presence pairs, or a note when there is none. *@
+            var presence = user.RichPresence.Count == 0
+                ? L["Common.Presence.None"].Value
+                : string.Join(" | ", user.RichPresence.Take(2).Select(pair => $"{pair.Key}: {pair.Value}"));
 
-            <article data-user="@user.PersonaName @user.SteamId @user.AccountId" class="ui-panel users-article hover-group">
+            <article data-user="@user.PersonaName @user.SteamId @user.AccountId" data-online="@(isOnline ? 1 : 0)" data-ingame="@(inGame ? 1 : 0)" style="@(shown ? "" : "display:none")" class="ui-panel users-article hover-group">
                 <div class="users-box-4">
                     <img src="/api/users/@user.SteamId/avatar" alt="" class="users-img" />
                     <div class="@(isOnline ? "users-box-5" : "users-box-6")"></div>
@@ -39,25 +86,84 @@
                 <div class="users-box-7">
                     <a asp-page="/Users/Profile" asp-route-steamId="@user.SteamId" class="users-link">@user.PersonaName</a>
                     <p class="shell-user__status">@statusText</p>
+                    @if (isFriend || user.RichPresence.Count > 0)
+                    {
+                        <p class="users-presence" title="@presence">@presence</p>
+                    }
                 </div>
                 @* Buttons are drawn by FriendActions.js from data-rel (same code for first render, actions and poll). *@
                 <div class="users-row" data-friend-actions data-variant="card" data-field="TargetSteamId"
                      data-url="@Url.Page("/Users/Index")" data-steam-id="@user.SteamId" data-rel="@user.FriendRelationship"></div>
             </article>
         }
+        <div class="ui-panel users-box-3 users-empty" hidden>
+            <p class="ui-summary-line">@L["Users.Index.FilterNone"]</p>
+        </div>
     </div>
 </div>
 
 <script>
-    function filterUsers(term) {
-        var t = term.toLowerCase();
-        var cards = document.querySelectorAll('article[data-user]');
-        cards.forEach(function(card) {
-            var name = (card.getAttribute('data-user') || '').toLowerCase();
-            card.style.display = !t || name.indexOf(t) >= 0 ? '' : 'none';
+    (function () {
+        var filter = '@Model.Filter';
+        var term = '';
+        function cards() { return document.querySelectorAll('article[data-user]'); }
+        function relOf(card) {
+            var box = card.querySelector('[data-friend-actions]');
+            return box ? Number(box.getAttribute('data-rel')) : 0;
+        }
+        function matches(rel) {
+            return filter === 'friends' ? rel === 3 : filter === 'requests' ? (rel === 2 || rel === 4) : true;
+        }
+        // Counters, summary tiles and visible cards all come from the cards' data-rel, so they follow every action and poll.
+        function refresh() {
+            var all = 0, friends = 0, requests = 0, online = 0, ingame = 0, visible = 0;
+            cards().forEach(function (card) {
+                var rel = relOf(card);
+                all++;
+                if (rel === 3) {
+                    friends++;
+                    if (card.getAttribute('data-online') === '1') online++;
+                    if (card.getAttribute('data-ingame') === '1') ingame++;
+                }
+                if (rel === 2 || rel === 4) requests++;
+                var name = (card.getAttribute('data-user') || '').toLowerCase();
+                var show = matches(rel) && (!term || name.indexOf(term) >= 0);
+                card.style.display = show ? '' : 'none';
+                if (show) visible++;
+            });
+            var counts = { all: all, friends: friends, requests: requests };
+            document.querySelectorAll('[data-users-count]').forEach(function (el) { el.textContent = counts[el.getAttribute('data-users-count')]; });
+            var stats = { friends: friends, online: online, ingame: ingame };
+            document.querySelectorAll('[data-users-stat]').forEach(function (el) { el.textContent = stats[el.getAttribute('data-users-stat')]; });
+            document.querySelectorAll('[data-users-filter]').forEach(function (pill) {
+                var on = pill.getAttribute('data-users-filter') === filter;
+                pill.classList.toggle('users-pill--on', on);
+                pill.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            var empty = document.querySelector('.users-empty');
+            if (empty) empty.hidden = !(all > 0 && visible === 0);
+        }
+        window.filterUsers = function (value) { term = (value || '').toLowerCase(); refresh(); };
+        document.querySelectorAll('[data-users-filter]').forEach(function (pill) {
+            pill.addEventListener('click', function () {
+                filter = pill.getAttribute('data-users-filter');
+                if (window.history && history.replaceState) history.replaceState(null, '', filter === 'all' ? '/users' : '/users?filter=' + filter);
+                refresh();
+            });
         });
-    }
+        document.addEventListener('friend-rel', refresh);
+        window.onUsersAdd = function (data, form) {
+            if (data && data.success) {
+                showToast(data.message, 'success');
+                form.querySelector('input[name="FriendIdentifier"]').value = '';
+                setTimeout(function () { location.reload(); }, 800);
+            } else {
+                showToast(data && data.message ? data.message : SN.t('Js.Friends.SendFailed'), 'error');
+            }
+        };
+    })();
 </script>
+
 
 @section Scripts {
     <script src="~/js/FriendActions.js" asp-append-version="true"></script>
