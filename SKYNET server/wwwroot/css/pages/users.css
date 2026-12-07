@@ -354,6 +354,20 @@
   transition-property: color,background-color,border-color;
   transition-duration: .15s;
 }
+@media (max-width: 480px) {
+  .users-pills {
+    flex-wrap: nowrap;
+    gap: .375rem;
+  }
+  .users-pill {
+    flex: 1 1 0%;
+    min-width: 0;
+    padding-left: .25rem;
+    padding-right: .25rem;
+    letter-spacing: .04em;
+    text-align: center;
+  }
+}
 .users-pill:hover {
   color: #fff;
 }
