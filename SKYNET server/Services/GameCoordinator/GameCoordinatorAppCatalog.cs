@@ -213,7 +213,7 @@ public sealed class GameCoordinatorAppCatalog
             "protoContracts.sources[].assembly");
         if (File.Exists(assemblyPath))
         {
-            return AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
+            return LoadContractDll(Path.GetFullPath(assemblyPath));
         }
 
         var assemblyPathWithExtension = assembly.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
@@ -222,11 +222,46 @@ public sealed class GameCoordinatorAppCatalog
         if (!string.Equals(assemblyPathWithExtension, assemblyPath, StringComparison.Ordinal)
             && File.Exists(assemblyPathWithExtension))
         {
-            return AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.GetFullPath(assemblyPathWithExtension));
+            return LoadContractDll(Path.GetFullPath(assemblyPathWithExtension));
         }
 
         throw new InvalidOperationException(
             $"GC contract assembly was not found under app {app.AppId}: {assembly}");
+    }
+
+    private static readonly object ContractDllSync = new();
+    private static readonly Dictionary<string, (long Length, long Ticks, Assembly Assembly)> ContractDlls = new(StringComparer.OrdinalIgnoreCase);
+
+    // A contracts DLL is read into memory (the file stays replaceable) and loaded once per file version. The default
+    // load context cannot unload, so every build must carry its own assembly name (GC/tools/update-contracts.ps1 does)
+    // and the replaced versions stay loaded, unused, until the server restarts.
+    private static Assembly LoadContractDll(string path)
+    {
+        var file = new FileInfo(path);
+        lock (ContractDllSync)
+        {
+            if (ContractDlls.TryGetValue(path, out var cached)
+                && cached.Length == file.Length
+                && cached.Ticks == file.LastWriteTimeUtc.Ticks)
+            {
+                return cached.Assembly;
+            }
+
+            Assembly assembly;
+            try
+            {
+                using var stream = new MemoryStream(File.ReadAllBytes(path));
+                assembly = AssemblyLoadContext.Default.LoadFromStream(stream);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or FileLoadException or BadImageFormatException)
+            {
+                throw new InvalidOperationException(
+                    $"GC contracts DLL {path} could not be loaded ({ex.Message}). A rebuilt DLL needs a new assembly name.", ex);
+            }
+
+            ContractDlls[path] = (file.Length, file.LastWriteTimeUtc.Ticks, assembly);
+            return assembly;
+        }
     }
 
     private static bool TryParseAppId(string appRoot, out uint appId)
@@ -328,13 +363,35 @@ public sealed record GameCoordinatorAppDefinition(
         }
     }
 
-    private static string ProtoSourceCacheKey(GameCoordinatorProtoContractSource source)
+    private string ProtoSourceCacheKey(GameCoordinatorProtoContractSource source)
     {
         return string.Join(',',
             source.Assembly ?? string.Empty,
+            ContractDllIdentity(source),
             string.Join('+', source.TypeNames.Order(StringComparer.Ordinal)),
             string.Join('+', source.TypeNamePrefixes.Order(StringComparer.Ordinal)),
             string.Join('+', source.ContractNamePrefixes.Order(StringComparer.Ordinal)));
+    }
+
+    // A contracts DLL source changes the cache key when the file is replaced, so the next message uses the new contracts.
+    private string ContractDllIdentity(GameCoordinatorProtoContractSource source)
+    {
+        var name = source.Assembly?.Trim();
+        if (string.IsNullOrWhiteSpace(name)
+            || string.Equals(name, "server", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "default", StringComparison.OrdinalIgnoreCase)
+            || Path.IsPathRooted(name))
+        {
+            return string.Empty;
+        }
+
+        var path = Path.Combine(RootPath, name.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
+        if (!File.Exists(path) && File.Exists(path + ".dll"))
+        {
+            path += ".dll";
+        }
+
+        return FileIdentity(path, includeContentHash: false);
     }
 
     private static string FileIdentity(string path, bool includeContentHash)

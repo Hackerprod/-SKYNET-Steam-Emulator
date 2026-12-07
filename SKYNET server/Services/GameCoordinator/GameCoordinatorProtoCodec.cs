@@ -80,50 +80,57 @@ public sealed class GameCoordinatorProtoCodec
 
     private ProtoRegistry BuildRegistry(GameCoordinatorAppDefinition app, Assembly defaultAssembly, string fingerprint)
     {
-        var contracts = new List<Type>();
+        // A name is resolved from the LAST source that knows it: a contracts DLL listed after "server" replaces the
+        // server's types of the same name. Several different types for one name inside that one source are ambiguous.
+        var resolved = new Dictionary<string, Type>(StringComparer.Ordinal);
+        var ambiguous = new Dictionary<string, IReadOnlyList<Type>>(StringComparer.Ordinal);
+        var contractCount = 0;
         foreach (var source in app.ProtoContracts.Sources)
         {
             var assembly = GameCoordinatorAppCatalog.ResolveContractAssembly(app, source, defaultAssembly);
-            contracts.AddRange(GetLoadableTypes(assembly)
+            var contracts = GetLoadableTypes(assembly)
                 .Where(IsProtoContract)
                 .Where(type => type.FullName?.StartsWith("Google.Protobuf.", StringComparison.Ordinal) != true)
-                .Where(type => MatchesSource(type, source)));
-        }
-
-        var names = new Dictionary<string, List<Type>>(StringComparer.Ordinal);
-        foreach (var type in contracts.Distinct().OrderBy(type => GetCanonicalRuntimeName(type), StringComparer.Ordinal))
-        {
-            foreach (var name in GetRuntimeNames(type))
-            {
-                if (!names.TryGetValue(name, out var candidates))
-                {
-                    candidates = new List<Type>();
-                    names[name] = candidates;
-                }
-
-                if (!candidates.Contains(type))
-                {
-                    candidates.Add(type);
-                }
-            }
-        }
-
-        var resolved = new Dictionary<string, Type>(StringComparer.Ordinal);
-        var ambiguous = new Dictionary<string, IReadOnlyList<Type>>(StringComparer.Ordinal);
-        foreach (var (name, candidates) in names)
-        {
-            if (candidates.Count == 1)
-            {
-                resolved[name] = candidates[0];
-                continue;
-            }
-
-            ambiguous[name] = candidates
+                .Where(type => MatchesSource(type, source))
+                .Distinct()
                 .OrderBy(type => GetCanonicalRuntimeName(type), StringComparer.Ordinal)
                 .ToList();
+            contractCount += contracts.Count;
+
+            var names = new Dictionary<string, List<Type>>(StringComparer.Ordinal);
+            foreach (var type in contracts)
+            {
+                foreach (var name in GetRuntimeNames(type))
+                {
+                    if (!names.TryGetValue(name, out var candidates))
+                    {
+                        candidates = new List<Type>();
+                        names[name] = candidates;
+                    }
+
+                    if (!candidates.Contains(type))
+                    {
+                        candidates.Add(type);
+                    }
+                }
+            }
+
+            foreach (var (name, candidates) in names)
+            {
+                resolved.Remove(name);
+                ambiguous.Remove(name);
+                if (candidates.Count == 1)
+                {
+                    resolved[name] = candidates[0];
+                }
+                else
+                {
+                    ambiguous[name] = candidates;
+                }
+            }
         }
 
-        return new ProtoRegistry(fingerprint, resolved, ambiguous, contracts.Count);
+        return new ProtoRegistry(fingerprint, resolved, ambiguous, contractCount);
     }
 
     private Type Resolve(uint appId, string typeName)
