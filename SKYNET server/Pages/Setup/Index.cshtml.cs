@@ -138,7 +138,9 @@ public class IndexModel : PageModel
     public async Task<IActionResult> OnPostDotaItemsAsync()
     {
         return await RunDotaStepAsync(
-            _state.ImportDotaCosmeticsAfterUpdate,
+            () => _state.HasStoredDotaPath()
+                ? _state.ImportDotaCosmeticsAfterUpdate()
+                : new ApiDotaItemImportResult { Success = false, Message = "Select dota2.exe." },
             result => result.Success
                 ? new JsonResult(new { success = true, itemCount = result.ItemCount, heroCount = result.HeroCount })
                 : Json(StatusCodes.Status400BadRequest, new { success = false, message = UiText.Message(result.Message) }));
@@ -281,7 +283,22 @@ public class IndexModel : PageModel
     private Dictionary<string, string> AdminErrors(string username, string password, string confirm) => _state.ValidateSetupAdmin(username, password, confirm);
 
     // A request with a non-form body is answered like an empty form (every field then fails its own validation) instead of throwing.
-    private IFormCollection ReadForm() => Request.HasFormContentType ? Request.Form : FormCollection.Empty;
+    private IFormCollection ReadForm()
+    {
+        if (!Request.HasFormContentType)
+        {
+            return FormCollection.Empty;
+        }
+
+        try
+        {
+            return Request.Form;
+        }
+        catch (InvalidDataException)
+        {
+            return FormCollection.Empty;
+        }
+    }
 
     private static JsonResult Json(int status, object value) => new(value) { StatusCode = status };
 }

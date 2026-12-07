@@ -740,6 +740,15 @@ public sealed partial class SteamApiStateService
     /// The same work as <see cref="SetDotaPath"/> with no web session: the first-run wizard calls it (no administrator exists yet)
     /// behind its own setup-session gate. It must never be reachable from any other caller.
     /// </summary>
+    /// <summary>True when a Dota folder was explicitly stored (never triggers the automatic detection).</summary>
+    public bool HasStoredDotaPath()
+    {
+        lock (_sync)
+        {
+            return !string.IsNullOrWhiteSpace(_state.DotaCosmetics.DotaPath);
+        }
+    }
+
     public ApiDotaPathResult SetDotaPathDuringSetup(string? exePath) =>
         exePath is { Length: > MaxSetupDotaPathLength }
             ? new ApiDotaPathResult { Message = "The path is too long." }

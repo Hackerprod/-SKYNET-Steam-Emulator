@@ -96,7 +96,7 @@ try {
   check(anonPost.status === 401 || anonPost.status === 302, 'anonymous switch request is refused', String(anonPost.status));
   check((await fetch(base + '/admin/coordinators', { redirect: 'manual' })).status === 404, '/admin/coordinators no longer exists');
 
-  // ---- nav: no coordinators entry, ten links, one row at the widths in between
+  // ---- nav: no coordinators entry, nine links, one row at the widths in between
   for (const width of [768, 820, 899, 1024, 1280]) {
     await page.setViewport({ width, height: 900 });
     await page.goto(base + '/admin', { waitUntil: 'networkidle0' });
@@ -105,7 +105,7 @@ try {
       const nv = document.querySelector('header nav'); const r = nv.getBoundingClientRect(); const hd = document.querySelector('header').getBoundingClientRect();
       return { texts: links.map(a => a.textContent.trim()), tops: [...new Set(links.map(a => Math.round(a.getBoundingClientRect().top)))].length, over: nv.scrollWidth > nv.clientWidth + 1 || r.right > hd.right + 1, doc: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth };
     });
-    check(!nav.texts.some(t => /coordinators/i.test(t)) && nav.texts.length === 10 && nav.tops === 1 && !nav.over && nav.doc <= nav.vw, `nav @${width}: 10 links, no coordinators entry, one row, no overflow`, JSON.stringify(nav));
+    check(!nav.texts.some(t => /coordinators/i.test(t)) && nav.texts.length === 9 && nav.tops === 1 && !nav.over && nav.doc <= nav.vw, `nav @${width}: 9 links, no coordinators entry, one row, no overflow`, JSON.stringify(nav));
     if (width === 768 || width === 1280) await shot(page, `nav-${width}`);
   }
 
