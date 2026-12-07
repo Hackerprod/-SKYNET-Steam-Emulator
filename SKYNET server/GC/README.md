@@ -10,7 +10,9 @@ surface requested by the manifest.
 GC/
   tools/
     generate-contracts.ps1
+    update-contracts.ps1
     GcTsContractGenerator/
+    DotaContracts/
   <appId>/
     gc.json
     main.ts
@@ -57,7 +59,10 @@ Every app may define `gc.json`:
 - `hostServices` opts into game-specific host APIs. Unknown services fail fast
   so a misconfigured app cannot silently run with missing globals.
 - `protoContracts.sources` controls which protobuf contract assemblies/types are
-  visible to that app. Runtime type names are resolved per AppID.
+  visible to that app. Runtime type names are resolved per AppID. When one name
+  comes from several sources the LAST source wins (two different types for one
+  name inside a single source stay an error). A source may be an app-relative
+  contracts DLL listed after `server`, see "Hot-loaded contracts DLL".
 - `typeScript` tells the shared generator where to read route metadata and where
   to write generated TypeScript contracts.
 
@@ -183,11 +188,46 @@ dotnet run --project "SKYNET server/SKYNET server.csproj" -c Debug --no-build --
 exchange self-check validates known Dota GC messages against the TypeSharp
 runtime.
 
+## Hot-loaded contracts DLL
+
+A new game build changes the protobuf contracts, and rebuilding and restarting the server for each is not needed:
+`GC/tools/DotaContracts` compiles the same generated C# (`Services/GameCoordinator/Generated`, plus the hand-written
+`LegacyDotaGcContracts.cs` and `Certificate/NetworkingCertMessages.cs`) alone into `GC/<appId>/contracts/DotaContracts.dll`
+with the same protobuf-net as the server, so encoding and decoding behave identically. The DLL is git-ignored.
+
+To use it an app lists it after the server in `gc.json` (not done for 570 by default):
+
+```json
+"protoContracts": { "sources": [ { "assembly": "server" }, { "assembly": "contracts/DotaContracts.dll" } ] }
+```
+
+After `DeveloperTools/DotaSchemaGen` has rewritten `Generated`, one command does the rest:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "SKYNET server/GC/tools/update-contracts.ps1" -AppId 570
+```
+
+It builds the DLL (a few seconds, no server build) under a unique assembly name, writes it, then regenerates
+`GC/<appId>/generated/dota.ts` from that same DLL (written last). A running server picks the new DLL up on its next
+message: the DLL file size and time are part of the script cache key, so the GC runtime reloads and the new types win.
+Then run `npm test` in `GC/570` and the self-checks.
+
+Limits:
+
+- Only the contracts change. C# that reads the new fields (stores, handlers, the `dota` host service), the types in
+  `Services/GameCoordinator/Generated` that server code references, `SteamDatagram` code and any change to
+  `LegacyDotaGcContracts.cs` used by C# still need a server build; the DLL does not replace what the server compiled in.
+- The default load context cannot unload assemblies. Each build has its own assembly name and every replaced DLL stays
+  loaded (a few MB) until the server restarts.
+- `generate-contracts.ps1` rebuilds the server before reading it (or reads the DLL given with `-AssemblyPath`), so the
+  generated TypeScript never comes from a stale build.
+
 ## Local Tools
 
 - `SKYNET server/GC/tools/generate-contracts.ps1`: regenerates an app's generated
   TypeScript contracts from its manifest, message ids, route definitions, and
   protobuf contract sources.
+- `SKYNET server/GC/tools/update-contracts.ps1`: builds the contracts DLL and regenerates the TypeScript contracts from it (see above).
 - `SKYNET server/GC/<appId>/tools/verify-gc-ts-boundaries.ps1`: app-specific
   boundary checks for TypeScript modules.
 - `DeveloperTools/DotaSchemaGen`: regenerates `Services/GameCoordinator/Generated` (the C# protobuf contracts) from the descriptors embedded in the installed game; run `generate-contracts.ps1` afterwards. See its README.
