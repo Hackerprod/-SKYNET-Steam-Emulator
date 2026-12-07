@@ -55,6 +55,7 @@ public static partial class I18nWebSelfCheck
         var import = new WorkshopImportService(fixture.Factory, storage, () => AdminAlice);
         var steam = new SteamCmdService(import, new SteamCmdOptions { ExePath = Environment.ProcessPath ?? "C:\\Windows\\System32\\cmd.exe", Timeout = TimeSpan.FromSeconds(30), MaxJobBytes = 1024 * 1024 }, new QuietRunner());
         var workshop = new WorkshopAdminService(fixture.Factory, import, steam, null, null, default, new List<WorkshopSuggestion> { new(4390001, "Fixture one", "A fixture script"), new(4390002, "Fixture two", "") });
+        services.AddSingleton(new Plugins.PluginPackager(Path.Combine(dir, "plugindata")).AddKind(new Plugins.GcPluginKind(fixture.GcRoot, fixture.Switch)));
         services.AddSingleton(game.Service);
         services.AddSingleton(content);
         services.AddSingleton(storage);

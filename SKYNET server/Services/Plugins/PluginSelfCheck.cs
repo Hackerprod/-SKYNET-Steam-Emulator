@@ -14,7 +14,7 @@ namespace SKYNET_server.Services.Plugins;
 /// the swap with its previous versions and rollback, a new coordinator, a disabled coordinator that stays disabled, interrupted swaps
 /// repaired, a locked folder, two imports racing each other and a reader, and the copy fallback of the move.
 /// </summary>
-public static class PluginSelfCheck
+public static partial class PluginSelfCheck
 {
     private static readonly AdminActor Actor = new("check", 76561197960287930UL);
 

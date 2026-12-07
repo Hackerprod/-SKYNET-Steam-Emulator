@@ -253,6 +253,23 @@
   padding-left: 1rem;
   padding-right: 1rem;
 }
+.gcadm-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.gcadm-plugin-actions {
+  display: flex;
+  gap: .5rem;
+  margin-top: .5rem;
+}
+.gcadm-plugin-btn {
+  flex: 1;
+  min-height: 44px;
+  padding-left: .75rem;
+  padding-right: .75rem;
+  font-size: .75rem;
+}
 .gcadm-gc-console:hover {
   color: #3b82f6;
 }

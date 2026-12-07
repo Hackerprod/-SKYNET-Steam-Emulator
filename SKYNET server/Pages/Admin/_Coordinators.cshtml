@@ -10,7 +10,10 @@
                 <p class="ui-hint ui-hint--below">@L["Admin.Gc.Intro"]</p>
                 <p id="gcSummary" class="ui-hint ui-hint--below" role="status" aria-live="polite"></p>
             </div>
-            <a asp-page="/Admin/GcConsole" class="ui-btn ui-btn--outline gcadm-gc-console">@L["Admin.Dota.GcConsole"]</a>
+            <div class="gcadm-header-actions">
+                <button type="button" id="gcImport" class="ui-btn ui-btn--outline gcadm-gc-console">@L["Admin.Plugins.Import"]</button>
+                <a asp-page="/Admin/GcConsole" class="ui-btn ui-btn--outline gcadm-gc-console">@L["Admin.Dota.GcConsole"]</a>
+            </div>
         </div>
         <form id="gcTokenForm" method="post" asp-page-handler="GcSet" class="is-hidden"></form>
 
@@ -39,6 +42,7 @@
         </div>
 
         <p class="gcadm-footnote">@L["Admin.Gc.Footnote"]</p>
+        <p class="gcadm-footnote">@L["Admin.Plugins.Note"]</p>
     </section>
 
     <section class="ui-card">
@@ -63,6 +67,7 @@
     </div>
 </div>
 
+<script src="~/js/plugins.js" asp-append-version="true"></script>
 <script>
     (function () {
         var state = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model));
@@ -132,6 +137,40 @@
             return b;
         }
 
+        // Export and, when a previous version exists, Rollback. Both act on the files of the coordinator, not on its on/off switch.
+        function pluginButtons(row) {
+            var wrap = h('div', 'gcadm-plugin-actions');
+            var exp = h('button', 'ui-btn ui-btn--outline gcadm-plugin-btn', SN.t('Js.Plugins.Export'));
+            exp.type = 'button';
+            exp.setAttribute('aria-label', SN.t('Js.Plugins.ExportOf', row.name));
+            exp.onclick = function () { SnPlugins.exportPlugin('gc', String(row.appId)); };
+            wrap.appendChild(exp);
+            if (row.previousVersions > 0) {
+                var back = h('button', 'ui-btn ui-btn--outline gcadm-plugin-btn', SN.t('Js.Plugins.Rollback'));
+                back.type = 'button';
+                back.disabled = !!pending[row.appId];
+                back.setAttribute('aria-label', SN.t('Js.Plugins.RollbackOf', row.name));
+                back.onclick = function () { gcRollback(row.appId); };
+                wrap.appendChild(back);
+            }
+            return wrap;
+        }
+
+        function refreshSoon() { refresh(); setTimeout(refresh, 1500); }
+
+        function gcRollback(appId) {
+            if (pending[appId]) return;
+            pending[appId] = true;
+            inFlight++;
+            render();
+            SnPlugins.rollback('gc', String(appId), function () {
+                delete pending[appId];
+                inFlight--;
+                render();
+                refreshSoon();
+            });
+        }
+
         function dt(label, value) {
             var d = h('div');
             d.appendChild(h('dt', 'ui-caption', label));
@@ -161,6 +200,7 @@
             if (row.changedBy) li.appendChild(h('p', 'gcadm-box-14', SN.t('Js.Admin.Gc.LastChange', row.changedBy, stamp(row.changedAtUtc))));
             var sw = h('div', 'gcadm-box-15');
             sw.appendChild(switchButton(row));
+            sw.appendChild(pluginButtons(row));
             li.appendChild(sw);
             return li;
         }
@@ -188,6 +228,7 @@
             tr.appendChild(last);
             var sw = h('td', 'gcadm-box-24');
             sw.appendChild(switchButton(row));
+            sw.appendChild(pluginButtons(row));
             tr.appendChild(sw);
             return tr;
         }
@@ -213,7 +254,7 @@
             document.getElementById('gcNoChanges').classList.toggle('is-hidden', changes.length > 0);
             changes.forEach(function (c) {
                 var li = h('li', 'gcadm-box-25');
-                li.appendChild(h('p', 'gcadm-box-26', c.action === 'gc.disable' ? SN.t('Js.Admin.Gc.ChangeDisabled', c.target) : c.action === 'gc.enable' ? SN.t('Js.Admin.Gc.ChangeEnabled', c.target) : c.action + ' ' + c.target));
+                li.appendChild(h('p', 'gcadm-box-26', c.action === 'gc.disable' ? SN.t('Js.Admin.Gc.ChangeDisabled', c.target) : c.action === 'gc.enable' ? SN.t('Js.Admin.Gc.ChangeEnabled', c.target) : c.action === 'plugin.import' ? SN.t('Js.Admin.Gc.ChangeImported', c.target) : c.action === 'plugin.rollback' ? SN.t('Js.Admin.Gc.ChangeRolledBack', c.target) : c.action + ' ' + c.target));
                 li.appendChild(h('p', 'gcadm-box-27', SN.t('Js.Admin.Gc.ChangeWhoWhen', stamp(c.atUtc), c.actor, c.actorSteamId)));
                 list.appendChild(li);
             });
@@ -302,6 +343,8 @@
                 render();
             }
         };
+
+        document.getElementById('gcImport').onclick = function () { SnPlugins.pick('gc', refreshSoon); };
 
         render();
         if (location.hash === '#coordinators') { var section = document.getElementById('coordinators'); if (section) section.scrollIntoView(); }

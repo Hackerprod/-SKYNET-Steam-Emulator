@@ -20,7 +20,7 @@ public static partial class I18nWebSelfCheck
         "Admin/Dota/_ContentIndex.cshtml", "Admin/Dota/_Workshop.cshtml", "Admin/Workshop.cshtml", "Admin/_WorkshopImportFields.cshtml"
     };
 
-    private static readonly string[] LintScripts = { "setup-wizard.js", "FriendActions.js", "BackendsCommon.js", "CaptureDelete.js", "site.js", "CallHelper.js" };
+    private static readonly string[] LintScripts = { "setup-wizard.js", "FriendActions.js", "BackendsCommon.js", "CaptureDelete.js", "site.js", "CallHelper.js", "plugins.js" };
 
     // Names and technical words that are the same in every language.
     private static readonly HashSet<string> NeverTranslated = new(StringComparer.OrdinalIgnoreCase)
@@ -387,7 +387,7 @@ public static partial class I18nWebSelfCheck
     {
         "Auth/Login.cshtml.cs", "Auth/Register.cshtml.cs", "Setup/Index.cshtml.cs", "Index.cshtml.cs", "Users/Index.cshtml.cs", "Users/Profile.cshtml.cs",
         "Games/Index.cshtml.cs", "Achievements/Index.cshtml.cs",
-        "Admin/Index.cshtml.cs", "Admin/Dota.cshtml.cs", "Admin/Workshop.cshtml.cs", "Admin/WorkshopUpload.cshtml.cs", "Admin/WorkshopPreview.cshtml.cs"
+        "Admin/Index.cshtml.cs", "Admin/Dota.cshtml.cs", "Admin/Workshop.cshtml.cs", "Admin/WorkshopUpload.cshtml.cs", "Admin/WorkshopPreview.cshtml.cs", "Admin/Plugins.cshtml.cs"
     };
 
     private static readonly Regex CsSink = new(@"SetStatus\(|StatusMessage\b|ErrorMessage\b|\bmessage\s*=|AjaxResult\(|\bViewData\[""Title""\]", RegexOptions.CultureInvariant);

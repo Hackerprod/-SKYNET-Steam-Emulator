@@ -234,6 +234,9 @@ builder.Services.AddPooledDbContextFactory<DotaDbContext>(options =>
 builder.Services.AddPooledDbContextFactory<BackendsDbContext>(options =>
     options.UseSqlite($"Data Source={Path.Combine(dataRoot, "backends.db")}"));
 builder.Services.AddSingleton(sp => new BackendCatalog(BackendCatalog.ResolveRoot(builder.Environment.ContentRootPath), sp.GetRequiredService<ILogger<BackendCatalog>>()));
+builder.Services.AddSingleton(sp => new SKYNET_server.Services.Plugins.PluginPackager(dataRoot, sp.GetRequiredService<ILogger<SKYNET_server.Services.Plugins.PluginPackager>>())
+    .AddKind(new SKYNET_server.Services.Plugins.GcPluginKind(GameCoordinatorAppCatalog.ResolveRoot(builder.Environment.ContentRootPath), sp.GetRequiredService<GameCoordinatorSwitchService>()))
+    .AddKind(new SKYNET_server.Services.Plugins.BackendPluginKind(sp.GetRequiredService<BackendCatalog>())));
 builder.Services.AddSingleton<BackendTicketKeyProvisioner>();
 builder.Services.AddSingleton<BackendTraceService>();
 builder.Services.AddSingleton<BackendDocumentStore>();
@@ -355,6 +358,8 @@ app.MapMcp("/mcp");
 app.Services.GetRequiredService<BackendTicketKeyProvisioner>().EnsureAll();
 
 app.Services.GetRequiredService<WorkshopStorage>().CleanupStaleWorkAreas();
+// An import or rollback that was cut short (crash, power loss) is repaired before the first request; abandoned staging is removed.
+app.Services.GetRequiredService<SKYNET_server.Services.Plugins.PluginPackager>().Recover();
 {
     var contentService = app.Services.GetRequiredService<ContentService>();
     app.Services.GetRequiredService<GameUpdateService>().UpdateFinished = contentService.OnUpdateFinished;

@@ -15,7 +15,12 @@
                 <p class="ui-summary-line">@Model.ModuleId</p>
             </div>
         </div>
-        <button type="button" id="bkReset" class="bk-danger" title="@L["Backends.View.ResetTitle"]"><i class="fas fa-trash"></i>@L["Backends.View.ResetButton"]</button>
+        <div class="bk-head-actions">
+            <button type="button" id="bkExport" class="bk-btn"><i class="fas fa-file-export"></i>@L["Backends.View.Export"]</button>
+            <button type="button" id="bkRollback" class="bk-btn" style="display:none"><i class="fas fa-rotate-left"></i>@L["Backends.View.Rollback"]</button>
+            <button type="button" id="bkReset" class="bk-danger" title="@L["Backends.View.ResetTitle"]"><i class="fas fa-trash"></i>@L["Backends.View.ResetButton"]</button>
+        </div>
+        <form asp-page="/Admin/Plugins" method="post" style="display:none"></form>
     </header>
 
     <div id="bkError" class="bk-alert" style="display:none"></div>
@@ -57,6 +62,7 @@
 </div>
 
 <script src="~/js/BackendsCommon.js" asp-append-version="true"></script>
+<script src="~/js/plugins.js" asp-append-version="true"></script>
 <script>
     (function () {
         var ID = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ModuleId));
@@ -82,6 +88,7 @@
             box.appendChild(Bk.hostChips(m));
             if (m.error) box.appendChild(Bk.el('div', 'bk-alert', SN.t('Js.Backends.LastBuildError', m.error)));
             box.appendChild(Bk.stats(m));
+            $('bkRollback').style.display = m.previousVersions > 0 ? '' : 'none';
         }
 
         function pollSummary() {
@@ -259,6 +266,8 @@
             $('bkLive').textContent = st.paused ? SN.t('Js.Backends.Paused') : SN.t('Js.Backends.Live');
             if (!st.paused) tick();
         });
+        $('bkExport').addEventListener('click', function () { SnPlugins.exportPlugin('backend', ID); });
+        $('bkRollback').addEventListener('click', function () { SnPlugins.rollback('backend', ID, pollSummary); });
         $('bkReset').addEventListener('click', function () {
             showConfirm(SN.t('Js.Backends.ResetTitle'), SN.t('Js.Backends.ResetBody', NAME), SN.t('Js.Backends.ResetTitle'), 'danger', function () {
                 Bk.api(BASE + '/data', { method: 'DELETE' }).then(function (r) {

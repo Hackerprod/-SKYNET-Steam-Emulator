@@ -13,17 +13,17 @@ public static class BackendAdminApi
 
     public static void MapBackendAdmin(this RouteGroupBuilder api)
     {
-        api.MapGet("/backends", (HttpRequest request, SteamApiStateService state, BackendCatalog catalog, BackendRuntimeCache runtimes, BackendTraceService trace, BackendDocumentStore store, BackendWebSocketRegistry sockets) =>
+        api.MapGet("/backends", (HttpRequest request, SteamApiStateService state, BackendCatalog catalog, BackendRuntimeCache runtimes, BackendTraceService trace, BackendDocumentStore store, BackendWebSocketRegistry sockets, SKYNET_server.Services.Plugins.PluginPackager packager) =>
         {
             if (!CaptureBrowserEndpoints.IsAdmin(request, state))
             {
                 return Results.Unauthorized();
             }
 
-            return Results.Json(catalog.List().Select(d => Describe(d, runtimes, trace, store, sockets)).ToList());
+            return Results.Json(catalog.List().Select(d => Describe(d, runtimes, trace, store, sockets, packager)).ToList());
         });
 
-        api.MapGet("/backends/{id}", (HttpRequest request, string id, SteamApiStateService state, BackendCatalog catalog, BackendRuntimeCache runtimes, BackendTraceService trace, BackendDocumentStore store, BackendWebSocketRegistry sockets) =>
+        api.MapGet("/backends/{id}", (HttpRequest request, string id, SteamApiStateService state, BackendCatalog catalog, BackendRuntimeCache runtimes, BackendTraceService trace, BackendDocumentStore store, BackendWebSocketRegistry sockets, SKYNET_server.Services.Plugins.PluginPackager packager) =>
         {
             if (!CaptureBrowserEndpoints.IsAdmin(request, state))
             {
@@ -31,7 +31,7 @@ public static class BackendAdminApi
             }
 
             var definition = catalog.Find(id);
-            return definition == null ? Results.NotFound() : Results.Json(Describe(definition, runtimes, trace, store, sockets));
+            return definition == null ? Results.NotFound() : Results.Json(Describe(definition, runtimes, trace, store, sockets, packager));
         });
 
         api.MapGet("/backends/{id}/trace", (HttpRequest request, string id, long? since, int? take, string? text, string? mode, string? status, SteamApiStateService state, BackendCatalog catalog, BackendTraceService trace) =>
@@ -146,7 +146,7 @@ public static class BackendAdminApi
         session = entry.Session,
     };
 
-    private static Dictionary<string, object?> Describe(BackendDefinition d, BackendRuntimeCache runtimes, BackendTraceService trace, BackendDocumentStore store, BackendWebSocketRegistry sockets)
+    private static Dictionary<string, object?> Describe(BackendDefinition d, BackendRuntimeCache runtimes, BackendTraceService trace, BackendDocumentStore store, BackendWebSocketRegistry sockets, SKYNET_server.Services.Plugins.PluginPackager packager)
     {
         var runtime = d.Claims ? runtimes.Ensure(d) : new BackendRuntimeState(false, null, d.Error);
         var counters = trace.Counters(d.Id);
@@ -164,6 +164,7 @@ public static class BackendAdminApi
             ["reloads"] = reloads,
             ["error"] = d.Error ?? runtime.Error,
             ["conflicts"] = d.Conflicts,
+            ["previousVersions"] = packager.PreviousCount(SKYNET_server.Services.Plugins.PluginKind.Backend, d.Id),
             ["data"] = new Dictionary<string, object?> { ["documents"] = usage.Documents, ["chars"] = usage.Chars },
             ["counters"] = new Dictionary<string, object?>
             {

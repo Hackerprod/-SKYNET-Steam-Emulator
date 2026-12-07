@@ -1045,4 +1045,33 @@
   <data name="Svc.Workshop.PathMissing" xml:space="preserve"><value>steamcmd.exe was not found there.</value></data>
   <data name="Svc.Workshop.PathSaveFailed" xml:space="preserve"><value>Could not save the setting. Check the folder permissions and try again.</value></data>
   <data name="Js.Admin.Workshop.Sc.Prepare" xml:space="preserve"><value>Prepare steamcmd</value></data>
+  <data name="Admin.Plugins.Import" xml:space="preserve"><value>Import coordinator</value></data>
+  <data name="Admin.Plugins.Note" xml:space="preserve"><value>Import replaces a coordinator with the contents of a zip and keeps the previous version for Rollback. A coordinator in use switches to the new version with its next message, also during a live match.</value></data>
+  <data name="Admin.Plugins.NotUnderstood" xml:space="preserve"><value>The request was not understood.</value></data>
+  <data name="Admin.Plugins.NotAuthorized" xml:space="preserve"><value>Not authorized.</value></data>
+  <data name="Admin.Plugins.ChooseZip" xml:space="preserve"><value>Choose a zip file to import.</value></data>
+  <data name="Admin.Plugins.ZipTooLarge" xml:space="preserve"><value>The zip is larger than {0} MiB.</value></data>
+  <data name="Admin.Plugins.ZipOnly" xml:space="preserve"><value>Only .zip files can be imported.</value></data>
+  <data name="Admin.Plugins.NotZip" xml:space="preserve"><value>The file is not a zip.</value></data>
+  <data name="Admin.Plugins.KindGc" xml:space="preserve"><value>coordinator {0}</value></data>
+  <data name="Admin.Plugins.KindBackend" xml:space="preserve"><value>module {0}</value></data>
+  <data name="Admin.Plugins.Imported" xml:space="preserve"><value>Imported {0}: {1} added, {2} changed, {3} removed. The previous version is kept; Rollback restores it.</value></data>
+  <data name="Admin.Plugins.RolledBack" xml:space="preserve"><value>Rolled back {0}: {1} added, {2} changed, {3} removed.</value></data>
+  <data name="Admin.Plugins.Refused" xml:space="preserve"><value>Import refused: {0}</value></data>
+  <data name="Admin.Plugins.ExportRefused" xml:space="preserve"><value>Export refused: {0}</value></data>
+  <data name="Admin.Plugins.Busy" xml:space="preserve"><value>Another import or rollback is running. Try again in a moment.</value></data>
+  <data name="Admin.Plugins.NothingToRollBack" xml:space="preserve"><value>There is no previous version to restore.</value></data>
+  <data name="Admin.Plugins.Failed" xml:space="preserve"><value>Could not complete the change: {0}</value></data>
+  <data name="Backends.Index.Import" xml:space="preserve"><value>Import module</value></data>
+  <data name="Backends.Index.ImportNote" xml:space="preserve"><value>Import replaces a module with the contents of a zip and keeps the previous version for Rollback. The module switches to the new version as soon as its files change.</value></data>
+  <data name="Backends.View.Export" xml:space="preserve"><value>Export</value></data>
+  <data name="Backends.View.Rollback" xml:space="preserve"><value>Rollback</value></data>
+  <data name="Js.Plugins.Unreachable" xml:space="preserve"><value>The server did not answer.</value></data>
+  <data name="Js.Plugins.NotCompleted" xml:space="preserve"><value>The change was not completed.</value></data>
+  <data name="Js.Plugins.Export" xml:space="preserve"><value>Export</value></data>
+  <data name="Js.Plugins.Rollback" xml:space="preserve"><value>Rollback</value></data>
+  <data name="Js.Plugins.ExportOf" xml:space="preserve"><value>Export {0}</value></data>
+  <data name="Js.Plugins.RollbackOf" xml:space="preserve"><value>Roll back {0}</value></data>
+  <data name="Js.Admin.Gc.ChangeImported" xml:space="preserve"><value>Imported {0}</value></data>
+  <data name="Js.Admin.Gc.ChangeRolledBack" xml:space="preserve"><value>Rolled back {0}</value></data>
 </root>

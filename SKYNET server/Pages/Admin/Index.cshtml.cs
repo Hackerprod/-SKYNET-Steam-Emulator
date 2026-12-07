@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using SKYNET_server.Models;
 using SKYNET_server.Services;
 using SKYNET_server.Services.Localization;
+using SKYNET_server.Services.Plugins;
 using SKYNET_server.Services.Workshop;
 
 namespace SKYNET_server.Pages.Admin;
@@ -24,6 +25,7 @@ public class IndexModel : StatusPageModel
     private readonly GcCatalogService _catalog;
     private readonly AdminAuditService _audit;
     private readonly DotaDedicatedServerSupervisor? _dedicated;
+    private readonly PluginPackager _packager;
 
     public ApiAdminOverview Overview { get; private set; } = new();
 
@@ -65,8 +67,9 @@ public class IndexModel : StatusPageModel
 
     public object CoordinatorsState { get; private set; } = new { };
 
-    public IndexModel(SteamApiStateService state, GcCatalogService catalog, AdminAuditService audit, DotaDedicatedServerSupervisor? dedicated = null)
+    public IndexModel(SteamApiStateService state, GcCatalogService catalog, AdminAuditService audit, PluginPackager packager, DotaDedicatedServerSupervisor? dedicated = null)
     {
+        _packager = packager;
         _state = state;
         _catalog = catalog;
         _audit = audit;
@@ -232,6 +235,7 @@ public class IndexModel : StatusPageModel
             rejected = row.RejectedWhileDisabled,
             lastActivityUtc = row.LastActivityUtc,
             lastError = row.LastError,
+            previousVersions = _packager.PreviousCount(PluginKind.Gc, row.AppId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             changedAtUtc = row.ChangedAtUtc,
             changedBy = row.ChangedBy,
             dedicatedRunning = row.HostServices.Contains("dota", StringComparer.OrdinalIgnoreCase) ? dedicated : null

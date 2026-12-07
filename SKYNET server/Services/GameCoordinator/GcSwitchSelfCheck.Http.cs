@@ -27,6 +27,8 @@ public static partial class GcSwitchSelfCheck
         builder.Services.AddSingleton(f.State);
         builder.Services.AddSingleton(f.Catalog);
         builder.Services.AddSingleton(f.Audit);
+        var packager = new Plugins.PluginPackager(Path.Combine(f.Work, "plugindata")).AddKind(new Plugins.GcPluginKind(f.GcRoot, f.Switch));
+        builder.Services.AddSingleton(packager);
         var app = builder.Build();
         app.UseSkynetLocalization();
         app.MapRazorPages();
@@ -181,6 +183,8 @@ public static partial class GcSwitchSelfCheck
             }
 
             check(allRefused, "http: malformed appId/enabled (banana, empty, absent, duplicated, 0/1, FALSE/True, non-numeric, negative) is refused with success=false and changes nothing, no audit row" + (which.Length > 0 ? " :: " + which : ""));
+
+            Plugins.PluginSelfCheck.RunHttp(f, http, (method, url, token, content, cookie, antiforgery) => Req(method, url, token, true, content, cookie, antiforgery), antiforgeryCookie, antiforgeryToken, check);
         }
         finally
         {
