@@ -47,13 +47,6 @@
                 <button type="button" class="ui-pill users-pill @(Model.Filter == key ? "users-pill--on" : "")" data-users-filter="@key" aria-pressed="@(Model.Filter == key ? "true" : "false")">@label <span data-users-count="@key">@count</span></button>
             }
         </div>
-        <details class="ui-panel users-add">
-            <summary class="users-add-summary">@L["Users.Index.AddSummary"]</summary>
-            <form method="post" asp-page-handler="Add" OnComplete="onUsersAdd" class="users-add-form">
-                <input asp-for="FriendIdentifier" class="ui-input ui-input--md users-add-field" placeholder="@L["Users.Index.SendPlaceholder"]" aria-label="@L["Users.Index.AddSummary"]" />
-                <button type="submit" class="ui-btn ui-btn--light">@L["Users.Index.Send"]</button>
-            </form>
-        </details>
     </div>
 
     <div class="users-grid">
@@ -152,15 +145,6 @@
             });
         });
         document.addEventListener('friend-rel', refresh);
-        window.onUsersAdd = function (data, form) {
-            if (data && data.success) {
-                showToast(data.message, 'success');
-                form.querySelector('input[name="FriendIdentifier"]').value = '';
-                setTimeout(function () { location.reload(); }, 800);
-            } else {
-                showToast(data && data.message ? data.message : SN.t('Js.Friends.SendFailed'), 'error');
-            }
-        };
     })();
 </script>
 

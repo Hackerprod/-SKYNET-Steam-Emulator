@@ -56,8 +56,6 @@
   <data name="Msg.Home.RequestDeclined" xml:space="preserve"><value>Solicitud rechazada.</value></data>
   <data name="Msg.Home.RequestCancelled" xml:space="preserve"><value>Solicitud cancelada.</value></data>
   <data name="Msg.Home.FriendRemoved" xml:space="preserve"><value>Amigo eliminado.</value></data>
-  <data name="Msg.Friends.Sent" xml:space="preserve"><value>Solicitud enviada.</value></data>
-  <data name="Msg.Friends.SendFailed" xml:space="preserve"><value>No se pudo enviar la solicitud.</value></data>
   <data name="Msg.Friends.ActionFailed" xml:space="preserve"><value>No se pudo actualizar la relación. {0}</value></data>
   <data name="Svc.Friends.SessionExpired" xml:space="preserve"><value>La sesión expiró. Inicia sesión de nuevo.</value></data>
   <data name="Svc.Friends.UserNotFound" xml:space="preserve"><value>Usuario no encontrado.</value></data>
@@ -134,9 +132,6 @@
   <data name="Users.Index.FilterNone" xml:space="preserve"><value>Nadie coincide con este filtro.</value></data>
   <data name="Users.Index.StatFriends" xml:space="preserve"><value>Amigos</value></data>
   <data name="Users.Index.StatInGame" xml:space="preserve"><value>En juego</value></data>
-  <data name="Users.Index.AddSummary" xml:space="preserve"><value>Enviar solicitud por nombre o ID</value></data>
-  <data name="Users.Index.SendPlaceholder" xml:space="preserve"><value>Usuario, SteamID, AccountID o nombre</value></data>
-  <data name="Users.Index.Send" xml:space="preserve"><value>Enviar</value></data>
   <data name="Users.Profile.Presence" xml:space="preserve"><value>Presencia enriquecida</value></data>
   <data name="Js.Friends.Status.None" xml:space="preserve"><value>Sin vínculo</value></data>
   <data name="Js.Friends.Status.Received" xml:space="preserve"><value>Solicitud recibida</value></data>
@@ -153,7 +148,6 @@
   <data name="Js.Friends.Cancel.Title" xml:space="preserve"><value>Cancelar solicitud</value></data>
   <data name="Js.Friends.Cancel.Label" xml:space="preserve"><value>Cancelar solicitud</value></data>
   <data name="Js.Friends.ActionFailed" xml:space="preserve"><value>La acción falló.</value></data>
-  <data name="Js.Friends.SendFailed" xml:space="preserve"><value>No se pudo enviar la solicitud.</value></data>
   <data name="Games.Index.Eyebrow" xml:space="preserve"><value>Biblioteca</value></data>
   <data name="Games.Index.Title" xml:space="preserve"><value>Tu colección de juegos.</value></data>
   <data name="Games.Index.Subtitle" xml:space="preserve"><value>Explora tus juegos instalados y sigue tu progreso de logros y tus horas de juego, sincronizados con el servidor.</value></data>
