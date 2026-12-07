@@ -55,11 +55,6 @@
 .wiz-meter[data-level="4"] span { background: #22c55e; }
 
 .wiz-chip[aria-pressed="true"] { border-color: #3b82f6; background: rgba(59, 130, 246, 0.12); color: #ffffff; }
-.wiz-switch { position: relative; width: 56px; height: 44px; border-radius: 12px; background: none; border: 0; padding: 0; }
-.wiz-switch::before { content: ""; position: absolute; left: 2px; right: 2px; top: 6px; bottom: 6px; border-radius: 999px; background: #222222; border: 1px solid #333333; transition: background-color 0.2s ease, border-color 0.2s ease; }
-.wiz-switch-knob { position: absolute; top: 10px; left: 6px; width: 24px; height: 24px; border-radius: 999px; background: #888888; transition: transform 0.2s ease, background-color 0.2s ease; }
-.wiz-switch[aria-checked="true"]::before { background: rgba(59, 130, 246, 0.3); border-color: #3b82f6; }
-.wiz-switch[aria-checked="true"] .wiz-switch-knob { transform: translateX(22px); background: #3b82f6; }
 
 .wiz-tone-ok { color: #22c55e; border-color: rgba(34, 197, 94, 0.3); background: rgba(34, 197, 94, 0.1); }
 .wiz-tone-warn { color: #eab308; border-color: rgba(234, 179, 8, 0.3); background: rgba(234, 179, 8, 0.1); }
@@ -70,7 +65,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .wiz-step, .wiz-sheet, .wiz-done { animation: none !important; }
-  .wiz-fill, .wiz-dot, .wiz-dot-label, .wiz-meter span, .wiz-switch::before, .wiz-switch-knob { transition: none !important; }
+  .wiz-fill, .wiz-dot, .wiz-dot-label, .wiz-meter span { transition: none !important; }
 }
 
 /* Language switcher (layout): a <details> menu in the header (md and up) and two boxes in the mobile menu. Touch targets are 44px. */

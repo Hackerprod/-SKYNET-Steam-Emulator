@@ -103,6 +103,7 @@ try {
   fs.mkdirSync(dataRoot, { recursive: true });
   fs.writeFileSync(codeFile, 'stale code from an earlier version');
   await start('run 1');
+  for (let i = 0; i < 25 && !/Finish the first-run setup at: /.test(output); i++) await sleep(200); // the line is logged by the ApplicationStarted callback, which can run just after the ready line
   const url = /Finish the first-run setup at: (.*)/.exec(output)?.[1] ?? '';
   check(url.includes(`http://localhost:${PORT}/setup`), 'startup prints http://localhost:<port>/setup from the listen address', url);
   check(!/0\.0\.0\.0/.test(url), 'printed URLs never contain 0.0.0.0');
@@ -170,7 +171,7 @@ try {
   let pg = await req('GET', '/setup'); let token = tokenOf(pg.text);
   check(jar.has('skynet_setup'), 'GET /setup sets the setup cookie');
   const init = json(await req('GET', '/setup?handler=Init'));
-  check(init?.success === true && Array.isArray(init.hostIps) && init.network && 'advertisedIp' in init.network && 'dedicatedEnabled' in init.network, 'Init (with the session) returns host IPs and the current configuration');
+  check(init?.success === true && Array.isArray(init.hostIps) && init.network && 'advertisedIp' in init.network && !('dedicatedEnabled' in init.network) && !('bindIp' in init.network) && !('portStart' in init.network) && !('steamCmd' in init), 'Init (with the session) returns the host IPs and the advertised IP only, no dedicated or steamcmd fields');
   const fakeExe = makeFakeDota(path.join(scratch, 'fake', 'dota 2 beta'));
   const dotaOk = json(await post('/setup?handler=DotaPath', { exe: fakeExe }, token));
   check(dotaOk?.success === true && dotaOk.clientVersion === 5000, 'DotaPath with a valid dota2.exe => success and the version detected from steam.inf', JSON.stringify(dotaOk));
@@ -190,7 +191,7 @@ try {
   const cookieA = jar.get('skynet_setup');
 
   // two parallel Finish requests (two valid usernames): exactly one wins
-  const mk = name => ({ username: name, password: 'correct horse battery', confirm: 'correct horse battery', networkChanged: '1', advertisedIp: name === 'alpha' ? '10.77.0.1' : '10.77.0.2', dedicatedEnabled: '0' });
+  const mk = name => ({ username: name, password: 'correct horse battery', confirm: 'correct horse battery', networkChanged: '1', advertisedIp: name === 'alpha' ? '10.77.0.1' : '10.77.0.2' });
   const hdr = { ...FORM, RequestVerificationToken: token, 'X-Requested-With': 'XMLHttpRequest', cookie: [...jar].map(([k, x]) => `${k}=${x}`).join('; ') };
   const pair = await Promise.all(['alpha', 'bravo'].map(n => fetch(base + '/setup?handler=Finish', { method: 'POST', headers: hdr, body: form(mk(n)), redirect: 'manual' })));
   const statuses = pair.map(r => r.status).sort();

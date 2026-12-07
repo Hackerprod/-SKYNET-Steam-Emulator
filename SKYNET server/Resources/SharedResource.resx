@@ -187,7 +187,7 @@
   <data name="Setup.Summary.Intro" xml:space="preserve"><value>Set up your server in a few short steps.</value></data>
   <data name="Setup.Summary.Start" xml:space="preserve"><value>Start</value></data>
   <data name="Setup.Step.Review" xml:space="preserve"><value>Review</value></data>
-  <data name="Setup.Admin.Intro" xml:space="preserve"><value>This account manages the server. There is no default account; you choose the name and password here.</value></data>
+  <data name="Setup.Admin.Intro" xml:space="preserve"><value>This account manages the server. Choose the username and password you will use to sign in.</value></data>
   <data name="Setup.Admin.UsernameHint" xml:space="preserve"><value>3 to 32 characters: letters, digits, dot, underscore, dash.</value></data>
   <data name="Setup.Admin.PasswordPlaceholder" xml:space="preserve"><value>At least 10 characters</value></data>
   <data name="Setup.Admin.ShowPassword" xml:space="preserve"><value>Show password</value></data>
@@ -197,31 +197,27 @@
   <data name="Setup.Nav.Back" xml:space="preserve"><value>Back</value></data>
   <data name="Setup.Nav.Skip" xml:space="preserve"><value>Skip</value></data>
   <data name="Setup.Network.Optional" xml:space="preserve"><value>Optional</value></data>
-  <data name="Setup.Network.Intro" xml:space="preserve"><value>What game clients are told about this server. The values below are the ones in use now; leave them as they are if the defaults work for you. Everything can be changed later in the admin panel.</value></data>
-  <data name="Setup.Network.Advertised" xml:space="preserve"><value>Advertised IP</value></data>
+  <data name="Setup.Network.Intro" xml:space="preserve"><value>Set the address that players use to connect to this server. Leave it on Automatic unless your server is reachable through a specific IP or a VPN. You can change it later in the admin panel.</value></data>
+  <data name="Setup.Network.Advertised" xml:space="preserve"><value>Server address (IP)</value></data>
   <data name="Setup.Network.AdvertisedPlaceholder" xml:space="preserve"><value>Automatic</value></data>
-  <data name="Setup.Network.AdvertisedHint" xml:space="preserve"><value>Empty means automatic: the address of the network each client comes from.</value></data>
-  <data name="Setup.Network.Addresses" xml:space="preserve"><value>Addresses of this machine</value></data>
-  <data name="Setup.Network.DedicatedTitle" xml:space="preserve"><value>Dedicated Dota servers</value></data>
-  <data name="Setup.Network.DedicatedHint" xml:space="preserve"><value>Start a dedicated game server for each Dota lobby.</value></data>
-  <data name="Setup.Network.Bind" xml:space="preserve"><value>Dedicated bind</value></data>
-  <data name="Setup.Network.FirstPort" xml:space="preserve"><value>First port</value></data>
-  <data name="Setup.Network.SteamCmd" xml:space="preserve"><value>steamcmd (Workshop downloads)</value></data>
-  <data name="Setup.Dota.Intro" xml:space="preserve"><value>Only if you will use Dota 2 on this server. Enter the path of dota2.exe on this machine; the game version is detected from it and the item catalog is loaded. Everything can be changed later in the admin panel.</value></data>
-  <data name="Setup.Dota.Path" xml:space="preserve"><value>Path of dota2.exe</value></data>
+  <data name="Setup.Network.AdvertisedHint" xml:space="preserve"><value>Automatic uses the address of the network each player connects from.</value></data>
+  <data name="Setup.Network.Addresses" xml:space="preserve"><value>Addresses detected on this machine</value></data>
+  <data name="Setup.Dota.Intro" xml:space="preserve"><value>Optional. Point to the Dota 2 installation on this machine to detect the game version and load the item catalog. You can change this later in the admin panel.</value></data>
+  <data name="Setup.Dota.Path" xml:space="preserve"><value>Location of dota2.exe</value></data>
   <data name="Setup.Dota.PathHint" xml:space="preserve"><value>The file is in the game\bin\win64 folder of the Dota 2 install.</value></data>
   <data name="Setup.Dota.Add" xml:space="preserve"><value>Add and load items</value></data>
   <data name="Setup.Review.Intro" xml:space="preserve"><value>Check the summary, then finish. You will be signed in as the administrator.</value></data>
   <data name="Setup.Review.PasswordSet" xml:space="preserve"><value>Password set (not shown)</value></data>
+  <data name="Setup.Review.Network" xml:space="preserve"><value>Server address</value></data>
   <data name="Setup.Review.Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="Setup.Review.EditAdminSr" xml:space="preserve"><value> administrator</value></data>
-  <data name="Setup.Review.EditNetworkSr" xml:space="preserve"><value> network</value></data>
+  <data name="Setup.Review.EditNetworkSr" xml:space="preserve"><value> server address</value></data>
   <data name="Setup.Review.EditDotaSr" xml:space="preserve"><value> Dota 2</value></data>
   <data name="Setup.Review.Finish" xml:space="preserve"><value>Finish setup</value></data>
   <data name="Setup.Done.Title" xml:space="preserve"><value>All set</value></data>
   <data name="Setup.Done.Body" xml:space="preserve"><value>The administrator account was created. You can go to the panel now.</value></data>
   <data name="Setup.Done.GoPanel" xml:space="preserve"><value>Go to the panel</value></data>
-  <data name="Setup.Footer.Plain" xml:space="preserve"><value>The password travels unencrypted on a plain http connection, and whoever finishes this wizard first becomes the administrator. Do this on the server itself or on a network you trust.</value></data>
+  <data name="Setup.Footer.Plain" xml:space="preserve"><value>This connection is not encrypted (http), and the first person to finish this wizard becomes the administrator. Complete it on the server itself or on a trusted network.</value></data>
   <data name="Js.Setup.CaptionDone" xml:space="preserve"><value>Setup complete</value></data>
   <data name="Js.Setup.Caption" xml:space="preserve"><value>Step {0} of {1} · {2}</value></data>
   <data name="Js.Setup.Announce" xml:space="preserve"><value>Step {0} of {1}: {2}</value></data>
@@ -230,7 +226,7 @@
   <data name="Js.Setup.Expired" xml:space="preserve"><value>This page expired. Reloading...</value></data>
   <data name="Js.Setup.PasswordAgain" xml:space="preserve"><value>Enter the password again (it is never kept).</value></data>
   <data name="Js.Setup.Checking" xml:space="preserve"><value>Checking...</value></data>
-  <data name="Js.Setup.Dota.PathEmpty" xml:space="preserve"><value>Enter the path of dota2.exe, or skip this step.</value></data>
+  <data name="Js.Setup.Dota.PathEmpty" xml:space="preserve"><value>Enter the location of dota2.exe, or skip this step.</value></data>
   <data name="Js.Setup.Dota.Adding" xml:space="preserve"><value>Adding...</value></data>
   <data name="Js.Setup.Dota.Loading" xml:space="preserve"><value>Loading items...</value></data>
   <data name="Js.Setup.Dota.Version" xml:space="preserve"><value>Client version {0} detected.</value></data>
@@ -252,14 +248,10 @@
   <data name="Js.Setup.PasswordRule" xml:space="preserve"><value>Use at least 10 characters for the password.</value></data>
   <data name="Js.Setup.PasswordMismatch" xml:space="preserve"><value>The two passwords do not match.</value></data>
   <data name="Js.Setup.ReadFailed" xml:space="preserve"><value>Could not read the current settings. Reload the page.</value></data>
-  <data name="Js.Setup.SteamCmdFound" xml:space="preserve"><value>Found: {0}</value></data>
-  <data name="Js.Setup.SteamCmdMissing" xml:space="preserve"><value>Not found: {0}</value></data>
   <data name="Js.Setup.AddressRejected" xml:space="preserve"><value>That address cannot be used.</value></data>
-  <data name="Js.Setup.NetworkUnchanged" xml:space="preserve"><value>Unchanged from the current settings</value></data>
-  <data name="Js.Setup.NetworkSummary" xml:space="preserve"><value>Advertised IP: {0}. Dedicated servers: {1}</value></data>
-  <data name="Js.Setup.Automatic" xml:space="preserve"><value>automatic</value></data>
-  <data name="Js.Setup.On" xml:space="preserve"><value>on</value></data>
-  <data name="Js.Setup.Off" xml:space="preserve"><value>off</value></data>
+  <data name="Js.Setup.NetworkUnchanged" xml:space="preserve"><value>Not changed</value></data>
+  <data name="Js.Setup.NetworkSummary" xml:space="preserve"><value>Server address: {0}</value></data>
+  <data name="Js.Setup.Automatic" xml:space="preserve"><value>Automatic</value></data>
   <data name="Js.Setup.Creating" xml:space="preserve"><value>Creating...</value></data>
   <data name="Js.Setup.FinishedAnnounce" xml:space="preserve"><value>Setup finished. You can go to the panel now.</value></data>
   <data name="Js.Setup.FinishFailed" xml:space="preserve"><value>Setup could not be completed.</value></data>

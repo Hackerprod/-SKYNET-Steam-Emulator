@@ -18,15 +18,13 @@ public class IndexModel : PageModel
     private readonly SteamApiStateService _state;
     private readonly GameServerSettingsService _settings;
     private readonly IConfiguration _configuration;
-    private readonly SteamCmdLocator _steamCmdLocator;
 
-    public IndexModel(SetupGate gate, SteamApiStateService state, GameServerSettingsService settings, IConfiguration configuration, SteamCmdLocator steamCmdLocator)
+    public IndexModel(SetupGate gate, SteamApiStateService state, GameServerSettingsService settings, IConfiguration configuration)
     {
         _gate = gate;
         _state = state;
         _settings = settings;
         _configuration = configuration;
-        _steamCmdLocator = steamCmdLocator;
     }
 
     private static readonly TimeSpan DotaStepTimeout = TimeSpan.FromSeconds(120);
@@ -75,22 +73,12 @@ public class IndexModel : PageModel
         }
 
         var current = _settings.Current;
-        var resolution = _steamCmdLocator.Resolve();
-        var steamCmd = resolution.Path ?? _steamCmdLocator.ManagedExe;
-        var steamCmdFound = resolution.Found;
 
         return new JsonResult(new
         {
             success = true,
             hostIps = GameServerSettingsService.GetHostIPv4Addresses(),
-            network = new
-            {
-                advertisedIp = current.AdvertisedServerIp,
-                dedicatedEnabled = current.DedicatedEnabled,
-                bindIp = current.DedicatedBindIp,
-                portStart = current.DedicatedPortStart
-            },
-            steamCmd = new { path = steamCmd, found = steamCmdFound }
+            network = new { advertisedIp = current.AdvertisedServerIp }
         });
     }
 
@@ -198,7 +186,6 @@ public class IndexModel : PageModel
             Confirm = form["confirm"].ToString(),
             NetworkChanged = form["networkChanged"].ToString() == "1",
             AdvertisedIp = form["advertisedIp"].ToString(),
-            DedicatedEnabled = form["dedicatedEnabled"].ToString() == "1",
             RemoteIp = SteamApiStateService.GetClientIp(Request)
         }, _settings, _gate, HttpContext.RequestAborted);
 

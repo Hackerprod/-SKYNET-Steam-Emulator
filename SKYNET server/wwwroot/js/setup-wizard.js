@@ -12,7 +12,7 @@
     var TOTAL = STEP_NAMES.length;
     var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
 
-    var state = { step: 1, username: '', advertisedIp: null, dedicatedEnabled: null, dotaExe: '', dotaVersion: 0, dotaItems: -1, dotaHeroes: 0 };
+    var state = { step: 1, username: '', advertisedIp: null, dotaExe: '', dotaVersion: 0, dotaItems: -1, dotaHeroes: 0 };
     var init = null;          // answer of ?handler=Init (needs the setup session)
     var busy = false;
     var finished = false;
@@ -28,7 +28,6 @@
             if (saved && typeof saved === 'object') {
                 ['username'].forEach(function (k) { if (typeof saved[k] === 'string') { state[k] = saved[k]; } });
                 if (typeof saved.advertisedIp === 'string') { state.advertisedIp = saved.advertisedIp; }
-                if (typeof saved.dedicatedEnabled === 'boolean') { state.dedicatedEnabled = saved.dedicatedEnabled; }
                 if (typeof saved.dotaExe === 'string') { state.dotaExe = saved.dotaExe; }
                 if (typeof saved.dotaVersion === 'number') { state.dotaVersion = saved.dotaVersion; }
                 if (typeof saved.dotaItems === 'number') { state.dotaItems = saved.dotaItems; }
@@ -266,11 +265,6 @@
         });
     }
 
-    function setSwitch(on) {
-        var sw = $('dedicatedSwitch');
-        sw.setAttribute('aria-checked', on ? 'true' : 'false');
-    }
-
     function paintChips() {
         var value = $('advertisedInput').value.trim();
         var chips = $('ipChips').querySelectorAll('button');
@@ -287,10 +281,6 @@
             if (!data) { setError('advertisedError', SN.t('Js.Setup.ReadFailed')); return; }
             var net = data.network;
             $('advertisedInput').value = state.advertisedIp !== null ? state.advertisedIp : net.advertisedIp;
-            setSwitch(state.dedicatedEnabled !== null ? state.dedicatedEnabled : net.dedicatedEnabled);
-            $('netBind').textContent = net.bindIp;
-            $('netPort').textContent = String(net.portStart);
-            $('netSteamCmd').textContent = SN.t(data.steamCmd.found ? 'Js.Setup.SteamCmdFound' : 'Js.Setup.SteamCmdMissing', data.steamCmd.path);
             var chips = $('ipChips');
             chips.textContent = '';
             data.hostIps.forEach(function (ip) {
@@ -314,12 +304,11 @@
 
     function networkDiffers() {
         if (!init) { return false; }
-        return $('advertisedInput').value.trim() !== init.network.advertisedIp || ($('dedicatedSwitch').getAttribute('aria-checked') === 'true') !== init.network.dedicatedEnabled;
+        return $('advertisedInput').value.trim() !== init.network.advertisedIp;
     }
 
     function wireNetwork() {
         $('advertisedInput').addEventListener('input', function () { setError('advertisedError', ''); paintChips(); });
-        $('dedicatedSwitch').addEventListener('click', function () { setSwitch($('dedicatedSwitch').getAttribute('aria-checked') !== 'true'); });
         $('networkForm').addEventListener('submit', function (event) {
             event.preventDefault();
             if (busy || !init) { return; }
@@ -333,7 +322,6 @@
                 if (common.stop || common.message) { setError('advertisedError', common.message || ''); return; }
                 if (result.data && result.data.success) {
                     state.advertisedIp = ip;
-                    state.dedicatedEnabled = $('dedicatedSwitch').getAttribute('aria-checked') === 'true';
                     saveStore();
                     show(4, true);
                     return;
@@ -343,8 +331,8 @@
             });
         });
         $('networkSkip').addEventListener('click', function () {
-            if (init) { $('advertisedInput').value = init.network.advertisedIp; setSwitch(init.network.dedicatedEnabled); paintChips(); }
-            state.advertisedIp = null; state.dedicatedEnabled = null; saveStore();
+            if (init) { $('advertisedInput').value = init.network.advertisedIp; paintChips(); }
+            state.advertisedIp = null; saveStore();
             show(4, true);
         });
     }
@@ -428,7 +416,7 @@
         $('sumUser').textContent = $('usernameInput').value.trim();
         var net = SN.t('Js.Setup.NetworkUnchanged');
         if (init && state.advertisedIp !== null && networkDiffers()) {
-            net = SN.t('Js.Setup.NetworkSummary', state.advertisedIp || SN.t('Js.Setup.Automatic'), SN.t(state.dedicatedEnabled ? 'Js.Setup.On' : 'Js.Setup.Off'));
+            net = SN.t('Js.Setup.NetworkSummary', state.advertisedIp || SN.t('Js.Setup.Automatic'));
         }
         $('sumNet').textContent = net;
         $('sumDota').textContent = state.dotaExe || SN.t('Js.Setup.Dota.NotSet');
@@ -457,8 +445,7 @@
                 password: $('passwordInput').value,
                 confirm: $('confirmInput').value,
                 networkChanged: changed ? '1' : '0',
-                advertisedIp: state.advertisedIp === null ? '' : state.advertisedIp,
-                dedicatedEnabled: state.dedicatedEnabled ? '1' : '0'
+                advertisedIp: state.advertisedIp === null ? '' : state.advertisedIp
             };
             setBusy(button, true, SN.t('Js.Setup.Creating'));
             api('POST', '?handler=Finish', fields).then(function (result) {

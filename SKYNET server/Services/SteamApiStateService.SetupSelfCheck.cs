@@ -276,9 +276,9 @@ public sealed partial class SteamApiStateService
             return (service, gate, settings, folder, session);
         }
 
-        FirstRunFinishRequest Req(string session, string username = "owner", string password = StrongPassword, bool network = false, string advertised = "", bool dedicated = true) => new()
+        FirstRunFinishRequest Req(string session, string username = "owner", string password = StrongPassword, bool network = false, string advertised = "") => new()
         {
-            SessionId = session, Username = username, Password = password, Confirm = password, NetworkChanged = network, AdvertisedIp = advertised, DedicatedEnabled = dedicated, RemoteIp = "10.0.0.1"
+            SessionId = session, Username = username, Password = password, Confirm = password, NetworkChanged = network, AdvertisedIp = advertised, RemoteIp = "10.0.0.1"
         };
 
         FirstRunFinishResult Finish(SteamApiStateService s, GameServerSettingsService settings, SetupGate gate, FirstRunFinishRequest request) =>
@@ -316,7 +316,7 @@ public sealed partial class SteamApiStateService
         var failWrite = Pending("fail-write");
         Directory.CreateDirectory(Path.Combine(failWrite.Folder, "appsettings.json")); // a folder where the file should be: the write fails
         var beforeNet = failWrite.Settings.Current;
-        r = Finish(failWrite.Service, failWrite.Settings, failWrite.Gate, Req(failWrite.Session, network: true, advertised: "10.1.1.1", dedicated: false));
+        r = Finish(failWrite.Service, failWrite.Settings, failWrite.Gate, Req(failWrite.Session, network: true, advertised: "10.1.1.1"));
         Check(r.Outcome == FirstRunFinishOutcome.Failed && r.Field == "network" && NothingCreated(failWrite.Service, failWrite.Gate) && failWrite.Settings.Current == beforeNet, "a failing settings write => clean error, no admin, settings unchanged");
 
         Check(!File.Exists(Path.Combine(failWrite.Folder, "appsettings.json.tmp")), "a failed settings write leaves no appsettings.json.tmp behind");
@@ -326,18 +326,18 @@ public sealed partial class SteamApiStateService
         File.WriteAllBytes(Path.Combine(failFlush.Folder, "appsettings.json"), originalSettings);
         failFlush.Service.SetupFlushOverride = () => throw new IOException("disk full");
         var flushBefore = failFlush.Settings.Current;
-        r = Finish(failFlush.Service, failFlush.Settings, failFlush.Gate, Req(failFlush.Session, network: true, advertised: "10.2.2.2", dedicated: false));
+        r = Finish(failFlush.Service, failFlush.Settings, failFlush.Gate, Req(failFlush.Session, network: true, advertised: "10.2.2.2"));
         Check(r.Outcome == FirstRunFinishOutcome.Failed && NothingCreated(failFlush.Service, failFlush.Gate), "a failing flush => no admin, no session, no active web user, still pending");
         Check(failFlush.Settings.Current == flushBefore && failFlush.Gate.IsSessionValid(failFlush.Session), "...and the settings are put back; the wizard can be retried with the same session");
         Check(File.ReadAllBytes(Path.Combine(failFlush.Folder, "appsettings.json")).AsSpan().SequenceEqual(originalSettings) && !File.Exists(Path.Combine(failFlush.Folder, "appsettings.json.tmp")), "...and appsettings.json has its exact original bytes again, with no .tmp left");
         failFlush.Service.SetupFlushOverride = () => { };
-        r = Finish(failFlush.Service, failFlush.Settings, failFlush.Gate, Req(failFlush.Session, network: true, advertised: "10.2.2.2", dedicated: false));
+        r = Finish(failFlush.Service, failFlush.Settings, failFlush.Gate, Req(failFlush.Session, network: true, advertised: "10.2.2.2"));
         Check(r.Outcome == FirstRunFinishOutcome.Done, "...and the retry then succeeds");
 
         var good = Pending("good", new Dictionary<string, string?> { ["Server:AdvertisedIp"] = "192.168.9.9", ["GameCoordinator:Dota:Dedicated:Enabled"] = "false", ["GameCoordinator:Dota:Dedicated:PortStart"] = "30000" });
-        Check(good.Settings.Current.AdvertisedServerIp == "192.168.9.9" && !good.Settings.Current.DedicatedEnabled && good.Settings.Current.DedicatedPortStart == 30000, "step 4 starts from the current configuration");
+        Check(good.Settings.Current.AdvertisedServerIp == "192.168.9.9" && !good.Settings.Current.DedicatedEnabled && good.Settings.Current.DedicatedPortStart == 30000, "the network step starts from the current configuration");
         var codeFile = good.Gate.LegacyCodeFilePath;
-        r = Finish(good.Service, good.Settings, good.Gate, Req(good.Session, network: true, advertised: "10.3.3.3", dedicated: true));
+        r = Finish(good.Service, good.Settings, good.Gate, Req(good.Session, network: true, advertised: "10.3.3.3"));
         var account = good.Service._state.WebAccounts.GetValueOrDefault("owner");
         var goodToken = r.AccessToken;
         Check(r.Outcome == FirstRunFinishOutcome.Done && account != null && account.IsAdmin, "a valid request creates the administrator");
@@ -345,15 +345,19 @@ public sealed partial class SteamApiStateService
         Check(account != null && VerifyPassword(StrongPassword, account.PasswordHash) && !VerifyPassword("wrong password!", account.PasswordHash), "...whose password hash verifies");
         Check(good.Service.IsWebAdmin(r.AccessToken) && account != null && good.Service._state.ActiveWebSteamId == account.SteamId, "...logged in with a valid session and set as the active web user");
         Check(!good.Gate.Pending && !File.Exists(codeFile) && !good.Gate.IsSessionValid(good.Session), "...the gate is closed, no code file exists, the setup session gone");
-        Check(good.Settings.Current.AdvertisedServerIp == "10.3.3.3" && good.Settings.Current.DedicatedEnabled && File.ReadAllText(Path.Combine(good.Folder, "appsettings.json")).Contains("10.3.3.3"), "...and the changed network settings applied and written");
+        Check(good.Settings.Current.AdvertisedServerIp == "10.3.3.3" && !good.Settings.Current.DedicatedEnabled && good.Settings.Current.DedicatedPortStart == 30000 && File.ReadAllText(Path.Combine(good.Folder, "appsettings.json")).Contains("10.3.3.3"), "...and only the advertised IP changed and was written: the dedicated settings (here disabled, port 30000) were left as they were");
         Check(good.Service.RegisterWeb("again", "pw", "10.0.0.1") is { IsAdmin: false }, "...after which registration works but never makes an admin");
 
         var skipped = Pending("skipped");
         r = Finish(skipped.Service, skipped.Settings, skipped.Gate, Req(skipped.Session));
-        Check(r.Outcome == FirstRunFinishOutcome.Done && !File.Exists(Path.Combine(skipped.Folder, "appsettings.json")), "skipping step 3 writes nothing (no settings file)");
+        Check(r.Outcome == FirstRunFinishOutcome.Done && !File.Exists(Path.Combine(skipped.Folder, "appsettings.json")), "skipping the network step writes nothing (no settings file)");
         var unchanged = Pending("unchanged");
-        r = Finish(unchanged.Service, unchanged.Settings, unchanged.Gate, Req(unchanged.Session, network: true, advertised: unchanged.Settings.Current.AdvertisedServerIp, dedicated: unchanged.Settings.Current.DedicatedEnabled));
-        Check(r.Outcome == FirstRunFinishOutcome.Done && !File.Exists(Path.Combine(unchanged.Folder, "appsettings.json")), "step 4 with the current values unchanged does not write the settings file");
+        r = Finish(unchanged.Service, unchanged.Settings, unchanged.Gate, Req(unchanged.Session, network: true, advertised: unchanged.Settings.Current.AdvertisedServerIp));
+        Check(r.Outcome == FirstRunFinishOutcome.Done && !File.Exists(Path.Combine(unchanged.Folder, "appsettings.json")), "the network step with the current IP unchanged does not write the settings file");
+        var defaults = Pending("defaults");
+        var defaultsBefore = defaults.Settings.Current;
+        r = Finish(defaults.Service, defaults.Settings, defaults.Gate, Req(defaults.Session, network: true, advertised: "10.5.5.5"));
+        Check(r.Outcome == FirstRunFinishOutcome.Done && defaults.Settings.Current.AdvertisedServerIp == "10.5.5.5" && defaults.Settings.Current.DedicatedEnabled && defaults.Settings.Current == defaultsBefore with { AdvertisedServerIp = "10.5.5.5" }, "setup never changes DedicatedEnabled or any dedicated setting: with the defaults it stays enabled and only the advertised IP differs");
 
         // ---- 6. lock after completion, concurrency, replay ------------------------------------------------------------
         r = Finish(good.Service, good.Settings, good.Gate, Req(good.Session, username: "second"));

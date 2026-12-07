@@ -124,9 +124,7 @@ async function flow(width, height, mobile, run) {
   await shot(page, `${tag}-3-network`); await layout(page, 'step 3', width);
   const chip = await page.$('#ipChips button');
   if (chip) { await chip.click(); check(await page.$eval('#ipChips button[aria-pressed=true]', e => e.textContent) === await page.$eval('#advertisedInput', e => e.value), `step 3 @${width}: an address chip fills the field`); }
-  const switchBefore = await page.$eval('#dedicatedSwitch', e => e.getAttribute('aria-checked'));
-  await page.click('#dedicatedSwitch');
-  check(await page.$eval('#dedicatedSwitch', e => e.getAttribute('aria-checked')) !== switchBefore, `step 3 @${width}: the switch toggles aria-checked`);
+  check(await page.evaluate(() => !document.getElementById('dedicatedSwitch') && !document.getElementById('netBind') && !document.getElementById('netPort') && !document.getElementById('netSteamCmd')), `step 3 @${width}: the network step has no dedicated switch and no bind, port or steamcmd rows`);
   await shot(page, `${tag}-3b-network-changed`);
   await page.focus('#advertisedInput'); await page.keyboard.press('Enter');
   await waitSel(page, '#step-4:not([hidden])', 'n2'); await sleep(600);
@@ -157,7 +155,7 @@ async function flow(width, height, mobile, run) {
   await page.click('#networkSkip'); await waitSel(page, '#step-4:not([hidden])', 'n5'); await sleep(300);
   check(await page.$eval('#dotaExeInput', e => e.value) === fakeExe, `step 4 @${width}: the added path is kept across a reload`);
   await page.click('#dotaSkip'); await waitSel(page, '#step-5:not([hidden])', 'n6'); await sleep(500);
-  check(await page.$eval('#sumNet', e => e.textContent.includes('Unchanged')), `review @${width}: a skipped network step is shown as unchanged`);
+  check(await page.$eval('#sumNet', e => e.textContent.includes('Not changed')), `review @${width}: a skipped network step is shown as unchanged`);
   await page.click('[data-edit="2"]'); await waitSel(page, '#step-2:not([hidden])', 'n7'); check((await page.$eval('#wizCaption', e => e.textContent)).includes('Step 2 of 5'), `review @${width}: Edit goes back to its step`);
   await page.focus('#confirmInput'); await page.keyboard.press('Enter'); await waitSel(page, '#step-3:not([hidden])', 'n8'); await page.click('#networkSkip'); await waitSel(page, '#step-4:not([hidden])', 'n9');
   await page.click('#step-4 [data-back]'); await waitSel(page, '#step-3:not([hidden])', 'n9b');

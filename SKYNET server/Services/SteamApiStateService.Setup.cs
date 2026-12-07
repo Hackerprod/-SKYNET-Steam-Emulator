@@ -38,7 +38,6 @@ public sealed class FirstRunFinishRequest
     /// <summary>True only when the person went through the network step and changed something; otherwise the settings are not touched at all.</summary>
     public bool NetworkChanged { get; init; }
     public string AdvertisedIp { get; init; } = string.Empty;
-    public bool DedicatedEnabled { get; init; } = true;
     public string? RemoteIp { get; init; }
 }
 
@@ -214,9 +213,9 @@ public sealed partial class SteamApiStateService
                     return new FirstRunFinishResult { Outcome = FirstRunFinishOutcome.Invalid, Field = "network", Message = $"'{request.AdvertisedIp.Trim()}' is not a valid IP address (four decimal numbers 0-255, or IPv6)." };
                 }
 
-                if (!string.Equals(advertised, before.AdvertisedServerIp, StringComparison.Ordinal) || request.DedicatedEnabled != before.DedicatedEnabled)
+                if (!string.Equals(advertised, before.AdvertisedServerIp, StringComparison.Ordinal))
                 {
-                    networkToApply = before with { AdvertisedServerIp = advertised, DedicatedEnabled = request.DedicatedEnabled };
+                    networkToApply = before with { AdvertisedServerIp = advertised };
                 }
             }
 

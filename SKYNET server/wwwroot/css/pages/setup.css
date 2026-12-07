@@ -363,85 +363,8 @@
   margin-top: .75rem;
 }
 
-.setup-row-4 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem;
-}
-
 .setup-box-6 {
   min-width: 0;
-}
-
-.setup-dedicated-label {
-  font-size: .875rem;
-  line-height: 1.25rem;
-  font-weight: 600;
-}
-
-.setup-dedicated-switch {
-  flex-shrink: 0;
-}
-.setup-dedicated-switch:focus-visible {
-  outline-style: solid;
-  outline-width: 2px;
-  outline-offset: 2px;
-  outline-color: #3b82f6;
-}
-
-.setup-grid {
-  display: grid;
-  grid-template-columns: repeat(1,minmax(0,1fr));
-  gap: .75rem;
-  font-size: .75rem;
-  line-height: 1rem;
-}
-@media (min-width: 640px) {
-  .setup-grid {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-  }
-}
-
-.setup-box-7 {
-  min-width: 0;
-  padding: .75rem;
-  border-radius: .5rem;
-  border-width: 1px;
-  border-color: #222;
-}
-
-.setup-net-bind {
-  margin-top: .25rem;
-  word-break: break-all;
-  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
-  color: #d1d5db;
-}
-
-.setup-net-port {
-  margin-top: .25rem;
-  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
-  color: #d1d5db;
-}
-
-.setup-box-8 {
-  min-width: 0;
-  padding: .75rem;
-  border-radius: .5rem;
-  border-width: 1px;
-  border-color: #222;
-}
-@media (min-width: 640px) {
-  .setup-box-8 {
-    grid-column: span 2/span 2;
-  }
-}
-
-.setup-net-steam-cmd {
-  margin-top: .25rem;
-  word-break: break-all;
-  color: #d1d5db;
 }
 
 .setup-back {
