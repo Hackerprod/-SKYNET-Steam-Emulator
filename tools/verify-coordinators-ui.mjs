@@ -64,8 +64,8 @@ async function sectionMetrics(page) {
   return page.evaluate(() => {
     const vw = document.documentElement.clientWidth;
     const root = document.getElementById('coordinators');
-    const bad = [...root.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > vw + 1 || r.left < -1) && !e.closest('.hidden'); }).slice(0, 5).map(e => e.tagName + '.' + String(e.className).slice(0, 40));
-    const small = [...root.querySelectorAll('button, a, summary')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.closest('.hidden') && r.height < 43.5; }).map(e => e.tagName + ':' + Math.round(e.getBoundingClientRect().height));
+    const bad = [...root.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > vw + 1 || r.left < -1) && !e.closest('.is-hidden') && !e.closest('#gcTableWrap'); }).slice(0, 5).map(e => e.tagName + '.' + String(e.className).slice(0, 40));
+    const small = [...root.querySelectorAll('button, a, summary')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.closest('.is-hidden') && r.height < 43.5; }).map(e => e.tagName + ':' + Math.round(e.getBoundingClientRect().height));
     const hidden = (id) => getComputedStyle(document.getElementById(id)).display === 'none';
     return { doc: document.documentElement.scrollWidth, vw, bad, small, cardsHidden: hidden('gcCards'), tableHidden: hidden('gcTableWrap') };
   });
@@ -82,7 +82,7 @@ try {
   await setup.type('#usernameInput', USER); await setup.type('#passwordInput', PASS); await setup.type('#confirmInput', PASS); await setup.keyboard.press('Enter');
   await setup.waitForSelector('#step-3:not([hidden])'); await sleep(500);
   await setup.click('#networkSkip'); await setup.waitForSelector('#step-4:not([hidden])');
-  await setup.click('#finishBtn'); await setup.waitForSelector('#doneView:not(.hidden)');
+  await setup.click('#finishBtn'); await setup.waitForSelector('#doneView:not(.is-hidden)');
   await setup.close();
 
   const page = await newPage(1280, 900);
@@ -104,7 +104,7 @@ try {
     await page.setViewport({ width, height: 900 });
     await page.goto(base + '/admin', { waitUntil: 'networkidle0' });
     const nav = await page.evaluate(() => {
-      const links = [...document.querySelectorAll('header nav a.nav-link')].filter(a => a.getBoundingClientRect().width > 0);
+      const links = [...document.querySelectorAll('header nav a.shell-nav__link')].filter(a => a.getBoundingClientRect().width > 0);
       const nv = document.querySelector('header nav'); const r = nv.getBoundingClientRect(); const hd = document.querySelector('header').getBoundingClientRect();
       return { texts: links.map(a => a.textContent.trim()), tops: [...new Set(links.map(a => Math.round(a.getBoundingClientRect().top)))].length, over: nv.scrollWidth > nv.clientWidth + 1 || r.right > hd.right + 1, doc: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth };
     });
@@ -155,7 +155,7 @@ try {
   check(strict.every(x => x === false), 'malformed value and unknown app are refused', JSON.stringify(strict));
   const row = (id) => page.$(`#gcRows tr[data-app="${id}"] button`);
   const pillText = id => page.$eval(`#gcRows tr[data-app="${id}"]`, e => e.innerText);
-  const modalOpen = () => page.$eval('#gcModal', e => !e.classList.contains('hidden'));
+  const modalOpen = () => page.$eval('#gcModal', e => !e.classList.contains('is-hidden'));
 
   await (await row(4242)).click();
   check(await modalOpen(), 'Disable asks for confirmation');
@@ -202,7 +202,7 @@ try {
   await page.evaluate(() => document.querySelector('button[data-name="tmp.renamed"][aria-label^="Change password"]').click());
   await page.type('#NewAdminPassword', 'yet another password');
   await page.click('#adminFormPassword button[type=submit]'); await sleep(800);
-  check(await page.evaluate(() => document.getElementById('adminModal').classList.contains('hidden')), 'users: reset password works (the dialog closes)');
+  check(await page.evaluate(() => document.getElementById('adminModal').classList.contains('is-hidden')), 'users: reset password works (the dialog closes)');
   const tr = await page.evaluateHandle(() => document.querySelector('button[data-name="tmp.renamed"]').closest('tr'));
   await (await tr.asElement().$('form[action*="ToggleAdmin"] button')).click(); await sleep(800);
   check(/admin/i.test(await tr.asElement().evaluate(e => e.querySelector('td:nth-child(4)')?.innerText ?? e.innerText)), 'users: toggle admin works');

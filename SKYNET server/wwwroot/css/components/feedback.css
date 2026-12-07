@@ -1,0 +1,68 @@
+/* Inline message box; pick a tone. */
+.ui-alert {
+  padding: .5rem .75rem;
+  border-radius: .5rem;
+  border-width: 1px;
+}
+
+.ui-alert--danger {
+  color: #f87171;
+  background-color: rgba(239,68,68,.1);
+  border-color: rgba(239,68,68,.3);
+}
+
+.ui-alert--warn {
+  color: #eab308;
+  background-color: rgba(234,179,8,.1);
+  border-color: rgba(234,179,8,.3);
+}
+
+.ui-alert--info {
+  color: #888;
+  border-color: #222;
+}
+
+.ui-alert--strong {
+  font-weight: 600;
+}
+
+.ui-alert--wrap {
+  overflow-wrap: break-word;
+}
+
+/* Progress track: pick a size and a surface. */
+.ui-progress {
+  overflow: hidden;
+  border-radius: 9999px;
+}
+
+.ui-progress--sm {
+  height: .375rem;
+}
+
+.ui-progress--md {
+  height: .5rem;
+}
+
+.ui-progress--lg {
+  height: .75rem;
+}
+
+.ui-progress--sunk {
+  background-color: #111;
+}
+
+.ui-progress--bordered {
+  width: 100%;
+  background-color: #222;
+}
+
+.ui-progress__bar {
+  background-color: #3b82f6;
+  transition: all .15s cubic-bezier(.4,0,.2,1);
+}
+
+.ui-progress__bar--fill {
+  height: 100%;
+  transition-duration: 1s;
+}

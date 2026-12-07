@@ -3,17 +3,17 @@
 @{
 }
 
-<div class="space-y-6">
+<div class="dota-box-6">
 <partial name="_StatusToast" model="Model" />
 
-    <section class="rounded-2xl border border-skynet-border bg-skynet-card p-6">
-        <p class="text-[10px] font-black uppercase tracking-[0.22em] text-skynet-accent">Dota</p>
-        <div class="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div class="min-w-0">
-                <h1 class="text-3xl font-black text-white">Dota 2</h1>
-                <p class="mt-2 max-w-2xl text-sm text-skynet-muted">@L["Admin.Dota.Subtitle"]</p>
+    <section class="ui-card dota-section">
+        <p class="ui-kicker">Dota</p>
+        <div class="dota-stack">
+            <div class="dota-box-7">
+                <h1 class="dota-heading">Dota 2</h1>
+                <p class="ui-note dota-subtitle">@L["Admin.Dota.Subtitle"]</p>
             </div>
-            <a asp-page="/Admin/GcConsole" class="h-11 shrink-0 inline-flex items-center justify-center rounded-lg border border-skynet-accent/20 bg-skynet-accent/10 px-5 text-xs font-black uppercase tracking-widest text-skynet-accent transition-all hover:bg-skynet-accent hover:text-white">@L["Admin.Dota.GcConsole"]</a>
+            <a asp-page="/Admin/GcConsole" class="ui-btn dota-gc-console">@L["Admin.Dota.GcConsole"]</a>
         </div>
     </section>
 
@@ -24,26 +24,26 @@
     <partial name="/Pages/Admin/Dota/_Items.cshtml" model="Model" />
     <partial name="/Pages/Admin/Dota/_Workshop.cshtml" model="Model" />
 
-    <div id="dotaBrowse" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/70 p-4" onclick="if(event.target===this)closeDotaBrowse()">
-        <div class="flex w-full max-w-lg max-h-[90dvh] flex-col rounded-2xl border border-skynet-border bg-skynet-card p-5" role="dialog" aria-modal="true" aria-labelledby="dotaBrowseTitle">
-            <div class="flex items-start justify-between gap-3">
-                <h2 id="dotaBrowseTitle" class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Dota.Browse.Title"]</h2>
-                <button type="button" onclick="closeDotaBrowse()" class="w-10 h-10 -mt-2 -mr-2 shrink-0 rounded-lg text-skynet-muted hover:text-white" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
+    <div id="dotaBrowse" class="ui-modal is-hidden" onclick="if(event.target===this)closeDotaBrowse()">
+        <div class="ui-card ui-dialog--list" role="dialog" aria-modal="true" aria-labelledby="dotaBrowseTitle">
+            <div class="dota-row-2">
+                <h2 id="dotaBrowseTitle" class="ui-title">@L["Admin.Dota.Browse.Title"]</h2>
+                <button type="button" onclick="closeDotaBrowse()" class="ui-icon-btn dota-btn" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
             </div>
-            <p class="mt-1 text-[11px] text-skynet-muted">@L["Admin.Dota.Browse.Hint"]</p>
-            <div class="mt-3 flex items-center gap-2">
-                <button type="button" id="dotaBrowseUp" onclick="dotaBrowseUp()" class="min-h-11 py-2 shrink-0 rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">@L["Admin.Common.Up"]</button>
-                <button type="button" onclick="loadDotaDir('')" class="min-h-11 py-2 shrink-0 rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">@L["Js.Admin.Common.Drives"]</button>
-                <p id="dotaBrowsePath" class="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-[11px] text-skynet-muted"></p>
+            <p class="dota-hint">@L["Admin.Dota.Browse.Hint"]</p>
+            <div class="dota-row-3">
+                <button type="button" id="dotaBrowseUp" onclick="dotaBrowseUp()" class="ui-btn ui-btn--outline ui-btn--md dota-dota-browse-up">@L["Admin.Common.Up"]</button>
+                <button type="button" onclick="loadDotaDir('')" class="ui-btn ui-btn--outline ui-btn--md dota-dota-browse-up">@L["Js.Admin.Common.Drives"]</button>
+                <p id="dotaBrowsePath" class="ui-browse-path"></p>
             </div>
-            <p id="dotaBrowseErr" class="mt-3 hidden rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400"></p>
-            <ul id="dotaBrowseList" class="mt-3 min-h-0 flex-1 max-h-[45dvh] overflow-y-auto divide-y divide-skynet-border rounded-lg border border-skynet-border bg-skynet-black"></ul>
-            <form method="post" asp-page-handler="SetDotaPath" OnComplete="onDotaPathSet" class="mt-4 space-y-3">
+            <p id="dotaBrowseErr" class="ui-alert ui-alert--danger ui-alert--strong dota-dota-browse-err is-hidden"></p>
+            <ul id="dotaBrowseList" class="ui-browse-list"></ul>
+            <form method="post" asp-page-handler="SetDotaPath" OnComplete="onDotaPathSet" class="dota-form">
                 <input type="hidden" id="dotaPickedExe" name="DotaExePath" value="" />
-                <p id="dotaPickedText" class="break-all font-mono text-[11px] text-skynet-muted">@L["Js.Admin.Dota.NoneSelected"]</p>
-                <div class="flex gap-3">
-                    <button type="button" onclick="closeDotaBrowse()" class="min-h-11 py-2 flex-1 rounded-lg border border-skynet-border text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">@L["Common.Action.Cancel"]</button>
-                    <button type="submit" id="dotaPickedBtn" disabled class="min-h-11 py-2 flex-1 rounded-lg bg-skynet-accent px-4 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-40">@L["Admin.Dota.Browse.UseThis"]</button>
+                <p id="dotaPickedText" class="dota-dota-picked-text">@L["Js.Admin.Dota.NoneSelected"]</p>
+                <div class="dota-row-4">
+                    <button type="button" onclick="closeDotaBrowse()" class="ui-btn ui-btn--outline dota-cancel">@L["Common.Action.Cancel"]</button>
+                    <button type="submit" id="dotaPickedBtn" disabled class="ui-btn ui-btn--primary ui-btn--dims ui-btn--md dota-dota-picked-btn">@L["Admin.Dota.Browse.UseThis"]</button>
                 </div>
             </form>
         </div>
@@ -63,8 +63,7 @@
     })();
     function showModalEl(id, show) {
         var el = document.getElementById(id);
-        el.classList.toggle('hidden', !show);
-        el.classList.toggle('flex', show);
+        el.classList.toggle('is-hidden', !show);
     }
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') { closeDotaBrowse(); } // i18n-ignore: key name
@@ -75,7 +74,7 @@
         if (data && data.hasImportDetails !== undefined && (data.success || data.importError)) {
             var byId = function (id) { return document.getElementById(id); };
             var set = function (id, v) { var e = byId(id); if (e && v !== undefined && v !== null) e.textContent = v; };
-            var show = function (id, on) { var e = byId(id); if (e) e.classList.toggle('hidden', !on); };
+            var show = function (id, on) { var e = byId(id); if (e) e.classList.toggle('is-hidden', !on); };
             set('dotaItemCount', data.itemCount);
             set('dotaHeroCount', data.heroCount);
             set('dotaImportAt', data.lastImportAt);
@@ -88,7 +87,7 @@
             var err = byId('dotaImportError');
             if (err) {
                 err.textContent = data.importError ? (err.getAttribute('data-prefix') || '') + data.importError : '';
-                err.classList.toggle('hidden', !data.importError);
+                err.classList.toggle('is-hidden', !data.importError);
             }
         }
         if (data && data.success) {
@@ -120,12 +119,12 @@
     }
     function closeDotaBrowse() {
         var el = document.getElementById('dotaBrowse');
-        if (el && !el.classList.contains('hidden')) { showModalEl('dotaBrowse', false); dotaBrowseSeq++; }
+        if (el && !el.classList.contains('is-hidden')) { showModalEl('dotaBrowse', false); dotaBrowseSeq++; }
     }
     function dotaBrowseError(text) {
         var el = document.getElementById('dotaBrowseErr');
         el.textContent = text || '';
-        el.classList.toggle('hidden', !text);
+        el.classList.toggle('is-hidden', !text);
     }
     function dotaBrowseUp() {
         loadDotaDir(dotaBrowseParent);
@@ -159,7 +158,7 @@
         list.textContent = '';
         if (!data.entries.length) {
             var empty = document.createElement('li');
-            empty.className = 'px-4 py-3 text-xs text-skynet-muted';
+            empty.className = 'ui-empty-row';
             empty.textContent = SN.t('Js.Admin.Common.NoFolders');
             list.appendChild(empty);
         }
@@ -168,12 +167,12 @@
             var b = document.createElement('button');
             b.type = 'button';
             var isFile = entry.type === 'file';
-            b.className = 'flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-sm transition ' +
-                (isFile ? 'bg-skynet-accent/10 text-skynet-accent font-bold' : 'text-zinc-200 hover:bg-skynet-dark/50');
+            b.className = 'dota-row ' +
+                (isFile ? 'dota-box' : 'dota-box-2');
             var icon = document.createElement('i');
-            icon.className = 'fas ' + (isFile ? 'fa-file' : entry.type === 'drive' ? 'fa-hdd' : 'fa-folder') + ' w-4 shrink-0 text-center';
+            icon.className = 'fas ' + (isFile ? 'fa-file' : entry.type === 'drive' ? 'fa-hdd' : 'fa-folder') + ' dota-box-3';
             var label = document.createElement('span');
-            label.className = 'min-w-0 break-all';
+            label.className = 'dota-box-4';
             label.textContent = entry.name;
             b.appendChild(icon);
             b.appendChild(label);
@@ -183,7 +182,7 @@
         });
         if (data.truncated) {
             var more = document.createElement('li');
-            more.className = 'px-4 py-3 text-xs text-skynet-muted';
+            more.className = 'ui-empty-row';
             more.textContent = SN.t('Js.Admin.Common.ListTruncated');
             list.appendChild(more);
         }
@@ -203,3 +202,7 @@
     }
 
 </script>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/pages/admin-dota.css" asp-append-version="true" />
+}

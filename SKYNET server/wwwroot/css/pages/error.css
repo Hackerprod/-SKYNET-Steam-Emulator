@@ -1,0 +1,43 @@
+.page-box > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1.5rem;
+  margin-bottom: 0;
+}
+
+.page-box-2 {
+  padding: 2rem;
+  background-color: rgba(239,68,68,.1);
+  border-radius: 1rem;
+  border-width: 1px;
+  border-color: rgba(239,68,68,.3);
+}
+
+.page-title {
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 900;
+  color: #fff;
+}
+
+.page-message {
+  margin-top: .5rem;
+  color: #888;
+}
+
+.page-box-3 {
+  margin-top: 1rem;
+  padding: 1rem;
+}
+
+.page-box-4 {
+  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
+  color: #3b82f6;
+}
+
+.page-box-5 {
+  padding: 2rem;
+}
+
+.page-body {
+  margin-top: 1rem;
+  color: #888;
+}

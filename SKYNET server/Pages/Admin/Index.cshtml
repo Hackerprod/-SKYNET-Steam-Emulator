@@ -3,15 +3,15 @@
 @{
 }
 
-<div class="space-y-6">
+<div class="adm-box">
 <partial name="_StatusToast" model="Model" />
 
-    <section class="rounded-2xl border border-skynet-border bg-skynet-card p-6">
-        <p class="text-[10px] font-black uppercase tracking-[0.22em] text-skynet-accent">@L["Layout.Nav.Admin"]</p>
-        <div class="mt-3 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <section class="ui-card adm-section">
+        <p class="ui-kicker">@L["Layout.Nav.Admin"]</p>
+        <div class="ui-section-head">
             <div>
-                <h1 class="text-3xl font-black text-white">@L["Admin.Index.Title"]</h1>
-                <p class="mt-2 max-w-2xl text-sm text-skynet-muted">@L["Admin.Index.Subtitle"]</p>
+                <h1 class="adm-title">@L["Admin.Index.Title"]</h1>
+                <p class="ui-note adm-subtitle">@L["Admin.Index.Subtitle"]</p>
             </div>
             @{
                 var uptime = DateTime.UtcNow - Model.Overview.ServerStartTime;
@@ -21,98 +21,98 @@
                         ? L["Admin.Index.Uptime.Hours", (int)uptime.TotalHours, uptime.Minutes].Value
                         : L["Admin.Index.Uptime.Minutes", uptime.Minutes, uptime.Seconds].Value;
             }
-                <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
-                    <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
-                        <p class="break-words text-xl font-black leading-tight text-white sm:text-2xl">@Model.Overview.Users.Count</p>
-                        <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@L["Admin.Index.Tile.Users"]</p>
+                <div class="adm-grid">
+                    <div class="ui-well adm-box-2">
+                        <p class="adm-text">@Model.Overview.Users.Count</p>
+                        <p class="ui-meta">@L["Admin.Index.Tile.Users"]</p>
                     </div>
-                    <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
-                        <p class="break-words text-xl font-black leading-tight text-white sm:text-2xl">@Model.Overview.Lobbies.Count</p>
-                        <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@L["Admin.Index.Tile.Lobbies"]</p>
+                    <div class="ui-well adm-box-2">
+                        <p class="adm-text">@Model.Overview.Lobbies.Count</p>
+                        <p class="ui-meta">@L["Admin.Index.Tile.Lobbies"]</p>
                     </div>
-                    <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
-                        <p class="break-words text-xl font-black leading-tight text-white sm:text-2xl">@Model.Overview.GameServers.Count</p>
-                        <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@L["Admin.Index.Tile.Servers"]</p>
+                    <div class="ui-well adm-box-2">
+                        <p class="adm-text">@Model.Overview.GameServers.Count</p>
+                        <p class="ui-meta">@L["Admin.Index.Tile.Servers"]</p>
                     </div>
-                    <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 text-center">
-                        <p class="break-words text-xl font-black leading-tight text-white sm:text-2xl">@uptimeStr</p>
-                        <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@L["Admin.Index.Tile.Uptime"]</p>
+                    <div class="ui-well adm-box-2">
+                        <p class="adm-text">@uptimeStr</p>
+                        <p class="ui-meta">@L["Admin.Index.Tile.Uptime"]</p>
                     </div>
                 </div>
         </div>
     </section>
 
     <section>
-        <div class="rounded-2xl border border-skynet-border bg-skynet-card">
-            <div class="flex items-center justify-between gap-3 border-b border-skynet-border px-5 py-4">
-                <div class="min-w-0">
-                    <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Index.Users.Title"]</h2>
-                    <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Index.Users.Subtitle"]</p>
+        <div class="ui-card">
+            <div class="ui-card__header adm-row">
+                <div class="adm-box-3">
+                    <h2 class="ui-title">@L["Admin.Index.Users.Title"]</h2>
+                    <p class="ui-hint ui-hint--below">@L["Admin.Index.Users.Subtitle"]</p>
                 </div>
-                <button type="button" onclick="openUserModal('create')" class="min-h-10 py-2 shrink-0 rounded-lg bg-skynet-accent px-4 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all"><i class="fas fa-plus mr-1"></i> @L["Admin.Index.Users.New"]</button>
+                <button type="button" onclick="openUserModal('create')" class="ui-btn ui-btn--primary adm-btn"><i class="fas fa-plus adm-icon"></i> @L["Admin.Index.Users.New"]</button>
             </div>
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-skynet-border text-sm max-sm:block">
-                    <thead class="max-sm:hidden bg-skynet-black text-[10px] uppercase tracking-widest text-skynet-muted">
+            <div class="adm-box-4">
+                <table class="adm-table">
+                    <thead class="adm-box-5">
                         <tr>
-                            <th class="px-4 py-3 text-left">@L["Admin.Index.Table.User"]</th>
-                            <th class="hidden sm:table-cell px-4 py-3 text-left">SteamID</th>
-                            <th class="px-4 py-3 text-left">AccountID</th>
-                            <th class="px-4 py-3 text-left">@L["Admin.Index.Table.Role"]</th>
-                            <th class="px-4 py-3 text-right">@L["Admin.Index.Table.Actions"]</th>
+                            <th class="adm-user">@L["Admin.Index.Table.User"]</th>
+                            <th class="adm-cell">SteamID</th>
+                            <th class="adm-user">AccountID</th>
+                            <th class="adm-user">@L["Admin.Index.Table.Role"]</th>
+                            <th class="adm-actions">@L["Admin.Index.Table.Actions"]</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-skynet-border max-sm:block">
+                    <tbody class="adm-box-6">
                         @foreach (var user in Model.Overview.Users)
                         {
                             var userAccount = Model.Overview.Accounts.FirstOrDefault(a => a.SteamId == user.SteamId);
                             var isAdminUser = userAccount?.IsAdmin == true;
                             var adminCount = Model.Overview.Accounts.Count(a => a.IsAdmin);
 
-                            <tr class="text-zinc-300 hover:bg-skynet-dark/50 transition max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-y-2 max-sm:px-4 max-sm:py-3">
-                                <td class="px-4 py-3 max-sm:flex-1 max-sm:min-w-0 max-sm:p-0">
-                                    <div class="flex items-center gap-3">
-                                        <img src="/api/users/@user.SteamId/avatar" alt="" class="w-9 h-9 rounded-lg border border-skynet-border object-cover bg-skynet-black" />
-                                        <div class="min-w-0">
-                                            <span class="block break-words font-bold text-white sm:truncate">@user.PersonaName</span>
-                                            <span class="block font-mono text-[10px] text-skynet-muted sm:hidden">@user.SteamId</span>
-                                            <span class="block text-[10px] text-skynet-muted sm:hidden">AccountID @user.AccountId</span>
+                            <tr class="adm-row-2">
+                                <td class="adm-cell-2">
+                                    <div class="adm-row-3">
+                                        <img src="/api/users/@user.SteamId/avatar" alt="" class="adm-img" />
+                                        <div class="adm-box-3">
+                                            <span class="adm-label">@user.PersonaName</span>
+                                            <span class="adm-label-2">@user.SteamId</span>
+                                            <span class="adm-label-3">AccountID @user.AccountId</span>
                                         </div>
                                     </div>
                                 </td>
-                                <td class="hidden sm:table-cell px-4 py-3 font-mono text-xs">@user.SteamId</td>
-                                <td class="px-4 py-3 max-sm:hidden">@user.AccountId</td>
-                                <td class="px-4 py-3 max-sm:self-start max-sm:p-0 max-sm:pt-0.5">
+                                <td class="adm-cell-3">@user.SteamId</td>
+                                <td class="adm-cell-4">@user.AccountId</td>
+                                <td class="adm-cell-5">
                                     @if (isAdminUser)
                                     {
-                                        <span data-role="admin" class="rounded bg-skynet-accent/10 border border-skynet-accent/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-accent">@L["Js.Admin.Index.RoleAdmin"]</span>
+                                        <span data-role="admin" class="ui-badge adm-role-admin">@L["Js.Admin.Index.RoleAdmin"]</span>
                                     }
                                     else
                                     {
-                                        <span data-role="user" class="rounded border border-skynet-border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Js.Admin.Index.RoleUser"]</span>
+                                        <span data-role="user" class="ui-badge ui-badge--muted">@L["Js.Admin.Index.RoleUser"]</span>
                                     }
                                 </td>
-                                <td class="px-4 py-3 max-sm:w-full max-sm:p-0">
-                                    <div class="flex flex-wrap items-center justify-end gap-2 sm:min-w-[11rem]">
-                                        <button type="button" data-steamid="@user.SteamId" data-name="@user.PersonaName" onclick="openUserModal('edit', this)" class="w-10 h-10 sm:w-8 sm:h-8 rounded-lg border border-skynet-border text-skynet-muted hover:border-skynet-accent hover:text-skynet-accent flex items-center justify-center transition" title="@L["Admin.Index.Action.Rename"]" aria-label="@L["Admin.Index.Action.RenameAria", user.PersonaName]">
-                                            <i class="fas fa-pen text-[11px]"></i>
+                                <td class="adm-cell-6">
+                                    <div class="adm-row-4">
+                                        <button type="button" data-steamid="@user.SteamId" data-name="@user.PersonaName" onclick="openUserModal('edit', this)" class="adm-btn-2" title="@L["Admin.Index.Action.Rename"]" aria-label="@L["Admin.Index.Action.RenameAria", user.PersonaName]">
+                                            <i class="fas fa-pen adm-icon-2"></i>
                                         </button>
-                                        <button type="button" data-steamid="@user.SteamId" data-name="@user.PersonaName" onclick="openUserModal('password', this)" class="w-10 h-10 sm:w-8 sm:h-8 rounded-lg border border-skynet-border text-skynet-muted hover:border-skynet-accent hover:text-skynet-accent flex items-center justify-center transition" title="@L["Admin.Index.Action.Password"]" aria-label="@L["Admin.Index.Action.PasswordAria", user.PersonaName]">
-                                            <i class="fas fa-key text-[11px]"></i>
+                                        <button type="button" data-steamid="@user.SteamId" data-name="@user.PersonaName" onclick="openUserModal('password', this)" class="adm-btn-2" title="@L["Admin.Index.Action.Password"]" aria-label="@L["Admin.Index.Action.PasswordAria", user.PersonaName]">
+                                            <i class="fas fa-key adm-icon-2"></i>
                                         </button>
                                         @if (userAccount != null)
                                         {
                                             <form method="post" asp-page-handler="ToggleAdmin" OnComplete="onAdminToggleAdmin">
                                                 <input type="hidden" name="ToggleAdminSteamId" value="@user.SteamId" />
-                                                <button type="submit" aria-label="@(isAdminUser ? L["Js.Admin.Index.RemoveAdmin"] : L["Js.Admin.Index.MakeAdmin"])" class="w-10 h-10 sm:w-8 sm:h-8 rounded-lg @(isAdminUser ? "bg-yellow-500/10 text-yellow-500 border border-yellow-500/20 hover:bg-yellow-500 hover:text-white" : "bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/20 hover:bg-skynet-accent hover:text-white") flex items-center justify-center transition text-xs" title="@(isAdminUser ? L["Js.Admin.Index.RemoveAdmin"] : L["Js.Admin.Index.MakeAdmin"])">
-                                                    <i class="fas fa-crown text-[10px]"></i>
+                                                <button type="submit" aria-label="@(isAdminUser ? L["Js.Admin.Index.RemoveAdmin"] : L["Js.Admin.Index.MakeAdmin"])" class="@(isAdminUser ? "adm-icon-btn-remove-admin" : "adm-icon-btn-make-admin")" title="@(isAdminUser ? L["Js.Admin.Index.RemoveAdmin"] : L["Js.Admin.Index.MakeAdmin"])">
+                                                    <i class="fas fa-crown adm-icon-3"></i>
                                                 </button>
                                             </form>
                                         }
                                         <form method="post" asp-page-handler="DeleteUser" OnComplete="onAdminDeleteUser">
                                             <input type="hidden" name="DeleteSteamId" value="@user.SteamId" />
-                                            <button type="button" data-name="@user.PersonaName" onclick="showConfirm(SN.t('Js.Admin.Index.DeleteTitle'),SN.t('Js.Admin.Index.DeleteBody',this.dataset.name),SN.t('Js.Admin.Common.Delete'),'bg-red-500 text-white hover:bg-red-600',function(){this.closest('form').requestSubmit()}.bind(this))" aria-label="@L["Admin.Index.Action.DeleteAria", user.PersonaName]" class="w-10 h-10 sm:w-8 sm:h-8 rounded-lg bg-red-500/10 text-red-500 border border-red-500/20 flex items-center justify-center hover:bg-red-500 hover:text-white transition text-xs" title="@L["Admin.Index.Action.Delete"]" @(isAdminUser && adminCount <= 1 ? "disabled" : "")>
-                                                <i class="fas fa-trash text-[10px]"></i>
+                                            <button type="button" data-name="@user.PersonaName" onclick="showConfirm(SN.t('Js.Admin.Index.DeleteTitle'),SN.t('Js.Admin.Index.DeleteBody',this.dataset.name),SN.t('Js.Admin.Common.Delete'),'danger',function(){this.closest('form').requestSubmit()}.bind(this))" aria-label="@L["Admin.Index.Action.DeleteAria", user.PersonaName]" class="adm-btn-3" title="@L["Admin.Index.Action.Delete"]" @(isAdminUser && adminCount <= 1 ? "disabled" : "")>
+                                                <i class="fas fa-trash adm-icon-3"></i>
                                             </button>
                                         </form>
                                     </div>
@@ -125,16 +125,16 @@
         </div>
     </section>
 
-    <section class="rounded-2xl border border-skynet-border bg-skynet-card">
-        <div class="border-b border-skynet-border px-5 py-4">
-            <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Index.Network.Title"]</h2>
-            <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Index.Network.Intro"]</p>
+    <section class="ui-card">
+        <div class="ui-card__header">
+            <h2 class="ui-title">@L["Admin.Index.Network.Title"]</h2>
+            <p class="ui-hint ui-hint--below">@L["Admin.Index.Network.Intro"]</p>
         </div>
-        <form method="post" asp-page-handler="GameServerSettings" OnComplete="onGameServerSettings" class="p-5 space-y-5">
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <form method="post" asp-page-handler="GameServerSettings" OnComplete="onGameServerSettings" class="adm-form">
+            <div class="adm-grid-2">
                 <div>
-                    <label asp-for="GsAdvertisedIp" class="block text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Admin.Index.Network.Advertised"] <span class="text-skynet-muted/60 normal-case tracking-normal">@L["Admin.Index.Network.AdvertisedHint"]</span></label>
-                    <input asp-for="GsAdvertisedIp" list="hostAddressList" autocomplete="off" class="mt-2 w-full px-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border font-mono transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="10.0.0.1" />
+                    <label asp-for="GsAdvertisedIp" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Index.Network.Advertised"] <span class="adm-advertised-hint">@L["Admin.Index.Network.AdvertisedHint"]</span></label>
+                    <input asp-for="GsAdvertisedIp" list="hostAddressList" autocomplete="off" class="ui-input ui-input--md adm-field" placeholder="10.0.0.1" />
                     <datalist id="hostAddressList">
                         @foreach (var addr in Model.Overview.HostAddresses)
                         {
@@ -143,69 +143,69 @@
                     </datalist>
                     @if (Model.Overview.HostAddresses.Count > 0)
                     {
-                        <div class="mt-2 flex flex-wrap gap-2">
+                        <div class="adm-row-5">
                             @foreach (var addr in Model.Overview.HostAddresses)
                             {
-                                <button type="button" onclick="document.getElementById('GsAdvertisedIp').value='@addr'" class="rounded-md border border-skynet-border bg-skynet-black px-2 py-1 text-[11px] font-mono text-skynet-muted hover:border-skynet-accent hover:text-skynet-accent transition">@addr</button>
+                                <button type="button" onclick="document.getElementById('GsAdvertisedIp').value='@addr'" class="adm-btn-4">@addr</button>
                             }
                         </div>
                     }
                 </div>
                 <div>
-                    <label asp-for="GsBindIp" class="block text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Admin.Index.Network.Bind"] <span class="text-skynet-muted/60 normal-case tracking-normal">@L["Admin.Index.Network.BindHint"]</span></label>
-                    <input asp-for="GsBindIp" autocomplete="off" class="mt-2 w-full px-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border font-mono transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="0.0.0.0" />
-                    <label asp-for="GsPortStart" class="mt-4 block text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Admin.Index.Network.PortStart"]</label>
-                    <input asp-for="GsPortStart" type="number" min="1024" max="65534" class="mt-2 w-full px-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border font-mono transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="27025" />
+                    <label asp-for="GsBindIp" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Index.Network.Bind"] <span class="adm-advertised-hint">@L["Admin.Index.Network.BindHint"]</span></label>
+                    <input asp-for="GsBindIp" autocomplete="off" class="ui-input ui-input--md adm-field" placeholder="0.0.0.0" />
+                    <label asp-for="GsPortStart" class="ui-eyebrow ui-eyebrow--block adm-port-start">@L["Admin.Index.Network.PortStart"]</label>
+                    <input asp-for="GsPortStart" type="number" min="1024" max="65534" class="ui-input ui-input--md adm-field" placeholder="27025" />
                 </div>
             </div>
-            <div class="flex flex-wrap items-center gap-6">
-                <label class="flex items-center gap-2 text-sm text-skynet-muted cursor-pointer">
-                    <input asp-for="GsDedicatedEnabled" class="h-5 w-5 sm:h-4 sm:w-4 rounded border-skynet-border bg-skynet-black text-skynet-accent focus:ring-skynet-accent" />
+            <div class="adm-row-6">
+                <label class="adm-label-4">
+                    <input asp-for="GsDedicatedEnabled" class="adm-field-2" />
                     <span>@L["Admin.Index.Network.Dedicated"]</span>
                 </label>
-                <span class="text-xs text-skynet-muted/60">@L["Admin.Index.Network.InsecureBefore"] <span class="font-mono">-insecure</span> @L["Admin.Index.Network.InsecureAfter"]</span>
-                <button type="submit" class="ml-auto rounded-lg bg-skynet-accent px-5 py-3 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all">@L["Common.Action.Save"]</button>
+                <span class="adm-insecure-before">@L["Admin.Index.Network.InsecureBefore"] <span class="adm-label-5">-insecure</span> @L["Admin.Index.Network.InsecureAfter"]</span>
+                <button type="submit" class="ui-btn ui-btn--primary adm-save">@L["Common.Action.Save"]</button>
             </div>
         </form>
     </section>
     <partial name="_Coordinators" model="Model.CoordinatorsState" />
 
-    <div id="adminModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/70 p-4" onclick="if(event.target===this)closeAdminModal()">
-        <div class="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-skynet-border bg-skynet-card p-5" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
-            <div class="flex items-start justify-between gap-3">
-                <h2 id="adminModalTitle" class="text-sm font-black uppercase tracking-widest text-white"></h2>
-                <button type="button" onclick="closeAdminModal()" class="w-10 h-10 -mt-2 -mr-2 shrink-0 rounded-lg text-skynet-muted hover:text-white" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
+    <div id="adminModal" class="ui-modal is-hidden" onclick="if(event.target===this)closeAdminModal()">
+        <div class="ui-card ui-dialog--form" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
+            <div class="adm-row-7">
+                <h2 id="adminModalTitle" class="ui-title"></h2>
+                <button type="button" onclick="closeAdminModal()" class="ui-icon-btn adm-btn-5" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
             </div>
-            <p id="adminModalMsg" class="mt-3 hidden rounded-lg border px-3 py-2 text-xs font-semibold"></p>
+            <p id="adminModalMsg" class="ui-alert ui-alert--strong adm-modal-msg-error is-hidden"></p>
 
-            <form id="adminFormCreate" method="post" asp-page-handler="CreateAccount" OnComplete="onAdminCreateAccount" class="hidden mt-4 space-y-4">
+            <form id="adminFormCreate" method="post" asp-page-handler="CreateAccount" OnComplete="onAdminCreateAccount" class="adm-admin-form-create is-hidden">
                 <div>
-                    <label for="CreateUsername" class="block text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Auth.Common.Username"]</label>
-                    <input asp-for="CreateUsername" autocomplete="off" class="mt-2 w-full h-11 px-4 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="johndoe" />
+                    <label for="CreateUsername" class="ui-eyebrow ui-eyebrow--block">@L["Auth.Common.Username"]</label>
+                    <input asp-for="CreateUsername" autocomplete="off" class="ui-input ui-input--touch adm-field-3" placeholder="johndoe" />
                 </div>
                 <div>
-                    <label for="CreatePassword" class="block text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Auth.Common.Password"]</label>
-                    <input asp-for="CreatePassword" type="password" autocomplete="new-password" class="mt-2 w-full h-11 px-4 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="••••••••" />
+                    <label for="CreatePassword" class="ui-eyebrow ui-eyebrow--block">@L["Auth.Common.Password"]</label>
+                    <input asp-for="CreatePassword" type="password" autocomplete="new-password" class="ui-input ui-input--touch adm-field-3" placeholder="••••••••" />
                 </div>
-                <button type="submit" class="min-h-11 py-2 w-full rounded-lg bg-white text-skynet-black px-4 text-xs font-black uppercase tracking-widest hover:bg-gray-200 transition-all">@L["Admin.Index.Modal.Create"]</button>
+                <button type="submit" class="ui-btn ui-btn--light ui-btn--block ui-btn--md">@L["Admin.Index.Modal.Create"]</button>
             </form>
 
-            <form id="adminFormRename" method="post" asp-page-handler="Persona" OnComplete="onAdminRename" class="hidden mt-4 space-y-4">
+            <form id="adminFormRename" method="post" asp-page-handler="Persona" OnComplete="onAdminRename" class="adm-admin-form-create is-hidden">
                 <input type="hidden" name="TargetSteamId" value="" />
                 <div>
-                    <label for="TargetPersonaName" class="block text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Admin.Index.Modal.NewName"]</label>
-                    <input asp-for="TargetPersonaName" autocomplete="off" class="mt-2 w-full h-11 px-4 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="@L["Admin.Index.Modal.NamePlaceholder"]" />
+                    <label for="TargetPersonaName" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Index.Modal.NewName"]</label>
+                    <input asp-for="TargetPersonaName" autocomplete="off" class="ui-input ui-input--touch adm-field-3" placeholder="@L["Admin.Index.Modal.NamePlaceholder"]" />
                 </div>
-                <button type="submit" class="min-h-11 py-2 w-full rounded-lg bg-white text-skynet-black px-4 text-xs font-black uppercase tracking-widest hover:bg-gray-200 transition-all">@L["Admin.Index.Action.Rename"]</button>
+                <button type="submit" class="ui-btn ui-btn--light ui-btn--block ui-btn--md">@L["Admin.Index.Action.Rename"]</button>
             </form>
 
-            <form id="adminFormPassword" method="post" asp-page-handler="ResetPassword" OnComplete="onAdminResetPassword" class="hidden mt-4 space-y-4">
+            <form id="adminFormPassword" method="post" asp-page-handler="ResetPassword" OnComplete="onAdminResetPassword" class="adm-admin-form-create is-hidden">
                 <input type="hidden" name="ResetTargetSteamId" value="" />
                 <div>
-                    <label for="NewAdminPassword" class="block text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Admin.Index.Modal.NewPassword"]</label>
-                    <input asp-for="NewAdminPassword" type="password" autocomplete="new-password" class="mt-2 w-full h-11 px-4 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="@L["Admin.Index.Modal.NewPassword"]" />
+                    <label for="NewAdminPassword" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Index.Modal.NewPassword"]</label>
+                    <input asp-for="NewAdminPassword" type="password" autocomplete="new-password" class="ui-input ui-input--touch adm-field-3" placeholder="@L["Admin.Index.Modal.NewPassword"]" />
                 </div>
-                <button type="submit" class="min-h-11 py-2 w-full rounded-lg bg-white text-skynet-black px-4 text-xs font-black uppercase tracking-widest hover:bg-gray-200 transition-all">@L["Admin.Index.Action.Password"]</button>
+                <button type="submit" class="ui-btn ui-btn--light ui-btn--block ui-btn--md">@L["Admin.Index.Action.Password"]</button>
             </form>
         </div>
     </div>
@@ -227,8 +227,7 @@
     }
     function showModalEl(id, show) {
         var el = document.getElementById(id);
-        el.classList.toggle('hidden', !show);
-        el.classList.toggle('flex', show);
+        el.classList.toggle('is-hidden', !show);
     }
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') { closeAdminModal(); } // i18n-ignore: key name
@@ -237,14 +236,13 @@
     // ---- users modal ----
     function adminModalMsg(text, ok) {
         var el = document.getElementById('adminModalMsg');
-        if (!text) { el.classList.add('hidden'); return; }
+        if (!text) { el.classList.add('is-hidden'); return; }
         el.textContent = text;
-        el.className = 'mt-3 rounded-lg border px-3 py-2 text-xs font-semibold ' +
-            (ok ? 'border-green-500/30 bg-green-500/10 text-green-400' : 'border-red-500/30 bg-red-500/10 text-red-400');
+        el.className = ok ? 'ui-alert ui-alert--strong adm-modal-msg-ok' : 'ui-alert ui-alert--danger ui-alert--strong adm-modal-msg-error';
     }
     function openUserModal(mode, btn) {
         var forms = { create: 'adminFormCreate', edit: 'adminFormRename', password: 'adminFormPassword' };
-        Object.keys(forms).forEach(function (k) { document.getElementById(forms[k]).classList.toggle('hidden', k !== mode); });
+        Object.keys(forms).forEach(function (k) { document.getElementById(forms[k]).classList.toggle('is-hidden', k !== mode); });
         adminModalMsg('');
         var title = document.getElementById('adminModalTitle');
         var name = btn && btn.dataset ? btn.dataset.name : '';
@@ -269,7 +267,7 @@
     }
     function closeAdminModal() {
         var el = document.getElementById('adminModal');
-        if (el && !el.classList.contains('hidden')) { showModalEl('adminModal', false); }
+        if (el && !el.classList.contains('is-hidden')) { showModalEl('adminModal', false); }
     }
 
     // ---- users ----
@@ -296,7 +294,6 @@
             adminModalMsg(data && data.message ? data.message : SN.t('Js.Admin.Index.ResetFailed'), false);
         }
     }
-    var ADMIN_ICON_BTN = 'w-10 h-10 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition text-xs ';
     function onAdminToggleAdmin(data, form) {
         if (data && data.success) {
             showToast(data.message, 'success');
@@ -307,22 +304,22 @@
             var wasAdmin = badge && badge.dataset.role === 'admin';
             if (badge) {
                 if (wasAdmin) {
-                    badge.className = 'rounded border border-skynet-border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-muted';
+                    badge.className = 'ui-badge ui-badge--muted';
                     badge.textContent = SN.t('Js.Admin.Index.RoleUser');
                     badge.dataset.role = 'user';
                 } else {
-                    badge.className = 'rounded bg-skynet-accent/10 border border-skynet-accent/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-accent';
+                    badge.className = 'ui-badge adm-role-admin';
                     badge.textContent = SN.t('Js.Admin.Index.RoleAdmin');
                     badge.dataset.role = 'admin';
                 }
             }
             if (btn) {
                 if (wasAdmin) {
-                    btn.className = ADMIN_ICON_BTN + 'bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/20 hover:bg-skynet-accent hover:text-white';
+                    btn.className = 'adm-icon-btn-make-admin';
                     btn.title = SN.t('Js.Admin.Index.MakeAdmin');
                     btn.setAttribute('aria-label', SN.t('Js.Admin.Index.MakeAdmin'));
                 } else {
-                    btn.className = ADMIN_ICON_BTN + 'bg-yellow-500/10 text-yellow-500 border border-yellow-500/20 hover:bg-yellow-500 hover:text-white';
+                    btn.className = 'adm-icon-btn-remove-admin';
                     btn.title = SN.t('Js.Admin.Index.RemoveAdmin');
                     btn.setAttribute('aria-label', SN.t('Js.Admin.Index.RemoveAdmin'));
                 }
@@ -353,3 +350,8 @@
         }
     }
 </script>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/pages/admin.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/pages/admin-gc.css" asp-append-version="true" />
+}

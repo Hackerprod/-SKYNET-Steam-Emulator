@@ -20,44 +20,44 @@
     var showError = !string.IsNullOrEmpty(cosmetics.LastImportError);
 }
 
-<section id="dota-items" class="rounded-2xl border border-skynet-border bg-skynet-card">
-    <div class="border-b border-skynet-border px-5 py-4">
-        <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Dota.Items.Title"]</h2>
-        <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Dota.Items.Subtitle"]</p>
+<section id="dota-items" class="ui-card">
+    <div class="ui-card__header">
+        <h2 class="ui-title">@L["Admin.Dota.Items.Title"]</h2>
+        <p class="ui-hint ui-hint--below">@L["Admin.Dota.Items.Subtitle"]</p>
     </div>
-    <div class="p-5 space-y-4">
-        <div class="grid grid-cols-2 gap-2 sm:max-w-md">
-            <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-3 py-3 text-center">
-                <p id="dotaItemCount" class="break-all text-2xl font-black leading-tight text-white sm:text-3xl">@Model.Overview.DotaCosmetics.ItemCount</p>
-                <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@L["Admin.Dota.Items.Items"]</p>
+    <div class="ui-card__body">
+        <div class="dota-grid-2">
+            <div class="ui-well dota-box-9">
+                <p id="dotaItemCount" class="dota-dota-item-count">@Model.Overview.DotaCosmetics.ItemCount</p>
+                <p class="ui-meta">@L["Admin.Dota.Items.Items"]</p>
             </div>
-            <div class="min-w-0 rounded-xl border border-skynet-border bg-skynet-black px-3 py-3 text-center">
-                <p id="dotaHeroCount" class="break-all text-2xl font-black leading-tight text-white sm:text-3xl">@Model.Overview.DotaCosmetics.HeroCount</p>
-                <p class="break-words text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@L["Admin.Dota.Items.Heroes"]</p>
+            <div class="ui-well dota-box-9">
+                <p id="dotaHeroCount" class="dota-dota-item-count">@Model.Overview.DotaCosmetics.HeroCount</p>
+                <p class="ui-meta">@L["Admin.Dota.Items.Heroes"]</p>
             </div>
         </div>
-        <div id="dotaImportRows" class="space-y-2 text-xs">
-            <div id="dotaSourceRow" class="min-w-0 @(showSource ? "" : "hidden")">
-                <p class="text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@labels.Source</p>
-                <p id="dotaImportSource" class="break-all font-mono text-white">@cosmetics.LastImportSource</p>
+        <div id="dotaImportRows" class="dota-dota-import-rows">
+            <div id="dotaSourceRow" class="dota-box-7 @(showSource ? "" : "is-hidden")">
+                <p class="dota-text-2">@labels.Source</p>
+                <p id="dotaImportSource" class="dota-dota-import-source">@cosmetics.LastImportSource</p>
             </div>
-            <div id="dotaSkippedRow" class="min-w-0 @(showSkipped ? "" : "hidden")" title="@labels.SkippedHint">
-                <p class="text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@labels.Skipped</p>
-                <p id="dotaImportSkipped" class="break-all text-white">@cosmetics.LastImportSkipped</p>
+            <div id="dotaSkippedRow" class="dota-box-7 @(showSkipped ? "" : "is-hidden")" title="@labels.SkippedHint">
+                <p class="dota-text-2">@labels.Skipped</p>
+                <p id="dotaImportSkipped" class="dota-dota-import-skipped">@cosmetics.LastImportSkipped</p>
             </div>
-            <div class="min-w-0">
-                <p class="text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@labels.ClientVersion</p>
-                <p id="dotaImportVersion" class="break-all text-white">@(cosmetics.ClientVersion == 0 ? labels.NotSet : cosmetics.ClientVersion.ToString(System.Globalization.CultureInfo.InvariantCulture))</p>
+            <div class="dota-box-7">
+                <p class="dota-text-2">@labels.ClientVersion</p>
+                <p id="dotaImportVersion" class="dota-dota-import-skipped">@(cosmetics.ClientVersion == 0 ? labels.NotSet : cosmetics.ClientVersion.ToString(System.Globalization.CultureInfo.InvariantCulture))</p>
             </div>
-            <div class="min-w-0">
-                <p class="text-[10px] font-bold uppercase tracking-wider text-skynet-muted">@labels.LastImport</p>
-                <p id="dotaImportAt" class="break-all text-white">@(cosmetics.LastImportAt == DateTime.MinValue ? labels.Never : cosmetics.LastImportAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture))</p>
+            <div class="dota-box-7">
+                <p class="dota-text-2">@labels.LastImport</p>
+                <p id="dotaImportAt" class="dota-dota-import-skipped">@(cosmetics.LastImportAt == DateTime.MinValue ? labels.Never : cosmetics.LastImportAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture))</p>
             </div>
-            <p id="dotaImportNeutral" class="break-words text-skynet-muted @(showNeutral ? "" : "hidden")">@labels.Neutral</p>
-            <p id="dotaImportError" data-prefix="@labels.ErrorPrefix" class="min-w-0 break-words rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 font-semibold text-red-400 @(showError ? "" : "hidden")">@(showError ? labels.ErrorPrefix + cosmetics.LastImportError : "")</p>
+            <p id="dotaImportNeutral" class="dota-dota-import-neutral @(showNeutral ? "" : "is-hidden")">@labels.Neutral</p>
+            <p id="dotaImportError" data-prefix="@labels.ErrorPrefix" class="ui-alert ui-alert--danger ui-alert--strong ui-alert--wrap dota-box-7 @(showError ? "" : "is-hidden")">@(showError ? labels.ErrorPrefix + cosmetics.LastImportError : "")</p>
         </div>
         <form method="post" asp-page-handler="ImportDotaItems" OnComplete="onDotaCatalogImport">
-            <button type="submit" id="dotaUpdateBtn" @(Model.DotaPakFound ? "" : "disabled") class="min-h-11 py-2 w-full rounded-lg bg-skynet-accent px-5 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">@L["Admin.Dota.Items.Update"]</button>
+            <button type="submit" id="dotaUpdateBtn" @(Model.DotaPakFound ? "" : "disabled") class="ui-btn ui-btn--primary ui-btn--dims ui-btn--block ui-btn--lg dota-dota-update-btn">@L["Admin.Dota.Items.Update"]</button>
         </form>
     </div>
 </section>

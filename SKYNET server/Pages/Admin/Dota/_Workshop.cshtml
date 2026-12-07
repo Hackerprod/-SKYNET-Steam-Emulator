@@ -1,11 +1,11 @@
 @model SKYNET_server.Pages.Admin.DotaModel
 
-<section id="dota-workshop" class="rounded-2xl border border-skynet-border bg-skynet-card">
-    <div class="border-b border-skynet-border px-5 py-4">
-        <h2 class="text-sm font-black uppercase tracking-widest text-white">Workshop</h2>
-        <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Dota.Workshop.Subtitle"]</p>
+<section id="dota-workshop" class="ui-card">
+    <div class="ui-card__header">
+        <h2 class="ui-title">Workshop</h2>
+        <p class="ui-hint ui-hint--below">@L["Admin.Dota.Workshop.Subtitle"]</p>
     </div>
-    <div class="p-5 space-y-4">
-    <a asp-page="/Admin/Workshop" class="h-11 inline-flex w-full items-center justify-center rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all sm:w-auto">@L["Admin.Dota.Workshop.Open"]</a>
+    <div class="ui-card__body">
+    <a asp-page="/Admin/Workshop" class="ui-btn ui-btn--outline ui-btn--block dota-open">@L["Admin.Dota.Workshop.Open"]</a>
     </div>
 </section>

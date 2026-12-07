@@ -2,19 +2,19 @@
 @model SKYNET_server.Pages.Games.IndexModel
 @using SKYNET_server.Services.Localization
 
-<div class="space-y-8">
-    <header class="relative overflow-hidden rounded-2xl border border-skynet-border bg-skynet-card p-5 md:p-8">
-        <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(59,130,246,0.08),transparent_70%)] z-0"></div>
-        <div class="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div class="space-y-3">
-                <span class="text-[10px] px-2.5 py-1 rounded-full font-black bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/30 uppercase tracking-[0.2em]">@L["Games.Index.Eyebrow"]</span>
-                <h1 class="text-3xl md:text-4xl font-black text-white leading-tight md:leading-tight">@L["Games.Index.Title"]</h1>
-                <p class="max-w-2xl text-skynet-muted text-sm leading-relaxed">@L["Games.Index.Subtitle"]</p>
+<div class="games-box">
+    <header class="ui-card ui-hero">
+        <div class="ui-hero__glow"></div>
+        <div class="games-stack">
+            <div class="games-box-2">
+                <span class="ui-pill ui-pill--accent">@L["Games.Index.Eyebrow"]</span>
+                <h1 class="ui-hero-title">@L["Games.Index.Title"]</h1>
+                <p class="ui-note games-subtitle">@L["Games.Index.Subtitle"]</p>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="games-row">
                 @foreach (var (filter, label) in new[] { ("All", L["Games.Index.Filter.All"].Value), ("Installed", L["Games.Index.Filter.Installed"].Value), ("Playing", L["Games.Index.Filter.Playing"].Value), ("Cloud", L["Games.Index.Filter.Cloud"].Value) })
                 {
-                    <button class="px-4 py-2 min-h-[40px] md:min-h-0 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all @(filter == "All" ? "bg-skynet-accent text-white" : "bg-skynet-dark text-skynet-muted border border-skynet-border hover:text-white")">
+                    <button class="ui-chip @(filter == "All" ? "ui-chip--on" : "ui-chip--off")">
                         @label
                     </button>
                 }
@@ -22,43 +22,43 @@
         </div>
     </header>
 
-    <div class="grid grid-cols-1 gap-4 md:gap-6 md:grid-cols-2">
+    <div class="ui-card-grid">
         @foreach (var game in Model.Games)
         {
-            <article class="group relative overflow-hidden rounded-2xl border border-skynet-border bg-skynet-card hover:border-skynet-accent/50 hover:-translate-y-1 transition-all duration-300">
-                <div class="p-4 md:p-6 relative z-10">
-                    <div class="flex items-start justify-between gap-3 mb-4">
-                        <div class="min-w-0">
-                            <span class="text-[9px] font-black text-skynet-muted uppercase tracking-widest">@UiText.Known(game.Genre)</span>
-                            <h2 class="text-xl md:text-2xl break-words font-black text-white mt-1 group-hover:text-skynet-accent transition-colors">@game.Name</h2>
+            <article class="ui-card ui-card--lift hover-group">
+                <div class="games-box-3">
+                    <div class="ui-card-top">
+                        <div class="games-box-4">
+                            <span class="ui-micro">@UiText.Known(game.Genre)</span>
+                            <h2 class="games-heading">@game.Name</h2>
                         </div>
-                        <span class="shrink-0 text-[9px] px-2 py-1 rounded bg-skynet-black text-skynet-accent border border-skynet-accent/30 font-bold uppercase tracking-widest">@UiText.Known(game.Status)</span>
+                        <span class="ui-badge ui-badge--info">@UiText.Known(game.Status)</span>
                     </div>
 
-                    <p class="text-sm text-skynet-muted leading-relaxed line-clamp-2 mb-6">@UiText.Known(game.Description)</p>
+                    <p class="ui-note games-text">@UiText.Known(game.Description)</p>
 
-                    <div class="grid grid-cols-3 gap-3 mb-6">
-                        <div class="p-2.5 md:p-3 min-w-0 rounded-xl bg-skynet-black border border-skynet-border">
-                            <p class="truncate text-[9px] font-black text-skynet-muted uppercase tracking-widest">@L["Games.Index.Hours"]</p>
-                            <p class="text-lg font-black text-white mt-1">@L["Games.Index.HoursValue", game.HoursPlayed]</p>
+                    <div class="games-grid">
+                        <div class="ui-well ui-stat">
+                            <p class="ui-stat__label">@L["Games.Index.Hours"]</p>
+                            <p class="ui-stat__value">@L["Games.Index.HoursValue", game.HoursPlayed]</p>
                         </div>
-                        <div class="p-2.5 md:p-3 min-w-0 rounded-xl bg-skynet-black border border-skynet-border">
-                            <p class="truncate text-[9px] font-black text-skynet-muted uppercase tracking-widest">@L["Games.Index.Achievements"]</p>
-                            <p class="text-lg font-black text-white mt-1">@game.AchievementsUnlocked/@game.TotalAchievements</p>
+                        <div class="ui-well ui-stat">
+                            <p class="ui-stat__label">@L["Games.Index.Achievements"]</p>
+                            <p class="ui-stat__value">@game.AchievementsUnlocked/@game.TotalAchievements</p>
                         </div>
-                        <div class="p-2.5 md:p-3 min-w-0 rounded-xl bg-skynet-black border border-skynet-border">
-                            <p class="truncate text-[9px] font-black text-skynet-muted uppercase tracking-widest">@L["Games.Index.Progress"]</p>
-                            <p class="text-lg font-black text-white mt-1">@game.Progress%</p>
+                        <div class="ui-well ui-stat">
+                            <p class="ui-stat__label">@L["Games.Index.Progress"]</p>
+                            <p class="ui-stat__value">@game.Progress%</p>
                         </div>
                     </div>
 
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between text-[10px] font-black uppercase tracking-widest">
-                            <span class="text-skynet-muted">@L["Games.Index.Sync"]</span>
-                            <span class="text-skynet-accent">@game.Progress%</span>
+                    <div class="games-box-5">
+                        <div class="ui-meter-head">
+                            <span class="games-sync">@L["Games.Index.Sync"]</span>
+                            <span class="games-label">@game.Progress%</span>
                         </div>
-                        <div class="h-2 rounded-full bg-skynet-dark overflow-hidden">
-                            <div class="h-full bg-skynet-accent transition-all duration-1000" style="width: @game.Progress%"></div>
+                        <div class="ui-progress ui-progress--md ui-progress--sunk">
+                            <div class="ui-progress__bar ui-progress__bar--fill" style="width: @game.Progress%"></div>
                         </div>
                     </div>
                 </div>
@@ -66,3 +66,7 @@
         }
     </div>
 </div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/pages/games.css" asp-append-version="true" />
+}

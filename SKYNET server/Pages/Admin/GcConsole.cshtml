@@ -126,9 +126,9 @@
     .gc-detail-pair { background: transparent; border: 0; color: #7ec8ff; cursor: pointer; padding: 0; font: inherit; text-decoration: underline; }
 </style>
 
-<div class="space-y-4">
-<h1 class="text-2xl font-black text-white">@L["Admin.GcConsole.Heading"]</h1>
-<p class="text-sm text-skynet-muted">@L["Admin.GcConsole.Intro"] @L["Admin.GcConsole.KindIn"] (<span class="gc-kind-in">in</span>), @L["Admin.GcConsole.KindOut"] (<span class="gc-kind-out">@("out")</span>), @L["Admin.GcConsole.KindPush"] (<span class="gc-kind-push">@("push")</span>), @L["Admin.GcConsole.KindLog"] (<span class="gc-kind-log">@("log")</span>), @L["Admin.GcConsole.KindUnhandled"] (<span class="gc-kind-unhandled">@("unhandled")</span>) @L["Admin.GcConsole.And"] @L["Admin.GcConsole.KindError"] (<span class="gc-kind-error">@("error")</span>).</p>
+<div class="gcadm-box-28">
+<h1 class="gcadm-heading">@L["Admin.GcConsole.Heading"]</h1>
+<p class="ui-note">@L["Admin.GcConsole.Intro"] @L["Admin.GcConsole.KindIn"] (<span class="gc-kind-in">in</span>), @L["Admin.GcConsole.KindOut"] (<span class="gc-kind-out">@("out")</span>), @L["Admin.GcConsole.KindPush"] (<span class="gc-kind-push">@("push")</span>), @L["Admin.GcConsole.KindLog"] (<span class="gc-kind-log">@("log")</span>), @L["Admin.GcConsole.KindUnhandled"] (<span class="gc-kind-unhandled">@("unhandled")</span>) @L["Admin.GcConsole.And"] @L["Admin.GcConsole.KindError"] (<span class="gc-kind-error">@("error")</span>).</p>
 
 <div class="gc-live">
     <div class="gc-card">
@@ -147,8 +147,8 @@
 </div>
 
 <div class="gc-console-toolbar">
-    <label><input type="checkbox" id="gcPause" class="max-md:h-5 max-md:w-5 max-md:align-middle" /> @L["Admin.GcConsole.Pause"]</label>
-    <label><input type="checkbox" id="gcAutoScroll" checked class="max-md:h-5 max-md:w-5 max-md:align-middle" /> @L["Admin.GcConsole.AutoScroll"]</label>
+    <label><input type="checkbox" id="gcPause" class="gcadm-gc-pause" /> @L["Admin.GcConsole.Pause"]</label>
+    <label><input type="checkbox" id="gcAutoScroll" checked class="gcadm-gc-pause" /> @L["Admin.GcConsole.AutoScroll"]</label>
     <input type="text" id="gcFilter" placeholder="@L["Admin.GcConsole.FilterPlaceholder"]" />
     <button type="button" id="gcClear">@L["Admin.GcConsole.Clear"]</button>
     <span id="gcStatus"></span>
@@ -462,3 +462,7 @@
     })();
 </script>
 </div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/pages/admin-gc.css" asp-append-version="true" />
+}

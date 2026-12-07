@@ -1,0 +1,126 @@
+/* Filter chip button; use ui-chip--on for the active one. */
+.ui-chip {
+  min-height: 40px;
+  padding: .5rem 1rem;
+  overflow-wrap: break-word;
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  border-radius: .75rem;
+  transition: all .15s cubic-bezier(.4,0,.2,1);
+}
+@media (min-width: 768px) {
+  .ui-chip {
+    min-height: 0;
+  }
+}
+@media (max-width: 480px) {
+  .ui-chip {
+    letter-spacing: .04em;
+  }
+}
+
+.ui-chip--on {
+  color: #fff;
+  background-color: #3b82f6;
+}
+
+.ui-chip--off {
+  color: #888;
+  background-color: #111;
+  border-width: 1px;
+  border-color: #222;
+}
+.ui-chip--off:hover {
+  color: #fff;
+}
+
+/* Small outlined label. */
+.ui-badge {
+  padding-left: .5rem;
+  padding-right: .5rem;
+  overflow-wrap: break-word;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  border-radius: .25rem;
+  border-width: 1px;
+}
+@media (max-width: 480px) {
+  .ui-badge {
+    letter-spacing: .04em;
+  }
+}
+
+.ui-badge--muted {
+  padding-top: .125rem;
+  padding-bottom: .125rem;
+  font-size: 10px;
+  font-weight: 900;
+  color: #888;
+  border-color: #222;
+}
+
+.ui-badge--info {
+  flex-shrink: 0;
+  padding-top: .25rem;
+  padding-bottom: .25rem;
+  font-size: 9px;
+  font-weight: 700;
+  color: #3b82f6;
+  background-color: #0a0a0a;
+  border-color: rgba(59,130,246,.3);
+}
+
+/* Inline info chip with an icon. */
+.ui-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  padding: .375rem .75rem;
+  overflow-wrap: break-word;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  background-color: rgba(10,10,10,.6);
+  border-radius: .5rem;
+  border-width: 1px;
+  border-color: #222;
+}
+@media (max-width: 480px) {
+  .ui-tag {
+    letter-spacing: .04em;
+  }
+}
+
+.ui-tag--muted {
+  color: #888;
+}
+
+.ui-tag--accent {
+  color: #3b82f6;
+}
+
+/* Rounded eyebrow pill. */
+.ui-pill {
+  padding: .25rem .625rem;
+  overflow-wrap: break-word;
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .2em;
+  border-radius: 9999px;
+  border-width: 1px;
+}
+@media (max-width: 480px) {
+  .ui-pill {
+    letter-spacing: .08em;
+  }
+}
+
+.ui-pill--accent {
+  color: #3b82f6;
+  background-color: rgba(59,130,246,.1);
+  border-color: rgba(59,130,246,.3);
+}

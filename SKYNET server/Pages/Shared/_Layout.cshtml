@@ -20,11 +20,11 @@
     var incomingFriendRequests = currentUser == null ? 0 : SteamState.GetIncomingFriendRequests(token ?? string.Empty).Count;
     var initial = string.IsNullOrWhiteSpace(snapshot.Profile.DisplayName) ? "U" : snapshot.Profile.DisplayName[..1].ToUpperInvariant();
     Func<string, string> navClass = prefix => currentPage.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-        ? "text-skynet-accent bg-skynet-accent/5"
-        : "text-skynet-muted hover:text-white hover:bg-white/5";
+        ? "is-active"
+        : "";
     var adminNavClass = currentPage.StartsWith("/Admin/Workshop", StringComparison.OrdinalIgnoreCase)
         || currentPage.StartsWith("/Admin/Dota", StringComparison.OrdinalIgnoreCase)
-        ? "text-skynet-muted hover:text-white hover:bg-white/5"
+        ? ""
         : navClass("/Admin");
 }
 <!DOCTYPE html>
@@ -35,23 +35,20 @@
     <title>@ViewData["Title"] - SKYNETEMU</title>
     <link rel="icon" type="image/x-icon" href="~/favicon.ico" />
     <link rel="stylesheet" href="~/lib/fontawesome/css/all.min.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/base.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/button.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/badge.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/feedback.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/overlay.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/card.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/type.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/form.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/shared.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/shell.css" asp-append-version="true" />
+    @(await RenderSectionAsync("Styles", required: false))
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <style>
-        /* Keeps the admin navigation (10 links) inside narrow desktop widths: tighter header, links and padding below 1400px. */
-        @@media (min-width: 768px) and (max-width: 1399px) {
-            header { padding-left: 1rem !important; padding-right: 1rem !important; }
-            header nav .nav-link { padding-left: 0.4rem; padding-right: 0.4rem; font-size: 10.5px; letter-spacing: 0.03em; }
-            header nav { margin-left: 1rem !important; }
-            header .text-right { display: none !important; }
-        }
-        @@media (min-width: 768px) and (max-width: 1299px) { header > div:first-child > a > span { display: none; } }
-        @@media (min-width: 768px) and (max-width: 899px) {
-            header { padding-left: 0.5rem !important; padding-right: 0.5rem !important; }
-            header nav .nav-link { padding-left: 0.25rem; padding-right: 0.25rem; font-size: 10px; letter-spacing: 0; }
-            header nav { margin-left: 0.5rem !important; }
-        }
-    </style>
+    <link rel="stylesheet" href="~/css/state.css" asp-append-version="true" />
     <script>
         // Script strings: only the keys under "Js." of the resources, in this request's language (missing keys fall back to English).
         window.SN = window.SN || {};
@@ -76,59 +73,59 @@
             var icon = document.getElementById('snToastIcon');
             var msgEl = document.getElementById('snToastMsg');
             clearTimeout(_snTimer);
-            el.classList.add('hidden');
-            el.querySelector('div').classList.remove('animate-sn-out');
+            el.classList.add('is-hidden');
+            el.querySelector('div').classList.remove('is-leaving');
             msgEl.textContent = msg;
-            icon.className = 'w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-sm';
+            icon.className = 'sn-toast__icon';
             if (type === 'success') {
-                icon.classList.add('bg-green-500/10', 'text-green-500', 'border', 'border-green-500/20');
+                icon.classList.add('sn-toast__icon--success');
                 icon.innerHTML = '<i class="fas fa-check"></i>';
             } else if (type === 'error') {
-                icon.classList.add('bg-red-500/10', 'text-red-500', 'border', 'border-red-500/20');
+                icon.classList.add('sn-toast__icon--error');
                 icon.innerHTML = '<i class="fas fa-times"></i>';
             } else if (type === 'warning') {
-                icon.classList.add('bg-yellow-500/10', 'text-yellow-500', 'border', 'border-yellow-500/20');
+                icon.classList.add('sn-toast__icon--warning');
                 icon.innerHTML = '<i class="fas fa-exclamation"></i>';
             } else {
-                icon.classList.add('bg-skynet-accent/10', 'text-skynet-accent', 'border', 'border-skynet-accent/20');
+                icon.classList.add('sn-toast__icon--info');
                 icon.innerHTML = '<i class="fas fa-info"></i>';
             }
-            el.classList.remove('hidden');
+            el.classList.remove('is-hidden');
             _snTimer = setTimeout(hideToast, 4000);
         }
 
         function hideToast() {
             var el = document.getElementById('snToast');
-            el.querySelector('div').classList.add('animate-sn-out');
-            setTimeout(function () { el.classList.add('hidden'); el.querySelector('div').classList.remove('animate-sn-out'); }, 200);
+            el.querySelector('div').classList.add('is-leaving');
+            setTimeout(function () { el.classList.add('is-hidden'); el.querySelector('div').classList.remove('is-leaving'); }, 200);
         }
 
-        function showConfirm(title, msg, btnText, btnClass, cb) {
+        function showConfirm(title, msg, btnText, variant, cb) {
             _snConfirmCb = cb || null;
             document.getElementById('snConfirmTitle').textContent = title;
             document.getElementById('snConfirmMsg').textContent = msg;
             var btn = document.getElementById('snConfirmBtn');
             btn.textContent = btnText || SN.t('Js.Layout.ConfirmDefault');
-            btn.className = 'rounded-lg px-5 py-2.5 text-xs font-black uppercase tracking-widest transition ' + (btnClass || 'bg-red-500 text-white hover:bg-red-600');
-            document.getElementById('snConfirm').classList.remove('hidden');
+            btn.className = 'sn-confirm__btn sn-confirm__btn--' + (variant || 'danger');
+            document.getElementById('snConfirm').classList.remove('is-hidden');
         }
 
         function acceptConfirm() {
-            document.getElementById('snConfirm').classList.add('hidden');
+            document.getElementById('snConfirm').classList.add('is-hidden');
             if (_snConfirmCb) _snConfirmCb();
             if (_snConfirmResolve) { _snConfirmResolve(true); _snConfirmResolve = null; }
         }
 
         function cancelConfirm() {
-            document.getElementById('snConfirm').classList.add('hidden');
+            document.getElementById('snConfirm').classList.add('is-hidden');
             _snConfirmCb = null;
             if (_snConfirmResolve) { _snConfirmResolve(false); _snConfirmResolve = null; }
         }
 
-        function confirmAsync(title, msg, btnText, btnClass) {
+        function confirmAsync(title, msg, btnText, variant) {
             return new Promise(function (resolve) {
                 _snConfirmResolve = resolve;
-                showConfirm(title, msg, btnText, btnClass, function () { resolve(true); });
+                showConfirm(title, msg, btnText, variant, function () { resolve(true); });
             });
         }
 
@@ -142,9 +139,9 @@
         function openMobileNav() {
             var el = document.getElementById('snMobileNav');
             if (!el) return;
-            el.classList.remove('hidden');
+            el.classList.remove('is-hidden');
             requestAnimationFrame(function () {
-                document.getElementById('snMobileNavPanel').classList.remove('translate-x-full');
+                document.getElementById('snMobileNavPanel').classList.add('is-open');
             });
         }
 
@@ -152,8 +149,8 @@
             var el = document.getElementById('snMobileNav');
             if (!el) return;
             var panel = document.getElementById('snMobileNavPanel');
-            panel.classList.add('translate-x-full');
-            setTimeout(function () { el.classList.add('hidden'); }, 300);
+            panel.classList.remove('is-open');
+            setTimeout(function () { el.classList.add('is-hidden'); }, 300);
         }
 
         document.addEventListener('keydown', function (e) {
@@ -166,89 +163,89 @@
         document.addEventListener('click', function (e) { closeLangMenus(e.target.closest ? e.target.closest('details.sn-lang') : null); });
     </script>
 </head>
-<body class="flex flex-col h-[100dvh] overflow-hidden bg-skynet-black text-gray-200 antialiased">
+<body class="shell-body">
     @if (useAppShell)
     {
         <!-- Header -->
-        <header class="h-16 bg-skynet-black border-b border-skynet-border flex items-center justify-between px-4 md:px-8 z-20 shrink-0">
-            <div class="flex items-center md:space-x-12">
-                <a asp-page="/Index" class="flex items-center space-x-3">
-                    <img src="~/img/skynet-logo.png" alt="SKYNET" class="w-8 h-8 object-contain" />
-                    <span class="font-bold tracking-tighter text-lg">SKYNET<span class="text-skynet-accent">EMU</span></span>
+        <header class="shell-header">
+            <div class="shell-header__start">
+                <a asp-page="/Index" class="shell-brand">
+                    <img src="~/img/skynet-logo.png" alt="SKYNET" class="shell-brand__logo" />
+                    <span class="shell-brand__name">SKYNET<span class="shell-accent">EMU</span></span>
                 </a>
-                <nav class="hidden md:flex space-x-1 h-16">
-                    <a asp-page="/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Index")">@L["Layout.Nav.Dashboard"]</a>
-                    <a asp-page="/Users/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Users")">@L["Layout.Nav.Users"]</a>
-                    <a asp-page="/Friends/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Friends")">@L["Layout.Nav.Friends"]</a>
-                    <a asp-page="/Games/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Games")">@L["Layout.Nav.Games"]</a>
-                    <a asp-page="/Achievements/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Achievements")">@L["Layout.Nav.Stats"]</a>
+                <nav class="shell-nav">
+                    <a asp-page="/Index" class="shell-nav__link @navClass("/Index")">@L["Layout.Nav.Dashboard"]</a>
+                    <a asp-page="/Users/Index" class="shell-nav__link @navClass("/Users")">@L["Layout.Nav.Users"]</a>
+                    <a asp-page="/Friends/Index" class="shell-nav__link @navClass("/Friends")">@L["Layout.Nav.Friends"]</a>
+                    <a asp-page="/Games/Index" class="shell-nav__link @navClass("/Games")">@L["Layout.Nav.Games"]</a>
+                    <a asp-page="/Achievements/Index" class="shell-nav__link @navClass("/Achievements")">@L["Layout.Nav.Stats"]</a>
                     @if (isAdmin)
                     {
-                        <a asp-page="/Admin/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @adminNavClass">@L["Layout.Nav.Admin"]</a>
-                        <a asp-page="/Admin/Dota" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Admin/Dota")">Dota</a>
-                        <a asp-page="/Admin/Workshop" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Admin/Workshop")">Workshop</a>
-                        <a asp-page="/Backends/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Backends")">@L["Layout.Nav.Backends"]</a>
-                        <a asp-page="/Captures/Index" class="nav-link flex items-center px-4 text-xs font-bold uppercase tracking-widest @navClass("/Captures")">@L["Layout.Nav.Captures"]</a>
+                        <a asp-page="/Admin/Index" class="shell-nav__link @adminNavClass">@L["Layout.Nav.Admin"]</a>
+                        <a asp-page="/Admin/Dota" class="shell-nav__link @navClass("/Admin/Dota")">Dota</a>
+                        <a asp-page="/Admin/Workshop" class="shell-nav__link @navClass("/Admin/Workshop")">Workshop</a>
+                        <a asp-page="/Backends/Index" class="shell-nav__link @navClass("/Backends")">@L["Layout.Nav.Backends"]</a>
+                        <a asp-page="/Captures/Index" class="shell-nav__link @navClass("/Captures")">@L["Layout.Nav.Captures"]</a>
                     }
                 </nav>
             </div>
-            <div class="flex items-center space-x-6">
-                <partial name="_LangMenu" model='"hidden md:block"' />
+            <div class="shell-header__end">
+                <partial name="_LangMenu" model='"shell-lang"' />
                 @if (currentUser == null)
                 {
-                    <a asp-page="/Auth/Login" class="bg-white text-skynet-black font-bold py-2 px-4 rounded-lg text-xs uppercase tracking-widest hover:bg-gray-200 transition-all duration-200">@L["Layout.Header.Login"]</a>
+                    <a asp-page="/Auth/Login" class="shell-login">@L["Layout.Header.Login"]</a>
                 }
                 else
                 {
-                    <div class="text-right hidden md:block">
-                        <p class="text-xs font-bold">@snapshot.Profile.DisplayName</p>
-                        <p class="text-[10px] text-skynet-muted uppercase tracking-widest">@L["Layout.Header.Online"]</p>
+                    <div class="shell-user">
+                        <p class="shell-user__name">@snapshot.Profile.DisplayName</p>
+                        <p class="shell-user__status">@L["Layout.Header.Online"]</p>
                     </div>
-                    <a asp-page="/Auth/Logout" class="hidden md:flex w-10 h-10 rounded-lg border border-skynet-border bg-skynet-card items-center justify-center text-skynet-muted hover:text-white hover:border-skynet-accent transition-all" title="@L["Layout.Header.SignOut"]" aria-label="@L["Layout.Header.SignOut"]">
-                        <i class="fas fa-right-from-bracket text-sm"></i>
+                    <a asp-page="/Auth/Logout" class="shell-signout" title="@L["Layout.Header.SignOut"]" aria-label="@L["Layout.Header.SignOut"]">
+                        <i class="fas fa-right-from-bracket shell-icon"></i>
                     </a>
                 }
-                <button type="button" onclick="openMobileNav()" class="md:hidden w-[44px] h-[44px] rounded-lg border border-skynet-border bg-skynet-card flex items-center justify-center text-skynet-muted hover:text-white hover:border-skynet-accent transition-all" aria-label="@L["Layout.Menu.Open"]">
-                    <i class="fas fa-bars text-sm"></i>
+                <button type="button" onclick="openMobileNav()" class="shell-menu-btn" aria-label="@L["Layout.Menu.Open"]">
+                    <i class="fas fa-bars shell-icon"></i>
                 </button>
             </div>
         </header>
 
         <!-- Main -->
-        <main class="flex-1 min-w-0 overflow-y-auto p-4 md:p-8">
-            <div class="max-w-7xl mx-auto min-w-0 w-full space-y-8">
+        <main class="shell-main">
+            <div class="shell-content">
                 @RenderBody()
             </div>
         </main>
 
         <!-- Mobile sidenav -->
-        <div id="snMobileNav" class="fixed inset-0 z-[105] hidden md:hidden">
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeMobileNav()"></div>
-            <div id="snMobileNavPanel" class="absolute right-0 top-0 h-full w-72 max-w-[80%] bg-skynet-card border-l border-skynet-border flex flex-col transform translate-x-full transition-transform duration-300 ease-out">
-                <div class="h-16 flex items-center justify-between px-5 border-b border-skynet-border shrink-0">
-                    <span class="font-bold tracking-tighter text-lg">SKYNET<span class="text-skynet-accent">EMU</span></span>
-                    <button type="button" onclick="closeMobileNav()" class="w-[44px] h-[44px] rounded-lg border border-skynet-border flex items-center justify-center text-skynet-muted hover:text-white hover:border-skynet-accent transition-all" aria-label="@L["Layout.Menu.Close"]">
-                        <i class="fas fa-times text-sm"></i>
+        <div id="snMobileNav" class="shell-drawer is-hidden">
+            <div class="ui-modal__backdrop" onclick="closeMobileNav()"></div>
+            <div id="snMobileNavPanel" class="shell-drawer__panel">
+                <div class="shell-drawer__head">
+                    <span class="shell-brand__name">SKYNET<span class="shell-accent">EMU</span></span>
+                    <button type="button" onclick="closeMobileNav()" class="shell-drawer__close" aria-label="@L["Layout.Menu.Close"]">
+                        <i class="fas fa-times shell-icon"></i>
                     </button>
                 </div>
-                <nav class="flex-1 overflow-y-auto p-3 space-y-1">
-                    <a asp-page="/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Index")">@L["Layout.Nav.Dashboard"]</a>
-                    <a asp-page="/Users/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Users")">@L["Layout.Nav.Users"]</a>
-                    <a asp-page="/Friends/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Friends")">@L["Layout.Nav.Friends"]</a>
-                    <a asp-page="/Games/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Games")">@L["Layout.Nav.Games"]</a>
-                    <a asp-page="/Achievements/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Achievements")">@L["Layout.Nav.Stats"]</a>
+                <nav class="shell-drawer__nav">
+                    <a asp-page="/Index" onclick="closeMobileNav()" class="shell-drawer__link @navClass("/Index")">@L["Layout.Nav.Dashboard"]</a>
+                    <a asp-page="/Users/Index" onclick="closeMobileNav()" class="shell-drawer__link @navClass("/Users")">@L["Layout.Nav.Users"]</a>
+                    <a asp-page="/Friends/Index" onclick="closeMobileNav()" class="shell-drawer__link @navClass("/Friends")">@L["Layout.Nav.Friends"]</a>
+                    <a asp-page="/Games/Index" onclick="closeMobileNav()" class="shell-drawer__link @navClass("/Games")">@L["Layout.Nav.Games"]</a>
+                    <a asp-page="/Achievements/Index" onclick="closeMobileNav()" class="shell-drawer__link @navClass("/Achievements")">@L["Layout.Nav.Stats"]</a>
                     @if (isAdmin)
                     {
-                        <a asp-page="/Admin/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @adminNavClass">@L["Layout.Nav.Admin"]</a>
-                        <a asp-page="/Admin/Dota" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin/Dota")">Dota</a>
-                        <a asp-page="/Admin/Workshop" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Admin/Workshop")">Workshop</a>
-                        <a asp-page="/Backends/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Backends")">@L["Layout.Nav.Backends"]</a>
-                        <a asp-page="/Captures/Index" onclick="closeMobileNav()" class="flex items-center min-h-[44px] px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest @navClass("/Captures")">@L["Layout.Nav.Captures"]</a>
+                        <a asp-page="/Admin/Index" onclick="closeMobileNav()" class="shell-drawer__link @adminNavClass">@L["Layout.Nav.Admin"]</a>
+                        <a asp-page="/Admin/Dota" onclick="closeMobileNav()" class="shell-drawer__link @navClass("/Admin/Dota")">Dota</a>
+                        <a asp-page="/Admin/Workshop" onclick="closeMobileNav()" class="shell-drawer__link @navClass("/Admin/Workshop")">Workshop</a>
+                        <a asp-page="/Backends/Index" onclick="closeMobileNav()" class="shell-drawer__link @navClass("/Backends")">@L["Layout.Nav.Backends"]</a>
+                        <a asp-page="/Captures/Index" onclick="closeMobileNav()" class="shell-drawer__link @navClass("/Captures")">@L["Layout.Nav.Captures"]</a>
                     }
                 </nav>
-                <div class="p-3 border-t border-skynet-border shrink-0">
-                    <div class="mb-2">
-                        <p class="text-[10px] text-skynet-muted uppercase tracking-widest mb-2"><i class="fas fa-globe mr-1" aria-hidden="true"></i>@L["Layout.Lang.Label"]</p>
+                <div class="shell-drawer__foot">
+                    <div class="shell-drawer__lang">
+                        <p class="shell-drawer__lang-label"><i class="fas fa-globe shell-icon-gap" aria-hidden="true"></i>@L["Layout.Lang.Label"]</p>
                         <div class="sn-lang-grid">
                             @foreach (var code in SkynetLocalization.Languages)
                             {
@@ -258,17 +255,17 @@
                     </div>
                     @if (currentUser == null)
                     {
-                        <a asp-page="/Auth/Login" onclick="closeMobileNav()" class="block text-center bg-white text-skynet-black font-bold py-3 px-4 rounded-lg text-xs uppercase tracking-widest hover:bg-gray-200 transition-all">@L["Layout.Header.Login"]</a>
+                        <a asp-page="/Auth/Login" onclick="closeMobileNav()" class="shell-login--drawer">@L["Layout.Header.Login"]</a>
                     }
                     else
                     {
-                        <div class="flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <p class="text-xs font-bold truncate">@snapshot.Profile.DisplayName</p>
-                                <p class="text-[10px] text-skynet-muted uppercase tracking-widest">@L["Layout.Header.Online"]</p>
+                        <div class="shell-drawer__user">
+                            <div class="shell-drawer__who">
+                                <p class="shell-drawer__name">@snapshot.Profile.DisplayName</p>
+                                <p class="shell-user__status">@L["Layout.Header.Online"]</p>
                             </div>
-                            <a asp-page="/Auth/Logout" class="w-10 h-10 rounded-lg border border-skynet-border flex items-center justify-center text-skynet-muted hover:text-white hover:border-skynet-accent transition-all shrink-0" title="@L["Layout.Header.SignOut"]" aria-label="@L["Layout.Header.SignOut"]">
-                                <i class="fas fa-right-from-bracket text-sm"></i>
+                            <a asp-page="/Auth/Logout" class="ui-icon-btn ui-icon-frame" title="@L["Layout.Header.SignOut"]" aria-label="@L["Layout.Header.SignOut"]">
+                                <i class="fas fa-right-from-bracket shell-icon"></i>
                             </a>
                         </div>
                     }
@@ -282,7 +279,7 @@
         <div class="sn-lang-bar">
             <partial name="_LangMenu" model='""' />
         </div>
-        <main class="flex-1 min-h-0 overflow-y-auto flex flex-col">
+        <main class="shell-main--bare">
             @RenderBody()
         </main>
     }
@@ -290,26 +287,26 @@
     @(await RenderSectionAsync("Scripts", required: false))
 
     <!-- Global Toast + Confirm -->
-    <div id="snToast" class="fixed top-4 right-4 left-4 sm:top-6 sm:right-6 sm:left-auto z-[100] hidden max-w-sm w-full pointer-events-none">
-        <div class="rounded-xl border border-skynet-border bg-skynet-card shadow-2xl p-4 flex items-start gap-3 pointer-events-auto animate-sn-in">
-            <div id="snToastIcon" class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-sm"></div>
-            <p id="snToastMsg" class="text-sm font-semibold text-white flex-1 pt-1"></p>
-            <button onclick="hideToast()" class="text-skynet-muted hover:text-white transition text-xs pt-1"><i class="fas fa-times"></i></button>
+    <div id="snToast" class="sn-toast is-hidden">
+        <div class="ui-panel sn-toast__card">
+            <div id="snToastIcon" class="sn-toast__icon"></div>
+            <p id="snToastMsg" class="sn-toast__msg"></p>
+            <button onclick="hideToast()" class="sn-toast__close"><i class="fas fa-times"></i></button>
         </div>
     </div>
 
-    <div id="snConfirm" class="fixed inset-0 z-[110] hidden">
-        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="cancelConfirm()"></div>
-        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md px-4">
-            <div class="rounded-2xl border border-skynet-border bg-skynet-card p-6 shadow-2xl">
-                <div class="flex items-center gap-3 mb-4">
-                    <div id="snConfirmIcon" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"></div>
-                    <h3 id="snConfirmTitle" class="text-lg font-black text-white"></h3>
+    <div id="snConfirm" class="sn-confirm is-hidden">
+        <div class="ui-modal__backdrop" onclick="cancelConfirm()"></div>
+        <div class="ui-modal__center">
+            <div class="ui-card sn-confirm__dialog">
+                <div class="sn-confirm__head">
+                    <div id="snConfirmIcon" class="sn-confirm__icon"></div>
+                    <h3 id="snConfirmTitle" class="sn-confirm__title"></h3>
                 </div>
-                <p id="snConfirmMsg" class="text-sm text-skynet-muted mb-6"></p>
-                <div class="flex gap-3 justify-end">
-                    <button onclick="cancelConfirm()" class="rounded-lg border border-skynet-border px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-skynet-muted hover:text-white hover:border-skynet-accent transition">@L["Layout.Confirm.Cancel"]</button>
-                    <button id="snConfirmBtn" onclick="acceptConfirm()" class="rounded-lg px-5 py-2.5 text-xs font-black uppercase tracking-widest transition"></button>
+                <p id="snConfirmMsg" class="ui-note sn-confirm__msg"></p>
+                <div class="sn-confirm__actions">
+                    <button onclick="cancelConfirm()" class="sn-confirm__cancel">@L["Layout.Confirm.Cancel"]</button>
+                    <button id="snConfirmBtn" onclick="acceptConfirm()" class="sn-confirm__btn"></button>
                 </div>
             </div>
         </div>

@@ -1,0 +1,90 @@
+/* Large rounded surface. */
+.ui-card {
+  background-color: #161616;
+  border-radius: 1rem;
+  border-width: 1px;
+  border-color: #222;
+}
+
+.ui-card__header {
+  padding: 1rem 1.25rem;
+  border-bottom-width: 1px;
+  border-color: #222;
+}
+
+.ui-card__body > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1rem;
+  margin-bottom: 0;
+}
+.ui-card__body {
+  padding: 1.25rem;
+}
+
+.ui-panel {
+  background-color: #161616;
+  border-radius: .75rem;
+  border-width: 1px;
+  border-color: #222;
+}
+
+/* Dark inset box. */
+.ui-well {
+  background-color: #0a0a0a;
+  border-radius: .75rem;
+  border-width: 1px;
+  border-color: #222;
+}
+
+.ui-hero {
+  position: relative;
+  padding: 1.25rem;
+  overflow: hidden;
+}
+@media (min-width: 768px) {
+  .ui-hero {
+    padding: 2rem;
+  }
+}
+
+.ui-card--lift {
+  position: relative;
+  overflow: hidden;
+  transition: all .3s cubic-bezier(.4,0,.2,1);
+}
+.ui-card--lift:hover {
+  border-color: rgba(59,130,246,.5);
+  transform: translateY(-0.25rem);
+}
+
+.ui-hero__glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: radial-gradient(circle at top right, rgba(59,130,246,.08), transparent 70%);
+}
+
+.ui-hero__glow--soft {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle at top right, rgba(59,130,246,.06), transparent 70%);
+}
+
+.ui-stat {
+  min-width: 0;
+  padding: .625rem;
+}
+@media (min-width: 768px) {
+  .ui-stat {
+    padding: .75rem;
+  }
+}
+
+.ui-stat--center {
+  padding: .75rem;
+  text-align: center;
+}
+@media (min-width: 768px) {
+  .ui-stat--center {
+    padding: 1rem;
+  }
+}

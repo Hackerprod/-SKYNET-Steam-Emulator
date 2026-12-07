@@ -97,10 +97,10 @@
         var span = el.querySelector('span');
         if (message) {
             span.textContent = message;
-            el.classList.remove('hidden');
+            el.classList.remove('is-hidden');
         } else {
             span.textContent = '';
-            el.classList.add('hidden');
+            el.classList.add('is-hidden');
         }
         var input = el.previousElementSibling && el.previousElementSibling.tagName === 'INPUT' ? el.previousElementSibling : null;
         var field = { codeError: 'codeInput', usernameError: 'usernameInput', passwordError: 'passwordInput', confirmError: 'confirmInput', advertisedError: 'advertisedInput' }[id];
@@ -339,7 +339,7 @@
                 b.type = 'button';
                 b.setAttribute('data-ip', ip);
                 b.setAttribute('aria-pressed', 'false');
-                b.className = 'wiz-chip min-h-[44px] px-4 rounded-lg border border-skynet-border text-xs font-mono text-gray-300 hover:border-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-skynet-accent';
+                b.className = 'wiz-chip setup-box-12';
                 b.textContent = ip;
                 b.addEventListener('click', function () {
                     var input = $('advertisedInput');
@@ -432,8 +432,8 @@
                 if (result.data && result.data.success) {
                     finished = true;
                     clearStore();
-                    $('reviewView').classList.add('hidden');
-                    $('doneView').classList.remove('hidden');
+                    $('reviewView').classList.add('is-hidden');
+                    $('doneView').classList.remove('is-hidden');
                     var stepper = $('wizStepper');
                     if (stepper) { paintStepper(4); var cap = $('wizCaption'); if (cap) { cap.textContent = SN.t('Js.Setup.CaptionDone'); } var items = document.querySelectorAll('.wiz-dotitem'); for (var k = 0; k < items.length; k++) { items[k].setAttribute('data-state', 'done'); items[k].removeAttribute('aria-current'); } $('wizFill').style.width = '100%'; }
                     announce(SN.t('Js.Setup.FinishedAnnounce'));

@@ -4,15 +4,19 @@
     ViewData["Title"] = L["Error.Page.Title"].Value;
 }
 
-<div class="space-y-6">
-    <div class="rounded-2xl border border-red-500/30 bg-red-500/10 p-8">
-        <h1 class="text-3xl font-black text-white">@L["Error.Page.Title"]</h1>
-        <p class="mt-2 text-skynet-muted">@L["Error.Page.Message"]</p>
+<div class="page-box">
+    <div class="page-box-2">
+        <h1 class="page-title">@L["Error.Page.Title"]</h1>
+        <p class="page-message">@L["Error.Page.Message"]</p>
         @if (Model.ShowRequestId)
         {
-            <div class="mt-4 rounded-xl border border-skynet-border bg-skynet-black p-4">
-                <p class="text-sm text-skynet-muted">@L["Error.Page.RequestId"]: <code class="text-skynet-accent font-mono">@Model.RequestId</code></p>
+            <div class="ui-well page-box-3">
+                <p class="ui-note">@L["Error.Page.RequestId"]: <code class="page-box-4">@Model.RequestId</code></p>
             </div>
         }
     </div>
 </div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/pages/error.css" asp-append-version="true" />
+}

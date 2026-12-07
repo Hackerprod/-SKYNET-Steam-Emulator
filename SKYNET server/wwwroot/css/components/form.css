@@ -1,0 +1,54 @@
+/* Text field. */
+.ui-input {
+  width: 100%;
+  color: #e5e7eb;
+  background-color: #0a0a0a;
+  border-radius: .5rem;
+  border-width: 1px;
+  border-color: #222;
+  transition: all .15s cubic-bezier(.4,0,.2,1);
+}
+.ui-input:focus {
+  border-color: #3b82f6;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 1px rgba(59,130,246,.2);
+}
+
+.ui-input--md {
+  padding: .75rem 1rem;
+  font-size: .875rem;
+  line-height: 1.25rem;
+}
+
+.ui-input--touch {
+  height: 2.75rem;
+  padding-left: 1rem;
+  padding-right: 1rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+@media (min-width: 640px) {
+  .ui-input--touch {
+    font-size: .875rem;
+    line-height: 1.25rem;
+  }
+}
+
+/* Form field label. */
+.ui-label {
+  display: block;
+  margin-bottom: .5rem;
+  overflow-wrap: break-word;
+  font-size: .75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: #888;
+}
+@media (max-width: 480px) {
+  .ui-label {
+    letter-spacing: .04em;
+  }
+}

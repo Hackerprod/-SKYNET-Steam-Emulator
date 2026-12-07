@@ -1,28 +1,26 @@
 @model string
 @{
-    var inputClass = "mt-2 w-full h-11 px-4 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200";
-    var labelClass = "block text-[10px] font-black uppercase tracking-widest text-skynet-muted";
     var p = "ws" + Model;
 }
-<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+<div class="wsadm-grid">
     <div>
-        <label for="@(p)Id" class="@labelClass">@L["Admin.Workshop.Fields.SteamId"] <span class="normal-case tracking-normal text-skynet-muted/60">@L["Admin.Workshop.Fields.EmptyLocal"]</span></label>
-        <input id="@(p)Id" name="itemId" inputmode="numeric" pattern="[0-9]*" maxlength="20" autocomplete="off" class="@inputClass font-mono" placeholder="855965029" />
+        <label for="@(p)Id" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Workshop.Fields.SteamId"] <span class="wsadm-optional">@L["Admin.Workshop.Fields.EmptyLocal"]</span></label>
+        <input id="@(p)Id" name="itemId" inputmode="numeric" pattern="[0-9]*" maxlength="20" autocomplete="off" class="ui-input ui-input--touch wsadm-ws-fetch-id" placeholder="855965029" />
     </div>
     <div>
-        <label for="@(p)Title" class="@labelClass">@L["Admin.Workshop.Fields.Title"]</label>
-        <input id="@(p)Title" name="title" maxlength="128" autocomplete="off" class="@inputClass" placeholder="@("Ranked Matchmaking AI")" />
+        <label for="@(p)Title" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Workshop.Fields.Title"]</label>
+        <input id="@(p)Title" name="title" maxlength="128" autocomplete="off" class="ui-input ui-input--touch wsadm-ws-fetch-license" placeholder="@("Ranked Matchmaking AI")" />
     </div>
     <div>
-        <label for="@(p)License" class="@labelClass">@L["Admin.Workshop.Add.Licence"] <span class="normal-case tracking-normal text-skynet-muted/60">@L["Admin.Common.Optional"]</span></label>
-        <input id="@(p)License" name="license" maxlength="512" autocomplete="off" class="@inputClass" placeholder="GPL-3.0" />
+        <label for="@(p)License" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Workshop.Add.Licence"] <span class="wsadm-optional">@L["Admin.Common.Optional"]</span></label>
+        <input id="@(p)License" name="license" maxlength="512" autocomplete="off" class="ui-input ui-input--touch wsadm-ws-fetch-license" placeholder="GPL-3.0" />
     </div>
     <div>
-        <label for="@(p)Source" class="@labelClass">@L["Admin.Workshop.Fields.Source"]</label>
-        <input id="@(p)Source" name="sourceNote" maxlength="2000" autocomplete="off" class="@inputClass" placeholder="@L["Admin.Workshop.Fields.SourcePlaceholder"]" />
+        <label for="@(p)Source" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Workshop.Fields.Source"]</label>
+        <input id="@(p)Source" name="sourceNote" maxlength="2000" autocomplete="off" class="ui-input ui-input--touch wsadm-ws-fetch-license" placeholder="@L["Admin.Workshop.Fields.SourcePlaceholder"]" />
     </div>
 </div>
-<label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-skynet-border px-3 py-2 text-xs text-gray-200">
-    <input type="checkbox" name="skipDisallowed" value="true" class="mt-0.5 h-5 w-5 shrink-0 accent-blue-500" />
-    <span>@L["Admin.Workshop.Add.Skip"] <span class="text-skynet-muted">@L["Admin.Workshop.Add.SkipHint"]</span></span>
+<label class="ui-check-row">
+    <input type="checkbox" name="skipDisallowed" value="true" class="ui-check-input" />
+    <span>@L["Admin.Workshop.Add.Skip"] <span class="wsadm-skip-hint">@L["Admin.Workshop.Add.SkipHint"]</span></span>
 </label>

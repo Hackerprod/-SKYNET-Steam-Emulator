@@ -70,7 +70,7 @@ build-publish.cmd       Publishes the self-contained server and the launcher to 
 | Windows x64 | Launcher, hook and the games. |
 | .NET 8 SDK | Builds and runs the server and the tools. |
 | .NET Framework 4.7.2 Developer Pack | Builds the launcher and the hook. |
-| Node.js and npm | Optional. Rebuilds the Tailwind CSS and runs typecheck, lint and format checks on the Game Coordinator scripts. |
+| Node.js and npm | Optional. Runs typecheck, lint and format checks on the Game Coordinator scripts and the backend modules. |
 | A Steamworks game (x64 or 32-bit) | Needed to run a client or a dedicated server. |
 
 Clone with the submodule (`SKYNET server` needs `external/Ts.NET-Runtime`):
@@ -90,13 +90,7 @@ dotnet build "DeveloperTools\SkynetHookCheck\SkynetHookCheck.csproj" -c Release
 .\build-publish.cmd                                                          # Publish\SKYNET (SKYNET Server, SKYNET Client) and Publish\SKYNET.zip
 ```
 
-The web UI CSS is committed; rebuild it only when changing Tailwind classes:
-
-```powershell
-cd "SKYNET server"
-npm install
-npm run css:build        # npm run css:watch while developing the UI
-```
+The web UI styles are plain CSS under `SKYNET server/wwwroot/css` (base, shell, shared components, one file per page area); there is no CSS build step.
 
 ## Run
 
