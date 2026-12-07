@@ -1,0 +1,91 @@
+/* Small muted uppercase label. */
+.ui-eyebrow {
+  overflow-wrap: break-word;
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: #888;
+}
+@media (max-width: 480px) {
+  .ui-eyebrow {
+    letter-spacing: .04em;
+  }
+}
+
+.ui-eyebrow--block {
+  display: block;
+}
+
+.ui-caption {
+  overflow-wrap: break-word;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: #888;
+}
+@media (max-width: 480px) {
+  .ui-caption {
+    letter-spacing: .04em;
+  }
+}
+
+.ui-meta {
+  overflow-wrap: break-word;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: #888;
+}
+
+.ui-kicker {
+  overflow-wrap: break-word;
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .22em;
+  color: #3b82f6;
+}
+
+.ui-subtitle {
+  overflow-wrap: break-word;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .3em;
+  color: #888;
+}
+
+/* Card or section title. */
+.ui-title {
+  overflow-wrap: break-word;
+  font-size: .875rem;
+  line-height: 1.25rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: #fff;
+}
+@media (max-width: 480px) {
+  .ui-title {
+    letter-spacing: .04em;
+  }
+}
+
+/* Muted helper text. */
+.ui-hint {
+  font-size: .75rem;
+  line-height: 1rem;
+  color: #888;
+}
+
+.ui-hint--below {
+  margin-top: .25rem;
+}
+
+.ui-note {
+  font-size: .875rem;
+  line-height: 1.25rem;
+  color: #888;
+}

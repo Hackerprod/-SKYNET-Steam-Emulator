@@ -1,0 +1,81 @@
+/* Uppercase action button; combine with a colour variant and, where needed, a size. */
+.ui-btn {
+  overflow-wrap: break-word;
+  font-size: .75rem;
+  line-height: 1rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  border-radius: .5rem;
+  transition: all .15s cubic-bezier(.4,0,.2,1);
+}
+@media (max-width: 480px) {
+  .ui-btn {
+    letter-spacing: .04em;
+  }
+}
+
+.ui-btn--primary {
+  color: #fff;
+  background-color: #3b82f6;
+}
+.ui-btn--primary:hover {
+  background-color: #2563eb;
+}
+
+.ui-btn--outline {
+  color: #fff;
+  border-width: 1px;
+  border-color: #222;
+}
+.ui-btn--outline:hover {
+  border-color: #3b82f6;
+}
+
+.ui-btn--danger {
+  color: #f87171;
+  border-width: 1px;
+  border-color: rgba(239,68,68,.4);
+}
+.ui-btn--danger:hover {
+  background-color: rgba(239,68,68,.1);
+}
+
+.ui-btn--light {
+  color: #0a0a0a;
+  background-color: #fff;
+}
+.ui-btn--light:hover {
+  background-color: #e5e7eb;
+}
+
+.ui-btn--dims:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.ui-btn--block {
+  width: 100%;
+}
+
+.ui-btn--md {
+  min-height: 2.75rem;
+  padding: .5rem 1rem;
+}
+
+.ui-btn--lg {
+  min-height: 2.75rem;
+  padding: .5rem 1.25rem;
+}
+
+/* Square icon-only button. */
+.ui-icon-btn {
+  flex-shrink: 0;
+  height: 2.5rem;
+  width: 2.5rem;
+  color: #888;
+  border-radius: .5rem;
+}
+.ui-icon-btn:hover {
+  color: #fff;
+}

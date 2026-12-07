@@ -1,0 +1,36 @@
+/* Large rounded surface. */
+.ui-card {
+  background-color: #161616;
+  border-radius: 1rem;
+  border-width: 1px;
+  border-color: #222;
+}
+
+.ui-card__header {
+  padding: 1rem 1.25rem;
+  border-bottom-width: 1px;
+  border-color: #222;
+}
+
+.ui-card__body > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1rem;
+  margin-bottom: 0;
+}
+.ui-card__body {
+  padding: 1.25rem;
+}
+
+.ui-panel {
+  background-color: #161616;
+  border-radius: .75rem;
+  border-width: 1px;
+  border-color: #222;
+}
+
+/* Dark inset box. */
+.ui-well {
+  background-color: #0a0a0a;
+  border-radius: .75rem;
+  border-width: 1px;
+  border-color: #222;
+}

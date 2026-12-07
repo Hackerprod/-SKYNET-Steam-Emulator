@@ -1,0 +1,30 @@
+.ui-icon-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-width: 1px;
+  border-color: #222;
+  transition: all .15s cubic-bezier(.4,0,.2,1);
+}
+.ui-icon-frame:hover {
+  border-color: #3b82f6;
+}
+
+.ui-box-5 {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(0,0,0,.7);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.ui-box-6 {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  max-width: 28rem;
+  padding-left: 1rem;
+  padding-right: 1rem;
+  transform: translate(-50%,-50%);
+}

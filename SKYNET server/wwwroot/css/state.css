@@ -1,0 +1,4 @@
+/* Visibility toggled from script. Loaded last so it wins over a component's own display. */
+.is-hidden {
+  display: none;
+}
