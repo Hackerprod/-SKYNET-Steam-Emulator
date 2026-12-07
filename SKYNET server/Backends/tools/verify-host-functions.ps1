@@ -28,11 +28,13 @@ function Get-Matches([string[]]$files, [string]$pattern) {
 $declared = Get-Matches @("$root\runtime-globals.d.ts") 'function\s+(be[A-Z][A-Za-z0-9]*)\s*\('
 
 # C# host: tuples ("beName", ...) in the host function groups and direct RegisterHostFunction("be", "beName", ...).
+# The shared groups (data, crypto, storage) live in Services\HostApi.
 $hostDir = Join-Path $serverRoot "Services\Backends"
+$sharedDir = Join-Path $serverRoot "Services\HostApi"
 if (Test-Path -LiteralPath $hostDir) {
-    $csFiles = @(Get-ChildItem -LiteralPath $hostDir -Recurse -Filter "*.cs" | ForEach-Object { $_.FullName })
+    $csFiles = @(Get-ChildItem -LiteralPath $hostDir, $sharedDir -Recurse -Filter "*.cs" | ForEach-Object { $_.FullName })
     $registered = Get-Matches $csFiles '\(\s*"(be[A-Z][A-Za-z0-9]*)"\s*,'
-    $hostSource = "C# host (Services\Backends)"
+    $hostSource = "C# host (Services\Backends, Services\HostApi)"
 } else {
     $registered = New-Object System.Collections.Generic.HashSet[string] (,[string[]]$contractFallback)
     $hostSource = "contract list (Services\Backends not found)"

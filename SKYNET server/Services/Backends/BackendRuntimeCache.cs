@@ -1,3 +1,4 @@
+using SKYNET_server.Services.HostApi;
 using System.Collections.Concurrent;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
@@ -239,30 +240,14 @@ public sealed class BackendRuntimeCache : IDisposable
         }
     }
 
-    /// <summary>
-    /// Invalid input data makes a host function return null and nothing else, so the module can answer 400 itself. A failure of the environment (an I/O or database error) is reported
-    /// and thrown to the script as the runtime's recoverable error, <c>Error("Host function failed")</c>, which a <c>try/catch</c> can handle; uncaught, it ends the handler in the 500 path.
-    /// Every other exception (an argument of the wrong type, a call made in the wrong state) is a bug: it is not marked, so the script cannot catch it and the runtime rethrows it unchanged.
-    /// </summary>
+    /// <summary>The error contract is <see cref="HostFunctionGuard"/> (an uncaught recoverable error ends the handler in the 500 path); a failure of the environment is also logged and noted in the module trace.</summary>
     private static Func<TsValue[], TsValue?> Guard(string module, BackendTraceService trace, ILogger logger, Func<TsValue[], TsValue?> function)
     {
-        return args =>
+        return HostFunctionGuard.Wrap(function, ex =>
         {
-            try
-            {
-                return function(args);
-            }
-            catch (BackendInputException)
-            {
-                return TsValue.Null;
-            }
-            catch (Exception ex) when (ex is IOException or DbException or DbUpdateException)
-            {
-                logger.LogError(ex, "Backend module {Module}: host function failed", module);
-                trace.Note(module, "error", "host function failed: " + ex.Message);
-                throw new TsRecoverableHostException();
-            }
-        };
+            logger.LogError(ex, "Backend module {Module}: host function failed", module);
+            trace.Note(module, "error", "host function failed: " + ex.Message);
+        });
     }
 
     /// <summary>

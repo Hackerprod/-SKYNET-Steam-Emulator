@@ -1,7 +1,7 @@
 using System.Text;
 using TypeSharp.VM.Memory;
 
-namespace SKYNET_server.Services.Backends;
+namespace SKYNET_server.Services.HostApi;
 
 /// <summary>Host functions for data conversion: UTF-8 decoding, base64 (standard and url-safe) and hex. Text or bytes that are not valid for the conversion give null (see <see cref="BackendInputException"/>).</summary>
 internal sealed class BackendDataApi : IBackendHostApi

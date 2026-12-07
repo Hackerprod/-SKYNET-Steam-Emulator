@@ -1,7 +1,7 @@
 using System.Text.Json;
 using TypeSharp.VM.Memory;
 
-namespace SKYNET_server.Services.Backends;
+namespace SKYNET_server.Services.HostApi;
 
 /// <summary>Converts between JSON and VM values. Integers become Int32 (else Int64), fractions Float64, JSON null becomes null.</summary>
 public static class TsJson

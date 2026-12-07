@@ -1,6 +1,7 @@
+using SKYNET_server.Services.Backends;
 using TypeSharp.VM.Memory;
 
-namespace SKYNET_server.Services.Backends;
+namespace SKYNET_server.Services.HostApi;
 
 /// <summary>Host functions for the module's durable documents. The module id is added here, never taken from the script.</summary>
 internal sealed class BackendStorageApi : IBackendHostApi

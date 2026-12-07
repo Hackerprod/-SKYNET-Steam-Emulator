@@ -1,4 +1,4 @@
-namespace SKYNET_server.Services.Backends;
+namespace SKYNET_server.Services.HostApi;
 
 /// <summary>
 /// Data that came from outside the module (request text, a token, base64 or hex text, key material) is not valid for the conversion asked of a host function.

@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using TypeSharp.VM.Memory;
 
-namespace SKYNET_server.Services.Backends;
+namespace SKYNET_server.Services.HostApi;
 
 /// <summary>Host functions for hashing, randomness and RSA encryption (<c>pkcs1</c> = PKCS#1 v1.5, <c>oaep</c> = OAEP with SHA-1). Nothing here signs or stores keys. A public key or data that RSA cannot use gives null.</summary>
 internal sealed class BackendCryptoApi : IBackendHostApi

@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using TypeSharp.VM.Memory;
 
-namespace SKYNET_server.Services.Backends;
+namespace SKYNET_server.Services.HostApi;
 
 /// <summary>Reads host-function arguments. Absent values arrive as <see cref="TsVoid"/> or <see cref="TsNull"/>; wrong types throw (a host fault: the handler ends in the 500 path), see <see cref="Input{T}"/> for invalid data.</summary>
 internal static class BackendArgs
