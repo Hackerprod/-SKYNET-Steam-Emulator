@@ -343,6 +343,7 @@ __pycache__/
 /SKYNET server/Data/inventory/
 /SKYNET server/Data/updates/
 /SKYNET server/Data/Workshop/
+/SKYNET server/Data/Plugins/
 /SKYNET server/Data/encrypted-app-ticket-keys.ini
 # SQLite runtime databases and their journals/WAL
 *.db

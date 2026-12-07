@@ -14,8 +14,12 @@ public sealed partial class BackendCatalog
     [GeneratedRegex("^[a-z0-9-]{1,40}$")]
     private static partial Regex IdGrammar();
 
+    /// <summary>The <c>entryVersion</c> values of backend.json this server understands (absent means 1). A newer module is listed with an error instead of running wrongly.</summary>
+    public static readonly IReadOnlyList<int> KnownEntryVersions = [1];
+
     private sealed class Manifest
     {
+        public int? EntryVersion { get; set; }
         public string? Id { get; set; }
         public string? Name { get; set; }
         public bool? Enabled { get; set; }
@@ -197,7 +201,7 @@ public sealed partial class BackendCatalog
         return new Snapshot(signature, all, exact, wildcards);
     }
 
-    private static BackendDefinition Read(string folder)
+    internal static BackendDefinition Read(string folder)
     {
         var folderName = Path.GetFileName(folder);
         Manifest? manifest;
@@ -220,6 +224,10 @@ public sealed partial class BackendCatalog
         if (!IdGrammar().IsMatch(folderName) || manifest.Id != folderName)
         {
             error = "id must equal the folder name and match [a-z0-9-]{1,40}";
+        }
+        else if (!KnownEntryVersions.Contains(manifest.EntryVersion ?? 1))
+        {
+            error = $"entryVersion {manifest.EntryVersion} is not supported by this server (supported: {string.Join(", ", KnownEntryVersions)})";
         }
         else if (hosts.Count == 0)
         {

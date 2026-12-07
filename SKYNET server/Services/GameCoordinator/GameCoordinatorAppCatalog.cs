@@ -11,6 +11,9 @@ public sealed class GameCoordinatorAppCatalog
     public const string ManifestFileName = "gc.json";
     private const string DefaultEntryPoint = "main.ts";
 
+    /// <summary>The <c>entryVersion</c> values of gc.json this server understands (absent means 1). A newer plugin shows an error row instead of running wrongly.</summary>
+    public static readonly IReadOnlyList<int> KnownEntryVersions = new[] { 1 };
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -164,6 +167,13 @@ public sealed class GameCoordinatorAppCatalog
                 $"GC manifest appId {manifestAppId} does not match directory appId {appId}: {manifestPath}");
         }
 
+        var entryVersion = manifest.EntryVersion ?? 1;
+        if (!KnownEntryVersions.Contains(entryVersion))
+        {
+            throw new InvalidOperationException(
+                $"GC manifest entryVersion {entryVersion} is not supported by this server (supported: {string.Join(", ", KnownEntryVersions)}): {manifestPath}");
+        }
+
         var entryPoint = NormalizeRelativePath(string.IsNullOrWhiteSpace(manifest.EntryPoint)
             ? DefaultEntryPoint
             : manifest.EntryPoint!);
@@ -184,7 +194,8 @@ public sealed class GameCoordinatorAppCatalog
             hostServices,
             NormalizeProtoContracts(manifest.ProtoContracts),
             manifest.TypeScript ?? new GameCoordinatorTypeScriptOptions(),
-            messageTypes);
+            messageTypes,
+            entryVersion);
     }
 
     public static Assembly ResolveContractAssembly(
@@ -337,7 +348,8 @@ public sealed record GameCoordinatorAppDefinition(
     IReadOnlyList<string> HostServices,
     GameCoordinatorProtoContractOptions ProtoContracts,
     GameCoordinatorTypeScriptOptions TypeScript,
-    IReadOnlyDictionary<uint, GcMessageTypeDescriptor> MessageTypes)
+    IReadOnlyDictionary<uint, GcMessageTypeDescriptor> MessageTypes,
+    int EntryVersion = 1)
 {
     public bool HasHostService(string serviceName)
     {
@@ -417,6 +429,7 @@ public sealed class GameCoordinatorAppManifest
 {
     public uint? AppId { get; set; }
     public string? Name { get; set; }
+    public int? EntryVersion { get; set; }
     public string? EntryPoint { get; set; }
     public List<string>? HostServices { get; set; }
     public GameCoordinatorProtoContractOptions? ProtoContracts { get; set; }

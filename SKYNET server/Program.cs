@@ -159,6 +159,13 @@ if (args.Contains("--verify-gc-switch"))
     return;
 }
 
+// Export and import of Game Coordinator and backend module folders as zip: hostile zips, swap, rollback, recovery, races. See Services/Plugins.
+if (args.Contains("--verify-plugins"))
+{
+    Environment.ExitCode = SKYNET_server.Services.Plugins.PluginSelfCheck.Run(Console.WriteLine) ? 0 : 1;
+    return;
+}
+
 // Web UI language (en, es and drop-in packs): request localization, the resource strings and the script dictionary. See Services/Localization.
 if (args.Contains("--verify-i18n-web"))
 {

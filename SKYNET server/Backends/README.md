@@ -113,6 +113,8 @@ Limits worth knowing:
   ticket key for each of the module's apps if the ini has none (at startup and before a ticket is issued), so the game's
   `RequestEncryptedAppTicket` succeeds without an operator edit (a published sample key such as Spacewar's is replaced). Tickets of
   these apps ignore client user data and carry a keyed tag. Without the flag nothing changes: no key, `AccessDenied`.
+- `entryVersion` (integer, optional, absent means 1) is the layout version of the module. A server that does not know the number
+  lists the module with an error instead of running it.
 
 ## Writing a module
 

@@ -105,6 +105,49 @@ public sealed class GameCoordinatorSwitchService
         return new GcSwitchResult(true, true, enabled ? "Coordinator enabled." : "Coordinator disabled.");
     }
 
+    /// <summary>
+    /// Runs <paramref name="replace"/> (a change of the files of one coordinator) while its runtime is dropped, under the same lock as
+    /// <see cref="Set"/> (so a toggle and a file swap never interleave, same lock order). An enabled coordinator is unloaded first (this
+    /// waits for the message in flight) and allowed to rebuild afterwards, even when the replacement failed; a disabled one stays
+    /// disabled: nothing is unloaded or reloaded and its switch row is never touched.
+    /// </summary>
+    public T RunWithAppUnloaded<T>(uint appId, Func<T> replace)
+    {
+        lock (_setLock)
+        {
+            var enabled = !_disabled.Contains(appId);
+            if (enabled)
+            {
+                foreach (var source in _sources)
+                {
+                    source.Unload(appId);
+                }
+            }
+
+            try
+            {
+                return replace();
+            }
+            finally
+            {
+                if (enabled)
+                {
+                    foreach (var source in _sources)
+                    {
+                        try
+                        {
+                            source.Reload(appId);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogError(ex, "Game coordinator {AppId}: reload failed after the files were replaced", appId);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private void Persist(uint appId, bool enabled, AdminActor actor, string targetLabel)
     {
         using var context = _factory.CreateDbContext();

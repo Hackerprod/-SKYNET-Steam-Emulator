@@ -63,6 +63,8 @@ Every app may define `gc.json`:
   comes from several sources the LAST source wins (two different types for one
   name inside a single source stay an error). A source may be an app-relative
   contracts DLL listed after `server`, see "Hot-loaded contracts DLL".
+- `entryVersion` (integer, optional, absent means 1) is the layout version of the app. A server that does not know the number
+  shows the coordinator as an error row and does not run it.
 - `typeScript` tells the shared generator where to read route metadata and where
   to write generated TypeScript contracts.
 
