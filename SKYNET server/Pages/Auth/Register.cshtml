@@ -4,7 +4,7 @@
     ViewData["UseAppShell"] = false;
 }
 
-<div class="ui-row-2">
+<div class="ui-auth-backdrop">
     <div class="auth-box">
         <!-- Logo -->
         <div class="auth-box-3">
@@ -14,7 +14,7 @@
         </div>
 
         <!-- Register Card -->
-        <div class="ui-box-5">
+        <div class="ui-auth-card">
             <h2 class="auth-title">@L["Auth.Register.Title"]</h2>
 
             @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
@@ -40,7 +40,7 @@
                 </button>
             </form>
 
-            <div class="ui-box-6">
+            <div class="ui-auth-footer">
                 <p class="ui-note">
                     @L["Auth.Register.HaveAccount"]
                     <a asp-page="/Auth/Login" class="auth-sign-up">@L["Auth.Register.SignIn"]</a>

@@ -10,7 +10,7 @@
 
     <section class="ui-card wsadm-section">
         <p class="ui-kicker">@L["Layout.Nav.Admin"]</p>
-        <div class="ui-stack-3">
+        <div class="ui-section-head">
             <div>
                 <h1 class="wsadm-heading">Workshop</h1>
                 <p class="ui-note wsadm-subtitle">@L["Admin.Workshop.Subtitle"]</p>
@@ -123,8 +123,8 @@
                     </div>
                 </div>
                 <input type="hidden" name="sourceNote" value="" />
-<label class="ui-label-2">
-                    <input type="checkbox" name="skipDisallowed" value="true" class="ui-field" />
+<label class="ui-check-row">
+                    <input type="checkbox" name="skipDisallowed" value="true" class="ui-check-input" />
                     <span>@L["Admin.Workshop.Add.Skip"] <span class="wsadm-skip-hint">@L["Admin.Workshop.Add.SkipHint"]</span></span>
                 </label>
                 <button type="submit" id="wsFetchBtn" class="ui-btn ui-btn--primary ui-btn--dims ui-btn--block wsadm-save">@L["Admin.Workshop.Add.FetchButton"]</button>
@@ -269,7 +269,7 @@
                         <div class="wsadm-row-7">
                             <form method="post" asp-page-handler="Adopt" OnComplete="onWsResult" class="wsadm-form-4">
                                 <input type="hidden" name="id" value="@row.Id" />
-                                <button type="button" data-id="@row.Id" onclick="showConfirm(SN.t('Js.Admin.Workshop.AdoptTitle'),SN.t('Js.Admin.Workshop.AdoptBody',this.dataset.id),SN.t('Js.Admin.Workshop.AdoptButton'),'primary',function(){this.closest('form').requestSubmit()}.bind(this))" class="ui-btn ui-btn--block ui-btn--md ui-box-2">@L["Admin.Workshop.Foreign.Adopt"]</button>
+                                <button type="button" data-id="@row.Id" onclick="showConfirm(SN.t('Js.Admin.Workshop.AdoptTitle'),SN.t('Js.Admin.Workshop.AdoptBody',this.dataset.id),SN.t('Js.Admin.Workshop.AdoptButton'),'primary',function(){this.closest('form').requestSubmit()}.bind(this))" class="ui-btn ui-btn--block ui-btn--md ui-btn--accent-soft">@L["Admin.Workshop.Foreign.Adopt"]</button>
                             </form>
                             <form method="post" asp-page-handler="DeleteForeign" OnComplete="onWsResult" class="wsadm-form-4">
                                 <input type="hidden" name="id" value="@row.Id" />
@@ -320,7 +320,7 @@
     </div>
 
     <div id="wsBrowse" class="ui-modal is-hidden" onclick="if(event.target===this)closeWsBrowse()">
-        <div class="ui-card ui-stack" role="dialog" aria-modal="true" aria-labelledby="wsBrowseTitle">
+        <div class="ui-card ui-dialog--list" role="dialog" aria-modal="true" aria-labelledby="wsBrowseTitle">
             <div class="wsadm-row-8">
                 <h2 id="wsBrowseTitle" class="ui-title">@L["Admin.Workshop.Browse.Title"]</h2>
                 <button type="button" onclick="closeWsBrowse()" class="ui-icon-btn wsadm-btn-3" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
@@ -329,10 +329,10 @@
             <div class="wsadm-row-9">
                 <button type="button" id="wsBrowseUp" onclick="wsBrowseUp()" class="ui-btn ui-btn--outline ui-btn--md wsadm-form-3">@L["Admin.Common.Up"]</button>
                 <button type="button" onclick="loadWsDir('')" class="ui-btn ui-btn--outline ui-btn--md wsadm-form-3">@L["Js.Admin.Common.Drives"]</button>
-                <p id="wsBrowsePath" class="ui-dota-browse-path"></p>
+                <p id="wsBrowsePath" class="ui-browse-path"></p>
             </div>
             <p id="wsBrowseErr" class="ui-alert ui-alert--danger ui-alert--strong wsadm-ws-edit-msg is-hidden"></p>
-            <ul id="wsBrowseList" class="ui-dota-browse-list"></ul>
+            <ul id="wsBrowseList" class="ui-browse-list"></ul>
             <div class="wsadm-row-10">
                 <button type="button" onclick="closeWsBrowse()" class="ui-btn ui-btn--outline wsadm-cancel">@L["Common.Action.Cancel"]</button>
                 <button type="button" id="wsBrowseUse" onclick="useWsFolder()" disabled class="ui-btn ui-btn--primary ui-btn--dims ui-btn--md wsadm-ws-browse-use">@L["Admin.Workshop.Browse.Use"]</button>
@@ -569,7 +569,7 @@
         list.textContent = '';
         if (!data.entries.length) {
             var empty = document.createElement('li');
-            empty.className = 'ui-box';
+            empty.className = 'ui-empty-row';
             empty.textContent = SN.t('Js.Admin.Common.NoFolders');
             list.appendChild(empty);
         }
@@ -591,7 +591,7 @@
         });
         if (data.truncated) {
             var more = document.createElement('li');
-            more.className = 'ui-box';
+            more.className = 'ui-empty-row';
             more.textContent = SN.t('Js.Admin.Common.ListTruncated');
             list.appendChild(more);
         }

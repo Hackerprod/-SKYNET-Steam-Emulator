@@ -9,12 +9,12 @@
         <p id="ctnProblem" class="ui-alert ui-alert--warn ui-alert--wrap dota-box-5 is-hidden"></p>
 
         <div class="dota-grid">
-            <div class="ui-well ui-box-3">
+            <div class="ui-well ui-cell">
                 <p class="ui-eyebrow">@L["Admin.Content.State"]</p>
                 <p id="ctnState" class="ui-stat__value dota-ctn-state">-</p>
                 <p id="ctnStateDetail" class="dota-ctn-state-detail"></p>
             </div>
-            <div class="ui-well ui-box-3">
+            <div class="ui-well ui-cell">
                 <p class="ui-eyebrow">@L["Admin.Content.Published"]</p>
                 <p id="ctnPublished" class="ui-stat__value dota-ctn-state">@L["Js.Admin.Content.None"]</p>
                 <p id="ctnPublishedDetail" class="dota-ctn-state-detail"></p>
@@ -24,7 +24,7 @@
         <p id="ctnWarn" class="ui-alert ui-alert--warn ui-alert--strong ui-alert--wrap dota-box-5 is-hidden">@L["Admin.Content.GameOpen"]</p>
 
         <div id="ctnProgress" class="ui-well dota-ctn-progress is-hidden">
-            <p id="ctnPhase" class="ui-ctn-phase"></p>
+            <p id="ctnPhase" class="ui-phase-text"></p>
             <div class="ui-progress ui-progress--md ui-progress--bordered" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="ctnBarBox">
                 <div id="ctnBar" class="ui-progress__bar dota-ctn-bar" style="width:0%"></div>
             </div>
@@ -34,13 +34,13 @@
         <p id="ctnMessage" class="ui-alert ui-alert--info ui-alert--wrap dota-box-5 is-hidden"></p>
         <p id="ctnDisk" class="dota-ctn-disk"></p>
 
-        <div class="ui-stack-2">
+        <div class="ui-action-row">
             <form method="post" asp-page-handler="BuildIndex" OnComplete="onContentAction" class="dota-form-2">
                 <input type="hidden" name="force" id="ctnForce" value="false" />
-                <button type="submit" id="ctnBuildBtn" class="ui-btn ui-btn--primary ui-btn--dims ui-btn--block ui-ctn-build-btn">@L["Admin.Content.Build"]</button>
+                <button type="submit" id="ctnBuildBtn" class="ui-btn ui-btn--primary ui-btn--dims ui-btn--block ui-btn--action">@L["Admin.Content.Build"]</button>
             </form>
             <form method="post" asp-page-handler="CancelIndex" OnComplete="onContentAction" id="ctnCancelForm" class="dota-form-2 is-hidden">
-                <button type="submit" id="ctnCancelBtn" class="ui-btn ui-btn--danger ui-btn--block ui-ctn-build-btn">@L["Common.Action.Cancel"]</button>
+                <button type="submit" id="ctnCancelBtn" class="ui-btn ui-btn--danger ui-btn--block ui-btn--action">@L["Common.Action.Cancel"]</button>
             </form>
         </div>
         <p class="dota-footer">@L["Admin.Content.Footer"]</p>

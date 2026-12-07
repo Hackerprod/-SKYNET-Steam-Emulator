@@ -52,7 +52,7 @@
     </section>
 
     <div id="gcModal" class="ui-modal is-hidden" onclick="if(event.target===this)gcCloseModal()">
-        <div class="ui-card ui-box-4" role="dialog" aria-modal="true" aria-labelledby="gcModalTitle">
+        <div class="ui-card ui-dialog--form" role="dialog" aria-modal="true" aria-labelledby="gcModalTitle">
             <h2 id="gcModalTitle" class="ui-title"></h2>
             <p id="gcModalText" class="ui-note gcadm-gc-modal-text"></p>
             <div class="gcadm-row-4">
@@ -121,7 +121,7 @@
             var label = busy ? SN.t('Js.Admin.Gc.Working') : (off ? SN.t('Js.Admin.Gc.Disable') : SN.t('Js.Admin.Gc.Enable'));
             var cls = off
                 ? 'gcadm-box-6'
-                : 'ui-box-2';
+                : 'ui-btn--accent-soft';
             var b = h('button', 'ui-btn ui-btn--block gcadm-box-7 ' + cls);
             b.type = 'button';
             b.disabled = busy;

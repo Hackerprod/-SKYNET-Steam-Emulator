@@ -35,14 +35,14 @@
 </style>
 
 <div class="capt-box-4">
-    <div class="ui-stack-4">
+    <div class="ui-page-head">
         <div>
             <h1 class="capt-captures">@L["Layout.Nav.Captures"]</h1>
-            <p class="ui-bk-summary">@(Model.Sessions.Count == 1 ? L["Captures.Index.SessionsOne", Model.Sessions.Count] : L["Captures.Index.SessionsMany", Model.Sessions.Count])</p>
+            <p class="ui-summary-line">@(Model.Sessions.Count == 1 ? L["Captures.Index.SessionsOne", Model.Sessions.Count] : L["Captures.Index.SessionsMany", Model.Sessions.Count])</p>
         </div>
         <div class="capt-box-5">
-            <i class="fas fa-search ui-icon"></i>
-            <input type="text" id="sessionSearch" class="ui-input ui-session-search" placeholder="@L["Captures.Index.SearchPlaceholder"]" oninput="filterSessions(this.value)">
+            <i class="fas fa-search ui-search-icon"></i>
+            <input type="text" id="sessionSearch" class="ui-input ui-input--search" placeholder="@L["Captures.Index.SearchPlaceholder"]" oninput="filterSessions(this.value)">
         </div>
     </div>
 
@@ -50,7 +50,7 @@
     {
         <div class="ui-panel capt-box-6">
             <h2 class="capt-empty-title">@L["Captures.Index.EmptyTitle"]</h2>
-            <p class="ui-bk-summary">@L["Captures.Index.EmptyHint"]</p>
+            <p class="ui-summary-line">@L["Captures.Index.EmptyHint"]</p>
         </div>
     }
     else

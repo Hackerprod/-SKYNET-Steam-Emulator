@@ -25,7 +25,7 @@
     <partial name="/Pages/Admin/Dota/_Workshop.cshtml" model="Model" />
 
     <div id="dotaBrowse" class="ui-modal is-hidden" onclick="if(event.target===this)closeDotaBrowse()">
-        <div class="ui-card ui-stack" role="dialog" aria-modal="true" aria-labelledby="dotaBrowseTitle">
+        <div class="ui-card ui-dialog--list" role="dialog" aria-modal="true" aria-labelledby="dotaBrowseTitle">
             <div class="dota-row-2">
                 <h2 id="dotaBrowseTitle" class="ui-title">@L["Admin.Dota.Browse.Title"]</h2>
                 <button type="button" onclick="closeDotaBrowse()" class="ui-icon-btn dota-btn" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
@@ -34,10 +34,10 @@
             <div class="dota-row-3">
                 <button type="button" id="dotaBrowseUp" onclick="dotaBrowseUp()" class="ui-btn ui-btn--outline ui-btn--md dota-dota-browse-up">@L["Admin.Common.Up"]</button>
                 <button type="button" onclick="loadDotaDir('')" class="ui-btn ui-btn--outline ui-btn--md dota-dota-browse-up">@L["Js.Admin.Common.Drives"]</button>
-                <p id="dotaBrowsePath" class="ui-dota-browse-path"></p>
+                <p id="dotaBrowsePath" class="ui-browse-path"></p>
             </div>
             <p id="dotaBrowseErr" class="ui-alert ui-alert--danger ui-alert--strong dota-dota-browse-err is-hidden"></p>
-            <ul id="dotaBrowseList" class="ui-dota-browse-list"></ul>
+            <ul id="dotaBrowseList" class="ui-browse-list"></ul>
             <form method="post" asp-page-handler="SetDotaPath" OnComplete="onDotaPathSet" class="dota-form">
                 <input type="hidden" id="dotaPickedExe" name="DotaExePath" value="" />
                 <p id="dotaPickedText" class="dota-dota-picked-text">@L["Js.Admin.Dota.NoneSelected"]</p>
@@ -158,7 +158,7 @@
         list.textContent = '';
         if (!data.entries.length) {
             var empty = document.createElement('li');
-            empty.className = 'ui-box';
+            empty.className = 'ui-empty-row';
             empty.textContent = SN.t('Js.Admin.Common.NoFolders');
             list.appendChild(empty);
         }
@@ -182,7 +182,7 @@
         });
         if (data.truncated) {
             var more = document.createElement('li');
-            more.className = 'ui-box';
+            more.className = 'ui-empty-row';
             more.textContent = SN.t('Js.Admin.Common.ListTruncated');
             list.appendChild(more);
         }

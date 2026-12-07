@@ -10,12 +10,12 @@
         <div id="updWarnings" class="dota-upd-warnings is-hidden"></div>
 
         <div class="dota-grid">
-            <div class="ui-well ui-box-3">
+            <div class="ui-well ui-cell">
                 <p class="ui-eyebrow">@L["Admin.Updates.Installed"]</p>
                 <p id="updInstalled" class="ui-stat__value dota-ctn-state">-</p>
                 <p id="updInstalledDetail" class="dota-ctn-state-detail"></p>
             </div>
-            <div class="ui-well ui-box-3">
+            <div class="ui-well ui-cell">
                 <p class="ui-eyebrow">@L["Admin.Updates.Latest"]</p>
                 <p id="updLatest" class="ui-stat__value dota-ctn-state">-</p>
                 <p id="updLatestDetail" class="dota-ctn-state-detail"></p>
@@ -26,7 +26,7 @@
         <p id="updDisk" class="dota-ctn-disk"></p>
 
         <div id="updProgress" class="ui-well dota-ctn-progress is-hidden">
-            <p id="updPhase" class="ui-ctn-phase"></p>
+            <p id="updPhase" class="ui-phase-text"></p>
             <div class="ui-progress ui-progress--md ui-progress--bordered" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="updBarBox">
                 <div id="updBar" class="ui-progress__bar dota-ctn-bar" style="width:0%"></div>
             </div>
@@ -37,16 +37,16 @@
         <p id="updResult" class="ui-alert ui-alert--wrap dota-box-5 is-hidden"></p>
         <p id="updHint" class="dota-upd-hint is-hidden"></p>
 
-        <div class="ui-stack-2">
+        <div class="ui-action-row">
             <form method="post" asp-page-handler="CheckUpdate" OnComplete="onUpdateAction" class="dota-form-2">
                 <button type="submit" id="updCheckBtn" class="ui-btn ui-btn--outline ui-btn--dims ui-btn--block dota-upd-check-btn">@L["Admin.Updates.Check"]</button>
             </form>
             <form method="post" asp-page-handler="StartUpdate" OnComplete="onUpdateAction" class="dota-form-3">
-                <button type="submit" name="verify" value="false" id="updStartBtn" class="ui-btn ui-btn--primary ui-btn--dims ui-btn--block ui-ctn-build-btn">@L["Admin.Updates.Start"]</button>
+                <button type="submit" name="verify" value="false" id="updStartBtn" class="ui-btn ui-btn--primary ui-btn--dims ui-btn--block ui-btn--action">@L["Admin.Updates.Start"]</button>
                 <button type="submit" name="verify" value="true" id="updVerifyBtn" class="ui-btn ui-btn--dims ui-btn--block dota-upd-verify-btn">@L["Admin.Updates.Verify"]</button>
             </form>
             <form method="post" asp-page-handler="CancelUpdate" OnComplete="onUpdateAction" id="updCancelForm" class="dota-form-2 is-hidden">
-                <button type="submit" id="updCancelBtn" class="ui-btn ui-btn--danger ui-btn--block ui-ctn-build-btn">@L["Admin.Updates.CancelDownload"]</button>
+                <button type="submit" id="updCancelBtn" class="ui-btn ui-btn--danger ui-btn--block ui-btn--action">@L["Admin.Updates.CancelDownload"]</button>
             </form>
         </div>
         <p class="dota-footer">@L["Admin.Updates.Footer"]</p>

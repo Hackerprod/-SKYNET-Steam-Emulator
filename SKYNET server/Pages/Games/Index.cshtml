@@ -8,7 +8,7 @@
         <div class="games-stack">
             <div class="games-box-2">
                 <span class="ui-pill ui-pill--accent">@L["Games.Index.Eyebrow"]</span>
-                <h1 class="ui-title-2">@L["Games.Index.Title"]</h1>
+                <h1 class="ui-hero-title">@L["Games.Index.Title"]</h1>
                 <p class="ui-note games-subtitle">@L["Games.Index.Subtitle"]</p>
             </div>
             <div class="games-row">
@@ -22,12 +22,12 @@
         </div>
     </header>
 
-    <div class="ui-grid">
+    <div class="ui-card-grid">
         @foreach (var game in Model.Games)
         {
             <article class="ui-card ui-card--lift hover-group">
                 <div class="games-box-3">
-                    <div class="ui-row">
+                    <div class="ui-card-top">
                         <div class="games-box-4">
                             <span class="ui-micro">@UiText.Known(game.Genre)</span>
                             <h2 class="games-heading">@game.Name</h2>

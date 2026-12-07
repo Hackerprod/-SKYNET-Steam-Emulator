@@ -14,7 +14,7 @@
             <div class="ui-hero__glow"></div>
             <div class="ach-box-2">
                 <span class="ui-pill ui-pill--accent">@L["Stats.Index.Eyebrow"]</span>
-                <h1 class="ui-title-2">@L["Stats.Index.Title"]</h1>
+                <h1 class="ui-hero-title">@L["Stats.Index.Title"]</h1>
                 <p class="ui-note ach-subtitle">@L["Stats.Index.Subtitle"]</p>
 
                 <div class="ach-grid-2">
@@ -67,12 +67,12 @@
         </div>
     </section>
 
-    <div class="ui-grid">
+    <div class="ui-card-grid">
         @foreach (var achievement in Model.Achievements)
         {
             <article class="ui-card ui-card--lift hover-group">
                 <div class="ach-box-8">
-                    <div class="ui-row">
+                    <div class="ui-card-top">
                         <div class="ach-row-2">
                             <div class="ui-well @(achievement.Unlocked ? "ach-row-3" : "ach-row-4")">
                                 @(achievement.Unlocked ? L["Stats.Index.BadgeOk"].Value : L["Stats.Index.BadgeLock"].Value)

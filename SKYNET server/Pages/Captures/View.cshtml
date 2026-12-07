@@ -72,7 +72,7 @@
             </a>
             <div class="capt-box-7">
                 <h1 class="capt-heading">@Model.SessionName</h1>
-                <p class="ui-bk-summary">@Model.DateUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm") &middot; @Model.Session</p>
+                <p class="ui-summary-line">@Model.DateUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm") &middot; @Model.Session</p>
             </div>
         </div>
         <div class="capt-row-2">
@@ -98,7 +98,7 @@
     {
         <div class="cap-bar custom-blur capt-row-3">
             <div class="capt-box-8">
-                <i class="fas fa-search ui-icon"></i>
+                <i class="fas fa-search ui-search-icon"></i>
                 <input type="text" id="fText" class="cap-input capt-f-text" style="padding-left: 2.25rem" placeholder="@L["Captures.View.SearchPlaceholder"]">
             </div>
             <select id="fDir" class="cap-input skynet-select" data-for="gc net">

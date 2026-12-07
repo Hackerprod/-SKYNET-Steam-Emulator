@@ -6,14 +6,14 @@
 @Html.AntiForgeryToken()
 <partial name="_StatusToast" model="Model" />
 
-    <div class="ui-stack-4">
+    <div class="ui-page-head">
         <div>
             <h1 class="users-title">@L["Users.Index.Title"]</h1>
             <p class="users-subtitle">@L["Users.Index.Subtitle"]</p>
         </div>
         <div class="users-box-2">
-            <i class="fas fa-search ui-icon"></i>
-            <input type="text" id="userSearch" class="ui-input ui-session-search" placeholder="@L["Users.Index.SearchPlaceholder"]" aria-label="@L["Users.Index.SearchPlaceholder"]" oninput="filterUsers(this.value)">
+            <i class="fas fa-search ui-search-icon"></i>
+            <input type="text" id="userSearch" class="ui-input ui-input--search" placeholder="@L["Users.Index.SearchPlaceholder"]" aria-label="@L["Users.Index.SearchPlaceholder"]" oninput="filterUsers(this.value)">
         </div>
     </div>
 
@@ -22,7 +22,7 @@
         {
             <div class="ui-panel users-box-3">
                 <h2 class="users-none-title">@L["Users.Index.NoneTitle"]</h2>
-                <p class="ui-bk-summary">@L["Users.Index.NoneHint"]</p>
+                <p class="ui-summary-line">@L["Users.Index.NoneHint"]</p>
             </div>
         }
         @foreach (var user in Model.Users)

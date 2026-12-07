@@ -8,7 +8,7 @@
 
     <section class="ui-card adm-section">
         <p class="ui-kicker">@L["Layout.Nav.Admin"]</p>
-        <div class="ui-stack-3">
+        <div class="ui-section-head">
             <div>
                 <h1 class="adm-title">@L["Admin.Index.Title"]</h1>
                 <p class="ui-note adm-subtitle">@L["Admin.Index.Subtitle"]</p>
@@ -171,7 +171,7 @@
     <partial name="_Coordinators" model="Model.CoordinatorsState" />
 
     <div id="adminModal" class="ui-modal is-hidden" onclick="if(event.target===this)closeAdminModal()">
-        <div class="ui-card ui-box-4" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
+        <div class="ui-card ui-dialog--form" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
             <div class="adm-row-7">
                 <h2 id="adminModalTitle" class="ui-title"></h2>
                 <button type="button" onclick="closeAdminModal()" class="ui-icon-btn adm-btn-5" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
