@@ -70,7 +70,7 @@ and `gcDbList(collection, prefix?, limit?)`: JSON documents (at most 4 MiB each,
 `backends.db`, under the key `gc:<appId>` that the server derives from the app, so two apps never share documents. They are
 the same functions as the backend modules' `beDb*` and follow the same error contract: invalid input gives `null`, an I/O or
 database failure is a recoverable `Error("Host function failed")`. An app that does not list `storage` cannot compile a
-script that calls them. The functions are declared in each app's `runtime-globals.d.ts`. The admin Backends page does not
+script that calls them. Declare the functions in the app's `runtime-globals.d.ts` when opting in. The admin Backends page does not
 list or delete `gc:<appId>` documents, and a write is not transactional with the Dota stores in `dota.db`.
 
 If `gc.json` is absent, the catalog falls back to `main.ts` and no game-specific
