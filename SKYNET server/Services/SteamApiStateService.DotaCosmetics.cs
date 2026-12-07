@@ -92,7 +92,8 @@ public sealed partial class SteamApiStateService
     }
 
     /// <summary>
-    /// The same import as the admin button, run by the server itself after a game update (no token). Never waits: if an import
+    /// The same import as the admin button, run with no token by the server itself after a game update and by the first-run wizard
+    /// (behind its setup-session gate) for the folder it just saved. Never waits: if an import
     /// is already running it reports that instead of queueing, and it never throws.
     /// </summary>
     public ApiDotaItemImportResult ImportDotaCosmeticsAfterUpdate()
@@ -732,6 +733,22 @@ public sealed partial class SteamApiStateService
             }
         }
 
+        return SetDotaPathCore(exePath);
+    }
+
+    /// <summary>
+    /// The same work as <see cref="SetDotaPath"/> with no web session: the first-run wizard calls it (no administrator exists yet)
+    /// behind its own setup-session gate. It must never be reachable from any other caller.
+    /// </summary>
+    public ApiDotaPathResult SetDotaPathDuringSetup(string? exePath) =>
+        exePath is { Length: > MaxSetupDotaPathLength }
+            ? new ApiDotaPathResult { Message = "The path is too long." }
+            : SetDotaPathCore(exePath);
+
+    private const int MaxSetupDotaPathLength = 520;
+
+    private ApiDotaPathResult SetDotaPathCore(string? exePath)
+    {
         if (!AdminFileBrowser.ValidateDotaExe(exePath, out var root, out var error))
         {
             return new ApiDotaPathResult { Message = error };

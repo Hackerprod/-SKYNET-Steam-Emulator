@@ -86,7 +86,9 @@
   <data name="Svc.Setup.WriteFailed" xml:space="preserve"><value>Could not write appsettings.json. Check the folder permissions and try again.</value></data>
   <data name="Svc.Setup.AlreadyDone" xml:space="preserve"><value>Setup is already complete.</value></data>
   <data name="Svc.Setup.DatabaseFailed" xml:space="preserve"><value>The database could not be written. Nothing was created; check the disk and try again.</value></data>
+  <data name="Svc.Setup.DotaPathTooLong" xml:space="preserve"><value>The path is too long.</value></data>
   <data name="Msg.Setup.UnknownStep" xml:space="preserve"><value>Unknown step.</value></data>
+  <data name="Msg.Setup.DotaTimeout" xml:space="preserve"><value>This took too long. Try again.</value></data>
   <data name="Auth.Common.Subtitle" xml:space="preserve"><value>Control panel</value></data>
   <data name="Auth.Common.Username" xml:space="preserve"><value>Username</value></data>
   <data name="Auth.Common.Password" xml:space="preserve"><value>Password</value></data>
@@ -177,8 +179,17 @@
   <data name="Setup.Stepper.Label" xml:space="preserve"><value>Setup progress</value></data>
   <data name="Setup.Stepper.StepSr" xml:space="preserve"><value>Step {0}: {1}</value></data>
   <data name="Setup.Stepper.Caption" xml:space="preserve"><value>Step {0} of {1} · {2}</value></data>
+  <data name="Setup.Step.Summary" xml:space="preserve"><value>Welcome</value></data>
   <data name="Setup.Step.Admin" xml:space="preserve"><value>Administrator</value></data>
   <data name="Setup.Step.Network" xml:space="preserve"><value>Network</value></data>
+  <data name="Setup.Step.Dota" xml:space="preserve"><value>Dota 2</value></data>
+  <data name="Setup.Summary.Title" xml:space="preserve"><value>Welcome to SKYNET</value></data>
+  <data name="Setup.Summary.Intro" xml:space="preserve"><value>SKYNET lets Steamworks games run against your own private server: accounts, friends, lobbies and, for Dota 2, a Game Coordinator. This server has no administrator yet, so a few short steps will set it up.</value></data>
+  <data name="Setup.Summary.Will" xml:space="preserve"><value>This wizard will:</value></data>
+  <data name="Setup.Summary.Admin" xml:space="preserve"><value>Create the administrator account.</value></data>
+  <data name="Setup.Summary.Network" xml:space="preserve"><value>Check what game clients are told about this server (optional).</value></data>
+  <data name="Setup.Summary.Dota" xml:space="preserve"><value>Add your Dota 2 install and load its items (optional).</value></data>
+  <data name="Setup.Summary.Start" xml:space="preserve"><value>Start</value></data>
   <data name="Setup.Step.Review" xml:space="preserve"><value>Review</value></data>
   <data name="Setup.Admin.Intro" xml:space="preserve"><value>This account manages the server. There is no default account; you choose the name and password here.</value></data>
   <data name="Setup.Admin.UsernameHint" xml:space="preserve"><value>3 to 32 characters: letters, digits, dot, underscore, dash.</value></data>
@@ -200,17 +211,20 @@
   <data name="Setup.Network.Bind" xml:space="preserve"><value>Dedicated bind</value></data>
   <data name="Setup.Network.FirstPort" xml:space="preserve"><value>First port</value></data>
   <data name="Setup.Network.SteamCmd" xml:space="preserve"><value>steamcmd (Workshop downloads)</value></data>
+  <data name="Setup.Dota.Intro" xml:space="preserve"><value>Only if you will use Dota 2 on this server. Enter the path of dota2.exe on this machine; the game version is detected from it and the item catalog is loaded. Everything can be changed later in the admin panel.</value></data>
+  <data name="Setup.Dota.Path" xml:space="preserve"><value>Path of dota2.exe</value></data>
+  <data name="Setup.Dota.PathHint" xml:space="preserve"><value>The file is in the game\bin\win64 folder of the Dota 2 install.</value></data>
+  <data name="Setup.Dota.Add" xml:space="preserve"><value>Add and load items</value></data>
   <data name="Setup.Review.Intro" xml:space="preserve"><value>Check the summary, then finish. You will be signed in as the administrator.</value></data>
   <data name="Setup.Review.PasswordSet" xml:space="preserve"><value>Password set (not shown)</value></data>
   <data name="Setup.Review.Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="Setup.Review.EditAdminSr" xml:space="preserve"><value> administrator</value></data>
   <data name="Setup.Review.EditNetworkSr" xml:space="preserve"><value> network</value></data>
+  <data name="Setup.Review.EditDotaSr" xml:space="preserve"><value> Dota 2</value></data>
   <data name="Setup.Review.Finish" xml:space="preserve"><value>Finish setup</value></data>
   <data name="Setup.Done.Title" xml:space="preserve"><value>All set</value></data>
   <data name="Setup.Done.Body" xml:space="preserve"><value>The administrator account was created. You can go to the panel now.</value></data>
   <data name="Setup.Done.GoPanel" xml:space="preserve"><value>Go to the panel</value></data>
-  <data name="Setup.Done.DotaHint" xml:space="preserve"><value>Only if you are going to use Dota 2 on this server.</value></data>
-  <data name="Setup.Done.GoDota" xml:space="preserve"><value>Configure Dota 2</value></data>
   <data name="Setup.Footer.Plain" xml:space="preserve"><value>The password travels unencrypted on a plain http connection, and whoever finishes this wizard first becomes the administrator. Do this on the server itself or on a network you trust.</value></data>
   <data name="Js.Setup.CaptionDone" xml:space="preserve"><value>Setup complete</value></data>
   <data name="Js.Setup.Caption" xml:space="preserve"><value>Step {0} of {1} · {2}</value></data>
@@ -220,6 +234,16 @@
   <data name="Js.Setup.Expired" xml:space="preserve"><value>This page expired. Reloading...</value></data>
   <data name="Js.Setup.PasswordAgain" xml:space="preserve"><value>Enter the password again (it is never kept).</value></data>
   <data name="Js.Setup.Checking" xml:space="preserve"><value>Checking...</value></data>
+  <data name="Js.Setup.Dota.PathEmpty" xml:space="preserve"><value>Enter the path of dota2.exe, or skip this step.</value></data>
+  <data name="Js.Setup.Dota.Adding" xml:space="preserve"><value>Adding...</value></data>
+  <data name="Js.Setup.Dota.Loading" xml:space="preserve"><value>Loading items...</value></data>
+  <data name="Js.Setup.Dota.Version" xml:space="preserve"><value>Client version {0} detected.</value></data>
+  <data name="Js.Setup.Dota.NoVersion" xml:space="preserve"><value>Folder saved, but the client version could not be read from steam.inf.</value></data>
+  <data name="Js.Setup.Dota.Items" xml:space="preserve"><value>{0} items and {1} heroes loaded.</value></data>
+  <data name="Js.Setup.Dota.PathFailed" xml:space="preserve"><value>Could not use that path: {0}</value></data>
+  <data name="Js.Setup.Dota.ItemsFailed" xml:space="preserve"><value>Could not load the items: {0}</value></data>
+  <data name="Js.Setup.Dota.NotSet" xml:space="preserve"><value>Not configured</value></data>
+  <data name="Js.Setup.Dota.ReviewDetail" xml:space="preserve"><value>Version {0} · {1} items</value></data>
   <data name="Js.Setup.Strength.Empty" xml:space="preserve"><value>10 to 128 characters. A phrase of several words works well.</value></data>
   <data name="Js.Setup.Strength.Short.One" xml:space="preserve"><value>Too short: {0} more character.</value></data>
   <data name="Js.Setup.Strength.Short.Other" xml:space="preserve"><value>Too short: {0} more characters.</value></data>

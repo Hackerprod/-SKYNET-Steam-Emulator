@@ -161,17 +161,23 @@ public static partial class I18nWebSelfCheck
         }
 
         // ---- the wizard's own JSON, in the language of the request -----------------------------------------------------------------
-        foreach (var (lang, shortName) in new[] { ("en", "Use 3 to 32 characters for the username."), ("es", "Usa de 3 a 32 caracteres para el nombre de usuario.") })
+        foreach (var (lang, shortName, selectExe) in new[] { ("en", "Use 3 to 32 characters for the username.", "Select dota2.exe."), ("es", "Usa de 3 a 32 caracteres para el nombre de usuario.", "Selecciona dota2.exe.") })
         {
             var browser = new Browser(http, lang, null);
             var wizard = browser.Get("/setup").Body;
-            check(browser.Cookies.ContainsKey(SetupGate.SessionCookieName) && wizard.Contains("id=\"adminForm\"") && !wizard.Contains("codeInput"), $"setup page ({lang}): opening it issues the setup session and shows the administrator step, with no code field");
+            check(browser.Cookies.ContainsKey(SetupGate.SessionCookieName) && wizard.Contains("id=\"startBtn\"") && wizard.Contains("id=\"adminForm\"") && wizard.Contains("id=\"dotaForm\"") && wizard.Contains("id=\"step-5\"") && !wizard.Contains("id=\"step-6\"") && !wizard.Contains("codeInput"), $"setup page ({lang}): opening it issues the setup session and shows the 5-step wizard (summary first), with no code field");
             var token = Token(wizard);
             var headers = new Dictionary<string, string> { ["X-Requested-With"] = "XMLHttpRequest", ["RequestVerificationToken"] = token };
             var validate = browser.Send(HttpMethod.Post, "/setup?handler=Validate", new Dictionary<string, string> { ["step"] = "admin", ["username"] = "ab", ["password"] = "x", ["confirm"] = "y" }, headers);
             string? usernameError = null;
             try { usernameError = JsonDocument.Parse(validate.Body).RootElement.GetProperty("errors").GetProperty("username").GetString(); } catch (Exception) { /* reported below */ }
             check(usernameError == shortName, $"setup JSON ({lang}): the username rule is in {lang} ({usernameError ?? validate.Body})");
+            var dota = browser.Send(HttpMethod.Post, "/setup?handler=DotaPath", new Dictionary<string, string> { ["exe"] = Path.Combine(Path.GetTempPath(), "nowhere", "readme.txt") }, headers);
+            string? dotaMessage = null;
+            try { dotaMessage = JsonDocument.Parse(dota.Body).RootElement.GetProperty("message").GetString(); } catch (Exception) { /* reported below */ }
+            check(dota.Status == HttpStatusCode.BadRequest && dotaMessage == selectExe, $"setup JSON ({lang}): a bad Dota path is refused with the message in {lang} ({dota.Status} {dotaMessage ?? dota.Body})");
+            var dotaLong = browser.Send(HttpMethod.Post, "/setup?handler=DotaPath", new Dictionary<string, string> { ["exe"] = new string('a', 600) }, headers);
+            check(dotaLong.Status == HttpStatusCode.BadRequest, $"setup JSON ({lang}): a Dota path over 520 characters is refused ({dotaLong.Status})");
         }
     }
 }

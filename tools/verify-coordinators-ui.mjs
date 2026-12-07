@@ -75,10 +75,10 @@ try {
   // ---- administrator through the wizard, then a real login
   const setup = await newPage(1280);
   await setup.goto(base + '/setup', { waitUntil: 'networkidle0' });
-  await setup.waitForSelector('#step-1:not([hidden])');
+  await setup.waitForSelector('#step-1:not([hidden])'); await setup.click('#startBtn'); await setup.waitForSelector('#step-2:not([hidden])'); await sleep(300);
   await setup.type('#usernameInput', USER); await setup.type('#passwordInput', PASS); await setup.type('#confirmInput', PASS); await setup.keyboard.press('Enter');
-  await setup.waitForSelector('#step-2:not([hidden])'); await sleep(500);
-  await setup.click('#networkSkip'); await setup.waitForSelector('#step-3:not([hidden])');
+  await setup.waitForSelector('#step-3:not([hidden])'); await sleep(500);
+  await setup.click('#networkSkip'); await setup.waitForSelector('#step-4:not([hidden])'); await setup.click('#dotaSkip'); await setup.waitForSelector('#step-5:not([hidden])');
   await setup.click('#finishBtn'); await setup.waitForSelector('#doneView:not(.is-hidden)');
   await setup.close();
 

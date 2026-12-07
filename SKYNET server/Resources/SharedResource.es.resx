@@ -86,7 +86,9 @@
   <data name="Svc.Setup.WriteFailed" xml:space="preserve"><value>No se pudo escribir appsettings.json. Revisa los permisos de la carpeta e inténtalo de nuevo.</value></data>
   <data name="Svc.Setup.AlreadyDone" xml:space="preserve"><value>La configuración ya está completa.</value></data>
   <data name="Svc.Setup.DatabaseFailed" xml:space="preserve"><value>No se pudo escribir la base de datos. No se creó nada; revisa el disco e inténtalo de nuevo.</value></data>
+  <data name="Svc.Setup.DotaPathTooLong" xml:space="preserve"><value>La ruta es demasiado larga.</value></data>
   <data name="Msg.Setup.UnknownStep" xml:space="preserve"><value>Paso desconocido.</value></data>
+  <data name="Msg.Setup.DotaTimeout" xml:space="preserve"><value>Esto tardó demasiado. Inténtalo de nuevo.</value></data>
   <data name="Auth.Common.Subtitle" xml:space="preserve"><value>Panel de control</value></data>
   <data name="Auth.Common.Username" xml:space="preserve"><value>Nombre de usuario</value></data>
   <data name="Auth.Common.Password" xml:space="preserve"><value>Contraseña</value></data>
@@ -177,8 +179,17 @@
   <data name="Setup.Stepper.Label" xml:space="preserve"><value>Progreso de la configuración</value></data>
   <data name="Setup.Stepper.StepSr" xml:space="preserve"><value>Paso {0}: {1}</value></data>
   <data name="Setup.Stepper.Caption" xml:space="preserve"><value>Paso {0} de {1} · {2}</value></data>
+  <data name="Setup.Step.Summary" xml:space="preserve"><value>Bienvenida</value></data>
   <data name="Setup.Step.Admin" xml:space="preserve"><value>Administrador</value></data>
   <data name="Setup.Step.Network" xml:space="preserve"><value>Red</value></data>
+  <data name="Setup.Step.Dota" xml:space="preserve"><value>Dota 2</value></data>
+  <data name="Setup.Summary.Title" xml:space="preserve"><value>Bienvenido a SKYNET</value></data>
+  <data name="Setup.Summary.Intro" xml:space="preserve"><value>SKYNET permite que los juegos de Steamworks funcionen con tu propio servidor privado: cuentas, amigos, salas y, para Dota 2, un Game Coordinator. Este servidor aún no tiene administrador, así que unos pocos pasos cortos lo configurarán.</value></data>
+  <data name="Setup.Summary.Will" xml:space="preserve"><value>Este asistente va a:</value></data>
+  <data name="Setup.Summary.Admin" xml:space="preserve"><value>Crear la cuenta de administrador.</value></data>
+  <data name="Setup.Summary.Network" xml:space="preserve"><value>Revisar lo que se les dice a los clientes del juego sobre este servidor (opcional).</value></data>
+  <data name="Setup.Summary.Dota" xml:space="preserve"><value>Añadir tu instalación de Dota 2 y cargar sus objetos (opcional).</value></data>
+  <data name="Setup.Summary.Start" xml:space="preserve"><value>Comenzar</value></data>
   <data name="Setup.Step.Review" xml:space="preserve"><value>Revisión</value></data>
   <data name="Setup.Admin.Intro" xml:space="preserve"><value>Esta cuenta administra el servidor. No hay ninguna cuenta por defecto; aquí eliges el nombre y la contraseña.</value></data>
   <data name="Setup.Admin.UsernameHint" xml:space="preserve"><value>De 3 a 32 caracteres: letras, dígitos, punto, guion bajo o guion.</value></data>
@@ -200,17 +211,20 @@
   <data name="Setup.Network.Bind" xml:space="preserve"><value>Enlace de los dedicados</value></data>
   <data name="Setup.Network.FirstPort" xml:space="preserve"><value>Primer puerto</value></data>
   <data name="Setup.Network.SteamCmd" xml:space="preserve"><value>steamcmd (descargas de Workshop)</value></data>
+  <data name="Setup.Dota.Intro" xml:space="preserve"><value>Solo si vas a usar Dota 2 en este servidor. Escribe la ruta de dota2.exe en esta máquina; de ahí se detecta la versión del juego y se carga el catálogo de objetos. Todo se puede cambiar después en el panel de administración.</value></data>
+  <data name="Setup.Dota.Path" xml:space="preserve"><value>Ruta de dota2.exe</value></data>
+  <data name="Setup.Dota.PathHint" xml:space="preserve"><value>El archivo está en la carpeta game\bin\win64 de la instalación de Dota 2.</value></data>
+  <data name="Setup.Dota.Add" xml:space="preserve"><value>Añadir y cargar objetos</value></data>
   <data name="Setup.Review.Intro" xml:space="preserve"><value>Revisa el resumen y termina. Iniciarás sesión como administrador.</value></data>
   <data name="Setup.Review.PasswordSet" xml:space="preserve"><value>Contraseña establecida (no se muestra)</value></data>
   <data name="Setup.Review.Edit" xml:space="preserve"><value>Editar</value></data>
   <data name="Setup.Review.EditAdminSr" xml:space="preserve"><value> administrador</value></data>
   <data name="Setup.Review.EditNetworkSr" xml:space="preserve"><value> red</value></data>
+  <data name="Setup.Review.EditDotaSr" xml:space="preserve"><value> Dota 2</value></data>
   <data name="Setup.Review.Finish" xml:space="preserve"><value>Finalizar configuración</value></data>
   <data name="Setup.Done.Title" xml:space="preserve"><value>Todo listo</value></data>
   <data name="Setup.Done.Body" xml:space="preserve"><value>La cuenta de administrador está creada. Ya puedes ir al panel.</value></data>
   <data name="Setup.Done.GoPanel" xml:space="preserve"><value>Ir al panel</value></data>
-  <data name="Setup.Done.DotaHint" xml:space="preserve"><value>Solo si vas a usar Dota 2 en este servidor.</value></data>
-  <data name="Setup.Done.GoDota" xml:space="preserve"><value>Configurar Dota 2</value></data>
   <data name="Setup.Footer.Plain" xml:space="preserve"><value>La contraseña viaja sin cifrar en una conexión http simple, y quien termine primero este asistente será el administrador. Hazlo en el propio servidor o en una red de confianza.</value></data>
   <data name="Js.Setup.CaptionDone" xml:space="preserve"><value>Configuración completa</value></data>
   <data name="Js.Setup.Caption" xml:space="preserve"><value>Paso {0} de {1} · {2}</value></data>
@@ -220,6 +234,16 @@
   <data name="Js.Setup.Expired" xml:space="preserve"><value>Esta página caducó. Recargando...</value></data>
   <data name="Js.Setup.PasswordAgain" xml:space="preserve"><value>Introduce la contraseña de nuevo (nunca se guarda).</value></data>
   <data name="Js.Setup.Checking" xml:space="preserve"><value>Comprobando...</value></data>
+  <data name="Js.Setup.Dota.PathEmpty" xml:space="preserve"><value>Escribe la ruta de dota2.exe u omite este paso.</value></data>
+  <data name="Js.Setup.Dota.Adding" xml:space="preserve"><value>Añadiendo...</value></data>
+  <data name="Js.Setup.Dota.Loading" xml:space="preserve"><value>Cargando objetos...</value></data>
+  <data name="Js.Setup.Dota.Version" xml:space="preserve"><value>Versión de cliente {0} detectada.</value></data>
+  <data name="Js.Setup.Dota.NoVersion" xml:space="preserve"><value>Carpeta guardada, pero no se pudo leer la versión de cliente de steam.inf.</value></data>
+  <data name="Js.Setup.Dota.Items" xml:space="preserve"><value>{0} objetos y {1} héroes cargados.</value></data>
+  <data name="Js.Setup.Dota.PathFailed" xml:space="preserve"><value>No se pudo usar esa ruta: {0}</value></data>
+  <data name="Js.Setup.Dota.ItemsFailed" xml:space="preserve"><value>No se pudieron cargar los objetos: {0}</value></data>
+  <data name="Js.Setup.Dota.NotSet" xml:space="preserve"><value>Sin configurar</value></data>
+  <data name="Js.Setup.Dota.ReviewDetail" xml:space="preserve"><value>Versión {0} · {1} objetos</value></data>
   <data name="Js.Setup.Strength.Empty" xml:space="preserve"><value>De 10 a 128 caracteres. Una frase de varias palabras funciona bien.</value></data>
   <data name="Js.Setup.Strength.Short.One" xml:space="preserve"><value>Demasiado corta: falta {0} carácter.</value></data>
   <data name="Js.Setup.Strength.Short.Other" xml:space="preserve"><value>Demasiado corta: faltan {0} caracteres.</value></data>

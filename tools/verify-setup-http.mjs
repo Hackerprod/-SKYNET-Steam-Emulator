@@ -79,6 +79,23 @@ const tokenOf = html => /name="__RequestVerificationToken"[^>]*value="([^"]+)"/.
 const post = (url, fields, token) => req('POST', url, { headers: { ...FORM, ...(token ? { RequestVerificationToken: token, 'X-Requested-With': 'XMLHttpRequest' } : {}) }, body: form(fields) });
 // A POST that carries every cookie of the jar except the setup session (the antiforgery pair stays, so only the session is missing).
 const postBare = (url, fields, token) => fetch(base + url, { method: 'POST', headers: { ...FORM, cookie: [...jar].filter(([k]) => k !== 'skynet_setup').map(([k, v]) => `${k}=${v}`).join('; '), ...(token ? { RequestVerificationToken: token, 'X-Requested-With': 'XMLHttpRequest' } : {}) }, body: form(fields), redirect: 'manual' });
+// A minimal Dota install (dota2.exe, steam.inf, and a version 1 pak01_dir.vpk whose two text files sit in the preload area).
+function makeFakeDota(root) {
+  const exe = path.join(root, 'game', 'bin', 'win64', 'dota2.exe');
+  fs.mkdirSync(path.dirname(exe), { recursive: true }); fs.mkdirSync(path.join(root, 'game', 'dota'), { recursive: true });
+  fs.writeFileSync(exe, 'x'); fs.writeFileSync(path.join(root, 'game', 'dota', 'steam.inf'), 'ClientVersion=5000\nVersionDate=Jan 01 2026\n');
+  const parts = [Buffer.from('txt\0')];
+  for (const [dir, name, text] of [['scripts/items', 'items_game', '"items_game"\n{\n\t"items"\n\t{\n\t}\n}\n'], ['scripts/npc', 'npc_heroes', '"DOTAHeroes"\n{\n\t"npc_dota_hero_antimage"\n\t{\n\t\t"HeroID"\t"1"\n\t}\n}\n']]) {
+    const body = Buffer.from(text); const meta = Buffer.alloc(18);
+    meta.writeUInt16LE(body.length, 4); meta.writeUInt16LE(0x7fff, 6); meta.writeUInt16LE(0xffff, 16);
+    parts.push(Buffer.from(dir + '\0' + name + '\0'), meta, body, Buffer.from([0]));
+  }
+  parts.push(Buffer.from([0, 0]));
+  const tree = Buffer.concat(parts); const head = Buffer.alloc(12);
+  head.writeUInt32LE(0x55aa1234, 0); head.writeUInt32LE(1, 4); head.writeUInt32LE(tree.length, 8);
+  fs.writeFileSync(path.join(root, 'game', 'dota', 'pak01_dir.vpk'), Buffer.concat([head, tree]));
+  return exe;
+}
 const json = r => { try { return JSON.parse(r.text); } catch { return null; } };
 
 try {
@@ -117,7 +134,7 @@ try {
   const sessionLine = page.setCookies.find(c => c.startsWith('skynet_setup='));
   check(page.status === 200 && !!token1, 'GET /setup => 200 with an antiforgery token');
   check(!!sessionLine && /httponly/i.test(sessionLine) && /samesite=strict/i.test(sessionLine) && /path=\/setup/i.test(sessionLine) && /max-age=3600/i.test(sessionLine) && !/;\s*secure/i.test(sessionLine), 'GET /setup issues the setup session cookie: HttpOnly, SameSite=Strict, Path=/setup, 60 minutes, no Secure over http', sessionLine);
-  check(page.text.includes('id="adminForm"') && page.text.includes('usernameInput') && page.text.includes('id="step-3"') && !page.text.includes('id="step-4"'), 'the page is the wizard at the administrator step, 3 steps');
+  check(page.text.includes('id="startBtn"') && page.text.includes('id="adminForm"') && page.text.includes('id="dotaForm"') && page.text.includes('id="step-5"') && !page.text.includes('id="step-6"'), 'the page is the wizard: summary, administrator, network, Dota, review (5 steps)');
   check(!/codeInput|codeForm|setup code/i.test(page.text), 'the page has no code field or mention');
   check(!/dota2\.exe"|\\steamapps|"hostIps"|\b(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+\.\d+\b/.test(page.text), 'the page holds no host IP chips or configuration value (they come from ?handler=Init)');
   check(page.headers.get('cache-control')?.includes('no-store') === true, 'the setup page is no-store');
@@ -134,6 +151,12 @@ try {
   check(chunked.status === 413, 'a chunked body over 16 KB => 413', String(chunked.status));
   await sleep(300);
   check(!/BadHttpRequestException|Unhandled exception/i.test(output), 'oversized bodies are not logged as unhandled errors');
+  // The Dota step: session required, bounded, applied at once.
+  check((await postBare('/setup?handler=DotaPath', { exe: 'x' }, token1)).status === 401 && (await postBare('/setup?handler=DotaItems', {}, token1)).status === 401, 'DotaPath and DotaItems without the session cookie => 401');
+  const dotaBad = await post('/setup?handler=DotaPath', { exe: path.join(scratch, 'nowhere', 'dota2.exe') }, token1);
+  check(dotaBad.status === 400 && json(dotaBad)?.success === false && typeof json(dotaBad)?.message === 'string', 'DotaPath with a path that is not a dota2.exe => 400 with a message', `${dotaBad.status} ${dotaBad.text.slice(0, 120)}`);
+  const dotaLong = await post('/setup?handler=DotaPath', { exe: 'a'.repeat(600) }, token1);
+  check(dotaLong.status === 400, 'DotaPath with a path over 520 characters => 400', String(dotaLong.status));
   check((await post('/setup?handler=Validate', { step: 'admin', username: 'ab' }, null)).status === 400, 'POST without an antiforgery token => 400');
   check((await post('/setup?handler=Validate', { step: 'admin', username: 'ab' }, 'not-a-token')).status === 400, 'POST with a bad antiforgery token => 400');
   const reuse = await req('GET', '/setup');
@@ -148,6 +171,11 @@ try {
   check(jar.has('skynet_setup'), 'GET /setup sets the setup cookie');
   const init = json(await req('GET', '/setup?handler=Init'));
   check(init?.success === true && Array.isArray(init.hostIps) && init.network && 'advertisedIp' in init.network && 'dedicatedEnabled' in init.network, 'Init (with the session) returns host IPs and the current configuration');
+  const fakeExe = makeFakeDota(path.join(scratch, 'fake', 'dota 2 beta'));
+  const dotaOk = json(await post('/setup?handler=DotaPath', { exe: fakeExe }, token));
+  check(dotaOk?.success === true && dotaOk.clientVersion === 5000, 'DotaPath with a valid dota2.exe => success and the version detected from steam.inf', JSON.stringify(dotaOk));
+  const itemsOk = json(await post('/setup?handler=DotaItems', {}, token));
+  check(itemsOk?.success === true && itemsOk.heroCount === 1 && typeof itemsOk.itemCount === 'number', 'DotaItems loads the catalog of that folder (counts returned)', JSON.stringify(itemsOk));
   check((await post('/setup?handler=Finish', { username: 'owner', password: 'correct horse battery', confirm: 'correct horse battery' }, null)).status === 400, 'Finish without an antiforgery token => 400');
   check(json(await post('/setup?handler=Validate', { step: 'admin', username: 'owner', password: 'Steam2026', confirm: 'Steam2026' }, token))?.errors?.password !== undefined, 'the old default password is refused by the rules');
   stop();
@@ -199,6 +227,10 @@ try {
   for (const p of ['/setup?handler=Status', '/setup?handler=Init', '/setup/anything']) check((await req('GET', p, { cookies: false })).status === 404, `${p} => 404`);
   const replay = await fetch(base + '/setup?handler=Finish', { method: 'POST', headers: { ...FORM, cookie: `skynet_setup=${cookieA}` }, body: form(mk('charlie')) });
   check(replay.status === 404, 'replaying the old setup cookie on Finish => 404');
+  for (const h of ['DotaPath', 'DotaItems']) {
+    const r = await fetch(base + `/setup?handler=${h}`, { method: 'POST', headers: { ...FORM, cookie: `skynet_setup=${cookieA}` }, body: form({ exe: fakeExe }) });
+    check(r.status === 404, `replaying the old setup cookie on ${h} => 404`, String(r.status));
+  }
   const adminPage = await fetch(base + '/admin', { headers: { cookie: `skynet_web_token=${webValue}` }, redirect: 'manual' });
   check(adminPage.status === 200, '/admin is reachable with the new admin cookie', String(adminPage.status));
   const home = await req('GET', '/', { cookies: false });

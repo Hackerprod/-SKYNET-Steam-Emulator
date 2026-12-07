@@ -12,7 +12,7 @@
     var TOTAL = STEP_NAMES.length;
     var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
 
-    var state = { step: 1, username: '', advertisedIp: null, dedicatedEnabled: null };
+    var state = { step: 1, username: '', advertisedIp: null, dedicatedEnabled: null, dotaExe: '', dotaVersion: 0, dotaItems: -1, dotaHeroes: 0 };
     var init = null;          // answer of ?handler=Init (needs the setup session)
     var busy = false;
     var finished = false;
@@ -29,6 +29,10 @@
                 ['username'].forEach(function (k) { if (typeof saved[k] === 'string') { state[k] = saved[k]; } });
                 if (typeof saved.advertisedIp === 'string') { state.advertisedIp = saved.advertisedIp; }
                 if (typeof saved.dedicatedEnabled === 'boolean') { state.dedicatedEnabled = saved.dedicatedEnabled; }
+                if (typeof saved.dotaExe === 'string') { state.dotaExe = saved.dotaExe; }
+                if (typeof saved.dotaVersion === 'number') { state.dotaVersion = saved.dotaVersion; }
+                if (typeof saved.dotaItems === 'number') { state.dotaItems = saved.dotaItems; }
+                if (typeof saved.dotaHeroes === 'number') { state.dotaHeroes = saved.dotaHeroes; }
                 if (typeof saved.step === 'number' && saved.step >= 1 && saved.step <= TOTAL) { state.step = saved.step; }
             }
         } catch (e) { /* storage unavailable: the wizard works without it */ }
@@ -103,7 +107,7 @@
             el.classList.add('is-hidden');
         }
         var input = el.previousElementSibling && el.previousElementSibling.tagName === 'INPUT' ? el.previousElementSibling : null;
-        var field = { usernameError: 'usernameInput', passwordError: 'passwordInput', confirmError: 'confirmInput', advertisedError: 'advertisedInput' }[id];
+        var field = { usernameError: 'usernameInput', passwordError: 'passwordInput', confirmError: 'confirmInput', advertisedError: 'advertisedInput', dotaError: 'dotaExeInput' }[id];
         var target = field ? $(field) : input;
         if (target) {
             if (message) { target.setAttribute('aria-invalid', 'true'); } else { target.removeAttribute('aria-invalid'); }
@@ -151,7 +155,7 @@
         if (!$('step-' + n)) { n = 1; }
         if (n >= 3 && !$('passwordInput').value) {
             // After a reload the password is gone on purpose.
-            n = 1;
+            n = 2;
             setTimeout(function () { setError('passwordError', SN.t('Js.Setup.PasswordAgain')); }, 0);
         }
         currentStep = n;
@@ -165,8 +169,9 @@
         paintStepper(n);
         state.step = n;
         saveStore();
-        if (n === 2) { enterNetwork(); }
-        if (n === 3) { fillReview(); }
+        if (n === 3) { enterNetwork(); }
+        if (n === 4) { enterDota(); }
+        if (n === 5) { fillReview(); }
         announce(SN.t('Js.Setup.Announce', n, TOTAL, STEP_NAMES[n - 1]));
         if (focus) {
             var heading = section.querySelector('h2');
@@ -174,7 +179,7 @@
         }
     }
 
-    // ---- step 1: administrator ------------------------------------------------------------------------
+    // ---- step 1: summary, step 2: administrator ------------------------------------------------------------------------
 
     function strength(password) {
         var len = password.length;
@@ -217,7 +222,7 @@
         $('adminForm').addEventListener('submit', function (event) {
             event.preventDefault();
             if (busy) { return; }
-            var section = $('step-1');
+            var section = $('step-2');
             clearErrors(section);
             var username = user.value.trim();
             var local = null;
@@ -235,7 +240,7 @@
                 if (result.data && result.data.success) {
                     state.username = username;
                     saveStore();
-                    show(2, true);
+                    show(3, true);
                     return;
                 }
                 var errors = (result.data && result.data.errors) || {};
@@ -249,7 +254,7 @@
         });
     }
 
-    // ---- step 2: network
+    // ---- step 3: network
 
     function ensureInit() {
         if (init) { return Promise.resolve(init); }
@@ -319,7 +324,7 @@
             event.preventDefault();
             if (busy || !init) { return; }
             var ip = $('advertisedInput').value.trim();
-            var button = $('step-2').querySelector('button[type=submit]');
+            var button = $('step-3').querySelector('button[type=submit]');
             setError('advertisedError', '');
             setBusy(button, true, SN.t('Js.Setup.Checking'));
             api('POST', '?handler=Validate', { step: 'network', advertisedIp: ip }).then(function (result) {
@@ -330,7 +335,7 @@
                     state.advertisedIp = ip;
                     state.dedicatedEnabled = $('dedicatedSwitch').getAttribute('aria-checked') === 'true';
                     saveStore();
-                    show(3, true);
+                    show(4, true);
                     return;
                 }
                 setError('advertisedError', (result.data && result.data.message) || SN.t('Js.Setup.AddressRejected'));
@@ -340,11 +345,84 @@
         $('networkSkip').addEventListener('click', function () {
             if (init) { $('advertisedInput').value = init.network.advertisedIp; setSwitch(init.network.dedicatedEnabled); paintChips(); }
             state.advertisedIp = null; state.dedicatedEnabled = null; saveStore();
-            show(3, true);
+            show(4, true);
         });
     }
 
-    // ---- step 3: review and finish ----------------------------------------------------------------------
+    // ---- step 4: Dota -----------------------------------------------------------------------------------
+
+    // The folder and the items are applied on the server as soon as they are added (not at Finish); this step only shows the result.
+    function dotaStates(lines) {
+        var list = $('dotaStatus');
+        list.textContent = '';
+        lines.forEach(function (text) {
+            var li = document.createElement('li');
+            li.textContent = text;
+            list.appendChild(li);
+        });
+        list.classList.toggle('is-hidden', lines.length === 0);
+    }
+
+    function dotaLines() {
+        var lines = [];
+        if (state.dotaExe) {
+            lines.push(state.dotaVersion > 0 ? SN.t('Js.Setup.Dota.Version', state.dotaVersion) : SN.t('Js.Setup.Dota.NoVersion'));
+        }
+        if (state.dotaItems >= 0) { lines.push(SN.t('Js.Setup.Dota.Items', state.dotaItems, state.dotaHeroes || 0)); }
+        return lines;
+    }
+
+    function enterDota() {
+        var input = $('dotaExeInput');
+        if (!input.value) { input.value = state.dotaExe; }
+        dotaStates(dotaLines());
+        $('dotaNext').classList.toggle('is-hidden', !state.dotaExe);
+    }
+
+    function wireDota() {
+        $('dotaExeInput').addEventListener('input', function () { setError('dotaError', ''); });
+        $('dotaSkip').addEventListener('click', function () { show(5, true); });
+        $('dotaNext').addEventListener('click', function () { show(5, true); });
+        $('dotaForm').addEventListener('submit', function (event) {
+            event.preventDefault();
+            if (busy) { return; }
+            var exe = $('dotaExeInput').value.trim();
+            var button = $('dotaAdd');
+            setError('dotaError', '');
+            if (!exe) { setError('dotaError', SN.t('Js.Setup.Dota.PathEmpty')); $('dotaExeInput').focus(); return; }
+            setBusy(button, true, SN.t('Js.Setup.Dota.Adding'));
+            api('POST', '?handler=DotaPath', { exe: exe }).then(function (result) {
+                var common = handleCommon(result, 'POST');
+                if (common.stop || common.message) { setBusy(button, false); setError('dotaError', common.message || ''); return; }
+                if (!(result.data && result.data.success)) {
+                    setBusy(button, false);
+                    dotaStates([]);
+                    setError('dotaError', SN.t('Js.Setup.Dota.PathFailed', (result.data && result.data.message) || ''));
+                    $('dotaExeInput').focus();
+                    return;
+                }
+                state.dotaExe = exe; state.dotaVersion = result.data.clientVersion || 0; state.dotaItems = -1; state.dotaHeroes = 0;
+                saveStore();
+                dotaStates(dotaLines().concat([SN.t('Js.Setup.Dota.Loading')]));
+                $('dotaNext').classList.remove('is-hidden');
+                return api('POST', '?handler=DotaItems', {}).then(function (items) {
+                    setBusy(button, false);
+                    var again = handleCommon(items, 'POST');
+                    if (again.stop || again.message) { dotaStates(dotaLines()); setError('dotaError', again.message || ''); return; }
+                    if (items.data && items.data.success) {
+                        state.dotaItems = items.data.itemCount || 0; state.dotaHeroes = items.data.heroCount || 0;
+                        saveStore();
+                        dotaStates(dotaLines());
+                        return;
+                    }
+                    dotaStates(dotaLines());
+                    setError('dotaError', SN.t('Js.Setup.Dota.ItemsFailed', (items.data && items.data.message) || ''));
+                });
+            });
+        });
+    }
+
+    // ---- step 5: review and finish ----------------------------------------------------------------------
 
     function fillReview() {
         $('sumUser').textContent = $('usernameInput').value.trim();
@@ -353,6 +431,10 @@
             net = SN.t('Js.Setup.NetworkSummary', state.advertisedIp || SN.t('Js.Setup.Automatic'), SN.t(state.dedicatedEnabled ? 'Js.Setup.On' : 'Js.Setup.Off'));
         }
         $('sumNet').textContent = net;
+        $('sumDota').textContent = state.dotaExe || SN.t('Js.Setup.Dota.NotSet');
+        var detail = $('sumDotaDetail');
+        detail.textContent = state.dotaExe ? SN.t('Js.Setup.Dota.ReviewDetail', state.dotaVersion || '-', state.dotaItems >= 0 ? state.dotaItems : '-') : '';
+        detail.classList.toggle('is-hidden', !state.dotaExe);
         setError('finishError', '');
     }
 
@@ -397,7 +479,7 @@
                 setBusy(button, false);
                 var message = (result.data && result.data.message) || SN.t('Js.Setup.FinishFailed');
                 var field = result.data && result.data.field;
-                var map = { username: 1, password: 1, confirm: 1, network: 2 };
+                var map = { username: 2, password: 2, confirm: 2, network: 3 };
                 if (field && map[field]) {
                     show(map[field], true);
                     var errorId = { username: 'usernameError', password: 'passwordError', confirm: 'confirmError', network: 'advertisedError' }[field];
@@ -412,8 +494,10 @@
     // ---- start -----------------------------------------------------------------------------------------------
 
     loadStore();
+    $('startBtn').addEventListener('click', function () { show(2, true); });
     wireAdmin();
     wireNetwork();
+    wireDota();
     wireFinish();
     show(state.step, false);
     var firstHeading = $('step-' + currentStep).querySelector('h2');

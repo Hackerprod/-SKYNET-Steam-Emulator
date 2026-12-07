@@ -15,7 +15,7 @@ const chrome = chromeArg ?? 'C:/Program Files/Google/Chrome/Application/chrome.e
 const wwwroot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'SKYNET server', 'wwwroot');
 fs.mkdirSync(out, { recursive: true });
 
-const PORT = 27993; const base = `http://127.0.0.1:${PORT}`;
+const PORT = 27393; const base = `http://127.0.0.1:${PORT}`;
 const site = path.join(scratch, 'site');
 if (fs.existsSync(scratch)) { console.error('scratch must not exist'); process.exit(2); }
 fs.mkdirSync(scratch, { recursive: true });
@@ -23,14 +23,26 @@ fs.cpSync(buildDir, site, { recursive: true });
 fs.cpSync(wwwroot, path.join(site, 'wwwroot'), { recursive: true });
 const settings = JSON.parse(fs.readFileSync(path.join(site, 'appsettings.json'), 'utf8'));
 Object.assign(settings, { Urls: `http://0.0.0.0:${PORT}` });
-settings.Discovery.Enabled = false; settings.NetRelay.Port = 27994; settings.Sdr.RelayPort = 28993; settings.GameCoordinator.Dota.Dedicated.Enabled = false;
+settings.Discovery.Enabled = false; settings.NetRelay.Port = 27394; settings.Sdr.RelayPort = 28993; settings.GameCoordinator.Dota.Dedicated.Enabled = false;
 fs.writeFileSync(path.join(site, 'appsettings.json'), JSON.stringify(settings, null, 2));
 
-// a fake Dota install so step 3 can show a validated folder
+// a fake Dota install (dota2.exe, steam.inf, a version 1 pak01_dir.vpk with two text files in its preload area) so the Dota step can load items
 const fakeRoot = path.join(scratch, 'fake', 'dota 2 beta');
-fs.mkdirSync(path.join(fakeRoot, 'game', 'bin', 'win64'), { recursive: true }); fs.mkdirSync(path.join(fakeRoot, 'game', 'dota'), { recursive: true });
-fs.writeFileSync(path.join(fakeRoot, 'game', 'bin', 'win64', 'dota2.exe'), 'x'); fs.writeFileSync(path.join(fakeRoot, 'game', 'dota', 'pak01_dir.vpk'), 'x'); fs.writeFileSync(path.join(fakeRoot, 'game', 'dota', 'steam.inf'), 'ClientVersion=5000\n');
 const fakeExe = path.join(fakeRoot, 'game', 'bin', 'win64', 'dota2.exe');
+fs.mkdirSync(path.dirname(fakeExe), { recursive: true }); fs.mkdirSync(path.join(fakeRoot, 'game', 'dota'), { recursive: true });
+fs.writeFileSync(fakeExe, 'x'); fs.writeFileSync(path.join(fakeRoot, 'game', 'dota', 'steam.inf'), 'ClientVersion=5000\n');
+{
+  const parts = [Buffer.from('txt\0')];
+  for (const [dir, name, text] of [['scripts/items', 'items_game', '"items_game"\n{\n\t"items"\n\t{\n\t}\n}\n'], ['scripts/npc', 'npc_heroes', '"DOTAHeroes"\n{\n\t"npc_dota_hero_antimage"\n\t{\n\t\t"HeroID"\t"1"\n\t}\n}\n']]) {
+    const body = Buffer.from(text); const meta = Buffer.alloc(18);
+    meta.writeUInt16LE(body.length, 4); meta.writeUInt16LE(0x7fff, 6); meta.writeUInt16LE(0xffff, 16);
+    parts.push(Buffer.from(dir + '\0' + name + '\0'), meta, body, Buffer.from([0]));
+  }
+  parts.push(Buffer.from([0, 0]));
+  const tree = Buffer.concat(parts); const head = Buffer.alloc(12);
+  head.writeUInt32LE(0x55aa1234, 0); head.writeUInt32LE(1, 4); head.writeUInt32LE(tree.length, 8);
+  fs.writeFileSync(path.join(fakeRoot, 'game', 'dota', 'pak01_dir.vpk'), Buffer.concat([head, tree]));
+}
 
 const pageErrors = [];
 let failures = 0; const check = (ok, name, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || !extra ? '' : ' :: ' + extra}`); if (!ok) failures++; };
@@ -80,18 +92,22 @@ async function flow(width, height, mobile, run) {
   const tag = `${width}`;
   await page.goto(base + '/setup', { waitUntil: 'networkidle0' });
   await waitSel(page, '#step-1:not([hidden])', 'start'); await sleep(450);
-  check(await page.evaluate(() => !document.getElementById('codeInput') && !!document.getElementById('adminForm')), `step 1 @${width}: the wizard opens at the administrator step, with no code field`);
-  check(await page.evaluate(() => document.querySelectorAll('.wiz-dotitem').length === 3 && document.getElementById('wizCaption').textContent.includes('Step 1 of 3')), `step 1 @${width}: three steps, caption "Step 1 of 3"`);
+  check(await page.evaluate(() => !document.getElementById('codeInput') && !!document.getElementById('startBtn') && !document.getElementById('usernameInput').offsetParent), `step 1 @${width}: the wizard opens at the summary, with no form and no code field`);
+  check(await page.evaluate(() => document.querySelectorAll('.wiz-dotitem').length === 5 && document.getElementById('wizCaption').textContent.includes('Step 1 of 5')), `step 1 @${width}: five steps, caption "Step 1 of 5"`);
   check(await page.evaluate(() => document.activeElement && document.activeElement.id === 'h-1'), `step 1 @${width}: focus moves to the step heading`);
+  await shot(page, `${tag}-1-summary`); await layout(page, 'step 1', width);
+  await page.click('#startBtn'); await waitSel(page, '#step-2:not([hidden])', 'admin'); await sleep(450);
+  check(await page.evaluate(() => document.activeElement && document.activeElement.id === 'h-2'), `step 2 @${width}: Start moves focus to the administrator heading`);
 
   // an expired antiforgery token must reload the page with the wizard intact
   await page.evaluate(() => { document.querySelector('input[name="__RequestVerificationToken"]').value = 'tampered'; });
   await page.type('#usernameInput', 'skynet.owner'); await page.type('#passwordInput', 'correct horse battery'); await page.type('#confirmInput', 'correct horse battery');
   const nav = page.waitForNavigation({ timeout: 6000 }).then(() => true, () => false);
   await page.keyboard.press('Enter');
-  check(await nav, `step 1 @${width}: a rejected antiforgery token reloads the page`);
-  await page.waitForSelector('#adminForm'); await page.$eval('#usernameInput', e => { e.value = ''; }); await sleep(300);
-  await shot(page, `${tag}-2-admin`); await layout(page, 'step 1', width);
+  check(await nav, `step 2 @${width}: a rejected antiforgery token reloads the page`);
+  await waitSel(page, '#adminForm', 'reload'); await sleep(300);
+  await page.$eval('#usernameInput', e => { e.value = ''; });
+  await shot(page, `${tag}-2-admin`); await layout(page, 'step 2', width);
 
   // validation errors
   await page.type('#usernameInput', 'a b'); await page.type('#passwordInput', 'short'); await page.keyboard.press('Enter');
@@ -99,44 +115,63 @@ async function flow(width, height, mobile, run) {
   await shot(page, `${tag}-2b-admin-error`);
   await page.$eval('#usernameInput', e => { e.value = ''; }); await page.$eval('#passwordInput', e => { e.value = ''; });
   await page.type('#usernameInput', 'skynet.owner'); await page.type('#passwordInput', 'correct horse battery'); await page.type('#confirmInput', 'correct horse battery');
-  check(await page.$eval('.wiz-meter', e => e.getAttribute('data-level')) === '4', `step 1 @${width}: strength meter shows a long phrase as strong`);
+  check(await page.$eval('.wiz-meter', e => e.getAttribute('data-level')) === '4', `step 2 @${width}: strength meter shows a long phrase as strong`);
   await page.click('[data-reveal=passwordInput]');
-  check(await page.$eval('#passwordInput', e => e.type) === 'text' && await page.$eval('[data-reveal=passwordInput]', e => e.getAttribute('aria-pressed')) === 'true', `step 1 @${width}: show/hide toggle works and exposes aria-pressed`);
+  check(await page.$eval('#passwordInput', e => e.type) === 'text' && await page.$eval('[data-reveal=passwordInput]', e => e.getAttribute('aria-pressed')) === 'true', `step 2 @${width}: show/hide toggle works and exposes aria-pressed`);
   await shot(page, `${tag}-2c-admin-filled`);
   await page.focus('#confirmInput'); await page.keyboard.press('Enter');
-  await waitSel(page, '#step-2:not([hidden])', 'n1'); await sleep(900);
-  await shot(page, `${tag}-3-network`); await layout(page, 'step 2', width);
+  await waitSel(page, '#step-3:not([hidden])', 'n1'); await sleep(900);
+  await shot(page, `${tag}-3-network`); await layout(page, 'step 3', width);
   const chip = await page.$('#ipChips button');
-  if (chip) { await chip.click(); check(await page.$eval('#ipChips button[aria-pressed=true]', e => e.textContent) === await page.$eval('#advertisedInput', e => e.value), `step 2 @${width}: an address chip fills the field`); }
+  if (chip) { await chip.click(); check(await page.$eval('#ipChips button[aria-pressed=true]', e => e.textContent) === await page.$eval('#advertisedInput', e => e.value), `step 3 @${width}: an address chip fills the field`); }
   const switchBefore = await page.$eval('#dedicatedSwitch', e => e.getAttribute('aria-checked'));
   await page.click('#dedicatedSwitch');
-  check(await page.$eval('#dedicatedSwitch', e => e.getAttribute('aria-checked')) !== switchBefore, `step 2 @${width}: the switch toggles aria-checked`);
+  check(await page.$eval('#dedicatedSwitch', e => e.getAttribute('aria-checked')) !== switchBefore, `step 3 @${width}: the switch toggles aria-checked`);
   await shot(page, `${tag}-3b-network-changed`);
   await page.focus('#advertisedInput'); await page.keyboard.press('Enter');
-  await waitSel(page, '#step-3:not([hidden])', 'n2'); await sleep(900);
-  await shot(page, `${tag}-4-review`); await layout(page, 'step 3', width);
+  await waitSel(page, '#step-4:not([hidden])', 'n2'); await sleep(600);
+  check(await page.evaluate(() => document.activeElement && document.activeElement.id === 'h-4'), `step 4 @${width}: focus moves to the Dota heading`);
+  await shot(page, `${tag}-4-dota`); await layout(page, 'step 4', width);
+
+  // Dota: a bad path shows the error; a valid dota2.exe shows the detected version and the loaded items
+  await page.type('#dotaExeInput', path.join(scratch, 'nowhere', 'dota2.exe')); await page.click('#dotaAdd');
+  await page.waitForFunction(() => !document.getElementById('dotaError').classList.contains('is-hidden'), { timeout: 8000 });
+  check(await page.$eval('#dotaError', e => e.textContent.trim().length > 0) && await page.$eval('#dotaNext', e => e.classList.contains('is-hidden')), `step 4 @${width}: an invalid path shows an error and does not offer Next`);
+  await shot(page, `${tag}-4b-dota-error`);
+  await page.$eval('#dotaExeInput', e => { e.value = ''; }); await page.type('#dotaExeInput', fakeExe); await page.click('#dotaAdd');
+  try { await page.waitForFunction(() => document.querySelectorAll('#dotaStatus li').length === 2 && /heroes loaded/.test(document.getElementById('dotaStatus').textContent), { timeout: 15000 }); } catch (e) { console.log('DEBUG dota', await page.evaluate(() => document.getElementById('dotaStatus').textContent + ' | ' + document.getElementById('dotaError').textContent + ' | ' + document.getElementById('dotaExeInput').value), output.slice(-600)); throw e; }
+  const dotaText = await page.$eval('#dotaStatus', e => e.textContent);
+  check(/5000/.test(dotaText) && /1 heroes/.test(dotaText) && await page.$eval('#dotaError', e => e.classList.contains('is-hidden')) && await page.$eval('#dotaNext', e => !e.classList.contains('is-hidden')), `step 4 @${width}: a valid dota2.exe shows the detected version and the loaded items`);
+  await shot(page, `${tag}-4c-dota-added`); await layout(page, 'step 4', width);
+  await page.click('#dotaNext'); await waitSel(page, '#step-5:not([hidden])', 'n3'); await sleep(600);
+  check(await page.$eval('#sumDota', e => e.textContent) === fakeExe && await page.$eval('#sumDotaDetail', e => /5000/.test(e.textContent)), `review @${width}: the Dota path and version are listed`);
+  await shot(page, `${tag}-5-review`); await layout(page, 'step 5', width);
 
   // reload keeps the non-secret answers, never the password
   await page.reload({ waitUntil: 'networkidle0' }); await sleep(500);
-  const afterReload = await page.evaluate(() => ({ step: !document.getElementById('step-1').hidden, user: document.getElementById('usernameInput').value, pass: document.getElementById('passwordInput').value }));
-  check(afterReload.step && afterReload.user === 'skynet.owner' && afterReload.pass === '', `reload @${width}: back at step 1 with the username kept and the password empty`);
-  await shot(page, `${tag}-4b-after-reload`);
+  const afterReload = await page.evaluate(() => ({ step: !document.getElementById('step-2').hidden, user: document.getElementById('usernameInput').value, pass: document.getElementById('passwordInput').value }));
+  check(afterReload.step && afterReload.user === 'skynet.owner' && afterReload.pass === '', `reload @${width}: back at step 2 with the username kept and the password empty`);
+  await shot(page, `${tag}-5b-after-reload`);
   await page.type('#passwordInput', 'correct horse battery'); await page.type('#confirmInput', 'correct horse battery');
-  await page.keyboard.press('Enter'); await waitSel(page, '#step-2:not([hidden])', 'n3');
-  await page.click('#networkSkip'); await waitSel(page, '#step-3:not([hidden])', 'n4'); await sleep(500);
+  await page.keyboard.press('Enter'); await waitSel(page, '#step-3:not([hidden])', 'n4');
+  await page.click('#networkSkip'); await waitSel(page, '#step-4:not([hidden])', 'n5'); await sleep(300);
+  check(await page.$eval('#dotaExeInput', e => e.value) === fakeExe, `step 4 @${width}: the added path is kept across a reload`);
+  await page.click('#dotaSkip'); await waitSel(page, '#step-5:not([hidden])', 'n6'); await sleep(500);
   check(await page.$eval('#sumNet', e => e.textContent.includes('Unchanged')), `review @${width}: a skipped network step is shown as unchanged`);
-  await page.click('[data-edit="1"]'); await waitSel(page, '#step-1:not([hidden])', 'n5'); check((await page.$eval('#wizCaption', e => e.textContent)).includes('Step 1 of 3'), `review @${width}: Edit goes back to its step`);
-  await page.focus('#confirmInput'); await page.keyboard.press('Enter'); await waitSel(page, '#step-2:not([hidden])', 'n6'); await page.click('#networkSkip'); await waitSel(page, '#step-3:not([hidden])', 'n7');
+  await page.click('[data-edit="2"]'); await waitSel(page, '#step-2:not([hidden])', 'n7'); check((await page.$eval('#wizCaption', e => e.textContent)).includes('Step 2 of 5'), `review @${width}: Edit goes back to its step`);
+  await page.focus('#confirmInput'); await page.keyboard.press('Enter'); await waitSel(page, '#step-3:not([hidden])', 'n8'); await page.click('#networkSkip'); await waitSel(page, '#step-4:not([hidden])', 'n9');
+  await page.click('#step-4 [data-back]'); await waitSel(page, '#step-3:not([hidden])', 'n9b');
+  await page.click('#networkSkip'); await waitSel(page, '#step-4:not([hidden])', 'n9c'); await page.click('#dotaSkip'); await waitSel(page, '#step-5:not([hidden])', 'n10');
 
   await page.click('#finishBtn');
   await page.waitForSelector('#doneView:not(.is-hidden)'); await sleep(700);
   await layout(page, 'done', width);
-  await shot(page, `${tag}-5-done`);
-  check(await page.$eval('#goPanel', e => e.getAttribute('href')) === '/admin' && await page.$eval('#goDota', e => e.getAttribute('href')) === '/admin/dota', `finish @${width}: the final screen has the panel button and the optional Dota 2 button`);
+  await shot(page, `${tag}-6-done`);
+  check(await page.$eval('#goPanel', e => e.getAttribute('href')) === '/admin' && !(await page.$('#goDota')), `finish @${width}: the final screen has only the panel button`);
   check((await page.$eval('#wizCaption', e => e.textContent)) === 'Setup complete', `finish @${width}: the caption says the setup is complete`);
   check((await fetch(base + '/setup', { redirect: 'manual' })).status === 302, `finish @${width}: /setup redirects to / afterwards`);
-  await Promise.all([page.waitForNavigation(), page.click('#goDota')]);
-  check(page.url().endsWith('/admin/dota') && await page.evaluate(() => !!document.getElementById('dota-installation')), `finish @${width}: "Configure Dota 2" lands on the Dota page of the admin panel`);
+  await Promise.all([page.waitForNavigation(), page.click('#goPanel')]);
+  check(page.url().endsWith('/admin'), `finish @${width}: "Go to the panel" lands on the admin panel`);
   check(errors.length === 0, `console @${width}: no script errors`, errors.join(' | '));
 
   await page.close(); stopServer();
@@ -152,11 +187,15 @@ try {
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.goto(base + '/setup', { waitUntil: 'networkidle0' });
   check(await page.$eval('#step-1', e => getComputedStyle(e).animationName) === 'none', 'prefers-reduced-motion: the step entrance animation is off');
-  await layout(page, 'step 1', 360); await shot(page, '360-1-admin');
+  await layout(page, 'step 1', 360); await shot(page, '360-1-summary');
+  await page.click('#startBtn'); await page.waitForSelector('#step-2:not([hidden])'); await sleep(500); await layout(page, 'step 2', 360); await shot(page, '360-2-admin');
   await page.type('#usernameInput', 'owner360'); await page.type('#passwordInput', 'correct horse battery'); await page.type('#confirmInput', 'correct horse battery'); await page.keyboard.press('Enter');
-  await page.waitForSelector('#step-2:not([hidden])'); await sleep(800); await layout(page, 'step 2', 360); await shot(page, '360-3-network');
-  await page.click('#networkSkip'); await page.waitForSelector('#step-3:not([hidden])'); await sleep(300); await layout(page, 'step 3', 360); await shot(page, '360-4-review');
-  await page.click('#finishBtn'); await page.waitForSelector('#doneView:not(.is-hidden)'); await sleep(700); await layout(page, 'done', 360); await shot(page, '360-5-done');
+  await page.waitForSelector('#step-3:not([hidden])'); await sleep(800); await layout(page, 'step 3', 360); await shot(page, '360-3-network');
+  await page.click('#networkSkip'); await page.waitForSelector('#step-4:not([hidden])'); await sleep(300); await layout(page, 'step 4', 360); await shot(page, '360-4-dota');
+  await page.type('#dotaExeInput', fakeExe); await page.click('#dotaAdd');
+  await page.waitForFunction(() => /heroes loaded/.test(document.getElementById('dotaStatus').textContent), { timeout: 15000 }); await layout(page, 'step 4', 360); await shot(page, '360-4b-dota-added');
+  await page.click('#dotaNext'); await page.waitForSelector('#step-5:not([hidden])'); await sleep(300); await layout(page, 'step 5', 360); await shot(page, '360-5-review');
+  await page.click('#finishBtn'); await page.waitForSelector('#doneView:not(.is-hidden)'); await sleep(700); await layout(page, 'done', 360); await shot(page, '360-6-done');
   await page.close();
 } catch (e) { console.error(e); failures++; }
 finally { await browser.close(); stopServer(); }

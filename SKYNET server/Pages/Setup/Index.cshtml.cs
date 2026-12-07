@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using SKYNET_server.Models;
 using SKYNET_server.Services;
 using SKYNET_server.Services.Localization;
 using SKYNET_server.Services.Workshop;
@@ -27,6 +28,8 @@ public class IndexModel : PageModel
         _configuration = configuration;
         _steamCmdLocator = steamCmdLocator;
     }
+
+    private static readonly TimeSpan DotaStepTimeout = TimeSpan.FromSeconds(120);
 
     private bool HasSession => _gate.IsSessionValid(Request.Cookies[SetupGate.SessionCookieName]);
 
@@ -123,6 +126,63 @@ public class IndexModel : PageModel
             }
             default:
                 return Json(StatusCodes.Status400BadRequest, new { success = false, message = UiText.T("Msg.Setup.UnknownStep") });
+        }
+    }
+
+    /// <summary>
+    /// Dota step, part 1: saves the install from a dota2.exe path through the same service call as the admin Dota page (the root
+    /// is derived from the exe, the client version is read from steam.inf). Applied immediately, not at Finish. Needs the setup
+    /// session and runs under the Finish lock, so it can never run after the setup closed.
+    /// </summary>
+    public async Task<IActionResult> OnPostDotaPathAsync()
+    {
+        var exe = ReadForm()["exe"].ToString();
+        return await RunDotaStepAsync(
+            () => _state.SetDotaPathDuringSetup(exe),
+            result => result.Success
+                ? new JsonResult(new { success = true, clientVersion = result.ClientVersion })
+                : Json(StatusCodes.Status400BadRequest, new { success = false, message = UiText.Message(result.Message) }));
+    }
+
+    /// <summary>Dota step, part 2: loads the item catalog from the saved folder, the same import as the admin Update items button.</summary>
+    public async Task<IActionResult> OnPostDotaItemsAsync()
+    {
+        return await RunDotaStepAsync(
+            _state.ImportDotaCosmeticsAfterUpdate,
+            result => result.Success
+                ? new JsonResult(new { success = true, itemCount = result.ItemCount, heroCount = result.HeroCount })
+                : Json(StatusCodes.Status400BadRequest, new { success = false, message = UiText.Message(result.Message) }));
+    }
+
+    // The service call runs on a pool thread under a hard timeout; the answer (and its translation) is built back on the request thread.
+    private async Task<IActionResult> RunDotaStepAsync<T>(Func<T> work, Func<T, IActionResult> respond)
+    {
+        Response.Headers["Cache-Control"] = "no-store";
+        await _gate.FinishLock.WaitAsync(HttpContext.RequestAborted);
+        try
+        {
+            if (!_gate.Pending)
+            {
+                return NotFound();
+            }
+
+            if (!HasSession)
+            {
+                return Unauthorized();
+            }
+
+            try
+            {
+                return respond(await Task.Run(work).WaitAsync(DotaStepTimeout, HttpContext.RequestAborted));
+            }
+            catch (TimeoutException)
+            {
+                return Json(StatusCodes.Status504GatewayTimeout, new { success = false, message = UiText.T("Msg.Setup.DotaTimeout") });
+            }
+        }
+        finally
+        {
+            _gate.FinishLock.Release();
         }
     }
 

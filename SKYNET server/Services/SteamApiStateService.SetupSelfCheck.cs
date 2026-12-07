@@ -62,6 +62,7 @@ public sealed partial class SteamApiStateService
             void Set(string field, object value) =>
                 typeof(SteamApiStateService).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(service, value);
             Set("_sync", new object());
+            Set("_importLock", new object());
             Set("_sessions", new Dictionary<string, ApiSession>(StringComparer.Ordinal));
             Set("_events", new List<ApiQueuedEvent>());
             Set("_flushSignal", new ManualResetEventSlim(false));
@@ -199,6 +200,37 @@ public sealed partial class SteamApiStateService
         Check(urls.Count == 3 && urls[0] == "http://localhost:27080/setup" && urls[1] == "http://192.168.1.5:27080/setup" && urls[2] == "http://10.8.0.2:27080/setup", "printed addresses: localhost first, then one per host IPv4, port from the listen address");
         var plainUrls = SetupGate.BuildSetupUrls(new[] { "http://127.0.0.1:5001", "http://*:5002" }, new[] { "192.168.1.5" });
         Check(plainUrls.All(u => !u.Contains("0.0.0.0") && !u.Contains('*')) && plainUrls.Contains("http://127.0.0.1:5001/setup") && plainUrls.Contains("http://localhost:5002/setup"), "no wildcard host ever appears in a printed address");
+
+        // ---- 3b. the Dota step (path, version and items, applied at once, no administrator, no web session) ------------------
+        var dotaService = NewService();
+        var badDota = dotaService.SetDotaPathDuringSetup(Path.Combine(scratch, "nowhere", "dota2.exe"));
+        Check(!badDota.Success && dotaService._state.DotaCosmetics.DotaPath.Length == 0, "Dota step: a path that is not a dota2.exe is refused and nothing is saved");
+        Check(!dotaService.SetDotaPathDuringSetup(null).Success && !dotaService.SetDotaPathDuringSetup(string.Empty).Success && !dotaService.SetDotaPathDuringSetup("x\0y").Success, "Dota step: a missing, empty or malformed path is refused");
+        Check(dotaService.SetDotaPathDuringSetup(new string('a', 521)).Message == "The path is too long." && dotaService._state.DotaCosmetics.DotaPath.Length == 0, "Dota step: a path over 520 characters is refused before any file access");
+        var fakeDota = Path.Combine(scratch, "fake-dota");
+        var fakeExe = Path.Combine(fakeDota, "game", "bin", "win64", "dota2.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(fakeExe)!);
+        Directory.CreateDirectory(Path.Combine(fakeDota, "game", "dota"));
+        File.WriteAllText(fakeExe, "x");
+        var wrongName = Path.Combine(fakeDota, "game", "bin", "win64", "other.exe");
+        File.WriteAllText(wrongName, "x");
+        Check(!dotaService.SetDotaPathDuringSetup(wrongName).Success, "Dota step: only dota2.exe is accepted");
+        Check(!dotaService.SetDotaPathDuringSetup(fakeExe).Success, "Dota step: a dota2.exe with no pak01_dir.vpk next to it is refused");
+        File.WriteAllBytes(Path.Combine(fakeDota, "game", "dota", "pak01_dir.vpk"), MinimalVpk(
+            ("scripts/items", "items_game", "\"items_game\"\n{\n\t\"items\"\n\t{\n\t}\n}\n"),
+            ("scripts/npc", "npc_heroes", "\"DOTAHeroes\"\n{\n\t\"npc_dota_hero_antimage\"\n\t{\n\t\t\"HeroID\"\t\"1\"\n\t}\n}\n")));
+        var noVersion = dotaService.SetDotaPathDuringSetup(fakeExe);
+        Check(noVersion.Success && noVersion.ClientVersion == 0 && dotaService._state.DotaCosmetics.DotaPath == fakeDota, "Dota step: a valid dota2.exe saves the folder (derived from the exe) even when steam.inf is missing; the version stays unset");
+        File.WriteAllText(Path.Combine(fakeDota, "game", "dota", "steam.inf"), "ClientVersion=5000\nVersionDate=Jan 01 2026\n");
+        var withVersion = dotaService.SetDotaPathDuringSetup(fakeExe);
+        Check(withVersion.Success && withVersion.ClientVersion == 5000 && dotaService._state.DotaCosmetics.ClientVersion == 5000, "Dota step: the game version is detected from steam.inf when the path is added");
+        var loaded = dotaService.ImportDotaCosmeticsAfterUpdate();
+        Check(loaded.Success && loaded.HeroCount == 1 && dotaService._state.DotaCosmetics.LastImportError.Length == 0, "Dota step: the items load from the saved folder (same import as the admin button)");
+        Directory.Delete(Path.Combine(fakeDota, "game", "dota"), recursive: true);
+        Directory.CreateDirectory(Path.Combine(fakeDota, "game", "dota"));
+        File.WriteAllText(Path.Combine(fakeDota, "game", "dota", "pak01_dir.vpk"), "not a vpk");
+        var brokenPak = dotaService.ImportDotaCosmeticsAfterUpdate();
+        Check(!brokenPak.Success && brokenPak.Message.Length > 0 && !brokenPak.Message.Contains("not a vpk"), "Dota step: a damaged pak fails the item load with a short error and never echoes file contents");
 
         // ---- 4. rules ------------------------------------------------------------------------------------------------
         Check(SetupRules.ValidateUsername("ab") != null && SetupRules.ValidateUsername(new string('a', 33)) != null && SetupRules.ValidateUsername("bad name") != null && SetupRules.ValidateUsername("a/b") != null && SetupRules.ValidateUsername("ñandú") != null, "usernames: too short, too long, spaces, slashes and non-ASCII are refused");
@@ -348,5 +380,36 @@ public sealed partial class SteamApiStateService
         return failures == 0;
 
         static ulong Individual(uint accountId) => SteamIdAllocator.IndividualSteamId(accountId);
+
+        // A version 1 VPK directory whose .txt files are stored in the preload area (no archive parts): the smallest pak the importer reads.
+        static byte[] MinimalVpk(params (string Directory, string Name, string Text)[] files)
+        {
+            using var tree = new MemoryStream();
+            void Str(string value) { tree.Write(Encoding.UTF8.GetBytes(value)); tree.WriteByte(0); }
+            Str("txt");
+            foreach (var (directory, name, text) in files)
+            {
+                var body = Encoding.UTF8.GetBytes(text);
+                Str(directory);
+                Str(name);
+                tree.Write(BitConverter.GetBytes(0u));
+                tree.Write(BitConverter.GetBytes((ushort)body.Length));
+                tree.Write(BitConverter.GetBytes((ushort)0x7FFF));
+                tree.Write(BitConverter.GetBytes(0u));
+                tree.Write(BitConverter.GetBytes(0u));
+                tree.Write(BitConverter.GetBytes((ushort)0xFFFF));
+                tree.Write(body);
+                tree.WriteByte(0); // end of the files of this directory
+            }
+
+            tree.WriteByte(0); // end of the directories
+            tree.WriteByte(0); // end of the extensions
+            using var vpk = new MemoryStream();
+            vpk.Write(BitConverter.GetBytes(0x55AA1234u));
+            vpk.Write(BitConverter.GetBytes(1u));
+            vpk.Write(BitConverter.GetBytes((uint)tree.Length));
+            vpk.Write(tree.ToArray());
+            return vpk.ToArray();
+        }
     }
 }

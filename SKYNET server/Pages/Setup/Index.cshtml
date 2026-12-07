@@ -2,7 +2,7 @@
 @model SKYNET_server.Pages.Setup.IndexModel
 @{
     ViewData["UseAppShell"] = false;
-    var steps = new[] { L["Setup.Step.Admin"].Value, L["Setup.Step.Network"].Value, L["Setup.Step.Review"].Value };
+    var steps = new[] { L["Setup.Step.Summary"].Value, L["Setup.Step.Admin"].Value, L["Setup.Step.Network"].Value, L["Setup.Step.Dota"].Value, L["Setup.Step.Review"].Value };
 }
 
 @Html.AntiForgeryToken()
@@ -39,10 +39,26 @@
 
         <!-- Card -->
         <div class="setup-box-3">
-            <!-- Step 1: administrator -->
+            <!-- Step 1: summary -->
             <section id="step-1" data-step="1" aria-labelledby="h-1" class="wiz-step">
+                <h2 id="h-1" tabindex="-1" class="setup-h-1">@L["Setup.Summary.Title"]</h2>
+                <p class="ui-note setup-text">@L["Setup.Summary.Intro"]</p>
+                <p class="ui-eyebrow setup-label-3">@L["Setup.Summary.Will"]</p>
+                <ul class="setup-summary-list">
+                    <li>@L["Setup.Summary.Admin"]</li>
+                    <li>@L["Setup.Summary.Network"]</li>
+                    <li>@L["Setup.Summary.Dota"]</li>
+                </ul>
+                <div class="setup-row-3">
+                    <span class="setup-label-4"></span>
+                    <button type="button" id="startBtn" class="wiz-btn setup-next">@L["Setup.Summary.Start"]</button>
+                </div>
+            </section>
+
+            <!-- Step 2: administrator -->
+            <section id="step-2" data-step="2" aria-labelledby="h-2" class="wiz-step" hidden>
                 <form id="adminForm" novalidate>
-                    <h2 id="h-1" tabindex="-1" class="setup-h-1">@L["Setup.Step.Admin"]</h2>
+                    <h2 id="h-2" tabindex="-1" class="setup-h-1">@L["Setup.Step.Admin"]</h2>
                     <p class="ui-note setup-text">@L["Setup.Admin.Intro"]</p>
                     <div class="setup-box-5">
                         <div>
@@ -73,16 +89,16 @@
                         </div>
                     </div>
                     <div class="setup-row-3">
-                        <span class="setup-label-4"></span>
+                        <button type="button" data-back class="wiz-btn setup-back">@L["Setup.Nav.Back"]</button>
                         <button type="submit" class="wiz-btn setup-next">@L["Setup.Nav.Next"]</button>
                     </div>
                 </form>
             </section>
 
-            <!-- Step 2: network -->
-            <section id="step-2" data-step="2" aria-labelledby="h-2" class="wiz-step" hidden>
+            <!-- Step 3: network -->
+            <section id="step-3" data-step="3" aria-labelledby="h-3" class="wiz-step" hidden>
                 <form id="networkForm" novalidate>
-                    <h2 id="h-2" tabindex="-1" class="setup-h-1">@L["Setup.Step.Network"] <span class="ui-badge ui-badge--muted setup-optional">@L["Setup.Network.Optional"]</span></h2>
+                    <h2 id="h-3" tabindex="-1" class="setup-h-1">@L["Setup.Step.Network"] <span class="ui-badge ui-badge--muted setup-optional">@L["Setup.Network.Optional"]</span></h2>
                     <p class="ui-note setup-text">@L["Setup.Network.Intro"]</p>
 
                     <div class="setup-box-5">
@@ -128,10 +144,35 @@
                 </form>
             </section>
 
-            <!-- Step 3: review -->
-            <section id="step-3" data-step="3" aria-labelledby="h-3" class="wiz-step" hidden>
+            <!-- Step 4: Dota -->
+            <section id="step-4" data-step="4" aria-labelledby="h-4" class="wiz-step" hidden>
+                <form id="dotaForm" novalidate>
+                    <h2 id="h-4" tabindex="-1" class="setup-h-1">@L["Setup.Step.Dota"] <span class="ui-badge ui-badge--muted setup-optional">@L["Setup.Network.Optional"]</span></h2>
+                    <p class="ui-note setup-text">@L["Setup.Dota.Intro"]</p>
+
+                    <div>
+                        <label for="dotaExeInput" class="ui-eyebrow ui-eyebrow--block setup-label-3">@L["Setup.Dota.Path"]</label>
+                        <input id="dotaExeInput" name="exe" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="520" aria-describedby="dotaExeHint dotaStatus dotaError" class="wiz-input ui-input setup-advertised-input" />
+                        <p id="dotaExeHint" class="setup-username-hint">@L["Setup.Dota.PathHint"]</p>
+                        <ul id="dotaStatus" class="setup-dota-status is-hidden" aria-live="polite"></ul>
+                        <p id="dotaError" role="alert" class="wiz-error setup-error is-hidden"><i class="fas fa-circle-exclamation setup-icon" aria-hidden="true"></i><span></span></p>
+                    </div>
+
+                    <div class="setup-row-3">
+                        <button type="button" data-back class="wiz-btn setup-back">@L["Setup.Nav.Back"]</button>
+                        <div class="setup-row-5">
+                            <button type="button" id="dotaSkip" class="wiz-btn setup-back">@L["Setup.Nav.Skip"]</button>
+                            <button type="submit" id="dotaAdd" class="wiz-btn setup-next-2">@L["Setup.Dota.Add"]</button>
+                            <button type="button" id="dotaNext" class="wiz-btn setup-next-2 is-hidden">@L["Setup.Nav.Next"]</button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Step 5: review -->
+            <section id="step-5" data-step="5" aria-labelledby="h-5" class="wiz-step" hidden>
                 <div id="reviewView">
-                    <h2 id="h-3" tabindex="-1" class="setup-h-1">@L["Setup.Step.Review"]</h2>
+                    <h2 id="h-5" tabindex="-1" class="setup-h-1">@L["Setup.Step.Review"]</h2>
                     <p class="ui-note setup-text">@L["Setup.Review.Intro"]</p>
 
                     <dl class="ui-well setup-box-9">
@@ -141,14 +182,22 @@
                                 <dd id="sumUser" class="setup-sum-user"></dd>
                                 <dd class="ui-hint setup-password-set">@L["Setup.Review.PasswordSet"]</dd>
                             </div>
-                            <button type="button" data-edit="1" class="wiz-edit setup-edit">@L["Setup.Review.Edit"]<span class="setup-step-sr">@L["Setup.Review.EditAdminSr"]</span></button>
+                            <button type="button" data-edit="2" class="wiz-edit setup-edit">@L["Setup.Review.Edit"]<span class="setup-step-sr">@L["Setup.Review.EditAdminSr"]</span></button>
                         </div>
                         <div class="setup-row-6">
                             <div class="setup-box-6">
                                 <dt class="ui-eyebrow">@L["Setup.Step.Network"]</dt>
                                 <dd id="sumNet" class="setup-sum-user"></dd>
                             </div>
-                            <button type="button" data-edit="2" class="wiz-edit setup-edit">@L["Setup.Review.Edit"]<span class="setup-step-sr">@L["Setup.Review.EditNetworkSr"]</span></button>
+                            <button type="button" data-edit="3" class="wiz-edit setup-edit">@L["Setup.Review.Edit"]<span class="setup-step-sr">@L["Setup.Review.EditNetworkSr"]</span></button>
+                        </div>
+                        <div class="setup-row-6">
+                            <div class="setup-box-6">
+                                <dt class="ui-eyebrow">@L["Setup.Step.Dota"]</dt>
+                                <dd id="sumDota" class="setup-sum-user"></dd>
+                                <dd id="sumDotaDetail" class="ui-hint setup-password-set is-hidden"></dd>
+                            </div>
+                            <button type="button" data-edit="4" class="wiz-edit setup-edit">@L["Setup.Review.Edit"]<span class="setup-step-sr">@L["Setup.Review.EditDotaSr"]</span></button>
                         </div>
                     </dl>
 
@@ -166,10 +215,6 @@
                     <p class="ui-note">@L["Setup.Done.Body"]</p>
                     <div class="setup-stack">
                         <a href="/admin" id="goPanel" class="wiz-btn setup-go-panel">@L["Setup.Done.GoPanel"]</a>
-                        <div class="ui-well setup-box-11">
-                            <p class="ui-hint">@L["Setup.Done.DotaHint"]</p>
-                            <a href="/admin/dota" id="goDota" class="wiz-btn setup-go-dota">@L["Setup.Done.GoDota"]</a>
-                        </div>
                     </div>
                 </div>
             </section>
