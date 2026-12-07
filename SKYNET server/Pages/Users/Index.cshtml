@@ -34,7 +34,7 @@
             <article data-user="@user.PersonaName @user.SteamId @user.AccountId" class="ui-panel users-article hover-group">
                 <div class="users-box-4">
                     <img src="/api/users/@user.SteamId/avatar" alt="" class="users-img" />
-                    <div class="users-box-6 @(isOnline ? "" : "")"></div>
+                    <div class="@(isOnline ? "users-box-5" : "users-box-6")"></div>
                 </div>
                 <div class="users-box-7">
                     <a asp-page="/Users/Profile" asp-route-steamId="@user.SteamId" class="users-link">@user.PersonaName</a>

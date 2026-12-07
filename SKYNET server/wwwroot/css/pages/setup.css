@@ -240,7 +240,9 @@
   color: #fff;
   background-color: #3b82f6;
   border-radius: .5rem;
-  transition: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter .15s cubic-bezier(.4,0,.2,1);
+  transition-property: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;
+  transition-timing-function: cubic-bezier(.4,0,.2,1);
+  transition-duration: .15s;
 }
 .setup-code-btn:hover {
   background-color: #3b82f6;
@@ -373,7 +375,9 @@
   color: #fff;
   background-color: #3b82f6;
   border-radius: .5rem;
-  transition: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter .15s cubic-bezier(.4,0,.2,1);
+  transition-property: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;
+  transition-timing-function: cubic-bezier(.4,0,.2,1);
+  transition-duration: .15s;
 }
 .setup-next:hover {
   background-color: #3b82f6;
@@ -527,7 +531,9 @@
   border-radius: .5rem;
   border-width: 1px;
   border-color: #222;
-  transition: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter .15s cubic-bezier(.4,0,.2,1);
+  transition-property: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;
+  transition-timing-function: cubic-bezier(.4,0,.2,1);
+  transition-duration: .15s;
 }
 .setup-back:hover {
   color: #fff;
@@ -569,7 +575,9 @@
   color: #fff;
   background-color: #3b82f6;
   border-radius: .5rem;
-  transition: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter .15s cubic-bezier(.4,0,.2,1);
+  transition-property: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;
+  transition-timing-function: cubic-bezier(.4,0,.2,1);
+  transition-duration: .15s;
 }
 .setup-next-2:hover {
   background-color: #3b82f6;
@@ -687,7 +695,9 @@
   color: #fff;
   background-color: #3b82f6;
   border-radius: .5rem;
-  transition: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter .15s cubic-bezier(.4,0,.2,1);
+  transition-property: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;
+  transition-timing-function: cubic-bezier(.4,0,.2,1);
+  transition-duration: .15s;
 }
 .setup-go-panel:hover {
   background-color: #3b82f6;
@@ -744,7 +754,9 @@
   border-radius: .5rem;
   border-width: 1px;
   border-color: #222;
-  transition: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter .15s cubic-bezier(.4,0,.2,1);
+  transition-property: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;
+  transition-timing-function: cubic-bezier(.4,0,.2,1);
+  transition-duration: .15s;
 }
 .setup-go-dota:hover {
   color: #fff;

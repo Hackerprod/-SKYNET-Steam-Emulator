@@ -41,7 +41,7 @@
                         <div class="wsadm-row">
                             @if (sg.Status == WorkshopSuggestionStatus.HostedPublic || sg.Status == WorkshopSuggestionStatus.HostedHidden)
                             {
-                                <a href="#wsItem-@sg.HostedId" class="wsadm-link-2 @(sg.Status == WorkshopSuggestionStatus.HostedPublic ? "" : "")">@(sg.Status == WorkshopSuggestionStatus.HostedPublic ? L["Admin.Workshop.Sugg.HostedPublic"] : L["Admin.Workshop.Sugg.HostedHidden"])</a>
+                                <a href="#wsItem-@sg.HostedId" class="@(sg.Status == WorkshopSuggestionStatus.HostedPublic ? "wsadm-link" : "wsadm-link-2")">@(sg.Status == WorkshopSuggestionStatus.HostedPublic ? L["Admin.Workshop.Sugg.HostedPublic"] : L["Admin.Workshop.Sugg.HostedHidden"])</a>
                             }
                             else
                             {

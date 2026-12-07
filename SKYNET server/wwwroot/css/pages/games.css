@@ -56,7 +56,9 @@
   line-height: 1.75rem;
   font-weight: 900;
   color: #fff;
-  transition: color,background-color,border-color,text-decoration-color,fill,stroke .15s cubic-bezier(.4,0,.2,1);
+  transition-property: color,background-color,border-color,text-decoration-color,fill,stroke;
+  transition-timing-function: cubic-bezier(.4,0,.2,1);
+  transition-duration: .15s;
 }
 .hover-group:hover .games-heading {
   color: #3b82f6;

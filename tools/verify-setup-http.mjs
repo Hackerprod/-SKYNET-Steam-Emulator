@@ -99,7 +99,7 @@ try {
   check((await req('GET', '/api/netrelay/info', { cookies: false })).status === 200, '/api/* passes while pending');
   const mcp = await req('GET', '/mcp', { cookies: false });
   check(mcp.status !== 302 && mcp.status !== 404, '/mcp passes while pending', String(mcp.status));
-  check((await req('GET', '/css/app.css', { cookies: false })).status === 200 && (await req('GET', '/js/setup-wizard.js', { cookies: false })).status === 200, 'static files pass');
+  check((await req('GET', '/css/base.css', { cookies: false })).status === 200 && (await req('GET', '/js/setup-wizard.js', { cookies: false })).status === 200, 'static files pass');
   check((await req('GET', '/SETUP', { cookies: false })).status === 200, 'the path match is case-insensitive');
   // Web language: /lang is reachable while the wizard is pending, sets only a local redirect and a cookie, and the wizard renders in that language.
   const langSet = await req('GET', '/lang?lang=es&returnUrl=%2Fsetup', { cookies: false });

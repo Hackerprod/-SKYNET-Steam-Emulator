@@ -74,7 +74,7 @@
                 <div class="ach-box-8">
                     <div class="ui-row">
                         <div class="ach-row-2">
-                            <div class="ui-well ach-row-4 @(achievement.Unlocked ? "" : "")">
+                            <div class="ui-well @(achievement.Unlocked ? "ach-row-3" : "ach-row-4")">
                                 @(achievement.Unlocked ? L["Stats.Index.BadgeOk"].Value : L["Stats.Index.BadgeLock"].Value)
                             </div>
                             <div class="ach-box-9">
@@ -89,7 +89,7 @@
 
                     <div class="ach-box-10">
                         <div class="ui-meter-head">
-                            <span class="ach-label-6 @(achievement.Unlocked ? "" : "")">@(achievement.Unlocked ? L["Stats.Index.StateUnlocked"].Value : L["Stats.Index.StateInProgress"].Value)</span>
+                            <span class="@(achievement.Unlocked ? "ach-label-5" : "ach-label-6")">@(achievement.Unlocked ? L["Stats.Index.StateUnlocked"].Value : L["Stats.Index.StateInProgress"].Value)</span>
                             <span class="ach-label-7">@achievement.Progress%</span>
                         </div>
                         <div class="ui-progress ui-progress--sm ui-progress--sunk">

@@ -19,7 +19,7 @@
             <div class="profile-box-2">
                 <img src="/api/users/@user.SteamId/avatar" alt="" class="profile-img" />
                 <div class="profile-row">
-                    <div class="profile-box-4 @(user.PersonaState != 0 ? "" : "")"></div>
+                    <div class="@(user.PersonaState != 0 ? "profile-box-3" : "profile-box-4")"></div>
                 </div>
             </div>
 

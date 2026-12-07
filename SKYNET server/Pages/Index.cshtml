@@ -173,7 +173,7 @@
                     <article class="ui-well dash-article hover-group">
                         <div class="dash-box-3">
                             <img src="/api/users/@friend.SteamId/avatar" alt="" class="dash-img-4" />
-                            <div class="dash-box-11 @(friend.Status == "Offline" ? "" : "")"></div>
+                            <div class="@(friend.Status == "Offline" ? "dash-box-10" : "dash-box-11")"></div>
                         </div>
                         <div class="dash-box-4">
                             <a asp-page="/Users/Profile" asp-route-steamId="@friend.SteamId" class="dash-link-2">@friend.DisplayName</a>

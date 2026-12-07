@@ -1,20 +1,3 @@
-.sn-confirm__btn {
-  padding: .625rem 1.25rem;
-  overflow-wrap: break-word;
-  font-size: .75rem;
-  line-height: 1rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: .1em;
-  border-radius: .5rem;
-  transition: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter .15s cubic-bezier(.4,0,.2,1);
-}
-@media (max-width: 480px) {
-  .sn-confirm__btn {
-    letter-spacing: .04em;
-  }
-}
-
 .shell-body {
   display: flex;
   flex-direction: column;
@@ -478,7 +461,9 @@
   font-size: .75rem;
   line-height: 1rem;
   color: #888;
-  transition: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter .15s cubic-bezier(.4,0,.2,1);
+  transition-property: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;
+  transition-timing-function: cubic-bezier(.4,0,.2,1);
+  transition-duration: .15s;
 }
 .sn-toast__close:hover {
   color: #fff;
@@ -541,7 +526,9 @@
   border-radius: .5rem;
   border-width: 1px;
   border-color: #222;
-  transition: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter .15s cubic-bezier(.4,0,.2,1);
+  transition-property: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;
+  transition-timing-function: cubic-bezier(.4,0,.2,1);
+  transition-duration: .15s;
 }
 .sn-confirm__cancel:hover {
   color: #fff;
@@ -549,6 +536,25 @@
 }
 @media (max-width: 480px) {
   .sn-confirm__cancel {
+    letter-spacing: .04em;
+  }
+}
+
+.sn-confirm__btn {
+  padding: .625rem 1.25rem;
+  overflow-wrap: break-word;
+  font-size: .75rem;
+  line-height: 1rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  border-radius: .5rem;
+  transition-property: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;
+  transition-timing-function: cubic-bezier(.4,0,.2,1);
+  transition-duration: .15s;
+}
+@media (max-width: 480px) {
+  .sn-confirm__btn {
     letter-spacing: .04em;
   }
 }
@@ -569,16 +575,16 @@
 
 /* Keeps the admin navigation (10 links) inside narrow desktop widths: tighter header, links and padding below 1400px. */
 @media (min-width: 768px) and (max-width: 1399px) {
-  .shell-header { padding-left: 1rem !important; padding-right: 1rem !important; }
+  header { padding-left: 1rem !important; padding-right: 1rem !important; }
   .shell-nav__link { padding-left: .4rem; padding-right: .4rem; font-size: 10.5px; letter-spacing: .03em; }
   .shell-nav { margin-left: 1rem !important; }
   .shell-user { display: none !important; }
 }
 @media (min-width: 768px) and (max-width: 1299px) {
-  .shell-brand__name { display: none; }
+  .shell-header__start > .shell-brand > .shell-brand__name { display: none; }
 }
 @media (min-width: 768px) and (max-width: 899px) {
-  .shell-header { padding-left: .5rem !important; padding-right: .5rem !important; }
+  header { padding-left: .5rem !important; padding-right: .5rem !important; }
   .shell-nav__link { padding-left: .25rem; padding-right: .25rem; font-size: 10px; letter-spacing: 0; }
   .shell-nav { margin-left: .5rem !important; }
 }

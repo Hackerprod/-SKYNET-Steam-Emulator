@@ -16,7 +16,7 @@ Pick the checks from what you touched, run them, and report what you could not r
 | `SKYNET Steam Client/` | `dotnet build "SKYNET Steam Client/SKYNET Steam Client.csproj" -c Release` (also builds the hook) |
 | `SKYNET server/GC/570` | `npm test` in that folder, rebuild the server, `--verify-gc-ts` |
 | `SKYNET server/Backends` | `npm test` in that folder, `--verify-backends`, `--verify-netrelay` |
-| Razor pages / `wwwroot` | build; `npm run css:build` (inside `SKYNET server`) only if Tailwind classes changed; from `<repo>`: `node tools/verify-setup-http.mjs` / `verify-setup-ui.mjs` / `verify-coordinators-ui.mjs` for setup and admin pages |
+| Razor pages / `wwwroot` | build; from `<repo>`: `node tools/verify-setup-http.mjs` / `verify-setup-ui.mjs` / `verify-coordinators-ui.mjs` for setup and admin pages |
 | `.github/workflows/ci.yml` | keep it consistent with the commands below; CI is the minimum bar |
 
 The CI workflow (`.github/workflows/ci.yml`) is the reference list of what must stay green: server build plus self-checks, launcher build, hook build plus `selftest`. The `selftest` totals (interface objects, slots, problems) are printed in the workflow's self-test step; compare against that line, do not memorize a number.

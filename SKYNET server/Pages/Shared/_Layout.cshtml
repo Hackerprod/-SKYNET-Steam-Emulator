@@ -37,7 +37,6 @@
     <link rel="stylesheet" href="~/lib/fontawesome/css/all.min.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/base.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/components/button.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/components/badge.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/components/feedback.css" asp-append-version="true" />
@@ -107,7 +106,7 @@
             document.getElementById('snConfirmMsg').textContent = msg;
             var btn = document.getElementById('snConfirmBtn');
             btn.textContent = btnText || SN.t('Js.Layout.ConfirmDefault');
-            btn.className = (variant && variant.indexOf(' ') > 0) ? 'sn-confirm__btn ' + variant : 'sn-confirm__btn sn-confirm__btn--' + (variant || 'danger');
+            btn.className = 'sn-confirm__btn sn-confirm__btn--' + (variant || 'danger');
             document.getElementById('snConfirm').classList.remove('is-hidden');
         }
 

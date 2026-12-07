@@ -104,7 +104,7 @@
                                         {
                                             <form method="post" asp-page-handler="ToggleAdmin" OnComplete="onAdminToggleAdmin">
                                                 <input type="hidden" name="ToggleAdminSteamId" value="@user.SteamId" />
-                                                <button type="submit" aria-label="@(isAdminUser ? L["Js.Admin.Index.RemoveAdmin"] : L["Js.Admin.Index.MakeAdmin"])" class="adm-icon-btn-make-admin @(isAdminUser ? "" : "")" title="@(isAdminUser ? L["Js.Admin.Index.RemoveAdmin"] : L["Js.Admin.Index.MakeAdmin"])">
+                                                <button type="submit" aria-label="@(isAdminUser ? L["Js.Admin.Index.RemoveAdmin"] : L["Js.Admin.Index.MakeAdmin"])" class="@(isAdminUser ? "adm-icon-btn-remove-admin" : "adm-icon-btn-make-admin")" title="@(isAdminUser ? L["Js.Admin.Index.RemoveAdmin"] : L["Js.Admin.Index.MakeAdmin"])">
                                                     <i class="fas fa-crown adm-icon-3"></i>
                                                 </button>
                                             </form>
