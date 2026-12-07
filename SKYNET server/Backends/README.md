@@ -640,7 +640,9 @@ transactional with the Dota stores.
 
 The Backends page imports a module from a zip, and the module page exports it as `backend-<id>.zip` and rolls back to the previous
 version. The zip holds one top folder named like the module id with its `.ts`, `.json` and `.md` files and the `.txt` bodies under
-`fixtures/`; `fixtures/gamedata` (imported game data) is never exported, and no `.dll` is accepted. The shared `Backends/framework` is
+`fixtures/`; `fixtures/gamedata` (imported game data) is never exported, a zip with entries there is refused, and no `.dll` is
+accepted. `tests/` is not exported. An import keeps the live `enabled` value of `backend.json` (a new module takes the zip's) and
+leaves `fixtures/gamedata` in place. The shared `Backends/framework` is
 not part of a module: it belongs to the server build, so keep it compatible (`entryVersion` in `backend.json` marks the module layout).
 
 An import goes through the same checks and swap as a Game Coordinator (see `GC/README.md`, "Export and import"): hardened zip
@@ -653,8 +655,11 @@ Limits:
 - The catalog reloads the module by itself when its files change; there is a moment between the two renames (milliseconds) in which
   a request for its hosts is not claimed and is forwarded to the real service.
 - Nothing is built or type-checked on import; a compile error shows as the module's error row and Rollback undoes the import.
-- Files the zip cannot carry (a fixture that is not `.txt`, lint configs, scripts) are not exported, and an import removes them from
-  the folder (they stay in the previous version, as does imported game data).
+- Files the zip cannot carry (a fixture that is not `.txt`, lint configs, scripts, `tests/` of a development folder) are not exported,
+  and an import removes them from the folder (they stay in the previous version; a rollback is the way back).
+- An imported module that claims a host already claimed by another module loses it by the usual catalog rule (the first id in sort
+  order wins) and shows the conflict.
+- A crash in the middle of a rollback can lose the previous version being restored (its staging copy is deleted at the next start).
 
 ## Testing
 

@@ -1068,6 +1068,7 @@
   <data name="Backends.View.Rollback" xml:space="preserve"><value>Revertir</value></data>
   <data name="Js.Plugins.Unreachable" xml:space="preserve"><value>El servidor no respondió.</value></data>
   <data name="Js.Plugins.NotCompleted" xml:space="preserve"><value>El cambio no se completó.</value></data>
+  <data name="Js.Plugins.ZipTooLarge" xml:space="preserve"><value>El zip supera los {0} MiB.</value></data>
   <data name="Js.Plugins.Export" xml:space="preserve"><value>Exportar</value></data>
   <data name="Js.Plugins.Rollback" xml:space="preserve"><value>Revertir</value></data>
   <data name="Js.Plugins.ExportOf" xml:space="preserve"><value>Exportar {0}</value></data>

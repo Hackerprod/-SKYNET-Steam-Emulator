@@ -40,6 +40,7 @@
 .bk-danger { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; border-radius: 0.75rem; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); cursor: pointer; transition: all 0.2s; flex-shrink: 0; }
 .bk-danger:hover { background: #ef4444; color: #fff; }
 .bk-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.bk-head-actions .bk-btn { min-height: 44px; }
 
 .bk-bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.75rem; background: #161616; border: 1px solid #222222; border-radius: 0.75rem; }
 .bk-input { background: #0a0a0a; border: 1px solid #222222; border-radius: 0.5rem; color: #e5e7eb; font-size: 0.8rem; padding: 0.55rem 0.75rem; transition: all 0.2s; min-width: 0; }

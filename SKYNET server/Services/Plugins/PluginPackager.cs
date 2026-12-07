@@ -157,7 +157,7 @@ public sealed class PluginPackager
                 var target = spec.FolderOf(id);
                 if (Directory.Exists(target))
                 {
-                    CarryBack(incoming, target);
+                    CarryBack(spec, incoming, target);
                 }
 
                 TryDelete(incoming);
@@ -216,7 +216,7 @@ public sealed class PluginPackager
     /// Writes <c>&lt;id&gt;/...</c> of the plugin folder into a zip under the staging area. Only files an import would accept are included
     /// (so what is exported can always be imported); the count of the others is returned. The caller deletes the file.
     /// </summary>
-    public PluginExport Export(PluginKind kind, string id, bool includeTests = false)
+    public PluginExport Export(PluginKind kind, string id)
     {
         var spec = Spec(kind, id);
         var folder = spec.FolderOf(id);
@@ -240,7 +240,7 @@ public sealed class PluginPackager
                 var rel = prefix + info.Name;
                 if (info is DirectoryInfo)
                 {
-                    if (ReservedFolders.Contains(info.Name, StringComparer.OrdinalIgnoreCase) || info.Name.StartsWith('.') || (root && !includeTests && string.Equals(info.Name, "tests", StringComparison.OrdinalIgnoreCase)))
+                    if (ReservedFolders.Contains(info.Name, StringComparer.OrdinalIgnoreCase) || info.Name.StartsWith('.') || (root && string.Equals(info.Name, "tests", StringComparison.OrdinalIgnoreCase)))
                     {
                         continue;
                     }
@@ -347,6 +347,7 @@ public sealed class PluginPackager
             return Locked(() =>
             {
                 RecoverKind(spec);
+                spec.PrepareStaged(id, staged, spec.FolderOf(id));
                 var (added, changed, removed) = Compare(spec, spec.FolderOf(id), staged);
                 Swap(spec, id, staged, null);
                 return new PluginOutcome(true, PluginOutcome.Imported, string.Empty, id, added, changed, removed, Slots(spec, id).Count);
@@ -396,6 +397,7 @@ public sealed class PluginPackager
                     return PluginOutcome.Fail(PluginOutcome.Refused, ex.Message, id);
                 }
 
+                spec.PrepareStaged(id, staged, spec.FolderOf(id));
                 var (added, changed, removed) = Compare(spec, spec.FolderOf(id), staged);
                 Swap(spec, id, staged, slot);
                 return new PluginOutcome(true, PluginOutcome.RolledBack, string.Empty, id, added, changed, removed, Slots(spec, id).Count);
@@ -499,6 +501,11 @@ public sealed class PluginPackager
                 {
                     throw new PluginException($"reserved or hidden name in '{WorkshopPathRules.Printable(rel)}'");
                 }
+            }
+
+            if (spec.ExcludedFromExport(rel))
+            {
+                throw new PluginException($"game data is not part of a package: '{WorkshopPathRules.Printable(rel)}'");
             }
 
             if (!spec.AllowsFile(rel))
@@ -643,11 +650,12 @@ public sealed class PluginPackager
             if (hadOld)
             {
                 // node_modules, bin, obj and Data belong to this install: they stay with whatever version is live.
-                foreach (var name in PluginKindSpec.LocalOnlyFolders)
+                foreach (var name in spec.LocalOnlyPaths)
                 {
                     var from = Path.Combine(target, name);
                     if (Directory.Exists(from) && !Directory.Exists(Path.Combine(incoming, name)))
                     {
+                        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(incoming, name))!);
                         Retry(() => Directory.Move(from, Path.Combine(incoming, name)));
                         carried.Add(name);
                     }
@@ -741,14 +749,15 @@ public sealed class PluginPackager
     internal sealed class SimulatedCrash : Exception { }
 
     // Local-only folders that were already carried into an incoming folder go back to the live folder.
-    private void CarryBack(string incoming, string target)
+    private void CarryBack(PluginKindSpec spec, string incoming, string target)
     {
-        foreach (var name in PluginKindSpec.LocalOnlyFolders)
+        foreach (var name in spec.LocalOnlyPaths)
         {
             var from = Path.Combine(incoming, name);
             var to = Path.Combine(target, name);
             if (Directory.Exists(from) && !Directory.Exists(to))
             {
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
                 Retry(() => Directory.Move(from, to));
             }
         }
@@ -773,7 +782,7 @@ public sealed class PluginPackager
         {
             var rel = Path.GetRelativePath(folder, file).Replace('\\', '/');
             var first = rel.Split('/')[0];
-            if (ReservedFolders.Contains(first, StringComparer.OrdinalIgnoreCase) || !spec.AllowsFile(rel))
+            if (ReservedFolders.Contains(first, StringComparer.OrdinalIgnoreCase) || spec.ExcludedFromExport(rel) || !spec.AllowsFile(rel))
             {
                 continue;
             }

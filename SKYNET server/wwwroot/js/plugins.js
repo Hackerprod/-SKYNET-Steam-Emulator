@@ -42,7 +42,15 @@ var SnPlugins = (function () {
         }).catch(function () { report(null); });
     }
 
+    var MAX_ZIP_MIB = 64;
+
     function importZip(kind, file, done) {
+        // The server refuses a larger upload; saying so here avoids sending it at all.
+        if (file.size > MAX_ZIP_MIB * 1024 * 1024) {
+            showToast(SN.t('Js.Plugins.ZipTooLarge', MAX_ZIP_MIB), 'error');
+            if (done) done();
+            return Promise.resolve();
+        }
         var body = new FormData();
         body.append('kind', kind);
         body.append('zipFile', file, file.name);

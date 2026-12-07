@@ -44,11 +44,10 @@ public class PluginsModel : PageModel
         }
 
         var id = Request.Query["id"].ToString();
-        var withTests = string.Equals(Request.Query["tests"].ToString(), "true", StringComparison.Ordinal);
         PluginExport export;
         try
         {
-            export = _packager.Export(kind, id, withTests);
+            export = _packager.Export(kind, id);
         }
         catch (PluginException ex)
         {
@@ -66,7 +65,6 @@ public class PluginsModel : PageModel
             _packager.Discard(scratch);
             return Task.CompletedTask;
         });
-        Response.Headers["X-Skynet-Skipped-Files"] = export.Skipped.ToString(System.Globalization.CultureInfo.InvariantCulture);
         return new FileStreamResult(new FileStream(export.Path, FileMode.Open, FileAccess.Read, FileShare.Read), "application/zip") { FileDownloadName = export.FileName };
     }
 
@@ -82,7 +80,7 @@ public class PluginsModel : PageModel
         {
             form = await Request.ReadFormAsync();
         }
-        catch (InvalidDataException)
+        catch (Exception ex) when (ex is InvalidDataException or BadHttpRequestException)
         {
             // The multipart limit of the gate was hit while the upload was being read.
             return Reply(false, UiText.T("Admin.Plugins.ZipTooLarge", MaxZipBytes / 1024 / 1024));

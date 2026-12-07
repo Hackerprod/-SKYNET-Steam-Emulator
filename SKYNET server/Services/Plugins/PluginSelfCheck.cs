@@ -222,9 +222,6 @@ public static partial class PluginSelfCheck
         check(names.Contains("570/contracts/DotaContracts-test.dll"), "export: the contracts DLL travels");
         check(!names.Any(n => n.Contains("node_modules") || n.Contains("/Data/") || n.Contains("/bin/") || n.Contains("/obj/") || n.Contains("/tests/")), "export: no node_modules, Data, bin, obj or tests by default");
         check(export.Skipped > 0 && !names.Any(n => n.EndsWith(".js") || n.EndsWith(".ps1")), "export: files an import would refuse (.js, .ps1) are left out and counted");
-        var withTests = w.Packager.Export(PluginKind.Gc, "570", includeTests: true);
-        check(ZipNames(withTests.Path).Any(n => n.StartsWith("570/tests/")), "export: tests are included when asked");
-        w.Packager.Discard(Path.GetDirectoryName(withTests.Path)!);
 
         // Import of that export over the live folder (after a local edit): replaced, previous kept, local folders stay, unload/reload around it.
         var mainPath = Path.Combine(live, "main.ts");
@@ -523,9 +520,25 @@ public static partial class PluginSelfCheck
         var replaced = packager.Import(PluginKind.Backend, export.Path);
         packager.Discard(Path.GetDirectoryName(export.Path)!);
         check(replaced.Success && replaced.Changed == 1 && replaced.Previous == 1 && File.ReadAllText(Path.Combine(root, "sample-mod", "main.ts")).StartsWith("// A"), "backend: an existing module is replaced and the old one kept");
-        check(File.Exists(Path.Combine(root, "sample-mod", "fixtures", "body.txt")) && !Directory.Exists(Path.Combine(root, "sample-mod", "fixtures", "gamedata")), "backend: the folder equals the zip (game data stays only in the previous version)");
+        check(File.Exists(Path.Combine(root, "sample-mod", "fixtures", "body.txt")) && File.Exists(Path.Combine(root, "sample-mod", "fixtures", "gamedata", "private.json")), "backend: the folder equals the zip and imported game data stays with the live folder");
         var back = packager.Rollback(PluginKind.Backend, "sample-mod");
         check(back.Success && File.ReadAllText(Path.Combine(root, "sample-mod", "main.ts")).StartsWith("// local") && File.Exists(Path.Combine(root, "sample-mod", "fixtures", "gamedata", "private.json")), "backend: rollback restores the previous folder including its game data");
+
+        // Whether a module is on is the owner's choice: the live value wins on import and rollback, a new module takes the zip's value.
+        var manifestPath = Path.Combine(root, "sample-mod", "backend.json");
+        File.WriteAllText(manifestPath, File.ReadAllText(manifestPath).Replace("\"enabled\": true", "\"enabled\": false"));
+        var keptOff = packager.Import(PluginKind.Backend, MakeZip(Path.Combine(zips, "off.zip"), GoodBackend("sample-mod", "B")));
+        check(keptOff.Success && catalog.Find("sample-mod") is { Enabled: false, Name: "Sample B" }, "backend: an import keeps the live enabled=false although the zip says true");
+        check(packager.Rollback(PluginKind.Backend, "sample-mod").Success && catalog.Find("sample-mod") is { Enabled: false }, "backend: a rollback keeps the live enabled value too");
+        var disabledNew = GoodBackend("off-mod");
+        disabledNew[0] = ("off-mod/backend.json", Bytes("{ \"id\": \"off-mod\", \"enabled\": false, \"appIds\": [1], \"hosts\": [\"off.example.test\"] }"));
+        packager.Import(PluginKind.Backend, MakeZip(Path.Combine(zips, "offnew.zip"), disabledNew));
+        check(catalog.Find("off-mod") is { Enabled: false }, "backend: a new module takes enabled from the zip");
+        File.WriteAllText(manifestPath, File.ReadAllText(manifestPath).Replace("\"enabled\": false", "\"enabled\": true"));
+        var offZip = GoodBackend("sample-mod");
+        offZip[0] = ("sample-mod/backend.json", Bytes("{ \"id\": \"sample-mod\", \"enabled\": false, \"appIds\": [1], \"hosts\": [\"sample-mod.example.test\"] }"));
+        packager.Import(PluginKind.Backend, MakeZip(Path.Combine(zips, "on.zip"), offZip));
+        check(catalog.Find("sample-mod") is { Enabled: true }, "backend: a zip that says enabled=false does not switch a live module off");
 
         var beforeTree = Tree(root);
         void Refuses(string name, string zip, string? mention = null)
@@ -539,6 +552,7 @@ public static partial class PluginSelfCheck
         var good = GoodBackend("other-mod");
         Refuses("a .dll", Z("dll", good.Append(("other-mod/contracts/x.dll", File.ReadAllBytes(typeof(Microsoft.Extensions.Logging.ILogger).Assembly.Location))).ToArray()), ".dll");
         Refuses("zip-slip", Z("slip", good.Append(("../x.ts", Bytes("x"))).ToArray()));
+        Refuses("game data in the zip", Z("gamedata", good.Append(("other-mod/fixtures/gamedata/a.json", Bytes("{}"))).ToArray()), "game data");
         Refuses("unknown entryVersion", Z("ev", ("other-mod/backend.json", Bytes("{ \"id\": \"other-mod\", \"entryVersion\": 9, \"hosts\": [\"a.example.test\"] }")), ("other-mod/main.ts", Bytes("export function handle(): void {}\n"))), "entryVersion");
         Refuses("id that does not match the folder", Z("id", ("other-mod/backend.json", Bytes("{ \"id\": \"different\", \"hosts\": [\"a.example.test\"] }")), ("other-mod/main.ts", Bytes("export function handle(): void {}\n"))), "id must equal");
         Refuses("broken manifest", Z("broken", ("other-mod/backend.json", Bytes("{ nope")), ("other-mod/main.ts", Bytes("export {}\n"))), "backend.json");

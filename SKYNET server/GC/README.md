@@ -234,7 +234,7 @@ Limits:
 The Coordinators card of the admin page exports a coordinator as `gc-<appId>.zip`, imports such a zip (replacing `GC/<appId>` or
 creating it) and rolls back to the previous version. The zip holds one top folder named like the app id with the `.ts`, `.json`
 and `.md` files and `contracts/*.dll`; `node_modules`, `bin`, `obj` and `Data` never travel and stay with the live folder through an
-import or a rollback. `tests/` is left out unless the export is asked with `&tests=true`.
+import or a rollback. `tests/` is not exported.
 
 An import is checked before anything changes: path rules shared with the Workshop (no traversal, rooted or stream names, no case
 duplicates, no links), size, entry-count and compression-ratio caps counted on the bytes really inflated, the extension allowlist
@@ -254,7 +254,9 @@ Limits:
 - A message that arrives during the swap (well under a second) gets no answer, as when the coordinator is disabled; a live match
   switches to the new version with its next message.
 - The folder is replaced as a whole: files the zip cannot carry (lint and format configs, `.ps1` tools, other binaries) are not
-  exported, and an import removes them from the live folder (they stay in the previous version).
+  exported, and an import removes them from the live folder, including `tests/` of a development folder (they stay in the previous
+  version; a rollback is the way back).
+- A crash in the middle of a rollback can lose the previous version being restored (its staging copy is deleted at the next start).
 - A contracts DLL is code that runs inside the server process and, once loaded, stays loaded until restart (see the contracts DLL
   limits above): import zips only from sources you trust.
 - A folder that cannot be renamed because a file inside is open is retried for about 1.5 s and then the import fails with nothing changed.

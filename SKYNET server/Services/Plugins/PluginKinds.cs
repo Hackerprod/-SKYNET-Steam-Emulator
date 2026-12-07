@@ -24,6 +24,13 @@ public abstract class PluginKindSpec
     protected PluginKindSpec(string root) => Root = Path.GetFullPath(root);
 
     public string Root { get; }
+
+    /// <summary>The folders (relative, '/') that stay with the live version through a swap.</summary>
+    public virtual string[] LocalOnlyPaths => LocalOnlyFolders;
+
+    /// <summary>Adjusts the validated staged folder just before the swap, given the live folder (which may not exist).</summary>
+    public virtual void PrepareStaged(string id, string staged, string live) { }
+
     public abstract PluginKind Kind { get; }
     public abstract string Label { get; }
     public abstract bool IsValidId(string id);
@@ -233,6 +240,39 @@ public sealed class BackendPluginKind : PluginKindSpec
         }
 
         CheckTypeScriptSyntax(folder);
+    }
+
+    public override string[] LocalOnlyPaths { get; } = PluginKindSpec.LocalOnlyFolders.Append("fixtures/gamedata").ToArray();
+
+    /// <summary>Whether a module is on is the owner's choice on this server: the live <c>enabled</c> value wins over the zip's. A new module takes the zip's value.</summary>
+    public override void PrepareStaged(string id, string staged, string live)
+    {
+        var livePath = Path.Combine(live, "backend.json");
+        if (!File.Exists(livePath))
+        {
+            return;
+        }
+
+        var options = new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip };
+        bool? liveEnabled;
+        try
+        {
+            liveEnabled = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(livePath), documentOptions: options)?["enabled"]?.GetValue<bool>();
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or FormatException or IOException)
+        {
+            return; // an unreadable live manifest has no choice to keep
+        }
+
+        var stagedPath = Path.Combine(staged, "backend.json");
+        var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(stagedPath), documentOptions: options)!.AsObject();
+        var current = node["enabled"]?.GetValue<bool>();
+        var wanted = liveEnabled ?? true;
+        if (current != wanted)
+        {
+            node["enabled"] = wanted;
+            File.WriteAllText(stagedPath, node.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        }
     }
 
     public override void AfterChange(string id) => _catalog.Rescan();

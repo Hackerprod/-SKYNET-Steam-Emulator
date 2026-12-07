@@ -85,8 +85,54 @@ public static partial class PluginSelfCheck
         var noPrevious = Send(HttpMethod.Post, "/admin/plugins?handler=Rollback", "tok-admin", new FormUrlEncodedContent(new Dictionary<string, string> { ["kind"] = "gc", ["id"] = "570" }), true, out _, out _, out _);
         check(new[] { notZip, wrongExt, slip, noFile, badKindPost, noPrevious }.All(b => b.Contains("\"success\":false", StringComparison.Ordinal)) && Tree(f.GcRoot) == tree && Audit() == auditAfter,
             "plugins http: a non-zip, a wrong extension, a zip-slip, a missing file, an unknown kind and a rollback without a previous version are all refused and change nothing");
+        // An upload over the cap (streamed, 66 MiB of filler, hard timeout) is answered with the readable message, not a failed request.
+        using (var huge = new MultipartFormDataContent { { new StringContent("gc"), "kind" } })
+        {
+            huge.Add(new StreamContent(new FillerStream(66L * 1024 * 1024)), "zipFile", "huge.zip");
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            string text;
+            try
+            {
+                using var request = req(HttpMethod.Post, "/admin/plugins?handler=Import", "tok-admin", huge, antiforgeryCookie, antiforgeryToken);
+                using var response = http.SendAsync(request, cts.Token).GetAwaiter().GetResult();
+                text = response.Content.ReadAsStringAsync(cts.Token).GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                text = "request failed: " + ex.GetType().Name;
+            }
+
+            check(text.Contains("\"success\":false", StringComparison.Ordinal) && text.Contains("larger than 64 MiB", StringComparison.Ordinal) && Tree(f.GcRoot) == tree, $"plugins http: an upload over the cap gets the 'larger than 64 MiB' message and changes nothing ({text})");
+        }
+
         var staging = Path.Combine(f.Work, "plugindata", "Plugins", "staging");
         check(!Directory.Exists(staging) || !Directory.EnumerateFileSystemEntries(staging).Any(), "plugins http: no staging files are left after downloads, imports and refusals");
+    }
+
+    /// <summary>A read-only stream of <c>length</c> bytes starting with "PK", produced on the fly (no memory held).</summary>
+    private sealed class FillerStream : Stream
+    {
+        private readonly long _length;
+        private long _position;
+
+        public FillerStream(long length) => _length = length;
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => _length;
+        public override long Position { get => _position; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var n = (int)Math.Min(count, _length - _position);
+            for (var i = 0; i < n; i++) buffer[offset + i] = (_position + i) == 0 ? (byte)'P' : (_position + i) == 1 ? (byte)'K' : (byte)0;
+            _position += n;
+            return n;
+        }
     }
 
     private static byte[] ChangedZip(byte[] original, string entryName, string text)
