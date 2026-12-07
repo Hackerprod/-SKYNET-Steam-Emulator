@@ -184,11 +184,7 @@
   <data name="Setup.Step.Network" xml:space="preserve"><value>Network</value></data>
   <data name="Setup.Step.Dota" xml:space="preserve"><value>Dota 2</value></data>
   <data name="Setup.Summary.Title" xml:space="preserve"><value>Welcome to SKYNET</value></data>
-  <data name="Setup.Summary.Intro" xml:space="preserve"><value>SKYNET lets Steamworks games run against your own private server: accounts, friends, lobbies and, for Dota 2, a Game Coordinator. This server has no administrator yet, so a few short steps will set it up.</value></data>
-  <data name="Setup.Summary.Will" xml:space="preserve"><value>This wizard will:</value></data>
-  <data name="Setup.Summary.Admin" xml:space="preserve"><value>Create the administrator account.</value></data>
-  <data name="Setup.Summary.Network" xml:space="preserve"><value>Check what game clients are told about this server (optional).</value></data>
-  <data name="Setup.Summary.Dota" xml:space="preserve"><value>Add your Dota 2 install and load its items (optional).</value></data>
+  <data name="Setup.Summary.Intro" xml:space="preserve"><value>Set up your server in a few short steps.</value></data>
   <data name="Setup.Summary.Start" xml:space="preserve"><value>Start</value></data>
   <data name="Setup.Step.Review" xml:space="preserve"><value>Review</value></data>
   <data name="Setup.Admin.Intro" xml:space="preserve"><value>This account manages the server. There is no default account; you choose the name and password here.</value></data>

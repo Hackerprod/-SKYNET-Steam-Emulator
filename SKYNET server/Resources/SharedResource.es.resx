@@ -184,11 +184,7 @@
   <data name="Setup.Step.Network" xml:space="preserve"><value>Red</value></data>
   <data name="Setup.Step.Dota" xml:space="preserve"><value>Dota 2</value></data>
   <data name="Setup.Summary.Title" xml:space="preserve"><value>Bienvenido a SKYNET</value></data>
-  <data name="Setup.Summary.Intro" xml:space="preserve"><value>SKYNET permite que los juegos de Steamworks funcionen con tu propio servidor privado: cuentas, amigos, salas y, para Dota 2, un Game Coordinator. Este servidor aún no tiene administrador, así que unos pocos pasos cortos lo configurarán.</value></data>
-  <data name="Setup.Summary.Will" xml:space="preserve"><value>Este asistente va a:</value></data>
-  <data name="Setup.Summary.Admin" xml:space="preserve"><value>Crear la cuenta de administrador.</value></data>
-  <data name="Setup.Summary.Network" xml:space="preserve"><value>Revisar lo que se les dice a los clientes del juego sobre este servidor (opcional).</value></data>
-  <data name="Setup.Summary.Dota" xml:space="preserve"><value>Añadir tu instalación de Dota 2 y cargar sus objetos (opcional).</value></data>
+  <data name="Setup.Summary.Intro" xml:space="preserve"><value>Configura tu servidor en unos pocos pasos.</value></data>
   <data name="Setup.Summary.Start" xml:space="preserve"><value>Comenzar</value></data>
   <data name="Setup.Step.Review" xml:space="preserve"><value>Revisión</value></data>
   <data name="Setup.Admin.Intro" xml:space="preserve"><value>Esta cuenta administra el servidor. No hay ninguna cuenta por defecto; aquí eliges el nombre y la contraseña.</value></data>
