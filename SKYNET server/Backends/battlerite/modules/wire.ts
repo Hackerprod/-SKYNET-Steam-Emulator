@@ -52,7 +52,7 @@ export function safeId(value: unknown): number | null {
     if (typeof value !== "number") {
         return null;
     }
-    const n = value as number;
+    const n = value;
     if (Math.floor(n) !== n || n < 1 || n > MAX_SAFE_ID) {
         return null;
     }
