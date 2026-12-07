@@ -279,6 +279,26 @@
   }
 }
 
+@media (max-width: 639px) {
+  .setup-row-3--skip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: "skip skip" "back next";
+  }
+  .setup-row-3--skip > .setup-row-5 {
+    display: contents;
+  }
+  .setup-row-3--skip .setup-nav-skip {
+    grid-area: skip;
+  }
+  .setup-row-3--skip .setup-nav-back {
+    grid-area: back;
+  }
+  .setup-row-3--skip .setup-nav-next {
+    grid-area: next;
+  }
+}
+
 .setup-label-4 {
   display: none;
 }
