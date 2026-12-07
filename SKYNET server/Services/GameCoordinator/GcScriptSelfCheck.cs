@@ -212,6 +212,7 @@ public static partial class GcScriptSelfCheck
         // after the trace listing: the sweep fills the trace buffer with its own traffic
         ok &= ExpectEmptyBodySweep(plugin, context, serverContext, trace, contentRoot, write);
         ok &= ExpectStorageService(write);
+        ok &= ExpectContractsDll(contentRoot, write);
 
         write(ok ? "PASS" : "FAIL");
         return ok;
