@@ -76,6 +76,7 @@
         while (box.firstChild) box.removeChild(box.firstChild);
         plan.forEach(function (step) { box.appendChild(buildForm(box, step)); });
         var id = box.getAttribute('data-steam-id');
+        box.dispatchEvent(new CustomEvent('friend-rel', { bubbles: true })); // pages that count or filter by relationship follow it
         document.querySelectorAll('[data-friend-status]').forEach(function (el) {
             if (el.getAttribute('data-friend-status') === id) el.textContent = SN.t(STATUS[rel]);
         });

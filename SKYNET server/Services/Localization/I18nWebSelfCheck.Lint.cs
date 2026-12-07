@@ -14,7 +14,7 @@ public static partial class I18nWebSelfCheck
     private static readonly string[] LintPages =
     {
         "Auth/Login.cshtml", "Auth/Register.cshtml", "Setup/Index.cshtml", "Index.cshtml", "Users/Index.cshtml", "Users/Profile.cshtml",
-        "Friends/Index.cshtml", "Games/Index.cshtml", "Achievements/Index.cshtml", "Privacy.cshtml", "Error.cshtml",
+        "Games/Index.cshtml", "Achievements/Index.cshtml", "Privacy.cshtml", "Error.cshtml",
         "Shared/_LangMenu.cshtml", "Shared/_StatusToast.cshtml",
         "Admin/Index.cshtml", "Admin/_Coordinators.cshtml", "Admin/GcConsole.cshtml", "Backends/Index.cshtml", "Backends/View.cshtml", "Captures/Index.cshtml", "Captures/View.cshtml", "Shared/_Layout.cshtml", "Admin/Dota.cshtml", "Admin/Dota/_Installation.cshtml", "Admin/Dota/_Version.cshtml", "Admin/Dota/_Items.cshtml", "Admin/Dota/_Updates.cshtml",
         "Admin/Dota/_ContentIndex.cshtml", "Admin/Dota/_Workshop.cshtml", "Admin/Workshop.cshtml", "Admin/_WorkshopImportFields.cshtml"
@@ -386,7 +386,7 @@ public static partial class I18nWebSelfCheck
     private static readonly string[] LintModels =
     {
         "Auth/Login.cshtml.cs", "Auth/Register.cshtml.cs", "Setup/Index.cshtml.cs", "Index.cshtml.cs", "Users/Index.cshtml.cs", "Users/Profile.cshtml.cs",
-        "Friends/Index.cshtml.cs", "Games/Index.cshtml.cs", "Achievements/Index.cshtml.cs",
+        "Games/Index.cshtml.cs", "Achievements/Index.cshtml.cs",
         "Admin/Index.cshtml.cs", "Admin/Dota.cshtml.cs", "Admin/Workshop.cshtml.cs", "Admin/WorkshopUpload.cshtml.cs", "Admin/WorkshopPreview.cshtml.cs"
     };
 

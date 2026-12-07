@@ -55,6 +55,24 @@
         </div>
     </section>
 
+    <section class="ui-panel profile-presence">
+        <h2 class="profile-presence-title">@L["Users.Profile.Presence"]</h2>
+        @if (user.RichPresence.Count == 0)
+        {
+            <p class="ui-note profile-text">@L["Common.Presence.None"]</p>
+        }
+        else
+        {
+            <dl class="profile-presence-list">
+                @foreach (var pair in user.RichPresence)
+                {
+                    <dt class="profile-presence-key">@pair.Key</dt>
+                    <dd class="profile-presence-value">@pair.Value</dd>
+                }
+            </dl>
+        }
+    </section>
+
 </div>
 
 @section Scripts {

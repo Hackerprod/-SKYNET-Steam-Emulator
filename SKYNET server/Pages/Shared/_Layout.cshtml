@@ -176,7 +176,6 @@
                 <nav class="shell-nav">
                     <a asp-page="/Index" class="shell-nav__link @navClass("/Index")">@L["Layout.Nav.Dashboard"]</a>
                     <a asp-page="/Users/Index" class="shell-nav__link @navClass("/Users")">@L["Layout.Nav.Users"]</a>
-                    <a asp-page="/Friends/Index" class="shell-nav__link @navClass("/Friends")">@L["Layout.Nav.Friends"]</a>
                     <a asp-page="/Games/Index" class="shell-nav__link @navClass("/Games")">@L["Layout.Nav.Games"]</a>
                     <a asp-page="/Achievements/Index" class="shell-nav__link @navClass("/Achievements")">@L["Layout.Nav.Stats"]</a>
                     @if (isAdmin)
@@ -231,7 +230,6 @@
                 <nav class="shell-drawer__nav">
                     <a asp-page="/Index" onclick="closeMobileNav()" class="shell-drawer__link @navClass("/Index")">@L["Layout.Nav.Dashboard"]</a>
                     <a asp-page="/Users/Index" onclick="closeMobileNav()" class="shell-drawer__link @navClass("/Users")">@L["Layout.Nav.Users"]</a>
-                    <a asp-page="/Friends/Index" onclick="closeMobileNav()" class="shell-drawer__link @navClass("/Friends")">@L["Layout.Nav.Friends"]</a>
                     <a asp-page="/Games/Index" onclick="closeMobileNav()" class="shell-drawer__link @navClass("/Games")">@L["Layout.Nav.Games"]</a>
                     <a asp-page="/Achievements/Index" onclick="closeMobileNav()" class="shell-drawer__link @navClass("/Achievements")">@L["Layout.Nav.Stats"]</a>
                     @if (isAdmin)

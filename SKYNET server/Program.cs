@@ -1277,6 +1277,7 @@ api.MapPost("/gamecoordinator/poll", (HttpRequest request, ApiGCPollRequest payl
 });
 
 app.MapSkynetLang();
+app.MapLegacyRoutes();
 app.MapRazorPages();
 
 // Flush state on graceful shutdown so a normal stop never loses recent changes.

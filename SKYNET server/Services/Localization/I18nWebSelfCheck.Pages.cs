@@ -101,8 +101,8 @@ public static partial class I18nWebSelfCheck
 
         var pages = new (string Url, string? Session, string? Extra, bool Shell)[]
         {
-            ("/", "tok-admin", null, true), ("/users", "tok-admin", null, true), ($"/users/{Carol}", "tok-admin", null, true), ($"/users/{Alice}", "tok-admin", null, true),
-            ("/friends", "tok-admin", null, true), ("/games", "tok-admin", null, true), ("/achievements", "tok-admin", null, true),
+            ("/", "tok-admin", null, true), ("/users", "tok-admin", null, true), ("/users?filter=friends", "tok-admin", null, true), ("/users?filter=requests", "tok-admin", null, true), ($"/users/{Carol}", "tok-admin", null, true), ($"/users/{Alice}", "tok-admin", null, true),
+            ("/games", "tok-admin", null, true), ("/achievements", "tok-admin", null, true),
             ("/Privacy", "tok-admin", null, true), ("/Error", null, null, true),
             ("/login", null, null, false), ("/register", null, null, false), ("/setup", null, null, false), ("/setup", null, "verified", false)
         };
@@ -135,6 +135,10 @@ public static partial class I18nWebSelfCheck
                 check(pageEs.Contains("class=\"sn-lang-bar\"") && pageEs.Contains("/lang?lang=en&returnUrl=") && pageEs.Contains("aria-current=\"true\">Español</a>") && pageEn.Contains("class=\"sn-lang-bar\"") && pageEn.Contains("/lang?lang=es&returnUrl="), $"page {label}: the language menu is on the page without the app shell");
             }
         }
+
+        // The old Friends page is gone: its address redirects for good to the friends filter of Users.
+        var oldFriends = new Browser(http, "en", "tok-admin").Get("/friends");
+        check(oldFriends.Status == HttpStatusCode.MovedPermanently && oldFriends.Location == "/users?filter=friends", $"page /friends: permanent redirect to the friends filter of /users ({oldFriends.Status} {oldFriends.Location})");
 
         // The language menu on a page without the shell keeps the page it came from.
         var login = new Browser(http, "es", null).Get("/login").Body;
