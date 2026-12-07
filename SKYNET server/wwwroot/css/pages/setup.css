@@ -664,6 +664,13 @@
 .setup-dota-block .ui-hint {
   margin: 0;
 }
+@media (max-width: 639px) {
+  .setup-dota-block > .wiz-btn,
+  .setup-dota-detected > .wiz-btn {
+    width: 100%;
+  }
+}
+
 
 .setup-dota-path {
   max-width: 100%;
