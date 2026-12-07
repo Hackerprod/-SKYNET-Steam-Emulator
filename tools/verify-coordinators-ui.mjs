@@ -48,7 +48,6 @@ async function startServer() {
 }
 const stopServer = () => { if (child) { spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); child = null; } };
 process.on('exit', stopServer);
-const code = () => /Setup code: ([A-Z0-9]{4}-[A-Z0-9]{4})/.exec(output)?.[1];
 const shot = (page, name) => page.screenshot({ path: path.join(out, name + '.png'), fullPage: true });
 const USER = 'owner.gc'; const PASS = 'correct horse battery';
 
@@ -76,12 +75,10 @@ try {
   // ---- administrator through the wizard, then a real login
   const setup = await newPage(1280);
   await setup.goto(base + '/setup', { waitUntil: 'networkidle0' });
-  await setup.type('#codeInput', code().replace('-', '').toLowerCase());
-  await Promise.all([setup.waitForNavigation({ waitUntil: 'networkidle0' }), setup.keyboard.press('Enter')]);
-  await setup.waitForSelector('#step-2:not([hidden])');
+  await setup.waitForSelector('#step-1:not([hidden])');
   await setup.type('#usernameInput', USER); await setup.type('#passwordInput', PASS); await setup.type('#confirmInput', PASS); await setup.keyboard.press('Enter');
-  await setup.waitForSelector('#step-3:not([hidden])'); await sleep(500);
-  await setup.click('#networkSkip'); await setup.waitForSelector('#step-4:not([hidden])');
+  await setup.waitForSelector('#step-2:not([hidden])'); await sleep(500);
+  await setup.click('#networkSkip'); await setup.waitForSelector('#step-3:not([hidden])');
   await setup.click('#finishBtn'); await setup.waitForSelector('#doneView:not(.is-hidden)');
   await setup.close();
 

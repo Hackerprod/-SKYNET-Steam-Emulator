@@ -79,15 +79,13 @@
   <data name="Svc.Setup.PasswordCommon" xml:space="preserve"><value>That password is too common. Choose another one.</value></data>
   <data name="Svc.Setup.UsernameTaken" xml:space="preserve"><value>That username is already taken.</value></data>
   <data name="Svc.Setup.PasswordsDiffer" xml:space="preserve"><value>The two passwords do not match.</value></data>
-  <data name="Svc.Setup.SessionEnded" xml:space="preserve"><value>The setup session ended. Enter the code again.</value></data>
+  <data name="Svc.Setup.SessionEnded" xml:space="preserve"><value>The setup session ended. Reload the page and try again.</value></data>
   <data name="Svc.Setup.InvalidIp" xml:space="preserve"><value>'{0}' is not a valid IP address (four decimal numbers 0-255, or IPv6).</value></data>
   <data name="Svc.Setup.InvalidIpShort" xml:space="preserve"><value>'{0}' is not a valid IP address.</value></data>
   <data name="Svc.Setup.InvalidBind" xml:space="preserve"><value>Bind IP '{0}' is not a valid IPv4 address.</value></data>
   <data name="Svc.Setup.WriteFailed" xml:space="preserve"><value>Could not write appsettings.json. Check the folder permissions and try again.</value></data>
   <data name="Svc.Setup.AlreadyDone" xml:space="preserve"><value>Setup is already complete.</value></data>
   <data name="Svc.Setup.DatabaseFailed" xml:space="preserve"><value>The database could not be written. Nothing was created; check the disk and try again.</value></data>
-  <data name="Msg.Setup.TooManyCodes" xml:space="preserve"><value>Too many wrong codes from this address. Wait a few minutes and try again.</value></data>
-  <data name="Msg.Setup.WrongCode" xml:space="preserve"><value>That code is not correct.</value></data>
   <data name="Msg.Setup.UnknownStep" xml:space="preserve"><value>Unknown step.</value></data>
   <data name="Auth.Common.Subtitle" xml:space="preserve"><value>Control panel</value></data>
   <data name="Auth.Common.Username" xml:space="preserve"><value>Username</value></data>
@@ -179,14 +177,9 @@
   <data name="Setup.Stepper.Label" xml:space="preserve"><value>Setup progress</value></data>
   <data name="Setup.Stepper.StepSr" xml:space="preserve"><value>Step {0}: {1}</value></data>
   <data name="Setup.Stepper.Caption" xml:space="preserve"><value>Step {0} of {1} · {2}</value></data>
-  <data name="Setup.Step.Code" xml:space="preserve"><value>Code</value></data>
   <data name="Setup.Step.Admin" xml:space="preserve"><value>Administrator</value></data>
   <data name="Setup.Step.Network" xml:space="preserve"><value>Network</value></data>
   <data name="Setup.Step.Review" xml:space="preserve"><value>Review</value></data>
-  <data name="Setup.Code.Title" xml:space="preserve"><value>Welcome</value></data>
-  <data name="Setup.Code.Intro" xml:space="preserve"><value>This server has no administrator yet. Enter the one-time setup code that the server printed in its console, or saved as {0} in its data folder.</value></data>
-  <data name="Setup.Code.Label" xml:space="preserve"><value>Setup code</value></data>
-  <data name="Setup.Code.Verify" xml:space="preserve"><value>Verify code</value></data>
   <data name="Setup.Admin.Intro" xml:space="preserve"><value>This account manages the server. There is no default account; you choose the name and password here.</value></data>
   <data name="Setup.Admin.UsernameHint" xml:space="preserve"><value>3 to 32 characters: letters, digits, dot, underscore, dash.</value></data>
   <data name="Setup.Admin.PasswordPlaceholder" xml:space="preserve"><value>At least 10 characters</value></data>
@@ -218,18 +211,15 @@
   <data name="Setup.Done.GoPanel" xml:space="preserve"><value>Go to the panel</value></data>
   <data name="Setup.Done.DotaHint" xml:space="preserve"><value>Only if you are going to use Dota 2 on this server.</value></data>
   <data name="Setup.Done.GoDota" xml:space="preserve"><value>Configure Dota 2</value></data>
-  <data name="Setup.Footer.Plain" xml:space="preserve"><value>The code and the password travel unencrypted on a plain http connection. Do this on the server itself or on a network you trust.</value></data>
+  <data name="Setup.Footer.Plain" xml:space="preserve"><value>The password travels unencrypted on a plain http connection, and whoever finishes this wizard first becomes the administrator. Do this on the server itself or on a network you trust.</value></data>
   <data name="Js.Setup.CaptionDone" xml:space="preserve"><value>Setup complete</value></data>
   <data name="Js.Setup.Caption" xml:space="preserve"><value>Step {0} of {1} · {2}</value></data>
   <data name="Js.Setup.Announce" xml:space="preserve"><value>Step {0} of {1}: {2}</value></data>
   <data name="Js.Setup.Unreachable" xml:space="preserve"><value>Cannot reach the server. Check that it is running and try again.</value></data>
-  <data name="Js.Setup.SessionEnded" xml:space="preserve"><value>The setup session ended. Enter the code again.</value></data>
+  <data name="Js.Setup.SessionEnded" xml:space="preserve"><value>The setup session ended. Reload the page and try again.</value></data>
   <data name="Js.Setup.Expired" xml:space="preserve"><value>This page expired. Reloading...</value></data>
   <data name="Js.Setup.PasswordAgain" xml:space="preserve"><value>Enter the password again (it is never kept).</value></data>
-  <data name="Js.Setup.CodeLength" xml:space="preserve"><value>The code has 8 characters, for example ABCD-2345.</value></data>
   <data name="Js.Setup.Checking" xml:space="preserve"><value>Checking...</value></data>
-  <data name="Js.Setup.TooManyCodes" xml:space="preserve"><value>Too many wrong codes. Wait a few minutes.</value></data>
-  <data name="Js.Setup.WrongCode" xml:space="preserve"><value>That code is not correct.</value></data>
   <data name="Js.Setup.Strength.Empty" xml:space="preserve"><value>10 to 128 characters. A phrase of several words works well.</value></data>
   <data name="Js.Setup.Strength.Short.One" xml:space="preserve"><value>Too short: {0} more character.</value></data>
   <data name="Js.Setup.Strength.Short.Other" xml:space="preserve"><value>Too short: {0} more characters.</value></data>

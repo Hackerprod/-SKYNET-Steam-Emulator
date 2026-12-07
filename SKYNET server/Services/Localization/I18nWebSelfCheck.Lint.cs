@@ -25,7 +25,7 @@ public static partial class I18nWebSelfCheck
     // Names and technical words that are the same in every language.
     private static readonly HashSet<string> NeverTranslated = new(StringComparer.OrdinalIgnoreCase)
     {
-        "SKYNET", "SKYNETEMU", "Steam", "SteamID", "AccountID", "AppID", "steamcmd", "Dota", "Workshop", "Steamworks", "johndoe", "admin", "setup-code", "txt", "http", "ABCD", "exe", "inf", "insecure"
+        "SKYNET", "SKYNETEMU", "Steam", "SteamID", "AccountID", "AppID", "steamcmd", "Dota", "Workshop", "Steamworks", "johndoe", "admin", "http", "exe", "inf", "insecure"
     };
 
     // Statements that put text in front of a person. The i18n-ignore marker is not honoured on a line that has one.

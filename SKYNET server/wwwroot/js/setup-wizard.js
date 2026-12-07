@@ -1,18 +1,18 @@
-/* First-run setup wizard. No framework. Passwords and the setup code are never written to storage; the other answers live in
-   sessionStorage so a reload keeps them. Everything the server decides (code, rules, paths) is checked again on the server. */
+/* First-run setup wizard. No framework. Passwords are never written to storage; the other answers live in
+   sessionStorage so a reload keeps them. Everything the server decides (rules, paths) is checked again on the server. */
 (function () {
     'use strict';
 
     var root = document.getElementById('wizRoot');
     if (!root) { return; }
 
-    var STORE = 'skynet.setup.v1';
+    var STORE = 'skynet.setup.v2';
     // The step names come from the page (already in the user's language).
     var STEP_NAMES = Array.prototype.map.call(document.querySelectorAll('.wiz-dotitem'), function (li) { return li.getAttribute('data-name'); });
+    var TOTAL = STEP_NAMES.length;
     var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
-        var verified = root.getAttribute('data-verified') === 'true';
 
-    var state = { step: verified ? 2 : 1, username: '', advertisedIp: null, dedicatedEnabled: null };
+    var state = { step: 1, username: '', advertisedIp: null, dedicatedEnabled: null };
     var init = null;          // answer of ?handler=Init (needs the setup session)
     var busy = false;
     var finished = false;
@@ -29,7 +29,7 @@
                 ['username'].forEach(function (k) { if (typeof saved[k] === 'string') { state[k] = saved[k]; } });
                 if (typeof saved.advertisedIp === 'string') { state.advertisedIp = saved.advertisedIp; }
                 if (typeof saved.dedicatedEnabled === 'boolean') { state.dedicatedEnabled = saved.dedicatedEnabled; }
-                if (verified && typeof saved.step === 'number' && saved.step >= 2 && saved.step <= 4) { state.step = saved.step; }
+                if (typeof saved.step === 'number' && saved.step >= 1 && saved.step <= TOTAL) { state.step = saved.step; }
             }
         } catch (e) { /* storage unavailable: the wizard works without it */ }
     }
@@ -103,7 +103,7 @@
             el.classList.add('is-hidden');
         }
         var input = el.previousElementSibling && el.previousElementSibling.tagName === 'INPUT' ? el.previousElementSibling : null;
-        var field = { codeError: 'codeInput', usernameError: 'usernameInput', passwordError: 'passwordInput', confirmError: 'confirmInput', advertisedError: 'advertisedInput' }[id];
+        var field = { usernameError: 'usernameInput', passwordError: 'passwordInput', confirmError: 'confirmInput', advertisedError: 'advertisedInput' }[id];
         var target = field ? $(field) : input;
         if (target) {
             if (message) { target.setAttribute('aria-invalid', 'true'); } else { target.removeAttribute('aria-invalid'); }
@@ -142,20 +142,20 @@
             if (s === 'current') { items[i].setAttribute('aria-current', 'step'); } else { items[i].removeAttribute('aria-current'); }
         }
         var fill = $('wizFill');
-        if (fill) { fill.style.width = ((n - 1) / 3 * 100) + '%'; }
+        if (fill) { fill.style.width = ((n - 1) / (TOTAL - 1) * 100) + '%'; }
         var caption = $('wizCaption');
-        if (caption) { caption.textContent = SN.t('Js.Setup.Caption', n, 4, STEP_NAMES[n - 1]); }
+        if (caption) { caption.textContent = SN.t('Js.Setup.Caption', n, TOTAL, STEP_NAMES[n - 1]); }
     }
 
     function show(n, focus) {
         if (!$('step-' + n)) { n = 1; }
-        if (n >= 4 && !$('passwordInput').value && verified) {
+        if (n >= 3 && !$('passwordInput').value) {
             // After a reload the password is gone on purpose.
-            n = 2;
+            n = 1;
             setTimeout(function () { setError('passwordError', SN.t('Js.Setup.PasswordAgain')); }, 0);
         }
         currentStep = n;
-        for (var i = 1; i <= 4; i++) {
+        for (var i = 1; i <= TOTAL; i++) {
             var s = $('step-' + i);
             if (s) { s.hidden = i !== n; s.classList.remove('wiz-step'); }
         }
@@ -165,62 +165,16 @@
         paintStepper(n);
         state.step = n;
         saveStore();
-        if (n === 3) { enterNetwork(); }
-        if (n === 4) { fillReview(); }
-        announce(SN.t('Js.Setup.Announce', n, 4, STEP_NAMES[n - 1]));
+        if (n === 2) { enterNetwork(); }
+        if (n === 3) { fillReview(); }
+        announce(SN.t('Js.Setup.Announce', n, TOTAL, STEP_NAMES[n - 1]));
         if (focus) {
             var heading = section.querySelector('h2');
             if (heading) { heading.focus({ preventScroll: false }); }
         }
     }
 
-    // ---- step 1: code ---------------------------------------------------------------------------------
-
-    function wireCode() {
-        var form = $('codeForm');
-        var input = $('codeInput');
-        var button = $('codeBtn');
-        input.addEventListener('input', function () {
-            var clean = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-            input.value = clean.length > 4 ? clean.slice(0, 4) + '-' + clean.slice(4) : clean;
-            setError('codeError', '');
-        });
-        form.addEventListener('submit', function (event) {
-            event.preventDefault();
-            if (busy) { return; }
-            setError('codeError', '');
-            if (input.value.replace(/-/g, '').length !== 8) {
-                setError('codeError', SN.t('Js.Setup.CodeLength'));
-                input.focus();
-                return;
-            }
-            setBusy(button, true, SN.t('Js.Setup.Checking'));
-            api('POST', '?handler=Verify', { code: input.value }).then(function (result) {
-                setBusy(button, false);
-                var common = handleCommon(result, 'POST');
-                if (common.stop) { if (common.message) { setError('codeError', common.message); } return; }
-                if (common.message) { setError('codeError', common.message); return; }
-                if (result.status === 200 && result.data && result.data.verified) {
-                    state.step = Math.max(2, state.step);
-                    saveStore();
-                    window.location.reload();
-                    return;
-                }
-                if (result.status === 429) {
-                    setError('codeError', (result.data && result.data.message) || SN.t('Js.Setup.TooManyCodes'));
-                    button.disabled = true;
-                    setTimeout(function () { button.disabled = false; }, 30000);
-                    return;
-                }
-                input.value = '';
-                setError('codeError', (result.data && result.data.message) || SN.t('Js.Setup.WrongCode'));
-                input.focus();
-            });
-        });
-        input.focus();
-    }
-
-    // ---- step 2: administrator ------------------------------------------------------------------------
+    // ---- step 1: administrator ------------------------------------------------------------------------
 
     function strength(password) {
         var len = password.length;
@@ -263,7 +217,7 @@
         $('adminForm').addEventListener('submit', function (event) {
             event.preventDefault();
             if (busy) { return; }
-            var section = $('step-2');
+            var section = $('step-1');
             clearErrors(section);
             var username = user.value.trim();
             var local = null;
@@ -281,7 +235,7 @@
                 if (result.data && result.data.success) {
                     state.username = username;
                     saveStore();
-                    show(3, true);
+                    show(2, true);
                     return;
                 }
                 var errors = (result.data && result.data.errors) || {};
@@ -295,7 +249,7 @@
         });
     }
 
-    // ---- step 3: network
+    // ---- step 2: network
 
     function ensureInit() {
         if (init) { return Promise.resolve(init); }
@@ -365,7 +319,7 @@
             event.preventDefault();
             if (busy || !init) { return; }
             var ip = $('advertisedInput').value.trim();
-            var button = $('step-3').querySelector('button[type=submit]');
+            var button = $('step-2').querySelector('button[type=submit]');
             setError('advertisedError', '');
             setBusy(button, true, SN.t('Js.Setup.Checking'));
             api('POST', '?handler=Validate', { step: 'network', advertisedIp: ip }).then(function (result) {
@@ -376,7 +330,7 @@
                     state.advertisedIp = ip;
                     state.dedicatedEnabled = $('dedicatedSwitch').getAttribute('aria-checked') === 'true';
                     saveStore();
-                    show(4, true);
+                    show(3, true);
                     return;
                 }
                 setError('advertisedError', (result.data && result.data.message) || SN.t('Js.Setup.AddressRejected'));
@@ -386,11 +340,11 @@
         $('networkSkip').addEventListener('click', function () {
             if (init) { $('advertisedInput').value = init.network.advertisedIp; setSwitch(init.network.dedicatedEnabled); paintChips(); }
             state.advertisedIp = null; state.dedicatedEnabled = null; saveStore();
-            show(4, true);
+            show(3, true);
         });
     }
 
-    // ---- step 4: review and finish ----------------------------------------------------------------------
+    // ---- step 3: review and finish ----------------------------------------------------------------------
 
     function fillReview() {
         $('sumUser').textContent = $('usernameInput').value.trim();
@@ -409,7 +363,7 @@
         }
         var backs = document.querySelectorAll('[data-back]');
         for (var j = 0; j < backs.length; j++) {
-            backs[j].addEventListener('click', function () { show(Math.max(2, currentStep - 1), true); });
+            backs[j].addEventListener('click', function () { show(Math.max(1, currentStep - 1), true); });
         }
         $('finishBtn').addEventListener('click', function () {
             if (busy) { return; }
@@ -435,7 +389,7 @@
                     $('reviewView').classList.add('is-hidden');
                     $('doneView').classList.remove('is-hidden');
                     var stepper = $('wizStepper');
-                    if (stepper) { paintStepper(4); var cap = $('wizCaption'); if (cap) { cap.textContent = SN.t('Js.Setup.CaptionDone'); } var items = document.querySelectorAll('.wiz-dotitem'); for (var k = 0; k < items.length; k++) { items[k].setAttribute('data-state', 'done'); items[k].removeAttribute('aria-current'); } $('wizFill').style.width = '100%'; }
+                    if (stepper) { paintStepper(TOTAL); var cap = $('wizCaption'); if (cap) { cap.textContent = SN.t('Js.Setup.CaptionDone'); } var items = document.querySelectorAll('.wiz-dotitem'); for (var k = 0; k < items.length; k++) { items[k].setAttribute('data-state', 'done'); items[k].removeAttribute('aria-current'); } $('wizFill').style.width = '100%'; }
                     announce(SN.t('Js.Setup.FinishedAnnounce'));
                     $('h-done').focus();
                     return;
@@ -443,7 +397,7 @@
                 setBusy(button, false);
                 var message = (result.data && result.data.message) || SN.t('Js.Setup.FinishFailed');
                 var field = result.data && result.data.field;
-                var map = { username: 2, password: 2, confirm: 2, network: 3 };
+                var map = { username: 1, password: 1, confirm: 1, network: 2 };
                 if (field && map[field]) {
                     show(map[field], true);
                     var errorId = { username: 'usernameError', password: 'passwordError', confirm: 'confirmError', network: 'advertisedError' }[field];
@@ -458,22 +412,10 @@
     // ---- start -----------------------------------------------------------------------------------------------
 
     loadStore();
-    if (!verified) {
-        wireCode();
-        paintStepper(1);
-        return;
-    }
-
     wireAdmin();
     wireNetwork();
     wireFinish();
-    // The server rendered steps 2-5 because the cookie was valid when the page was built; confirm it still is.
-    api('GET', '?handler=Status').then(function (result) {
-        var common = handleCommon(result, 'GET');
-        if (common.stop) { return; }
-        if (result.data && result.data.verified === false) { window.location.reload(); }
-    });
-    show(state.step >= 2 ? state.step : 2, false);
+    show(state.step, false);
     var firstHeading = $('step-' + currentStep).querySelector('h2');
     if (firstHeading) { firstHeading.focus({ preventScroll: true }); }
 })();

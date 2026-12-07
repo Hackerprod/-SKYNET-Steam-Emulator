@@ -2,14 +2,13 @@
 @model SKYNET_server.Pages.Setup.IndexModel
 @{
     ViewData["UseAppShell"] = false;
-    var steps = new[] { L["Setup.Step.Code"].Value, L["Setup.Step.Admin"].Value, L["Setup.Step.Network"].Value, L["Setup.Step.Review"].Value };
-    var codeFile = "<span class=\"setup-code-file\">setup-code.txt</span>";
+    var steps = new[] { L["Setup.Step.Admin"].Value, L["Setup.Step.Network"].Value, L["Setup.Step.Review"].Value };
 }
 
 @Html.AntiForgeryToken()
 
 <div class="setup-row">
-    <div id="wizRoot" data-verified="@(Model.Verified ? "true" : "false")" class="setup-wiz-root">
+    <div id="wizRoot" class="setup-wiz-root">
         <!-- Logo -->
         <div class="setup-row-2">
             <img src="~/img/skynet-logo.png" alt="SKYNET" class="setup-img" />
@@ -34,163 +33,146 @@
                     }
                 </ol>
             </div>
-            <p id="wizCaption" class="setup-wiz-caption">@L["Setup.Stepper.Caption", 1, 4, steps[0]]</p>
+            <p id="wizCaption" class="setup-wiz-caption">@L["Setup.Stepper.Caption", 1, steps.Length, steps[0]]</p>
         </nav>
         <div id="wizLive" class="setup-step-sr" aria-live="polite" role="status"></div>
 
         <!-- Card -->
         <div class="setup-box-3">
-            <!-- Step 1: code -->
+            <!-- Step 1: administrator -->
             <section id="step-1" data-step="1" aria-labelledby="h-1" class="wiz-step">
-                <form id="codeForm" novalidate>
-                    <h2 id="h-1" tabindex="-1" class="setup-h-1">@L["Setup.Code.Title"]</h2>
-                    <p class="ui-note setup-text">@Html.Raw(SKYNET_server.Services.Localization.LanguagePacks.Format("Setup.Code.Intro", System.Net.WebUtility.HtmlEncode(L["Setup.Code.Intro"].Value), new object[] { codeFile }, System.Globalization.CultureInfo.CurrentCulture))</p>
-                    <label for="codeInput" class="ui-eyebrow ui-eyebrow--block setup-label-3">@L["Setup.Code.Label"]</label>
-                    <input id="codeInput" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="XXXX-XXXX" aria-describedby="codeError" class="wiz-input ui-input setup-code-input" />
-                    <p id="codeError" role="alert" class="wiz-error setup-code-error is-hidden"><i class="fas fa-circle-exclamation setup-icon" aria-hidden="true"></i><span></span></p>
-                    <div class="setup-box-4">
-                        <button type="submit" id="codeBtn" class="wiz-btn setup-code-btn">@L["Setup.Code.Verify"]</button>
+                <form id="adminForm" novalidate>
+                    <h2 id="h-1" tabindex="-1" class="setup-h-1">@L["Setup.Step.Admin"]</h2>
+                    <p class="ui-note setup-text">@L["Setup.Admin.Intro"]</p>
+                    <div class="setup-box-5">
+                        <div>
+                            <label for="usernameInput" class="ui-eyebrow ui-eyebrow--block setup-label-3">@L["Auth.Common.Username"]</label>
+                            <input id="usernameInput" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" aria-describedby="usernameHint usernameError" class="wiz-input ui-input setup-username-input" placeholder="admin" />
+                            <p id="usernameHint" class="setup-username-hint">@L["Setup.Admin.UsernameHint"]</p>
+                            <p id="usernameError" role="alert" class="wiz-error setup-error is-hidden"><i class="fas fa-circle-exclamation setup-icon" aria-hidden="true"></i><span></span></p>
+                        </div>
+                        <div>
+                            <label for="passwordInput" class="ui-eyebrow ui-eyebrow--block setup-label-3">@L["Auth.Common.Password"]</label>
+                            <div class="setup-box-2">
+                                <input id="passwordInput" name="password" type="password" autocomplete="new-password" maxlength="128" aria-describedby="passwordMeter passwordError" class="wiz-input ui-input setup-password-input" placeholder="@L["Setup.Admin.PasswordPlaceholder"]" />
+                                <button type="button" data-reveal="passwordInput" aria-pressed="false" aria-label="@L["Setup.Admin.ShowPassword"]" class="wiz-reveal setup-btn"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                            </div>
+                            <div id="passwordMeter" class="setup-password-meter" aria-live="polite">
+                                <div class="wiz-meter" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                                <p id="meterText" class="setup-username-hint">@L["Setup.Admin.PasswordHint"]</p>
+                            </div>
+                            <p id="passwordError" role="alert" class="wiz-error setup-error is-hidden"><i class="fas fa-circle-exclamation setup-icon" aria-hidden="true"></i><span></span></p>
+                        </div>
+                        <div>
+                            <label for="confirmInput" class="ui-eyebrow ui-eyebrow--block setup-label-3">@L["Setup.Admin.Repeat"]</label>
+                            <div class="setup-box-2">
+                                <input id="confirmInput" name="confirm" type="password" autocomplete="new-password" maxlength="128" aria-describedby="confirmError" class="wiz-input ui-input setup-password-input" />
+                                <button type="button" data-reveal="confirmInput" aria-pressed="false" aria-label="@L["Setup.Admin.ShowPassword"]" class="wiz-reveal setup-btn"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                            </div>
+                            <p id="confirmError" role="alert" class="wiz-error setup-error is-hidden"><i class="fas fa-circle-exclamation setup-icon" aria-hidden="true"></i><span></span></p>
+                        </div>
+                    </div>
+                    <div class="setup-row-3">
+                        <span class="setup-label-4"></span>
+                        <button type="submit" class="wiz-btn setup-next">@L["Setup.Nav.Next"]</button>
                     </div>
                 </form>
             </section>
 
-            @if (Model.Verified)
-            {
-                <!-- Step 2: administrator -->
-                <section id="step-2" data-step="2" aria-labelledby="h-2" class="wiz-step" hidden>
-                    <form id="adminForm" novalidate>
-                        <h2 id="h-2" tabindex="-1" class="setup-h-1">@L["Setup.Step.Admin"]</h2>
-                        <p class="ui-note setup-text">@L["Setup.Admin.Intro"]</p>
-                        <div class="setup-box-5">
-                            <div>
-                                <label for="usernameInput" class="ui-eyebrow ui-eyebrow--block setup-label-3">@L["Auth.Common.Username"]</label>
-                                <input id="usernameInput" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" aria-describedby="usernameHint usernameError" class="wiz-input ui-input setup-username-input" placeholder="admin" />
-                                <p id="usernameHint" class="setup-username-hint">@L["Setup.Admin.UsernameHint"]</p>
-                                <p id="usernameError" role="alert" class="wiz-error setup-code-error is-hidden"><i class="fas fa-circle-exclamation setup-icon" aria-hidden="true"></i><span></span></p>
-                            </div>
-                            <div>
-                                <label for="passwordInput" class="ui-eyebrow ui-eyebrow--block setup-label-3">@L["Auth.Common.Password"]</label>
-                                <div class="setup-box-2">
-                                    <input id="passwordInput" name="password" type="password" autocomplete="new-password" maxlength="128" aria-describedby="passwordMeter passwordError" class="wiz-input ui-input setup-password-input" placeholder="@L["Setup.Admin.PasswordPlaceholder"]" />
-                                    <button type="button" data-reveal="passwordInput" aria-pressed="false" aria-label="@L["Setup.Admin.ShowPassword"]" class="wiz-reveal setup-btn"><i class="fas fa-eye" aria-hidden="true"></i></button>
-                                </div>
-                                <div id="passwordMeter" class="setup-password-meter" aria-live="polite">
-                                    <div class="wiz-meter" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-                                    <p id="meterText" class="setup-username-hint">@L["Setup.Admin.PasswordHint"]</p>
-                                </div>
-                                <p id="passwordError" role="alert" class="wiz-error setup-code-error is-hidden"><i class="fas fa-circle-exclamation setup-icon" aria-hidden="true"></i><span></span></p>
-                            </div>
-                            <div>
-                                <label for="confirmInput" class="ui-eyebrow ui-eyebrow--block setup-label-3">@L["Setup.Admin.Repeat"]</label>
-                                <div class="setup-box-2">
-                                    <input id="confirmInput" name="confirm" type="password" autocomplete="new-password" maxlength="128" aria-describedby="confirmError" class="wiz-input ui-input setup-password-input" />
-                                    <button type="button" data-reveal="confirmInput" aria-pressed="false" aria-label="@L["Setup.Admin.ShowPassword"]" class="wiz-reveal setup-btn"><i class="fas fa-eye" aria-hidden="true"></i></button>
-                                </div>
-                                <p id="confirmError" role="alert" class="wiz-error setup-code-error is-hidden"><i class="fas fa-circle-exclamation setup-icon" aria-hidden="true"></i><span></span></p>
-                            </div>
-                        </div>
-                        <div class="setup-row-3">
-                            <span class="setup-label-4"></span>
-                            <button type="submit" class="wiz-btn setup-next">@L["Setup.Nav.Next"]</button>
-                        </div>
-                    </form>
-                </section>
+            <!-- Step 2: network -->
+            <section id="step-2" data-step="2" aria-labelledby="h-2" class="wiz-step" hidden>
+                <form id="networkForm" novalidate>
+                    <h2 id="h-2" tabindex="-1" class="setup-h-1">@L["Setup.Step.Network"] <span class="ui-badge ui-badge--muted setup-optional">@L["Setup.Network.Optional"]</span></h2>
+                    <p class="ui-note setup-text">@L["Setup.Network.Intro"]</p>
 
-                <!-- Step 3: network -->
-                <section id="step-3" data-step="3" aria-labelledby="h-3" class="wiz-step" hidden>
-                    <form id="networkForm" novalidate>
-                        <h2 id="h-3" tabindex="-1" class="setup-h-1">@L["Setup.Step.Network"] <span class="ui-badge ui-badge--muted setup-optional">@L["Setup.Network.Optional"]</span></h2>
-                        <p class="ui-note setup-text">@L["Setup.Network.Intro"]</p>
-
-                        <div class="setup-box-5">
-                            <div>
-                                <label for="advertisedInput" class="ui-eyebrow ui-eyebrow--block setup-label-3">@L["Setup.Network.Advertised"]</label>
-                                <input id="advertisedInput" name="advertisedIp" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="advertisedHint advertisedError" class="wiz-input ui-input setup-advertised-input" placeholder="@L["Setup.Network.AdvertisedPlaceholder"]" />
-                                <p id="advertisedHint" class="setup-username-hint">@L["Setup.Network.AdvertisedHint"]</p>
-                                <div id="ipChips" class="setup-ip-chips" role="group" aria-label="@L["Setup.Network.Addresses"]"></div>
-                                <p id="advertisedError" role="alert" class="wiz-error setup-code-error is-hidden"><i class="fas fa-circle-exclamation setup-icon" aria-hidden="true"></i><span></span></p>
-                            </div>
-
-                            <div class="ui-well setup-row-4">
-                                <div class="setup-box-6">
-                                    <p id="dedicatedLabel" class="setup-dedicated-label">@L["Setup.Network.DedicatedTitle"]</p>
-                                    <p class="ui-hint ui-hint--below">@L["Setup.Network.DedicatedHint"]</p>
-                                </div>
-                                <button type="button" id="dedicatedSwitch" role="switch" aria-checked="true" aria-labelledby="dedicatedLabel" class="wiz-switch setup-dedicated-switch"><span class="wiz-switch-knob"></span></button>
-                            </div>
-
-                            <dl class="setup-grid">
-                                <div class="setup-box-7">
-                                    <dt class="ui-eyebrow">@L["Setup.Network.Bind"]</dt>
-                                    <dd id="netBind" class="setup-net-bind">-</dd>
-                                </div>
-                                <div class="setup-box-7">
-                                    <dt class="ui-eyebrow">@L["Setup.Network.FirstPort"]</dt>
-                                    <dd id="netPort" class="setup-net-port">-</dd>
-                                </div>
-                                <div class="setup-box-8">
-                                    <dt class="ui-eyebrow">@L["Setup.Network.SteamCmd"]</dt>
-                                    <dd id="netSteamCmd" class="setup-net-steam-cmd">-</dd>
-                                </div>
-                            </dl>
+                    <div class="setup-box-5">
+                        <div>
+                            <label for="advertisedInput" class="ui-eyebrow ui-eyebrow--block setup-label-3">@L["Setup.Network.Advertised"]</label>
+                            <input id="advertisedInput" name="advertisedIp" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="advertisedHint advertisedError" class="wiz-input ui-input setup-advertised-input" placeholder="@L["Setup.Network.AdvertisedPlaceholder"]" />
+                            <p id="advertisedHint" class="setup-username-hint">@L["Setup.Network.AdvertisedHint"]</p>
+                            <div id="ipChips" class="setup-ip-chips" role="group" aria-label="@L["Setup.Network.Addresses"]"></div>
+                            <p id="advertisedError" role="alert" class="wiz-error setup-error is-hidden"><i class="fas fa-circle-exclamation setup-icon" aria-hidden="true"></i><span></span></p>
                         </div>
 
-                        <div class="setup-row-3">
-                            <button type="button" data-back class="wiz-btn setup-back">@L["Setup.Nav.Back"]</button>
-                            <div class="setup-row-5">
-                                <button type="button" id="networkSkip" class="wiz-btn setup-back">@L["Setup.Nav.Skip"]</button>
-                                <button type="submit" class="wiz-btn setup-next-2">@L["Setup.Nav.Next"]</button>
+                        <div class="ui-well setup-row-4">
+                            <div class="setup-box-6">
+                                <p id="dedicatedLabel" class="setup-dedicated-label">@L["Setup.Network.DedicatedTitle"]</p>
+                                <p class="ui-hint ui-hint--below">@L["Setup.Network.DedicatedHint"]</p>
                             </div>
+                            <button type="button" id="dedicatedSwitch" role="switch" aria-checked="true" aria-labelledby="dedicatedLabel" class="wiz-switch setup-dedicated-switch"><span class="wiz-switch-knob"></span></button>
                         </div>
-                    </form>
-                </section>
 
-                <!-- Step 4: review -->
-                <section id="step-4" data-step="4" aria-labelledby="h-4" class="wiz-step" hidden>
-                    <div id="reviewView">
-                        <h2 id="h-4" tabindex="-1" class="setup-h-1">@L["Setup.Step.Review"]</h2>
-                        <p class="ui-note setup-text">@L["Setup.Review.Intro"]</p>
-
-                        <dl class="ui-well setup-box-9">
-                            <div class="setup-row-6">
-                                <div class="setup-box-6">
-                                    <dt class="ui-eyebrow">@L["Setup.Step.Admin"]</dt>
-                                    <dd id="sumUser" class="setup-sum-user"></dd>
-                                    <dd class="ui-hint setup-password-set">@L["Setup.Review.PasswordSet"]</dd>
-                                </div>
-                                <button type="button" data-edit="2" class="wiz-edit setup-edit">@L["Setup.Review.Edit"]<span class="setup-step-sr">@L["Setup.Review.EditAdminSr"]</span></button>
+                        <dl class="setup-grid">
+                            <div class="setup-box-7">
+                                <dt class="ui-eyebrow">@L["Setup.Network.Bind"]</dt>
+                                <dd id="netBind" class="setup-net-bind">-</dd>
                             </div>
-                            <div class="setup-row-6">
-                                <div class="setup-box-6">
-                                    <dt class="ui-eyebrow">@L["Setup.Step.Network"]</dt>
-                                    <dd id="sumNet" class="setup-sum-user"></dd>
-                                </div>
-                                <button type="button" data-edit="3" class="wiz-edit setup-edit">@L["Setup.Review.Edit"]<span class="setup-step-sr">@L["Setup.Review.EditNetworkSr"]</span></button>
+                            <div class="setup-box-7">
+                                <dt class="ui-eyebrow">@L["Setup.Network.FirstPort"]</dt>
+                                <dd id="netPort" class="setup-net-port">-</dd>
+                            </div>
+                            <div class="setup-box-8">
+                                <dt class="ui-eyebrow">@L["Setup.Network.SteamCmd"]</dt>
+                                <dd id="netSteamCmd" class="setup-net-steam-cmd">-</dd>
                             </div>
                         </dl>
-
-                        <p id="finishError" role="alert" class="wiz-error setup-code-error is-hidden"><i class="fas fa-circle-exclamation setup-icon" aria-hidden="true"></i><span></span></p>
-
-                        <div class="setup-row-3">
-                            <button type="button" data-back class="wiz-btn setup-back">@L["Setup.Nav.Back"]</button>
-                            <button type="button" id="finishBtn" class="wiz-btn setup-next-2">@L["Setup.Review.Finish"]</button>
-                        </div>
                     </div>
 
-                    <div id="doneView" class="setup-done-view is-hidden" aria-live="polite">
-                        <div class="wiz-done setup-box-10"><i class="fas fa-check" aria-hidden="true"></i></div>
-                        <h2 id="h-done" tabindex="-1" class="setup-h-1">@L["Setup.Done.Title"]</h2>
-                        <p class="ui-note">@L["Setup.Done.Body"]</p>
-                        <div class="setup-stack">
-                            <a href="/admin" id="goPanel" class="wiz-btn setup-go-panel">@L["Setup.Done.GoPanel"]</a>
-                            <div class="ui-well setup-box-11">
-                                <p class="ui-hint">@L["Setup.Done.DotaHint"]</p>
-                                <a href="/admin/dota" id="goDota" class="wiz-btn setup-go-dota">@L["Setup.Done.GoDota"]</a>
+                    <div class="setup-row-3">
+                        <button type="button" data-back class="wiz-btn setup-back">@L["Setup.Nav.Back"]</button>
+                        <div class="setup-row-5">
+                            <button type="button" id="networkSkip" class="wiz-btn setup-back">@L["Setup.Nav.Skip"]</button>
+                            <button type="submit" class="wiz-btn setup-next-2">@L["Setup.Nav.Next"]</button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Step 3: review -->
+            <section id="step-3" data-step="3" aria-labelledby="h-3" class="wiz-step" hidden>
+                <div id="reviewView">
+                    <h2 id="h-3" tabindex="-1" class="setup-h-1">@L["Setup.Step.Review"]</h2>
+                    <p class="ui-note setup-text">@L["Setup.Review.Intro"]</p>
+
+                    <dl class="ui-well setup-box-9">
+                        <div class="setup-row-6">
+                            <div class="setup-box-6">
+                                <dt class="ui-eyebrow">@L["Setup.Step.Admin"]</dt>
+                                <dd id="sumUser" class="setup-sum-user"></dd>
+                                <dd class="ui-hint setup-password-set">@L["Setup.Review.PasswordSet"]</dd>
                             </div>
+                            <button type="button" data-edit="1" class="wiz-edit setup-edit">@L["Setup.Review.Edit"]<span class="setup-step-sr">@L["Setup.Review.EditAdminSr"]</span></button>
+                        </div>
+                        <div class="setup-row-6">
+                            <div class="setup-box-6">
+                                <dt class="ui-eyebrow">@L["Setup.Step.Network"]</dt>
+                                <dd id="sumNet" class="setup-sum-user"></dd>
+                            </div>
+                            <button type="button" data-edit="2" class="wiz-edit setup-edit">@L["Setup.Review.Edit"]<span class="setup-step-sr">@L["Setup.Review.EditNetworkSr"]</span></button>
+                        </div>
+                    </dl>
+
+                    <p id="finishError" role="alert" class="wiz-error setup-error is-hidden"><i class="fas fa-circle-exclamation setup-icon" aria-hidden="true"></i><span></span></p>
+
+                    <div class="setup-row-3">
+                        <button type="button" data-back class="wiz-btn setup-back">@L["Setup.Nav.Back"]</button>
+                        <button type="button" id="finishBtn" class="wiz-btn setup-next-2">@L["Setup.Review.Finish"]</button>
+                    </div>
+                </div>
+
+                <div id="doneView" class="setup-done-view is-hidden" aria-live="polite">
+                    <div class="wiz-done setup-box-10"><i class="fas fa-check" aria-hidden="true"></i></div>
+                    <h2 id="h-done" tabindex="-1" class="setup-h-1">@L["Setup.Done.Title"]</h2>
+                    <p class="ui-note">@L["Setup.Done.Body"]</p>
+                    <div class="setup-stack">
+                        <a href="/admin" id="goPanel" class="wiz-btn setup-go-panel">@L["Setup.Done.GoPanel"]</a>
+                        <div class="ui-well setup-box-11">
+                            <p class="ui-hint">@L["Setup.Done.DotaHint"]</p>
+                            <a href="/admin/dota" id="goDota" class="wiz-btn setup-go-dota">@L["Setup.Done.GoDota"]</a>
                         </div>
                     </div>
-                </section>
-            }
+                </div>
+            </section>
         </div>
 
         <p class="setup-plain">@L["Setup.Footer.Plain"]</p>

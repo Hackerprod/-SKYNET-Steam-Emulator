@@ -23,7 +23,7 @@ public static partial class I18nWebSelfCheck
             ["Layout.Lang.Change"] = RuChange,
             ["Layout.Nav.Users"] = RuUsers,
             ["Js.Layout.ConfirmDefault"] = "Подтвердить",
-            ["Setup.Code.Intro"] = "Код {5} {0", // a bad placeholder on a page that formats its text
+            ["Setup.Stepper.Caption"] = "Шаг {5} {0", // a bad placeholder on a page that formats its text
             ["Common.Label.Level"] = "Уровень {1}",
             ["Auth.Login.Title"] = "Вход {0}", // a broken template (an argument the English text does not take) must never crash a page
         };

@@ -1,9 +1,3 @@
-.setup-code-file {
-  word-break: break-all;
-  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
-  color: #d1d5db;
-}
-
 .setup-row {
   display: flex;
   flex: 1 1 0%;
@@ -181,33 +175,7 @@
   margin-bottom: .5rem;
 }
 
-.setup-code-input {
-  height: 44px;
-  padding-left: 1rem;
-  padding-right: 1rem;
-  overflow-wrap: break-word;
-  text-align: center;
-  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
-  font-size: 1rem;
-  line-height: 1.5rem;
-  text-transform: uppercase;
-  letter-spacing: .3em;
-}
-.setup-code-input::-moz-placeholder {
-  color: rgba(135,135,135,.6);
-}
-.setup-code-input::placeholder {
-  color: rgba(135,135,135,.6);
-}
-@media (min-width: 640px) {
-  .setup-code-input {
-    text-align: left;
-    font-size: .875rem;
-    line-height: 1.25rem;
-  }
-}
-
-.setup-code-error {
+.setup-error {
   display: flex;
   align-items: flex-start;
   gap: .5rem;
@@ -220,47 +188,6 @@
 .setup-icon {
   flex-shrink: 0;
   margin-top: .125rem;
-}
-
-.setup-box-4 {
-  margin-top: 2rem;
-}
-
-.setup-code-btn {
-  height: 44px;
-  width: 100%;
-  padding-left: 1.5rem;
-  padding-right: 1.5rem;
-  overflow-wrap: break-word;
-  font-size: .75rem;
-  line-height: 1rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: .1em;
-  color: #fff;
-  background-color: #3b82f6;
-  border-radius: .5rem;
-  transition-property: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;
-  transition-timing-function: cubic-bezier(.4,0,.2,1);
-  transition-duration: .15s;
-}
-.setup-code-btn:hover {
-  background-color: #3b82f6;
-}
-.setup-code-btn:focus-visible {
-  outline-style: solid;
-  outline-width: 2px;
-  outline-offset: 2px;
-  outline-color: #3b82f6;
-}
-.setup-code-btn:disabled {
-  opacity: .5;
-  cursor: not-allowed;
-}
-@media (max-width: 480px) {
-  .setup-code-btn {
-    letter-spacing: .04em;
-  }
 }
 
 .setup-box-5 > :not([hidden]) ~ :not([hidden]) {

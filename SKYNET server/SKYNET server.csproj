@@ -53,7 +53,7 @@
 
   <!--
     dotnet watch: runtime-written files must not restart or reload the server. Everything the server writes at runtime
-    (databases and their WAL/SHM files, Workshop uploads and previews, captures, sdr-relays.ini, setup-code.txt, certificates)
+    (databases and their WAL/SHM files, Workshop uploads and previews, captures, sdr-relays.ini, certificates)
     lives under Data\. Watch reloads every project whenever a NEW file appears in a watched folder (a database creating its
     -wal file did that hundreds of times), and removing the files from the watch list is not enough for that, so Data\ is kept
     out of the default item globs altogether (the shipped Data\compat\*.json is included explicitly above).

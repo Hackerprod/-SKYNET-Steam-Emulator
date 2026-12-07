@@ -79,15 +79,13 @@
   <data name="Svc.Setup.PasswordCommon" xml:space="preserve"><value>Esa contraseña es demasiado común. Elige otra.</value></data>
   <data name="Svc.Setup.UsernameTaken" xml:space="preserve"><value>Ese nombre de usuario ya está en uso.</value></data>
   <data name="Svc.Setup.PasswordsDiffer" xml:space="preserve"><value>Las dos contraseñas no coinciden.</value></data>
-  <data name="Svc.Setup.SessionEnded" xml:space="preserve"><value>La sesión de configuración terminó. Introduce el código de nuevo.</value></data>
+  <data name="Svc.Setup.SessionEnded" xml:space="preserve"><value>La sesión de configuración terminó. Recarga la página e inténtalo de nuevo.</value></data>
   <data name="Svc.Setup.InvalidIp" xml:space="preserve"><value>'{0}' no es una dirección IP válida (cuatro números decimales de 0 a 255, o IPv6).</value></data>
   <data name="Svc.Setup.InvalidIpShort" xml:space="preserve"><value>'{0}' no es una dirección IP válida.</value></data>
   <data name="Svc.Setup.InvalidBind" xml:space="preserve"><value>La IP de enlace '{0}' no es una dirección IPv4 válida.</value></data>
   <data name="Svc.Setup.WriteFailed" xml:space="preserve"><value>No se pudo escribir appsettings.json. Revisa los permisos de la carpeta e inténtalo de nuevo.</value></data>
   <data name="Svc.Setup.AlreadyDone" xml:space="preserve"><value>La configuración ya está completa.</value></data>
   <data name="Svc.Setup.DatabaseFailed" xml:space="preserve"><value>No se pudo escribir la base de datos. No se creó nada; revisa el disco e inténtalo de nuevo.</value></data>
-  <data name="Msg.Setup.TooManyCodes" xml:space="preserve"><value>Demasiados códigos incorrectos desde esta dirección. Espera unos minutos e inténtalo de nuevo.</value></data>
-  <data name="Msg.Setup.WrongCode" xml:space="preserve"><value>Ese código no es correcto.</value></data>
   <data name="Msg.Setup.UnknownStep" xml:space="preserve"><value>Paso desconocido.</value></data>
   <data name="Auth.Common.Subtitle" xml:space="preserve"><value>Panel de control</value></data>
   <data name="Auth.Common.Username" xml:space="preserve"><value>Nombre de usuario</value></data>
@@ -179,14 +177,9 @@
   <data name="Setup.Stepper.Label" xml:space="preserve"><value>Progreso de la configuración</value></data>
   <data name="Setup.Stepper.StepSr" xml:space="preserve"><value>Paso {0}: {1}</value></data>
   <data name="Setup.Stepper.Caption" xml:space="preserve"><value>Paso {0} de {1} · {2}</value></data>
-  <data name="Setup.Step.Code" xml:space="preserve"><value>Código</value></data>
   <data name="Setup.Step.Admin" xml:space="preserve"><value>Administrador</value></data>
   <data name="Setup.Step.Network" xml:space="preserve"><value>Red</value></data>
   <data name="Setup.Step.Review" xml:space="preserve"><value>Revisión</value></data>
-  <data name="Setup.Code.Title" xml:space="preserve"><value>Bienvenido</value></data>
-  <data name="Setup.Code.Intro" xml:space="preserve"><value>Este servidor aún no tiene administrador. Introduce el código de configuración de un solo uso que el servidor mostró en su consola o guardó como {0} en su carpeta de datos.</value></data>
-  <data name="Setup.Code.Label" xml:space="preserve"><value>Código de configuración</value></data>
-  <data name="Setup.Code.Verify" xml:space="preserve"><value>Verificar código</value></data>
   <data name="Setup.Admin.Intro" xml:space="preserve"><value>Esta cuenta administra el servidor. No hay ninguna cuenta por defecto; aquí eliges el nombre y la contraseña.</value></data>
   <data name="Setup.Admin.UsernameHint" xml:space="preserve"><value>De 3 a 32 caracteres: letras, dígitos, punto, guion bajo o guion.</value></data>
   <data name="Setup.Admin.PasswordPlaceholder" xml:space="preserve"><value>Al menos 10 caracteres</value></data>
@@ -218,18 +211,15 @@
   <data name="Setup.Done.GoPanel" xml:space="preserve"><value>Ir al panel</value></data>
   <data name="Setup.Done.DotaHint" xml:space="preserve"><value>Solo si vas a usar Dota 2 en este servidor.</value></data>
   <data name="Setup.Done.GoDota" xml:space="preserve"><value>Configurar Dota 2</value></data>
-  <data name="Setup.Footer.Plain" xml:space="preserve"><value>El código y la contraseña viajan sin cifrar en una conexión http simple. Hazlo en el propio servidor o en una red de confianza.</value></data>
+  <data name="Setup.Footer.Plain" xml:space="preserve"><value>La contraseña viaja sin cifrar en una conexión http simple, y quien termine primero este asistente será el administrador. Hazlo en el propio servidor o en una red de confianza.</value></data>
   <data name="Js.Setup.CaptionDone" xml:space="preserve"><value>Configuración completa</value></data>
   <data name="Js.Setup.Caption" xml:space="preserve"><value>Paso {0} de {1} · {2}</value></data>
   <data name="Js.Setup.Announce" xml:space="preserve"><value>Paso {0} de {1}: {2}</value></data>
   <data name="Js.Setup.Unreachable" xml:space="preserve"><value>No se puede conectar con el servidor. Comprueba que está en marcha e inténtalo de nuevo.</value></data>
-  <data name="Js.Setup.SessionEnded" xml:space="preserve"><value>La sesión de configuración terminó. Introduce el código de nuevo.</value></data>
+  <data name="Js.Setup.SessionEnded" xml:space="preserve"><value>La sesión de configuración terminó. Recarga la página e inténtalo de nuevo.</value></data>
   <data name="Js.Setup.Expired" xml:space="preserve"><value>Esta página caducó. Recargando...</value></data>
   <data name="Js.Setup.PasswordAgain" xml:space="preserve"><value>Introduce la contraseña de nuevo (nunca se guarda).</value></data>
-  <data name="Js.Setup.CodeLength" xml:space="preserve"><value>El código tiene 8 caracteres, por ejemplo ABCD-2345.</value></data>
   <data name="Js.Setup.Checking" xml:space="preserve"><value>Comprobando...</value></data>
-  <data name="Js.Setup.TooManyCodes" xml:space="preserve"><value>Demasiados códigos incorrectos. Espera unos minutos.</value></data>
-  <data name="Js.Setup.WrongCode" xml:space="preserve"><value>Ese código no es correcto.</value></data>
   <data name="Js.Setup.Strength.Empty" xml:space="preserve"><value>De 10 a 128 caracteres. Una frase de varias palabras funciona bien.</value></data>
   <data name="Js.Setup.Strength.Short.One" xml:space="preserve"><value>Demasiado corta: falta {0} carácter.</value></data>
   <data name="Js.Setup.Strength.Short.Other" xml:space="preserve"><value>Demasiado corta: faltan {0} caracteres.</value></data>

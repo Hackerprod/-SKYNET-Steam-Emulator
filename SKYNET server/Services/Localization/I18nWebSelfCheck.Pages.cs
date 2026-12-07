@@ -71,7 +71,7 @@ public static partial class I18nWebSelfCheck
         return m.Success ? (JsonSerializer.Deserialize<string>(m.Groups[1].Value)!, m.Groups[2].Value) : null;
     }
 
-    private static void RenderPages(HttpClient http, GcSwitchSelfCheck.Fixture fixture, SetupGate gate, Action<bool, string> check)
+    private static void RenderPages(HttpClient http, GcSwitchSelfCheck.Fixture fixture, Action<bool, string> check)
     {
         // Some relationships so the friend cards and requests render too.
         try
@@ -88,9 +88,6 @@ public static partial class I18nWebSelfCheck
             check(false, $"pages: could not prepare the friend fixtures ({ex.GetType().Name}: {ex.Message})");
         }
 
-        var setupSession = gate.TryVerify(gate.DisplayCode, IPAddress.Loopback).SessionId;
-        check(!string.IsNullOrEmpty(setupSession), "pages: a setup session for the verified wizard");
-
         // The English texts of the resource table that must not show in a Spanish page.
         var rm = new System.Resources.ResourceManager(typeof(SharedResource));
         var en = System.Globalization.CultureInfo.GetCultureInfo("en");
@@ -104,7 +101,7 @@ public static partial class I18nWebSelfCheck
             ("/", "tok-admin", null, true), ("/users", "tok-admin", null, true), ("/users?filter=friends", "tok-admin", null, true), ("/users?filter=requests", "tok-admin", null, true), ($"/users/{Carol}", "tok-admin", null, true), ($"/users/{Alice}", "tok-admin", null, true),
             ("/games", "tok-admin", null, true), ("/achievements", "tok-admin", null, true),
             ("/Privacy", "tok-admin", null, true), ("/Error", null, null, true),
-            ("/login", null, null, false), ("/register", null, null, false), ("/setup", null, null, false), ("/setup", null, "verified", false)
+            ("/login", null, null, false), ("/register", null, null, false), ("/setup", null, null, false)
         };
 
         foreach (var (url, session, extra, shell) in pages)
@@ -113,7 +110,6 @@ public static partial class I18nWebSelfCheck
             string Fetch(string lang)
             {
                 var browser = new Browser(http, lang, session);
-                if (extra == "verified") browser.Cookies[SetupGate.SessionCookieName] = setupSession!;
                 var result = browser.Get(url);
                 return result.Status == HttpStatusCode.OK ? WebUtility.HtmlDecode(result.Body) : $"HTTP {(int)result.Status}: {result.Body[..Math.Min(300, result.Body.Length)]}";
             }
@@ -165,15 +161,13 @@ public static partial class I18nWebSelfCheck
         }
 
         // ---- the wizard's own JSON, in the language of the request -----------------------------------------------------------------
-        foreach (var (lang, wrongCode, shortName) in new[] { ("en", "That code is not correct.", "Use 3 to 32 characters for the username."), ("es", "Ese código no es correcto.", "Usa de 3 a 32 caracteres para el nombre de usuario.") })
+        foreach (var (lang, shortName) in new[] { ("en", "Use 3 to 32 characters for the username."), ("es", "Usa de 3 a 32 caracteres para el nombre de usuario.") })
         {
             var browser = new Browser(http, lang, null);
-            var token = Token(browser.Get("/setup").Body);
+            var wizard = browser.Get("/setup").Body;
+            check(browser.Cookies.ContainsKey(SetupGate.SessionCookieName) && wizard.Contains("id=\"adminForm\"") && !wizard.Contains("codeInput"), $"setup page ({lang}): opening it issues the setup session and shows the administrator step, with no code field");
+            var token = Token(wizard);
             var headers = new Dictionary<string, string> { ["X-Requested-With"] = "XMLHttpRequest", ["RequestVerificationToken"] = token };
-            var wrong = browser.Send(HttpMethod.Post, "/setup?handler=Verify", new Dictionary<string, string> { ["code"] = "ZZZZ-ZZZZ" }, headers);
-            var wrongMessage = wrong.Status == HttpStatusCode.BadRequest ? JsonDocument.Parse(wrong.Body).RootElement.GetProperty("message").GetString() : wrong.Body;
-            check(wrongMessage == wrongCode, $"setup JSON ({lang}): a wrong code says so in {lang} ({wrongMessage})");
-            browser.Cookies[SetupGate.SessionCookieName] = setupSession!;
             var validate = browser.Send(HttpMethod.Post, "/setup?handler=Validate", new Dictionary<string, string> { ["step"] = "admin", ["username"] = "ab", ["password"] = "x", ["confirm"] = "y" }, headers);
             string? usernameError = null;
             try { usernameError = JsonDocument.Parse(validate.Body).RootElement.GetProperty("errors").GetProperty("username").GetString(); } catch (Exception) { /* reported below */ }

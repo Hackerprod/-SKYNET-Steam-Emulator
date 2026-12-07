@@ -430,7 +430,7 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 // While the first-run setup is pending only the wizard, the API and MCP (both need a session no one has yet) and the error page are
-// reachable; everything else goes to /setup. Once an administrator exists /setup does not exist at all.
+// reachable; everything else goes to /setup. Once an administrator exists the wizard is gone: its page redirects to "/", everything else under /setup is 404.
 app.Use(async (context, next) =>
 {
     var path = context.Request.Path.Value ?? "/";
@@ -439,6 +439,14 @@ app.Use(async (context, next) =>
     {
         if (isSetup)
         {
+            // A navigation to the wizard page itself goes to the home page; the wizard's handlers and everything below it do not exist.
+            var isPage = path.TrimEnd('/').Equals("/setup", StringComparison.OrdinalIgnoreCase) && !context.Request.Query.ContainsKey("handler");
+            if (isPage && (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method)))
+            {
+                context.Response.Redirect("/");
+                return;
+            }
+
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
         }

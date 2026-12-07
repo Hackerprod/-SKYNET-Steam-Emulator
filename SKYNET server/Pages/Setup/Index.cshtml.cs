@@ -8,7 +8,7 @@ namespace SKYNET_server.Pages.Setup;
 
 /// <summary>
 /// First-run wizard. Exists only while no administrator account does (the middleware answers 404 for /setup otherwise, and every
-/// handler checks again). Nothing but the step-1 shell is served before a correct one-time code; every other handler needs the setup session.
+/// handler checks again). Opening the page issues the setup session; every other handler needs it.
 /// </summary>
 [RequestSizeLimit(16 * 1024)]
 public class IndexModel : PageModel
@@ -28,73 +28,36 @@ public class IndexModel : PageModel
         _steamCmdLocator = steamCmdLocator;
     }
 
-    /// <summary>True when the request carries the setup session; only then are steps 2-5 rendered.</summary>
-    public bool Verified { get; private set; }
-
     private bool HasSession => _gate.IsSessionValid(Request.Cookies[SetupGate.SessionCookieName]);
 
+    /// <summary>Serves the wizard and, if the request has no valid setup session yet, issues one (the other handlers need it).</summary>
     public IActionResult OnGet()
     {
         if (!_gate.Pending)
         {
-            return NotFound();
+            return Redirect("/");
         }
 
         ViewData["UseAppShell"] = false;
         ViewData["Title"] = UiText.T("Setup.Page.Title");
         Response.Headers["Cache-Control"] = "no-store";
-        Verified = HasSession;
+        if (!HasSession && _gate.IssueSession() is { } sessionId)
+        {
+            Response.Cookies.Append(SetupGate.SessionCookieName, sessionId, new CookieOptions
+            {
+                HttpOnly = true,
+                SameSite = SameSiteMode.Strict,
+                Path = "/setup",
+                IsEssential = true,
+                Secure = Request.IsHttps,
+                MaxAge = SetupGate.SessionLifetime
+            });
+        }
+
         return Page();
     }
 
-    public IActionResult OnGetStatus()
-    {
-        if (!_gate.Pending)
-        {
-            return NotFound();
-        }
-
-        Response.Headers["Cache-Control"] = "no-store";
-        return new JsonResult(new { verified = HasSession });
-    }
-
-    public async Task<IActionResult> OnPostVerifyAsync()
-    {
-        if (!_gate.Pending)
-        {
-            return NotFound();
-        }
-
-        Response.Headers["Cache-Control"] = "no-store";
-        var code = ReadForm()["code"].ToString();
-        var outcome = _gate.TryVerify(code, HttpContext.Connection.RemoteIpAddress);
-        if (outcome.Delay > TimeSpan.Zero)
-        {
-            await Task.Delay(outcome.Delay, HttpContext.RequestAborted);
-        }
-
-        switch (outcome.Status)
-        {
-            case SetupVerifyStatus.Blocked:
-                Response.Headers["Retry-After"] = ((int)SetupGate.FailureWindow.TotalSeconds).ToString();
-                return Json(StatusCodes.Status429TooManyRequests, new { success = false, message = UiText.T("Msg.Setup.TooManyCodes") });
-            case SetupVerifyStatus.Ok:
-                Response.Cookies.Append(SetupGate.SessionCookieName, outcome.SessionId!, new CookieOptions
-                {
-                    HttpOnly = true,
-                    SameSite = SameSiteMode.Strict,
-                    Path = "/setup",
-                    IsEssential = true,
-                    Secure = Request.IsHttps,
-                    MaxAge = SetupGate.SessionLifetime
-                });
-                return new JsonResult(new { success = true, verified = true });
-            default:
-                return Json(StatusCodes.Status400BadRequest, new { success = false, message = UiText.T("Msg.Setup.WrongCode") });
-        }
-    }
-
-    /// <summary>What step 3 starts from: the host addresses and the CURRENT configuration. Needs the setup session.</summary>
+    /// <summary>What the network step starts from: the host addresses and the CURRENT configuration. Needs the setup session.</summary>
     public IActionResult OnGetInit()
     {
         if (!_gate.Pending)

@@ -1,7 +1,4 @@
-using System.Net;
 using System.Reflection;
-using System.Security.AccessControl;
-using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.FileProviders;
@@ -43,7 +40,7 @@ public sealed partial class SteamApiStateService
     }
 
     /// <summary>
-    /// Self-check of the first-run setup: when it is pending, the one-time code and its limits, the rules, the atomic apply with
+    /// Self-check of the first-run setup: when it is pending, the setup sessions, the rules, the atomic apply with
     /// rollback, the lock after completion. Nothing touches the real appsettings.json or databases. Run with `--verify-setup`.
     /// </summary>
     public static bool RunSetupSelfCheck(Action<string>? write = null)
@@ -88,7 +85,6 @@ public sealed partial class SteamApiStateService
         }
 
         var scratch = SetupSelfCheck.NewScratch("main");
-        var ip1 = IPAddress.Parse("10.0.0.1");
         const string StrongPassword = "correct horse battery";
 
         // ---- 1. when the wizard is pending ---------------------------------------------------------------------
@@ -123,15 +119,15 @@ public sealed partial class SteamApiStateService
         var beforeJson = JsonSerializer.Serialize(new { withAdmin._state.WebAccounts, withAdmin._state.Users, withAdmin._state.ActiveWebSteamId });
         var adminFolder = Path.Combine(scratch, "p-admin");
         Directory.CreateDirectory(adminFolder);
-        File.WriteAllText(Path.Combine(adminFolder, SetupGate.CodeFileName), "stale");
+        File.WriteAllText(Path.Combine(adminFolder, SetupGate.LegacyCodeFileName), "stale");
         var adminGate = new SetupGate(adminFolder);
         withAdmin.AttachSetupGate(adminGate);
         var adminPending = adminGate.Evaluate(withAdmin.HasAdminAccount);
         var afterJson = JsonSerializer.Serialize(new { withAdmin._state.WebAccounts, withAdmin._state.Users, withAdmin._state.ActiveWebSteamId });
         Check(made.Status == FirstRunSetupStatus.Success && !adminPending && !adminGate.Pending, "an install with an administrator is not pending");
         Check(beforeJson == afterJson, "...and its accounts and ids are untouched byte for byte");
-        Check(!File.Exists(Path.Combine(adminFolder, SetupGate.CodeFileName)), "...and a leftover setup-code.txt is deleted on a non-pending start");
-        Check(adminGate.TryVerify("AAAA-AAAA", ip1).SessionId == null && adminGate.CodeFilePath.Length > 0, "...and no code can open a session");
+        Check(!File.Exists(Path.Combine(adminFolder, SetupGate.LegacyCodeFileName)), "...and a leftover setup-code.txt is deleted on a non-pending start");
+        Check(adminGate.IssueSession() == null, "...and no setup session can be issued");
 
         var faulty = new SetupGate(Path.Combine(scratch, "p-fault"));
         Check(!faulty.Evaluate(() => throw new InvalidOperationException("state not loaded")) && !faulty.Pending, "an exception while evaluating leaves the gate NOT pending");
@@ -151,7 +147,7 @@ public sealed partial class SteamApiStateService
         var afterClose = guarded.RegisterWeb("normal", "pw", "10.0.0.9");
         Check(afterClose != null && !afterClose.IsAdmin, "RegisterWeb never makes an admin, also after the gate closes");
 
-        // ---- 3. the code, the limits, the file -------------------------------------------------------------------
+        // ---- 3. the setup sessions and the legacy code file ------------------------------------------------------
         var now = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
         SetupGate NewGate(string folder)
         {
@@ -160,94 +156,44 @@ public sealed partial class SteamApiStateService
             return gate;
         }
 
-        var g = NewGate("code");
-        var shown = g.DisplayCode;
-        Check(System.Text.RegularExpressions.Regex.IsMatch(shown, "^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$"), "the code is 8 characters from the unambiguous alphabet, shown XXXX-XXXX");
-        Check(File.Exists(g.CodeFilePath) && File.ReadAllText(g.CodeFilePath).Contains(shown), "setup-code.txt holds the code while pending");
-        Check(g.TryVerify("AAAA-AAAA", ip1).Status == SetupVerifyStatus.Wrong, "a wrong code is rejected");
-        Check(g.TryVerify(shown + "X", ip1).Status == SetupVerifyStatus.Wrong, "the code with an extra character is rejected");
-        Check(g.TryVerify(shown + new string(' ', 40), ip1).Status == SetupVerifyStatus.Wrong, "an over-long submission is rejected before comparing");
-        Check(g.TryVerify("", ip1).Status == SetupVerifyStatus.Wrong && g.TryVerify(null, IPAddress.Parse("10.0.0.2")).Status == SetupVerifyStatus.Wrong, "empty and missing codes are rejected");
-        var ok = g.TryVerify(" " + shown.ToLowerInvariant().Replace("-", "") + " ", IPAddress.Parse("10.0.0.3"));
-        Check(ok.Status == SetupVerifyStatus.Ok && g.IsSessionValid(ok.SessionId), "the right code is accepted ignoring case, dash and spaces, and opens a session");
-        Check(g.DisplayCode == shown, "failed attempts never rotated the code");
-        var second = g.TryVerify(shown, IPAddress.Parse("10.0.0.4"));
-        Check(second.Status == SetupVerifyStatus.Ok && g.IsSessionValid(second.SessionId) && !g.IsSessionValid(ok.SessionId), "a new verification replaces the setup session");
+        var g = NewGate("sessions");
+        var first = g.IssueSession();
+        var second = g.IssueSession();
+        Check(first != null && second != null && first != second && System.Text.RegularExpressions.Regex.IsMatch(first, "^[0-9a-f]{32}$"), "a pending gate issues random 128-bit session ids");
+        Check(g.IsSessionValid(first) && g.IsSessionValid(second), "several visitors hold valid sessions at once; a new one does not end the others");
         Check(!g.IsSessionValid(null) && !g.IsSessionValid("") && !g.IsSessionValid(new string('a', 500)) && !g.IsSessionValid("0123"), "missing, empty, huge and made-up session ids are invalid");
-        now += SetupGate.SessionLifetime + TimeSpan.FromSeconds(1);
-        Check(!g.IsSessionValid(second.SessionId), "the setup session expires after 60 minutes");
+        now += SetupGate.SessionLifetime - TimeSpan.FromSeconds(1);
+        Check(g.IsSessionValid(first), "a session is still valid just before 60 minutes");
+        now += TimeSpan.FromSeconds(2);
+        Check(!g.IsSessionValid(first) && !g.IsSessionValid(second), "a setup session expires after 60 minutes");
         now = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
-
-        var limited = NewGate("limit");
-        var limitedCode = limited.DisplayCode;
-        var attacker = IPAddress.Parse("203.0.113.9");
-        for (var i = 0; i < 5; i++)
-        {
-            limited.TryVerify("AAAA-AAA" + i, attacker);
-        }
-
-        Check(limited.TryVerify(limitedCode, attacker).Status == SetupVerifyStatus.Blocked, "after 5 failures the 6th attempt is blocked even with the right code");
-        now += TimeSpan.FromMinutes(4);
-        Check(limited.TryVerify(limitedCode, attacker).Status == SetupVerifyStatus.Blocked, "...still blocked later in the window (blocked answers are not new failures)");
-        Check(limited.TryVerify(limitedCode, IPAddress.Parse("203.0.113.10")).Status == SetupVerifyStatus.Ok, "another address is not affected");
-        now += TimeSpan.FromMinutes(1) + TimeSpan.FromSeconds(1);
-        Check(limited.TryVerify(limitedCode, attacker).Status == SetupVerifyStatus.Ok, "the window is 5 minutes from the failures and the blocked answers did not extend it");
-        now = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
-
-        var v6 = NewGate("v6");
-        var v6Code = v6.DisplayCode;
-        for (var i = 0; i < 5; i++)
-        {
-            v6.TryVerify("AAAA-AAA" + i, IPAddress.Parse($"2001:db8:1:2::{i + 1}"));
-        }
-
-        Check(v6.TryVerify(v6Code, IPAddress.Parse("2001:db8:1:2:ffff::7")).Status == SetupVerifyStatus.Blocked, "IPv6 clients are limited together per /64");
-        Check(v6.TryVerify(v6Code, IPAddress.Parse("2001:db8:1:3::1")).Status == SetupVerifyStatus.Ok, "...and another /64 is not");
-        var mapped = NewGate("mapped");
-        for (var i = 0; i < 5; i++)
-        {
-            mapped.TryVerify("AAAA-AAA" + i, IPAddress.Parse("::ffff:198.51.100.7"));
-        }
-
-        Check(mapped.TryVerify(mapped.DisplayCode, IPAddress.Parse("198.51.100.7")).Status == SetupVerifyStatus.Blocked, "an IPv4-mapped IPv6 address counts as the IPv4 one");
 
         var bounded = NewGate("bounded");
-        for (var i = 0; i < 3000; i++)
+        var oldest = bounded.IssueSession()!;
+        string newest = oldest;
+        for (var i = 0; i < SetupGate.MaxSessions + 5; i++)
         {
-            bounded.TryVerify("AAAA-AAAA", IPAddress.Parse($"10.{(i >> 16) & 255}.{(i >> 8) & 255}.{i & 255}"));
+            now += TimeSpan.FromSeconds(1);
+            newest = bounded.IssueSession()!;
         }
 
-        Check(bounded.TrackedKeys <= SetupGate.MaxTrackedKeys, "the table of clients is bounded");
-
-        var soft = NewGate("soft");
-        var softCode = soft.DisplayCode;
-        SetupVerifyOutcome last = default;
-        for (var i = 0; i < SetupGate.GlobalSoftCap + 2; i++)
-        {
-            last = soft.TryVerify("AAAA-AAAA", IPAddress.Parse($"172.16.{i / 250}.{i % 250 + 1}"));
-        }
-
-        Check(last.Delay >= SetupGate.SoftCapDelay, "past the global soft cap a failed attempt carries a delay");
-        Check(soft.DisplayCode == softCode && soft.TryVerify(softCode, IPAddress.Parse("172.31.0.1")).Status == SetupVerifyStatus.Ok, "...but the code is never invalidated, so nobody can lock the owner out");
-
-        var other = NewGate("other");
-        Check(other.DisplayCode != g.DisplayCode || other.DisplayCode != soft.DisplayCode, "a new gate (a new start) has a different code");
+        Check(!bounded.IsSessionValid(oldest) && bounded.IsSessionValid(newest), "the table of sessions is bounded: the oldest goes first");
+        now = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
 
         var closing = NewGate("closing");
+        var closingSession = closing.IssueSession()!;
         closing.Close();
-        Check(!closing.Pending && !File.Exists(closing.CodeFilePath) && !closing.IsSessionValid("x") && closing.TryVerify(closing.DisplayCode, ip1).Status != SetupVerifyStatus.Ok, "closing deletes the code file, the code and the session");
+        Check(!closing.Pending && !closing.IsSessionValid(closingSession) && closing.IssueSession() == null, "closing drops the sessions and no new one can be issued");
+        Check(notEvaluated.IssueSession() == null && adminGate.IssueSession() == null, "a gate that is not pending never issues a session");
 
-        if (OperatingSystem.IsWindows())
-        {
-            var acl = new FileInfo(g.CodeFilePath).GetAccessControl();
-            var rules = acl.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().ToList();
-            var forbidden = new[] { WellKnownSidType.WorldSid, WellKnownSidType.BuiltinUsersSid, WellKnownSidType.AuthenticatedUserSid };
-            var bad = rules.Where(r => forbidden.Any(f => ((SecurityIdentifier)r.IdentityReference).IsWellKnown(f))).ToList();
-            var allowed = rules.Select(r => (SecurityIdentifier)r.IdentityReference).ToList();
-            Check(acl.AreAccessRulesProtected && bad.Count == 0, "setup-code.txt has inheritance removed and no Users, Everyone or Authenticated Users entry");
-            Check(allowed.Any(s => s.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid)) && allowed.Any(s => s.IsWellKnown(WellKnownSidType.LocalSystemSid))
-                  && allowed.Any(s => s.Equals(WindowsIdentity.GetCurrent().User)), "...and only the current user, Administrators and SYSTEM can open it");
-        }
+        var codeFolder = Path.Combine(scratch, "no-code");
+        Directory.CreateDirectory(codeFolder);
+        var pendingGate = new SetupGate(codeFolder);
+        Check(pendingGate.Evaluate(() => false) && pendingGate.IssueSession() != null && !File.Exists(pendingGate.LegacyCodeFilePath) && Directory.GetFileSystemEntries(codeFolder).Length == 0,
+            "a pending start creates no code file and writes nothing to the data root");
+        File.WriteAllText(pendingGate.LegacyCodeFilePath, "stale");
+        pendingGate.Evaluate(() => false);
+        Check(pendingGate.Pending && !File.Exists(pendingGate.LegacyCodeFilePath), "a setup-code.txt left by an earlier version is deleted on a pending start");
 
         var urls = SetupGate.BuildSetupUrls(new[] { "http://0.0.0.0:27080", "http://[::]:27080" }, new[] { "192.168.1.5", "10.8.0.2" });
         Check(urls.Count == 3 && urls[0] == "http://localhost:27080/setup" && urls[1] == "http://192.168.1.5:27080/setup" && urls[2] == "http://10.8.0.2:27080/setup", "printed addresses: localhost first, then one per host IPv4, port from the listen address");
@@ -294,7 +240,7 @@ public sealed partial class SteamApiStateService
             gate.Evaluate(service.HasAdminAccount);
             service.AttachSetupGate(gate);
             var settings = NewSettings(folder, config);
-            var session = gate.TryVerify(gate.DisplayCode, ip1).SessionId!;
+            var session = gate.IssueSession()!;
             return (service, gate, settings, folder, session);
         }
 
@@ -330,7 +276,7 @@ public sealed partial class SteamApiStateService
         var takenGate = new SetupGate(takenFolder);
         takenGate.Evaluate(takenService.HasAdminAccount);
         takenService.AttachSetupGate(takenGate);
-        var takenSession = takenGate.TryVerify(takenGate.DisplayCode, ip1).SessionId!;
+        var takenSession = takenGate.IssueSession()!;
         r = Finish(takenService, NewSettings(takenFolder), takenGate, Req(takenSession, username: "OWNER"));
         Check(r.Outcome == FirstRunFinishOutcome.Invalid && r.Field == "username" && takenGate.Pending && takenService._state.WebAccounts.Count == 1 && !takenService._state.WebAccounts["owner"].IsAdmin,
             "a username clash with an existing non-admin account is refused and that account is left as it is");
@@ -350,7 +296,7 @@ public sealed partial class SteamApiStateService
         var flushBefore = failFlush.Settings.Current;
         r = Finish(failFlush.Service, failFlush.Settings, failFlush.Gate, Req(failFlush.Session, network: true, advertised: "10.2.2.2", dedicated: false));
         Check(r.Outcome == FirstRunFinishOutcome.Failed && NothingCreated(failFlush.Service, failFlush.Gate), "a failing flush => no admin, no session, no active web user, still pending");
-        Check(failFlush.Settings.Current == flushBefore && failFlush.Gate.IsSessionValid(failFlush.Session) && File.Exists(failFlush.Gate.CodeFilePath), "...and the settings are put back; the wizard can be retried with the same session");
+        Check(failFlush.Settings.Current == flushBefore && failFlush.Gate.IsSessionValid(failFlush.Session), "...and the settings are put back; the wizard can be retried with the same session");
         Check(File.ReadAllBytes(Path.Combine(failFlush.Folder, "appsettings.json")).AsSpan().SequenceEqual(originalSettings) && !File.Exists(Path.Combine(failFlush.Folder, "appsettings.json.tmp")), "...and appsettings.json has its exact original bytes again, with no .tmp left");
         failFlush.Service.SetupFlushOverride = () => { };
         r = Finish(failFlush.Service, failFlush.Settings, failFlush.Gate, Req(failFlush.Session, network: true, advertised: "10.2.2.2", dedicated: false));
@@ -358,7 +304,7 @@ public sealed partial class SteamApiStateService
 
         var good = Pending("good", new Dictionary<string, string?> { ["Server:AdvertisedIp"] = "192.168.9.9", ["GameCoordinator:Dota:Dedicated:Enabled"] = "false", ["GameCoordinator:Dota:Dedicated:PortStart"] = "30000" });
         Check(good.Settings.Current.AdvertisedServerIp == "192.168.9.9" && !good.Settings.Current.DedicatedEnabled && good.Settings.Current.DedicatedPortStart == 30000, "step 4 starts from the current configuration");
-        var codeFile = good.Gate.CodeFilePath;
+        var codeFile = good.Gate.LegacyCodeFilePath;
         r = Finish(good.Service, good.Settings, good.Gate, Req(good.Session, network: true, advertised: "10.3.3.3", dedicated: true));
         var account = good.Service._state.WebAccounts.GetValueOrDefault("owner");
         var goodToken = r.AccessToken;
@@ -366,7 +312,7 @@ public sealed partial class SteamApiStateService
         Check(account != null && good.Service._state.Users[account.SteamId].AccountId == 1000, "...with AccountId 1000 on an empty database");
         Check(account != null && VerifyPassword(StrongPassword, account.PasswordHash) && !VerifyPassword("wrong password!", account.PasswordHash), "...whose password hash verifies");
         Check(good.Service.IsWebAdmin(r.AccessToken) && account != null && good.Service._state.ActiveWebSteamId == account.SteamId, "...logged in with a valid session and set as the active web user");
-        Check(!good.Gate.Pending && !File.Exists(codeFile) && !good.Gate.IsSessionValid(good.Session), "...the gate is closed, the code file deleted, the setup session gone");
+        Check(!good.Gate.Pending && !File.Exists(codeFile) && !good.Gate.IsSessionValid(good.Session), "...the gate is closed, no code file exists, the setup session gone");
         Check(good.Settings.Current.AdvertisedServerIp == "10.3.3.3" && good.Settings.Current.DedicatedEnabled && File.ReadAllText(Path.Combine(good.Folder, "appsettings.json")).Contains("10.3.3.3"), "...and the changed network settings applied and written");
         Check(good.Service.RegisterWeb("again", "pw", "10.0.0.1") is { IsAdmin: false }, "...after which registration works but never makes an admin");
 

@@ -286,7 +286,7 @@ public static partial class I18nWebSelfCheck
         builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(work, "dpkeys")));
         builder.Services.AddSingleton(fixture.State);
         var setupGate = new SetupGate(work);
-        setupGate.Evaluate(() => false); // pending: the wizard page is served and a code exists
+        setupGate.Evaluate(() => false); // pending: the wizard page is served
         builder.Services.AddSingleton(setupGate);
         var gameServerSettings = new GameServerSettingsService(builder.Environment, builder.Configuration, Microsoft.Extensions.Logging.Abstractions.NullLogger<GameServerSettingsService>.Instance);
         builder.Services.AddSingleton(gameServerSettings);
@@ -449,7 +449,7 @@ public static partial class I18nWebSelfCheck
                 return result.Status == HttpStatusCode.OK ? Regex.Replace(result.Body, "\"nowUtc\":\"[^\"]*\"", "\"nowUtc\":\"-\"") : $"HTTP {(int)result.Status}"; // the clock is the only volatile field
             }
 
-            RenderPages(http, fixture, setupGate, check);
+            RenderPages(http, fixture, check);
             AdminPages(http, fixture, adminRig, check);
 
             var jsonEn = AdminState("en");

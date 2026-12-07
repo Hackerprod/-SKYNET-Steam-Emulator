@@ -35,7 +35,7 @@ public sealed class FirstRunFinishRequest
     public string Username { get; init; } = string.Empty;
     public string Password { get; init; } = string.Empty;
     public string Confirm { get; init; } = string.Empty;
-    /// <summary>True only when the person went through step 4 and changed something; otherwise the settings are not touched at all.</summary>
+    /// <summary>True only when the person went through the network step and changed something; otherwise the settings are not touched at all.</summary>
     public bool NetworkChanged { get; init; }
     public string AdvertisedIp { get; init; } = string.Empty;
     public bool DedicatedEnabled { get; init; } = true;
@@ -178,8 +178,8 @@ public sealed partial class SteamApiStateService
 
     /// <summary>
     /// The whole Finish of the wizard under the gate's single lock: re-check pending and the setup session, validate everything without
-    /// side effects, apply the network settings only if step 4 changed something (a failed write aborts), create the administrator
-    /// (flush last; a failed flush puts the settings back too), then close the gate (code, session and code file gone).
+    /// side effects, apply the network settings only if the review step changed something (a failed write aborts), create the administrator
+    /// (flush last; a failed flush puts the settings back too), then close the gate (the sessions are gone).
     /// A second Finish finds the gate closed and gets <see cref="FirstRunFinishOutcome.Gone"/>.
     /// </summary>
     public async Task<FirstRunFinishResult> FinishFirstRunSetupAsync(FirstRunFinishRequest request, GameServerSettingsService settings, SetupGate gate, CancellationToken cancellationToken = default)
@@ -194,7 +194,7 @@ public sealed partial class SteamApiStateService
 
             if (!gate.IsSessionValid(request.SessionId))
             {
-                return new FirstRunFinishResult { Outcome = FirstRunFinishOutcome.SessionEnded, Message = "The setup session ended. Enter the code again." };
+                return new FirstRunFinishResult { Outcome = FirstRunFinishOutcome.SessionEnded, Message = "The setup session ended. Reload the page and try again." };
             }
 
             var username = request.Username.Trim();

@@ -110,7 +110,7 @@ The launcher log is `%AppData%\SKYNET\client\launcher.log`.
 
 ### First run
 
-A server with no administrator account starts in setup mode: it prints a one-time code (also saved as `<data root>\setup-code.txt`) and the address `http://localhost:<port>/setup`. Every other page redirects there until the wizard has created the administrator (`/api` and `/mcp` stay reachable); then `/setup` answers `404` and the code file is deleted. There is no default account; the wizard opens again only if the server starts with no administrator (a restored database, a wrong `Data:Root`).
+A server with no administrator account starts in setup mode: it logs the address `http://localhost:<port>/setup` and the wizard (Administrator, Network, Review) opens there with no code; the first visitor on the network who finishes it becomes the administrator, so finish the setup before exposing the server. Every other page redirects there until the wizard has created the administrator (`/api` and `/mcp` stay reachable); then `/setup` redirects to `/` (its handlers answer `404`). There is no default account; the wizard opens again only if the server starts with no administrator (a restored database, a wrong `Data:Root`).
 
 Limits: whoever can read the console or the code file can run the setup; the code, the password and the setup session travel unencrypted over `http`; a wrong code is limited to 5 tries per client address per 5 minutes; non-admin accounts cannot sign in until the setup is finished.
 
