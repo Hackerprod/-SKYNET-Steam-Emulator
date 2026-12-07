@@ -360,10 +360,10 @@
     gap: .375rem;
   }
   .users-pill {
-    flex: 1 1 0%;
+    flex: 1 1 auto;
     min-width: 0;
-    padding-left: .25rem;
-    padding-right: .25rem;
+    padding-left: .625rem;
+    padding-right: .625rem;
     letter-spacing: .04em;
     text-align: center;
   }
