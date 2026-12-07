@@ -5,7 +5,7 @@ using SKYNET_server.Models;
 
 namespace SKYNET_server.Services;
 
-public static class GcScriptSelfCheck
+public static partial class GcScriptSelfCheck
 {
     private const uint DotaAppId = 570;
     private const ulong TestSteamId = 76561197960287930UL;
@@ -211,6 +211,7 @@ public static class GcScriptSelfCheck
 
         // after the trace listing: the sweep fills the trace buffer with its own traffic
         ok &= ExpectEmptyBodySweep(plugin, context, serverContext, trace, contentRoot, write);
+        ok &= ExpectStorageService(write);
 
         write(ok ? "PASS" : "FAIL");
         return ok;

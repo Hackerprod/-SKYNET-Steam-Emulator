@@ -148,6 +148,17 @@ declare global {
     function dotaPartyUserExists(steamId: bigint): boolean;
     function dotaPartyUserOnline(steamId: bigint): boolean;
     function dotaQueueGcMessage(steamId: bigint, messageType: number, payload: Uint8Array, protobuf?: boolean, targetJobId?: bigint): boolean;
+
+    interface GcDbRow {
+        id: string;
+        value: unknown;
+    }
+
+    // Host service "storage" (opt-in in gc.json, not listed by 570): durable JSON documents scoped to the app.
+    function gcDbGet(collection: string, id: string): unknown;
+    function gcDbPut(collection: string, id: string, value: unknown): void;
+    function gcDbDelete(collection: string, id: string): boolean;
+    function gcDbList(collection: string, prefix?: string, limit?: number): GcDbRow[];
 }
 
 export {};

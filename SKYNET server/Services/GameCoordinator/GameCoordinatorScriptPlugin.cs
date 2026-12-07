@@ -1,4 +1,7 @@
 using SKYNET_server.Models;
+using SKYNET_server.Services.Backends;
+using SKYNET_server.Services.HostApi;
+using System.Globalization;
 using System.Text.Json;
 using TypeSharp.Hosting;
 using TypeSharp.VM.Memory;
@@ -7,6 +10,7 @@ namespace SKYNET_server.Services;
 
 public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameCoordinatorTicker, IGameCoordinatorMessageTypeCatalog, IGameCoordinatorDescriptorSource
 {
+    private const string StorageHostServiceName = "storage";
     private const long ScriptMemoryLimitBytes = 768L * 1024 * 1024;
     private const long ScriptMaximumInstructions = 100_000_000;
     private static readonly TimeSpan ScriptExecutionTimeout = TimeSpan.FromSeconds(120);
@@ -23,6 +27,7 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
     private readonly Dictionary<uint, BuildFailure> _failures = new();
     private sealed record BuildFailure(string CacheKey, DateTime RetryAfterUtc, int Count);
     private readonly GameCoordinatorSwitchService? _switch;
+    private readonly BackendDocumentStore? _documents;
     private readonly object _runtimeInfoSync = new();
     private readonly Dictionary<uint, AppRuntimeFacts> _facts = new();
 
@@ -34,8 +39,10 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
         ILogger<GameCoordinatorScriptPlugin> logger,
         GameCoordinatorTraceService trace,
         GameCoordinatorProtoCodec? codec = null,
-        GameCoordinatorSwitchService? gcSwitch = null)
+        GameCoordinatorSwitchService? gcSwitch = null,
+        BackendDocumentStore? documents = null)
     {
+        _documents = documents;
         _logger = logger;
         _trace = trace;
         _codec = codec ?? new GameCoordinatorProtoCodec();
@@ -378,7 +385,7 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
     }
 
 
-    private static void RegisterAppHostServices(
+    private void RegisterAppHostServices(
         TypeSharpRuntimeBuilder builder,
         ScriptHostDispatcher dispatcher,
         GameCoordinatorAppDefinition app)
@@ -397,8 +404,34 @@ public sealed class GameCoordinatorScriptPlugin : IGameCoordinatorPlugin, IGameC
                 continue;
             }
 
+            if (string.Equals(serviceName, StorageHostServiceName, StringComparison.OrdinalIgnoreCase))
+            {
+                RegisterStorageHostFunctions(builder, app);
+                continue;
+            }
+
             throw new InvalidOperationException(
                 $"GC app {app.AppId} declares unsupported host service '{serviceName}' in {app.ManifestPath}");
+        }
+    }
+
+    /// <summary>
+    /// Host service "storage": gcDbGet/gcDbPut/gcDbDelete/gcDbList over the shared document store. The module key is derived here from the app id, never taken from the script,
+    /// so two coordinators never see each other's documents. Same functions, limits and error contract as the backend modules' beDb* functions.
+    /// </summary>
+    private void RegisterStorageHostFunctions(TypeSharpRuntimeBuilder builder, GameCoordinatorAppDefinition app)
+    {
+        var store = _documents ?? throw new InvalidOperationException(
+            $"GC app {app.AppId} declares host service '{StorageHostServiceName}' but no document store is available in {app.ManifestPath}");
+        var module = "gc:" + app.AppId.ToString(CultureInfo.InvariantCulture);
+        foreach (var (name, function) in new BackendStorageApi(module, store).Functions())
+        {
+            var guarded = HostFunctionGuard.Wrap(function, ex =>
+            {
+                _logger.LogError(ex, "GC app {AppId}: host function failed", app.AppId);
+                _trace.Record("error", app.AppId, 0, 0, 0, "host function failed: " + ex.Message);
+            });
+            builder.RegisterHostFunction("gc", "gc" + name[2..], guarded);
         }
     }
 
