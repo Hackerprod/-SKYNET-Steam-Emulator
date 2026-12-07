@@ -12,8 +12,8 @@ import { bodyObject, pick } from "./wire";
 export function anyId(value: unknown): number | null {
     let n: number;
     if (typeof value === "number") {
-        n = value as number;
-    } else if (typeof value === "string" && /^[0-9]{1,16}$/.test(value as string)) {
+        n = value;
+    } else if (typeof value === "string" && /^[0-9]{1,16}$/.test(value)) {
         n = Number(value);
     } else {
         return null;

@@ -45,7 +45,7 @@ function defaults(): Config {
 function whole(raw: Record<string, unknown>, key: string, fallback: number, min: number, max: number): number {
     const value = raw[key];
     if (typeof value === "number") {
-        const n = value as number;
+        const n = value;
         if (Math.floor(n) === n && n >= min && n <= max) {
             return n;
         }
@@ -56,7 +56,7 @@ function whole(raw: Record<string, unknown>, key: string, fallback: number, min:
 function text(raw: Record<string, unknown>, key: string, fallback: string, maxChars: number): string {
     const value = raw[key];
     if (typeof value === "string") {
-        const t = value as string;
+        const t = value;
         if (t.length <= maxChars) {
             return t;
         }
@@ -78,7 +78,7 @@ function int(value: unknown, min: number, max: number): number | null {
     if (typeof value !== "number") {
         return null;
     }
-    const n = value as number;
+    const n = value;
     return Math.floor(n) === n && n >= min && n <= max ? n : null;
 }
 

@@ -75,8 +75,8 @@ export const handleSchedules = secured((req) => {
     const out: { name: string; id: number }[] = [];
     if (Array.isArray(names)) {
         for (const name of names as unknown[]) {
-            if (typeof name === "string" && (name as string).length <= 64 && out.length < MAX_LIST) {
-                out.push({ name: name as string, id: out.length + 1 });
+            if (typeof name === "string" && name.length <= 64 && out.length < MAX_LIST) {
+                out.push({ name, id: out.length + 1 });
             }
         }
     }
@@ -193,7 +193,6 @@ export const handleDocs = secured((req) => {
 export const handleNewsInfo = secured((req) => {
     const body = bodyObject(req);
     const language = body == null ? undefined : pick(body, "language");
-    const text =
-        typeof language === "string" && /^[A-Za-z-]{1,8}$/.test(language as string) ? (language as string) : "EN";
+    const text = typeof language === "string" && /^[A-Za-z-]{1,8}$/.test(language) ? language : "EN";
     return ok({ region: "NA", language: text });
 });
