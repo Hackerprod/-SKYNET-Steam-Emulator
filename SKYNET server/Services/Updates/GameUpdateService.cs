@@ -73,6 +73,7 @@ public sealed class GameUpdateService
     private const string CatalogFailed = "failed";
     private const string CatalogManual = "manual";
     private const string NotCancellableText = "Cannot cancel right now (steamcmd may be applying the changes); wait for it to finish.";
+    private const string NotCancellableYetText = "Cancel becomes available once steamcmd starts reporting the download.";
     private const string CloseGameText = "Close the game and any dedicated servers using this copy first.";
 
     private readonly GameUpdateOptions _options;
@@ -438,7 +439,7 @@ public sealed class GameUpdateService
         var state = _store.Load(appId);
         var resolved = TryResolveApp(appId, out var app, out var problem);
         UpdatePhase phase;
-        bool cancelRequested, verify, mine, fresh;
+        bool cancelRequested, verify, mine, fresh, noLineYet;
         long done, total, speed;
         double percent;
         long disk;
@@ -456,6 +457,7 @@ public sealed class GameUpdateService
             started = _jobStarted;
             speed = ComputeSpeed();
             fresh = mine && HasFreshDownloadEvidence();
+            noLineYet = mine && _lastDownloadLineAt == default;
         }
 
         var warnings = new List<string>();
@@ -521,7 +523,7 @@ public sealed class GameUpdateService
             SpeedBytesPerSecond = mine ? speed : 0,
             ElapsedSeconds = mine ? (int)Math.Max(0, (_now() - started).TotalSeconds) : 0,
             CanCancel = fresh && !cancelRequested,
-            CancelNote = mine && !fresh && !cancelRequested && phase != UpdatePhase.Checking ? NotCancellableText : string.Empty,
+            CancelNote = mine && !fresh && !cancelRequested && phase != UpdatePhase.Checking ? (noLineYet && phase != UpdatePhase.Committing ? NotCancellableYetText : NotCancellableText) : string.Empty,
             Verify = mine && verify,
             SteamManaged = outer != 0,
             InstalledInner = inner,

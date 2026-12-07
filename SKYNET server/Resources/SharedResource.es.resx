@@ -614,6 +614,7 @@
   <data name="Svc.Update.PhaseCancelling" xml:space="preserve"><value>Cancelando...</value></data>
   <data name="Svc.Update.PhaseCommitting" xml:space="preserve"><value>Aplicando la actualización. No cierres el servidor; este paso no se puede cancelar.</value></data>
   <data name="Svc.Update.CannotCancel" xml:space="preserve"><value>No se puede cancelar ahora (puede que steamcmd esté aplicando los cambios); espera a que termine.</value></data>
+  <data name="Svc.Update.CancelNotYet" xml:space="preserve"><value>Se podrá cancelar en cuanto steamcmd empiece a informar de la descarga.</value></data>
   <data name="Svc.Update.HintCatalog" xml:space="preserve"><value>Pulsa Actualizar objetos más abajo para refrescar el catálogo de cosméticos.</value></data>
   <data name="Svc.Update.CheckStarted" xml:space="preserve"><value>Buscando una build nueva...</value></data>
   <data name="Svc.Update.UpdateStartedVerify" xml:space="preserve"><value>Actualización iniciada (se verifican todos los archivos; es lento).</value></data>

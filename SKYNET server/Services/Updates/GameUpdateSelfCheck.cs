@@ -281,6 +281,7 @@ public static partial class GameUpdateSelfCheck
         var mid = rig.Service.GetSnapshot(570);
         check(mid.Running && mid.Percent < 0 && !mid.CanCancel && mid.CancelNote.Length > 0 && mid.DiskBytes < 4096 + 300_001 + 1_000_000,
             "disk progress: growth on disk is display only: still no percent, and cancel stays refused without a fresh download line");
+        check(mid.CancelNote.Contains("starts reporting the download") && !mid.CancelNote.Contains("applying the changes"), "disk progress: before the first download line the note says cancel comes later, not that steamcmd is applying changes");
         check(!rig.Service.Cancel(570).Accepted, "disk progress: Cancel is refused even though the folder is growing (no kill without stdout evidence)");
         rig.Runner.Lines("Update state (0x61) downloading, progress: 50.00 (500 / 1000)");
         check(rig.Wait(() => rig.Service.GetSnapshot(570) is { Percent: 50, CanCancel: true }), "disk progress: a real download line still gives percent and enables cancel");
