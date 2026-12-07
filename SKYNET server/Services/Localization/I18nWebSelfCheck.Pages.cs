@@ -165,7 +165,7 @@ public static partial class I18nWebSelfCheck
         {
             var browser = new Browser(http, lang, null);
             var wizard = browser.Get("/setup").Body;
-            check(browser.Cookies.ContainsKey(SetupGate.SessionCookieName) && wizard.Contains("id=\"startBtn\"") && wizard.Contains("id=\"adminForm\"") && wizard.Contains("id=\"dotaForm\"") && wizard.Contains("id=\"step-5\"") && !wizard.Contains("id=\"step-6\"") && !wizard.Contains("codeInput"), $"setup page ({lang}): opening it issues the setup session and shows the 5-step wizard (summary first), with no code field");
+            check(browser.Cookies.ContainsKey(SetupGate.SessionCookieName) && wizard.Contains("id=\"startBtn\"") && wizard.Contains("id=\"adminForm\"") && wizard.Contains("id=\"dotaLoadItems\"") && wizard.Contains("id=\"dotaBrowse\"") && wizard.Contains("id=\"step-5\"") && !wizard.Contains("id=\"step-6\"") && !wizard.Contains("codeInput"), $"setup page ({lang}): opening it issues the setup session and shows the 5-step wizard (summary first), with no code field");
             var token = Token(wizard);
             var headers = new Dictionary<string, string> { ["X-Requested-With"] = "XMLHttpRequest", ["RequestVerificationToken"] = token };
             var validate = browser.Send(HttpMethod.Post, "/setup?handler=Validate", new Dictionary<string, string> { ["step"] = "admin", ["username"] = "ab", ["password"] = "x", ["confirm"] = "y" }, headers);
@@ -176,6 +176,13 @@ public static partial class I18nWebSelfCheck
             string? dotaMessage = null;
             try { dotaMessage = JsonDocument.Parse(dota.Body).RootElement.GetProperty("message").GetString(); } catch (Exception) { /* reported below */ }
             check(dota.Status == HttpStatusCode.BadRequest && dotaMessage == selectExe, $"setup JSON ({lang}): a bad Dota path is refused with the message in {lang} ({dota.Status} {dotaMessage ?? dota.Body})");
+            var browse = browser.Get("/setup?handler=DotaBrowse&path=");
+            var drives = browse.Status == HttpStatusCode.OK ? JsonDocument.Parse(browse.Body).RootElement : default;
+            check(drives.ValueKind == JsonValueKind.Object && drives.GetProperty("success").GetBoolean() && drives.GetProperty("entries").GetArrayLength() > 0, $"setup JSON ({lang}): the Dota folder browser lists the drives with the setup session ({browse.Status})");
+            var detect = browser.Get("/setup?handler=DotaDetect");
+            check(detect.Status == HttpStatusCode.OK && JsonDocument.Parse(detect.Body).RootElement.GetProperty("success").GetBoolean(), $"setup JSON ({lang}): the Dota detection answers with the setup session ({detect.Status})");
+            var anonymous = new Browser(http, lang, null);
+            check(anonymous.Get("/setup?handler=DotaBrowse&path=").Status == HttpStatusCode.Unauthorized && anonymous.Get("/setup?handler=DotaDetect").Status == HttpStatusCode.Unauthorized, $"setup JSON ({lang}): the Dota browser and detection need the setup session");
             var dotaLong = browser.Send(HttpMethod.Post, "/setup?handler=DotaPath", new Dictionary<string, string> { ["exe"] = new string('a', 600) }, headers);
             check(dotaLong.Status == HttpStatusCode.BadRequest, $"setup JSON ({lang}): a Dota path over 520 characters is refused ({dotaLong.Status})");
         }

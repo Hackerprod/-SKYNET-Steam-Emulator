@@ -184,7 +184,14 @@
   <data name="Setup.Step.Network" xml:space="preserve"><value>Network</value></data>
   <data name="Setup.Step.Dota" xml:space="preserve"><value>Dota 2</value></data>
   <data name="Setup.Summary.Title" xml:space="preserve"><value>Welcome to SKYNET</value></data>
-  <data name="Setup.Summary.Intro" xml:space="preserve"><value>Set up your server in a few short steps.</value></data>
+  <data name="Setup.Summary.Intro" xml:space="preserve"><value>Run your Steamworks games on a private server of your own.</value></data>
+  <data name="Setup.Welcome.F1.Title" xml:space="preserve"><value>Your own game server</value></data>
+  <data name="Setup.Welcome.F1.Text" xml:space="preserve"><value>Host your Steamworks games on your own machine.</value></data>
+  <data name="Setup.Welcome.F2.Title" xml:space="preserve"><value>Accounts, friends and lobbies</value></data>
+  <data name="Setup.Welcome.F2.Text" xml:space="preserve"><value>Players sign in, add friends and play together.</value></data>
+  <data name="Setup.Welcome.F3.Title" xml:space="preserve"><value>Dota 2 and Workshop</value></data>
+  <data name="Setup.Welcome.F3.Text" xml:space="preserve"><value>Matchmaking for Dota 2 and tools to manage Workshop content.</value></data>
+  <data name="Setup.Welcome.Time" xml:space="preserve"><value>Setup takes about two minutes.</value></data>
   <data name="Setup.Summary.Start" xml:space="preserve"><value>Start</value></data>
   <data name="Setup.Step.Review" xml:space="preserve"><value>Review</value></data>
   <data name="Setup.Admin.Intro" xml:space="preserve"><value>This account manages the server. Choose the username and password you will use to sign in.</value></data>
@@ -202,10 +209,9 @@
   <data name="Setup.Network.AdvertisedPlaceholder" xml:space="preserve"><value>Automatic</value></data>
   <data name="Setup.Network.AdvertisedHint" xml:space="preserve"><value>Automatic uses the address of the network each player connects from.</value></data>
   <data name="Setup.Network.Addresses" xml:space="preserve"><value>Addresses detected on this machine</value></data>
-  <data name="Setup.Dota.Intro" xml:space="preserve"><value>Optional. Point to the Dota 2 installation on this machine to detect the game version and load the item catalog. You can change this later in the admin panel.</value></data>
-  <data name="Setup.Dota.Path" xml:space="preserve"><value>Location of dota2.exe</value></data>
-  <data name="Setup.Dota.PathHint" xml:space="preserve"><value>The file is in the game\bin\win64 folder of the Dota 2 install.</value></data>
-  <data name="Setup.Dota.Add" xml:space="preserve"><value>Add and load items</value></data>
+  <data name="Setup.Dota.Intro" xml:space="preserve"><value>Optional. Select the Dota 2 installation on this machine: the game version is read from it and its items can then be loaded. You can change this later in the admin panel.</value></data>
+  <data name="Setup.Dota.Detected" xml:space="preserve"><value>Dota 2 was found on this machine:</value></data>
+  <data name="Setup.Dota.UseDetected" xml:space="preserve"><value>Use detected location</value></data>
   <data name="Setup.Review.Intro" xml:space="preserve"><value>Check the summary, then finish. You will be signed in as the administrator.</value></data>
   <data name="Setup.Review.PasswordSet" xml:space="preserve"><value>Password set (not shown)</value></data>
   <data name="Setup.Review.Network" xml:space="preserve"><value>Server address</value></data>
@@ -226,12 +232,7 @@
   <data name="Js.Setup.Expired" xml:space="preserve"><value>This page expired. Reloading...</value></data>
   <data name="Js.Setup.PasswordAgain" xml:space="preserve"><value>Enter the password again (it is never kept).</value></data>
   <data name="Js.Setup.Checking" xml:space="preserve"><value>Checking...</value></data>
-  <data name="Js.Setup.Dota.PathEmpty" xml:space="preserve"><value>Enter the location of dota2.exe, or skip this step.</value></data>
-  <data name="Js.Setup.Dota.Adding" xml:space="preserve"><value>Adding...</value></data>
   <data name="Js.Setup.Dota.Loading" xml:space="preserve"><value>Loading items...</value></data>
-  <data name="Js.Setup.Dota.Version" xml:space="preserve"><value>Client version {0} detected.</value></data>
-  <data name="Js.Setup.Dota.NoVersion" xml:space="preserve"><value>Folder saved, but the client version could not be read from steam.inf.</value></data>
-  <data name="Js.Setup.Dota.Items" xml:space="preserve"><value>{0} items and {1} heroes loaded.</value></data>
   <data name="Js.Setup.Dota.PathFailed" xml:space="preserve"><value>Could not use that path: {0}</value></data>
   <data name="Js.Setup.Dota.ItemsFailed" xml:space="preserve"><value>Could not load the items: {0}</value></data>
   <data name="Js.Setup.Dota.NotSet" xml:space="preserve"><value>Not configured</value></data>

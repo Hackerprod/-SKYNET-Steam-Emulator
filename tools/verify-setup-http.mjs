@@ -135,7 +135,7 @@ try {
   const sessionLine = page.setCookies.find(c => c.startsWith('skynet_setup='));
   check(page.status === 200 && !!token1, 'GET /setup => 200 with an antiforgery token');
   check(!!sessionLine && /httponly/i.test(sessionLine) && /samesite=strict/i.test(sessionLine) && /path=\/setup/i.test(sessionLine) && /max-age=3600/i.test(sessionLine) && !/;\s*secure/i.test(sessionLine), 'GET /setup issues the setup session cookie: HttpOnly, SameSite=Strict, Path=/setup, 60 minutes, no Secure over http', sessionLine);
-  check(page.text.includes('id="startBtn"') && page.text.includes('id="adminForm"') && page.text.includes('id="dotaForm"') && page.text.includes('id="step-5"') && !page.text.includes('id="step-6"'), 'the page is the wizard: summary, administrator, network, Dota, review (5 steps)');
+  check(page.text.includes('id="startBtn"') && page.text.includes('id="adminForm"') && page.text.includes('id="dotaLoadItems"') && page.text.includes('id="dotaBrowse"') && !page.text.includes('dotaExeInput') && page.text.includes('id="step-5"') && !page.text.includes('id="step-6"'), 'the page is the wizard: summary, administrator, network, Dota, review (5 steps)');
   check(!/codeInput|codeForm|setup code/i.test(page.text), 'the page has no code field or mention');
   check(!/dota2\.exe"|\\steamapps|"hostIps"|\b(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+\.\d+\b/.test(page.text), 'the page holds no host IP chips or configuration value (they come from ?handler=Init)');
   check(page.headers.get('cache-control')?.includes('no-store') === true, 'the setup page is no-store');
@@ -154,6 +154,16 @@ try {
   check(!/BadHttpRequestException|Unhandled exception/i.test(output), 'oversized bodies are not logged as unhandled errors');
   // The Dota step: session required, bounded, applied at once.
   check((await postBare('/setup?handler=DotaPath', { exe: 'x' }, token1)).status === 401 && (await postBare('/setup?handler=DotaItems', {}, token1)).status === 401, 'DotaPath and DotaItems without the session cookie => 401');
+  const bareGet = u => fetch(base + u, { headers: { cookie: [...jar].filter(([k]) => k !== 'skynet_setup').map(([k, v]) => `${k}=${v}`).join('; ') }, redirect: 'manual' });
+  check((await bareGet('/setup?handler=DotaBrowse&path=')).status === 401 && (await bareGet('/setup?handler=DotaDetect')).status === 401, 'DotaBrowse and DotaDetect without the session cookie => 401');
+  const drives = json(await req('GET', '/setup?handler=DotaBrowse&path='));
+  check(drives?.success === true && Array.isArray(drives.entries) && drives.entries.every(e => e.type === 'drive') && drives.entries.length > 0, 'DotaBrowse with the session lists the drives, like the admin browser');
+  const tooLong = await req('GET', '/setup?handler=DotaBrowse&path=' + encodeURIComponent('a'.repeat(600)));
+  check(tooLong.status === 400 && json(tooLong)?.success === false, 'DotaBrowse with a path over 520 characters => 400', String(tooLong.status));
+  const bogus = await req('GET', '/setup?handler=DotaBrowse&path=' + encodeURIComponent('\\\\?\\nul:'));
+  check(bogus.status === 400 || bogus.status === 200, 'DotaBrowse with a device-like path does not fail with a server error', String(bogus.status));
+  const detect = json(await req('GET', '/setup?handler=DotaDetect'));
+  check(detect?.success === true && (detect.exe === null || /dota2\.exe$/i.test(detect.exe)), 'DotaDetect with the session only suggests a dota2.exe (or null), and saves nothing', JSON.stringify(detect));
   const dotaBad = await post('/setup?handler=DotaPath', { exe: path.join(scratch, 'nowhere', 'dota2.exe') }, token1);
   check(dotaBad.status === 400 && json(dotaBad)?.success === false && typeof json(dotaBad)?.message === 'string', 'DotaPath with a path that is not a dota2.exe => 400 with a message', `${dotaBad.status} ${dotaBad.text.slice(0, 120)}`);
   const dotaLong = await post('/setup?handler=DotaPath', { exe: 'a'.repeat(600) }, token1);
@@ -173,6 +183,8 @@ try {
   const init = json(await req('GET', '/setup?handler=Init'));
   check(init?.success === true && Array.isArray(init.hostIps) && init.network && 'advertisedIp' in init.network && !('dedicatedEnabled' in init.network) && !('bindIp' in init.network) && !('portStart' in init.network) && !('steamCmd' in init), 'Init (with the session) returns the host IPs and the advertised IP only, no dedicated or steamcmd fields');
   const fakeExe = makeFakeDota(path.join(scratch, 'fake', 'dota 2 beta'));
+  const browseFake = json(await req('GET', '/setup?handler=DotaBrowse&path=' + encodeURIComponent(path.dirname(fakeExe))));
+  check(browseFake?.success === true && browseFake.entries.some(e => e.type === 'file' && /dota2\.exe$/i.test(e.name)) && browseFake.entries.every(e => ['file', 'dir', 'folder', 'drive'].includes(e.type)), 'DotaBrowse of a folder lists its dota2.exe as a file entry', JSON.stringify(browseFake)?.slice(0, 200));
   const dotaOk = json(await post('/setup?handler=DotaPath', { exe: fakeExe }, token));
   check(dotaOk?.success === true && dotaOk.clientVersion === 5000, 'DotaPath with a valid dota2.exe => success and the version detected from steam.inf', JSON.stringify(dotaOk));
   const itemsOk = json(await post('/setup?handler=DotaItems', {}, token));
@@ -228,6 +240,10 @@ try {
   for (const p of ['/setup?handler=Status', '/setup?handler=Init', '/setup/anything']) check((await req('GET', p, { cookies: false })).status === 404, `${p} => 404`);
   const replay = await fetch(base + '/setup?handler=Finish', { method: 'POST', headers: { ...FORM, cookie: `skynet_setup=${cookieA}` }, body: form(mk('charlie')) });
   check(replay.status === 404, 'replaying the old setup cookie on Finish => 404');
+  for (const u of ['/setup?handler=DotaBrowse&path=', '/setup?handler=DotaDetect']) {
+    const r = await fetch(base + u, { headers: { cookie: `skynet_setup=${cookieA}` } });
+    check(r.status === 404, `replaying the old setup cookie on ${u.split('&')[0]} => 404`, String(r.status));
+  }
   for (const h of ['DotaPath', 'DotaItems']) {
     const r = await fetch(base + `/setup?handler=${h}`, { method: 'POST', headers: { ...FORM, cookie: `skynet_setup=${cookieA}` }, body: form({ exe: fakeExe }) });
     check(r.status === 404, `replaying the old setup cookie on ${h} => 404`, String(r.status));

@@ -27,7 +27,9 @@ public class IndexModel : PageModel
         _configuration = configuration;
     }
 
+    private const int MaxBrowsePathLength = 520;
     private static readonly TimeSpan DotaStepTimeout = TimeSpan.FromSeconds(120);
+    private static readonly TimeSpan DotaQuickTimeout = TimeSpan.FromSeconds(15);
 
     private bool HasSession => _gate.IsSessionValid(Request.Cookies[SetupGate.SessionCookieName]);
 
@@ -142,8 +144,62 @@ public class IndexModel : PageModel
                 : Json(StatusCodes.Status400BadRequest, new { success = false, message = UiText.Message(result.Message) }));
     }
 
+    /// <summary>
+    /// The folder browser of the Dota step: the very same listing as the admin Dota page (AdminFileBrowser.TryBrowse: drives, folders
+    /// and dota2.exe files, nothing else), behind the setup session.
+    /// </summary>
+    public async Task<IActionResult> OnGetDotaBrowseAsync(string? path)
+    {
+        return await RunDotaStepAsync(
+            () =>
+            {
+                if (path is { Length: > MaxBrowsePathLength })
+                {
+                    return (Listing: (AdminFileBrowser.Listing?)null, Error: "The path is too long.");
+                }
+
+                return AdminFileBrowser.TryBrowse(path, out var listing, out var error)
+                    ? (Listing: listing, Error: string.Empty)
+                    : (Listing: (AdminFileBrowser.Listing?)null, Error: error);
+            },
+            result => result.Listing == null
+                ? Json(StatusCodes.Status400BadRequest, new { success = false, message = UiText.Message(result.Error) })
+                : new JsonResult(new
+                {
+                    success = true,
+                    path = result.Listing.Path,
+                    parent = result.Listing.Parent,
+                    truncated = result.Listing.Truncated,
+                    entries = result.Listing.Entries.Select(e => new { name = e.Name, fullPath = e.FullPath, type = e.Type })
+                }),
+            DotaQuickTimeout);
+    }
+
+    /// <summary>
+    /// Suggests an existing Dota 2 install (the Steam registry entries and library folders, via DotaInstallDetector). It only reports
+    /// the location of dota2.exe; nothing is saved until the person confirms it with DotaPath.
+    /// </summary>
+    public async Task<IActionResult> OnGetDotaDetectAsync()
+    {
+        return await RunDotaStepAsync(
+            () =>
+            {
+                try
+                {
+                    var root = DotaInstallDetector.Detect();
+                    return root == null ? null : DotaInstallDetector.ExePath(root);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    return null;
+                }
+            },
+            exe => new JsonResult(new { success = true, exe }),
+            DotaQuickTimeout);
+    }
+
     // The service call runs on a pool thread under a hard timeout; the answer (and its translation) is built back on the request thread.
-    private async Task<IActionResult> RunDotaStepAsync<T>(Func<T> work, Func<T, IActionResult> respond)
+    private async Task<IActionResult> RunDotaStepAsync<T>(Func<T> work, Func<T, IActionResult> respond, TimeSpan? timeout = null)
     {
         Response.Headers["Cache-Control"] = "no-store";
         await _gate.FinishLock.WaitAsync(HttpContext.RequestAborted);
@@ -161,7 +217,7 @@ public class IndexModel : PageModel
 
             try
             {
-                return respond(await Task.Run(work).WaitAsync(DotaStepTimeout, HttpContext.RequestAborted));
+                return respond(await Task.Run(work).WaitAsync(timeout ?? DotaStepTimeout, HttpContext.RequestAborted));
             }
             catch (TimeoutException)
             {

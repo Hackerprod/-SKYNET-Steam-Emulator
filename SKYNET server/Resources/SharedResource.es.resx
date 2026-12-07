@@ -184,7 +184,14 @@
   <data name="Setup.Step.Network" xml:space="preserve"><value>Red</value></data>
   <data name="Setup.Step.Dota" xml:space="preserve"><value>Dota 2</value></data>
   <data name="Setup.Summary.Title" xml:space="preserve"><value>Bienvenido a SKYNET</value></data>
-  <data name="Setup.Summary.Intro" xml:space="preserve"><value>Configura tu servidor en unos pocos pasos.</value></data>
+  <data name="Setup.Summary.Intro" xml:space="preserve"><value>Juega tus juegos de Steamworks en un servidor privado propio.</value></data>
+  <data name="Setup.Welcome.F1.Title" xml:space="preserve"><value>Tu propio servidor de juegos</value></data>
+  <data name="Setup.Welcome.F1.Text" xml:space="preserve"><value>Aloja tus juegos de Steamworks en tu propio equipo.</value></data>
+  <data name="Setup.Welcome.F2.Title" xml:space="preserve"><value>Cuentas, amigos y salas</value></data>
+  <data name="Setup.Welcome.F2.Text" xml:space="preserve"><value>Los jugadores inician sesión, añaden amigos y juegan juntos.</value></data>
+  <data name="Setup.Welcome.F3.Title" xml:space="preserve"><value>Dota 2 y Workshop</value></data>
+  <data name="Setup.Welcome.F3.Text" xml:space="preserve"><value>Emparejamiento para Dota 2 y herramientas para gestionar el contenido de Workshop.</value></data>
+  <data name="Setup.Welcome.Time" xml:space="preserve"><value>La configuración tarda unos dos minutos.</value></data>
   <data name="Setup.Summary.Start" xml:space="preserve"><value>Comenzar</value></data>
   <data name="Setup.Step.Review" xml:space="preserve"><value>Revisión</value></data>
   <data name="Setup.Admin.Intro" xml:space="preserve"><value>Esta cuenta administra el servidor. Elige el nombre de usuario y la contraseña con los que iniciarás sesión.</value></data>
@@ -202,10 +209,9 @@
   <data name="Setup.Network.AdvertisedPlaceholder" xml:space="preserve"><value>Automático</value></data>
   <data name="Setup.Network.AdvertisedHint" xml:space="preserve"><value>Automático usa la dirección de la red desde la que se conecta cada jugador.</value></data>
   <data name="Setup.Network.Addresses" xml:space="preserve"><value>Direcciones detectadas en este equipo</value></data>
-  <data name="Setup.Dota.Intro" xml:space="preserve"><value>Opcional. Indica la instalación de Dota 2 de este equipo para detectar la versión del juego y cargar el catálogo de objetos. Podrás cambiarlo después en el panel de administración.</value></data>
-  <data name="Setup.Dota.Path" xml:space="preserve"><value>Ubicación de dota2.exe</value></data>
-  <data name="Setup.Dota.PathHint" xml:space="preserve"><value>El archivo está en la carpeta game\bin\win64 de la instalación de Dota 2.</value></data>
-  <data name="Setup.Dota.Add" xml:space="preserve"><value>Añadir y cargar objetos</value></data>
+  <data name="Setup.Dota.Intro" xml:space="preserve"><value>Opcional. Selecciona la instalación de Dota 2 de este equipo: de ahí se lee la versión del juego y después se pueden cargar sus objetos. Podrás cambiarlo después en el panel de administración.</value></data>
+  <data name="Setup.Dota.Detected" xml:space="preserve"><value>Se encontró Dota 2 en este equipo:</value></data>
+  <data name="Setup.Dota.UseDetected" xml:space="preserve"><value>Usar la ubicación detectada</value></data>
   <data name="Setup.Review.Intro" xml:space="preserve"><value>Revisa el resumen y termina. Iniciarás sesión como administrador.</value></data>
   <data name="Setup.Review.PasswordSet" xml:space="preserve"><value>Contraseña establecida (no se muestra)</value></data>
   <data name="Setup.Review.Network" xml:space="preserve"><value>Dirección del servidor</value></data>
@@ -226,12 +232,7 @@
   <data name="Js.Setup.Expired" xml:space="preserve"><value>Esta página caducó. Recargando...</value></data>
   <data name="Js.Setup.PasswordAgain" xml:space="preserve"><value>Introduce la contraseña de nuevo (nunca se guarda).</value></data>
   <data name="Js.Setup.Checking" xml:space="preserve"><value>Comprobando...</value></data>
-  <data name="Js.Setup.Dota.PathEmpty" xml:space="preserve"><value>Escribe la ubicación de dota2.exe u omite este paso.</value></data>
-  <data name="Js.Setup.Dota.Adding" xml:space="preserve"><value>Añadiendo...</value></data>
   <data name="Js.Setup.Dota.Loading" xml:space="preserve"><value>Cargando objetos...</value></data>
-  <data name="Js.Setup.Dota.Version" xml:space="preserve"><value>Versión de cliente {0} detectada.</value></data>
-  <data name="Js.Setup.Dota.NoVersion" xml:space="preserve"><value>Carpeta guardada, pero no se pudo leer la versión de cliente de steam.inf.</value></data>
-  <data name="Js.Setup.Dota.Items" xml:space="preserve"><value>{0} objetos y {1} héroes cargados.</value></data>
   <data name="Js.Setup.Dota.PathFailed" xml:space="preserve"><value>No se pudo usar esa ruta: {0}</value></data>
   <data name="Js.Setup.Dota.ItemsFailed" xml:space="preserve"><value>No se pudieron cargar los objetos: {0}</value></data>
   <data name="Js.Setup.Dota.NotSet" xml:space="preserve"><value>Sin configurar</value></data>

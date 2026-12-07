@@ -106,7 +106,7 @@
             el.classList.add('is-hidden');
         }
         var input = el.previousElementSibling && el.previousElementSibling.tagName === 'INPUT' ? el.previousElementSibling : null;
-        var field = { usernameError: 'usernameInput', passwordError: 'passwordInput', confirmError: 'confirmInput', advertisedError: 'advertisedInput', dotaError: 'dotaExeInput' }[id];
+        var field = { usernameError: 'usernameInput', passwordError: 'passwordInput', confirmError: 'confirmInput', advertisedError: 'advertisedInput' }[id];
         var target = field ? $(field) : input;
         if (target) {
             if (message) { target.setAttribute('aria-invalid', 'true'); } else { target.removeAttribute('aria-invalid'); }
@@ -339,73 +339,84 @@
 
     // ---- step 4: Dota -----------------------------------------------------------------------------------
 
-    // The folder and the items are applied on the server as soon as they are added (not at Finish); this step only shows the result.
-    function dotaStates(lines) {
-        var list = $('dotaStatus');
-        list.textContent = '';
-        lines.forEach(function (text) {
-            var li = document.createElement('li');
-            li.textContent = text;
-            list.appendChild(li);
-        });
-        list.classList.toggle('is-hidden', lines.length === 0);
-    }
+    // The folder and the items are applied on the server as soon as they are chosen (not at Finish). The folder is picked in the same
+    // server-side browser as the admin Dota page (js/dota-browser.js); an install found on this machine is only suggested.
+    var dotaDetectTried = false;
 
-    function dotaLines() {
-        var lines = [];
-        if (state.dotaExe) {
-            lines.push(state.dotaVersion > 0 ? SN.t('Js.Setup.Dota.Version', state.dotaVersion) : SN.t('Js.Setup.Dota.NoVersion'));
-        }
-        if (state.dotaItems >= 0) { lines.push(SN.t('Js.Setup.Dota.Items', state.dotaItems, state.dotaHeroes || 0)); }
-        return lines;
+    function paintDota() {
+        var exe = $('dotaExeText');
+        exe.textContent = state.dotaExe || exe.getAttribute('data-empty');
+        var version = $('dotaVersionText');
+        version.textContent = state.dotaExe && state.dotaVersion > 0 ? String(state.dotaVersion) : version.getAttribute('data-empty');
+        $('dotaItemCount').textContent = String(Math.max(state.dotaItems, 0));
+        $('dotaHeroCount').textContent = String(state.dotaHeroes || 0);
+        $('dotaLoadItems').disabled = !state.dotaExe || busy;
+        $('dotaNext').classList.toggle('is-hidden', !state.dotaExe);
+        if (state.dotaExe) { $('dotaDetected').classList.add('is-hidden'); }
     }
 
     function enterDota() {
-        var input = $('dotaExeInput');
-        if (!input.value) { input.value = state.dotaExe; }
-        dotaStates(dotaLines());
-        $('dotaNext').classList.toggle('is-hidden', !state.dotaExe);
+        paintDota();
+        if (state.dotaExe || dotaDetectTried) { return; }
+        dotaDetectTried = true;
+        api('GET', '?handler=DotaDetect').then(function (result) {
+            if (handleCommon(result, 'GET').stop) { return; }
+            var exe = result.data && result.data.success ? result.data.exe : null;
+            if (!exe || state.dotaExe) { return; }
+            $('dotaDetectedPath').textContent = exe;
+            $('dotaDetected').classList.remove('is-hidden');
+        });
+    }
+
+    // Saves the folder through the setup handler (path validation, version from steam.inf). report(message) shows an error where the
+    // person is looking (the page, or the browser dialog); done() runs after a success.
+    function applyDotaPath(exe, report, done) {
+        if (busy) { return; }
+        busy = true;
+        api('POST', '?handler=DotaPath', { exe: exe }).then(function (result) {
+            busy = false;
+            var common = handleCommon(result, 'POST');
+            if (common.stop || common.message) { report(common.message || ''); return; }
+            if (!(result.data && result.data.success)) {
+                report(SN.t('Js.Setup.Dota.PathFailed', (result.data && result.data.message) || ''));
+                return;
+            }
+            state.dotaExe = exe; state.dotaVersion = result.data.clientVersion || 0; state.dotaItems = -1; state.dotaHeroes = 0;
+            saveStore();
+            setError('dotaError', '');
+            setError('dotaItemsError', '');
+            paintDota();
+            if (done) { done(); }
+        });
     }
 
     function wireDota() {
-        $('dotaExeInput').addEventListener('input', function () { setError('dotaError', ''); });
+        $('dotaChange').addEventListener('click', function () { setError('dotaError', ''); openDotaBrowse(); });
+        $('dotaPickedBtn').addEventListener('click', function () {
+            applyDotaPath($('dotaPickedExe').value, dotaBrowseError, closeDotaBrowse);
+        });
+        document.addEventListener('keydown', function (event) { if (event.key === 'Escape') { closeDotaBrowse(); } }); // i18n-ignore: key name
+        $('dotaUseDetected').addEventListener('click', function () {
+            applyDotaPath($('dotaDetectedPath').textContent, function (message) { setError('dotaError', message); });
+        });
         $('dotaSkip').addEventListener('click', function () { show(5, true); });
         $('dotaNext').addEventListener('click', function () { show(5, true); });
-        $('dotaForm').addEventListener('submit', function (event) {
-            event.preventDefault();
-            if (busy) { return; }
-            var exe = $('dotaExeInput').value.trim();
-            var button = $('dotaAdd');
-            setError('dotaError', '');
-            if (!exe) { setError('dotaError', SN.t('Js.Setup.Dota.PathEmpty')); $('dotaExeInput').focus(); return; }
-            setBusy(button, true, SN.t('Js.Setup.Dota.Adding'));
-            api('POST', '?handler=DotaPath', { exe: exe }).then(function (result) {
+        $('dotaLoadItems').addEventListener('click', function () {
+            if (busy || !state.dotaExe) { return; }
+            var button = $('dotaLoadItems');
+            setError('dotaItemsError', '');
+            setBusy(button, true, SN.t('Js.Setup.Dota.Loading'));
+            api('POST', '?handler=DotaItems', {}).then(function (result) {
+                setBusy(button, false);
                 var common = handleCommon(result, 'POST');
-                if (common.stop || common.message) { setBusy(button, false); setError('dotaError', common.message || ''); return; }
-                if (!(result.data && result.data.success)) {
-                    setBusy(button, false);
-                    dotaStates([]);
-                    setError('dotaError', SN.t('Js.Setup.Dota.PathFailed', (result.data && result.data.message) || ''));
-                    $('dotaExeInput').focus();
-                    return;
+                if (common.stop || common.message) { setError('dotaItemsError', common.message || ''); return; }
+                if (result.data && result.data.success) {
+                    state.dotaItems = result.data.itemCount || 0; state.dotaHeroes = result.data.heroCount || 0;
+                    saveStore();
+                } else {
+                    setError('dotaItemsError', SN.t('Js.Setup.Dota.ItemsFailed', (result.data && result.data.message) || ''));
                 }
-                state.dotaExe = exe; state.dotaVersion = result.data.clientVersion || 0; state.dotaItems = -1; state.dotaHeroes = 0;
-                saveStore();
-                dotaStates(dotaLines().concat([SN.t('Js.Setup.Dota.Loading')]));
-                $('dotaNext').classList.remove('is-hidden');
-                return api('POST', '?handler=DotaItems', {}).then(function (items) {
-                    setBusy(button, false);
-                    var again = handleCommon(items, 'POST');
-                    if (again.stop || again.message) { dotaStates(dotaLines()); setError('dotaError', again.message || ''); return; }
-                    if (items.data && items.data.success) {
-                        state.dotaItems = items.data.itemCount || 0; state.dotaHeroes = items.data.heroCount || 0;
-                        saveStore();
-                        dotaStates(dotaLines());
-                        return;
-                    }
-                    dotaStates(dotaLines());
-                    setError('dotaError', SN.t('Js.Setup.Dota.ItemsFailed', (items.data && items.data.message) || ''));
-                });
+                paintDota();
             });
         });
     }

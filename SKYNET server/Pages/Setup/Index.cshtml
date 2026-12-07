@@ -39,10 +39,34 @@
 
         <!-- Card -->
         <div class="setup-box-3">
-            <!-- Step 1: summary -->
+            <!-- Step 1: welcome -->
             <section id="step-1" data-step="1" aria-labelledby="h-1" class="wiz-step">
                 <h2 id="h-1" tabindex="-1" class="setup-h-1">@L["Setup.Summary.Title"]</h2>
                 <p class="ui-note setup-text">@L["Setup.Summary.Intro"]</p>
+                <ul class="setup-features">
+                    <li class="setup-feature">
+                        <span class="setup-feature-icon" aria-hidden="true"><i class="fas fa-server"></i></span>
+                        <div>
+                            <p class="setup-feature-title">@L["Setup.Welcome.F1.Title"]</p>
+                            <p class="setup-feature-text">@L["Setup.Welcome.F1.Text"]</p>
+                        </div>
+                    </li>
+                    <li class="setup-feature">
+                        <span class="setup-feature-icon" aria-hidden="true"><i class="fas fa-user-group"></i></span>
+                        <div>
+                            <p class="setup-feature-title">@L["Setup.Welcome.F2.Title"]</p>
+                            <p class="setup-feature-text">@L["Setup.Welcome.F2.Text"]</p>
+                        </div>
+                    </li>
+                    <li class="setup-feature">
+                        <span class="setup-feature-icon" aria-hidden="true"><i class="fas fa-gamepad"></i></span>
+                        <div>
+                            <p class="setup-feature-title">@L["Setup.Welcome.F3.Title"]</p>
+                            <p class="setup-feature-text">@L["Setup.Welcome.F3.Text"]</p>
+                        </div>
+                    </li>
+                </ul>
+                <p class="setup-welcome-time"><i class="fas fa-clock" aria-hidden="true"></i> @L["Setup.Welcome.Time"]</p>
                 <div class="setup-row-3">
                     <span class="setup-label-4"></span>
                     <button type="button" id="startBtn" class="wiz-btn setup-next">@L["Setup.Summary.Start"]</button>
@@ -115,29 +139,58 @@
                 </form>
             </section>
 
-            <!-- Step 4: Dota -->
+            <!-- Step 4: Dota (the same Installation, Client version and Items sections as /admin/dota) -->
             <section id="step-4" data-step="4" aria-labelledby="h-4" class="wiz-step" hidden>
-                <form id="dotaForm" novalidate>
-                    <h2 id="h-4" tabindex="-1" class="setup-h-1">@L["Setup.Step.Dota"] <span class="ui-badge ui-badge--muted setup-optional">@L["Setup.Network.Optional"]</span></h2>
-                    <p class="ui-note setup-text">@L["Setup.Dota.Intro"]</p>
+                <h2 id="h-4" tabindex="-1" class="setup-h-1">@L["Setup.Step.Dota"] <span class="ui-badge ui-badge--muted setup-optional">@L["Setup.Network.Optional"]</span></h2>
+                <p class="ui-note setup-text">@L["Setup.Dota.Intro"]</p>
 
-                    <div>
-                        <label for="dotaExeInput" class="ui-eyebrow ui-eyebrow--block setup-label-3">@L["Setup.Dota.Path"]</label>
-                        <input id="dotaExeInput" name="exe" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="520" aria-describedby="dotaExeHint dotaStatus dotaError" class="wiz-input ui-input setup-advertised-input" />
-                        <p id="dotaExeHint" class="setup-username-hint">@L["Setup.Dota.PathHint"]</p>
-                        <ul id="dotaStatus" class="setup-dota-status is-hidden" aria-live="polite"></ul>
+                <div class="setup-dota-blocks">
+                    <div id="dotaInstallBlock" class="ui-well setup-dota-block">
+                        <h3 class="ui-title">@L["Admin.Dota.Install.Title"]</h3>
+                        <p class="ui-hint ui-hint--below">@L["Admin.Dota.Install.Subtitle"]</p>
+                        <p class="ui-eyebrow ui-eyebrow--block">dota2.exe</p>
+                        <p id="dotaExeText" class="setup-dota-path" data-empty="@L["Admin.Dota.Install.NotConfigured"] @L["Admin.Dota.Install.PressChange"]">@L["Admin.Dota.Install.NotConfigured"] @L["Admin.Dota.Install.PressChange"]</p>
+                        <div id="dotaDetected" class="setup-dota-detected is-hidden">
+                            <p class="ui-hint">@L["Setup.Dota.Detected"]</p>
+                            <p id="dotaDetectedPath" class="setup-dota-path"></p>
+                            <button type="button" id="dotaUseDetected" class="wiz-btn setup-back">@L["Setup.Dota.UseDetected"]</button>
+                        </div>
+                        <button type="button" id="dotaChange" class="wiz-btn setup-back">@L["Admin.Dota.Install.Change"]</button>
                         <p id="dotaError" role="alert" class="wiz-error setup-error is-hidden"><i class="fas fa-circle-exclamation setup-icon" aria-hidden="true"></i><span></span></p>
                     </div>
 
-                    <div class="setup-row-3">
-                        <button type="button" data-back class="wiz-btn setup-back">@L["Setup.Nav.Back"]</button>
-                        <div class="setup-row-5">
-                            <button type="button" id="dotaSkip" class="wiz-btn setup-back">@L["Setup.Nav.Skip"]</button>
-                            <button type="submit" id="dotaAdd" class="wiz-btn setup-next-2">@L["Setup.Dota.Add"]</button>
-                            <button type="button" id="dotaNext" class="wiz-btn setup-next-2 is-hidden">@L["Setup.Nav.Next"]</button>
-                        </div>
+                    <div id="dotaVersionBlock" class="ui-well setup-dota-block">
+                        <h3 class="ui-title">@L["Admin.Dota.Version.Title"]</h3>
+                        <p class="ui-hint ui-hint--below">@L["Admin.Dota.Version.Subtitle"]</p>
+                        <p class="ui-eyebrow ui-eyebrow--block">@L["Admin.Dota.Version.Label"] <span class="setup-dota-note">@L["Admin.Dota.Version.Hint"]</span></p>
+                        <p id="dotaVersionText" class="setup-dota-value" data-empty="@L["Admin.Dota.Items.NotSet"]">@L["Admin.Dota.Items.NotSet"]</p>
                     </div>
-                </form>
+
+                    <div id="dotaItemsBlock" class="ui-well setup-dota-block">
+                        <h3 class="ui-title">@L["Admin.Dota.Items.Title"]</h3>
+                        <p class="ui-hint ui-hint--below">@L["Admin.Dota.Items.Subtitle"]</p>
+                        <div class="setup-dota-counts">
+                            <div class="setup-dota-count">
+                                <p id="dotaItemCount" class="setup-dota-value">0</p>
+                                <p class="ui-meta">@L["Admin.Dota.Items.Items"]</p>
+                            </div>
+                            <div class="setup-dota-count">
+                                <p id="dotaHeroCount" class="setup-dota-value">0</p>
+                                <p class="ui-meta">@L["Admin.Dota.Items.Heroes"]</p>
+                            </div>
+                        </div>
+                        <p id="dotaItemsError" role="alert" class="wiz-error setup-error is-hidden"><i class="fas fa-circle-exclamation setup-icon" aria-hidden="true"></i><span></span></p>
+                        <button type="button" id="dotaLoadItems" disabled class="wiz-btn setup-back">@L["Admin.Dota.Items.Update"]</button>
+                    </div>
+                </div>
+
+                <div class="setup-row-3">
+                    <button type="button" data-back class="wiz-btn setup-back">@L["Setup.Nav.Back"]</button>
+                    <div class="setup-row-5">
+                        <button type="button" id="dotaSkip" class="wiz-btn setup-back">@L["Setup.Nav.Skip"]</button>
+                        <button type="button" id="dotaNext" class="wiz-btn setup-next-2 is-hidden">@L["Setup.Nav.Next"]</button>
+                    </div>
+                </div>
             </section>
 
             <!-- Step 5: review -->
@@ -195,8 +248,12 @@
     </div>
 </div>
 
+<partial name="_DotaBrowser" view-data="@(new ViewDataDictionary(ViewData) { { "Admin", false }, { "BrowseUrl", "?handler=DotaBrowse" } })" />
+
+<script src="~/js/dota-browser.js" asp-append-version="true"></script>
 <script src="~/js/setup-wizard.js" asp-append-version="true"></script>
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/components/dota-browser.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/pages/setup.css" asp-append-version="true" />
 }

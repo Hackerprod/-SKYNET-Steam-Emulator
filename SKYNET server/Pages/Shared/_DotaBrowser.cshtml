@@ -1,0 +1,44 @@
+@* The Dota 2 folder browser modal, shared by the admin Dota page (Admin = true: "Use this" posts the SetDotaPath form) and the first-run
+   wizard (the page script reads the picked path). Behaviour lives in wwwroot/js/dota-browser.js, styles in css/components/dota-browser.css.
+   ViewData["BrowseUrl"] is the listing handler, for example "?handler=Browse". *@
+@{
+    var admin = ViewData["Admin"] is true;
+}
+<div id="dotaBrowse" class="ui-modal is-hidden" data-browse-url="@ViewData["BrowseUrl"]" onclick="if(event.target===this)closeDotaBrowse()">
+    <div class="ui-card ui-dialog--list" role="dialog" aria-modal="true" aria-labelledby="dotaBrowseTitle">
+        <div class="dota-row-2">
+            <h2 id="dotaBrowseTitle" class="ui-title">@L["Admin.Dota.Browse.Title"]</h2>
+            <button type="button" onclick="closeDotaBrowse()" class="ui-icon-btn dota-btn" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
+        </div>
+        <p class="dota-hint">@L["Admin.Dota.Browse.Hint"]</p>
+        <div class="dota-row-3">
+            <button type="button" id="dotaBrowseUp" onclick="dotaBrowseUp()" class="ui-btn ui-btn--outline ui-btn--md dota-dota-browse-up">@L["Admin.Common.Up"]</button>
+            <button type="button" onclick="loadDotaDir('')" class="ui-btn ui-btn--outline ui-btn--md dota-dota-browse-up">@L["Js.Admin.Common.Drives"]</button>
+            <p id="dotaBrowsePath" class="ui-browse-path"></p>
+        </div>
+        <p id="dotaBrowseErr" class="ui-alert ui-alert--danger ui-alert--strong dota-dota-browse-err is-hidden"></p>
+        <ul id="dotaBrowseList" class="ui-browse-list"></ul>
+        @if (admin)
+        {
+            <form method="post" asp-page-handler="SetDotaPath" OnComplete="onDotaPathSet" class="dota-form">
+                <input type="hidden" id="dotaPickedExe" name="DotaExePath" value="" />
+                <p id="dotaPickedText" class="dota-dota-picked-text">@L["Js.Admin.Dota.NoneSelected"]</p>
+                <div class="dota-row-4">
+                    <button type="button" onclick="closeDotaBrowse()" class="ui-btn ui-btn--outline dota-cancel">@L["Common.Action.Cancel"]</button>
+                    <button type="submit" id="dotaPickedBtn" disabled class="ui-btn ui-btn--primary ui-btn--dims ui-btn--md dota-dota-picked-btn">@L["Admin.Dota.Browse.UseThis"]</button>
+                </div>
+            </form>
+        }
+        else
+        {
+            <div class="dota-form">
+                <input type="hidden" id="dotaPickedExe" value="" />
+                <p id="dotaPickedText" class="dota-dota-picked-text">@L["Js.Admin.Dota.NoneSelected"]</p>
+                <div class="dota-row-4">
+                    <button type="button" onclick="closeDotaBrowse()" class="ui-btn ui-btn--outline dota-cancel">@L["Common.Action.Cancel"]</button>
+                    <button type="button" id="dotaPickedBtn" disabled class="ui-btn ui-btn--primary ui-btn--dims ui-btn--md dota-dota-picked-btn">@L["Admin.Dota.Browse.UseThis"]</button>
+                </div>
+            </div>
+        }
+    </div>
+</div>

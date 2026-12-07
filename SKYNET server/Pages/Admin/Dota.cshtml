@@ -24,32 +24,10 @@
     <partial name="/Pages/Admin/Dota/_Items.cshtml" model="Model" />
     <partial name="/Pages/Admin/Dota/_Workshop.cshtml" model="Model" />
 
-    <div id="dotaBrowse" class="ui-modal is-hidden" onclick="if(event.target===this)closeDotaBrowse()">
-        <div class="ui-card ui-dialog--list" role="dialog" aria-modal="true" aria-labelledby="dotaBrowseTitle">
-            <div class="dota-row-2">
-                <h2 id="dotaBrowseTitle" class="ui-title">@L["Admin.Dota.Browse.Title"]</h2>
-                <button type="button" onclick="closeDotaBrowse()" class="ui-icon-btn dota-btn" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
-            </div>
-            <p class="dota-hint">@L["Admin.Dota.Browse.Hint"]</p>
-            <div class="dota-row-3">
-                <button type="button" id="dotaBrowseUp" onclick="dotaBrowseUp()" class="ui-btn ui-btn--outline ui-btn--md dota-dota-browse-up">@L["Admin.Common.Up"]</button>
-                <button type="button" onclick="loadDotaDir('')" class="ui-btn ui-btn--outline ui-btn--md dota-dota-browse-up">@L["Js.Admin.Common.Drives"]</button>
-                <p id="dotaBrowsePath" class="ui-browse-path"></p>
-            </div>
-            <p id="dotaBrowseErr" class="ui-alert ui-alert--danger ui-alert--strong dota-dota-browse-err is-hidden"></p>
-            <ul id="dotaBrowseList" class="ui-browse-list"></ul>
-            <form method="post" asp-page-handler="SetDotaPath" OnComplete="onDotaPathSet" class="dota-form">
-                <input type="hidden" id="dotaPickedExe" name="DotaExePath" value="" />
-                <p id="dotaPickedText" class="dota-dota-picked-text">@L["Js.Admin.Dota.NoneSelected"]</p>
-                <div class="dota-row-4">
-                    <button type="button" onclick="closeDotaBrowse()" class="ui-btn ui-btn--outline dota-cancel">@L["Common.Action.Cancel"]</button>
-                    <button type="submit" id="dotaPickedBtn" disabled class="ui-btn ui-btn--primary ui-btn--dims ui-btn--md dota-dota-picked-btn">@L["Admin.Dota.Browse.UseThis"]</button>
-                </div>
-            </form>
-        </div>
-    </div>
+    <partial name="_DotaBrowser" view-data="@(new ViewDataDictionary(ViewData) { { "Admin", true }, { "BrowseUrl", "?handler=Browse" } })" />
 </div>
 
+<script src="~/js/dota-browser.js" asp-append-version="true"></script>
 <script>
     function reloadWithToast(message) {
         try { sessionStorage.setItem('adminToast', message || SN.t('Js.Admin.Common.Done')); } catch (e) { }
@@ -61,10 +39,6 @@
             if (m) { sessionStorage.removeItem('adminToast'); showToast(m, 'success'); }
         } catch (e) { }
     })();
-    function showModalEl(id, show) {
-        var el = document.getElementById(id);
-        el.classList.toggle('is-hidden', !show);
-    }
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') { closeDotaBrowse(); } // i18n-ignore: key name
     });
@@ -108,90 +82,7 @@
         }
     }
 
-    // ---- Dota folder browser (server-side, admin only) ----
-    var dotaBrowseSeq = 0, dotaBrowseParent = '', dotaBrowseCurrent = '';
-    function openDotaBrowse() {
-        document.getElementById('dotaPickedExe').value = '';
-        document.getElementById('dotaPickedText').textContent = SN.t('Js.Admin.Dota.NoneSelected');
-        document.getElementById('dotaPickedBtn').disabled = true;
-        showModalEl('dotaBrowse', true);
-        loadDotaDir('');
-    }
-    function closeDotaBrowse() {
-        var el = document.getElementById('dotaBrowse');
-        if (el && !el.classList.contains('is-hidden')) { showModalEl('dotaBrowse', false); dotaBrowseSeq++; }
-    }
-    function dotaBrowseError(text) {
-        var el = document.getElementById('dotaBrowseErr');
-        el.textContent = text || '';
-        el.classList.toggle('is-hidden', !text);
-    }
-    function dotaBrowseUp() {
-        loadDotaDir(dotaBrowseParent);
-    }
-    async function loadDotaDir(path) {
-        var seq = ++dotaBrowseSeq;
-        dotaBrowseError('');
-        try {
-            var resp = await fetch('?handler=Browse&path=' + encodeURIComponent(path || ''), {
-                credentials: 'include',
-                cache: 'no-store',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            });
-            var data = await resp.json();
-            if (seq !== dotaBrowseSeq) return;
-            if (!data || !data.success) {
-                dotaBrowseError(data && data.message ? data.message : SN.t('Js.Admin.Common.OpenFolderFailed'));
-                return;
-            }
-            renderDotaDir(data);
-        } catch (e) {
-            if (seq === dotaBrowseSeq) dotaBrowseError(SN.t('Js.Admin.Common.ServerUnreachable'));
-        }
-    }
-    function renderDotaDir(data) {
-        dotaBrowseCurrent = data.path || '';
-        dotaBrowseParent = data.parent || '';
-        document.getElementById('dotaBrowsePath').textContent = dotaBrowseCurrent || SN.t('Js.Admin.Common.Drives');
-        document.getElementById('dotaBrowseUp').disabled = !dotaBrowseCurrent;
-        var list = document.getElementById('dotaBrowseList');
-        list.textContent = '';
-        if (!data.entries.length) {
-            var empty = document.createElement('li');
-            empty.className = 'ui-empty-row';
-            empty.textContent = SN.t('Js.Admin.Common.NoFolders');
-            list.appendChild(empty);
-        }
-        data.entries.forEach(function (entry) {
-            var li = document.createElement('li');
-            var b = document.createElement('button');
-            b.type = 'button';
-            var isFile = entry.type === 'file';
-            b.className = 'dota-row ' +
-                (isFile ? 'dota-box' : 'dota-box-2');
-            var icon = document.createElement('i');
-            icon.className = 'fas ' + (isFile ? 'fa-file' : entry.type === 'drive' ? 'fa-hdd' : 'fa-folder') + ' dota-box-3';
-            var label = document.createElement('span');
-            label.className = 'dota-box-4';
-            label.textContent = entry.name;
-            b.appendChild(icon);
-            b.appendChild(label);
-            b.onclick = function () { isFile ? pickDotaExe(entry.fullPath) : loadDotaDir(entry.fullPath); };
-            li.appendChild(b);
-            list.appendChild(li);
-        });
-        if (data.truncated) {
-            var more = document.createElement('li');
-            more.className = 'ui-empty-row';
-            more.textContent = SN.t('Js.Admin.Common.ListTruncated');
-            list.appendChild(more);
-        }
-    }
-    function pickDotaExe(fullPath) {
-        document.getElementById('dotaPickedExe').value = fullPath;
-        document.getElementById('dotaPickedText').textContent = fullPath;
-        document.getElementById('dotaPickedBtn').disabled = false;
-    }
+    // ---- Dota folder browser: wwwroot/js/dota-browser.js, markup Pages/Shared/_DotaBrowser.cshtml ----
     function onDotaPathSet(data) {
         if (data && data.success) {
             closeDotaBrowse();
@@ -204,5 +95,6 @@
 </script>
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/components/dota-browser.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/pages/admin-dota.css" asp-append-version="true" />
 }

@@ -44,6 +44,9 @@ fs.writeFileSync(fakeExe, 'x'); fs.writeFileSync(path.join(fakeRoot, 'game', 'do
   fs.writeFileSync(path.join(fakeRoot, 'game', 'dota', 'pak01_dir.vpk'), Buffer.concat([head, tree]));
 }
 
+const brokenRoot = path.join(scratch, 'fake', 'broken dota');
+fs.mkdirSync(path.join(brokenRoot, 'game', 'bin', 'win64'), { recursive: true }); fs.writeFileSync(path.join(brokenRoot, 'game', 'bin', 'win64', 'dota2.exe'), 'x');
+
 const pageErrors = [];
 let failures = 0; const check = (ok, name, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || !extra ? '' : ' :: ' + extra}`); if (!ok) failures++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -82,6 +85,15 @@ async function waitSel(page, selector, tag = 'wait') {
     throw e;
   }
 }
+// Opens the Dota folder browser, jumps to a folder, picks the dota2.exe listed there and presses "Use this".
+async function pickDotaExe(page, root) {
+  await page.click('#dotaChange'); await waitSel(page, '#dotaBrowse:not(.is-hidden)', 'browse');
+  await page.evaluate(d => loadDotaDir(d), path.join(root, 'game', 'bin', 'win64'));
+  await waitSel(page, '#dotaBrowseList button.dota-box', 'browse-file');
+  await page.click('#dotaBrowseList button.dota-box');
+  await page.waitForFunction(() => !document.getElementById('dotaPickedBtn').disabled);
+  await page.click('#dotaPickedBtn');
+}
 async function shot(page, name, full = true) { await page.screenshot({ path: path.join(out, name + '.png'), fullPage: full }); }
 
 async function flow(width, height, mobile, run) {
@@ -92,9 +104,10 @@ async function flow(width, height, mobile, run) {
   const tag = `${width}`;
   await page.goto(base + '/setup', { waitUntil: 'networkidle0' });
   await waitSel(page, '#step-1:not([hidden])', 'start'); await sleep(450);
-  check(await page.evaluate(() => !document.getElementById('codeInput') && !!document.getElementById('startBtn') && !document.getElementById('usernameInput').offsetParent), `step 1 @${width}: the wizard opens at the summary, with no form and no code field`);
+  check(await page.evaluate(() => !document.getElementById('codeInput') && !!document.getElementById('startBtn') && !document.getElementById('usernameInput').offsetParent), `step 1 @${width}: the wizard opens at the welcome, with no form and no code field`);
   check(await page.evaluate(() => document.querySelectorAll('.wiz-dotitem').length === 5 && document.getElementById('wizCaption').textContent.includes('Step 1 of 5')), `step 1 @${width}: five steps, caption "Step 1 of 5"`);
   check(await page.evaluate(() => document.activeElement && document.activeElement.id === 'h-1'), `step 1 @${width}: focus moves to the step heading`);
+  check(await page.evaluate(() => document.querySelectorAll('.setup-feature').length === 3 && document.querySelectorAll('.setup-feature i').length === 3 && !!document.querySelector('.setup-welcome-time')), `step 1 @${width}: the welcome shows three feature rows with icons and the time hint`);
   await shot(page, `${tag}-1-summary`); await layout(page, 'step 1', width);
   await page.click('#startBtn'); await waitSel(page, '#step-2:not([hidden])', 'admin'); await sleep(450);
   check(await page.evaluate(() => document.activeElement && document.activeElement.id === 'h-2'), `step 2 @${width}: Start moves focus to the administrator heading`);
@@ -131,16 +144,24 @@ async function flow(width, height, mobile, run) {
   check(await page.evaluate(() => document.activeElement && document.activeElement.id === 'h-4'), `step 4 @${width}: focus moves to the Dota heading`);
   await shot(page, `${tag}-4-dota`); await layout(page, 'step 4', width);
 
-  // Dota: a bad path shows the error; a valid dota2.exe shows the detected version and the loaded items
-  await page.type('#dotaExeInput', path.join(scratch, 'nowhere', 'dota2.exe')); await page.click('#dotaAdd');
-  await page.waitForFunction(() => !document.getElementById('dotaError').classList.contains('is-hidden'), { timeout: 8000 });
-  check(await page.$eval('#dotaError', e => e.textContent.trim().length > 0) && await page.$eval('#dotaNext', e => e.classList.contains('is-hidden')), `step 4 @${width}: an invalid path shows an error and does not offer Next`);
-  await shot(page, `${tag}-4b-dota-error`);
-  await page.$eval('#dotaExeInput', e => { e.value = ''; }); await page.type('#dotaExeInput', fakeExe); await page.click('#dotaAdd');
-  try { await page.waitForFunction(() => document.querySelectorAll('#dotaStatus li').length === 2 && /heroes loaded/.test(document.getElementById('dotaStatus').textContent), { timeout: 15000 }); } catch (e) { console.log('DEBUG dota', await page.evaluate(() => document.getElementById('dotaStatus').textContent + ' | ' + document.getElementById('dotaError').textContent + ' | ' + document.getElementById('dotaExeInput').value), output.slice(-600)); throw e; }
-  const dotaText = await page.$eval('#dotaStatus', e => e.textContent);
-  check(/5000/.test(dotaText) && /1 heroes/.test(dotaText) && await page.$eval('#dotaError', e => e.classList.contains('is-hidden')) && await page.$eval('#dotaNext', e => !e.classList.contains('is-hidden')), `step 4 @${width}: a valid dota2.exe shows the detected version and the loaded items`);
-  await shot(page, `${tag}-4c-dota-added`); await layout(page, 'step 4', width);
+  // Dota: the same folder browser as the admin page; a dota2.exe without its pak is refused inside the dialog, a valid install shows the version and enables the items
+  check(await page.evaluate(() => !document.getElementById('dotaExeInput') && document.getElementById('dotaLoadItems').disabled && document.getElementById('dotaNext').classList.contains('is-hidden')), `step 4 @${width}: no path yet: the items button is disabled and Next is hidden`);
+  check(await page.evaluate(() => { var d = document.getElementById('dotaDetected'); return d.classList.contains('is-hidden') || (document.getElementById('dotaDetectedPath').textContent.length > 0 && /Not configured/.test(document.getElementById('dotaExeText').textContent)); }), `step 4 @${width}: a detected install is only suggested, never applied`);
+  await pickDotaExe(page, brokenRoot);
+  await page.waitForFunction(() => !document.getElementById('dotaBrowseErr').classList.contains('is-hidden'), { timeout: 8000 });
+  check(await page.$eval('#dotaBrowseErr', e => e.textContent.trim().length > 0) && await page.$eval('#dotaNext', e => e.classList.contains('is-hidden')) && await page.$eval('#dotaBrowse', e => !e.classList.contains('is-hidden')), `step 4 @${width}: an invalid install shows the error in the dialog and sets nothing`);
+  await shot(page, `${tag}-4b-dota-browse-error`);
+  await page.evaluate(d => loadDotaDir(d), path.join(fakeRoot, 'game', 'bin', 'win64'));
+  await waitSel(page, '#dotaBrowseList button.dota-box', 'browse-file2'); await page.click('#dotaBrowseList button.dota-box');
+  await page.waitForFunction(() => !document.getElementById('dotaPickedBtn').disabled);
+  await shot(page, `${tag}-4c-dota-browse`); await layout(page, 'step 4', width);
+  await page.click('#dotaPickedBtn');
+  await page.waitForFunction(() => document.getElementById('dotaBrowse').classList.contains('is-hidden') && document.getElementById('dotaVersionText').textContent === '5000', { timeout: 8000 });
+  check(await page.$eval('#dotaExeText', e => e.textContent) === fakeExe && await page.$eval('#dotaLoadItems', e => !e.disabled) && await page.$eval('#dotaNext', e => !e.classList.contains('is-hidden')), `step 4 @${width}: a valid dota2.exe shows its path and the detected client version, enables the items button and Next`);
+  await page.click('#dotaLoadItems');
+  try { await page.waitForFunction(() => document.getElementById('dotaHeroCount').textContent === '1', { timeout: 15000 }); } catch (e) { console.log('DEBUG dota items', await page.evaluate(() => document.getElementById('dotaItemsError').textContent), output.slice(-600)); throw e; }
+  check(await page.$eval('#dotaItemCount', e => e.textContent) === '0' && await page.$eval('#dotaItemsError', e => e.classList.contains('is-hidden')), `step 4 @${width}: the items load and the counts are shown`);
+  await shot(page, `${tag}-4d-dota-loaded`); await layout(page, 'step 4', width);
   await page.click('#dotaNext'); await waitSel(page, '#step-5:not([hidden])', 'n3'); await sleep(600);
   check(await page.$eval('#sumDota', e => e.textContent) === fakeExe && await page.$eval('#sumDotaDetail', e => /5000/.test(e.textContent)), `review @${width}: the Dota path and version are listed`);
   await shot(page, `${tag}-5-review`); await layout(page, 'step 5', width);
@@ -153,7 +174,7 @@ async function flow(width, height, mobile, run) {
   await page.type('#passwordInput', 'correct horse battery'); await page.type('#confirmInput', 'correct horse battery');
   await page.keyboard.press('Enter'); await waitSel(page, '#step-3:not([hidden])', 'n4');
   await page.click('#networkSkip'); await waitSel(page, '#step-4:not([hidden])', 'n5'); await sleep(300);
-  check(await page.$eval('#dotaExeInput', e => e.value) === fakeExe, `step 4 @${width}: the added path is kept across a reload`);
+  check(await page.$eval('#dotaExeText', e => e.textContent) === fakeExe, `step 4 @${width}: the chosen path is kept across a reload`);
   await page.click('#dotaSkip'); await waitSel(page, '#step-5:not([hidden])', 'n6'); await sleep(500);
   check(await page.$eval('#sumNet', e => e.textContent.includes('Not changed')), `review @${width}: a skipped network step is shown as unchanged`);
   await page.click('[data-edit="2"]'); await waitSel(page, '#step-2:not([hidden])', 'n7'); check((await page.$eval('#wizCaption', e => e.textContent)).includes('Step 2 of 5'), `review @${width}: Edit goes back to its step`);
@@ -190,8 +211,9 @@ try {
   await page.type('#usernameInput', 'owner360'); await page.type('#passwordInput', 'correct horse battery'); await page.type('#confirmInput', 'correct horse battery'); await page.keyboard.press('Enter');
   await page.waitForSelector('#step-3:not([hidden])'); await sleep(800); await layout(page, 'step 3', 360); await shot(page, '360-3-network');
   await page.click('#networkSkip'); await page.waitForSelector('#step-4:not([hidden])'); await sleep(300); await layout(page, 'step 4', 360); await shot(page, '360-4-dota');
-  await page.type('#dotaExeInput', fakeExe); await page.click('#dotaAdd');
-  await page.waitForFunction(() => /heroes loaded/.test(document.getElementById('dotaStatus').textContent), { timeout: 15000 }); await layout(page, 'step 4', 360); await shot(page, '360-4b-dota-added');
+  await pickDotaExe(page, fakeRoot);
+  await page.waitForFunction(() => document.getElementById('dotaVersionText').textContent === '5000', { timeout: 8000 });
+  await page.click('#dotaLoadItems'); await page.waitForFunction(() => document.getElementById('dotaHeroCount').textContent === '1', { timeout: 15000 }); await layout(page, 'step 4', 360); await shot(page, '360-4b-dota-loaded');
   await page.click('#dotaNext'); await page.waitForSelector('#step-5:not([hidden])'); await sleep(300); await layout(page, 'step 5', 360); await shot(page, '360-5-review');
   await page.click('#finishBtn'); await page.waitForSelector('#doneView:not(.is-hidden)'); await sleep(700); await layout(page, 'done', 360); await shot(page, '360-6-done');
   await page.close();

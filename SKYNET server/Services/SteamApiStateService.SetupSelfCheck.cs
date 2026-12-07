@@ -232,6 +232,30 @@ public sealed partial class SteamApiStateService
         var brokenPak = dotaService.ImportDotaCosmeticsAfterUpdate();
         Check(!brokenPak.Success && brokenPak.Message.Length > 0 && !brokenPak.Message.Contains("not a vpk"), "Dota step: a damaged pak fails the item load with a short error and never echoes file contents");
 
+        // ---- 3c. detecting an existing Dota 2 install (no registry, no real Steam: fake folders) ----------------------------------
+        var steamRoot = Path.Combine(scratch, "fake-steam");
+        var libraryB = Path.Combine(scratch, "fake-library-b");
+        Directory.CreateDirectory(Path.Combine(steamRoot, "steamapps", "common"));
+        Directory.CreateDirectory(Path.Combine(libraryB, "steamapps", "common", "dota 2 beta", "game", "bin", "win64"));
+        File.WriteAllText(Path.Combine(libraryB, "steamapps", "common", "dota 2 beta", "game", "bin", "win64", "dota2.exe"), "x");
+        File.WriteAllText(Path.Combine(steamRoot, "steamapps", "libraryfolders.vdf"),
+            "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"" + steamRoot.Replace("\\", "\\\\") + "\"\n\t}\n\t\"1\"\n\t{\n\t\t\"path\"\t\t\"" + libraryB.Replace("\\", "\\\\") + "\"\n\t}\n}\n");
+        var detected = DotaInstallDetector.Detect(Array.Empty<string>(), new[] { steamRoot });
+        Check(detected == Path.Combine(libraryB, "steamapps", "common", "dota 2 beta") && File.Exists(DotaInstallDetector.ExePath(detected!)), "detection: a Dota 2 in a second Steam library (read from libraryfolders.vdf) is found");
+        Directory.CreateDirectory(Path.Combine(libraryB, "steamapps"));
+        File.WriteAllText(Path.Combine(libraryB, "steamapps", "appmanifest_570.acf"), "\"AppState\"\n{\n\t\"installdir\"\t\t\"custom folder\"\n}\n");
+        var customDir = Path.Combine(libraryB, "steamapps", "common", "custom folder", "game", "bin", "win64");
+        Directory.CreateDirectory(customDir);
+        File.WriteAllText(Path.Combine(customDir, "dota2.exe"), "x");
+        Check(DotaInstallDetector.Detect(Array.Empty<string>(), new[] { steamRoot }) == Path.Combine(libraryB, "steamapps", "common", "custom folder"), "detection: the install folder named in appmanifest_570.acf wins over the default folder name");
+        var registered = Path.Combine(scratch, "registered-dota");
+        Directory.CreateDirectory(Path.Combine(registered, "game", "bin", "win64"));
+        File.WriteAllText(Path.Combine(registered, "game", "bin", "win64", "dota2.exe"), "x");
+        Check(DotaInstallDetector.Detect(new[] { string.Empty, Path.Combine(scratch, "gone"), registered }, new[] { steamRoot }) == registered, "detection: a location Steam registered is used first; empty and missing ones are skipped");
+        Check(DotaInstallDetector.Detect(Array.Empty<string>(), new[] { Path.Combine(scratch, "no-steam") }) == null && DotaInstallDetector.Detect(Array.Empty<string>(), Array.Empty<string>()) == null, "detection: nothing found => null, no exception");
+        File.WriteAllText(Path.Combine(steamRoot, "steamapps", "libraryfolders.vdf"), "\"libraryfolders\" { garbage \u0000 \"path\" \"Z:\\\\nowhere\" }");
+        Check(DotaInstallDetector.Detect(Array.Empty<string>(), new[] { steamRoot }) == null, "detection: a damaged libraryfolders.vdf is tolerated");
+
         // ---- 4. rules ------------------------------------------------------------------------------------------------
         Check(SetupRules.ValidateUsername("ab") != null && SetupRules.ValidateUsername(new string('a', 33)) != null && SetupRules.ValidateUsername("bad name") != null && SetupRules.ValidateUsername("a/b") != null && SetupRules.ValidateUsername("ñandú") != null, "usernames: too short, too long, spaces, slashes and non-ASCII are refused");
         Check(SetupRules.ValidateUsername("  Good.Name_1-x ") == null && SetupRules.ValidateUsername("abc") == null && SetupRules.ValidateUsername(new string('a', 32)) == null, "usernames: 3-32 of letters, digits, dot, underscore, dash (trimmed) are accepted");

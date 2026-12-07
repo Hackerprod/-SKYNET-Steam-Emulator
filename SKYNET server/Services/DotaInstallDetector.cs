@@ -13,10 +13,19 @@ public static class DotaInstallDetector
     private const string DotaAppId = "570";
     private const string DefaultInstallDir = "dota 2 beta";
 
-    public static string? Detect()
+    public static string? Detect() => Detect(FindRegisteredInstallLocations(), FindSteamRoots());
+
+    /// <summary>The path of dota2.exe inside a Dota 2 root.</summary>
+    public static string ExePath(string root) => Path.Combine(root, "game", "bin", "win64", "dota2.exe");
+
+    /// <summary>
+    /// The detection on given inputs (the install locations Steam registered and the Steam folders to read libraries from), so it can be
+    /// checked without a registry or a real Steam. <see cref="Detect()"/> feeds it from the registry and the environment.
+    /// </summary>
+    internal static string? Detect(IEnumerable<string> registeredLocations, IEnumerable<string> steamRoots)
     {
         // Steam writes an uninstall entry for every installed game with its folder; it is the most direct source.
-        foreach (var registered in FindRegisteredInstallLocations())
+        foreach (var registered in registeredLocations)
         {
             if (HasGameExecutable(registered))
             {
@@ -24,7 +33,7 @@ public static class DotaInstallDetector
             }
         }
 
-        foreach (var steamRoot in FindSteamRoots())
+        foreach (var steamRoot in steamRoots)
         {
             foreach (var library in FindLibraries(steamRoot))
             {
