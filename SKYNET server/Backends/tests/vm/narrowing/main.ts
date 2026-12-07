@@ -10,6 +10,32 @@ function positiveInt(doc: Record<string, unknown>): number | null {
     return typeof v === "number" && Math.floor(v) === v && v > 0 ? v : null;
 }
 
+// A conditional of undefined and an `unknown` read is `unknown`, and the typeof guard narrows it afterwards (RT-134).
+function pick(o: Record<string, unknown>, key: string): unknown {
+    return o[key];
+}
+
+function queueSeconds(body: Record<string, unknown> | null): number {
+    const waited = body == null ? undefined : pick(body, "timeInQueue");
+    return typeof waited === "number" && waited >= 0 && waited < 86400 ? Math.floor(waited) : 0;
+}
+
+// A string parameter shape: the value of a conditional read, tested and then used as a string.
+function nameLength(body: Record<string, unknown> | null): number {
+    const name = body == null ? undefined : pick(body, "name");
+    if (typeof name !== "string" || name.length === 0) {
+        return -1;
+    }
+    return name.length;
+}
+
+// A number shape: a whole season, 0 otherwise.
+function seasonOf(body: Record<string, unknown> | null): number {
+    const seasonValue = body == null ? undefined : pick(body, "season");
+    const season: number = typeof seasonValue === "number" && Math.floor(seasonValue) === seasonValue ? seasonValue : 0;
+    return season;
+}
+
 class Item {
     n: number = 1;
 }
@@ -386,6 +412,29 @@ export async function run(): Promise<string> {
             positiveInt({ RoomLeader: 2.5 }) === null &&
             positiveInt({ RoomLeader: "x" }) === null &&
             positiveInt({ RoomLeader: -4 }) === null
+    );
+    check(
+        "typeof guard on a conditional read of unknown (number)",
+        queueSeconds(null) === 0 &&
+            queueSeconds({}) === 0 &&
+            queueSeconds({ timeInQueue: 12.7 }) === 12 &&
+            queueSeconds({ timeInQueue: -1 }) === 0 &&
+            queueSeconds({ timeInQueue: 86400 }) === 0 &&
+            queueSeconds({ timeInQueue: "5" }) === 0
+    );
+    check(
+        "typeof guard on a conditional read of unknown (string)",
+        nameLength(null) === -1 &&
+            nameLength({ name: "" }) === -1 &&
+            nameLength({ name: 4 }) === -1 &&
+            nameLength({ name: "abc" }) === 3
+    );
+    check(
+        "typeof guard on a conditional read of unknown (season)",
+        seasonOf(null) === 0 &&
+            seasonOf({ season: 3 }) === 3 &&
+            seasonOf({ season: 2.5 }) === 0 &&
+            seasonOf({ season: "3" }) === 0
     );
     return summarize();
 }

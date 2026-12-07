@@ -42,20 +42,20 @@ function takenBy(name: string): number | null {
 export const handleNameAvailable = secured((req) => {
     const body = bodyObject(req);
     const name = body == null ? undefined : pick(body, "name");
-    if (typeof name !== "string" || !validName(name as string)) {
+    if (typeof name !== "string" || !validName(name)) {
         return ok({ result: 2 });
     }
-    return ok({ result: takenBy(name as string) != null || reserved(name as string) ? 1 : 0 });
+    return ok({ result: takenBy(name) != null || reserved(name) ? 1 : 0 });
 });
 
 // UpdateUserNameResponse.Result: 1 success, 5 same name, 8 duplicate. No token is consumed.
 export const handleNameChange = secured((req, session) => {
     const body = bodyObject(req);
     const name = body == null ? undefined : pick(body, "newName");
-    if (typeof name !== "string" || !validName(name as string)) {
+    if (typeof name !== "string" || !validName(name)) {
         return errorReply(400, "invalid name");
     }
-    const wanted = name as string;
+    const wanted = name;
     if (wanted === session.account.name) {
         return ok({ result: 5 });
     }
@@ -91,17 +91,17 @@ function setting(field: "title" | "picture" | "displayFlags", bodyField: string)
     return secured((req, session) => {
         const body = bodyObject(req);
         const value = body == null ? undefined : pick(body, bodyField);
-        if (typeof value !== "number" || Math.floor(value as number) !== value || (value as number) < 0) {
+        if (typeof value !== "number" || Math.floor(value) !== value || value < 0) {
             return errorReply(400, "invalid request");
         }
-        if ((value as number) > 2147483647) {
+        if (value > 2147483647) {
             return errorReply(400, "invalid request");
         }
         const account = loadAccount(session.userId);
         if (account == null) {
             return errorReply(404, "account data missing");
         }
-        account[field] = value as number;
+        account[field] = value;
         store.put("accounts", String(session.userId), account);
         return ok({});
     });

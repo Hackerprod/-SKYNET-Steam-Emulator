@@ -15,10 +15,7 @@ export const handleMatchmakingTicket = secured(() => ok({ matchmakingTicket: tok
 export const handleQueue = secured((req) => {
     const body = bodyObject(req);
     const waited = body == null ? undefined : pick(body, "timeInQueue");
-    const seconds =
-        typeof waited === "number" && (waited as number) >= 0 && (waited as number) < 86400
-            ? Math.floor(waited as number)
-            : 0;
+    const seconds = typeof waited === "number" && waited >= 0 && waited < 86400 ? Math.floor(waited) : 0;
     return okStream([{ timeInQueue: seconds, regionAvailable: false }]);
 });
 

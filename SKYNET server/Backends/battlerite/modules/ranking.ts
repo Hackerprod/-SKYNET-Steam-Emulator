@@ -135,10 +135,7 @@ export const handleTeamCreate = secured((req, session) => {
     const body = bodyObject(req);
     const members = idsOf(body, "members");
     const seasonValue = body == null ? undefined : pick(body, "season");
-    const season =
-        typeof seasonValue === "number" && Math.floor(seasonValue as number) === seasonValue
-            ? (seasonValue as number)
-            : 0;
+    const season = typeof seasonValue === "number" && Math.floor(seasonValue) === seasonValue ? seasonValue : 0;
     if (members.indexOf(session.userId) < 0) {
         members.push(session.userId);
     }
@@ -250,8 +247,8 @@ export const handleLeaderboard = secured((req) => {
     const body = bodyObject(req);
     const startValue = body == null ? undefined : pick(body, "start");
     const endValue = body == null ? undefined : pick(body, "end");
-    const start = typeof startValue === "number" ? Math.max(0, Math.floor(startValue as number)) : 0;
-    const end = typeof endValue === "number" ? Math.floor(endValue as number) : start + 10;
+    const start = typeof startValue === "number" ? Math.max(0, Math.floor(startValue)) : 0;
+    const end = typeof endValue === "number" ? Math.floor(endValue) : start + 10;
     const rows: { id: string }[] = store.list("teams", "", MAX_LEADERBOARD_TEAMS);
     const ids = rows.map((r) => Number(r.id)).sort((a, b) => a - b);
     const entries: { teamId: number }[] = [];

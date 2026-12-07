@@ -24,7 +24,7 @@ function keyShapeOk(key: unknown): boolean {
     if (typeof key !== "string") {
         return false;
     }
-    const text = key as string;
+    const text = key;
     if (text.length < 1 || text.length > MAX_KEY_CHARS) {
         return false;
     }
@@ -92,7 +92,7 @@ export function handleRefresh(req: BackendRequest): BackendResponse {
         recordFailure(ip);
         return errorReply(400, "invalid request");
     }
-    const refreshed = refreshSession(userId, token as string, config, time.nowMs());
+    const refreshed = refreshSession(userId, token, config, time.nowMs());
     if (refreshed == null) {
         recordFailure(ip);
         return errorReply(401, "invalid refresh token");
@@ -113,11 +113,11 @@ export function handleValidate(req: BackendRequest): BackendResponse {
         return errorReply(400, "invalid request");
     }
     const now = time.nowMs();
-    const session = sessionFor(secret as string, now);
+    const session = sessionFor(secret, now);
     if (session == null) {
         recordFailure(ip);
         return errorReply(401, "invalid session");
     }
     // The refresh token is a secret that is never stored, so a validation cannot return it.
-    return ok(toWireSession(secret as string, "", secondsLeft(session.h, now), session.userId));
+    return ok(toWireSession(secret, "", secondsLeft(session.h, now), session.userId));
 }

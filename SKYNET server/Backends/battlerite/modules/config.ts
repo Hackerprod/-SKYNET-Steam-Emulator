@@ -66,7 +66,7 @@ function text(raw: Record<string, unknown>, key: string, fallback: string, maxCh
 
 function flag(raw: Record<string, unknown>, key: string, fallback: boolean): boolean {
     const value = raw[key];
-    return typeof value === "boolean" ? (value as boolean) : fallback;
+    return typeof value === "boolean" ? value : fallback;
 }
 
 // Rows of an operator list: null (use the default) when it is not an array or is longer than the cap.
