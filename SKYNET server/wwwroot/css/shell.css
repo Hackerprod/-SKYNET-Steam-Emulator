@@ -413,12 +413,12 @@
   right: 1rem;
   top: 1rem;
   z-index: 100;
-  width: 100%;
   max-width: 24rem;
   pointer-events: none;
 }
 @media (min-width: 640px) {
   .sn-toast {
+    width: 100%;
     left: auto;
     right: 1.5rem;
     top: 1.5rem;
