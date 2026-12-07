@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Hot-loadable GC protobuf contracts: the same generated C# the server compiles, built alone into a small DLL
+    (GC/<appId>/contracts/<name>.dll) that a gc.json contract source can list after "server".
+    Built by GC/tools/update-contracts.ps1, which passes ContractsAssemblyName (a unique name per build).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <ContractsSourceDir Condition="'$(ContractsSourceDir)' == ''">$(MSBuildThisFileDirectory)..\..\..\Services\GameCoordinator\Generated\</ContractsSourceDir>
+    <!-- ContractsServerSources=false: only ContractsSourceDir is compiled (the GC self-check builds a tiny test DLL that way). -->
+    <AssemblyName Condition="'$(ContractsAssemblyName)' != ''">$(ContractsAssemblyName)</AssemblyName>
+    <!-- Only the contracts DLL is wanted next to the manifest: protobuf-net comes from the server. -->
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NoWarn>$(NoWarn);CS8618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ContractsSourceDir)**\*.cs" />
+    <!-- Hand-written contracts that live in the server project: compiled here too so the DLL is the complete contract set. -->
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\..\Services\GameCoordinator\LegacyDotaGcContracts.cs" Condition="'$(ContractsServerSources)' != 'false'" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\..\Certificate\NetworkingCertMessages.cs" Condition="'$(ContractsServerSources)' != 'false'" />
+    <PackageReference Include="protobuf-net" Version="3.2.56" />
+  </ItemGroup>
+</Project>

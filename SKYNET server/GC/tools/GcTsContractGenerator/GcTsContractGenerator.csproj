@@ -5,4 +5,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- A contracts DLL (GC/tools/DotaContracts) has no deps.json: its protobuf-net resolves to this one. -->
+    <PackageReference Include="protobuf-net" Version="3.2.56" />
+  </ItemGroup>
 </Project>

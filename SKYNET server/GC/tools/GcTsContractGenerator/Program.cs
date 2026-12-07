@@ -16,6 +16,7 @@ var manifest = ReadJson<AppManifest>(manifestFullPath) ?? new AppManifest();
 var loadContext = new ContractLoadContext(assemblyFullPath);
 var defaultAssembly = loadContext.LoadFromAssemblyPath(assemblyFullPath);
 var loadableTypes = LoadContractTypes(options, appRootFullPath, manifest, loadContext, defaultAssembly)
+    .Distinct()
     .ToList();
 
 var protoTypes = loadableTypes

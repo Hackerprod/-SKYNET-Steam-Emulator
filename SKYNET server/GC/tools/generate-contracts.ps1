@@ -73,8 +73,15 @@ if ([string]::IsNullOrWhiteSpace($RoutesPath)) {
     $RoutesPath = Resolve-AppRelativePath $appRoot $relative "routes"
 }
 
-if (!(Test-Path -LiteralPath $AssemblyPath -PathType Leaf)) {
+if (!$PSBoundParameters.ContainsKey("AssemblyPath")) {
+    # The server DLL is rebuilt every time (incremental, a no-op when nothing changed): a stale DLL would
+    # silently regenerate the old contracts. Pass -AssemblyPath to generate from a given DLL instead
+    # (GC/tools/update-contracts.ps1 passes the contracts DLL it just built).
     dotnet build $ServerProject -c $Configuration --no-restore /nodeReuse:false
+    if ($LASTEXITCODE -ne 0) { throw "server build failed" }
+}
+if (!(Test-Path -LiteralPath $AssemblyPath -PathType Leaf)) {
+    throw "contracts assembly was not found: $AssemblyPath"
 }
 
 $generatorProject = Join-Path $PSScriptRoot "GcTsContractGenerator\GcTsContractGenerator.csproj"

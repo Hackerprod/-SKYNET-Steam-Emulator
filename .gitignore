@@ -430,3 +430,7 @@ runtime
 
 # Game data imported into a deployed backend module (never committed, never packaged)
 SKYNET server/Backends/*/fixtures/gamedata/
+
+# Built hot-loadable GC contracts DLLs (GC/tools/update-contracts.ps1); never committed
+SKYNET server/GC/*/contracts/*.dll
+SKYNET server/GC/*/contracts/*.dll.tmp
