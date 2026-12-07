@@ -50,7 +50,7 @@ export const handleLootboxOpen = secured((req, session) => {
     const type = body == null ? null : safeId(pick(body, "stackableId"));
     const modId = body == null ? undefined : pick(body, "modId");
     const inventory = loadInventory(session.userId);
-    if (type == null || inventory == null || typeof modId !== "string" || (modId as string).length === 0) {
+    if (type == null || inventory == null || typeof modId !== "string" || modId.length === 0) {
         return errorReply(400, "invalid request");
     }
     const refused = {
@@ -74,7 +74,7 @@ export const handleLootboxOpen = secured((req, session) => {
     if (reward != null && amountOf(inventory, paidType) + paidAmount > MAX_STACK) {
         return ok(refused);
     }
-    if (!firstTime(inventory, modId as string)) {
+    if (!firstTime(inventory, modId)) {
         return ok(refused);
     }
     const mods: PlayerStackableData[] = [modification(type, -1)];
@@ -111,7 +111,7 @@ export const handleRewardsGet = secured((req) => {
     const rewards: unknown[] = [];
     if (Array.isArray(raw)) {
         for (const guid of raw as unknown[]) {
-            if (typeof guid === "string" && (guid as string).length <= 64 && rewards.length < MAX_LIST) {
+            if (typeof guid === "string" && guid.length <= 64 && rewards.length < MAX_LIST) {
                 rewards.push({ guid: guid, stackables: [] });
             }
         }
@@ -153,7 +153,7 @@ function fileName(req: BackendRequest): string | null {
     if (typeof name !== "string") {
         return null;
     }
-    const text = name as string;
+    const text = name;
     return text.length >= 1 && text.length <= MAX_FILE_NAME_CHARS && /^[A-Za-z0-9._-]+$/.test(text) ? text : null;
 }
 
@@ -161,7 +161,7 @@ export const handleStorageSave = secured((req, session) => {
     const name = fileName(req);
     const body = bodyObject(req);
     const content = body == null ? undefined : pick(body, "content");
-    if (name == null || typeof content !== "string" || (content as string).length > MAX_FILE_CHARS) {
+    if (name == null || typeof content !== "string" || content.length > MAX_FILE_CHARS) {
         return errorReply(400, "invalid request");
     }
     const prefix = String(session.userId) + "/";
@@ -172,7 +172,7 @@ export const handleStorageSave = secured((req, session) => {
     ) {
         return errorReply(507, "storage full");
     }
-    const doc: FileDoc = { content: content as string };
+    const doc: FileDoc = { content: content };
     store.put("storage", id, doc);
     return ok({});
 });
