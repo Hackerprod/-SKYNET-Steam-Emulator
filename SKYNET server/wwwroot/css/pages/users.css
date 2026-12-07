@@ -363,34 +363,6 @@
   border-color: rgba(59,130,246,.3);
 }
 
-.users-add {
-  width: 100%;
-  padding: .75rem 1rem;
-}
-@media (min-width: 768px) {
-  .users-add {
-    width: 24rem;
-  }
-}
-
-.users-add-summary {
-  cursor: pointer;
-  font-size: .875rem;
-  font-weight: 700;
-  color: #ccc;
-}
-
-.users-add-form {
-  display: flex;
-  gap: .5rem;
-  margin-top: .75rem;
-}
-
-.users-add-field {
-  flex: 1 1 0%;
-  min-width: 0;
-}
-
 .users-presence {
   margin-top: .125rem;
   overflow: hidden;
