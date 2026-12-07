@@ -636,6 +636,26 @@ same semantics, limits and error contract as `beDb*`, over the same `backends.db
 Backends page lists and deletes backend modules only, so it does not show or remove `gc:<appId>` documents. A write is not
 transactional with the Dota stores.
 
+## Export and import
+
+The Backends page imports a module from a zip, and the module page exports it as `backend-<id>.zip` and rolls back to the previous
+version. The zip holds one top folder named like the module id with its `.ts`, `.json` and `.md` files and the `.txt` bodies under
+`fixtures/`; `fixtures/gamedata` (imported game data) is never exported, and no `.dll` is accepted. The shared `Backends/framework` is
+not part of a module: it belongs to the server build, so keep it compatible (`entryVersion` in `backend.json` marks the module layout).
+
+An import goes through the same checks and swap as a Game Coordinator (see `GC/README.md`, "Export and import"): hardened zip
+reading, path, size and ratio rules, `backend.json` through the catalog loader, the syntax of every `.ts` file, then the old folder is
+renamed aside and the new one in, the newest 3 old versions are kept under `Data\Plugins\previous`, and `node_modules`, `bin`, `obj`
+and `Data` stay with the live folder.
+
+Limits:
+
+- The catalog reloads the module by itself when its files change; there is a moment between the two renames (milliseconds) in which
+  a request for its hosts is not claimed and is forwarded to the real service.
+- Nothing is built or type-checked on import; a compile error shows as the module's error row and Rollback undoes the import.
+- Files the zip cannot carry (a fixture that is not `.txt`, lint configs, scripts) are not exported, and an import removes them from
+  the folder (they stay in the previous version, as does imported game data).
+
 ## Testing
 
 ```powershell

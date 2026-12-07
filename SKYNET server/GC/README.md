@@ -229,6 +229,36 @@ Limits:
 - `generate-contracts.ps1` rebuilds the server before reading it (or reads the DLL given with `-AssemblyPath`), so the
   generated TypeScript never comes from a stale build.
 
+## Export and import
+
+The Coordinators card of the admin page exports a coordinator as `gc-<appId>.zip`, imports such a zip (replacing `GC/<appId>` or
+creating it) and rolls back to the previous version. The zip holds one top folder named like the app id with the `.ts`, `.json`
+and `.md` files and `contracts/*.dll`; `node_modules`, `bin`, `obj` and `Data` never travel and stay with the live folder through an
+import or a rollback. `tests/` is left out unless the export is asked with `&tests=true`.
+
+An import is checked before anything changes: path rules shared with the Workshop (no traversal, rooted or stream names, no case
+duplicates, no links), size, entry-count and compression-ratio caps counted on the bytes really inflated, the extension allowlist
+(a `.dll` only as `contracts/<name>.dll`, and it must be a .NET assembly), the manifest through the same loader the server uses
+(including `entryVersion`), the entry point, a listed contracts DLL being in the package, and the syntax of every `.ts` file with
+the runtime's own parser. The zip is unpacked under `Data\Plugins\staging`, then the swap renames the old folder aside and the new
+one into place and keeps the old one under `Data\Plugins\previous` (the newest 3; the live folder is never one of them). Rollback
+swaps the newest previous version back, so it can be undone the same way.
+
+The swap runs under the coordinator switch lock: an enabled coordinator is unloaded (after its message in flight) and rebuilt by its
+next message, a disabled one stays disabled. An interrupted swap is repaired at the next start from the folders left behind.
+
+Limits:
+
+- Nothing is built or type-checked on import (no npm, no `tsc`); a type or runtime error shows as the coordinator's error row and
+  Rollback undoes the import.
+- A message that arrives during the swap (well under a second) gets no answer, as when the coordinator is disabled; a live match
+  switches to the new version with its next message.
+- The folder is replaced as a whole: files the zip cannot carry (lint and format configs, `.ps1` tools, other binaries) are not
+  exported, and an import removes them from the live folder (they stay in the previous version).
+- A contracts DLL is code that runs inside the server process and, once loaded, stays loaded until restart (see the contracts DLL
+  limits above): import zips only from sources you trust.
+- A folder that cannot be renamed because a file inside is open is retried for about 1.5 s and then the import fails with nothing changed.
+
 ## Local Tools
 
 - `SKYNET server/GC/tools/generate-contracts.ps1`: regenerates an app's generated
