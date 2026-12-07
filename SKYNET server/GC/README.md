@@ -219,6 +219,11 @@ Limits:
   `LegacyDotaGcContracts.cs` used by C# still need a server build; the DLL does not replace what the server compiled in.
 - The default load context cannot unload assemblies. Each build has its own assembly name and every replaced DLL stays
   loaded (a few MB) until the server restarts.
+- The DLL is read from the app's own `contracts` folder and is not copied to `bin` or the published package. A DLL listed
+  in `gc.json` but missing or unreadable makes that app's coordinator fail until it is fixed (there is no fallback to
+  the server types), and going back to an older DLL with the same assembly name needs a restart.
+- If `update-contracts.ps1` fails after writing the DLL, a running server already uses the new contracts while `dota.ts`
+  is still the old one; run it again.
 - `generate-contracts.ps1` rebuilds the server before reading it (or reads the DLL given with `-AssemblyPath`), so the
   generated TypeScript never comes from a stale build.
 

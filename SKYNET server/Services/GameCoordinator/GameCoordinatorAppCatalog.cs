@@ -253,10 +253,10 @@ public sealed class GameCoordinatorAppCatalog
                 using var stream = new MemoryStream(File.ReadAllBytes(path));
                 assembly = AssemblyLoadContext.Default.LoadFromStream(stream);
             }
-            catch (Exception ex) when (ex is InvalidOperationException or FileLoadException or BadImageFormatException)
+            catch (Exception ex) when (ex is InvalidOperationException or FileLoadException or BadImageFormatException or IOException)
             {
                 throw new InvalidOperationException(
-                    $"GC contracts DLL {path} could not be loaded ({ex.Message}). A rebuilt DLL needs a new assembly name.", ex);
+                    $"GC contracts DLL {path} could not be loaded ({ex.Message}). If the file is complete, a rebuilt DLL needs a new assembly name.", ex);
             }
 
             ContractDlls[path] = (file.Length, file.LastWriteTimeUtc.Ticks, assembly);
