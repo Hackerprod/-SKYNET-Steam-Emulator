@@ -4,48 +4,48 @@
     ViewData["UseAppShell"] = false;
 }
 
-<div class="flex-1 flex items-center justify-center p-6 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-blue-900/10 via-skynet-black to-skynet-black">
-    <div class="w-full max-w-md space-y-8">
+<div class="ui-row-2">
+    <div class="auth-box">
         <!-- Logo -->
-        <div class="flex items-center justify-center gap-4">
-            <img src="~/img/skynet-logo.png" alt="SKYNET" class="w-16 h-16 object-contain" />
-            <div class="text-left">
-                <h1 class="text-4xl font-bold tracking-tighter leading-none">SKYNET<span class="text-skynet-accent">EMU</span></h1>
-                <p class="text-skynet-muted text-[11px] uppercase tracking-[0.3em] mt-2">@L["Auth.Common.Subtitle"]</p>
+        <div class="auth-row">
+            <img src="~/img/skynet-logo.png" alt="SKYNET" class="auth-img" />
+            <div class="auth-box-2">
+                <h1 class="auth-heading">SKYNET<span class="auth-label">EMU</span></h1>
+                <p class="ui-subtitle auth-subtitle">@L["Auth.Common.Subtitle"]</p>
             </div>
         </div>
 
         <!-- Auth Card -->
-        <div class="border border-skynet-border bg-skynet-dark p-8 rounded-2xl shadow-2xl">
-            <h2 class="text-xl font-semibold mb-6">@L["Auth.Login.Title"]</h2>
+        <div class="ui-box-5">
+            <h2 class="auth-title">@L["Auth.Login.Title"]</h2>
 
             @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
             {
                 <script>showToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ErrorMessage)), 'error')</script>
             }
 
-            <form method="post" OnComplete="onAuthComplete" class="space-y-4">
+            <form method="post" OnComplete="onAuthComplete" class="auth-form">
                 <div>
-                    <label asp-for="Username" class="block text-xs font-medium text-skynet-muted uppercase tracking-widest mb-2">@L["Auth.Common.Username"]</label>
-                    <input asp-for="Username" autocomplete="username" class="w-full px-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="@L["Auth.Login.UsernamePlaceholder"]">
+                    <label asp-for="Username" class="ui-label">@L["Auth.Common.Username"]</label>
+                    <input asp-for="Username" autocomplete="username" class="ui-input ui-input--md" placeholder="@L["Auth.Login.UsernamePlaceholder"]">
                 </div>
                 <div>
-                    <label asp-for="Password" class="block text-xs font-medium text-skynet-muted uppercase tracking-widest mb-2">@L["Auth.Common.Password"]</label>
-                    <input asp-for="Password" type="password" autocomplete="current-password" class="w-full px-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="••••••••">
+                    <label asp-for="Password" class="ui-label">@L["Auth.Common.Password"]</label>
+                    <input asp-for="Password" type="password" autocomplete="current-password" class="ui-input ui-input--md" placeholder="••••••••">
                 </div>
-                <label class="flex items-center space-x-2 cursor-pointer">
-                    <input asp-for="RememberMe" class="rounded border-skynet-border bg-skynet-black text-skynet-accent focus:ring-skynet-accent">
-                    <span class="text-xs text-skynet-muted">@L["Auth.Login.Remember"]</span>
+                <label class="auth-label-2">
+                    <input asp-for="RememberMe" class="auth-field">
+                    <span class="ui-hint">@L["Auth.Login.Remember"]</span>
                 </label>
-                <button type="submit" class="w-full bg-white text-skynet-black font-bold py-3 rounded-lg hover:bg-gray-200 transition-all duration-200 mt-6">
+                <button type="submit" class="auth-title-2">
                     @L["Auth.Login.Title"]
                 </button>
             </form>
 
-            <div class="mt-8 pt-6 border-t border-skynet-border text-center">
-                <p class="text-sm text-skynet-muted">
+            <div class="ui-box-6">
+                <p class="ui-note">
                     @L["Auth.Login.NoAccount"]
-                    <a asp-page="/Auth/Register" class="text-skynet-accent font-semibold hover:underline">@L["Auth.Login.SignUp"]</a>
+                    <a asp-page="/Auth/Register" class="auth-sign-up">@L["Auth.Login.SignUp"]</a>
                 </p>
             </div>
         </div>
@@ -63,4 +63,6 @@
     }
 </script>
 
-
+@section Styles {
+    <link rel="stylesheet" href="~/css/pages/auth.css" asp-append-version="true" />
+}

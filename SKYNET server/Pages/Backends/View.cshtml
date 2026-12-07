@@ -6,13 +6,13 @@
 
 <link rel="stylesheet" href="~/css/backends.css" asp-append-version="true" />
 
-<div class="space-y-6">
+<div class="bkpage-box">
     <header class="bk-head">
         <div class="bk-head-main">
-            <a asp-page="/Backends/Index" class="bk-back" title="@L["Layout.Nav.Backends"]"><i class="fas fa-arrow-left text-sm"></i></a>
+            <a asp-page="/Backends/Index" class="bk-back" title="@L["Layout.Nav.Backends"]"><i class="fas fa-arrow-left bkpage-icon"></i></a>
             <div>
                 <h1 class="bk-h1">@Model.ModuleName</h1>
-                <p class="text-[10px] text-skynet-muted uppercase tracking-widest mt-1">@Model.ModuleId</p>
+                <p class="ui-bk-summary">@Model.ModuleId</p>
             </div>
         </div>
         <button type="button" id="bkReset" class="bk-danger" title="@L["Backends.View.ResetTitle"]"><i class="fas fa-trash"></i>@L["Backends.View.ResetButton"]</button>
@@ -43,7 +43,7 @@
     </div>
 
     <div class="bk-panel">
-        <div class="bk-panel-head"><i class="fas fa-right-left"></i><span class="grow">@L["Backends.View.PanelRequests"]</span><span class="bk-note" id="bkLive">@L["Backends.View.Live"]</span></div>
+        <div class="bk-panel-head"><i class="fas fa-right-left"></i><span class="bkpage-panel-requests">@L["Backends.View.PanelRequests"]</span><span class="bk-note" id="bkLive">@L["Backends.View.Live"]</span></div>
         <div class="bk-line bk-colhead bk-dim" id="bkColHead">
             <div class="bk-cell">@L["Backends.View.ColTime"]</div><div class="bk-cell">@L["Backends.View.ColMethod"]</div><div class="bk-cell">@L["Backends.View.ColHostPath"]</div><div class="bk-cell">@L["Backends.View.ColMode"]</div><div class="bk-cell bk-right">@L["Backends.View.ColStatus"]</div><div class="bk-cell bk-right">@L["Backends.View.ColDuration"]</div><div></div>
         </div>
@@ -51,7 +51,7 @@
     </div>
 
     <div class="bk-panel">
-        <div class="bk-panel-head"><i class="fas fa-terminal"></i><span class="grow">@L["Backends.View.PanelConsole"]</span><span class="bk-note" id="bkLogCount">@L["Backends.View.LinesZero"]</span></div>
+        <div class="bk-panel-head"><i class="fas fa-terminal"></i><span class="bkpage-panel-requests">@L["Backends.View.PanelConsole"]</span><span class="bk-note" id="bkLogCount">@L["Backends.View.LinesZero"]</span></div>
         <div class="bk-scroll short" id="bkLogs"></div>
     </div>
 </div>
@@ -260,7 +260,7 @@
             if (!st.paused) tick();
         });
         $('bkReset').addEventListener('click', function () {
-            showConfirm(SN.t('Js.Backends.ResetTitle'), SN.t('Js.Backends.ResetBody', NAME), SN.t('Js.Backends.ResetTitle'), 'bg-red-500 text-white hover:bg-red-600', function () {
+            showConfirm(SN.t('Js.Backends.ResetTitle'), SN.t('Js.Backends.ResetBody', NAME), SN.t('Js.Backends.ResetTitle'), 'danger', function () {
                 Bk.api(BASE + '/data', { method: 'DELETE' }).then(function (r) {
                     showToast(SN.t(r.deleted === 1 ? 'Js.Backends.DeletedOne' : 'Js.Backends.DeletedMany', r.deleted), 'success');
                     pollSummary();
@@ -274,3 +274,7 @@
         setInterval(tick, 2000);
     })();
 </script>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/pages/backends.css" asp-append-version="true" />
+}

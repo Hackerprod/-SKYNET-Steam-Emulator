@@ -30,11 +30,26 @@
   overflow-wrap: break-word;
 }
 
-/* Progress track. */
+/* Progress track: pick a size and a surface. */
 .ui-progress {
-  height: .5rem;
   overflow: hidden;
   border-radius: 9999px;
+}
+
+.ui-progress--sm {
+  height: .375rem;
+}
+
+.ui-progress--md {
+  height: .5rem;
+}
+
+.ui-progress--lg {
+  height: .75rem;
+}
+
+.ui-progress--sunk {
+  background-color: #111;
 }
 
 .ui-progress--bordered {
@@ -45,4 +60,9 @@
 .ui-progress__bar {
   background-color: #3b82f6;
   transition: all .15s cubic-bezier(.4,0,.2,1);
+}
+
+.ui-progress__bar--fill {
+  height: 100%;
+  transition-duration: 1s;
 }

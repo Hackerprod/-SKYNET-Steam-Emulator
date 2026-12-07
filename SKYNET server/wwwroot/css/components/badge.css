@@ -1,3 +1,41 @@
+/* Filter chip button; use ui-chip--on for the active one. */
+.ui-chip {
+  min-height: 40px;
+  padding: .5rem 1rem;
+  overflow-wrap: break-word;
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  border-radius: .75rem;
+  transition: all .15s cubic-bezier(.4,0,.2,1);
+}
+@media (min-width: 768px) {
+  .ui-chip {
+    min-height: 0;
+  }
+}
+@media (max-width: 480px) {
+  .ui-chip {
+    letter-spacing: .04em;
+  }
+}
+
+.ui-chip--on {
+  color: #fff;
+  background-color: #3b82f6;
+}
+
+.ui-chip--off {
+  color: #888;
+  background-color: #111;
+  border-width: 1px;
+  border-color: #222;
+}
+.ui-chip--off:hover {
+  color: #fff;
+}
+
 /* Small outlined label. */
 .ui-badge {
   padding-left: .5rem;

@@ -3,58 +3,52 @@
 @using SKYNET_server.Services.Workshop
 @using SKYNET_server.Services.Localization
 @{
-    var inputClass = "mt-2 w-full h-11 px-4 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200";
-    var areaClass = "mt-2 w-full px-4 py-3 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none text-gray-200";
-    var labelClass = "block text-[10px] font-black uppercase tracking-widest text-skynet-muted";
-    var iconBtn = "w-10 h-10 min-w-[40px] min-h-[40px] shrink-0 sm:w-9 sm:h-9 sm:min-w-0 sm:min-h-0 rounded-lg border border-skynet-border text-skynet-muted hover:border-skynet-accent hover:text-skynet-accent flex items-center justify-center transition";
-    var primaryBtn = "h-11 w-full rounded-lg bg-skynet-accent px-5 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto";
-    var tabBtn = "ws-tab h-11 rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white transition-all";
 }
 
-<div class="space-y-6">
+<div class="wsadm-box">
 <partial name="_StatusToast" model="Model" />
 
-    <section class="rounded-2xl border border-skynet-border bg-skynet-card p-6">
-        <p class="text-[10px] font-black uppercase tracking-[0.22em] text-skynet-accent">@L["Layout.Nav.Admin"]</p>
-        <div class="mt-3 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <section class="ui-card wsadm-section">
+        <p class="ui-kicker">@L["Layout.Nav.Admin"]</p>
+        <div class="ui-stack-3">
             <div>
-                <h1 class="text-3xl font-black text-white">Workshop</h1>
-                <p class="mt-2 max-w-2xl text-sm text-skynet-muted">@L["Admin.Workshop.Subtitle"]</p>
+                <h1 class="wsadm-heading">Workshop</h1>
+                <p class="ui-note wsadm-subtitle">@L["Admin.Workshop.Subtitle"]</p>
             </div>
-            <a asp-page="/Admin/Index" class="h-11 shrink-0 inline-flex items-center justify-center rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white transition-all hover:border-skynet-accent hover:text-skynet-accent">@L["Admin.Workshop.Back"]</a>
+            <a asp-page="/Admin/Index" class="ui-btn ui-btn--outline wsadm-back">@L["Admin.Workshop.Back"]</a>
         </div>
     </section>
 
     @if (Model.Suggestions.Count > 0)
     {
-        <section class="rounded-2xl border border-skynet-border bg-skynet-card" id="wsSuggestions">
-            <div class="border-b border-skynet-border px-5 py-4">
-                <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Workshop.Sugg.Title"]</h2>
-                <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Workshop.Sugg.Subtitle"]</p>
+        <section class="ui-card" id="wsSuggestions">
+            <div class="ui-card__header">
+                <h2 class="ui-title">@L["Admin.Workshop.Sugg.Title"]</h2>
+                <p class="ui-hint ui-hint--below">@L["Admin.Workshop.Sugg.Subtitle"]</p>
             </div>
-            <ul class="divide-y divide-skynet-border">
+            <ul class="wsadm-list">
                 @foreach (var sg in Model.Suggestions)
                 {
-                    <li class="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4" data-sugg-id="@sg.Suggestion.Id">
-                        <div class="min-w-0 flex-1 basis-56">
-                            <p class="break-words font-bold text-white">@sg.Suggestion.Name</p>
+                    <li class="wsadm-item" data-sugg-id="@sg.Suggestion.Id">
+                        <div class="wsadm-box-2">
+                            <p class="wsadm-text">@sg.Suggestion.Name</p>
                             @if (sg.Suggestion.Description.Length > 0)
                             {
-                                <p class="mt-0.5 break-words text-xs text-zinc-400">@sg.Suggestion.Description</p>
+                                <p class="wsadm-text-2">@sg.Suggestion.Description</p>
                             }
-                            <p class="mt-0.5 font-mono text-[11px] text-skynet-muted">@L["Admin.Workshop.Sugg.SteamId", sg.Suggestion.Id]</p>
+                            <p class="wsadm-steam-id">@L["Admin.Workshop.Sugg.SteamId", sg.Suggestion.Id]</p>
                         </div>
-                        <div class="flex min-h-[44px] w-full items-center sm:w-auto sm:justify-end">
+                        <div class="wsadm-row">
                             @if (sg.Status == WorkshopSuggestionStatus.HostedPublic || sg.Status == WorkshopSuggestionStatus.HostedHidden)
                             {
-                                <a href="#wsItem-@sg.HostedId" class="inline-flex h-[44px] min-h-[44px] w-full items-center justify-center rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest sm:w-auto @(sg.Status == WorkshopSuggestionStatus.HostedPublic ? "text-green-400" : "text-yellow-500") hover:border-skynet-accent">@(sg.Status == WorkshopSuggestionStatus.HostedPublic ? L["Admin.Workshop.Sugg.HostedPublic"] : L["Admin.Workshop.Sugg.HostedHidden"])</a>
+                                <a href="#wsItem-@sg.HostedId" class="wsadm-link-2 @(sg.Status == WorkshopSuggestionStatus.HostedPublic ? "" : "")">@(sg.Status == WorkshopSuggestionStatus.HostedPublic ? L["Admin.Workshop.Sugg.HostedPublic"] : L["Admin.Workshop.Sugg.HostedHidden"])</a>
                             }
                             else
                             {
-                                <span class="ws-sugg-busy @(sg.Status == WorkshopSuggestionStatus.Downloading ? "inline-flex" : "hidden") h-[44px] min-h-[44px] w-full items-center justify-center rounded-lg border border-skynet-accent/30 bg-skynet-accent/10 px-4 text-xs font-black uppercase tracking-widest text-skynet-accent sm:w-auto" role="status">@L["Admin.Workshop.Sugg.Downloading"]</span>
-                                <form method="post" asp-page-handler="AddSuggestion" OnComplete="onWsFetchStarted" class="ws-sugg-add @(sg.Status == WorkshopSuggestionStatus.Downloading ? "hidden" : "") w-full sm:w-auto">
+                                <span class="ws-sugg-busy wsadm-downloading @(sg.Status == WorkshopSuggestionStatus.Downloading ? "" : "is-hidden")" role="status">@L["Admin.Workshop.Sugg.Downloading"]</span>
+                                <form method="post" asp-page-handler="AddSuggestion" OnComplete="onWsFetchStarted" class="ws-sugg-add wsadm-form @(sg.Status == WorkshopSuggestionStatus.Downloading ? "is-hidden" : "")">
                                     <input type="hidden" name="itemId" value="@sg.Suggestion.Id" />
-                                    <button type="submit" class="ws-add-btn @primaryBtn.Replace("h-11", "h-[44px] min-h-[44px]")">@L["Admin.Workshop.Sugg.Add"]</button>
+                                    <button type="submit" class="ws-add-btn ui-btn ui-btn--primary ui-btn--dims ui-btn--block wsadm-add">@L["Admin.Workshop.Sugg.Add"]</button>
                                 </form>
                             }
                         </div>
@@ -64,187 +58,187 @@
         </section>
     }
 
-    <section class="rounded-2xl border border-skynet-border bg-skynet-card p-5" id="wsSteamCmd">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <h2 class="text-sm font-black uppercase tracking-widest text-white">steamcmd</h2>
-            <span id="wsScState" class="rounded-lg border border-skynet-border px-3 py-1 text-[11px] font-black uppercase tracking-widest text-skynet-muted" role="status" aria-live="polite">...</span>
-            <button type="button" id="wsScPrepare" onclick="wsScPrepare()" class="min-h-11 rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all disabled:cursor-not-allowed disabled:opacity-40">@L["Admin.Workshop.Sc.Prepare"]</button>
+    <section class="ui-card wsadm-ws-steam-cmd" id="wsSteamCmd">
+        <div class="wsadm-row-2">
+            <h2 class="ui-title">steamcmd</h2>
+            <span id="wsScState" class="wsadm-ws-sc-state" role="status" aria-live="polite">...</span>
+            <button type="button" id="wsScPrepare" onclick="wsScPrepare()" class="ui-btn ui-btn--outline ui-btn--dims wsadm-ws-sc-prepare">@L["Admin.Workshop.Sc.Prepare"]</button>
         </div>
-        <p id="wsScDetail" class="mt-2 break-words text-xs text-skynet-muted"></p>
-        <p class="mt-1 text-[11px] text-skynet-muted">@L["Admin.Workshop.Sc.FirstRun"]</p>
-        <form method="post" asp-page-handler="SteamCmdPath" OnComplete="onWsScPath" class="mt-3 flex flex-wrap items-center gap-3">
-            <label for="wsScPath" class="@labelClass w-full">@L["Admin.Workshop.Sc.PathLabel"] <span class="normal-case tracking-normal text-skynet-muted/60">@L["Admin.Common.Optional"]</span></label>
-            <input id="wsScPath" name="steamCmdPath" maxlength="400" autocomplete="off" class="@inputClass mt-0 min-w-0 flex-1 basis-64 font-mono" placeholder="C:\steamcmd\steamcmd.exe" />
-            <button type="button" onclick="openWsBrowse('steamcmd')" class="min-h-11 shrink-0 rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all">@L["Admin.Workshop.Add.Browse"]</button>
-            <button type="submit" class="@primaryBtn">@L["Admin.Workshop.Sc.Save"]</button>
+        <p id="wsScDetail" class="ui-hint wsadm-ws-sc-detail"></p>
+        <p class="wsadm-first-run">@L["Admin.Workshop.Sc.FirstRun"]</p>
+        <form method="post" asp-page-handler="SteamCmdPath" OnComplete="onWsScPath" class="wsadm-form-2">
+            <label for="wsScPath" class="ui-eyebrow ui-eyebrow--block wsadm-path-label">@L["Admin.Workshop.Sc.PathLabel"] <span class="wsadm-optional">@L["Admin.Common.Optional"]</span></label>
+            <input id="wsScPath" name="steamCmdPath" maxlength="400" autocomplete="off" class="mt-0 basis-64 ui-input ui-input--touch wsadm-ws-sc-path" placeholder="C:\steamcmd\steamcmd.exe" />
+            <button type="button" onclick="openWsBrowse('steamcmd')" class="ui-btn ui-btn--outline wsadm-browse">@L["Admin.Workshop.Add.Browse"]</button>
+            <button type="submit" class="ui-btn ui-btn--primary ui-btn--dims ui-btn--block wsadm-save">@L["Admin.Workshop.Sc.Save"]</button>
         </form>
-        <p class="mt-2 text-[11px] text-skynet-muted">@L["Admin.Workshop.Sc.PathHint"]</p>
+        <p class="wsadm-path-hint">@L["Admin.Workshop.Sc.PathHint"]</p>
     </section>
 
-    <div id="wsFetchStatus" class="hidden rounded-lg border px-3 py-2 text-xs font-semibold" role="status" aria-live="polite"></div>
+    <div id="wsFetchStatus" class="ui-alert ui-alert--strong wsadm-fetch-status-error is-hidden" role="status" aria-live="polite"></div>
 
-    <section class="rounded-2xl border border-skynet-border bg-skynet-card">
-        <div class="border-b border-skynet-border px-5 py-4">
-            <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Workshop.Add.Title"]</h2>
-            <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Workshop.Add.Subtitle"]</p>
+    <section class="ui-card">
+        <div class="ui-card__header">
+            <h2 class="ui-title">@L["Admin.Workshop.Add.Title"]</h2>
+            <p class="ui-hint ui-hint--below">@L["Admin.Workshop.Add.Subtitle"]</p>
         </div>
-        <div class="p-5 space-y-4">
-            <div class="flex flex-wrap gap-2">
-                <button type="button" data-ws-tab="folder" onclick="wsTab('folder')" class="@tabBtn">@L["Admin.Workshop.Add.TabFolder"]</button>
-                <button type="button" data-ws-tab="zip" onclick="wsTab('zip')" class="@tabBtn">@L["Admin.Workshop.Add.TabZip"]</button>
-                <button type="button" data-ws-tab="fetch" onclick="wsTab('fetch')" class="@tabBtn">@L["Admin.Workshop.Add.TabFetch"]</button>
+        <div class="ui-card__body">
+            <div class="wsadm-row-3">
+                <button type="button" data-ws-tab="folder" onclick="wsTab('folder')" class="ws-tab ui-btn wsadm-tab-folder">@L["Admin.Workshop.Add.TabFolder"]</button>
+                <button type="button" data-ws-tab="zip" onclick="wsTab('zip')" class="ws-tab ui-btn wsadm-tab-folder">@L["Admin.Workshop.Add.TabZip"]</button>
+                <button type="button" data-ws-tab="fetch" onclick="wsTab('fetch')" class="ws-tab ui-btn wsadm-tab-folder">@L["Admin.Workshop.Add.TabFetch"]</button>
             </div>
 
-            <form id="wsFormFolder" method="post" asp-page-handler="ImportFolder" OnComplete="onWsResult" class="hidden space-y-4">
+            <form id="wsFormFolder" method="post" asp-page-handler="ImportFolder" OnComplete="onWsResult" class="wsadm-ws-form-folder is-hidden">
                 <div>
-                    <span class="@labelClass">@L["Admin.Workshop.Add.FolderLabel"]</span>
-                    <div class="mt-2 flex flex-wrap items-center gap-3">
-                        <button type="button" onclick="openWsBrowse()" class="min-h-11 py-2 shrink-0 rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all">@L["Admin.Workshop.Add.Browse"]</button>
-                        <p id="wsFolderText" class="min-w-0 flex-1 basis-48 break-all font-mono text-xs text-skynet-muted">@L["Admin.Workshop.Add.NoFolder"]</p>
+                    <span class="ui-eyebrow ui-eyebrow--block">@L["Admin.Workshop.Add.FolderLabel"]</span>
+                    <div class="wsadm-row-4">
+                        <button type="button" onclick="openWsBrowse()" class="ui-btn ui-btn--outline ui-btn--lg wsadm-browse-2">@L["Admin.Workshop.Add.Browse"]</button>
+                        <p id="wsFolderText" class="ui-hint wsadm-ws-folder-text">@L["Admin.Workshop.Add.NoFolder"]</p>
                     </div>
                     <input type="hidden" id="wsFolderPath" name="folderPath" value="" />
                 </div>
                 <partial name="_WorkshopImportFields" model="@("folder")" />
-                <button type="submit" class="@primaryBtn">@L["Admin.Workshop.Add.ImportFolder"]</button>
+                <button type="submit" class="ui-btn ui-btn--primary ui-btn--dims ui-btn--block wsadm-save">@L["Admin.Workshop.Add.ImportFolder"]</button>
             </form>
 
-            <form id="wsFormZip" method="post" enctype="multipart/form-data" asp-page="/Admin/WorkshopUpload" OnSend="onWsZipSend" OnComplete="onWsResult" class="hidden space-y-4">
+            <form id="wsFormZip" method="post" enctype="multipart/form-data" asp-page="/Admin/WorkshopUpload" OnSend="onWsZipSend" OnComplete="onWsResult" class="wsadm-ws-form-folder is-hidden">
                 <div>
-                    <label for="wsZipFile" class="@labelClass">@L["Admin.Workshop.Add.ZipLabel"] <span class="normal-case tracking-normal text-skynet-muted/60">@L["Admin.Workshop.Add.ZipMax"]</span></label>
-                    <input id="wsZipFile" name="zipFile" type="file" accept=".zip,application/zip" class="mt-2 block w-full min-h-11 rounded-lg border border-skynet-border bg-skynet-black px-3 py-2 text-sm text-gray-200 file:mr-3 file:h-9 file:rounded-md file:border-0 file:bg-skynet-accent file:px-4 file:text-xs file:font-black file:uppercase file:tracking-widest file:text-white" />
+                    <label for="wsZipFile" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Workshop.Add.ZipLabel"] <span class="wsadm-optional">@L["Admin.Workshop.Add.ZipMax"]</span></label>
+                    <input id="wsZipFile" name="zipFile" type="file" accept=".zip,application/zip" class="wsadm-ws-zip-file" />
                 </div>
                 <partial name="_WorkshopImportFields" model="@("zip")" />
-                <button type="submit" class="@primaryBtn">@L["Admin.Workshop.Add.ImportZip"]</button>
+                <button type="submit" class="ui-btn ui-btn--primary ui-btn--dims ui-btn--block wsadm-save">@L["Admin.Workshop.Add.ImportZip"]</button>
             </form>
 
-            <form id="wsFormFetch" method="post" asp-page-handler="Fetch" OnComplete="onWsFetchStarted" class="hidden space-y-4">
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <form id="wsFormFetch" method="post" asp-page-handler="Fetch" OnComplete="onWsFetchStarted" class="wsadm-ws-form-folder is-hidden">
+                <div class="wsadm-grid">
                     <div>
-                        <label for="wsFetchId" class="@labelClass">@L["Admin.Workshop.Add.FetchId"]</label>
-                        <input id="wsFetchId" name="itemId" inputmode="numeric" pattern="[0-9]*" maxlength="20" autocomplete="off" class="@inputClass font-mono" placeholder="855965029" />
+                        <label for="wsFetchId" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Workshop.Add.FetchId"]</label>
+                        <input id="wsFetchId" name="itemId" inputmode="numeric" pattern="[0-9]*" maxlength="20" autocomplete="off" class="ui-input ui-input--touch wsadm-ws-fetch-id" placeholder="855965029" />
                     </div>
                     <div>
-                        <label for="wsFetchLicense" class="@labelClass">@L["Admin.Workshop.Add.Licence"] <span class="normal-case tracking-normal text-skynet-muted/60">@L["Admin.Common.Optional"]</span></label>
-                        <input id="wsFetchLicense" name="license" maxlength="512" autocomplete="off" class="@inputClass" placeholder="GPL-3.0" />
+                        <label for="wsFetchLicense" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Workshop.Add.Licence"] <span class="wsadm-optional">@L["Admin.Common.Optional"]</span></label>
+                        <input id="wsFetchLicense" name="license" maxlength="512" autocomplete="off" class="ui-input ui-input--touch wsadm-ws-fetch-license" placeholder="GPL-3.0" />
                     </div>
                 </div>
                 <input type="hidden" name="sourceNote" value="" />
-<label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-skynet-border px-3 py-2 text-xs text-gray-200">
-                    <input type="checkbox" name="skipDisallowed" value="true" class="mt-0.5 h-5 w-5 shrink-0 accent-blue-500" />
-                    <span>@L["Admin.Workshop.Add.Skip"] <span class="text-skynet-muted">@L["Admin.Workshop.Add.SkipHint"]</span></span>
+<label class="ui-label-2">
+                    <input type="checkbox" name="skipDisallowed" value="true" class="ui-field" />
+                    <span>@L["Admin.Workshop.Add.Skip"] <span class="wsadm-skip-hint">@L["Admin.Workshop.Add.SkipHint"]</span></span>
                 </label>
-                <button type="submit" id="wsFetchBtn" class="@primaryBtn">@L["Admin.Workshop.Add.FetchButton"]</button>
-                <p class="text-[11px] text-skynet-muted">@L["Admin.Workshop.Add.FetchHint"]</p>
+                <button type="submit" id="wsFetchBtn" class="ui-btn ui-btn--primary ui-btn--dims ui-btn--block wsadm-save">@L["Admin.Workshop.Add.FetchButton"]</button>
+                <p class="wsadm-fetch-hint">@L["Admin.Workshop.Add.FetchHint"]</p>
             </form>
 
         </div>
     </section>
 
-    <section class="rounded-2xl border border-skynet-border bg-skynet-card">
-        <div class="border-b border-skynet-border px-5 py-4">
-            <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Workshop.Hosted.Title"]</h2>
-            <p class="mt-1 text-xs text-skynet-muted">@(Model.Items.Count == 1 ? L["Admin.Workshop.Hosted.CountOne", Model.Items.Count] : L["Admin.Workshop.Hosted.CountOther", Model.Items.Count])</p>
+    <section class="ui-card">
+        <div class="ui-card__header">
+            <h2 class="ui-title">@L["Admin.Workshop.Hosted.Title"]</h2>
+            <p class="ui-hint ui-hint--below">@(Model.Items.Count == 1 ? L["Admin.Workshop.Hosted.CountOne", Model.Items.Count] : L["Admin.Workshop.Hosted.CountOther", Model.Items.Count])</p>
         </div>
         @if (Model.Items.Count == 0)
         {
-            <p class="px-5 py-6 text-sm text-skynet-muted">@L["Admin.Workshop.Hosted.None"]</p>
+            <p class="ui-note wsadm-none">@L["Admin.Workshop.Hosted.None"]</p>
         }
         else
         {
-            <ul class="divide-y divide-skynet-border">
+            <ul class="wsadm-list">
                 @foreach (var item in Model.Items)
                 {
-                    <li id="wsItem-@item.Id" class="flex flex-wrap items-start gap-x-6 gap-y-3 px-5 py-4 text-zinc-300">
-                        <img src="?handler=Preview&id=@item.Id&m=@item.MetaRev" width="64" height="64" loading="lazy" alt="" class="h-16 w-16 shrink-0 rounded-lg border border-skynet-border bg-skynet-black object-cover" />
-                        <div class="min-w-0 flex-1 basis-52">
-                            <p class="break-words font-bold text-white">@item.Title</p>
-                            <p class="mt-0.5 break-words font-mono text-[11px] text-skynet-muted">@(item.SourceId == 0 ? item.Id.ToString() : L["Admin.Workshop.Hosted.IdAliased", item.SourceId, item.Id].Value)</p>
+                    <li id="wsItem-@item.Id" class="wsadm-item-2">
+                        <img src="?handler=Preview&id=@item.Id&m=@item.MetaRev" width="64" height="64" loading="lazy" alt="" class="wsadm-img" />
+                        <div class="wsadm-box-3">
+                            <p class="wsadm-text">@item.Title</p>
+                            <p class="wsadm-text-3">@(item.SourceId == 0 ? item.Id.ToString() : L["Admin.Workshop.Hosted.IdAliased", item.SourceId, item.Id].Value)</p>
                             @if (item.Description.Length > 0)
                             {
-                                <p class="mt-1 line-clamp-2 break-words text-xs text-zinc-400">@(item.Description.Length > 160 ? item.Description[..160] + "..." : item.Description)</p>
+                                <p class="wsadm-text-4">@(item.Description.Length > 160 ? item.Description[..160] + "..." : item.Description)</p>
                             }
-                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                            <div class="wsadm-row-5">
                                 @if (item.MetaSource == "steam")
                                 {
-                                    <span class="rounded border border-skynet-accent/30 bg-skynet-accent/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-accent">@L["Admin.Workshop.Badge.Steam"]</span>
+                                    <span class="ui-badge wsadm-steam">@L["Admin.Workshop.Badge.Steam"]</span>
                                 }
                                 @if (item.MetaLocks != 0)
                                 {
-                                    <span class="rounded border border-skynet-border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Admin.Workshop.Badge.Edited"]</span>
+                                    <span class="ui-badge ui-badge--muted">@L["Admin.Workshop.Badge.Edited"]</span>
                                 }
                                 @if (item.MetaSource.Length == 0 && item.MetaLocks == 0)
                                 {
-                                    <span class="rounded border border-skynet-border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Admin.Workshop.Badge.NoMetadata"]</span>
+                                    <span class="ui-badge ui-badge--muted">@L["Admin.Workshop.Badge.NoMetadata"]</span>
                                 }
                                 @if (item.Public)
                                 {
-                                    <span class="rounded bg-green-500/10 border border-green-500/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-green-400">@L["Admin.Workshop.Badge.Public"]</span>
+                                    <span class="ui-badge wsadm-public">@L["Admin.Workshop.Badge.Public"]</span>
                                 }
                                 else
                                 {
-                                    <span class="rounded border border-skynet-border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Admin.Workshop.Badge.Hidden"]</span>
+                                    <span class="ui-badge ui-badge--muted">@L["Admin.Workshop.Badge.Hidden"]</span>
                                 }
                                 @if (!item.PackagePresent)
                                 {
-                                    <span class="rounded bg-yellow-500/10 border border-yellow-500/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-yellow-500">@L["Admin.Workshop.Badge.NoPackage"]</span>
+                                    <span class="ui-badge wsadm-no-package">@L["Admin.Workshop.Badge.NoPackage"]</span>
                                 }
                                 @if (item.Banned)
                                 {
-                                    <span class="rounded bg-red-500/10 border border-red-500/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-red-400">@L["Admin.Workshop.Badge.Banned"]</span>
+                                    <span class="ui-badge wsadm-banned">@L["Admin.Workshop.Badge.Banned"]</span>
                                 }
                                 @if (item.Source.Length > 0)
                                 {
-                                    <span class="rounded border border-skynet-border px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-skynet-muted">@item.Source</span>
+                                    <span class="ui-badge wsadm-label">@item.Source</span>
                                 }
                             </div>
                             @if (AdminText.Compatibility(item.TimeUpdated, Model.DotaBuild) is { Length: > 0 } compatibility)
                             {
-                                <p class="mt-2 break-words text-[11px] text-skynet-muted">@compatibility</p>
+                                <p class="wsadm-text-5">@compatibility</p>
                             }
                             @if (item.MetaSource == "steam")
                             {
-                                <p class="mt-2 break-words text-xs text-skynet-muted"><span class="font-bold">@L["Admin.Workshop.Snapshot.Label"]</span> @L["Admin.Workshop.Snapshot.Body", item.SteamSubscriptions.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), item.SteamFavorited.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), item.SteamViews.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), WorkshopModel.FormatTime((uint)item.SteamSnapshotAt)]</p>
+                                <p class="ui-hint wsadm-ws-sc-detail"><span class="wsadm-label-2">@L["Admin.Workshop.Snapshot.Label"]</span> @L["Admin.Workshop.Snapshot.Body", item.SteamSubscriptions.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), item.SteamFavorited.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), item.SteamViews.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), WorkshopModel.FormatTime((uint)item.SteamSnapshotAt)]</p>
                             }
                             @if (item.License.Length > 0 && !item.License.StartsWith("UNCONFIRMED", StringComparison.OrdinalIgnoreCase))
                             {
-                                <p class="mt-2 break-words text-xs text-skynet-muted"><span class="font-bold">@L["Admin.Workshop.Licence.Label"]</span> @item.License</p>
+                                <p class="ui-hint wsadm-ws-sc-detail"><span class="wsadm-label-2">@L["Admin.Workshop.Licence.Label"]</span> @item.License</p>
                             }
                             @if (item.DroppedCount > 0)
                             {
-                                <p class="mt-1 break-words text-xs text-yellow-500"><span class="font-bold">@(item.DroppedCount == 1 ? L["Admin.Workshop.Dropped.One", item.DroppedCount] : L["Admin.Workshop.Dropped.Other", item.DroppedCount])</span> @string.Join(", ", item.DroppedFiles)@(item.DroppedCount > item.DroppedFiles.Count ? " " + L["Admin.Workshop.Dropped.More", item.DroppedCount - item.DroppedFiles.Count] : "")</p>
+                                <p class="wsadm-text-6"><span class="wsadm-label-2">@(item.DroppedCount == 1 ? L["Admin.Workshop.Dropped.One", item.DroppedCount] : L["Admin.Workshop.Dropped.Other", item.DroppedCount])</span> @string.Join(", ", item.DroppedFiles)@(item.DroppedCount > item.DroppedFiles.Count ? " " + L["Admin.Workshop.Dropped.More", item.DroppedCount - item.DroppedFiles.Count] : "")</p>
                             }
                             @if (item.SourceNote.Length > 0)
                             {
-                                <p class="mt-1 break-words text-xs text-skynet-muted"><span class="font-bold">@L["Admin.Workshop.Source.Label"]</span> @item.SourceNote</p>
+                                <p class="ui-hint ui-hint--below wsadm-text-7"><span class="wsadm-label-2">@L["Admin.Workshop.Source.Label"]</span> @item.SourceNote</p>
                             }
                         </div>
-                        <dl class="ws-stats text-center text-xs max-sm:order-3 max-sm:w-full sm:w-64">
-                            <div><dt class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">@L["Admin.Workshop.Stat.Rev"]</dt><dd class="font-mono text-white">@item.Revision</dd></div>
-                            <div><dt class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">@L["Admin.Workshop.Stat.Size"]</dt><dd class="font-mono text-white">@WorkshopModel.FormatSize(item.PackageSize)</dd></div>
-                            <div><dt class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">@L["Admin.Workshop.Stat.Files"]</dt><dd class="font-mono text-white">@item.FileCount</dd></div>
-                            <div><dt class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">@L["Admin.Workshop.Stat.Subs"]</dt><dd class="font-mono text-white">@item.Subscribers</dd></div>
-                            <div class="ws-wide text-[11px] text-skynet-muted">@L["Admin.Workshop.Stat.Updated", WorkshopModel.FormatTime(item.TimeUpdated)]</div>
+                        <dl class="ws-stats wsadm-box-4">
+                            <div><dt class="ui-caption">@L["Admin.Workshop.Stat.Rev"]</dt><dd class="wsadm-box-5">@item.Revision</dd></div>
+                            <div><dt class="ui-caption">@L["Admin.Workshop.Stat.Size"]</dt><dd class="wsadm-box-5">@WorkshopModel.FormatSize(item.PackageSize)</dd></div>
+                            <div><dt class="ui-caption">@L["Admin.Workshop.Stat.Files"]</dt><dd class="wsadm-box-5">@item.FileCount</dd></div>
+                            <div><dt class="ui-caption">@L["Admin.Workshop.Stat.Subs"]</dt><dd class="wsadm-box-5">@item.Subscribers</dd></div>
+                            <div class="ws-wide wsadm-fetch-hint">@L["Admin.Workshop.Stat.Updated", WorkshopModel.FormatTime(item.TimeUpdated)]</div>
                         </dl>
-                        <div class="ws-actions flex flex-wrap items-center gap-2">
+                        <div class="ws-actions wsadm-row-6">
                             @if (item.CanFetchMetadata)
                             {
-                                <form method="post" asp-page-handler="FetchMetadata" OnComplete="onWsMetaStarted" class="ws-fetch flex flex-wrap items-center gap-2">
+                                <form method="post" asp-page-handler="FetchMetadata" OnComplete="onWsMetaStarted" class="ws-fetch wsadm-row-6">
                                     <input type="hidden" name="id" value="@item.Id" />
-                                    <label class="inline-flex h-[44px] min-h-[44px] min-w-[44px] items-center gap-2 text-[11px] text-skynet-muted"><input type="checkbox" name="overwriteEdits" value="true" class="h-5 w-5" /> @L["Admin.Workshop.Row.Overwrite"]</label>
-                                    <button type="submit" class="h-[44px] min-h-[44px] min-w-[44px] rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all disabled:opacity-40" title="@L["Admin.Workshop.Row.FetchMetadataHint"]">@L["Admin.Workshop.Row.FetchMetadata"]</button>
+                                    <label class="wsadm-label-3"><input type="checkbox" name="overwriteEdits" value="true" class="wsadm-overwrite" /> @L["Admin.Workshop.Row.Overwrite"]</label>
+                                    <button type="submit" class="ui-btn ui-btn--outline wsadm-fetch-metadata" title="@L["Admin.Workshop.Row.FetchMetadataHint"]">@L["Admin.Workshop.Row.FetchMetadata"]</button>
                                 </form>
                             }
-                            <button type="button" aria-label="@L["Admin.Workshop.Row.EditAria", item.Title]" title="@L["Admin.Workshop.Row.Edit"]" class="@iconBtn"
+                            <button type="button" aria-label="@L["Admin.Workshop.Row.EditAria", item.Title]" title="@L["Admin.Workshop.Row.Edit"]" class="wsadm-btn"
                                     data-id="@item.Id" data-steam="@(item.SourceId != 0 ? item.SourceId.ToString() : (item.CanFetchMetadata ? item.Id.ToString() : ""))" data-title="@item.Title" data-description="@item.Description" data-license="@(item.License.StartsWith("UNCONFIRMED", StringComparison.OrdinalIgnoreCase) ? "" : item.License)" data-source="@item.SourceNote"
-                                    onclick="openWsEdit(this)"><i class="fas fa-pen text-[11px]"></i></button>
-                            <form method="post" asp-page-handler="Visibility" OnComplete="onWsResult" class="shrink-0">
+                                    onclick="openWsEdit(this)"><i class="fas fa-pen wsadm-icon"></i></button>
+                            <form method="post" asp-page-handler="Visibility" OnComplete="onWsResult" class="wsadm-form-3">
                                 <input type="hidden" name="id" value="@item.Id" />
                                 <input type="hidden" name="makePublic" value="@(item.Public ? "false" : "true")" />
-                                <button type="submit" aria-label="@(item.Public ? L["Admin.Workshop.Row.HideAria", item.Title] : L["Admin.Workshop.Row.ShowAria", item.Title])" title="@(item.Public ? L["Admin.Workshop.Row.Hide"] : L["Admin.Workshop.Row.Show"])" class="@iconBtn"><i class="fas @(item.Public ? "fa-eye-slash" : "fa-eye") text-[11px]"></i></button>
+                                <button type="submit" aria-label="@(item.Public ? L["Admin.Workshop.Row.HideAria", item.Title] : L["Admin.Workshop.Row.ShowAria", item.Title])" title="@(item.Public ? L["Admin.Workshop.Row.Hide"] : L["Admin.Workshop.Row.Show"])" class="wsadm-btn"><i class="fas wsadm-icon @(item.Public ? "fa-eye-slash" : "fa-eye")"></i></button>
                             </form>
-                            <form method="post" asp-page-handler="Delete" OnComplete="onWsResult" class="shrink-0">
+                            <form method="post" asp-page-handler="Delete" OnComplete="onWsResult" class="wsadm-form-3">
                                 <input type="hidden" name="id" value="@item.Id" />
-                                <button type="button" data-name="@item.Title" onclick="showConfirm(SN.t('Js.Admin.Workshop.DeleteTitle'),SN.t('Js.Admin.Workshop.DeleteBody',this.dataset.name),SN.t('Js.Admin.Common.Delete'),'bg-red-500 text-white hover:bg-red-600',function(){this.closest('form').requestSubmit()}.bind(this))" aria-label="@L["Admin.Workshop.Row.DeleteAria", item.Title]" title="@L["Admin.Workshop.Row.Delete"]" class="w-10 h-10 min-w-[40px] min-h-[40px] shrink-0 sm:w-9 sm:h-9 sm:min-w-0 sm:min-h-0 rounded-lg bg-red-500/10 text-red-500 border border-red-500/20 flex items-center justify-center hover:bg-red-500 hover:text-white transition text-xs"><i class="fas fa-trash text-[10px]"></i></button>
+                                <button type="button" data-name="@item.Title" onclick="showConfirm(SN.t('Js.Admin.Workshop.DeleteTitle'),SN.t('Js.Admin.Workshop.DeleteBody',this.dataset.name),SN.t('Js.Admin.Common.Delete'),'danger',function(){this.closest('form').requestSubmit()}.bind(this))" aria-label="@L["Admin.Workshop.Row.DeleteAria", item.Title]" title="@L["Admin.Workshop.Row.Delete"]" class="wsadm-btn-2"><i class="fas fa-trash wsadm-icon-2"></i></button>
                             </form>
                         </div>
                     </li>
@@ -255,31 +249,31 @@
 
     @if (Model.ForeignRows.Count > 0)
     {
-        <section id="wsConflicts" class="rounded-2xl border border-yellow-500/30 bg-skynet-card">
-            <div class="border-b border-skynet-border px-5 py-4">
-                <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Workshop.Foreign.Title"]</h2>
-                <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Workshop.Foreign.Intro"]</p>
+        <section id="wsConflicts" class="wsadm-ws-conflicts">
+            <div class="ui-card__header">
+                <h2 class="ui-title">@L["Admin.Workshop.Foreign.Title"]</h2>
+                <p class="ui-hint ui-hint--below">@L["Admin.Workshop.Foreign.Intro"]</p>
                 @if (Model.ForeignRowsTotal > Model.ForeignRows.Count)
                 {
-                    <p class="mt-2 text-xs font-semibold text-yellow-500">@L["Admin.Workshop.Foreign.Showing", Model.ForeignRows.Count, Model.ForeignRowsTotal]</p>
+                    <p class="wsadm-showing">@L["Admin.Workshop.Foreign.Showing", Model.ForeignRows.Count, Model.ForeignRowsTotal]</p>
                 }
             </div>
-            <ul class="divide-y divide-skynet-border">
+            <ul class="wsadm-list">
                 @foreach (var row in Model.ForeignRows)
                 {
-                    <li class="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4 text-zinc-300">
-                        <div class="min-w-0 flex-1 basis-48">
-                            <p class="break-words font-bold text-white">@(row.Title.Length == 0 ? L["Admin.Workshop.Foreign.NoTitle"].Value : row.Title)</p>
-                            <p class="mt-0.5 break-all font-mono text-[11px] text-skynet-muted">@(row.Subscribers == 1 ? L["Admin.Workshop.Foreign.LineOne", row.Id, row.OwnerSteamId, row.Subscribers] : L["Admin.Workshop.Foreign.LineOther", row.Id, row.OwnerSteamId, row.Subscribers])</p>
+                    <li class="wsadm-item-3">
+                        <div class="wsadm-box-6">
+                            <p class="wsadm-text">@(row.Title.Length == 0 ? L["Admin.Workshop.Foreign.NoTitle"].Value : row.Title)</p>
+                            <p class="wsadm-text-8">@(row.Subscribers == 1 ? L["Admin.Workshop.Foreign.LineOne", row.Id, row.OwnerSteamId, row.Subscribers] : L["Admin.Workshop.Foreign.LineOther", row.Id, row.OwnerSteamId, row.Subscribers])</p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2 max-sm:w-full">
-                            <form method="post" asp-page-handler="Adopt" OnComplete="onWsResult" class="max-sm:flex-1">
+                        <div class="wsadm-row-7">
+                            <form method="post" asp-page-handler="Adopt" OnComplete="onWsResult" class="wsadm-form-4">
                                 <input type="hidden" name="id" value="@row.Id" />
-                                <button type="button" data-id="@row.Id" onclick="showConfirm(SN.t('Js.Admin.Workshop.AdoptTitle'),SN.t('Js.Admin.Workshop.AdoptBody',this.dataset.id),SN.t('Js.Admin.Workshop.AdoptButton'),'bg-skynet-accent text-white hover:bg-blue-600',function(){this.closest('form').requestSubmit()}.bind(this))" class="min-h-11 py-2 w-full rounded-lg border border-skynet-accent/30 bg-skynet-accent/10 px-4 text-xs font-black uppercase tracking-widest text-skynet-accent hover:bg-skynet-accent hover:text-white transition-all">@L["Admin.Workshop.Foreign.Adopt"]</button>
+                                <button type="button" data-id="@row.Id" onclick="showConfirm(SN.t('Js.Admin.Workshop.AdoptTitle'),SN.t('Js.Admin.Workshop.AdoptBody',this.dataset.id),SN.t('Js.Admin.Workshop.AdoptButton'),'primary',function(){this.closest('form').requestSubmit()}.bind(this))" class="ui-btn ui-btn--block ui-btn--md ui-box-2">@L["Admin.Workshop.Foreign.Adopt"]</button>
                             </form>
-                            <form method="post" asp-page-handler="DeleteForeign" OnComplete="onWsResult" class="max-sm:flex-1">
+                            <form method="post" asp-page-handler="DeleteForeign" OnComplete="onWsResult" class="wsadm-form-4">
                                 <input type="hidden" name="id" value="@row.Id" />
-                                <button type="button" data-id="@row.Id" onclick="showConfirm(SN.t('Js.Admin.Workshop.DeleteRowTitle'),SN.t('Js.Admin.Workshop.DeleteRowBody',this.dataset.id),SN.t('Js.Admin.Common.Delete'),'bg-red-500 text-white hover:bg-red-600',function(){this.closest('form').requestSubmit()}.bind(this))" class="min-h-11 py-2 w-full rounded-lg border border-red-500/20 bg-red-500/10 px-4 text-xs font-black uppercase tracking-widest text-red-500 hover:bg-red-500 hover:text-white transition-all">@L["Admin.Workshop.Foreign.DeleteRow"]</button>
+                                <button type="button" data-id="@row.Id" onclick="showConfirm(SN.t('Js.Admin.Workshop.DeleteRowTitle'),SN.t('Js.Admin.Workshop.DeleteRowBody',this.dataset.id),SN.t('Js.Admin.Common.Delete'),'danger',function(){this.closest('form').requestSubmit()}.bind(this))" class="ui-btn ui-btn--block ui-btn--md wsadm-delete-row">@L["Admin.Workshop.Foreign.DeleteRow"]</button>
                             </form>
                         </div>
                     </li>
@@ -288,60 +282,60 @@
         </section>
     }
 
-    <div id="wsEdit" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/70 p-4" onclick="if(event.target===this)closeWsEdit()">
-        <div class="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl border border-skynet-border bg-skynet-card p-5" role="dialog" aria-modal="true" aria-labelledby="wsEditTitle">
-            <div class="flex items-start justify-between gap-3">
-                <h2 id="wsEditTitle" class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Workshop.Edit.Title"]</h2>
-                <button type="button" onclick="closeWsEdit()" class="w-10 h-10 -mt-2 -mr-2 shrink-0 rounded-lg text-skynet-muted hover:text-white" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
+    <div id="wsEdit" class="ui-modal is-hidden" onclick="if(event.target===this)closeWsEdit()">
+        <div class="ui-card wsadm-box-7" role="dialog" aria-modal="true" aria-labelledby="wsEditTitle">
+            <div class="wsadm-row-8">
+                <h2 id="wsEditTitle" class="ui-title">@L["Admin.Workshop.Edit.Title"]</h2>
+                <button type="button" onclick="closeWsEdit()" class="ui-icon-btn wsadm-btn-3" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
             </div>
-            <p id="wsEditMsg" class="mt-3 hidden rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400"></p>
-            <form id="wsEditForm" method="post" asp-page-handler="Update" OnComplete="onWsEditResult" class="mt-4 space-y-4">
+            <p id="wsEditMsg" class="ui-alert ui-alert--danger ui-alert--strong wsadm-ws-edit-msg is-hidden"></p>
+            <form id="wsEditForm" method="post" asp-page-handler="Update" OnComplete="onWsEditResult" class="wsadm-ws-edit-form">
                 <input type="hidden" name="id" id="wsEditId" value="" />
-                <p id="wsEditSteam" class="hidden font-mono text-[11px] text-skynet-muted"></p>
+                <p id="wsEditSteam" class="wsadm-ws-edit-steam is-hidden"></p>
                 <div>
-                    <label for="wsEditTitleInput" class="@labelClass">@L["Admin.Workshop.Fields.Title"]</label>
-                    <input id="wsEditTitleInput" name="title" maxlength="128" autocomplete="off" class="@inputClass" />
+                    <label for="wsEditTitleInput" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Workshop.Fields.Title"]</label>
+                    <input id="wsEditTitleInput" name="title" maxlength="128" autocomplete="off" class="ui-input ui-input--touch wsadm-ws-fetch-license" />
                 </div>
                 <div>
-                    <label for="wsEditDescription" class="@labelClass">@L["Admin.Workshop.Edit.Description"]</label>
-                    <textarea id="wsEditDescription" name="description" rows="5" maxlength="7999" class="@areaClass"></textarea>
+                    <label for="wsEditDescription" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Workshop.Edit.Description"]</label>
+                    <textarea id="wsEditDescription" name="description" rows="5" maxlength="7999" class="wsadm-ws-edit-description"></textarea>
                 </div>
                 <div>
-                    <label for="wsEditLicense" class="@labelClass">@L["Admin.Workshop.Add.Licence"] <span class="normal-case tracking-normal text-skynet-muted/60">@L["Admin.Common.Optional"]</span></label>
-                    <input id="wsEditLicense" name="license" maxlength="512" autocomplete="off" class="@inputClass" />
+                    <label for="wsEditLicense" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Workshop.Add.Licence"] <span class="wsadm-optional">@L["Admin.Common.Optional"]</span></label>
+                    <input id="wsEditLicense" name="license" maxlength="512" autocomplete="off" class="ui-input ui-input--touch wsadm-ws-fetch-license" />
                 </div>
                 <div>
-                    <label for="wsEditSource" class="@labelClass">@L["Admin.Workshop.Fields.Source"]</label>
-                    <textarea id="wsEditSource" name="sourceNote" rows="2" maxlength="2000" class="@areaClass"></textarea>
+                    <label for="wsEditSource" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Workshop.Fields.Source"]</label>
+                    <textarea id="wsEditSource" name="sourceNote" rows="2" maxlength="2000" class="wsadm-ws-edit-description"></textarea>
                 </div>
-                <button type="submit" class="min-h-11 py-2 w-full rounded-lg bg-white text-skynet-black px-4 text-xs font-black uppercase tracking-widest hover:bg-gray-200 transition-all">@L["Common.Action.Save"]</button>
+                <button type="submit" class="ui-btn ui-btn--light ui-btn--block ui-btn--md">@L["Common.Action.Save"]</button>
             </form>
-            <form id="wsPreviewForm" method="post" enctype="multipart/form-data" asp-page="/Admin/WorkshopPreview" OnSend="onWsPreviewSend" OnComplete="onWsResult" class="mt-5 space-y-3 border-t border-skynet-border pt-4">
+            <form id="wsPreviewForm" method="post" enctype="multipart/form-data" asp-page="/Admin/WorkshopPreview" OnSend="onWsPreviewSend" OnComplete="onWsResult" class="wsadm-ws-preview-form">
                 <input type="hidden" name="id" id="wsPreviewId" value="" />
-                <label for="wsPreviewFile" class="@labelClass">@L["Admin.Workshop.Edit.Preview"] <span class="normal-case tracking-normal text-skynet-muted/60">@L["Admin.Workshop.Edit.PreviewHint"]</span></label>
-                <input id="wsPreviewFile" name="previewFile" type="file" accept="image/png,image/jpeg" class="block w-full min-h-[44px] rounded-lg border border-skynet-border bg-skynet-black px-3 py-2 text-sm text-gray-200 file:mr-3 file:h-9 file:rounded-md file:border-0 file:bg-skynet-accent file:px-4 file:text-xs file:font-black file:uppercase file:text-white" />
-                <button type="submit" class="h-[44px] min-h-[44px] w-full rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">@L["Admin.Workshop.Edit.PreviewUpload"]</button>
+                <label for="wsPreviewFile" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Workshop.Edit.Preview"] <span class="wsadm-optional">@L["Admin.Workshop.Edit.PreviewHint"]</span></label>
+                <input id="wsPreviewFile" name="previewFile" type="file" accept="image/png,image/jpeg" class="wsadm-ws-preview-file" />
+                <button type="submit" class="ui-btn ui-btn--outline ui-btn--block wsadm-preview-upload">@L["Admin.Workshop.Edit.PreviewUpload"]</button>
             </form>
         </div>
     </div>
 
-    <div id="wsBrowse" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/70 p-4" onclick="if(event.target===this)closeWsBrowse()">
-        <div class="flex w-full max-w-lg max-h-[90dvh] flex-col rounded-2xl border border-skynet-border bg-skynet-card p-5" role="dialog" aria-modal="true" aria-labelledby="wsBrowseTitle">
-            <div class="flex items-start justify-between gap-3">
-                <h2 id="wsBrowseTitle" class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Workshop.Browse.Title"]</h2>
-                <button type="button" onclick="closeWsBrowse()" class="w-10 h-10 -mt-2 -mr-2 shrink-0 rounded-lg text-skynet-muted hover:text-white" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
+    <div id="wsBrowse" class="ui-modal is-hidden" onclick="if(event.target===this)closeWsBrowse()">
+        <div class="ui-card ui-stack" role="dialog" aria-modal="true" aria-labelledby="wsBrowseTitle">
+            <div class="wsadm-row-8">
+                <h2 id="wsBrowseTitle" class="ui-title">@L["Admin.Workshop.Browse.Title"]</h2>
+                <button type="button" onclick="closeWsBrowse()" class="ui-icon-btn wsadm-btn-3" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
             </div>
-            <p class="mt-1 text-[11px] text-skynet-muted">@L["Admin.Workshop.Browse.Hint"]</p>
-            <div class="mt-3 flex items-center gap-2">
-                <button type="button" id="wsBrowseUp" onclick="wsBrowseUp()" class="min-h-11 py-2 shrink-0 rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">@L["Admin.Common.Up"]</button>
-                <button type="button" onclick="loadWsDir('')" class="min-h-11 py-2 shrink-0 rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">@L["Js.Admin.Common.Drives"]</button>
-                <p id="wsBrowsePath" class="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-[11px] text-skynet-muted"></p>
+            <p class="wsadm-first-run">@L["Admin.Workshop.Browse.Hint"]</p>
+            <div class="wsadm-row-9">
+                <button type="button" id="wsBrowseUp" onclick="wsBrowseUp()" class="ui-btn ui-btn--outline ui-btn--md wsadm-form-3">@L["Admin.Common.Up"]</button>
+                <button type="button" onclick="loadWsDir('')" class="ui-btn ui-btn--outline ui-btn--md wsadm-form-3">@L["Js.Admin.Common.Drives"]</button>
+                <p id="wsBrowsePath" class="ui-dota-browse-path"></p>
             </div>
-            <p id="wsBrowseErr" class="mt-3 hidden rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400"></p>
-            <ul id="wsBrowseList" class="mt-3 min-h-0 flex-1 max-h-[45dvh] overflow-y-auto divide-y divide-skynet-border rounded-lg border border-skynet-border bg-skynet-black"></ul>
-            <div class="mt-4 flex gap-3">
-                <button type="button" onclick="closeWsBrowse()" class="min-h-11 py-2 flex-1 rounded-lg border border-skynet-border text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">@L["Common.Action.Cancel"]</button>
-                <button type="button" id="wsBrowseUse" onclick="useWsFolder()" disabled class="min-h-11 py-2 flex-1 rounded-lg bg-skynet-accent px-4 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-40">@L["Admin.Workshop.Browse.Use"]</button>
+            <p id="wsBrowseErr" class="ui-alert ui-alert--danger ui-alert--strong wsadm-ws-edit-msg is-hidden"></p>
+            <ul id="wsBrowseList" class="ui-dota-browse-list"></ul>
+            <div class="wsadm-row-10">
+                <button type="button" onclick="closeWsBrowse()" class="ui-btn ui-btn--outline wsadm-cancel">@L["Common.Action.Cancel"]</button>
+                <button type="button" id="wsBrowseUse" onclick="useWsFolder()" disabled class="ui-btn ui-btn--primary ui-btn--dims ui-btn--md wsadm-ws-browse-use">@L["Admin.Workshop.Browse.Use"]</button>
             </div>
         </div>
     </div>
@@ -360,8 +354,7 @@
     }
     function wsShow(id, show) {
         var el = document.getElementById(id);
-        el.classList.toggle('hidden', !show);
-        el.classList.toggle('flex', show);
+        el.classList.toggle('is-hidden', !show);
     }
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') { closeWsEdit(); closeWsBrowse(); } // i18n-ignore: key name
@@ -370,11 +363,9 @@
     // ---- add-item tabs ----
     function wsTab(name) {
         var forms = { folder: 'wsFormFolder', zip: 'wsFormZip', fetch: 'wsFormFetch' };
-        Object.keys(forms).forEach(function (k) { document.getElementById(forms[k]).classList.toggle('hidden', k !== name); });
+        Object.keys(forms).forEach(function (k) { document.getElementById(forms[k]).classList.toggle('is-hidden', k !== name); });
         document.querySelectorAll('.ws-tab').forEach(function (b) {
             var on = b.dataset.wsTab === name;
-            b.classList.toggle('border-skynet-accent', on);
-            b.classList.toggle('text-skynet-accent', on);
         });
     }
     wsTab('folder');
@@ -448,12 +439,11 @@
     var wsPollTimer = null;
     function wsStatusBox(text, kind) {
         var el = document.getElementById('wsFetchStatus');
-        if (!text) { el.classList.add('hidden'); return; }
+        if (!text) { el.classList.add('is-hidden'); return; }
         el.textContent = text;
-        var tone = kind === 'ok' ? 'border-green-500/30 bg-green-500/10 text-green-400'
-            : kind === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-400'
-            : 'border-skynet-accent/30 bg-skynet-accent/10 text-skynet-accent';
-        el.className = 'rounded-lg border px-3 py-2 text-xs font-semibold break-words ' + tone;
+        el.className = kind === 'ok' ? 'ui-alert ui-alert--strong ui-alert--wrap wsadm-fetch-status-ok'
+            : kind === 'error' ? 'ui-alert ui-alert--danger ui-alert--strong ui-alert--wrap wsadm-fetch-status-error'
+            : 'ui-alert ui-alert--strong ui-alert--wrap wsadm-fetch-status-info';
     }
     function wsRenderFetch(s, fromPoll) {
         var btn = document.getElementById('wsFetchBtn');
@@ -461,8 +451,8 @@
         suggRows.forEach(function (row) {
             var mine = s.state === 'running' && row.dataset.suggId === String(s.itemId);
             var busy = row.querySelector('.ws-sugg-busy'), add = row.querySelector('.ws-sugg-add'), b = row.querySelector('.ws-add-btn');
-            if (busy) { busy.classList.toggle('hidden', !mine); busy.classList.toggle('inline-flex', mine); }
-            if (add) add.classList.toggle('hidden', mine);
+            if (busy) { busy.classList.toggle('is-hidden', !mine); }
+            if (add) add.classList.toggle('is-hidden', mine);
             if (b) b.disabled = s.state === 'running';
         });
         if (s.state === 'running') {
@@ -516,14 +506,14 @@
         document.getElementById('wsEditSource').value = btn.dataset.source;
         var steam = document.getElementById('wsEditSteam');
         steam.textContent = btn.dataset.steam ? SN.t('Js.Admin.Workshop.SteamId', btn.dataset.steam) : '';
-        steam.classList.toggle('hidden', !btn.dataset.steam);
-        document.getElementById('wsEditMsg').classList.add('hidden');
+        steam.classList.toggle('is-hidden', !btn.dataset.steam);
+        document.getElementById('wsEditMsg').classList.add('is-hidden');
         wsShow('wsEdit', true);
         document.getElementById('wsEditTitleInput').focus();
     }
     function closeWsEdit() {
         var el = document.getElementById('wsEdit');
-        if (el && !el.classList.contains('hidden')) wsShow('wsEdit', false);
+        if (el && !el.classList.contains('is-hidden')) wsShow('wsEdit', false);
     }
     function onWsEditResult(data) {
         if (data && data.success) {
@@ -532,7 +522,7 @@
         } else {
             var el = document.getElementById('wsEditMsg');
             el.textContent = data && data.message ? data.message : SN.t('Js.Admin.Workshop.SaveFailed');
-            el.classList.remove('hidden');
+            el.classList.remove('is-hidden');
         }
     }
 
@@ -546,12 +536,12 @@
     }
     function closeWsBrowse() {
         var el = document.getElementById('wsBrowse');
-        if (el && !el.classList.contains('hidden')) { wsShow('wsBrowse', false); wsBrowseSeq++; }
+        if (el && !el.classList.contains('is-hidden')) { wsShow('wsBrowse', false); wsBrowseSeq++; }
     }
     function wsBrowseError(text) {
         var el = document.getElementById('wsBrowseErr');
         el.textContent = text || '';
-        el.classList.toggle('hidden', !text);
+        el.classList.toggle('is-hidden', !text);
     }
     function wsBrowseUp() { loadWsDir(wsBrowseParent); }
     async function loadWsDir(path) {
@@ -579,7 +569,7 @@
         list.textContent = '';
         if (!data.entries.length) {
             var empty = document.createElement('li');
-            empty.className = 'px-4 py-3 text-xs text-skynet-muted';
+            empty.className = 'ui-box';
             empty.textContent = SN.t('Js.Admin.Common.NoFolders');
             list.appendChild(empty);
         }
@@ -587,11 +577,11 @@
             var li = document.createElement('li');
             var b = document.createElement('button');
             b.type = 'button';
-            b.className = 'flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-sm text-zinc-200 hover:bg-skynet-dark/50 transition';
+            b.className = 'wsadm-browse-entry';
             var icon = document.createElement('i');
-            icon.className = 'fas ' + (entry.type === 'drive' ? 'fa-hdd' : 'fa-folder') + ' w-4 shrink-0 text-center';
+            icon.className = 'fas ' + (entry.type === 'drive' ? 'fa-hdd' : 'fa-folder') + ' wsadm-browse-icon';
             var label = document.createElement('span');
-            label.className = 'min-w-0 break-all';
+            label.className = 'wsadm-browse-name';
             label.textContent = entry.name;
             b.appendChild(icon);
             b.appendChild(label);
@@ -601,7 +591,7 @@
         });
         if (data.truncated) {
             var more = document.createElement('li');
-            more.className = 'px-4 py-3 text-xs text-skynet-muted';
+            more.className = 'ui-box';
             more.textContent = SN.t('Js.Admin.Common.ListTruncated');
             list.appendChild(more);
         }
@@ -618,3 +608,7 @@
         closeWsBrowse();
     }
 </script>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/pages/admin-workshop.css" asp-append-version="true" />
+}

@@ -1,0 +1,531 @@
+.dota-row {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 3rem;
+  width: 100%;
+  padding: .5rem 1rem;
+  text-align: left;
+  font-size: .875rem;
+  line-height: 1.25rem;
+  transition: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter .15s cubic-bezier(.4,0,.2,1);
+}
+
+.dota-box {
+  font-weight: 700;
+  color: #3b82f6;
+  background-color: rgba(59,130,246,.1);
+}
+
+.dota-box-2 {
+  color: #e4e4e7;
+}
+.dota-box-2:hover {
+  background-color: rgba(18,18,18,.5);
+}
+
+.dota-box-3 {
+  flex-shrink: 0;
+  width: 1rem;
+  text-align: center;
+}
+
+.dota-box-4 {
+  min-width: 0;
+  word-break: break-all;
+}
+
+.dota-verdict-ok {
+  color: #4ade80;
+  background-color: rgba(34,197,94,.1);
+  border-color: rgba(34,197,94,.3);
+}
+
+.dota-verdict-warn {
+  color: #eab308;
+  background-color: rgba(234,179,8,.1);
+  border-color: rgba(234,179,8,.3);
+}
+
+.dota-verdict-bad {
+  color: #f87171;
+  background-color: rgba(239,68,68,.1);
+  border-color: rgba(239,68,68,.3);
+}
+
+.dota-verdict-info {
+  color: #888;
+  border-color: #222;
+}
+
+.dota-box-5 {
+  font-size: .75rem;
+  line-height: 1rem;
+}
+
+.dota-box-6 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1.5rem;
+  margin-bottom: 0;
+}
+
+.dota-section {
+  padding: 1.5rem;
+}
+
+.dota-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: .75rem;
+}
+@media (min-width: 640px) {
+  .dota-stack {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.dota-box-7 {
+  min-width: 0;
+}
+
+.dota-heading {
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 900;
+  color: #fff;
+}
+
+.dota-subtitle {
+  max-width: 42rem;
+  margin-top: .5rem;
+}
+
+.dota-gc-console {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: 2.75rem;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+  color: #3b82f6;
+  background-color: rgba(59,130,246,.1);
+  border-width: 1px;
+  border-color: rgba(59,130,246,.2);
+}
+.dota-gc-console:hover {
+  color: #fff;
+  background-color: #3b82f6;
+}
+
+.dota-row-2 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.dota-btn {
+  margin-right: -.5rem;
+  margin-top: -.5rem;
+}
+
+.dota-hint {
+  margin-top: .25rem;
+  font-size: 11px;
+  color: #888;
+}
+
+.dota-row-3 {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .75rem;
+}
+
+.dota-dota-browse-up {
+  flex-shrink: 0;
+}
+
+.dota-dota-browse-err {
+  margin-top: .75rem;
+  font-size: .75rem;
+  line-height: 1rem;
+}
+
+.dota-form {
+  margin-top: 1rem;
+}
+.dota-form > :not([hidden]) ~ :not([hidden]) {
+  margin-top: .75rem;
+  margin-bottom: 0;
+}
+
+.dota-dota-picked-text {
+  word-break: break-all;
+  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
+  font-size: 11px;
+  color: #888;
+}
+
+.dota-row-4 {
+  display: flex;
+  gap: .75rem;
+}
+
+.dota-cancel {
+  flex: 1 1 0%;
+  min-height: 2.75rem;
+  padding-top: .5rem;
+  padding-bottom: .5rem;
+}
+
+.dota-dota-picked-btn {
+  flex: 1 1 0%;
+}
+
+.dota-grid {
+  display: grid;
+  grid-template-columns: repeat(1,minmax(0,1fr));
+  gap: .5rem;
+}
+@media (min-width: 640px) {
+  .dota-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+
+.dota-ctn-state {
+  overflow-wrap: break-word;
+  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
+}
+
+.dota-ctn-state-detail {
+  margin-top: .25rem;
+  overflow-wrap: break-word;
+  font-size: 11px;
+  color: #888;
+}
+
+.dota-ctn-progress > :not([hidden]) ~ :not([hidden]) {
+  margin-top: .5rem;
+  margin-bottom: 0;
+}
+.dota-ctn-progress {
+  padding: 1rem;
+}
+
+.dota-ctn-bar {
+  height: .5rem;
+  border-radius: 9999px;
+}
+
+.dota-ctn-progress-text {
+  overflow-wrap: break-word;
+  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
+  font-size: 11px;
+  color: #888;
+}
+
+.dota-ctn-disk {
+  overflow-wrap: break-word;
+  font-size: 11px;
+  color: #888;
+}
+
+.dota-form-2 {
+  width: 100%;
+}
+@media (min-width: 640px) {
+  .dota-form-2 {
+    width: auto;
+  }
+}
+
+.dota-footer {
+  font-size: 11px;
+  color: #888;
+}
+
+.dota-box-8 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: .75rem;
+  margin-bottom: 0;
+}
+.dota-box-8 {
+  padding: 1rem;
+}
+
+.dota-stack-2 {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+@media (min-width: 640px) {
+  .dota-stack-2 {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+}
+
+.dota-dota-exe-text {
+  margin-top: .25rem;
+  word-break: break-all;
+  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
+  font-size: .75rem;
+  line-height: 1rem;
+  color: #fff;
+}
+
+.dota-dota-exe-text-2 {
+  margin-top: .25rem;
+  word-break: break-all;
+  font-size: .75rem;
+  line-height: 1rem;
+  color: #eab308;
+}
+
+.dota-change {
+  flex-shrink: 0;
+}
+.dota-change:hover {
+  color: #3b82f6;
+}
+
+.dota-text {
+  word-break: break-all;
+  font-size: 11px;
+  color: #888;
+}
+
+.dota-label {
+  font-weight: 700;
+}
+
+.dota-dota-steam-inf-text {
+  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
+}
+
+.dota-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .5rem;
+}
+@media (min-width: 640px) {
+  .dota-grid-2 {
+    max-width: 28rem;
+  }
+}
+.dota-grid-2 > * {
+  min-width: 0;
+}
+
+.dota-box-9 {
+  min-width: 0;
+  padding: .75rem;
+  text-align: center;
+}
+
+.dota-dota-item-count {
+  word-break: break-all;
+  font-size: 1.5rem;
+  font-weight: 900;
+  line-height: 1.25;
+  color: #fff;
+}
+@media (min-width: 640px) {
+  .dota-dota-item-count {
+    font-size: 1.875rem;
+    line-height: 2.25rem;
+  }
+}
+
+.dota-dota-import-rows > :not([hidden]) ~ :not([hidden]) {
+  margin-top: .5rem;
+  margin-bottom: 0;
+}
+.dota-dota-import-rows {
+  font-size: .75rem;
+  line-height: 1rem;
+}
+
+.dota-text-2 {
+  overflow-wrap: break-word;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: #888;
+}
+
+.dota-dota-import-source {
+  word-break: break-all;
+  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
+  color: #fff;
+}
+
+.dota-dota-import-skipped {
+  word-break: break-all;
+  color: #fff;
+}
+
+.dota-dota-import-neutral {
+  overflow-wrap: break-word;
+  color: #888;
+}
+
+@media (min-width: 640px) {
+  .dota-dota-update-btn {
+    width: auto;
+  }
+}
+
+.dota-upd-warnings > :not([hidden]) ~ :not([hidden]) {
+  margin-top: .5rem;
+  margin-bottom: 0;
+}
+
+.dota-upd-cancel-note {
+  overflow-wrap: break-word;
+  font-size: 11px;
+  font-weight: 600;
+  color: #eab308;
+}
+
+.dota-upd-hint {
+  overflow-wrap: break-word;
+  font-size: .75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  color: #eab308;
+}
+
+.dota-upd-check-btn {
+  height: 44px;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+  white-space: nowrap;
+}
+.dota-upd-check-btn:hover {
+  color: #3b82f6;
+}
+@media (min-width: 640px) {
+  .dota-upd-check-btn {
+    width: auto;
+  }
+}
+
+.dota-form-3 {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  width: 100%;
+}
+@media (min-width: 640px) {
+  .dota-form-3 {
+    flex-direction: row;
+    width: auto;
+  }
+}
+
+.dota-upd-verify-btn {
+  height: 44px;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+  white-space: nowrap;
+  color: #888;
+  border-width: 1px;
+  border-color: #222;
+}
+.dota-upd-verify-btn:hover {
+  color: #fff;
+  border-color: #3b82f6;
+}
+@media (min-width: 640px) {
+  .dota-upd-verify-btn {
+    width: auto;
+  }
+}
+
+.dota-hint-2 {
+  text-transform: none;
+  letter-spacing: 0;
+  color: rgba(135,135,135,.6);
+}
+
+.dota-row-5 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-top: .5rem;
+}
+
+.dota-form-4 {
+  display: flex;
+  flex: 1 1 0%;
+  flex-basis: 100%;
+  gap: .75rem;
+  min-width: 0;
+}
+@media (min-width: 640px) {
+  .dota-form-4 {
+    flex-basis: auto;
+  }
+}
+
+.dota-field {
+  flex: 1 1 0%;
+  height: 2.75rem;
+  min-width: 0;
+  padding-left: 1rem;
+  padding-right: 1rem;
+  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  color: #e5e7eb;
+  background-color: #0a0a0a;
+  border-radius: .5rem;
+  border-width: 1px;
+  border-color: #222;
+  transition: all .15s cubic-bezier(.4,0,.2,1);
+}
+.dota-field:focus {
+  border-color: #3b82f6;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 1px rgba(59,130,246,.2);
+}
+@media (min-width: 640px) {
+  .dota-field {
+    font-size: .875rem;
+    line-height: 1.25rem;
+  }
+}
+
+.dota-save {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.dota-detect:hover {
+  color: #3b82f6;
+}
+
+.dota-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.75rem;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+.dota-open:hover {
+  color: #3b82f6;
+}
+@media (min-width: 640px) {
+  .dota-open {
+    width: auto;
+  }
+}

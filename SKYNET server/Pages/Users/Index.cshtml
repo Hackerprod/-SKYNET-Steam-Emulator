@@ -1,48 +1,47 @@
 @page "/users"
 @model SKYNET_server.Pages.Users.IndexModel
 
-<div class="space-y-6">
+<div class="users-box">
 @* One antiforgery token for the buttons FriendActions.js draws (CallHelper.js sends it as a header). *@
 @Html.AntiForgeryToken()
 <partial name="_StatusToast" model="Model" />
 
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+    <div class="ui-stack-4">
         <div>
-            <h1 class="text-3xl font-bold tracking-tight">@L["Users.Index.Title"]</h1>
-            <p class="text-skynet-muted mt-1">@L["Users.Index.Subtitle"]</p>
+            <h1 class="users-title">@L["Users.Index.Title"]</h1>
+            <p class="users-subtitle">@L["Users.Index.Subtitle"]</p>
         </div>
-        <div class="relative w-full md:w-80">
-            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-skynet-muted text-xs"></i>
-            <input type="text" id="userSearch" class="w-full pl-10 pr-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="@L["Users.Index.SearchPlaceholder"]" aria-label="@L["Users.Index.SearchPlaceholder"]" oninput="filterUsers(this.value)">
+        <div class="users-box-2">
+            <i class="fas fa-search ui-icon"></i>
+            <input type="text" id="userSearch" class="ui-input ui-session-search" placeholder="@L["Users.Index.SearchPlaceholder"]" aria-label="@L["Users.Index.SearchPlaceholder"]" oninput="filterUsers(this.value)">
         </div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div class="users-grid">
         @if (Model.Users.Count == 0)
         {
-            <div class="bg-skynet-card border border-skynet-border rounded-xl p-6">
-                <h2 class="font-bold">@L["Users.Index.NoneTitle"]</h2>
-                <p class="text-[10px] text-skynet-muted uppercase tracking-widest mt-1">@L["Users.Index.NoneHint"]</p>
+            <div class="ui-panel users-box-3">
+                <h2 class="users-none-title">@L["Users.Index.NoneTitle"]</h2>
+                <p class="ui-bk-summary">@L["Users.Index.NoneHint"]</p>
             </div>
         }
         @foreach (var user in Model.Users)
         {
             var isOnline = user.PersonaState != 0;
 
-            string statusDotColor = isOnline ? "bg-green-500" : "bg-gray-500";
             string statusText = isOnline ? L["Common.Status.Online"].Value : L["Common.Status.Offline"].Value;
 
-            <article data-user="@user.PersonaName @user.SteamId @user.AccountId" class="bg-skynet-card border border-skynet-border rounded-xl p-4 md:p-6 flex items-center space-x-3 md:space-x-4 hover:bg-skynet-dark transition group">
-                <div class="relative shrink-0">
-                    <img src="/api/users/@user.SteamId/avatar" alt="" class="w-14 h-14 rounded-xl border border-skynet-border object-cover bg-skynet-black" />
-                    <div class="absolute -bottom-1 -right-1 w-3 h-3 @statusDotColor rounded-full border-2 border-skynet-card"></div>
+            <article data-user="@user.PersonaName @user.SteamId @user.AccountId" class="ui-panel users-article hover-group">
+                <div class="users-box-4">
+                    <img src="/api/users/@user.SteamId/avatar" alt="" class="users-img" />
+                    <div class="users-box-6 @(isOnline ? "" : "")"></div>
                 </div>
-                <div class="flex-1 min-w-0">
-                    <a asp-page="/Users/Profile" asp-route-steamId="@user.SteamId" class="font-bold truncate block hover:text-skynet-accent transition">@user.PersonaName</a>
-                    <p class="text-[10px] text-skynet-muted uppercase tracking-widest">@statusText</p>
+                <div class="users-box-7">
+                    <a asp-page="/Users/Profile" asp-route-steamId="@user.SteamId" class="users-link">@user.PersonaName</a>
+                    <p class="shell-user__status">@statusText</p>
                 </div>
                 @* Buttons are drawn by FriendActions.js from data-rel (same code for first render, actions and poll). *@
-                <div class="flex gap-2 shrink-0" data-friend-actions data-variant="card" data-field="TargetSteamId"
+                <div class="users-row" data-friend-actions data-variant="card" data-field="TargetSteamId"
                      data-url="@Url.Page("/Users/Index")" data-steam-id="@user.SteamId" data-rel="@user.FriendRelationship"></div>
             </article>
         }
@@ -62,4 +61,8 @@
 
 @section Scripts {
     <script src="~/js/FriendActions.js" asp-append-version="true"></script>
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/pages/users.css" asp-append-version="true" />
 }

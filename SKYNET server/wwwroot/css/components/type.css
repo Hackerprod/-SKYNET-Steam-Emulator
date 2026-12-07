@@ -1,3 +1,58 @@
+.ui-stat__label {
+  overflow: hidden;
+  overflow-wrap: break-word;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: #888;
+}
+@media (max-width: 480px) {
+  .ui-stat__label {
+    letter-spacing: .04em;
+  }
+}
+
+.ui-stat__value {
+  margin-top: .25rem;
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-weight: 900;
+  color: #fff;
+}
+
+.ui-micro {
+  overflow-wrap: break-word;
+  font-size: 9px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: #888;
+}
+@media (max-width: 480px) {
+  .ui-micro {
+    letter-spacing: .04em;
+  }
+}
+
+.ui-meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow-wrap: break-word;
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+}
+@media (max-width: 480px) {
+  .ui-meter-head {
+    letter-spacing: .04em;
+  }
+}
+
 /* Small muted uppercase label. */
 .ui-eyebrow {
   overflow-wrap: break-word;

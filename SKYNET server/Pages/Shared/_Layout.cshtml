@@ -43,8 +43,8 @@
     <link rel="stylesheet" href="~/css/components/feedback.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/components/overlay.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/components/card.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/components/form.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/components/type.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/form.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/components/shared.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/shell.css" asp-append-version="true" />
     @(await RenderSectionAsync("Styles", required: false))
@@ -107,7 +107,7 @@
             document.getElementById('snConfirmMsg').textContent = msg;
             var btn = document.getElementById('snConfirmBtn');
             btn.textContent = btnText || SN.t('Js.Layout.ConfirmDefault');
-            btn.className = (variant && variant.indexOf(' ') > 0) ? 'rounded-lg px-5 py-2.5 text-xs font-black uppercase tracking-widest transition ' + variant : 'sn-confirm__btn sn-confirm__btn--' + (variant || 'danger');
+            btn.className = (variant && variant.indexOf(' ') > 0) ? 'sn-confirm__btn ' + variant : 'sn-confirm__btn sn-confirm__btn--' + (variant || 'danger');
             document.getElementById('snConfirm').classList.remove('is-hidden');
         }
 
@@ -221,7 +221,7 @@
 
         <!-- Mobile sidenav -->
         <div id="snMobileNav" class="shell-drawer is-hidden">
-            <div class="ui-box-5" onclick="closeMobileNav()"></div>
+            <div class="ui-box-7" onclick="closeMobileNav()"></div>
             <div id="snMobileNavPanel" class="shell-drawer__panel">
                 <div class="shell-drawer__head">
                     <span class="shell-brand__name">SKYNET<span class="shell-accent">EMU</span></span>
@@ -297,8 +297,8 @@
     </div>
 
     <div id="snConfirm" class="sn-confirm is-hidden">
-        <div class="ui-box-5" onclick="cancelConfirm()"></div>
-        <div class="ui-box-6">
+        <div class="ui-box-7" onclick="cancelConfirm()"></div>
+        <div class="ui-box-8">
             <div class="ui-card sn-confirm__dialog">
                 <div class="sn-confirm__head">
                     <div id="snConfirmIcon" class="sn-confirm__icon"></div>

@@ -1,29 +1,29 @@
 @model SKYNET_server.Pages.Admin.DotaModel
 
-<section id="dota-installation" class="rounded-2xl border border-skynet-border bg-skynet-card">
-    <div class="border-b border-skynet-border px-5 py-4">
-        <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Dota.Install.Title"]</h2>
-        <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Dota.Install.Subtitle"]</p>
+<section id="dota-installation" class="ui-card">
+    <div class="ui-card__header">
+        <h2 class="ui-title">@L["Admin.Dota.Install.Title"]</h2>
+        <p class="ui-hint ui-hint--below">@L["Admin.Dota.Install.Subtitle"]</p>
     </div>
-    <div class="p-5 space-y-4">
-        <div class="rounded-xl border border-skynet-border bg-skynet-black p-4 space-y-3">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div class="min-w-0">
-                    <p class="block text-[10px] font-black uppercase tracking-widest text-skynet-muted">dota2.exe</p>
+    <div class="ui-card__body">
+        <div class="ui-well dota-box-8">
+            <div class="dota-stack-2">
+                <div class="dota-box-7">
+                    <p class="ui-eyebrow ui-eyebrow--block">dota2.exe</p>
                     @if (Model.DotaExeFound)
                     {
-                        <p id="dotaExeText" class="mt-1 break-all font-mono text-xs text-white">@Model.DotaExeDisplay</p>
+                        <p id="dotaExeText" class="dota-dota-exe-text">@Model.DotaExeDisplay</p>
                     }
                     else
                     {
-                        <p id="dotaExeText" class="mt-1 break-all text-xs text-yellow-500">@(string.IsNullOrWhiteSpace(Model.DotaRoot) ? L["Admin.Dota.Install.NotConfigured"] : L["Admin.Dota.Install.NotFound"]) @L["Admin.Dota.Install.PressChange"]</p>
+                        <p id="dotaExeText" class="dota-dota-exe-text-2">@(string.IsNullOrWhiteSpace(Model.DotaRoot) ? L["Admin.Dota.Install.NotConfigured"] : L["Admin.Dota.Install.NotFound"]) @L["Admin.Dota.Install.PressChange"]</p>
                     }
                 </div>
-                <button type="button" onclick="openDotaBrowse()" class="min-h-11 py-2 shrink-0 rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all">@L["Admin.Dota.Install.Change"]</button>
+                <button type="button" onclick="openDotaBrowse()" class="ui-btn ui-btn--outline ui-btn--lg dota-change">@L["Admin.Dota.Install.Change"]</button>
             </div>
             @if (Model.DotaExeFound)
             {
-                <p class="break-all text-[11px] text-skynet-muted"><span class="font-bold">steam.inf:</span> <span id="dotaSteamInfText" class="font-mono">@Model.DotaSteamInfDisplay</span></p>
+                <p class="dota-text"><span class="dota-label">steam.inf:</span> <span id="dotaSteamInfText" class="dota-dota-steam-inf-text">@Model.DotaSteamInfDisplay</span></p>
             }
         </div>
     </div>

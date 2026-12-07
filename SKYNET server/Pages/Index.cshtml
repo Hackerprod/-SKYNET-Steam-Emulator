@@ -7,49 +7,49 @@
 
 <partial name="_StatusToast" model="Model" />
 
-<div class="space-y-6">
+<div class="dash-box">
     <!-- Profile Hero -->
-    <section class="relative overflow-hidden rounded-2xl border border-skynet-border bg-skynet-card">
-        <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(59,130,246,0.06),transparent_70%)]"></div>
+    <section class="ui-card dash-section">
+        <div class="ui-hero__glow--soft"></div>
         @{
             var avatarSrc = $"/api/users/{Model.CurrentUser.SteamId}/avatar?v={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
         }
 
         <!-- Desktop hero -->
-        <div class="relative z-10 hidden md:flex items-center gap-8 p-8">
-            <div class="relative group shrink-0">
-                <img src="@avatarSrc" alt="" class="w-28 h-28 rounded-2xl border-2 border-skynet-border object-cover bg-skynet-black" />
-                <label for="avatarFile" class="absolute inset-0 rounded-2xl bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center cursor-pointer transition-all">
-                    <i class="fas fa-camera text-white text-lg"></i>
+        <div class="dash-box-2">
+            <div class="dash-box-3 hover-group" data-avatar>
+                <img src="@avatarSrc" alt="" class="dash-img" />
+                <label for="avatarFile" class="dash-label">
+                    <i class="fas fa-camera dash-icon"></i>
                 </label>
                 <form method="post" asp-page-handler="Avatar" OnComplete="onAvatarComplete" enctype="multipart/form-data" id="avatarForm">
-                    <input asp-for="AvatarFile" type="file" accept="image/*" id="avatarFile" class="hidden" onchange="document.getElementById('avatarForm').requestSubmit()" />
+                    <input asp-for="AvatarFile" type="file" accept="image/*" id="avatarFile" class="is-hidden" onchange="document.getElementById('avatarForm').requestSubmit()" />
                 </form>
             </div>
 
-            <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-3">
-                    <h1 data-persona-name class="text-3xl font-black text-white truncate">@Model.CurrentUser.PersonaName</h1>
-                    <button onclick="openNameModal()" class="text-skynet-muted hover:text-white transition shrink-0" title="@L["Home.Hero.EditName"]" aria-label="@L["Home.Hero.EditName"]">
-                        <i class="fas fa-pen text-xs"></i>
+            <div class="dash-box-4">
+                <div class="dash-row">
+                    <h1 data-persona-name class="dash-heading">@Model.CurrentUser.PersonaName</h1>
+                    <button onclick="openNameModal()" class="dash-btn" title="@L["Home.Hero.EditName"]" aria-label="@L["Home.Hero.EditName"]">
+                        <i class="fas fa-pen dash-icon-2"></i>
                     </button>
                 </div>
-                <div class="flex items-center mt-1">
-                    <p class="text-sm text-skynet-muted">SteamID @Model.CurrentUser.SteamId</p>
-                    <span class="text-sm text-skynet-muted mx-3 leading-none">&#183;</span>
-                    <p class="text-sm text-skynet-muted">@L["Common.Label.Account", Model.CurrentUser.AccountId]</p>
+                <div class="dash-row-2">
+                    <p class="ui-note">SteamID @Model.CurrentUser.SteamId</p>
+                    <span class="ui-note dash-label-2">&#183;</span>
+                    <p class="ui-note">@L["Common.Label.Account", Model.CurrentUser.AccountId]</p>
                 </div>
-                <div class="flex flex-wrap gap-3 mt-4">
-                    <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-muted">
-                        <i class="fas fa-circle text-[6px] text-green-500"></i> @L["Common.Status.Online"]
+                <div class="dash-row-3">
+                    <span class="ui-tag ui-tag--muted">
+                        <i class="fas fa-circle dash-icon-3"></i> @L["Common.Status.Online"]
                     </span>
-                    <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-accent">
-                        <i class="fas fa-layer-group text-[8px]"></i> @L["Common.Label.Level", Model.CurrentUser.PlayerLevel]
+                    <span class="ui-tag ui-tag--accent">
+                        <i class="fas fa-layer-group dash-icon-4"></i> @L["Common.Label.Level", Model.CurrentUser.PlayerLevel]
                     </span>
                     @if (Model.CurrentUser.AppId > 0)
                     {
-                        <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-muted">
-                            <i class="fas fa-gamepad text-[8px]"></i> @L["Common.Label.AppId", Model.CurrentUser.AppId]
+                        <span class="ui-tag ui-tag--muted">
+                            <i class="fas fa-gamepad dash-icon-4"></i> @L["Common.Label.AppId", Model.CurrentUser.AppId]
                         </span>
                     }
                 </div>
@@ -58,41 +58,41 @@
         </div>
 
         <!-- Mobile hero -->
-        <div class="relative z-10 md:hidden p-4 space-y-4">
-            <div class="flex items-start gap-3">
-                <div class="relative group shrink-0">
-                    <img src="@avatarSrc" alt="" class="w-20 h-20 rounded-2xl border-2 border-skynet-border object-cover bg-skynet-black" />
-                    <label for="avatarFileM" class="absolute inset-0 rounded-2xl bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center cursor-pointer transition-all">
-                        <i class="fas fa-camera text-white text-lg"></i>
+        <div class="dash-box-5">
+            <div class="dash-row-4">
+                <div class="dash-box-3 hover-group" data-avatar>
+                    <img src="@avatarSrc" alt="" class="dash-img-2" />
+                    <label for="avatarFileM" class="dash-label">
+                        <i class="fas fa-camera dash-icon"></i>
                     </label>
                     <form method="post" asp-page-handler="Avatar" enctype="multipart/form-data" id="avatarFormM">
-                        <input asp-for="AvatarFile" type="file" accept="image/*" id="avatarFileM" class="hidden" onchange="document.getElementById('avatarFormM').submit()" />
+                        <input asp-for="AvatarFile" type="file" accept="image/*" id="avatarFileM" class="is-hidden" onchange="document.getElementById('avatarFormM').submit()" />
                     </form>
                 </div>
 
-                <div class="flex-1 text-left min-w-0">
-                    <div class="flex items-center gap-1">
-                        <h1 data-persona-name class="min-w-0 text-2xl leading-tight font-black text-white break-words">@Model.CurrentUser.PersonaName</h1>
-                        <button onclick="openNameModal()" class="w-11 h-11 flex items-center justify-center text-skynet-muted hover:text-white transition shrink-0" title="@L["Home.Hero.EditName"]" aria-label="@L["Home.Hero.EditName"]">
-                            <i class="fas fa-pen text-xs"></i>
+                <div class="dash-box-6">
+                    <div class="dash-row-5">
+                        <h1 data-persona-name class="dash-heading-2">@Model.CurrentUser.PersonaName</h1>
+                        <button onclick="openNameModal()" class="dash-btn-2" title="@L["Home.Hero.EditName"]" aria-label="@L["Home.Hero.EditName"]">
+                            <i class="fas fa-pen dash-icon-2"></i>
                         </button>
                     </div>
-                    <p class="text-xs text-skynet-muted mt-1 break-all">SteamID <span class="font-mono">@Model.CurrentUser.SteamId</span></p>
-                    <p class="text-xs text-skynet-muted mt-1 break-all">@L["Common.Label.Account", ""]<span class="font-mono">@Model.CurrentUser.AccountId</span></p>
+                    <p class="ui-hint ui-hint--below dash-text">SteamID <span class="dash-label-3">@Model.CurrentUser.SteamId</span></p>
+                    <p class="ui-hint ui-hint--below dash-text">@L["Common.Label.Account", ""]<span class="dash-label-3">@Model.CurrentUser.AccountId</span></p>
                 </div>
             </div>
 
-            <div class="flex flex-wrap gap-2">
-                <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-muted">
-                    <i class="fas fa-circle text-[6px] text-green-500"></i> @L["Common.Status.Online"]
+            <div class="dash-row-6">
+                <span class="ui-tag ui-tag--muted">
+                    <i class="fas fa-circle dash-icon-3"></i> @L["Common.Status.Online"]
                 </span>
-                <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-accent">
-                    <i class="fas fa-layer-group text-[8px]"></i> @L["Common.Label.Level", Model.CurrentUser.PlayerLevel]
+                <span class="ui-tag ui-tag--accent">
+                    <i class="fas fa-layer-group dash-icon-4"></i> @L["Common.Label.Level", Model.CurrentUser.PlayerLevel]
                 </span>
                 @if (Model.CurrentUser.AppId > 0)
                 {
-                    <span class="inline-flex items-center gap-1.5 rounded-lg bg-skynet-black/60 border border-skynet-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-skynet-muted">
-                        <i class="fas fa-gamepad text-[8px]"></i> @L["Common.Label.AppId", Model.CurrentUser.AppId]
+                    <span class="ui-tag ui-tag--muted">
+                        <i class="fas fa-gamepad dash-icon-4"></i> @L["Common.Label.AppId", Model.CurrentUser.AppId]
                     </span>
                 }
             </div>
@@ -103,27 +103,27 @@
     <!-- Friend Requests -->
     @if (Model.IncomingFriendRequests.Count > 0 || Model.OutgoingFriendRequests.Count > 0)
     {
-        <section class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <section class="dash-section-2" data-request-grid>
             @if (Model.IncomingFriendRequests.Count > 0)
             {
-                <div class="rounded-2xl border border-skynet-accent/30 bg-skynet-accent/5 p-5">
-                    <h2 class="text-sm font-black uppercase tracking-widest text-skynet-accent mb-4">@L["Home.Requests.Incoming"]</h2>
-                    <div class="space-y-3">
+                <div class="dash-box-7" data-request-section>
+                    <h2 class="dash-incoming">@L["Home.Requests.Incoming"]</h2>
+                    <div class="dash-box-8" data-request-list>
                         @foreach (var request in Model.IncomingFriendRequests)
                         {
-                            <div class="flex items-center gap-3 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3">
-                                <img src="/api/users/@request.FromUser.SteamId/avatar" alt="" class="shrink-0 h-10 w-10 rounded-lg border border-skynet-border bg-skynet-dark object-cover" />
-                                <div class="flex-1 min-w-0">
-                                    <a asp-page="/Users/Profile" asp-route-steamId="@request.FromUser.SteamId" class="text-sm font-bold text-white hover:text-skynet-accent truncate block">@request.FromUser.PersonaName</a>
+                            <div class="ui-well dash-row-7" data-request-row>
+                                <img src="/api/users/@request.FromUser.SteamId/avatar" alt="" class="dash-img-3" />
+                                <div class="dash-box-4">
+                                    <a asp-page="/Users/Profile" asp-route-steamId="@request.FromUser.SteamId" class="dash-link">@request.FromUser.PersonaName</a>
                                 </div>
-                                <div class="flex gap-2 shrink-0">
+                                <div class="dash-row-8">
                                     <form method="post" asp-page-handler="AcceptFriend" OnComplete="onDashFriendAction">
                                         <input type="hidden" name="RequestId" value="@request.Id" />
-                                        <button class="w-11 h-11 md:w-8 md:h-8 rounded-lg bg-skynet-accent text-white flex items-center justify-center hover:bg-blue-600 transition text-xs"><i class="fas fa-check"></i></button>
+                                        <button class="dash-btn-3"><i class="fas fa-check"></i></button>
                                     </form>
                                     <form method="post" asp-page-handler="DeclineFriend" OnComplete="onDashFriendAction">
                                         <input type="hidden" name="RequestId" value="@request.Id" />
-                                        <button class="w-11 h-11 md:w-8 md:h-8 rounded-lg border border-red-500/30 text-red-300 flex items-center justify-center hover:bg-red-500/10 transition text-xs"><i class="fas fa-times"></i></button>
+                                        <button class="dash-btn-4"><i class="fas fa-times"></i></button>
                                     </form>
                                 </div>
                             </div>
@@ -133,19 +133,19 @@
             }
             @if (Model.OutgoingFriendRequests.Count > 0)
             {
-                <div class="rounded-2xl border border-skynet-border bg-skynet-card p-5">
-                    <h2 class="text-sm font-black uppercase tracking-widest text-skynet-muted mb-4">@L["Home.Requests.Outgoing"]</h2>
-                    <div class="space-y-3">
+                <div class="ui-card dash-box-9" data-request-section>
+                    <h2 class="dash-outgoing">@L["Home.Requests.Outgoing"]</h2>
+                    <div class="dash-box-8" data-request-list>
                         @foreach (var request in Model.OutgoingFriendRequests)
                         {
-                            <div class="flex items-center gap-3 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3">
-                                <img src="/api/users/@request.ToUser.SteamId/avatar" alt="" class="shrink-0 h-10 w-10 rounded-lg border border-skynet-border bg-skynet-dark object-cover" />
-                                <div class="flex-1 min-w-0">
-                                    <a asp-page="/Users/Profile" asp-route-steamId="@request.ToUser.SteamId" class="text-sm font-bold text-white hover:text-skynet-accent truncate block">@request.ToUser.PersonaName</a>
+                            <div class="ui-well dash-row-7" data-request-row>
+                                <img src="/api/users/@request.ToUser.SteamId/avatar" alt="" class="dash-img-3" />
+                                <div class="dash-box-4">
+                                    <a asp-page="/Users/Profile" asp-route-steamId="@request.ToUser.SteamId" class="dash-link">@request.ToUser.PersonaName</a>
                                 </div>
-                                <form method="post" asp-page-handler="CancelFriend" OnComplete="onDashFriendAction" class="shrink-0">
+                                <form method="post" asp-page-handler="CancelFriend" OnComplete="onDashFriendAction" class="dash-form">
                                     <input type="hidden" name="RequestId" value="@request.Id" />
-                                    <button class="w-11 h-11 md:w-8 md:h-8 rounded-lg border border-skynet-border text-skynet-muted flex items-center justify-center hover:text-white hover:border-skynet-accent transition text-xs" title="@L["Common.Action.Cancel"]" aria-label="@L["Common.Action.Cancel"]"><i class="fas fa-times"></i></button>
+                                    <button class="dash-btn-5" title="@L["Common.Action.Cancel"]" aria-label="@L["Common.Action.Cancel"]"><i class="fas fa-times"></i></button>
                                 </form>
                             </div>
                         }
@@ -156,33 +156,33 @@
     }
 
     <!-- Friends Online -->
-    <section class="rounded-2xl border border-skynet-border bg-skynet-card">
-        <div class="flex items-center justify-between border-b border-skynet-border px-5 py-4">
-            <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Home.Friends.Title"]</h2>
-            <span class="text-[10px] font-bold uppercase tracking-widest text-skynet-muted">@L["Home.Friends.OnlineCount", friendOnline]</span>
+    <section class="ui-card">
+        <div class="ui-card__header dash-row-9">
+            <h2 class="ui-title">@L["Home.Friends.Title"]</h2>
+            <span class="ui-caption">@L["Home.Friends.OnlineCount", friendOnline]</span>
         </div>
         @if (Model.Snapshot.Friends.Count == 0)
         {
-            <p class="px-5 py-6 text-sm text-skynet-muted">@L["Home.Friends.None"]</p>
+            <p class="ui-note dash-none">@L["Home.Friends.None"]</p>
         }
         else
         {
-            <div class="grid grid-cols-1 gap-3 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3">
+            <div class="dash-grid">
                 @foreach (var friend in Model.Snapshot.Friends.Take(9))
                 {
-                    <article class="flex min-w-0 items-center gap-3 rounded-xl border border-skynet-border bg-skynet-black px-4 py-3 hover:border-skynet-accent/30 transition group">
-                        <div class="relative shrink-0">
-                            <img src="/api/users/@friend.SteamId/avatar" alt="" class="w-11 h-11 rounded-xl border border-skynet-border object-cover bg-skynet-dark" />
-                            <div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-skynet-black @(friend.Status == "Offline" ? "bg-gray-500" : "bg-green-500")"></div>
+                    <article class="ui-well dash-article hover-group">
+                        <div class="dash-box-3">
+                            <img src="/api/users/@friend.SteamId/avatar" alt="" class="dash-img-4" />
+                            <div class="dash-box-11 @(friend.Status == "Offline" ? "" : "")"></div>
                         </div>
-                        <div class="min-w-0 flex-1">
-                            <a asp-page="/Users/Profile" asp-route-steamId="@friend.SteamId" class="text-sm font-bold text-white truncate block hover:text-skynet-accent transition">@friend.DisplayName</a>
-                            <p class="text-[10px] text-skynet-muted truncate">@UiText.Known(friend.Status)</p>
+                        <div class="dash-box-4">
+                            <a asp-page="/Users/Profile" asp-route-steamId="@friend.SteamId" class="dash-link-2">@friend.DisplayName</a>
+                            <p class="dash-text-2">@UiText.Known(friend.Status)</p>
                         </div>
-                        <form method="post" asp-page-handler="RemoveFriend" OnComplete="onDashRemoveFriend" class="shrink-0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition">
+                        <form method="post" asp-page-handler="RemoveFriend" OnComplete="onDashRemoveFriend" class="dash-form-2">
                             <input type="hidden" name="FriendSteamId" value="@friend.SteamId" />
-                            <button type="submit" class="w-11 h-11 lg:w-8 lg:h-8 rounded-lg bg-red-500/10 text-red-500 border border-red-500/20 flex items-center justify-center hover:bg-red-500 hover:text-white transition" title="@L["Home.Friends.RemoveTitle"]" aria-label="@L["Home.Friends.RemoveTitle"]">
-                                <i class="fas fa-user-minus text-[10px]"></i>
+                            <button type="submit" class="dash-btn-6" title="@L["Home.Friends.RemoveTitle"]" aria-label="@L["Home.Friends.RemoveTitle"]">
+                                <i class="fas fa-user-minus dash-icon-5"></i>
                             </button>
                         </form>
                     </article>
@@ -193,17 +193,17 @@
 </div>
 
 <!-- Edit Name Modal -->
-<div id="nameModal" class="fixed inset-0 z-50 hidden">
-    <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeNameModal()"></div>
-    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md px-4">
-        <div class="rounded-2xl border border-skynet-border bg-skynet-card p-6 shadow-2xl">
-            <h3 class="text-lg font-black text-white mb-1">@L["Home.Modal.Title"]</h3>
-            <p class="text-xs text-skynet-muted mb-5">@L["Home.Modal.Hint"]</p>
+<div id="nameModal" class="dash-name-modal is-hidden">
+    <div class="ui-box-7" onclick="closeNameModal()"></div>
+    <div class="ui-box-8">
+        <div class="ui-card dash-box-12">
+            <h3 class="dash-title">@L["Home.Modal.Title"]</h3>
+            <p class="ui-hint dash-hint">@L["Home.Modal.Hint"]</p>
             <form method="post" asp-page-handler="Persona" OnComplete="onPersonaComplete">
-                <input asp-for="PersonaName" class="w-full px-4 py-3 rounded-lg text-sm bg-skynet-black border border-skynet-border transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" />
-                <div class="flex gap-3 mt-5">
-                    <button type="button" onclick="closeNameModal()" class="flex-1 rounded-lg border border-skynet-border px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-skynet-muted hover:text-white hover:border-skynet-accent transition">@L["Common.Action.Cancel"]</button>
-                    <button type="submit" class="flex-1 rounded-lg bg-white text-skynet-black px-4 py-2.5 text-xs font-black uppercase tracking-widest hover:bg-gray-200 transition">@L["Common.Action.Save"]</button>
+                <input asp-for="PersonaName" class="ui-input ui-input--md" />
+                <div class="dash-row-10">
+                    <button type="button" onclick="closeNameModal()" class="dash-cancel">@L["Common.Action.Cancel"]</button>
+                    <button type="submit" class="dash-save">@L["Common.Action.Save"]</button>
                 </div>
             </form>
         </div>
@@ -212,17 +212,17 @@
 
 <script>
     function openNameModal() {
-        document.getElementById('nameModal').classList.remove('hidden');
+        document.getElementById('nameModal').classList.remove('is-hidden');
         document.getElementById('PersonaName').focus();
         document.getElementById('PersonaName').select();
     }
     function closeNameModal() {
-        document.getElementById('nameModal').classList.add('hidden');
+        document.getElementById('nameModal').classList.add('is-hidden');
     }
     function onAvatarComplete(data, form) {
         if (data && data.success) {
             showToast(data.message, 'success');
-            document.querySelectorAll('.relative.group img[alt]').forEach(function(img) {
+            document.querySelectorAll('[data-avatar] img[alt]').forEach(function(img) {
                 img.src = '/api/users/' + img.src.split('/api/users/')[1].split('?')[0] + '?v=' + Date.now();
             });
         } else {
@@ -244,18 +244,18 @@
     function onDashFriendAction(data, form) {
         if (data && data.success) {
             showToast(data.message, 'success');
-            var card = form.closest('.flex.items-center.gap-3.rounded-xl');
+            var card = form.closest('[data-request-row]');
             if (card) {
                 card.style.transition = 'opacity 0.3s, transform 0.3s';
                 card.style.opacity = '0';
                 card.style.transform = 'scale(0.95)';
                 setTimeout(function() {
                     card.remove();
-                    var container = document.querySelector('.space-y-3');
+                    var container = document.querySelector('[data-request-list]');
                     if (container && container.children.length === 0) {
-                        var section = container.closest('.rounded-2xl');
+                        var section = container.closest('[data-request-section]');
                         if (section) {
-                            var parent = section.closest('.grid');
+                            var parent = section.closest('[data-request-grid]');
                             section.remove();
                             if (parent && parent.children.length === 0) parent.remove();
                         }
@@ -284,3 +284,7 @@
         if (e.key === 'Escape') closeNameModal(); // i18n-ignore: keyboard key name
     });
 </script>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/pages/dashboard.css" asp-append-version="true" />
+}

@@ -1,64 +1,63 @@
 @model object
 @{
-    var ghostBtn = "h-[44px] shrink-0 inline-flex items-center justify-center rounded-lg border border-skynet-border px-4 text-xs font-black uppercase tracking-widest text-white transition-all hover:border-skynet-accent hover:text-skynet-accent";
 }
 
-<div id="coordinators" class="scroll-mt-4 space-y-6">
-    <section class="rounded-2xl border border-skynet-border bg-skynet-card">
-        <div class="flex flex-col gap-3 border-b border-skynet-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div class="min-w-0">
-                <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Gc.Title"]</h2>
-                <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Gc.Intro"]</p>
-                <p id="gcSummary" class="mt-1 text-xs text-skynet-muted" role="status" aria-live="polite"></p>
+<div id="coordinators" class="gcadm-coordinators">
+    <section class="ui-card">
+        <div class="ui-card__header gcadm-stack">
+            <div class="gcadm-box-11">
+                <h2 class="ui-title">@L["Admin.Gc.Title"]</h2>
+                <p class="ui-hint ui-hint--below">@L["Admin.Gc.Intro"]</p>
+                <p id="gcSummary" class="ui-hint ui-hint--below" role="status" aria-live="polite"></p>
             </div>
-            <a asp-page="/Admin/GcConsole" class="@ghostBtn">@L["Admin.Dota.GcConsole"]</a>
+            <a asp-page="/Admin/GcConsole" class="ui-btn ui-btn--outline gcadm-gc-console">@L["Admin.Dota.GcConsole"]</a>
         </div>
-        <form id="gcTokenForm" method="post" asp-page-handler="GcSet" class="hidden"></form>
+        <form id="gcTokenForm" method="post" asp-page-handler="GcSet" class="is-hidden"></form>
 
-        <p id="gcStale" class="hidden border-b border-yellow-500/30 bg-yellow-500/10 px-5 py-2 text-xs font-semibold text-yellow-500"></p>
+        <p id="gcStale" class="gcadm-gc-stale is-hidden"></p>
 
-        <p id="gcEmpty" class="hidden px-5 py-6 text-sm text-skynet-muted">@L["Admin.Gc.Empty"]</p>
+        <p id="gcEmpty" class="ui-note gcadm-gc-empty is-hidden">@L["Admin.Gc.Empty"]</p>
 
-        <div id="gcCards" class="divide-y divide-skynet-border md:hidden"></div>
+        <div id="gcCards" class="gcadm-gc-cards"></div>
 
-        <div id="gcTableWrap" class="hidden md:block">
-            <table class="w-full text-left text-xs">
+        <div id="gcTableWrap" class="gcadm-gc-table-wrap">
+            <table class="gcadm-table">
                 <thead>
-                    <tr class="border-b border-skynet-border text-[10px] font-black uppercase tracking-widest text-skynet-muted">
-                        <th class="px-5 py-3">@L["Admin.Gc.ColApp"]</th>
-                        <th class="px-3 py-3">@L["Admin.Gc.ColCoordinator"]</th>
-                        <th class="px-3 py-3">@L["Admin.Gc.ColStatus"]</th>
-                        <th class="px-3 py-3">@L["Admin.Gc.ColVersion"]</th>
-                        <th class="px-3 py-3 text-right">@L["Admin.Gc.ColSessions"]</th>
-                        <th class="px-3 py-3 text-right">@L["Admin.Gc.ColMessages"]</th>
-                        <th class="px-3 py-3">@L["Admin.Gc.ColLastActivity"]</th>
-                        <th class="px-5 py-3 text-right">@L["Admin.Gc.ColSwitch"]</th>
+                    <tr class="gcadm-row-3">
+                        <th class="gcadm-col-app">@L["Admin.Gc.ColApp"]</th>
+                        <th class="gcadm-box-19">@L["Admin.Gc.ColCoordinator"]</th>
+                        <th class="gcadm-box-19">@L["Admin.Gc.ColStatus"]</th>
+                        <th class="gcadm-box-19">@L["Admin.Gc.ColVersion"]</th>
+                        <th class="gcadm-col-sessions">@L["Admin.Gc.ColSessions"]</th>
+                        <th class="gcadm-col-sessions">@L["Admin.Gc.ColMessages"]</th>
+                        <th class="gcadm-box-19">@L["Admin.Gc.ColLastActivity"]</th>
+                        <th class="gcadm-box-24">@L["Admin.Gc.ColSwitch"]</th>
                     </tr>
                 </thead>
-                <tbody id="gcRows" class="divide-y divide-skynet-border"></tbody>
+                <tbody id="gcRows" class="gcadm-gc-rows"></tbody>
             </table>
         </div>
 
-        <p class="border-t border-skynet-border px-5 py-3 text-[11px] text-skynet-muted">@L["Admin.Gc.Footnote"]</p>
+        <p class="gcadm-footnote">@L["Admin.Gc.Footnote"]</p>
     </section>
 
-    <section class="rounded-2xl border border-skynet-border bg-skynet-card">
+    <section class="ui-card">
         <details id="gcChanges">
-            <summary class="flex min-h-[44px] cursor-pointer items-center px-5 py-3 text-sm font-black uppercase tracking-widest text-white">@L["Admin.Gc.RecentChanges"]</summary>
-            <div class="border-t border-skynet-border">
-                <p id="gcNoChanges" class="hidden px-5 py-4 text-sm text-skynet-muted">@L["Admin.Gc.NoChanges"]</p>
-                <ul id="gcChangeList" class="divide-y divide-skynet-border"></ul>
+            <summary class="ui-title gcadm-recent-changes">@L["Admin.Gc.RecentChanges"]</summary>
+            <div class="gcadm-box-29">
+                <p id="gcNoChanges" class="ui-note gcadm-gc-no-changes is-hidden">@L["Admin.Gc.NoChanges"]</p>
+                <ul id="gcChangeList" class="gcadm-gc-rows"></ul>
             </div>
         </details>
     </section>
 
-    <div id="gcModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/70 p-4" onclick="if(event.target===this)gcCloseModal()">
-        <div class="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-skynet-border bg-skynet-card p-5" role="dialog" aria-modal="true" aria-labelledby="gcModalTitle">
-            <h2 id="gcModalTitle" class="text-sm font-black uppercase tracking-widest text-white"></h2>
-            <p id="gcModalText" class="mt-3 text-sm text-skynet-muted"></p>
-            <div class="mt-5 flex gap-3">
-                <button type="button" id="gcModalCancel" onclick="gcCloseModal()" class="h-[44px] flex-1 rounded-lg border border-skynet-border text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent transition-all">@L["Common.Action.Cancel"]</button>
-                <button type="button" id="gcModalOk" onclick="gcConfirmModal()" class="h-[44px] flex-1 rounded-lg bg-red-500 px-4 text-xs font-black uppercase tracking-widest text-white hover:bg-red-600 transition-all">@L["Admin.Gc.Disable"]</button>
+    <div id="gcModal" class="ui-modal is-hidden" onclick="if(event.target===this)gcCloseModal()">
+        <div class="ui-card ui-box-4" role="dialog" aria-modal="true" aria-labelledby="gcModalTitle">
+            <h2 id="gcModalTitle" class="ui-title"></h2>
+            <p id="gcModalText" class="ui-note gcadm-gc-modal-text"></p>
+            <div class="gcadm-row-4">
+                <button type="button" id="gcModalCancel" onclick="gcCloseModal()" class="ui-btn ui-btn--outline gcadm-gc-modal-cancel">@L["Common.Action.Cancel"]</button>
+                <button type="button" id="gcModalOk" onclick="gcConfirmModal()" class="ui-btn gcadm-gc-modal-ok">@L["Admin.Gc.Disable"]</button>
             </div>
         </div>
     </div>
@@ -73,11 +72,11 @@
         var modalApp = null;
 
         var STATUS = {
-            active: { label: SN.t('Js.Admin.Gc.StatusActive'), cls: 'border-green-500/20 bg-green-500/10 text-green-400' },
-            idle: { label: SN.t('Js.Admin.Gc.StatusIdle'), cls: 'border-green-500/20 bg-green-500/10 text-green-400' },
-            notloaded: { label: SN.t('Js.Admin.Gc.StatusNotLoaded'), cls: 'border-skynet-accent/30 bg-skynet-accent/10 text-skynet-accent' },
-            disabled: { label: SN.t('Js.Admin.Gc.StatusDisabled'), cls: 'border-red-500/20 bg-red-500/10 text-red-400' },
-            error: { label: SN.t('Js.Admin.Gc.StatusError'), cls: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-500' }
+            active: { label: SN.t('Js.Admin.Gc.StatusActive'), cls: 'gcadm-box' },
+            idle: { label: SN.t('Js.Admin.Gc.StatusIdle'), cls: 'gcadm-box' },
+            notloaded: { label: SN.t('Js.Admin.Gc.StatusNotLoaded'), cls: 'gcadm-box-2' },
+            disabled: { label: SN.t('Js.Admin.Gc.StatusDisabled'), cls: 'gcadm-box-3' },
+            error: { label: SN.t('Js.Admin.Gc.StatusError'), cls: 'gcadm-box-4' }
         };
 
         function h(tag, cls, text) {
@@ -104,14 +103,14 @@
 
         function statusPill(row) {
             var s = STATUS[row.state] || STATUS.idle;
-            var pill = h('span', 'inline-flex items-center rounded border px-2 py-0.5 text-[10px] font-black uppercase tracking-widest ' + s.cls, s.label);
+            var pill = h('span', 'ui-badge gcadm-row ' + s.cls, s.label);
             return pill;
         }
 
         function errorText(row) {
             if (!row.lastError || (row.state !== 'error' && row.state !== 'disabled')) return null;
             var msg = row.lastError.length > 160 ? row.lastError.slice(0, 160) + '...' : row.lastError;
-            var p = h('p', 'mt-2 break-words text-xs text-yellow-500', SN.t('Js.Admin.Gc.ErrorLine', msg));
+            var p = h('p', 'gcadm-box-5', SN.t('Js.Admin.Gc.ErrorLine', msg));
             p.title = row.lastError;
             return p;
         }
@@ -121,12 +120,12 @@
             var off = row.enabled;
             var label = busy ? SN.t('Js.Admin.Gc.Working') : (off ? SN.t('Js.Admin.Gc.Disable') : SN.t('Js.Admin.Gc.Enable'));
             var cls = off
-                ? 'border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white'
-                : 'border border-skynet-accent/30 bg-skynet-accent/10 text-skynet-accent hover:bg-skynet-accent hover:text-white';
-            var b = h('button', 'h-[44px] min-w-[7rem] w-full md:w-auto rounded-lg px-4 text-xs font-black uppercase tracking-widest transition-all disabled:cursor-not-allowed disabled:opacity-50 ' + cls);
+                ? 'gcadm-box-6'
+                : 'ui-box-2';
+            var b = h('button', 'ui-btn ui-btn--block gcadm-box-7 ' + cls);
             b.type = 'button';
             b.disabled = busy;
-            if (busy) { b.appendChild(h('i', 'fas fa-spinner fa-spin mr-2')); }
+            if (busy) { b.appendChild(h('i', 'fas fa-spinner fa-spin gcadm-box-8')); }
             b.appendChild(document.createTextNode(label));
             b.setAttribute('aria-label', label + ' ' + row.name);
             b.onclick = function () { row.enabled ? gcAskDisable(row) : gcSet(row.appId, true); };
@@ -135,59 +134,59 @@
 
         function dt(label, value) {
             var d = h('div');
-            d.appendChild(h('dt', 'text-[10px] font-bold uppercase tracking-widest text-skynet-muted', label));
-            d.appendChild(h('dd', 'font-mono text-sm text-white break-all', value));
+            d.appendChild(h('dt', 'ui-caption', label));
+            d.appendChild(h('dd', 'gcadm-box-9', value));
             return d;
         }
 
         function card(row) {
-            var li = h('div', 'px-5 py-4 text-zinc-300');
+            var li = h('div', 'gcadm-box-10');
             li.setAttribute('data-app', row.appId);
-            var top = h('div', 'flex flex-wrap items-start justify-between gap-2');
-            var title = h('div', 'min-w-0');
-            title.appendChild(h('p', 'break-words font-bold text-white', row.name));
-            title.appendChild(h('p', 'mt-0.5 font-mono text-[11px] text-skynet-muted', SN.t('Js.Admin.Gc.AppLabel', row.appId)));
+            var top = h('div', 'gcadm-row-2');
+            var title = h('div', 'gcadm-box-11');
+            title.appendChild(h('p', 'gcadm-box-12', row.name));
+            title.appendChild(h('p', 'gcadm-box-13', SN.t('Js.Admin.Gc.AppLabel', row.appId)));
             top.appendChild(title);
             top.appendChild(statusPill(row));
             li.appendChild(top);
             var err = errorText(row);
             if (err) li.appendChild(err);
-            var grid = h('dl', 'mt-3 grid grid-cols-2 gap-x-4 gap-y-2');
+            var grid = h('dl', 'gcadm-grid');
             grid.appendChild(dt(SN.t('Js.Admin.Gc.Version'), row.version || '-'));
             grid.appendChild(dt(SN.t('Js.Admin.Gc.Sessions'), String(row.sessions)));
             grid.appendChild(dt(SN.t('Js.Admin.Gc.Messages'), row.messagesIn + ' / ' + row.messagesOut));
             grid.appendChild(dt(SN.t('Js.Admin.Gc.LastActivity'), ago(row.lastActivityUtc)));
             if (!row.enabled) grid.appendChild(dt(SN.t('Js.Admin.Gc.Dropped'), String(row.rejected)));
             li.appendChild(grid);
-            if (row.changedBy) li.appendChild(h('p', 'mt-3 break-words text-[11px] text-skynet-muted', SN.t('Js.Admin.Gc.LastChange', row.changedBy, stamp(row.changedAtUtc))));
-            var sw = h('div', 'mt-4');
+            if (row.changedBy) li.appendChild(h('p', 'gcadm-box-14', SN.t('Js.Admin.Gc.LastChange', row.changedBy, stamp(row.changedAtUtc))));
+            var sw = h('div', 'gcadm-box-15');
             sw.appendChild(switchButton(row));
             li.appendChild(sw);
             return li;
         }
 
         function tableRow(row) {
-            var tr = h('tr', 'align-top text-zinc-300');
+            var tr = h('tr', 'gcadm-box-16');
             tr.setAttribute('data-app', row.appId);
-            tr.appendChild(h('td', 'px-5 py-3 font-mono text-[11px] text-skynet-muted', String(row.appId)));
-            var name = h('td', 'min-w-0 px-3 py-3');
-            name.appendChild(h('p', 'break-words font-bold text-white', row.name));
-            if (row.hostServices && row.hostServices.length) name.appendChild(h('p', 'mt-0.5 font-mono text-[11px] text-skynet-muted', row.hostServices.join(', ')));
+            tr.appendChild(h('td', 'gcadm-box-17', String(row.appId)));
+            var name = h('td', 'gcadm-box-18');
+            name.appendChild(h('p', 'gcadm-box-12', row.name));
+            if (row.hostServices && row.hostServices.length) name.appendChild(h('p', 'gcadm-box-13', row.hostServices.join(', ')));
             tr.appendChild(name);
-            var st = h('td', 'px-3 py-3');
+            var st = h('td', 'gcadm-box-19');
             st.appendChild(statusPill(row));
             var err = errorText(row);
             if (err) st.appendChild(err);
-            if (!row.enabled && row.rejected) st.appendChild(h('p', 'mt-2 text-[11px] text-skynet-muted', SN.t('Js.Admin.Gc.DroppedCount', row.rejected)));
+            if (!row.enabled && row.rejected) st.appendChild(h('p', 'gcadm-box-20', SN.t('Js.Admin.Gc.DroppedCount', row.rejected)));
             tr.appendChild(st);
-            tr.appendChild(h('td', 'px-3 py-3 font-mono text-[11px]', row.version || '-'));
-            tr.appendChild(h('td', 'px-3 py-3 text-right font-mono text-white', String(row.sessions)));
-            tr.appendChild(h('td', 'px-3 py-3 text-right font-mono text-white', row.messagesIn + ' / ' + row.messagesOut));
-            var last = h('td', 'px-3 py-3');
+            tr.appendChild(h('td', 'gcadm-box-21', row.version || '-'));
+            tr.appendChild(h('td', 'gcadm-box-22', String(row.sessions)));
+            tr.appendChild(h('td', 'gcadm-box-22', row.messagesIn + ' / ' + row.messagesOut));
+            var last = h('td', 'gcadm-box-19');
             last.appendChild(h('p', null, ago(row.lastActivityUtc)));
-            if (row.changedBy) last.appendChild(h('p', 'mt-1 break-words text-[11px] text-skynet-muted', SN.t('Js.Admin.Gc.ChangedBy', row.changedBy)));
+            if (row.changedBy) last.appendChild(h('p', 'gcadm-box-23', SN.t('Js.Admin.Gc.ChangedBy', row.changedBy)));
             tr.appendChild(last);
-            var sw = h('td', 'px-5 py-3 text-right');
+            var sw = h('td', 'gcadm-box-24');
             sw.appendChild(switchButton(row));
             tr.appendChild(sw);
             return tr;
@@ -203,19 +202,19 @@
                 cards.appendChild(card(row));
                 body.appendChild(tableRow(row));
             });
-            document.getElementById('gcEmpty').classList.toggle('hidden', rows.length > 0);
-            document.getElementById('gcTableWrap').classList.toggle('md:block', rows.length > 0);
+            document.getElementById('gcEmpty').classList.toggle('is-hidden', rows.length > 0);
+            document.getElementById('gcTableWrap').classList.toggle('is-hidden', rows.length === 0);
             document.getElementById('gcSummary').textContent = rows.length === 0 ? '' :
                 SN.t(rows.length === 1 ? 'Js.Admin.Gc.SummaryOne' : 'Js.Admin.Gc.SummaryMany', rows.length, rows.filter(function (r) { return r.enabled; }).length);
 
             var changes = (state && state.changes) || [];
             var list = document.getElementById('gcChangeList');
             list.textContent = '';
-            document.getElementById('gcNoChanges').classList.toggle('hidden', changes.length > 0);
+            document.getElementById('gcNoChanges').classList.toggle('is-hidden', changes.length > 0);
             changes.forEach(function (c) {
-                var li = h('li', 'px-5 py-3 text-xs text-zinc-300');
-                li.appendChild(h('p', 'break-words font-semibold text-white', c.action === 'gc.disable' ? SN.t('Js.Admin.Gc.ChangeDisabled', c.target) : c.action === 'gc.enable' ? SN.t('Js.Admin.Gc.ChangeEnabled', c.target) : c.action + ' ' + c.target));
-                li.appendChild(h('p', 'mt-0.5 break-words text-[11px] text-skynet-muted', SN.t('Js.Admin.Gc.ChangeWhoWhen', stamp(c.atUtc), c.actor, c.actorSteamId)));
+                var li = h('li', 'gcadm-box-25');
+                li.appendChild(h('p', 'gcadm-box-26', c.action === 'gc.disable' ? SN.t('Js.Admin.Gc.ChangeDisabled', c.target) : c.action === 'gc.enable' ? SN.t('Js.Admin.Gc.ChangeEnabled', c.target) : c.action + ' ' + c.target));
+                li.appendChild(h('p', 'gcadm-box-27', SN.t('Js.Admin.Gc.ChangeWhoWhen', stamp(c.atUtc), c.actor, c.actorSteamId)));
                 list.appendChild(li);
             });
         }
@@ -223,7 +222,7 @@
         function setStale(text) {
             var el = document.getElementById('gcStale');
             el.textContent = text || '';
-            el.classList.toggle('hidden', !text);
+            el.classList.toggle('is-hidden', !text);
         }
 
         async function refresh() {
@@ -251,16 +250,14 @@
             }
             document.getElementById('gcModalText').textContent = text;
             var modal = document.getElementById('gcModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            modal.classList.remove('is-hidden');
             document.getElementById('gcModalCancel').focus();
         };
 
         window.gcCloseModal = function () {
             var modal = document.getElementById('gcModal');
-            if (modal.classList.contains('hidden')) return;
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            if (modal.classList.contains('is-hidden')) return;
+            modal.classList.add('is-hidden');
             modalApp = null;
         };
 

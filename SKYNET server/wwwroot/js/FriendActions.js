@@ -9,14 +9,14 @@
 
     var CLS = {
         card: {
-            primary: 'w-11 h-11 md:w-10 md:h-10 rounded-lg bg-skynet-accent/10 text-skynet-accent border border-skynet-accent/20 flex items-center justify-center hover:bg-skynet-accent hover:text-white transition',
-            danger: 'w-11 h-11 md:w-10 md:h-10 rounded-lg bg-red-500/10 text-red-500 border border-red-500/20 flex items-center justify-center hover:bg-red-500 hover:text-white transition',
-            pending: 'w-11 h-11 md:w-10 md:h-10 rounded-lg bg-yellow-500/10 text-yellow-500 border border-yellow-500/20 flex items-center justify-center hover:bg-red-500 hover:text-white transition'
+            primary: 'ui-friend-card-primary',
+            danger: 'ui-friend-card-danger',
+            pending: 'ui-friend-card-pending'
         },
         profile: {
-            primary: 'rounded-lg bg-skynet-accent px-5 py-3 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all',
-            danger: 'rounded-lg border border-red-500/30 px-5 py-3 text-xs font-black uppercase tracking-widest text-red-300 hover:bg-red-500/10 transition-all',
-            pending: 'rounded-lg border border-yellow-500/30 px-5 py-3 text-xs font-black uppercase tracking-widest text-yellow-500 hover:bg-red-500/10 transition-all'
+            primary: 'ui-btn ui-btn--primary ui-friend-profile-primary',
+            danger: 'ui-btn ui-friend-profile-danger',
+            pending: 'ui-btn ui-friend-profile-pending'
         }
     };
 
@@ -61,7 +61,7 @@
         button.className = CLS[variant][step.kind];
         button.title = SN.t(step.title);
         var icon = document.createElement('i');
-        icon.className = 'fas ' + step.icon + (variant === 'card' ? ' text-xs' : ' mr-2');
+        icon.className = 'fas ' + step.icon + (variant === 'card' ? ' '+'ui-friend-icon-card' : ' '+'ui-friend-icon-profile');
         button.appendChild(icon);
         if (variant === 'profile') button.appendChild(document.createTextNode(SN.t(step.label)));
         form.appendChild(button);

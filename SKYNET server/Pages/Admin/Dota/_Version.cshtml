@@ -1,20 +1,20 @@
 @model SKYNET_server.Pages.Admin.DotaModel
 
-<section id="dota-version" class="rounded-2xl border border-skynet-border bg-skynet-card">
-    <div class="border-b border-skynet-border px-5 py-4">
-        <h2 class="text-sm font-black uppercase tracking-widest text-white">@L["Admin.Dota.Version.Title"]</h2>
-        <p class="mt-1 text-xs text-skynet-muted">@L["Admin.Dota.Version.Subtitle"]</p>
+<section id="dota-version" class="ui-card">
+    <div class="ui-card__header">
+        <h2 class="ui-title">@L["Admin.Dota.Version.Title"]</h2>
+        <p class="ui-hint ui-hint--below">@L["Admin.Dota.Version.Subtitle"]</p>
     </div>
-    <div class="p-5 space-y-4">
+    <div class="ui-card__body">
         <div>
-            <label asp-for="DotaClientVersion" class="block text-[10px] font-black uppercase tracking-widest text-skynet-muted">@L["Admin.Dota.Version.Label"] <span class="normal-case tracking-normal text-skynet-muted/60">@L["Admin.Dota.Version.Hint"]</span></label>
-            <div class="mt-2 flex flex-wrap gap-3">
-                <form method="post" asp-page-handler="SetDotaClientVersion" OnComplete="onDotaClientVersionSaved" class="flex min-w-0 flex-1 basis-full gap-3 sm:basis-auto">
-                    <input asp-for="DotaClientVersion" type="number" min="1" class="h-11 min-w-0 flex-1 px-4 rounded-lg text-base sm:text-sm bg-skynet-black border border-skynet-border font-mono transition-all focus:border-skynet-accent focus:outline-none focus:shadow-[0_0_0_1px_rgba(59,130,246,0.2)] text-gray-200" placeholder="6860" />
-                    <button type="submit" class="min-h-11 py-2 shrink-0 whitespace-nowrap rounded-lg bg-skynet-accent px-5 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600 transition-all">@L["Admin.Dota.Version.Save"]</button>
+            <label asp-for="DotaClientVersion" class="ui-eyebrow ui-eyebrow--block">@L["Admin.Dota.Version.Label"] <span class="dota-hint-2">@L["Admin.Dota.Version.Hint"]</span></label>
+            <div class="dota-row-5">
+                <form method="post" asp-page-handler="SetDotaClientVersion" OnComplete="onDotaClientVersionSaved" class="dota-form-4">
+                    <input asp-for="DotaClientVersion" type="number" min="1" class="dota-field" placeholder="6860" />
+                    <button type="submit" class="ui-btn ui-btn--primary ui-btn--lg dota-save">@L["Admin.Dota.Version.Save"]</button>
                 </form>
-                <form method="post" asp-page-handler="AutoDetectDotaClientVersion" OnComplete="onDotaClientVersionSaved" class="w-full sm:w-auto">
-                    <button type="submit" class="min-h-11 py-2 w-full rounded-lg border border-skynet-border px-5 text-xs font-black uppercase tracking-widest text-white hover:border-skynet-accent hover:text-skynet-accent transition-all">@L["Admin.Dota.Version.Detect"]</button>
+                <form method="post" asp-page-handler="AutoDetectDotaClientVersion" OnComplete="onDotaClientVersionSaved" class="dota-form-2">
+                    <button type="submit" class="ui-btn ui-btn--outline ui-btn--block ui-btn--lg dota-detect">@L["Admin.Dota.Version.Detect"]</button>
                 </form>
             </div>
         </div>
