@@ -42,6 +42,14 @@
     <Compile Include="$(LauncherRoot)Services\ConfigStore.cs" Link="Linked\ConfigStore.cs" />
   </ItemGroup>
 
+  <!-- Server status strip: the launcher's own server client (same discovery and session probe), no WPF types in these files. -->
+  <ItemGroup>
+    <Compile Include="$(LauncherRoot)Services\ServerClient.cs" Link="Linked\ServerClient.cs" />
+    <Compile Include="$(LauncherRoot)Services\ServerDiscovery.cs" Link="Linked\ServerDiscovery.cs" />
+    <Compile Include="$(LauncherRoot)Models\UserSession.cs" Link="Linked\UserSession.cs" />
+    <Compile Include="$(LauncherRoot)Models\AdminOverview.cs" Link="Linked\AdminOverview.cs" />
+  </ItemGroup>
+
   <!-- Server CSS reused by link (copied to the output only), client-owned CSS and ttf Inter. -->
   <ItemGroup>
     <None Include="$(ServerCssRoot)base.css" Link="css\base.css" CopyToOutputDirectory="PreserveNewest" />
