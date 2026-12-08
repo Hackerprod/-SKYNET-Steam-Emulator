@@ -27,6 +27,7 @@ internal static class Program
             MinimumHeight = 320,
             ClearColor = new ColorRgba(0.039f, 0.039f, 0.039f, 1f),
             ImageResolver = new ImageResourceResolver(icons),
+            CssDiagnosticSink = CssLog.CreateSink(),
             FontResolver = url =>
             {
                 var rel = url.TrimStart('/').Replace('/', '\\');

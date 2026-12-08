@@ -146,7 +146,7 @@ internal sealed class LibraryView : UiComponent
         else
             w.WriteLiteral("<div class=\"lib-card__initial\">" + E(game.Name.Length > 0 ? game.Name[..1].ToUpperInvariant() : "?") + "</div>");
         w.WriteLiteral("<div class=\"lib-card__text\"><div class=\"lib-card__name\">" + E(game.Name) + "</div><div class=\"lib-card__sub\">AppId " + game.AppId + "</div></div>");
-        if (running) w.WriteLiteral("<span class=\"ui-badge lib-badge-running\">RUNNING</span>");
+        if (running) w.WriteLiteral("<span class=\"ui-badge lib-badge-running\">Running</span>");
         w.WriteLiteral("</div><div class=\"lib-card__actions\">");
 
         var stopReason = running ? LaunchBridge.StopUnavailableReason(run!) : null;
@@ -154,17 +154,17 @@ internal sealed class LibraryView : UiComponent
         {
             w.WriteLiteral("<button class=\"ui-btn ui-btn--primary ui-btn--md\"");
             w.WriteEventAttribute("onclick", (Action)(() => Play(game)));
-            w.WriteLiteral(">PLAY</button>");
+            w.WriteLiteral(">Play</button>");
         }
         else if (stopReason is null)
         {
             w.WriteLiteral("<button class=\"ui-btn ui-btn--danger ui-btn--md\"");
             w.WriteEventAttribute("onclick", (Action)(() => _bridge.Stop(run!)));
-            w.WriteLiteral(">STOP</button>");
+            w.WriteLiteral(">Stop</button>");
         }
         else
         {
-            w.WriteLiteral("<button class=\"ui-btn ui-btn--danger ui-btn--md ui-btn--dims\" disabled>STOP</button>");
+            w.WriteLiteral("<button class=\"ui-btn ui-btn--danger ui-btn--md ui-btn--dims\" disabled>Stop</button>");
         }
         w.WriteLiteral("</div>");
         if (stopReason is not null) w.WriteLiteral("<div class=\"lib-card__note\">" + E(stopReason) + "</div>");
