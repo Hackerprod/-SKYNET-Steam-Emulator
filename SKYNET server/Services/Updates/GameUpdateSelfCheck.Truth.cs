@@ -1,3 +1,6 @@
+using System.Globalization;
+using SKYNET_server.Services.Localization;
+
 namespace SKYNET_server.Services.Updates;
 
 /// <summary>`--verify-updates`, part 2: which record of the installed copy is believed (see <see cref="GameUpdateService.Evaluate"/>) and what the depot comparison says.</summary>
@@ -70,6 +73,8 @@ public static partial class GameUpdateSelfCheck
         RunCheckWith(hostile, AppInfo(27133699, ("373301", "5"), ("overridescddb", "1")));
         check(hostile.Store.Load(570).DepotsOf(27133699) is { Count: 1 }, "history: a key that is not a depot is skipped");
 
+        RunOverlay(work, check, real, stale);
+
         // a Steam-written library file
         var lib = new Rig(work, "truth-lib");
         lib.Service.TryResolveApp(570, out var libApp, out _);
@@ -99,5 +104,68 @@ public static partial class GameUpdateSelfCheck
         check(lib.Service.Evaluate(libApp).SteamWritten == false, "trust: a library file written before the last steamcmd run is not confirmed");
         File.SetLastWriteTimeUtc(lib.OuterAcf, DateTime.UtcNow.AddHours(2));
         check(lib.Service.Evaluate(libApp).SteamWritten, "trust: the same file written after the last steamcmd run is trusted again");
+    }
+
+    // What the admin card shows: the stored result keeps its kind, the verdict is applied when it is read
+    private static void RunOverlay(string work, Action<bool, string> check, string real, string stale)
+    {
+        const string Ids = "373301, 381453, 381455";
+        var rig = new Rig(work, "overlay", withOuter: false);
+        File.WriteAllText(rig.InnerAcf, stale);
+        rig.Service.StartUpdate(570, false, Alice);
+        rig.Wait(() => rig.Runner.Started);
+        rig.Runner.Lines("Success! App '570' fully installed.");
+        rig.Runner.Finish();
+        rig.Idle();
+        var s = rig.Service.GetSnapshot(570);
+        check(s is { LastResultKind: "success", UpdateAvailable: "incomplete", InstalledUsed: 27133699 } && s.LastResultMessage.StartsWith("Update finished (build 27133699).", StringComparison.Ordinal) && s.LastResultMessage.Contains("Update incomplete: steamcmd left depot(s) " + Ids + " on an older version")
+              && !s.LastResultMessage.Contains("Up to date") && s.LastResultMessage.Contains("NOT confirmed up to date") && !s.LastResultMessage.Contains("Steam client"),
+            "overlay: a success whose depots are stale stays a success but says which depots are old, is 'incomplete' and never 'Up to date' (no Steam library: no unverified remedy)");
+        var es = CultureInfo.GetCultureInfo("es");
+        var before = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = es;
+        var translated = UiText.Message(s.LastResultMessage);
+        CultureInfo.CurrentUICulture = before;
+        check(translated.Contains("Actualización incompleta") && translated.Contains(Ids) && !translated.Contains('{') && !translated.Contains("Update incomplete"), "overlay: the success plus incomplete sentence translates sentence by sentence");
+
+        File.Copy(FixturePath("appmanifest_570_outer.acf"), rig.OuterAcf, overwrite: true);
+        File.SetLastWriteTimeUtc(rig.OuterAcf, DateTime.UtcNow);
+        var fixedUp = rig.Service.GetSnapshot(570);
+        check(fixedUp is { UpdateAvailable: "unknown", LastResultKind: "success", InstalledUsedSource: "outer" } && !fixedUp.LastResultMessage.Contains("incomplete") && !fixedUp.LastResultMessage.Contains("Not confirmed"), "overlay: when the Steam client's good file replaces it, the same stored result is plain again");
+        File.Delete(rig.OuterAcf);
+
+        // a check on a stale copy never stores 'Up to date'
+        var checkRig = new Rig(work, "overlay-check", withOuter: false);
+        File.WriteAllText(checkRig.InnerAcf, stale);
+        RunCheckWith(checkRig, real);
+        var c = checkRig.Service.GetSnapshot(570);
+        check(c is { LastResultKind: "check", UpdateAvailable: "incomplete" } && !c.LastResultMessage.Contains("Up to date") && c.LastResultMessage.Contains(Ids),
+            "overlay: a check of a stale copy shows the incomplete sentence instead of 'Up to date'");
+        File.WriteAllText(checkRig.InnerAcf, CurrentInner());
+        check(checkRig.Service.GetSnapshot(570) is { UpdateAvailable: "no", LastResultKind: "check" } ok && ok.LastResultMessage.StartsWith("Up to date (build 27133699)", StringComparison.Ordinal), "overlay: with matching depots the check says 'Up to date'");
+
+        // the copy is registered in a Steam library but that file is not trusted (older than steamcmd's): the remedy is the Steam client
+        var library = new Rig(work, "overlay-lib");
+        File.WriteAllText(library.InnerAcf, stale);
+        File.WriteAllText(library.OuterAcf, File.ReadAllText(library.OuterAcf).Replace("27133699", "27105673"));
+        RunCheckWith(library, real);
+        check(library.Service.GetSnapshot(570) is { UpdateAvailable: "incomplete" } l && l.LastResultMessage.Contains("Update Dota 2 with the Steam client on this PC, then press Check.") && l.LastResultMessage.Contains("Launchers are not told it is current until then."),
+            "overlay: a copy registered in a Steam library is told to update with the Steam client");
+
+        // no snapshot to compare with after a success: not confirmed
+        var unsure = new Rig(work, "overlay-unknown", withOuter: false);
+        unsure.Runner.PostUpdateCheckText = AppInfo(27133699, ("999", "1"));
+        File.WriteAllText(unsure.InnerAcf, stale);
+        unsure.Service.StartUpdate(570, false, Alice);
+        unsure.Wait(() => unsure.Runner.Started);
+        unsure.Runner.Lines("Success! App '570' fully installed.");
+        unsure.Runner.Finish();
+        unsure.Idle();
+        var u = unsure.Service.GetSnapshot(570);
+        check(u is { LastResultKind: "success" } && u.UpdateAvailable != "incomplete" && u.LastResultMessage.EndsWith(" Not confirmed against Steam's current files; press Check."), "overlay: a success with nothing to compare is marked 'not confirmed'");
+        CultureInfo.CurrentUICulture = es;
+        var unsureEs = UiText.Message(u.LastResultMessage);
+        CultureInfo.CurrentUICulture = before;
+        check(unsureEs.Contains("No confirmado") && !unsureEs.Contains("Not confirmed"), "overlay: and that sentence translates");
     }
 }

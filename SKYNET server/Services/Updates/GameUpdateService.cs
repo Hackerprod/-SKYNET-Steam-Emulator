@@ -561,6 +561,7 @@ public sealed class GameUpdateService
         }
 
         var warnings = new List<string>();
+        InstalledTruth? truth = null;
         ulong inner = 0, outer = 0, usedBuild = 0;
         var usedSource = string.Empty;
         uint steamInf = 0;
@@ -568,7 +569,8 @@ public sealed class GameUpdateService
         long free = -1;
         if (resolved)
         {
-            var installed = ReadInstalled(app);
+            var installed = Evaluate(app);
+            truth = installed;
             inner = installed.Inner;
             outer = installed.Outer;
             if (installed.Used != null)
@@ -610,6 +612,28 @@ public sealed class GameUpdateService
             available = state.LatestBuildId == usedBuild ? "no" : "yes";
         }
 
+        // steamcmd can report success and an up-to-date acf while some depots stay on an older version: say so, never "up to date".
+        // The stored result keeps its kind; only what is shown changes, so it flips back as soon as a good record appears.
+        var resultMessage = state.LastResultMessage;
+        var depotVerdict = truth is { SteamWritten: false } ? truth.Depots : DepotTruthResult.Complete;
+        if (depotVerdict.Verdict == DepotVerdict.Incomplete)
+        {
+            available = "incomplete";
+            var incomplete = IncompleteText(depotVerdict.StaleIds, outer != 0);
+            if (state.LastResultKind == "success")
+            {
+                resultMessage = resultMessage + " " + incomplete;
+            }
+            else if (state.LastResultKind == "check")
+            {
+                resultMessage = incomplete;
+            }
+        }
+        else if (depotVerdict.Verdict == DepotVerdict.Unknown && (state.LastResultKind == "success" || state.LastResultKind == "check" && resultMessage.StartsWith("Up to date", StringComparison.Ordinal)))
+        {
+            resultMessage = resultMessage + " " + UnconfirmedText;
+        }
+
         return new GameUpdateSnapshot
         {
             AppId = appId,
@@ -642,13 +666,23 @@ public sealed class GameUpdateService
             FreeBytes = free,
             FloorBytes = _options.MinFreeBytes,
             LastResultKind = state.LastResultKind,
-            LastResultMessage = state.LastResultMessage,
+            LastResultMessage = resultMessage,
             LastResultAt = Local(state.LastResultAtUtc),
             LastUpdate = Local(state.LastUpdateUtc),
             Hint = state.LastResultKind == "success" && state.LastResultCatalog is CatalogManual or CatalogFailed ? "Press Update items below to refresh the cosmetic catalog." : string.Empty,
             SteamCmdFound = steamCmdFound,
             Warnings = warnings
         };
+    }
+
+    private const string UnconfirmedText = "Not confirmed against Steam's current files; press Check.";
+
+    private static string IncompleteText(IReadOnlyList<string> staleIds, bool inSteamLibrary)
+    {
+        var ids = string.Join(", ", staleIds);
+        return inSteamLibrary
+            ? $"Update incomplete: steamcmd left depot(s) {ids} on an older version, so this copy is NOT up to date. Update Dota 2 with the Steam client on this PC, then press Check. Launchers are not told it is current until then."
+            : $"Update incomplete: steamcmd left depot(s) {ids} on an older version, so this copy is NOT confirmed up to date and is not offered to launchers as such.";
     }
 
     private static string Local(DateTime? utc) => utc is { } t ? t.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : string.Empty;

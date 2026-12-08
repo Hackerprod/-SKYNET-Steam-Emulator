@@ -88,6 +88,7 @@
 
             var verdict = $('updVerdict');
             if (!s.supported) { box(verdict, s.problem, 'warn'); }
+            else if (s.updateAvailable === 'incomplete') { box(verdict, SN.t('Js.Admin.Updates.Incomplete'), 'bad'); }
             else if (s.updateAvailable === 'yes') { box(verdict, SN.t('Js.Admin.Updates.NewerAvailable'), 'warn'); }
             else if (s.updateAvailable === 'no') { box(verdict, SN.t('Js.Admin.Updates.UpToDate'), 'ok'); }
             else { box(verdict, '', 'info'); }
@@ -132,7 +133,7 @@
 
             var result = $('updResult');
             if (s.lastResultMessage && !running) {
-                var tone = s.lastResultKind === 'success' ? 'ok' : s.lastResultKind === 'failure' ? 'bad' : s.lastResultKind === 'cancelled' ? 'warn' : 'info';
+                var tone = s.updateAvailable === 'incomplete' && (s.lastResultKind === 'success' || s.lastResultKind === 'check') ? 'bad' : s.lastResultKind === 'success' ? 'ok' : s.lastResultKind === 'failure' ? 'bad' : s.lastResultKind === 'cancelled' ? 'warn' : 'info';
                 box(result, s.lastResultMessage + (s.lastResultAt ? ' (' + s.lastResultAt + ')' : ''), tone);
             } else { box(result, '', 'info'); }
             var hint = $('updHint');
