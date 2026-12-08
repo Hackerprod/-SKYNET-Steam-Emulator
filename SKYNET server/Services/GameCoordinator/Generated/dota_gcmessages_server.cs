@@ -7387,6 +7387,134 @@ public partial class CMsgServerToGCGetStickerHeroesResponse : global::ProtoBuf.I
 }
 
 [global::ProtoBuf.ProtoContract()]
+public partial class CMsgDarkCarnivalActiveBlessings : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"account_id")]
+    public uint AccountId
+    {
+        get => __pbn__AccountId.GetValueOrDefault();
+        set => __pbn__AccountId = value;
+    }
+    public bool ShouldSerializeAccountId() => __pbn__AccountId != null;
+    public void ResetAccountId() => __pbn__AccountId = null;
+    private uint? __pbn__AccountId;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"blessing_level")]
+    public uint BlessingLevel
+    {
+        get => __pbn__BlessingLevel.GetValueOrDefault();
+        set => __pbn__BlessingLevel = value;
+    }
+    public bool ShouldSerializeBlessingLevel() => __pbn__BlessingLevel != null;
+    public void ResetBlessingLevel() => __pbn__BlessingLevel = null;
+    private uint? __pbn__BlessingLevel;
+
+    [global::ProtoBuf.ProtoMember(3, Name = @"blessing_ids")]
+    public int[] BlessingIds { get; set; }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgServerToGCGetDarkCarnivalActiveBlessings : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"players")]
+    public global::System.Collections.Generic.List<Player> Players { get; } = new global::System.Collections.Generic.List<Player>();
+
+    [global::ProtoBuf.ProtoContract()]
+    public partial class Player : global::ProtoBuf.IExtensible
+    {
+        private global::ProtoBuf.IExtension __pbn__extensionData;
+        global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+            => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+        [global::ProtoBuf.ProtoMember(1, Name = @"account_id")]
+        public uint AccountId
+        {
+            get => __pbn__AccountId.GetValueOrDefault();
+            set => __pbn__AccountId = value;
+        }
+        public bool ShouldSerializeAccountId() => __pbn__AccountId != null;
+        public void ResetAccountId() => __pbn__AccountId = null;
+        private uint? __pbn__AccountId;
+
+    }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgServerToGCGetDarkCarnivalActiveBlessingsResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"players")]
+    public global::System.Collections.Generic.List<CMsgDarkCarnivalActiveBlessings> Players { get; } = new global::System.Collections.Generic.List<CMsgDarkCarnivalActiveBlessings>();
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgServerToGCGetDarkCarnivalHeroUnlocks : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"account_id")]
+    public uint AccountId
+    {
+        get => __pbn__AccountId.GetValueOrDefault();
+        set => __pbn__AccountId = value;
+    }
+    public bool ShouldSerializeAccountId() => __pbn__AccountId != null;
+    public void ResetAccountId() => __pbn__AccountId = null;
+    private uint? __pbn__AccountId;
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgServerToGCGetDarkCarnivalHeroUnlocksResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"result")]
+    [global::System.ComponentModel.DefaultValue(EResponse.keInternalError)]
+    public EResponse Result
+    {
+        get => __pbn__Result ?? EResponse.keInternalError;
+        set => __pbn__Result = value;
+    }
+    public bool ShouldSerializeResult() => __pbn__Result != null;
+    public void ResetResult() => __pbn__Result = null;
+    private EResponse? __pbn__Result;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"hero_ids")]
+    public int[] HeroIds { get; set; }
+
+    [global::ProtoBuf.ProtoContract()]
+    public enum EResponse
+    {
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInternalError")]
+        keInternalError = 0,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eSuccess")]
+        keSuccess = 1,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTimeout")]
+        keTimeout = 2,
+    }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
 public partial class CMsgSteamLearnMatchInfo : global::ProtoBuf.IExtensible
 {
     private global::ProtoBuf.IExtension __pbn__extensionData;
@@ -8347,6 +8475,52 @@ public partial class CMsgSteamLearnAbilitySkill : global::ProtoBuf.IExtensible
 }
 
 [global::ProtoBuf.ProtoContract()]
+public partial class CMsgSteamLearnTalentSkill : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"talent_id")]
+    [global::System.ComponentModel.DefaultValue(-1)]
+    public int TalentId
+    {
+        get => __pbn__TalentId ?? -1;
+        set => __pbn__TalentId = value;
+    }
+    public bool ShouldSerializeTalentId() => __pbn__TalentId != null;
+    public void ResetTalentId() => __pbn__TalentId = null;
+    private int? __pbn__TalentId;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"skilled_talents")]
+    public int[] SkilledTalents { get; set; }
+
+    [global::ProtoBuf.ProtoMember(3, Name = @"skilled_abilities")]
+    public int[] SkilledAbilities { get; set; }
+
+    [global::ProtoBuf.ProtoMember(4, Name = @"game_time")]
+    public float GameTime
+    {
+        get => __pbn__GameTime.GetValueOrDefault();
+        set => __pbn__GameTime = value;
+    }
+    public bool ShouldSerializeGameTime() => __pbn__GameTime != null;
+    public void ResetGameTime() => __pbn__GameTime = null;
+    private float? __pbn__GameTime;
+
+    [global::ProtoBuf.ProtoMember(5, Name = @"is_using_dota_plus")]
+    public bool IsUsingDotaPlus
+    {
+        get => __pbn__IsUsingDotaPlus.GetValueOrDefault();
+        set => __pbn__IsUsingDotaPlus = value;
+    }
+    public bool ShouldSerializeIsUsingDotaPlus() => __pbn__IsUsingDotaPlus != null;
+    public void ResetIsUsingDotaPlus() => __pbn__IsUsingDotaPlus = null;
+    private bool? __pbn__IsUsingDotaPlus;
+
+}
+
+[global::ProtoBuf.ProtoContract()]
 public partial class CMsgSteamLearnWardPlacement : global::ProtoBuf.IExtensible
 {
     private global::ProtoBuf.IExtension __pbn__extensionData;
@@ -8586,6 +8760,25 @@ public partial class CMsgSignOutMapStats : global::ProtoBuf.IExtensible
 }
 
 [global::ProtoBuf.ProtoContract()]
+public partial class CMsgSignOutAbilityContributionDelta : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"max_delta")]
+    public float MaxDelta
+    {
+        get => __pbn__MaxDelta.GetValueOrDefault();
+        set => __pbn__MaxDelta = value;
+    }
+    public bool ShouldSerializeMaxDelta() => __pbn__MaxDelta != null;
+    public void ResetMaxDelta() => __pbn__MaxDelta = null;
+    private float? __pbn__MaxDelta;
+
+}
+
+[global::ProtoBuf.ProtoContract()]
 public partial class CMsgServerToGCNewBloomGift : global::ProtoBuf.IExtensible
 {
     private global::ProtoBuf.IExtension __pbn__extensionData;
@@ -8693,6 +8886,16 @@ public partial class CMsgSignOutOverworld : global::ProtoBuf.IExtensible
 
         [global::ProtoBuf.ProtoMember(4, Name = @"fortune")]
         public CMsgOverworldFortune Fortune { get; set; }
+
+        [global::ProtoBuf.ProtoMember(5, Name = @"event_game_token_count")]
+        public uint EventGameTokenCount
+        {
+            get => __pbn__EventGameTokenCount.GetValueOrDefault();
+            set => __pbn__EventGameTokenCount = value;
+        }
+        public bool ShouldSerializeEventGameTokenCount() => __pbn__EventGameTokenCount != null;
+        public void ResetEventGameTokenCount() => __pbn__EventGameTokenCount = null;
+        private uint? __pbn__EventGameTokenCount;
 
     }
 

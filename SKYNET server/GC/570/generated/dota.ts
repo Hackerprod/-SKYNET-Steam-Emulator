@@ -2389,6 +2389,49 @@ export interface CMsgClientToGCCreateTeamPlayerCardPackResponse {
 export interface CMsgClientToGCCustomGamesFriendsPlayedRequest {
 }
 
+export interface CMsgClientToGCDarkCarnivalDevResetPlayerStats {
+}
+
+export interface CMsgClientToGCDarkCarnivalDevResetPlayerStatsResponse {
+    readonly result?: number;
+}
+
+export interface CMsgClientToGCDarkCarnivalGetPlayerStats {
+}
+
+export interface CMsgClientToGCDarkCarnivalGetPlayerStatsResponse {
+    readonly result?: number;
+    readonly statValues?: bigint[];
+    readonly collectedSouvenirIds?: number[];
+    readonly collectedAntiqueIds?: number[];
+}
+
+export interface CMsgClientToGCDarkCarnivalPurchaseBlessingLevel {
+    readonly currentLevel?: number;
+    readonly numLevels?: number;
+}
+
+export interface CMsgClientToGCDarkCarnivalPurchaseBlessingLevelResponse {
+    readonly result?: number;
+    readonly blessingLevel?: number;
+}
+
+export interface CMsgClientToGCDarkCarnivalPurchaseHeroUnlock {
+    readonly heroId?: number;
+}
+
+export interface CMsgClientToGCDarkCarnivalPurchaseHeroUnlockResponse {
+    readonly result?: number;
+}
+
+export interface CMsgClientToGCDarkCarnivalSaveActivatedBlessings {
+    readonly blessings?: CMsgDarkCarnivalActivatedBlessings;
+}
+
+export interface CMsgClientToGCDarkCarnivalSaveActivatedBlessingsResponse {
+    readonly result?: number;
+}
+
 export interface CMsgClientToGCDeclineInviteToGuild {
     readonly guildId?: number;
 }
@@ -4490,6 +4533,13 @@ export interface CMsgClientToGCUpdatePartyBeacon {
     readonly action?: number;
 }
 
+export interface CMsgClientToGCUpdatePartyEventGameLevel {
+}
+
+export interface CMsgClientToGCUpdatePartyEventGameLevelResponse {
+    readonly result?: number;
+}
+
 export interface CMsgClientToGCUploadMatchClip {
     readonly matchClip?: CMatchClip;
 }
@@ -6157,6 +6207,8 @@ export interface CMsgDOTAMatchmakingStatsResponse {
     readonly matchgroupsVersion?: number;
     readonly legacySearchingPlayersByGroupSource2?: number[];
     readonly matchGroups?: CMsgMatchmakingMatchGroupInfo[];
+    readonly experimentalEventGamesRemaining?: number;
+    readonly experimentalEventMatchmakingEndTime?: number;
 }
 
 export interface CMsgDOTAMutationList {
@@ -7221,6 +7273,16 @@ export interface CMsgDPCEvent_League {
 export interface CMsgDPCEvent_PhaseInfo {
     readonly phase?: number;
     readonly nodeGroupId?: number;
+}
+
+export interface CMsgDarkCarnivalActivatedBlessings {
+    readonly blessingIds?: number[];
+}
+
+export interface CMsgDarkCarnivalActiveBlessings {
+    readonly accountId?: number;
+    readonly blessingLevel?: number;
+    readonly blessingIds?: number[];
 }
 
 export interface CMsgDeleteItem {
@@ -8885,12 +8947,6 @@ export interface CMsgGCToGCUniverseStartup {
 
 export interface CMsgGCToGCUniverseStartupResponse {
     readonly eresult?: number;
-}
-
-export interface CMsgGCToGCUnlockCrate {
-    readonly accountId?: number;
-    readonly crateItemId?: bigint;
-    readonly keyItemId?: bigint;
 }
 
 export interface CMsgGCToGCUpdateSQLKeyValue {
@@ -11332,6 +11388,27 @@ export interface CMsgServerToGCGetCheerConfigResponse {
     readonly cheerConfig?: CMsgCheerConfig;
 }
 
+export interface CMsgServerToGCGetDarkCarnivalActiveBlessings {
+    readonly players?: CMsgServerToGCGetDarkCarnivalActiveBlessings_Player[];
+}
+
+export interface CMsgServerToGCGetDarkCarnivalActiveBlessingsResponse {
+    readonly players?: CMsgDarkCarnivalActiveBlessings[];
+}
+
+export interface CMsgServerToGCGetDarkCarnivalActiveBlessings_Player {
+    readonly accountId?: number;
+}
+
+export interface CMsgServerToGCGetDarkCarnivalHeroUnlocks {
+    readonly accountId?: number;
+}
+
+export interface CMsgServerToGCGetDarkCarnivalHeroUnlocksResponse {
+    readonly result?: number;
+    readonly heroIds?: number[];
+}
+
 export interface CMsgServerToGCGetGuildContracts {
     readonly accountIds?: number[];
 }
@@ -11802,6 +11879,10 @@ export interface CMsgShowcaseReportsRollupList {
     readonly rollups?: CMsgShowcaseReportsRollupInfo[];
 }
 
+export interface CMsgSignOutAbilityContributionDelta {
+    readonly maxDelta?: number;
+}
+
 export interface CMsgSignOutAssassinMiniGameInfo {
     readonly winningPlayers?: bigint[];
     readonly losingPlayers?: bigint[];
@@ -12012,6 +12093,7 @@ export interface CMsgSignOutOverworld_Player {
     readonly overworldId?: number;
     readonly desiredTokenRewards?: number[];
     readonly fortune?: CMsgOverworldFortune;
+    readonly eventGameTokenCount?: number;
 }
 
 export interface CMsgSignOutPlayerStats {
@@ -13210,6 +13292,14 @@ export interface CMsgSteamLearnSnapshotProjectRequest {
 
 export interface CMsgSteamLearnSnapshotProjectResponse {
     readonly snapshotResult?: number;
+}
+
+export interface CMsgSteamLearnTalentSkill {
+    readonly talentId?: number;
+    readonly skilledTalents?: number[];
+    readonly skilledAbilities?: number[];
+    readonly gameTime?: number;
+    readonly isUsingDotaPlus?: boolean;
 }
 
 export interface CMsgSteamLearnWardPlacement {
@@ -15192,6 +15282,48 @@ export const CMsgClientToGCCreateTeamPlayerCardPackResponse_Result = {
     ErrorNotAvailable: 7,
 } as const;
 
+export const CMsgClientToGCDarkCarnivalDevResetPlayerStatsResponse_EResponse = {
+    InternalError: 0,
+    Success: 1,
+    Timeout: 2,
+    NotAllowed: 3,
+} as const;
+
+export const CMsgClientToGCDarkCarnivalGetPlayerStatsResponse_EResponse = {
+    InternalError: 0,
+    Success: 1,
+    Timeout: 2,
+    NotAllowed: 3,
+} as const;
+
+export const CMsgClientToGCDarkCarnivalPurchaseBlessingLevelResponse_EResponse = {
+    InternalError: 0,
+    Success: 1,
+    NotEnoughCurrency: 2,
+    MaxLevel: 3,
+    LevelMismatch: 4,
+    Timeout: 5,
+    NotAllowed: 6,
+} as const;
+
+export const CMsgClientToGCDarkCarnivalPurchaseHeroUnlockResponse_EResponse = {
+    InternalError: 0,
+    Success: 1,
+    NotEnoughCurrency: 2,
+    AlreadyUnlocked: 3,
+    InvalidHero: 4,
+    Timeout: 5,
+    NotAllowed: 6,
+} as const;
+
+export const CMsgClientToGCDarkCarnivalSaveActivatedBlessingsResponse_EResponse = {
+    InternalError: 0,
+    Success: 1,
+    InvalidTree: 3,
+    Timeout: 4,
+    NotAllowed: 5,
+} as const;
+
 export const CMsgClientToGCDeclineInviteToGuildResponse_EResponse = {
     InternalError: 0,
     Success: 1,
@@ -16782,6 +16914,12 @@ export const CMsgClientToGCUpdatePartyBeacon_Action = {
     Off: 1,
 } as const;
 
+export const CMsgClientToGCUpdatePartyEventGameLevelResponse_EResultCode = {
+    InternalError: 0,
+    Success: 1,
+    RateLimit: 2,
+} as const;
+
 export const CMsgClientToGCVoteForArcanaResponse_Result = {
     Succeeded: 0,
     VotingNotEnabledForRound: 1,
@@ -17040,6 +17178,7 @@ export const CMsgDOTAPopup_PopupID = {
     CreateLobbyFailedTooMuchPlaytime: 77,
     CustomGameTooFewGames: 78,
     CommScoreTooLow: 79,
+    NoServersAvailable: 80,
 } as const;
 
 export const CMsgDOTAProfileCard_EStatID = {
@@ -17228,6 +17367,7 @@ export const CMsgDevNewItemRequestResponse_EResponse = {
     NotAllowed: 5,
     UnknownItemDef: 6,
     ItemDefNotAllowed: 7,
+    ItemDefExpired: 8,
 } as const;
 
 export const CMsgExtractGemsResponse_EExtractGems = {
@@ -17505,6 +17645,12 @@ export const CMsgSearchForOpenGuildsResponse_EResponse = {
     TooBusy: 2,
     Disabled: 3,
     Timeout: 4,
+} as const;
+
+export const CMsgServerToGCGetDarkCarnivalHeroUnlocksResponse_EResponse = {
+    InternalError: 0,
+    Success: 1,
+    Timeout: 2,
 } as const;
 
 export const CMsgServerToGCRequestPlayerRecentAccomplishmentsResponse_EResponse = {
@@ -18705,6 +18851,7 @@ export const EDOTAGCMsg = {
     MsgGCToServerEvaluateToxicChat: 7418,
     MsgServerToGCEvaluateToxicChat: 7419,
     MsgServerToGCEvaluateToxicChatResponse: 7420,
+    MsgGCToGCUpdateMatchManagementStatsInternal: 7421,
     MsgGCToGCProcessMatchLeaver: 7426,
     MsgGCNotificationsRequest: 7427,
     MsgGCNotificationsResponse: 7428,
@@ -19558,6 +19705,23 @@ export const EDOTAGCMsg = {
     MsgClientToGCOverworldClaimFortunePermanentRewardResponse: 9128,
     MsgClientToGCOverworldClaimFortuneTellerStoryNode: 9129,
     MsgClientToGCOverworldClaimFortuneTellerStoryNodeResponse: 9130,
+    MsgClientToGCDarkCarnivalPurchaseBlessingLevel: 9131,
+    MsgClientToGCDarkCarnivalPurchaseBlessingLevelResponse: 9132,
+    MsgClientToGCDarkCarnivalSaveActivatedBlessings: 9133,
+    MsgClientToGCDarkCarnivalSaveActivatedBlessingsResponse: 9134,
+    MsgServerToGCGetDarkCarnivalActiveBlessings: 9137,
+    MsgServerToGCGetDarkCarnivalActiveBlessingsResponse: 9138,
+    MsgClientToGCDarkCarnivalPurchaseHeroUnlock: 9139,
+    MsgClientToGCDarkCarnivalPurchaseHeroUnlockResponse: 9140,
+    MsgServerToGCGetDarkCarnivalHeroUnlocks: 9141,
+    MsgServerToGCGetDarkCarnivalHeroUnlocksResponse: 9142,
+    MsgClientToGCDarkCarnivalGetPlayerStats: 9143,
+    MsgClientToGCDarkCarnivalGetPlayerStatsResponse: 9144,
+    MsgClientToGCDarkCarnivalDevResetPlayerStats: 9147,
+    MsgClientToGCDarkCarnivalDevResetPlayerStatsResponse: 9148,
+    MsgSignOutAbilityContributionDelta: 9149,
+    MsgClientToGCUpdatePartyEventGameLevel: 9150,
+    MsgClientToGCUpdatePartyEventGameLevelResponse: 9151,
 } as const;
 
 export const EDOTAGCSessionNeed = {
@@ -19858,7 +20022,6 @@ export const EGCItemMsg = {
     MsgGCToGCRefreshSOCache: 2549,
     MsgGCToGCGrantAccountRolledItems: 2554,
     MsgGCToGCGrantSelfMadeItemToAccount: 2555,
-    MsgGCToGCUnlockCrate: 2556,
     MsgGCStatueCraft: 2561,
     MsgGCRedeemCode: 2562,
     MsgGCRedeemCodeResponse: 2563,
@@ -20493,6 +20656,7 @@ export const EOverworldAuditAction = {
     OverworldAuditActionClaimFortuneTellerStoryNodeReward: 23,
     OverworldAuditActionMatchRewardsAbilityDraft: 24,
     OverworldAuditActionMatchRewardsCoopBotMatch: 25,
+    OverworldAuditActionMatchRewardsPVE: 26,
 } as const;
 
 export const EOverworldMinigameAction = {
@@ -21320,7 +21484,6 @@ export const Msg: {
     GCToGCRefreshSOCache: MessageId;
     GCToGCGrantAccountRolledItems: MessageId;
     GCToGCGrantSelfMadeItemToAccount: MessageId;
-    GCToGCUnlockCrate: MessageId;
     GCStatueCraft: MessageId;
     GCRedeemCode: MessageId;
     GCRedeemCodeResponse: MessageId;
@@ -21568,6 +21731,7 @@ export const Msg: {
     GCToServerEvaluateToxicChat: MessageId;
     ServerToGCEvaluateToxicChat: MessageId;
     ServerToGCEvaluateToxicChatResponse: MessageId;
+    GCToGCUpdateMatchManagementStatsInternal: MessageId;
     GCToGCProcessMatchLeaver: MessageId;
     GCNotificationsRequest: MessageId;
     GCNotificationsResponse: MessageId;
@@ -22427,6 +22591,23 @@ export const Msg: {
     ClientToGCOverworldClaimFortunePermanentRewardResponse: MessageId;
     ClientToGCOverworldClaimFortuneTellerStoryNode: MessageId;
     ClientToGCOverworldClaimFortuneTellerStoryNodeResponse: MessageId;
+    ClientToGCDarkCarnivalPurchaseBlessingLevel: MessageId;
+    ClientToGCDarkCarnivalPurchaseBlessingLevelResponse: MessageId;
+    ClientToGCDarkCarnivalSaveActivatedBlessings: MessageId;
+    ClientToGCDarkCarnivalSaveActivatedBlessingsResponse: MessageId;
+    ServerToGCGetDarkCarnivalActiveBlessings: MessageId;
+    ServerToGCGetDarkCarnivalActiveBlessingsResponse: MessageId;
+    ClientToGCDarkCarnivalPurchaseHeroUnlock: MessageId;
+    ClientToGCDarkCarnivalPurchaseHeroUnlockResponse: MessageId;
+    ServerToGCGetDarkCarnivalHeroUnlocks: MessageId;
+    ServerToGCGetDarkCarnivalHeroUnlocksResponse: MessageId;
+    ClientToGCDarkCarnivalGetPlayerStats: MessageId;
+    ClientToGCDarkCarnivalGetPlayerStatsResponse: MessageId;
+    ClientToGCDarkCarnivalDevResetPlayerStats: MessageId;
+    ClientToGCDarkCarnivalDevResetPlayerStatsResponse: MessageId;
+    SignOutAbilityContributionDelta: MessageId;
+    ClientToGCUpdatePartyEventGameLevel: MessageId;
+    ClientToGCUpdatePartyEventGameLevelResponse: MessageId;
     ClientToGCGetEventPoints: MessageId;
     ClientToGCGetEventPointsResponse: MessageId;
     GCToClientEventPointsUpdated: MessageId;
@@ -22531,7 +22712,6 @@ export const Msg: {
     GCToGCRefreshSOCache: 2549,
     GCToGCGrantAccountRolledItems: 2554,
     GCToGCGrantSelfMadeItemToAccount: 2555,
-    GCToGCUnlockCrate: 2556,
     GCStatueCraft: 2561,
     GCRedeemCode: 2562,
     GCRedeemCodeResponse: 2563,
@@ -22779,6 +22959,7 @@ export const Msg: {
     GCToServerEvaluateToxicChat: 7418,
     ServerToGCEvaluateToxicChat: 7419,
     ServerToGCEvaluateToxicChatResponse: 7420,
+    GCToGCUpdateMatchManagementStatsInternal: 7421,
     GCToGCProcessMatchLeaver: 7426,
     GCNotificationsRequest: 7427,
     GCNotificationsResponse: 7428,
@@ -23638,6 +23819,23 @@ export const Msg: {
     ClientToGCOverworldClaimFortunePermanentRewardResponse: 9128,
     ClientToGCOverworldClaimFortuneTellerStoryNode: 9129,
     ClientToGCOverworldClaimFortuneTellerStoryNodeResponse: 9130,
+    ClientToGCDarkCarnivalPurchaseBlessingLevel: 9131,
+    ClientToGCDarkCarnivalPurchaseBlessingLevelResponse: 9132,
+    ClientToGCDarkCarnivalSaveActivatedBlessings: 9133,
+    ClientToGCDarkCarnivalSaveActivatedBlessingsResponse: 9134,
+    ServerToGCGetDarkCarnivalActiveBlessings: 9137,
+    ServerToGCGetDarkCarnivalActiveBlessingsResponse: 9138,
+    ClientToGCDarkCarnivalPurchaseHeroUnlock: 9139,
+    ClientToGCDarkCarnivalPurchaseHeroUnlockResponse: 9140,
+    ServerToGCGetDarkCarnivalHeroUnlocks: 9141,
+    ServerToGCGetDarkCarnivalHeroUnlocksResponse: 9142,
+    ClientToGCDarkCarnivalGetPlayerStats: 9143,
+    ClientToGCDarkCarnivalGetPlayerStatsResponse: 9144,
+    ClientToGCDarkCarnivalDevResetPlayerStats: 9147,
+    ClientToGCDarkCarnivalDevResetPlayerStatsResponse: 9148,
+    SignOutAbilityContributionDelta: 9149,
+    ClientToGCUpdatePartyEventGameLevel: 9150,
+    ClientToGCUpdatePartyEventGameLevelResponse: 9151,
     ClientToGCGetEventPoints: 15000,
     ClientToGCGetEventPointsResponse: 15001,
     GCToClientEventPointsUpdated: 15002,
@@ -23976,6 +24174,16 @@ export const Proto = {
     CMsgClientToGCCreateTeamPlayerCardPack: { name: "CMsgClientToGCCreateTeamPlayerCardPack" } as ProtoDescriptor<CMsgClientToGCCreateTeamPlayerCardPack>,
     CMsgClientToGCCreateTeamPlayerCardPackResponse: { name: "CMsgClientToGCCreateTeamPlayerCardPackResponse" } as ProtoDescriptor<CMsgClientToGCCreateTeamPlayerCardPackResponse>,
     CMsgClientToGCCustomGamesFriendsPlayedRequest: { name: "CMsgClientToGCCustomGamesFriendsPlayedRequest" } as ProtoDescriptor<CMsgClientToGCCustomGamesFriendsPlayedRequest>,
+    CMsgClientToGCDarkCarnivalDevResetPlayerStats: { name: "CMsgClientToGCDarkCarnivalDevResetPlayerStats" } as ProtoDescriptor<CMsgClientToGCDarkCarnivalDevResetPlayerStats>,
+    CMsgClientToGCDarkCarnivalDevResetPlayerStatsResponse: { name: "CMsgClientToGCDarkCarnivalDevResetPlayerStatsResponse" } as ProtoDescriptor<CMsgClientToGCDarkCarnivalDevResetPlayerStatsResponse>,
+    CMsgClientToGCDarkCarnivalGetPlayerStats: { name: "CMsgClientToGCDarkCarnivalGetPlayerStats" } as ProtoDescriptor<CMsgClientToGCDarkCarnivalGetPlayerStats>,
+    CMsgClientToGCDarkCarnivalGetPlayerStatsResponse: { name: "CMsgClientToGCDarkCarnivalGetPlayerStatsResponse" } as ProtoDescriptor<CMsgClientToGCDarkCarnivalGetPlayerStatsResponse>,
+    CMsgClientToGCDarkCarnivalPurchaseBlessingLevel: { name: "CMsgClientToGCDarkCarnivalPurchaseBlessingLevel" } as ProtoDescriptor<CMsgClientToGCDarkCarnivalPurchaseBlessingLevel>,
+    CMsgClientToGCDarkCarnivalPurchaseBlessingLevelResponse: { name: "CMsgClientToGCDarkCarnivalPurchaseBlessingLevelResponse" } as ProtoDescriptor<CMsgClientToGCDarkCarnivalPurchaseBlessingLevelResponse>,
+    CMsgClientToGCDarkCarnivalPurchaseHeroUnlock: { name: "CMsgClientToGCDarkCarnivalPurchaseHeroUnlock" } as ProtoDescriptor<CMsgClientToGCDarkCarnivalPurchaseHeroUnlock>,
+    CMsgClientToGCDarkCarnivalPurchaseHeroUnlockResponse: { name: "CMsgClientToGCDarkCarnivalPurchaseHeroUnlockResponse" } as ProtoDescriptor<CMsgClientToGCDarkCarnivalPurchaseHeroUnlockResponse>,
+    CMsgClientToGCDarkCarnivalSaveActivatedBlessings: { name: "CMsgClientToGCDarkCarnivalSaveActivatedBlessings" } as ProtoDescriptor<CMsgClientToGCDarkCarnivalSaveActivatedBlessings>,
+    CMsgClientToGCDarkCarnivalSaveActivatedBlessingsResponse: { name: "CMsgClientToGCDarkCarnivalSaveActivatedBlessingsResponse" } as ProtoDescriptor<CMsgClientToGCDarkCarnivalSaveActivatedBlessingsResponse>,
     CMsgClientToGCDeclineInviteToGuild: { name: "CMsgClientToGCDeclineInviteToGuild" } as ProtoDescriptor<CMsgClientToGCDeclineInviteToGuild>,
     CMsgClientToGCDeclineInviteToGuildResponse: { name: "CMsgClientToGCDeclineInviteToGuildResponse" } as ProtoDescriptor<CMsgClientToGCDeclineInviteToGuildResponse>,
     CMsgClientToGCDeleteStickerbookPageRequest: { name: "CMsgClientToGCDeleteStickerbookPageRequest" } as ProtoDescriptor<CMsgClientToGCDeleteStickerbookPageRequest>,
@@ -24396,6 +24604,8 @@ export const Proto = {
     CMsgClientToGCUpdateComicBookStats_SingleStat: { name: "CMsgClientToGCUpdateComicBookStats+SingleStat" } as ProtoDescriptor<CMsgClientToGCUpdateComicBookStats_SingleStat>,
     CMsgClientToGCUpdateFilteredPlayerNote: { name: "CMsgClientToGCUpdateFilteredPlayerNote" } as ProtoDescriptor<CMsgClientToGCUpdateFilteredPlayerNote>,
     CMsgClientToGCUpdatePartyBeacon: { name: "CMsgClientToGCUpdatePartyBeacon" } as ProtoDescriptor<CMsgClientToGCUpdatePartyBeacon>,
+    CMsgClientToGCUpdatePartyEventGameLevel: { name: "CMsgClientToGCUpdatePartyEventGameLevel" } as ProtoDescriptor<CMsgClientToGCUpdatePartyEventGameLevel>,
+    CMsgClientToGCUpdatePartyEventGameLevelResponse: { name: "CMsgClientToGCUpdatePartyEventGameLevelResponse" } as ProtoDescriptor<CMsgClientToGCUpdatePartyEventGameLevelResponse>,
     CMsgClientToGCUploadMatchClip: { name: "CMsgClientToGCUploadMatchClip" } as ProtoDescriptor<CMsgClientToGCUploadMatchClip>,
     CMsgClientToGCVerifyFavoritePlayers: { name: "CMsgClientToGCVerifyFavoritePlayers" } as ProtoDescriptor<CMsgClientToGCVerifyFavoritePlayers>,
     CMsgClientToGCVoteForArcana: { name: "CMsgClientToGCVoteForArcana" } as ProtoDescriptor<CMsgClientToGCVoteForArcana>,
@@ -24738,6 +24948,8 @@ export const Proto = {
     CMsgDPCEventList: { name: "CMsgDPCEventList" } as ProtoDescriptor<CMsgDPCEventList>,
     CMsgDPCEvent_League: { name: "CMsgDPCEvent+League" } as ProtoDescriptor<CMsgDPCEvent_League>,
     CMsgDPCEvent_PhaseInfo: { name: "CMsgDPCEvent+PhaseInfo" } as ProtoDescriptor<CMsgDPCEvent_PhaseInfo>,
+    CMsgDarkCarnivalActivatedBlessings: { name: "CMsgDarkCarnivalActivatedBlessings" } as ProtoDescriptor<CMsgDarkCarnivalActivatedBlessings>,
+    CMsgDarkCarnivalActiveBlessings: { name: "CMsgDarkCarnivalActiveBlessings" } as ProtoDescriptor<CMsgDarkCarnivalActiveBlessings>,
     CMsgDeleteItem: { name: "CMsgDeleteItem" } as ProtoDescriptor<CMsgDeleteItem>,
     CMsgDevModifyCodexAction: { name: "CMsgDevModifyCodexAction" } as ProtoDescriptor<CMsgDevModifyCodexAction>,
     CMsgDevNewItemRequest: { name: "CMsgDevNewItemRequest" } as ProtoDescriptor<CMsgDevNewItemRequest>,
@@ -25033,7 +25245,6 @@ export const Proto = {
     CMsgGCToGCSubGCStarting: { name: "CMsgGCToGCSubGCStarting" } as ProtoDescriptor<CMsgGCToGCSubGCStarting>,
     CMsgGCToGCUniverseStartup: { name: "CMsgGCToGCUniverseStartup" } as ProtoDescriptor<CMsgGCToGCUniverseStartup>,
     CMsgGCToGCUniverseStartupResponse: { name: "CMsgGCToGCUniverseStartupResponse" } as ProtoDescriptor<CMsgGCToGCUniverseStartupResponse>,
-    CMsgGCToGCUnlockCrate: { name: "CMsgGCToGCUnlockCrate" } as ProtoDescriptor<CMsgGCToGCUnlockCrate>,
     CMsgGCToGCUpdateSQLKeyValue: { name: "CMsgGCToGCUpdateSQLKeyValue" } as ProtoDescriptor<CMsgGCToGCUpdateSQLKeyValue>,
     CMsgGCToGCUpdateSessionStats: { name: "CMsgGCToGCUpdateSessionStats" } as ProtoDescriptor<CMsgGCToGCUpdateSessionStats>,
     CMsgGCToGCUpdateSubscriptionItems: { name: "CMsgGCToGCUpdateSubscriptionItems" } as ProtoDescriptor<CMsgGCToGCUpdateSubscriptionItems>,
@@ -25381,6 +25592,11 @@ export const Proto = {
     CMsgServerToGCEvaluateToxicChatResponse: { name: "CMsgServerToGCEvaluateToxicChatResponse" } as ProtoDescriptor<CMsgServerToGCEvaluateToxicChatResponse>,
     CMsgServerToGCGetCheerConfig: { name: "CMsgServerToGCGetCheerConfig" } as ProtoDescriptor<CMsgServerToGCGetCheerConfig>,
     CMsgServerToGCGetCheerConfigResponse: { name: "CMsgServerToGCGetCheerConfigResponse" } as ProtoDescriptor<CMsgServerToGCGetCheerConfigResponse>,
+    CMsgServerToGCGetDarkCarnivalActiveBlessings: { name: "CMsgServerToGCGetDarkCarnivalActiveBlessings" } as ProtoDescriptor<CMsgServerToGCGetDarkCarnivalActiveBlessings>,
+    CMsgServerToGCGetDarkCarnivalActiveBlessingsResponse: { name: "CMsgServerToGCGetDarkCarnivalActiveBlessingsResponse" } as ProtoDescriptor<CMsgServerToGCGetDarkCarnivalActiveBlessingsResponse>,
+    CMsgServerToGCGetDarkCarnivalActiveBlessings_Player: { name: "CMsgServerToGCGetDarkCarnivalActiveBlessings+Player" } as ProtoDescriptor<CMsgServerToGCGetDarkCarnivalActiveBlessings_Player>,
+    CMsgServerToGCGetDarkCarnivalHeroUnlocks: { name: "CMsgServerToGCGetDarkCarnivalHeroUnlocks" } as ProtoDescriptor<CMsgServerToGCGetDarkCarnivalHeroUnlocks>,
+    CMsgServerToGCGetDarkCarnivalHeroUnlocksResponse: { name: "CMsgServerToGCGetDarkCarnivalHeroUnlocksResponse" } as ProtoDescriptor<CMsgServerToGCGetDarkCarnivalHeroUnlocksResponse>,
     CMsgServerToGCGetGuildContracts: { name: "CMsgServerToGCGetGuildContracts" } as ProtoDescriptor<CMsgServerToGCGetGuildContracts>,
     CMsgServerToGCGetGuildContractsResponse: { name: "CMsgServerToGCGetGuildContractsResponse" } as ProtoDescriptor<CMsgServerToGCGetGuildContractsResponse>,
     CMsgServerToGCGetGuildContractsResponse_ContractDetails: { name: "CMsgServerToGCGetGuildContractsResponse+ContractDetails" } as ProtoDescriptor<CMsgServerToGCGetGuildContractsResponse_ContractDetails>,
@@ -25456,6 +25672,7 @@ export const Proto = {
     CMsgShowcaseReportsRollupEntry: { name: "CMsgShowcaseReportsRollupEntry" } as ProtoDescriptor<CMsgShowcaseReportsRollupEntry>,
     CMsgShowcaseReportsRollupInfo: { name: "CMsgShowcaseReportsRollupInfo" } as ProtoDescriptor<CMsgShowcaseReportsRollupInfo>,
     CMsgShowcaseReportsRollupList: { name: "CMsgShowcaseReportsRollupList" } as ProtoDescriptor<CMsgShowcaseReportsRollupList>,
+    CMsgSignOutAbilityContributionDelta: { name: "CMsgSignOutAbilityContributionDelta" } as ProtoDescriptor<CMsgSignOutAbilityContributionDelta>,
     CMsgSignOutAssassinMiniGameInfo: { name: "CMsgSignOutAssassinMiniGameInfo" } as ProtoDescriptor<CMsgSignOutAssassinMiniGameInfo>,
     CMsgSignOutBotInfo: { name: "CMsgSignOutBotInfo" } as ProtoDescriptor<CMsgSignOutBotInfo>,
     CMsgSignOutBounties: { name: "CMsgSignOutBounties" } as ProtoDescriptor<CMsgSignOutBounties>,
@@ -25626,6 +25843,7 @@ export const Proto = {
     CMsgSteamLearnServerInfo_ProjectInfo: { name: "CMsgSteamLearnServerInfo+ProjectInfo" } as ProtoDescriptor<CMsgSteamLearnServerInfo_ProjectInfo>,
     CMsgSteamLearnSnapshotProjectRequest: { name: "CMsgSteamLearnSnapshotProjectRequest" } as ProtoDescriptor<CMsgSteamLearnSnapshotProjectRequest>,
     CMsgSteamLearnSnapshotProjectResponse: { name: "CMsgSteamLearnSnapshotProjectResponse" } as ProtoDescriptor<CMsgSteamLearnSnapshotProjectResponse>,
+    CMsgSteamLearnTalentSkill: { name: "CMsgSteamLearnTalentSkill" } as ProtoDescriptor<CMsgSteamLearnTalentSkill>,
     CMsgSteamLearnWardPlacement: { name: "CMsgSteamLearnWardPlacement" } as ProtoDescriptor<CMsgSteamLearnWardPlacement>,
     CMsgSteamLearnWardPlacement_Location: { name: "CMsgSteamLearnWardPlacement+Location" } as ProtoDescriptor<CMsgSteamLearnWardPlacement_Location>,
     CMsgSteamNetworkingICESessionSummary: { name: "CMsgSteamNetworkingICESessionSummary" } as ProtoDescriptor<CMsgSteamNetworkingICESessionSummary>,

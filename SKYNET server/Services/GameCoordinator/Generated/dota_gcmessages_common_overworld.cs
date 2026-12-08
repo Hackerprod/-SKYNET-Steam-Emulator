@@ -2415,6 +2415,8 @@ public enum EOverworldAuditAction
     keOverworldAuditActionMatchRewardsAbilityDraft = 24,
     [global::ProtoBuf.ProtoEnum(Name = @"k_eOverworldAuditAction_MatchRewardsCoopBotMatch")]
     keOverworldAuditActionMatchRewardsCoopBotMatch = 25,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_eOverworldAuditAction_MatchRewardsPVE")]
+    keOverworldAuditActionMatchRewardsPVE = 26,
 }
 
 [global::ProtoBuf.ProtoContract()]

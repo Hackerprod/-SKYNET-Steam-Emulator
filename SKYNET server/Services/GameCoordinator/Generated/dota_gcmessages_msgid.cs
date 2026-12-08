@@ -325,6 +325,8 @@ public enum EDOTAGCMsg
     kEMsgServerToGCEvaluateToxicChat = 7419,
     [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgServerToGCEvaluateToxicChatResponse")]
     kEMsgServerToGCEvaluateToxicChatResponse = 7420,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgGCToGCUpdateMatchManagementStatsInternal")]
+    kEMsgGCToGCUpdateMatchManagementStatsInternal = 7421,
     [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgGCToGCProcessMatchLeaver")]
     kEMsgGCToGCProcessMatchLeaver = 7426,
     [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgGCNotificationsRequest")]
@@ -2031,6 +2033,40 @@ public enum EDOTAGCMsg
     kEMsgClientToGCOverworldClaimFortuneTellerStoryNode = 9129,
     [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCOverworldClaimFortuneTellerStoryNodeResponse")]
     kEMsgClientToGCOverworldClaimFortuneTellerStoryNodeResponse = 9130,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDarkCarnivalPurchaseBlessingLevel")]
+    kEMsgClientToGCDarkCarnivalPurchaseBlessingLevel = 9131,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDarkCarnivalPurchaseBlessingLevelResponse")]
+    kEMsgClientToGCDarkCarnivalPurchaseBlessingLevelResponse = 9132,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDarkCarnivalSaveActivatedBlessings")]
+    kEMsgClientToGCDarkCarnivalSaveActivatedBlessings = 9133,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDarkCarnivalSaveActivatedBlessingsResponse")]
+    kEMsgClientToGCDarkCarnivalSaveActivatedBlessingsResponse = 9134,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgServerToGCGetDarkCarnivalActiveBlessings")]
+    kEMsgServerToGCGetDarkCarnivalActiveBlessings = 9137,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgServerToGCGetDarkCarnivalActiveBlessingsResponse")]
+    kEMsgServerToGCGetDarkCarnivalActiveBlessingsResponse = 9138,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDarkCarnivalPurchaseHeroUnlock")]
+    kEMsgClientToGCDarkCarnivalPurchaseHeroUnlock = 9139,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDarkCarnivalPurchaseHeroUnlockResponse")]
+    kEMsgClientToGCDarkCarnivalPurchaseHeroUnlockResponse = 9140,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgServerToGCGetDarkCarnivalHeroUnlocks")]
+    kEMsgServerToGCGetDarkCarnivalHeroUnlocks = 9141,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgServerToGCGetDarkCarnivalHeroUnlocksResponse")]
+    kEMsgServerToGCGetDarkCarnivalHeroUnlocksResponse = 9142,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDarkCarnivalGetPlayerStats")]
+    kEMsgClientToGCDarkCarnivalGetPlayerStats = 9143,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDarkCarnivalGetPlayerStatsResponse")]
+    kEMsgClientToGCDarkCarnivalGetPlayerStatsResponse = 9144,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDarkCarnivalDevResetPlayerStats")]
+    kEMsgClientToGCDarkCarnivalDevResetPlayerStats = 9147,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCDarkCarnivalDevResetPlayerStatsResponse")]
+    kEMsgClientToGCDarkCarnivalDevResetPlayerStatsResponse = 9148,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgSignOutAbilityContributionDelta")]
+    kEMsgSignOutAbilityContributionDelta = 9149,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCUpdatePartyEventGameLevel")]
+    kEMsgClientToGCUpdatePartyEventGameLevel = 9150,
+    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgClientToGCUpdatePartyEventGameLevelResponse")]
+    kEMsgClientToGCUpdatePartyEventGameLevelResponse = 9151,
 }
 
 #pragma warning restore CS0612, CS0618, CS1591, CS3021, CS8981, IDE0079, IDE1006, RCS1036, RCS1057, RCS1085, RCS1192

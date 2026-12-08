@@ -347,6 +347,8 @@ public partial class CMsgDOTAPopup : global::ProtoBuf.IExtensible
         CustomGameTooFewGames = 78,
         [global::ProtoBuf.ProtoEnum(Name = @"COMM_SCORE_TOO_LOW")]
         CommScoreTooLow = 79,
+        [global::ProtoBuf.ProtoEnum(Name = @"NO_SERVERS_AVAILABLE")]
+        NoServersAvailable = 80,
     }
 
 }
@@ -1389,6 +1391,26 @@ public partial class CMsgDOTAMatchmakingStatsResponse : global::ProtoBuf.IExtens
 
     [global::ProtoBuf.ProtoMember(8, Name = @"match_groups")]
     public global::System.Collections.Generic.List<CMsgMatchmakingMatchGroupInfo> MatchGroups { get; } = new global::System.Collections.Generic.List<CMsgMatchmakingMatchGroupInfo>();
+
+    [global::ProtoBuf.ProtoMember(9, Name = @"experimental_event_games_remaining")]
+    public uint ExperimentalEventGamesRemaining
+    {
+        get => __pbn__ExperimentalEventGamesRemaining.GetValueOrDefault();
+        set => __pbn__ExperimentalEventGamesRemaining = value;
+    }
+    public bool ShouldSerializeExperimentalEventGamesRemaining() => __pbn__ExperimentalEventGamesRemaining != null;
+    public void ResetExperimentalEventGamesRemaining() => __pbn__ExperimentalEventGamesRemaining = null;
+    private uint? __pbn__ExperimentalEventGamesRemaining;
+
+    [global::ProtoBuf.ProtoMember(10, Name = @"experimental_event_matchmaking_end_time")]
+    public uint ExperimentalEventMatchmakingEndTime
+    {
+        get => __pbn__ExperimentalEventMatchmakingEndTime.GetValueOrDefault();
+        set => __pbn__ExperimentalEventMatchmakingEndTime = value;
+    }
+    public bool ShouldSerializeExperimentalEventMatchmakingEndTime() => __pbn__ExperimentalEventMatchmakingEndTime != null;
+    public void ResetExperimentalEventMatchmakingEndTime() => __pbn__ExperimentalEventMatchmakingEndTime = null;
+    private uint? __pbn__ExperimentalEventMatchmakingEndTime;
 
 }
 
@@ -14738,6 +14760,295 @@ public partial class CMsgClientToGCPurchaseLabyrinthBlessingsResponse : global::
 }
 
 [global::ProtoBuf.ProtoContract()]
+public partial class CMsgDarkCarnivalActivatedBlessings : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"blessing_ids")]
+    public int[] BlessingIds { get; set; }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDarkCarnivalPurchaseBlessingLevel : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"current_level")]
+    public uint CurrentLevel
+    {
+        get => __pbn__CurrentLevel.GetValueOrDefault();
+        set => __pbn__CurrentLevel = value;
+    }
+    public bool ShouldSerializeCurrentLevel() => __pbn__CurrentLevel != null;
+    public void ResetCurrentLevel() => __pbn__CurrentLevel = null;
+    private uint? __pbn__CurrentLevel;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"num_levels")]
+    [global::System.ComponentModel.DefaultValue(1u)]
+    public uint NumLevels
+    {
+        get => __pbn__NumLevels ?? 1u;
+        set => __pbn__NumLevels = value;
+    }
+    public bool ShouldSerializeNumLevels() => __pbn__NumLevels != null;
+    public void ResetNumLevels() => __pbn__NumLevels = null;
+    private uint? __pbn__NumLevels;
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDarkCarnivalPurchaseBlessingLevelResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"result")]
+    [global::System.ComponentModel.DefaultValue(EResponse.keInternalError)]
+    public EResponse Result
+    {
+        get => __pbn__Result ?? EResponse.keInternalError;
+        set => __pbn__Result = value;
+    }
+    public bool ShouldSerializeResult() => __pbn__Result != null;
+    public void ResetResult() => __pbn__Result = null;
+    private EResponse? __pbn__Result;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"blessing_level")]
+    public uint BlessingLevel
+    {
+        get => __pbn__BlessingLevel.GetValueOrDefault();
+        set => __pbn__BlessingLevel = value;
+    }
+    public bool ShouldSerializeBlessingLevel() => __pbn__BlessingLevel != null;
+    public void ResetBlessingLevel() => __pbn__BlessingLevel = null;
+    private uint? __pbn__BlessingLevel;
+
+    [global::ProtoBuf.ProtoContract()]
+    public enum EResponse
+    {
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInternalError")]
+        keInternalError = 0,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eSuccess")]
+        keSuccess = 1,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotEnoughCurrency")]
+        keNotEnoughCurrency = 2,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eMaxLevel")]
+        keMaxLevel = 3,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eLevelMismatch")]
+        keLevelMismatch = 4,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTimeout")]
+        keTimeout = 5,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotAllowed")]
+        keNotAllowed = 6,
+    }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDarkCarnivalSaveActivatedBlessings : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"blessings")]
+    public CMsgDarkCarnivalActivatedBlessings Blessings { get; set; }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDarkCarnivalSaveActivatedBlessingsResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"result")]
+    [global::System.ComponentModel.DefaultValue(EResponse.keInternalError)]
+    public EResponse Result
+    {
+        get => __pbn__Result ?? EResponse.keInternalError;
+        set => __pbn__Result = value;
+    }
+    public bool ShouldSerializeResult() => __pbn__Result != null;
+    public void ResetResult() => __pbn__Result = null;
+    private EResponse? __pbn__Result;
+
+    [global::ProtoBuf.ProtoContract()]
+    public enum EResponse
+    {
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInternalError")]
+        keInternalError = 0,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eSuccess")]
+        keSuccess = 1,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInvalidTree")]
+        keInvalidTree = 3,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTimeout")]
+        keTimeout = 4,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotAllowed")]
+        keNotAllowed = 5,
+    }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDarkCarnivalPurchaseHeroUnlock : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"hero_id")]
+    public int HeroId
+    {
+        get => __pbn__HeroId.GetValueOrDefault();
+        set => __pbn__HeroId = value;
+    }
+    public bool ShouldSerializeHeroId() => __pbn__HeroId != null;
+    public void ResetHeroId() => __pbn__HeroId = null;
+    private int? __pbn__HeroId;
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDarkCarnivalPurchaseHeroUnlockResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"result")]
+    [global::System.ComponentModel.DefaultValue(EResponse.keInternalError)]
+    public EResponse Result
+    {
+        get => __pbn__Result ?? EResponse.keInternalError;
+        set => __pbn__Result = value;
+    }
+    public bool ShouldSerializeResult() => __pbn__Result != null;
+    public void ResetResult() => __pbn__Result = null;
+    private EResponse? __pbn__Result;
+
+    [global::ProtoBuf.ProtoContract()]
+    public enum EResponse
+    {
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInternalError")]
+        keInternalError = 0,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eSuccess")]
+        keSuccess = 1,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotEnoughCurrency")]
+        keNotEnoughCurrency = 2,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eAlreadyUnlocked")]
+        keAlreadyUnlocked = 3,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInvalidHero")]
+        keInvalidHero = 4,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTimeout")]
+        keTimeout = 5,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotAllowed")]
+        keNotAllowed = 6,
+    }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDarkCarnivalGetPlayerStats : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDarkCarnivalGetPlayerStatsResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"result")]
+    [global::System.ComponentModel.DefaultValue(EResponse.keInternalError)]
+    public EResponse Result
+    {
+        get => __pbn__Result ?? EResponse.keInternalError;
+        set => __pbn__Result = value;
+    }
+    public bool ShouldSerializeResult() => __pbn__Result != null;
+    public void ResetResult() => __pbn__Result = null;
+    private EResponse? __pbn__Result;
+
+    [global::ProtoBuf.ProtoMember(2, Name = @"stat_values")]
+    public ulong[] StatValues { get; set; }
+
+    [global::ProtoBuf.ProtoMember(3, Name = @"collected_souvenir_ids")]
+    public int[] CollectedSouvenirIds { get; set; }
+
+    [global::ProtoBuf.ProtoMember(4, Name = @"collected_antique_ids")]
+    public int[] CollectedAntiqueIds { get; set; }
+
+    [global::ProtoBuf.ProtoContract()]
+    public enum EResponse
+    {
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInternalError")]
+        keInternalError = 0,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eSuccess")]
+        keSuccess = 1,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTimeout")]
+        keTimeout = 2,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotAllowed")]
+        keNotAllowed = 3,
+    }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDarkCarnivalDevResetPlayerStats : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCDarkCarnivalDevResetPlayerStatsResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"result")]
+    [global::System.ComponentModel.DefaultValue(EResponse.keInternalError)]
+    public EResponse Result
+    {
+        get => __pbn__Result ?? EResponse.keInternalError;
+        set => __pbn__Result = value;
+    }
+    public bool ShouldSerializeResult() => __pbn__Result != null;
+    public void ResetResult() => __pbn__Result = null;
+    private EResponse? __pbn__Result;
+
+    [global::ProtoBuf.ProtoContract()]
+    public enum EResponse
+    {
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInternalError")]
+        keInternalError = 0,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eSuccess")]
+        keSuccess = 1,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eTimeout")]
+        keTimeout = 2,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eNotAllowed")]
+        keNotAllowed = 3,
+    }
+
+}
+
+[global::ProtoBuf.ProtoContract()]
 public partial class CMsgClientToGCGetStickerbookRequest : global::ProtoBuf.IExtensible
 {
     private global::ProtoBuf.IExtension __pbn__extensionData;
@@ -16600,6 +16911,46 @@ public partial class CMsgGCToClientInviteToDemoMode : global::ProtoBuf.IExtensib
     public bool ShouldSerializePartyInvite() => __pbn__PartyInvite != null;
     public void ResetPartyInvite() => __pbn__PartyInvite = null;
     private bool? __pbn__PartyInvite;
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCUpdatePartyEventGameLevel : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+}
+
+[global::ProtoBuf.ProtoContract()]
+public partial class CMsgClientToGCUpdatePartyEventGameLevelResponse : global::ProtoBuf.IExtensible
+{
+    private global::ProtoBuf.IExtension __pbn__extensionData;
+    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
+        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
+
+    [global::ProtoBuf.ProtoMember(1, Name = @"result")]
+    [global::System.ComponentModel.DefaultValue(EResultCode.keInternalError)]
+    public EResultCode Result
+    {
+        get => __pbn__Result ?? EResultCode.keInternalError;
+        set => __pbn__Result = value;
+    }
+    public bool ShouldSerializeResult() => __pbn__Result != null;
+    public void ResetResult() => __pbn__Result = null;
+    private EResultCode? __pbn__Result;
+
+    [global::ProtoBuf.ProtoContract()]
+    public enum EResultCode
+    {
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eInternalError")]
+        keInternalError = 0,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eSuccess")]
+        keSuccess = 1,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eRateLimit")]
+        keRateLimit = 2,
+    }
 
 }
 

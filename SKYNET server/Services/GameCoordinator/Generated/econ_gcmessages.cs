@@ -1105,45 +1105,6 @@ public partial class CMsgGCToGCGrantSelfMadeItemToAccount : global::ProtoBuf.IEx
 }
 
 [global::ProtoBuf.ProtoContract()]
-public partial class CMsgGCToGCUnlockCrate : global::ProtoBuf.IExtensible
-{
-    private global::ProtoBuf.IExtension __pbn__extensionData;
-    global::ProtoBuf.IExtension global::ProtoBuf.IExtensible.GetExtensionObject(bool createIfMissing)
-        => global::ProtoBuf.Extensible.GetExtensionObject(ref __pbn__extensionData, createIfMissing);
-
-    [global::ProtoBuf.ProtoMember(1, Name = @"account_id")]
-    public uint AccountId
-    {
-        get => __pbn__AccountId.GetValueOrDefault();
-        set => __pbn__AccountId = value;
-    }
-    public bool ShouldSerializeAccountId() => __pbn__AccountId != null;
-    public void ResetAccountId() => __pbn__AccountId = null;
-    private uint? __pbn__AccountId;
-
-    [global::ProtoBuf.ProtoMember(2, Name = @"crate_item_id")]
-    public ulong CrateItemId
-    {
-        get => __pbn__CrateItemId.GetValueOrDefault();
-        set => __pbn__CrateItemId = value;
-    }
-    public bool ShouldSerializeCrateItemId() => __pbn__CrateItemId != null;
-    public void ResetCrateItemId() => __pbn__CrateItemId = null;
-    private ulong? __pbn__CrateItemId;
-
-    [global::ProtoBuf.ProtoMember(3, Name = @"key_item_id")]
-    public ulong KeyItemId
-    {
-        get => __pbn__KeyItemId.GetValueOrDefault();
-        set => __pbn__KeyItemId = value;
-    }
-    public bool ShouldSerializeKeyItemId() => __pbn__KeyItemId != null;
-    public void ResetKeyItemId() => __pbn__KeyItemId = null;
-    private ulong? __pbn__KeyItemId;
-
-}
-
-[global::ProtoBuf.ProtoContract()]
 public partial class CMsgUseItem : global::ProtoBuf.IExtensible
 {
     private global::ProtoBuf.IExtension __pbn__extensionData;
@@ -1606,6 +1567,8 @@ public partial class CMsgDevNewItemRequestResponse : global::ProtoBuf.IExtensibl
         keUnknownItemDef = 6,
         [global::ProtoBuf.ProtoEnum(Name = @"k_eItemDefNotAllowed")]
         keItemDefNotAllowed = 7,
+        [global::ProtoBuf.ProtoEnum(Name = @"k_eItemDefExpired")]
+        keItemDefExpired = 8,
     }
 
 }
@@ -5107,8 +5070,6 @@ public enum EGCItemMsg
     kEMsgGCToGCGrantAccountRolledItems = 2554,
     [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgGCToGCGrantSelfMadeItemToAccount")]
     kEMsgGCToGCGrantSelfMadeItemToAccount = 2555,
-    [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgGCToGCUnlockCrate")]
-    kEMsgGCToGCUnlockCrate = 2556,
     [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgGCStatueCraft")]
     kEMsgGCStatueCraft = 2561,
     [global::ProtoBuf.ProtoEnum(Name = @"k_EMsgGCRedeemCode")]
