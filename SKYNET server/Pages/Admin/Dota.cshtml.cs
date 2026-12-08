@@ -166,7 +166,10 @@ public class DotaModel : StatusPageModel
         }
 
         var check = _updates.StartCheck(UpdateAppId);
-        var result = !check.Accepted && index is { Accepted: true } ? index : check;
+        // the answer says what happened to both parts: a refused index part (a game open) is told after the started check
+        var result = !check.Accepted && index is { Accepted: true } ? index
+            : check.Accepted && index is { Accepted: false } ? new GameUpdateStartResult(true, check.Message + " " + index.Message)
+            : check;
         return CheckAction("game.update.check", result, check.Accepted || index is { Accepted: true });
     }
 

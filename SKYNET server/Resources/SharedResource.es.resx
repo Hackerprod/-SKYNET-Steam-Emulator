@@ -646,7 +646,7 @@
   <data name="Svc.Update.CatalogFailed" xml:space="preserve"><value>No se pudo refrescar automáticamente el catálogo de cosméticos ({0}); pulsa Actualizar objetos.</value></data>
   <data name="Svc.Update.CatalogVersionChanged" xml:space="preserve"><value>La versión del juego cambió: pulsa Actualizar objetos para refrescar el catálogo de cosméticos.</value></data>
   <data name="Svc.Content.LastFailed" xml:space="preserve"><value>El último índice falló ({0}) y se sigue sirviendo el anterior. Puedes volver a intentarlo.</value></data>
-  <data name="Svc.Content.GameOpen" xml:space="preserve"><value>El juego o un servidor dedicado está abierto. Indexar lee todos los archivos modificados y ralentiza el disco; ciérralo o confirma para indexar igualmente.</value></data>
+  <data name="Svc.Content.GameOpen" xml:space="preserve"><value>El juego o un servidor dedicado está abierto, así que el índice no se actualiza. Ciérralo y pulsa Comprobar.</value></data>
   <data name="Svc.Content.UpdateRunning" xml:space="preserve"><value>Hay una actualización del juego en curso. La indexación empieza cuando termine.</value></data>
   <data name="Svc.Content.AlreadyBuilding" xml:space="preserve"><value>El índice ya se está generando.</value></data>
   <data name="Svc.Content.BuildingFirst" xml:space="preserve"><value>Generando el índice. La primera vez lee todo el juego y puede tardar mucho.</value></data>

@@ -646,7 +646,7 @@
   <data name="Svc.Update.CatalogFailed" xml:space="preserve"><value>The cosmetic catalog could not be refreshed automatically ({0}); press Update items.</value></data>
   <data name="Svc.Update.CatalogVersionChanged" xml:space="preserve"><value>The game version changed: press Update items to refresh the cosmetic catalog.</value></data>
   <data name="Svc.Content.LastFailed" xml:space="preserve"><value>The last index failed ({0}) and the previous one is still served. You can try again.</value></data>
-  <data name="Svc.Content.GameOpen" xml:space="preserve"><value>The game or a dedicated server is open. Indexing reads every changed file and slows the disk; close it, or confirm to index anyway.</value></data>
+  <data name="Svc.Content.GameOpen" xml:space="preserve"><value>The game or a dedicated server is open, so the index is not updated. Close it and press Check.</value></data>
   <data name="Svc.Content.UpdateRunning" xml:space="preserve"><value>A game update is running. Indexing starts when it is done.</value></data>
   <data name="Svc.Content.AlreadyBuilding" xml:space="preserve"><value>The index is already being built.</value></data>
   <data name="Svc.Content.BuildingFirst" xml:space="preserve"><value>Building the index. The first run reads the whole game and can take a long time.</value></data>

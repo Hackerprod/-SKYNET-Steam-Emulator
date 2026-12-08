@@ -376,6 +376,9 @@ public static partial class I18nWebSelfCheck
             var waitFail = T("The last index failed (A file could not be read (is it locked?): a.bin). Launchers wait until a Check succeeds.");
             check(waitCancel.StartsWith("Se canceló el índice.", StringComparison.Ordinal) && waitFail.Contains("esperan") && !EnglishWords.IsMatch(waitCancel) && !EnglishWords.IsMatch(waitFail),
                 $"admin Spanish index message: the launchers-wait texts are translated ({waitCancel} / {waitFail})");
+            var gameOpenCheck = T("Checking for a new build... The game or a dedicated server is open, so the index is not updated. Close it and press Check.");
+            check(gameOpenCheck == "Buscando una build nueva... El juego o un servidor dedicado está abierto, así que el índice no se actualiza. Ciérralo y pulsa Comprobar.",
+                $"admin Spanish check toast: a Check with a game open says the index part was not done ({gameOpenCheck})");
             var ids = SkynetClientText.EnglishEntries().Select(e => (e.Key, Text: rm.GetString(e.Key, es) ?? string.Empty)).Where(e => Regex.IsMatch(e.Text, @"\bids?\b")).Select(e => e.Key).ToList();
             check(ids.Count == 0, $"Spanish writes ID in capitals everywhere{(ids.Count > 0 ? " (" + string.Join(", ", ids.Take(5)) + ")" : "")}");
             check(T("steamcmd was not found at the configured path.") == "No se encontró steamcmd en la ruta configurada." && T("Import refused: only app 570 is supported") == "Importación rechazada: solo se admite la app 570" && T("The last index failed (A file disappeared while indexing: x.pak) and the previous one is still served. You can try again.").Contains("Un archivo desapareció durante la indexación: x.pak"), "admin Spanish: fixed service sentences and reasons nested in a sentence are translated");
