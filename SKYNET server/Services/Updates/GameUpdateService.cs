@@ -209,6 +209,7 @@ public sealed class GameUpdateService
     private bool _verify;
     private bool _cancelRequested;
     private bool _sawSuccess;
+    private bool _pastDownloadStart;
     private DateTime _lastDownloadLineAt;
     private DateTime _jobStarted;
     private long _bytesDone;
@@ -326,6 +327,12 @@ public sealed class GameUpdateService
     public static bool TryReadAcf(string path, out ulong buildId)
     {
         buildId = 0;
+        return TryReadAcfText(path, out var text) && TryParseAcf(text, out buildId);
+    }
+
+    private static bool TryReadAcfText(string path, out string text)
+    {
+        text = string.Empty;
         try
         {
             var info = new FileInfo(path);
@@ -336,7 +343,8 @@ public sealed class GameUpdateService
 
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var reader = new StreamReader(stream);
-            return TryParseAcf(reader.ReadToEnd(), out buildId);
+            text = reader.ReadToEnd();
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -362,27 +370,77 @@ public sealed class GameUpdateService
         return (inner, outer);
     }
 
-    /// <summary>The state files that can describe this app's copy, in the order <see cref="ReadInstalled"/> prefers them.</summary>
-    public IReadOnlyList<string> AcfCandidates(GameUpdateApp app)
-    {
-        var (inner, outer) = AcfPaths(app.InstallRoot, app.AppId);
-        var list = new List<string>();
-        if (_options.AcfPath.Length > 0) list.Add(_options.AcfPath);
-        list.Add(inner);
-        if (outer.Length > 0) list.Add(outer);
-        return list;
-    }
+    /// <summary>What the server believes about the installed copy; see <see cref="Evaluate"/>.</summary>
+    public sealed record InstalledTruth(ulong Inner, ulong Outer, GameUpdateAcf? Used, bool SteamWritten, DepotTruthResult Depots, SteamState? Publishable);
 
     private (ulong Inner, ulong Outer, GameUpdateAcf? Used) ReadInstalled(GameUpdateApp app)
     {
-        var (innerPath, outerPath) = AcfPaths(app.InstallRoot, app.AppId);
-        ulong configured = 0, outer = 0;
-        var hasConfigured = _options.AcfPath.Length > 0 && TryReadAcf(_options.AcfPath, out configured);
-        var hasInner = TryReadAcf(innerPath, out var inner);
-        var hasOuter = outerPath.Length > 0 && TryReadAcf(outerPath, out outer);
-        GameUpdateAcf? used = hasConfigured ? new GameUpdateAcf(configured, "configured") : hasInner ? new GameUpdateAcf(inner, "inner") : hasOuter ? new GameUpdateAcf(outer, "outer") : null;
-        return (hasInner ? inner : 0, outer, used);
+        var truth = Evaluate(app);
+        return (truth.Inner, truth.Outer, truth.Used);
     }
+
+    /// <summary>
+    /// The one place that decides which record of the installed copy to believe, used for the build shown, the served build, the verdict and the
+    /// <c>steam</c> object of the content info. A Steam-written acf (the library one beside <c>steamapps\common</c>, or <c>Updates:AcfPath</c> when it is
+    /// not steamcmd's own) is trusted without a comparison when it is a clean finished install (StateFlags 4, UpdateResult 0), names this folder as its
+    /// installdir, is not older than steamcmd's record and was written after the last steamcmd update (steamcmd may have touched the files since).
+    /// steamcmd's own acf (inner) is trusted only when its depots match the manifests Steam published for that build (<see cref="DepotTruth"/>).
+    /// </summary>
+    public InstalledTruth Evaluate(GameUpdateApp app)
+    {
+        var (innerPath, outerPath) = AcfPaths(app.InstallRoot, app.AppId);
+        var state = _store.Load(app.AppId);
+        ulong innerBuild = 0, outerBuild = 0;
+        var hasInner = TryReadAcfText(innerPath, out var innerText) && TryParseAcf(innerText, out innerBuild);
+        var folder = Path.GetFileName(app.InstallRoot.TrimEnd('\\', '/'));
+
+        var candidates = new List<(string Path, string Source)>();
+        if (outerPath.Length > 0) candidates.Add((outerPath, "outer"));
+        if (_options.AcfPath.Length > 0 && !SamePath(_options.AcfPath, innerPath) && !SamePath(_options.AcfPath, outerPath)) candidates.Add((_options.AcfPath, "configured"));
+
+        GameUpdateAcf? trusted = null;
+        SteamState? trustedState = null;
+        GameUpdateAcf? untrusted = null;
+        foreach (var (path, source) in candidates)
+        {
+            if (!TryReadAcfText(path, out var text) || !TryParseAcf(text, out var build))
+            {
+                continue;
+            }
+
+            if (source == "outer") outerBuild = build;
+            untrusted ??= new GameUpdateAcf(build, source);
+            var written = ContentSteamState.Parse(text, build);
+            var ok = written != null && build >= innerBuild && (trusted == null || build > trusted.BuildId)
+                && ValveKeyValues.TryParse(text, out _, out var root) && string.Equals(root.Str("installdir"), folder, StringComparison.OrdinalIgnoreCase)
+                && !(state.LastRunUtc is { } ran && File.GetLastWriteTimeUtc(path) <= ran);
+            if (ok)
+            {
+                trusted = new GameUpdateAcf(build, source);
+                trustedState = written;
+            }
+        }
+
+        var used = trusted ?? (hasInner ? new GameUpdateAcf(innerBuild, "inner") : untrusted);
+        if (trusted != null)
+        {
+            return new InstalledTruth(hasInner ? innerBuild : 0, outerBuild, used, true, DepotTruthResult.Complete, trustedState);
+        }
+
+        var depots = hasInner && DepotTruth.InstalledOf(innerText) is { } installed ? DepotTruth.Compare(installed, state.DepotsOf(innerBuild)) : DepotTruthResult.Unknown;
+        var publishable = depots.Verdict == DepotVerdict.Complete ? ContentSteamState.Parse(innerText, innerBuild) : null;
+        return new InstalledTruth(hasInner ? innerBuild : 0, outerBuild, used, false, depots, publishable);
+    }
+
+    private static bool SamePath(string a, string b)
+    {
+        try { return b.Length > 0 && string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+    }
+
+    /// <summary>Steam's state of the served build for the content info, or null when nothing here can vouch for it (see <see cref="Evaluate"/>).</summary>
+    public SteamState? PublishableSteamState(GameUpdateApp app, string servedBuildId) =>
+        ulong.TryParse(servedBuildId, NumberStyles.None, CultureInfo.InvariantCulture, out var served) && served != 0 && Evaluate(app).Publishable is { } state && state.BuildId == served ? state : null;
 
     // ---- steamcmd argument lists and output parsing ------------------------------------------------------
 
@@ -526,7 +584,9 @@ public sealed class GameUpdateService
 
             if (inner != 0 && outer != 0 && inner != outer)
             {
-                warnings.Add($"The two records of the installed build disagree ({inner} for steamcmd, {outer} for the Steam library). Detection uses the steamcmd one and is advisory only, because steamcmd decides what to download.");
+                warnings.Add(usedSource == "inner"
+                    ? $"The two records of the installed build disagree ({inner} for steamcmd, {outer} for the Steam library). Detection uses the steamcmd one and is advisory only, because steamcmd decides what to download."
+                    : $"The two records of the installed build disagree ({inner} for steamcmd, {outer} for the Steam library). Detection uses the one the Steam client wrote.");
             }
 
             if (app.AppId == 570)
@@ -787,6 +847,7 @@ public sealed class GameUpdateService
             _verify = verify;
             _cancelRequested = false;
             _sawSuccess = false;
+            _pastDownloadStart = false;
             _lastDownloadLineAt = default;
             _jobStarted = _now();
             _bytesDone = 0;
@@ -1013,6 +1074,13 @@ public sealed class GameUpdateService
                     state.RecordDepots(fresh.Build, fresh.Depots);
                 }
 
+                bool touchedFiles;
+                lock (_sync) touchedFiles = _pastDownloadStart;
+                if (touchedFiles || kind == "success")
+                {
+                    state.LastRunUtc = _now();
+                }
+
                 if (kind == "success")
                 {
                     state.LastUpdateUtc = _now();
@@ -1125,6 +1193,7 @@ public sealed class GameUpdateService
             if (CommitMarker.IsMatch(line))
             {
                 _phase = UpdatePhase.Committing;
+                _pastDownloadStart = true;
                 return;
             }
 
@@ -1141,6 +1210,7 @@ public sealed class GameUpdateService
             }
 
             _phase = UpdatePhase.Downloading;
+            _pastDownloadStart = true;
             _lastDownloadLineAt = _now();
             if (double.TryParse(progress.Groups[3].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var p))
             {

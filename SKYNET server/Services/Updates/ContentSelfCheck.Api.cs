@@ -83,7 +83,9 @@ public static partial class ContentSelfCheck
         // Steam's state of the served build (the rig's index says build 100): published only from a complete file of exactly that build
         check(!infoText.Contains("\"steam\"", StringComparison.Ordinal), "api: info has no steam object while the server's copy is at another build than the one served");
         var steamAcfText = File.ReadAllText(rig.InnerAcf);
-        File.WriteAllText(rig.InnerAcf, steamAcfText.Replace("\"buildid\"\t\t\"27105673\"", "\"buildid\"\t\t\"100\""));
+        var libraryAcfText = File.ReadAllText(rig.OuterAcf);
+        File.WriteAllText(rig.InnerAcf, steamAcfText.Replace("\"buildid\"\t\t\"27105673\"", "\"buildid\"\t\t\"99\""));
+        File.WriteAllText(rig.OuterAcf, libraryAcfText.Replace("\"buildid\"\t\t\"27133699\"", "\"buildid\"\t\t\"100\""));
         var withSteam = Text(Send("/api/updates/570/info", "tok-a"));
         using (var doc = System.Text.Json.JsonDocument.Parse(withSteam))
         {
@@ -91,12 +93,28 @@ public static partial class ContentSelfCheck
             check(st.ValueKind == System.Text.Json.JsonValueKind.Object && st.GetProperty("buildId").GetString() == "100" && st.GetProperty("targetBuildId").GetString() == "0" && st.GetProperty("stateFlags").GetInt32() == 4
                   && st.GetProperty("depots").GetArrayLength() == 9 && st.GetProperty("depots")[0].GetProperty("id").GetString() == "373301" && st.GetProperty("sizeOnDisk").GetInt64() > 0
                   && !withSteam.Contains(work, StringComparison.OrdinalIgnoreCase) && !withSteam.Contains("LauncherPath", StringComparison.OrdinalIgnoreCase) && !withSteam.Contains("steamcmd", StringComparison.OrdinalIgnoreCase) && !withSteam.Contains("LastOwner", StringComparison.OrdinalIgnoreCase),
-                "api: info publishes steam {buildId, targetBuildId 0, stateFlags 4, sizeOnDisk, depots} from the complete file of the served build, with no path or owner");
+                "api: info publishes steam {buildId, targetBuildId 0, stateFlags 4, sizeOnDisk, depots} from the Steam-written file of the served build, with no path or owner");
         }
 
-        File.WriteAllText(rig.InnerAcf, steamAcfText.Replace("\"buildid\"\t\t\"27105673\"", "\"buildid\"\t\t\"100\"").Replace("\"StateFlags\"\t\t\"4\"", "\"StateFlags\"\t\t\"1026\""));
-        check(!Text(Send("/api/updates/570/info", "tok-a")).Contains("\"steam\"", StringComparison.Ordinal), "api: an incomplete file (StateFlags other than 4) is not published");
+        File.WriteAllText(rig.OuterAcf, libraryAcfText.Replace("\"buildid\"\t\t\"27133699\"", "\"buildid\"\t\t\"100\"").Replace("\"StateFlags\"\t\t\"4\"", "\"StateFlags\"\t\t\"1026\""));
+        check(!Text(Send("/api/updates/570/info", "tok-a")).Contains("\"steam\"", StringComparison.Ordinal), "api: an incomplete library file (StateFlags other than 4) is not published");
+
+        // steamcmd's own file, served build 100: published only when its depots are the ones Steam published for that build
+        File.Delete(rig.OuterAcf);
+        var staleAcf = File.ReadAllText(GameUpdateSelfCheck.FixturePath("appmanifest_570_inner_stale.acf")).Replace("27133699", "100");
+        File.WriteAllText(rig.InnerAcf, staleAcf);
+        GameUpdateService.TryParseDepots(File.ReadAllText(GameUpdateSelfCheck.FixturePath("app_info_print_570.txt")), out var publishedDepots);
+        var memory = rig.Store.Load(570);
+        memory.RecordDepots(100, publishedDepots);
+        rig.Store.Save(memory);
+        check(!Text(Send("/api/updates/570/info", "tok-a")).Contains("\"steam\"", StringComparison.Ordinal), "api: steamcmd's file with depots left on older versions is not published");
+        File.WriteAllText(rig.InnerAcf, staleAcf.Replace("3281666953747398678", "2413546771360826515").Replace("443355196242674265", "4237566417662607732").Replace("8076990874796642953", "4953154169869189936"));
+        check(Text(Send("/api/updates/570/info", "tok-a")).Contains("\"steam\":{\"buildId\":\"100\"", StringComparison.Ordinal), "api: steamcmd's file whose depots all match what Steam published for that build is published");
+        memory.DepotHistory.Clear();
+        rig.Store.Save(memory);
+        check(!Text(Send("/api/updates/570/info", "tok-a")).Contains("\"steam\"", StringComparison.Ordinal), "api: without a snapshot of the build steamcmd's file is not published (nothing to compare)");
         File.WriteAllText(rig.InnerAcf, steamAcfText);
+        File.WriteAllText(rig.OuterAcf, libraryAcfText);
 
         // manifest
         var manifestAnswer = Send($"/api/updates/570/manifest/{id1}", "tok-a");

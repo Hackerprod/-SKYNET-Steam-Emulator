@@ -37,6 +37,7 @@ public static partial class GameUpdateSelfCheck
             RunConfig(Check);
             RunSharedResolver(work, Check);
             RunService(work, Check);
+            RunTruth(work, Check);
             RunDiskProgress(work, Check);
             RunGateWithWorkshop(work, Check);
             RunRealRunner(work, Check);
@@ -273,18 +274,20 @@ public static partial class GameUpdateSelfCheck
 
         // Both manifests, disagreement, which one is used.
         var snapshot = rig.Service.GetSnapshot(570);
-        check(snapshot.InstalledInner == 27105673 && snapshot.InstalledOuter == 27133699 && snapshot.InstalledDiffer && snapshot.InstalledUsed == 27105673 && snapshot.InstalledUsedSource == "inner"
-              && snapshot.SteamInfVersion == 7007 && snapshot.SteamManaged && snapshot.Warnings.Any(w => w.Contains("disagree")) && snapshot.Warnings.Any(w => w.Contains("Steam client library")),
-            "snapshot: both manifests are shown, the inner one is used, the disagreement and the Steam-managed copy are warned about");
+        check(snapshot.InstalledInner == 27105673 && snapshot.InstalledOuter == 27133699 && snapshot.InstalledDiffer && snapshot.InstalledUsed == 27133699 && snapshot.InstalledUsedSource == "outer"
+              && snapshot.SteamInfVersion == 7007 && snapshot.SteamManaged && snapshot.Warnings.Any(w => w.Contains("disagree") && w.Contains("Detection uses the one the Steam client wrote")) && snapshot.Warnings.Any(w => w.Contains("Steam client library")),
+            "snapshot: both manifests are shown, the newer Steam-written library one is used (a clean finished install of this folder), the disagreement and the Steam-managed copy are warned about");
         check(new Rig(work, "parse-noouter", withOuter: false).Service.GetSnapshot(570) is { InstalledOuter: 0, SteamManaged: false, InstalledUsed: 27105673, InstalledDiffer: false },
             "snapshot: with no library manifest only the inner one is shown and there is no Steam warning");
         File.Delete(rig.InnerAcf);
         var outerOnly = rig.Service.GetSnapshot(570);
         check(outerOnly.InstalledUsed == 27133699 && outerOnly.InstalledUsedSource == "outer", "snapshot: with no inner manifest the library one is used");
         var configuredAcf = Path.Combine(work, "parse", "configured.acf");
-        File.WriteAllText(configuredAcf, inner.Replace("27105673", "123"));
+        File.WriteAllText(configuredAcf, inner.Replace("27105673", "27200000"));
         var withConfigured = new Rig(work, "parse-config", options: steamCmd => new GameUpdateOptions { SteamCmdPath = steamCmd, AcfPath = configuredAcf });
-        check(withConfigured.Service.GetSnapshot(570).InstalledUsed == 123 && withConfigured.Service.GetSnapshot(570).InstalledUsedSource == "configured", "snapshot: Updates:AcfPath is searched first");
+        check(withConfigured.Service.GetSnapshot(570).InstalledUsed == 27200000 && withConfigured.Service.GetSnapshot(570).InstalledUsedSource == "configured", "snapshot: Updates:AcfPath counts as a Steam-written record and the highest trusted build wins");
+        File.WriteAllText(configuredAcf, inner.Replace("27105673", "123"));
+        check(withConfigured.Service.GetSnapshot(570) is { InstalledUsed: 27133699, InstalledUsedSource: "outer" }, "snapshot: a configured record older than steamcmd's own is not trusted");
         var json = JsonSerializer.Serialize(snapshot);
         check(!json.Contains(work, StringComparison.OrdinalIgnoreCase) && !json.Contains("steamapps", StringComparison.OrdinalIgnoreCase) && !json.Contains(":\\", StringComparison.Ordinal),
             "snapshot: the status JSON holds no absolute path");
@@ -415,8 +418,15 @@ public static partial class GameUpdateSelfCheck
         check(request.Arguments.SequenceEqual(GameUpdateService.BuildCheckArguments(570)) && request.Timeout == TimeSpan.FromSeconds(90) && request.WorkingDirectory == Path.GetDirectoryName(rig.SteamCmd) && request.ExePath == rig.SteamCmd,
             "check: steamcmd runs anonymously with +app_info_print, in the steamcmd folder, with a 90 s timeout");
         var after = rig.Service.GetSnapshot(570);
-        check(after.Latest == 27133699 && after.LatestAt.StartsWith("2026-") && after.InstalledUsed == 27105673 && after.UpdateAvailable == "yes" && after.LastResultKind == "check" && after.LastCheck.Length > 0,
-            "check: latest build 27133699 vs installed 27105673 -> update available (advisory); the check time is kept");
+        check(after.Latest == 27133699 && after.LatestAt.StartsWith("2026-") && after.InstalledUsed == 27133699 && after.UpdateAvailable == "no" && after.LastResultKind == "check" && after.LastCheck.Length > 0,
+            "check: latest build 27133699 vs the trusted library record 27133699 -> up to date; the check time is kept");
+        var innerOnly = new Rig(work, "check-inner", withOuter: false);
+        innerOnly.Service.StartCheck(570);
+        innerOnly.Wait(() => innerOnly.Runner.Started);
+        innerOnly.Runner.Lines(real.Split('\n'));
+        innerOnly.Runner.Finish();
+        innerOnly.Idle();
+        check(innerOnly.Service.GetSnapshot(570) is { Latest: 27133699, InstalledUsed: 27105673, UpdateAvailable: "yes", LastResultKind: "check" }, "check: with only steamcmd's record (27105673) the latest build 27133699 is an available update (advisory)");
         var stored = File.ReadAllText(Path.Combine(rig.DataRoot, "updates", "570.json"));
         check(stored.Contains("27133699") && !stored.Contains(work, StringComparison.OrdinalIgnoreCase) && !stored.Contains(":\\", StringComparison.Ordinal), "check: the state file under Data\\updates holds the builds and times, no path");
         check(new GameUpdateStore(rig.DataRoot).Load(570).LatestBuildId == 27133699, "check: the state survives a new store instance (a restart)");
@@ -429,8 +439,7 @@ public static partial class GameUpdateSelfCheck
         rig.Idle();
         check(rig.Service.GetSnapshot(570) is { LastResultKind: "failure", Latest: 27133699 } s && s.LastResultMessage.Contains("reach Steam"), "check: a failed check says so in plain words and keeps the last known build");
         File.WriteAllText(rig.OuterAcf, File.ReadAllText(rig.OuterAcf).Replace("27133699", "27105673"));
-        File.WriteAllText(rig.InnerAcf, File.ReadAllText(rig.InnerAcf));
-        check(rig.Service.GetSnapshot(570).UpdateAvailable == "yes", "check: the verdict follows the inner record even when the library record is current");
+        check(rig.Service.GetSnapshot(570).UpdateAvailable == "yes", "check: with both records at 27105673 an update is available");
 
         // Refusals before a start.
         var low = new Rig(work, "refuse", minFreeGb: 10);
@@ -468,7 +477,7 @@ public static partial class GameUpdateSelfCheck
         }
 
         // A normal update: phases, progress, speed, commit, success with the client version refresh.
-        var up = new Rig(work, "update");
+        var up = new Rig(work, "update", withOuter: false);
         check(up.Service.StartUpdate(570, false, Alice).Accepted, "update: accepted with the room, no game running");
         up.Wait(() => up.Runner.Started);
         var update = up.Runner.Requests.Single();
@@ -560,7 +569,7 @@ public static partial class GameUpdateSelfCheck
         // The automatic import failing (a result or an exception) leaves the update a success and says so.
         foreach (var throws in new[] { false, true })
         {
-            var cat = new Rig(work, throws ? "catalog-throw" : "catalog-fail");
+            var cat = new Rig(work, throws ? "catalog-throw" : "catalog-fail", withOuter: false);
             cat.Catalog = throws ? () => throw new InvalidOperationException("boom") : () => new ApiDotaItemImportResult { Success = false, Message = "another catalog import is running" };
             cat.Service.StartUpdate(570, false, Alice);
             cat.Wait(() => cat.Runner.Started);

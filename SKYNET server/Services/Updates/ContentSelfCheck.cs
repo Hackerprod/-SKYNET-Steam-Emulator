@@ -380,13 +380,6 @@ public static partial class ContentSelfCheck
         check(ContentSteamState.Parse(inner.Replace("\"5036119865\"", "\"1125899906842625\""), 27105673UL) == null
               && ContentSteamState.Parse(inner.Replace("\"5036119865\"", "\"562949953421313\"").Replace("\"2106956849\"", "\"562949953421313\""), 27105673UL) == null
               && ContentSteamState.Parse(inner.Replace("\"5036119865\"", "\"999999999999999999\""), 27105673UL) == null, "steam state: a depot over 2^50 bytes, or sizes whose sum passes it, are not published");
-        var dir = Path.Combine(work, "steamstate"); Directory.CreateDirectory(dir);
-        var fi = Path.Combine(dir, "inner.acf"); var fo = Path.Combine(dir, "outer.acf");
-        File.WriteAllText(fi, inner); File.WriteAllText(fo, outer);
-        check(ContentSteamState.Read(new[] { fi, fo }, "27133699")?.BuildId == 27133699UL && ContentSteamState.Read(new[] { fi, fo }, "27105673")?.BuildId == 27105673UL, "steam state: the file that matches the served build is the one used, in the configured order");
-        check(ContentSteamState.Read(new[] { fi, Path.Combine(dir, "none.acf"), "" }, "1") == null && ContentSteamState.Read(new[] { fi }, "x") == null && ContentSteamState.Read(new[] { fi }, "0") == null && ContentSteamState.Read(new[] { Path.Combine(dir, "none.acf") }, "27105673") == null, "steam state: a missing file, an unmatched or malformed build id give nothing");
-        File.WriteAllBytes(Path.Combine(dir, "huge.acf"), new byte[2 * 1024 * 1024]);
-        check(ContentSteamState.Read(new[] { Path.Combine(dir, "huge.acf") }, "27105673") == null, "steam state: a file over the size limit is ignored");
     }
 
     private static void RunApi(string work, Action<bool, string> check)

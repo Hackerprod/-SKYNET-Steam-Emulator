@@ -157,6 +157,7 @@ public static partial class I18nWebSelfCheck
             check(embedded.StartsWith(expectedStart, StringComparison.Ordinal), $"admin Dota ({lang}): the update snapshot embedded in the page is in {lang} ({embedded[..Math.Min(40, embedded.Length)]})");
         }
 
+        File.Delete(game.OuterAcf); // from here on a server that only has steamcmd's own record
         var real = File.ReadAllText(GameUpdateSelfCheck.FixturePath("app_info_print_570.txt"));
         check(game.Service.StartCheck(570).Accepted, "admin Dota: a check starts");
         game.Wait(() => game.Runner.Started);

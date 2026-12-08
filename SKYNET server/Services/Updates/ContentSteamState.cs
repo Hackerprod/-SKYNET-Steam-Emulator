@@ -13,60 +13,16 @@ public sealed record SteamState(ulong BuildId, long SizeOnDisk, IReadOnlyList<St
 }
 
 /// <summary>
-/// Reads the <c>appmanifest_&lt;appId&gt;.acf</c> of the server's own copy (steamcmd's inner file, the library file beside a Steam-style
-/// folder, or the configured one) and keeps it only when it describes exactly the served build and is complete: same build id,
-/// StateFlags 4, UpdateResult 0 and a clean list of installed depots. Anything else gives null, so the launcher is never told something
-/// the server cannot vouch for. Every value is a plain decimal; nothing about the machine (paths, owner) is published.
+/// Parses the <c>appmanifest_&lt;appId&gt;.acf</c> of the server's own copy and keeps it only when it describes exactly the given build and is
+/// complete: same build id, StateFlags 4, UpdateResult 0 and a clean list of installed depots. Anything else gives null. Which file may be
+/// published at all is decided by <see cref="GameUpdateService.Evaluate"/>, so the launcher is never told something the server cannot vouch for.
+/// Every value is a plain decimal; nothing about the machine (paths, owner) is published.
 /// </summary>
 public static class ContentSteamState
 {
     public const int MaxDepots = 64;
     /// <summary>No depot, nor all of them together, can be larger than this (1 PiB).</summary>
     public const long MaxSize = 1L << 50;
-    private const long MaxFileBytes = 1024 * 1024;
-
-    public static SteamState? Read(IEnumerable<string> acfPaths, string servedBuildId)
-    {
-        if (!ulong.TryParse(servedBuildId, NumberStyles.None, CultureInfo.InvariantCulture, out var build) || build == 0)
-        {
-            return null;
-        }
-
-        foreach (var path in acfPaths)
-        {
-            if (string.IsNullOrEmpty(path))
-            {
-                continue;
-            }
-
-            try
-            {
-                var info = new FileInfo(path);
-                if (!info.Exists || info.Length > MaxFileBytes || info.Attributes.HasFlag(FileAttributes.ReparsePoint))
-                {
-                    continue;
-                }
-
-                string text;
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                using (var reader = new StreamReader(stream))
-                {
-                    text = reader.ReadToEnd();
-                }
-
-                var state = Parse(text, build);
-                if (state != null)
-                {
-                    return state;
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-            }
-        }
-
-        return null;
-    }
 
     public static SteamState? Parse(string text, ulong servedBuild)
     {

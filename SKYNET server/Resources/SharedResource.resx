@@ -606,6 +606,7 @@
   <data name="Svc.Update.NotInstalled" xml:space="preserve"><value>The game is not installed in the configured folder (installing from scratch is not supported here).</value></data>
   <data name="Svc.Update.WarnSteamLibrary" xml:space="preserve"><value>This copy is also registered in a Steam client library. The update here follows steamcmd's own record of the game, which the Steam client does not track.</value></data>
   <data name="Svc.Update.WarnRecordsDiffer" xml:space="preserve"><value>The two records of the installed build disagree ({0} for steamcmd, {1} for the Steam library). Detection uses the steamcmd one and is advisory only, because steamcmd decides what to download.</value></data>
+  <data name="Svc.Update.WarnRecordsDifferSteam" xml:space="preserve"><value>The two records of the installed build disagree ({0} for steamcmd, {1} for the Steam library). Detection uses the one the Steam client wrote.</value></data>
   <data name="Svc.Update.WarnSteamCmdMissing" xml:space="preserve"><value>steamcmd was not found at the configured path, so updates are not available.</value></data>
   <data name="Svc.Update.PhaseChecking" xml:space="preserve"><value>Asking Steam for the latest build...</value></data>
   <data name="Svc.Update.PhaseStarting" xml:space="preserve"><value>Starting steamcmd...</value></data>
