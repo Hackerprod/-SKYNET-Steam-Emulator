@@ -44,6 +44,7 @@ public static partial class ContentSelfCheck
             RunHasher(Check);
             RunManifest(work, Check);
             RunIndexer(work, Check);
+            RunVpk(work, Check);
             RunSteamState(work, Check);
             RunApi(work, Check);
         }

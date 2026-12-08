@@ -85,6 +85,9 @@ public sealed class ContentSnapshot
     public int FilesTotal { get; init; }
     public long BytesDone { get; init; }
     public long BytesTotal { get; init; }
+    /// <summary>While indexing: bytes taken from the game's own VPK checksums without reading, and bytes read from the disk so far.</summary>
+    public long ReusedBytes { get; init; }
+    public long ReadBytes { get; init; }
     public bool CanCancel { get; init; }
     public bool GameOpen { get; set; }
     public bool UpdateRunning { get; init; }
@@ -132,15 +135,6 @@ public sealed class ContentService
         public string Message { get; set; } = string.Empty;
         public int DurationSeconds { get; set; }
     }
-
-    [DllImport("kernel32.dll")]
-    private static extern IntPtr GetCurrentThread();
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool SetThreadPriority(IntPtr thread, int priority);
-
-    private const int ThreadModeBackgroundBegin = 0x00010000;
-    private const int ThreadModeBackgroundEnd = 0x00020000;
 
     private readonly ConcurrentDictionary<uint, AppState> _apps = new();
     private readonly string _root;
@@ -413,6 +407,8 @@ public sealed class ContentService
                 FilesTotal = app.Indexing ? progress.FilesTotal : 0,
                 BytesDone = app.Indexing ? progress.BytesDone : 0,
                 BytesTotal = app.Indexing ? progress.BytesTotal : 0,
+                ReusedBytes = app.Indexing ? progress.ReusedBytes : 0,
+                ReadBytes = app.Indexing ? progress.ReadBytes : 0,
                 CanCancel = app.Indexing && app.Cancel is { IsCancellationRequested: false },
                 UpdateRunning = Gate.Owner(appId) == ContentGate.Update,
                 Stale = app.Stale,
@@ -474,6 +470,27 @@ public sealed class ContentService
 
         thread.Start();
         return new GameUpdateStartResult(true, previous == null ? "Building the index. The first run reads the whole game and can take a long time." : "Updating the index (only changed files are read).");
+    }
+
+    /// <summary>
+    /// The index part of Check: starts building the index when there is none (the first one) or when the published one is older than the installed copy,
+    /// through the normal single job (one at a time, cancellable, refused with a game open). Null when the index is already current: nothing is read.
+    /// </summary>
+    public GameUpdateStartResult? EnsureCurrent(uint appId, AdminActor actor)
+    {
+        if (!_updates.TryResolveApp(appId, out _, out _))
+        {
+            return null;
+        }
+
+        var app = Load(appId);
+        bool none;
+        lock (app.Sync)
+        {
+            none = app.Manifest == null && !app.Indexing;
+        }
+
+        return none ? StartIndex(appId, allowGameOpen: false, actor) : ReindexIfOutOfDate(appId, actor);
     }
 
     /// <summary>
@@ -596,21 +613,33 @@ public sealed class ContentService
     private void RunIndex(uint appId, AppState app, GameUpdateApp game, ContentManifest? previous, CancellationTokenSource cancel, AdminActor actor)
     {
         var started = Stopwatch.StartNew();
-        var background = false;
-        if (OperatingSystem.IsWindows())
-        {
-            try { background = SetThreadPriority(GetCurrentThread(), ThreadModeBackgroundBegin); } catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { /* priority only */ }
-        }
+        var background = BackgroundMode.Enter();
 
         var kind = "failure";
         string message;
         try
         {
+            var cachePath = Path.Combine(Folder(appId), VpkCacheFile);
             var result = ContentIndexer.Run(appId, game.InstallRoot, previous, () => _version(appId), p => { lock (app.Sync) app.Progress = p; },
-                () => cancel.IsCancellationRequested || _stopping.IsCancellationRequested, _now());
+                () => cancel.IsCancellationRequested || _stopping.IsCancellationRequested, _now(), VpkCache.Load(cachePath));
             var seconds = (int)started.Elapsed.TotalSeconds;
             message = $"Indexed {result.Manifest.Files.Count} files ({result.Hashed} read, {result.Reused} unchanged).";
+            if (result.ReusedBytes > 0)
+            {
+                message += $" Reused {result.ReusedBytes / (1024 * 1024)} MB from the game's own VPK checksums; read {result.ReadBytes / (1024 * 1024)} MB.";
+            }
+            else if (result.Note == ContentIndexer.NoteSpotCheck)
+            {
+                message += " A spot-check of the reused chunks did not match, so the whole game was read.";
+            }
+            else if (result.Note == ContentIndexer.NoteDirectory)
+            {
+                message += " The game's VPK checksum file could not be verified, so the whole game was read.";
+            }
+
             Publish(appId, app, result.Manifest, seconds, message);
+            SaveVpkCache(appId, result.Cache, cachePath);
+            _logger.LogInformation("content index: {Files} files, {Read} MB read, {Reused} MB reused from VPK checksums", result.Manifest.Files.Count, result.ReadBytes / (1024 * 1024), result.ReusedBytes / (1024 * 1024));
             kind = "success";
         }
         catch (OperationCanceledException)
@@ -632,10 +661,7 @@ public sealed class ContentService
         }
         finally
         {
-            if (background)
-            {
-                SetThreadPriority(GetCurrentThread(), ThreadModeBackgroundEnd);
-            }
+            BackgroundMode.Leave(background);
 
             lock (app.Sync)
             {
@@ -649,6 +675,26 @@ public sealed class ContentService
 
             Gate.Exit(appId, ContentGate.Index);
             try { _audit(actor, "game.index.done", "app:" + appId.ToString(CultureInfo.InvariantCulture), kind); } catch (Exception) { /* an audit failure never blocks the job */ }
+        }
+    }
+
+    private const string VpkCacheFile = "vpk-cache.json.gz";
+
+    // The cache of the index just published (written whole, only after a completed index; a cancelled or failed run leaves the previous file). Losing it only costs a full read next time.
+    private void SaveVpkCache(uint appId, VpkCache? cache, string path)
+    {
+        try
+        {
+            if (cache != null && cache.Files.Count > 0)
+            {
+                Directory.CreateDirectory(Folder(appId));
+                cache.Save(path);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning("content VPK cache could not be saved: {Type}", ex.GetType().Name);
+            try { File.Delete(path); } catch (Exception inner) when (inner is IOException or UnauthorizedAccessException) { /* next time it is simply missing */ }
         }
     }
 
