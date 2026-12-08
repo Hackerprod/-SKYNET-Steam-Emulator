@@ -17,6 +17,31 @@ public sealed class GameUpdateState
     public string LastResultCatalog { get; set; } = string.Empty;
     public DateTime? LastResultAtUtc { get; set; }
     public DateTime? LastUpdateUtc { get; set; }
+    /// <summary>Public depot manifests of the last few builds seen in steamcmd's app_info_print; newest last.</summary>
+    public List<DepotSnapshot> DepotHistory { get; set; } = new();
+    /// <summary>When the last steamcmd update that got past its download start ended; a Steam-written acf older than this is not trusted.</summary>
+    public DateTime? LastRunUtc { get; set; }
+
+    public const int MaxHistory = 4;
+
+    public Dictionary<string, string>? DepotsOf(ulong build) => DepotHistory.LastOrDefault(h => h.BuildId == build)?.Depots;
+
+    public void RecordDepots(ulong build, Dictionary<string, string> depots)
+    {
+        DepotHistory.RemoveAll(h => h.BuildId == build);
+        DepotHistory.Add(new DepotSnapshot { BuildId = build, Depots = depots });
+        while (DepotHistory.Count > MaxHistory)
+        {
+            DepotHistory.RemoveAt(0);
+        }
+    }
+}
+
+/// <summary>The public manifest id of every depot of one build, as decimal strings.</summary>
+public sealed class DepotSnapshot
+{
+    public ulong BuildId { get; set; }
+    public Dictionary<string, string> Depots { get; set; } = new();
 }
 
 public sealed class GameUpdateStore

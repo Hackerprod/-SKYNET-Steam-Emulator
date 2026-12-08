@@ -407,6 +407,48 @@ public sealed class GameUpdateService
         return true;
     }
 
+    public const int MaxDepots = 64;
+
+    /// <summary>
+    /// The public manifest id of every depot in <c>app_info_print</c> (<c>depots/&lt;id&gt;/manifests/public/gid</c>). Keys under <c>depots</c> that are not
+    /// depots (overridescddb, markdlcdepots, workshopdepot, branches...) and depots without a public manifest are skipped. A snapshot that is
+    /// hostile (a non-decimal id or gid, an over-long one, more than <see cref="MaxDepots"/> depots) is refused whole, never truncated.
+    /// </summary>
+    public static bool TryParseDepots(string output, out Dictionary<string, string> depots)
+    {
+        depots = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!ValveKeyValues.TryParse(output, out _, out var root))
+        {
+            return false;
+        }
+
+        var node = root.Path("depots") ?? root.Find("depots");
+        if (node?.Children == null)
+        {
+            return false;
+        }
+
+        foreach (var (key, depot) in node.Children)
+        {
+            if (depot.Children == null || depot.Path("manifests", "public", "gid") is not { Value: { } gid } || !IsDecimal(key, 10))
+            {
+                continue;
+            }
+
+            if (!IsDecimal(gid, 20) || depots.Count >= MaxDepots)
+            {
+                depots.Clear();
+                return false;
+            }
+
+            depots[key] = gid;
+        }
+
+        return depots.Count > 0;
+    }
+
+    internal static bool IsDecimal(string text, int maxLength) => text.Length > 0 && text.Length <= maxLength && text.All(c => c is >= '0' and <= '9');
+
     public static IReadOnlyList<string> BuildCheckArguments(uint appId) => new[]
     {
         "+login", "anonymous",
@@ -774,31 +816,60 @@ public sealed class GameUpdateService
 
     // ---- check job -----------------------------------------------------------------------------------
 
-    private void RunCheck(GameUpdateApp app)
+    // One steamcmd app_info_print run; the caller holds the gate.
+    private (WorkshopProcessResult Result, string Text) RunCheckProcess(GameUpdateApp app)
     {
         var steamCmdDirectory = Path.GetDirectoryName(_options.EffectivePath) ?? Environment.CurrentDirectory;
         var output = new StringBuilder();
+        var result = _runner.Run(new WorkshopProcessRequest(_options.EffectivePath, BuildCheckArguments(app.AppId), steamCmdDirectory, _options.CheckTimeout, () => _stopping.IsCancellationRequested,
+            OnLine: line =>
+            {
+                lock (output)
+                {
+                    if (output.Length < MaxCheckOutputChars)
+                    {
+                        output.Append(line).Append('\n');
+                    }
+                }
+            }));
+        lock (output) return (result, output.ToString());
+    }
+
+    // After a successful update, still holding the gate: what Steam publishes now, to compare with what steamcmd left. Errors are swallowed.
+    private (ulong Build, Dictionary<string, string> Depots)? CheckDepotsAfterUpdate(GameUpdateApp app)
+    {
+        try
+        {
+            var (result, text) = RunCheckProcess(app);
+            if (!result.TimedOut && TryParseLatest(text, out var build, out _) && TryParseDepots(text, out var depots))
+            {
+                return (build, depots);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogWarning("depot check after update failed: {Type}", ex.GetType().Name);
+        }
+
+        return null;
+    }
+
+    private void RunCheck(GameUpdateApp app)
+    {
         var state = _store.Load(app.AppId);
         try
         {
-            var result = _runner.Run(new WorkshopProcessRequest(_options.EffectivePath, BuildCheckArguments(app.AppId), steamCmdDirectory, _options.CheckTimeout, () => _stopping.IsCancellationRequested,
-                OnLine: line =>
-                {
-                    lock (output)
-                    {
-                        if (output.Length < MaxCheckOutputChars)
-                        {
-                            output.Append(line).Append('\n');
-                        }
-                    }
-                }));
-            string text;
-            lock (output) text = output.ToString();
+            var (result, text) = RunCheckProcess(app);
             if (!result.TimedOut && TryParseLatest(text, out var build, out var timeUpdated))
             {
                 state.LastCheckUtc = _now();
                 state.LatestBuildId = build;
                 state.LatestTimeUpdated = timeUpdated;
+                if (TryParseDepots(text, out var depots))
+                {
+                    state.RecordDepots(build, depots);
+                }
+
                 var installed = ReadInstalled(app).Used;
                 if (installed != null)
                 {
@@ -851,6 +922,7 @@ public sealed class GameUpdateService
         var kind = "failure";
         var message = "steamcmd could not be run.";
         var catalog = string.Empty;
+        (ulong Build, Dictionary<string, string> Depots)? afterDepots = null;
         using var sampler = new CancellationTokenSource();
         var sampling = Task.Factory.StartNew(() => SampleDisk(app.InstallRoot, app.AppId, sampler.Token), TaskCreationOptions.LongRunning);
         try
@@ -907,6 +979,7 @@ public sealed class GameUpdateService
             {
                 kind = "success";
                 message = AfterSuccess(app, before, versionBefore, out catalog);
+                afterDepots = CheckDepotsAfterUpdate(app);
             }
             else if (DiskFull.IsMatch(run.OutputTail))
             {
@@ -935,6 +1008,11 @@ public sealed class GameUpdateService
                 state.LastResultMessage = message;
                 state.LastResultCatalog = kind == "success" ? catalog : string.Empty;
                 state.LastResultAtUtc = _now();
+                if (afterDepots is { } fresh)
+                {
+                    state.RecordDepots(fresh.Build, fresh.Depots);
+                }
+
                 if (kind == "success")
                 {
                     state.LastUpdateUtc = _now();

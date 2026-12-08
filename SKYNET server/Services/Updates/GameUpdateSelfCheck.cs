@@ -69,9 +69,25 @@ public static partial class GameUpdateSelfCheck
         public bool Started { get { lock (Requests) return Requests.Count > 0; } }
         public Action<WorkshopProcessRequest>? OnStart { get; set; }
 
+        /// <summary>What Steam "publishes" for the check the service runs right after an update; null leaves such a run to the queue like any other.</summary>
+        public string? PostUpdateCheckText { get; set; }
+        public int PostUpdateChecks { get; private set; }
+
         public WorkshopProcessResult Run(WorkshopProcessRequest request)
         {
-            lock (Requests) Requests.Add(request);
+            lock (Requests)
+            {
+                if (PostUpdateCheckText != null && request.Arguments.Contains("+app_info_print") && Requests.Any(r => r.Arguments.Contains("+app_update")))
+                {
+                    PostUpdateChecks++;
+                    foreach (var line in PostUpdateCheckText.Split('\n')) request.OnLine?.Invoke(line);
+                    return new WorkshopProcessResult(0, false, false, string.Empty);
+                }
+
+                Requests.Add(request);
+            }
+
+
             OnStart?.Invoke(request);
             var deadline = Stopwatch.StartNew();
             while (deadline.Elapsed < TimeSpan.FromSeconds(60))
@@ -158,6 +174,7 @@ public static partial class GameUpdateSelfCheck
                 File.WriteAllText(SteamCmd, "fake");
             }
 
+            Runner.PostUpdateCheckText = File.ReadAllText(FixturePath("app_info_print_570.txt"));
             DataRoot = Path.Combine(Dir, "data");
             Store = new GameUpdateStore(DataRoot);
             var o = options?.Invoke(SteamCmd) ?? new GameUpdateOptions { SteamCmdPath = SteamCmd, MinFreeGB = minFreeGb };
@@ -218,6 +235,26 @@ public static partial class GameUpdateSelfCheck
             "app_info: duplicate keys (last wins), a missing timeupdated (0) and trailing text are tolerated");
         var bomb = "\"570\"\n{\n" + string.Concat(Enumerable.Repeat("\"a\"\n{\n", 200)) + new string('}', 201) + "\n";
         check(!ValveKeyValues.TryParse(bomb, out _, out _) && !ValveKeyValues.TryParse(new string('x', ValveKeyValues.MaxChars + 1), out _, out _), "kv: a 200-deep nesting and an over-size text are refused");
+
+        check(GameUpdateService.TryParseDepots(real, out var realDepots) && realDepots.Count >= 8 && realDepots["373301"] == "2413546771360826515" && realDepots["373303"] == "9052021287888054787"
+              && !realDepots.ContainsKey("228983") && !realDepots.ContainsKey("overridescddb") && !realDepots.ContainsKey("branches") && !realDepots.ContainsKey("workshopdepot") && realDepots.Keys.All(k => k.All(char.IsDigit)),
+            "depots: the real app_info_print gives each depot's public manifest; keys that are not depots (overridescddb, markdlcdepots, workshopdepot, branches) and depots without a public manifest are skipped");
+        string Depots(string body) => "\"570\"\n{\n\t\"depots\"\n\t{\n" + body + "\t}\n}\n";
+        string Depot(string id, string gid) => $"\t\t\"{id}\"\n\t\t{{\n\t\t\t\"manifests\"\n\t\t\t{{\n\t\t\t\t\"public\"\n\t\t\t\t{{\n\t\t\t\t\t\"gid\"\t\t\"{gid}\"\n\t\t\t\t}}\n\t\t\t}}\n\t\t}}\n";
+        check(GameUpdateService.TryParseDepots(Depots(Depot("1", "5") + "\t\t\"2\"\n\t\t{\n\t\t\t\"config\"\n\t\t\t{\n\t\t\t}\n\t\t}\n"), out var two) && two.Count == 1 && two["1"] == "5"
+              && !GameUpdateService.TryParseDepots(Depots(string.Empty), out _) && !GameUpdateService.TryParseDepots("garbage", out _),
+            "depots: a depot without manifests is ignored; no depots at all, or garbage, is 'no snapshot'");
+        check(!GameUpdateService.TryParseDepots(Depots(Depot("1", "12x")), out var bad1) && bad1.Count == 0
+              && !GameUpdateService.TryParseDepots(Depots(Depot("1", new string('9', 21))), out _)
+              && !GameUpdateService.TryParseDepots(Depots(Depot("12345678901", "5")), out var wrongKey) && wrongKey.Count == 0
+              && GameUpdateService.TryParseDepots(Depots(string.Concat(Enumerable.Range(1, 64).Select(i => Depot(i.ToString(), "7")))), out var sixtyFour) && sixtyFour.Count == 64
+              && !GameUpdateService.TryParseDepots(Depots(string.Concat(Enumerable.Range(1, 70).Select(i => Depot(i.ToString(), "7")))), out var seventy) && seventy.Count == 0,
+            "depots: a non-decimal or over-long manifest id refuses the snapshot; 64 depots are taken and 70 are refused whole, never truncated");
+        var history = new GameUpdateState();
+        for (ulong b = 1; b <= 6; b++) history.RecordDepots(b, new Dictionary<string, string> { ["1"] = b.ToString() });
+        history.RecordDepots(4, new Dictionary<string, string> { ["1"] = "40" });
+        check(history.DepotHistory.Select(h => h.BuildId).SequenceEqual(new ulong[] { 3, 5, 6, 4 }) && history.DepotsOf(4)!["1"] == "40" && history.DepotsOf(1) == null && history.DepotsOf(5)!["1"] == "5",
+            "depots: the history keeps the last 4 builds and a build seen again is replaced, not duplicated");
 
         var inner = File.ReadAllText(FixturePath("appmanifest_570_inner.acf"));
         var outer = File.ReadAllText(FixturePath("appmanifest_570_outer.acf"));
@@ -383,6 +420,7 @@ public static partial class GameUpdateSelfCheck
         var stored = File.ReadAllText(Path.Combine(rig.DataRoot, "updates", "570.json"));
         check(stored.Contains("27133699") && !stored.Contains(work, StringComparison.OrdinalIgnoreCase) && !stored.Contains(":\\", StringComparison.Ordinal), "check: the state file under Data\\updates holds the builds and times, no path");
         check(new GameUpdateStore(rig.DataRoot).Load(570).LatestBuildId == 27133699, "check: the state survives a new store instance (a restart)");
+        check(new GameUpdateStore(rig.DataRoot).Load(570).DepotsOf(27133699) is { } kept && kept["373301"] == "2413546771360826515", "check: the public depot manifests of that build are remembered with the state");
 
         rig.Runner.Requests.Clear();
         check(rig.Service.StartCheck(570).Accepted, "check: it can be repeated");
@@ -470,6 +508,7 @@ public static partial class GameUpdateSelfCheck
               && done.Hint.Length == 0 && up.CatalogCalls == 1 && up.AfterUpdateCalls == 1 && done.SteamInfVersion == 7008 && done.LastUpdate.Length > 0,
             "success: the new build is reported, the client version is refreshed once through the Auto Detect path, and the cosmetic catalog is refreshed once automatically (no hint)");
         check(up.Audit.Count == 2 && up.Audit[0] == "alice|game.update.done|app:570|success" && up.Audit[1] == "alice|game.update.catalog|app:570|refreshed", "audit: a 'game.update.done' row with the outcome only, then a 'game.update.catalog' row");
+        check(up.Runner.PostUpdateChecks == 1 && up.Store.Load(570).DepotsOf(27133699) is { Count: >= 8 }, "success: right after a successful update one more check (the same app_info_print arguments) records what Steam publishes now");
 
         // Already up to date: success, no hint.
         up.Audit.Clear();
