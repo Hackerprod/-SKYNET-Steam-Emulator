@@ -16,6 +16,16 @@ public static partial class GameUpdateSelfCheck
         "Steam Console Client\n\"570\"\n{\n\t\"depots\"\n\t{\n" + string.Concat(depots.Select(d => $"\t\t\"{d.Id}\"\n\t\t{{\n\t\t\t\"manifests\"\n\t\t\t{{\n\t\t\t\t\"public\"\n\t\t\t\t{{\n\t\t\t\t\t\"gid\"\t\t\"{d.Gid}\"\n\t\t\t\t}}\n\t\t\t}}\n\t\t}}\n"))
         + $"\t\t\"branches\"\n\t\t{{\n\t\t\t\"public\"\n\t\t\t{{\n\t\t\t\t\"buildid\"\t\t\"{build}\"\n\t\t\t\t\"timeupdated\"\t\t\"1796354022\"\n\t\t\t}}\n\t\t}}\n\t}}\n}}\n";
 
+    // Stands in for a Check: the public depots of that build as the service would have recorded them.
+    private static void Seed(Rig rig, string appInfo)
+    {
+        GameUpdateService.TryParseLatest(appInfo, out var build, out _);
+        GameUpdateService.TryParseDepots(appInfo, out var depots);
+        var state = rig.Store.Load(570);
+        state.RecordDepots(build, depots);
+        rig.Store.Save(state);
+    }
+
     private static void RunCheckWith(Rig rig, string appInfo)
     {
         rig.Service.StartCheck(570);
@@ -104,6 +114,9 @@ public static partial class GameUpdateSelfCheck
         check(lib.Service.Evaluate(libApp).SteamWritten == false, "trust: a library file written before the last steamcmd run is not confirmed");
         File.SetLastWriteTimeUtc(lib.OuterAcf, DateTime.UtcNow.AddHours(2));
         check(lib.Service.Evaluate(libApp).SteamWritten, "trust: the same file written after the last steamcmd run is trusted again");
+        state.LatestBuildId = 27105673;
+        lib.Store.Save(state);
+        check(lib.Service.GetSnapshot(570) is { UpdateAvailable: "no", InstalledUsed: 27133699 }, "detect: an installed build newer than the last Check's latest (the Steam client was ahead of the check) is up to date, not 'newer available'");
     }
 
     // What the admin card shows: the stored result keeps its kind, the verdict is applied when it is read
@@ -117,10 +130,11 @@ public static partial class GameUpdateSelfCheck
         rig.Runner.Lines("Success! App '570' fully installed.");
         rig.Runner.Finish();
         rig.Idle();
+        Seed(rig, real);
         var s = rig.Service.GetSnapshot(570);
         check(s is { LastResultKind: "success", UpdateAvailable: "incomplete", InstalledUsed: 27133699 } && s.LastResultMessage.StartsWith("Update finished (build 27133699).", StringComparison.Ordinal) && s.LastResultMessage.Contains("Update incomplete: steamcmd left depot(s) " + Ids + " on an older version")
-              && !s.LastResultMessage.Contains("Up to date") && s.LastResultMessage.Contains("NOT confirmed up to date") && !s.LastResultMessage.Contains("Steam client"),
-            "overlay: a success whose depots are stale stays a success but says which depots are old, is 'incomplete' and never 'Up to date' (no Steam library: no unverified remedy)");
+              && !s.LastResultMessage.Contains("Up to date") && s.LastResultMessage.Contains("NOT up to date") && s.LastResultMessage.Contains("Update Dota 2 with the Steam client on this PC"),
+            "overlay: a success whose depots are stale stays a success but says which depots are old, is 'incomplete' and never 'Up to date'");
         var es = CultureInfo.GetCultureInfo("es");
         var before = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = es;
@@ -154,15 +168,19 @@ public static partial class GameUpdateSelfCheck
 
         // no snapshot to compare with after a success: not confirmed
         var unsure = new Rig(work, "overlay-unknown", withOuter: false);
-        unsure.Runner.PostUpdateCheckText = AppInfo(27133699, ("999", "1"));
         File.WriteAllText(unsure.InnerAcf, stale);
         unsure.Service.StartUpdate(570, false, Alice);
         unsure.Wait(() => unsure.Runner.Started);
         unsure.Runner.Lines("Success! App '570' fully installed.");
         unsure.Runner.Finish();
         unsure.Idle();
+        Seed(unsure, AppInfo(27133699, ("999", "1")));
         var u = unsure.Service.GetSnapshot(570);
         check(u is { LastResultKind: "success" } && u.UpdateAvailable != "incomplete" && u.LastResultMessage.EndsWith(" Not confirmed against Steam's current files; press Check."), "overlay: a success with nothing to compare is marked 'not confirmed'");
+        var known = unsure.Store.Load(570);
+        known.LatestBuildId = 27133699;
+        unsure.Store.Save(known);
+        check(unsure.Service.GetSnapshot(570).UpdateAvailable == "unconfirmed", "overlay: a copy that matches the latest build but cannot be compared is 'unconfirmed', not 'no' (the card shows a neutral box, not a green one)");
         CultureInfo.CurrentUICulture = es;
         var unsureEs = UiText.Message(u.LastResultMessage);
         CultureInfo.CurrentUICulture = before;

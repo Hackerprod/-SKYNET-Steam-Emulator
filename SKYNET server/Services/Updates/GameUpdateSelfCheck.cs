@@ -70,24 +70,9 @@ public static partial class GameUpdateSelfCheck
         public bool Started { get { lock (Requests) return Requests.Count > 0; } }
         public Action<WorkshopProcessRequest>? OnStart { get; set; }
 
-        /// <summary>What Steam "publishes" for the check the service runs right after an update; null leaves such a run to the queue like any other.</summary>
-        public string? PostUpdateCheckText { get; set; }
-        public int PostUpdateChecks { get; private set; }
-
         public WorkshopProcessResult Run(WorkshopProcessRequest request)
         {
-            lock (Requests)
-            {
-                if (PostUpdateCheckText != null && request.Arguments.Contains("+app_info_print") && Requests.Any(r => r.Arguments.Contains("+app_update")))
-                {
-                    PostUpdateChecks++;
-                    foreach (var line in PostUpdateCheckText.Split('\n')) request.OnLine?.Invoke(line);
-                    return new WorkshopProcessResult(0, false, false, string.Empty);
-                }
-
-                Requests.Add(request);
-            }
-
+            lock (Requests) Requests.Add(request);
 
             OnStart?.Invoke(request);
             var deadline = Stopwatch.StartNew();
@@ -175,7 +160,6 @@ public static partial class GameUpdateSelfCheck
                 File.WriteAllText(SteamCmd, "fake");
             }
 
-            Runner.PostUpdateCheckText = File.ReadAllText(FixturePath("app_info_print_570.txt"));
             DataRoot = Path.Combine(Dir, "data");
             Store = new GameUpdateStore(DataRoot);
             var o = options?.Invoke(SteamCmd) ?? new GameUpdateOptions { SteamCmdPath = SteamCmd, MinFreeGB = minFreeGb };
@@ -517,7 +501,6 @@ public static partial class GameUpdateSelfCheck
               && done.Hint.Length == 0 && up.CatalogCalls == 1 && up.AfterUpdateCalls == 1 && done.SteamInfVersion == 7008 && done.LastUpdate.Length > 0,
             "success: the new build is reported, the client version is refreshed once through the Auto Detect path, and the cosmetic catalog is refreshed once automatically (no hint)");
         check(up.Audit.Count == 2 && up.Audit[0] == "alice|game.update.done|app:570|success" && up.Audit[1] == "alice|game.update.catalog|app:570|refreshed", "audit: a 'game.update.done' row with the outcome only, then a 'game.update.catalog' row");
-        check(up.Runner.PostUpdateChecks == 1 && up.Store.Load(570).DepotsOf(27133699) is { Count: >= 8 }, "success: right after a successful update one more check (the same app_info_print arguments) records what Steam publishes now");
 
         // Already up to date: success, no hint.
         up.Audit.Clear();

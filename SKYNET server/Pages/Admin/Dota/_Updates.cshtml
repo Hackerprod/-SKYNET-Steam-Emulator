@@ -41,13 +41,6 @@
             <form method="post" asp-page-handler="CheckUpdate" OnComplete="onUpdateAction" class="dota-form-2">
                 <button type="submit" id="updCheckBtn" class="ui-btn ui-btn--outline ui-btn--dims ui-btn--block dota-upd-check-btn">@L["Admin.Updates.Check"]</button>
             </form>
-            <form method="post" asp-page-handler="StartUpdate" OnComplete="onUpdateAction" class="dota-form-3">
-                <button type="submit" name="verify" value="false" id="updStartBtn" class="ui-btn ui-btn--primary ui-btn--dims ui-btn--block ui-btn--action">@L["Admin.Updates.Start"]</button>
-                <button type="submit" name="verify" value="true" id="updVerifyBtn" class="ui-btn ui-btn--dims ui-btn--block dota-upd-verify-btn">@L["Admin.Updates.Verify"]</button>
-            </form>
-            <form method="post" asp-page-handler="CancelUpdate" OnComplete="onUpdateAction" id="updCancelForm" class="dota-form-2 is-hidden">
-                <button type="submit" id="updCancelBtn" class="ui-btn ui-btn--danger ui-btn--block ui-btn--action">@L["Admin.Updates.CancelDownload"]</button>
-            </form>
         </div>
         <p class="dota-footer">@L["Admin.Updates.Footer"]</p>
     </div>
@@ -89,6 +82,7 @@
             var verdict = $('updVerdict');
             if (!s.supported) { box(verdict, s.problem, 'warn'); }
             else if (s.updateAvailable === 'incomplete') { box(verdict, SN.t('Js.Admin.Updates.Incomplete'), 'bad'); }
+            else if (s.updateAvailable === 'unconfirmed') { box(verdict, SN.t('Js.Admin.Updates.Unconfirmed'), 'info'); }
             else if (s.updateAvailable === 'yes') { box(verdict, SN.t('Js.Admin.Updates.NewerAvailable'), 'warn'); }
             else if (s.updateAvailable === 'no') { box(verdict, SN.t('Js.Admin.Updates.UpToDate'), 'ok'); }
             else { box(verdict, '', 'info'); }
@@ -142,9 +136,6 @@
 
             var ready = s.supported && s.steamCmdFound;
             $('updCheckBtn').disabled = running || !ready;
-            $('updStartBtn').disabled = running || !ready;
-            $('updVerifyBtn').disabled = running || !ready;
-            $('updCancelForm').classList.toggle('is-hidden', !s.canCancel);
 
             if (wasRunning && !running && s.lastResultKind === 'success' && s.steamInfVersion) {
                 var input = document.getElementById('DotaClientVersion');

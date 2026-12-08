@@ -156,10 +156,6 @@ public class DotaModel : StatusPageModel
 
     public IActionResult OnPostCheckUpdate() => UpdateAction("game.update.check", _updates.StartCheck(UpdateAppId), string.Empty);
 
-    public IActionResult OnPostStartUpdate(bool verify) =>
-        UpdateAction("game.update.start", _updates.StartUpdate(UpdateAppId, verify, CurrentActor()), verify ? "verify" : "normal");
-
-    public IActionResult OnPostCancelUpdate() => UpdateAction("game.update.cancel", _updates.Cancel(UpdateAppId), string.Empty);
 
     // ---- content index (what the launchers download from; built only on request) ----
 

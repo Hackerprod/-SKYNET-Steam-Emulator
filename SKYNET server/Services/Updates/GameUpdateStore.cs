@@ -17,7 +17,7 @@ public sealed class GameUpdateState
     public string LastResultCatalog { get; set; } = string.Empty;
     public DateTime? LastResultAtUtc { get; set; }
     public DateTime? LastUpdateUtc { get; set; }
-    /// <summary>Public depot manifests of the last few builds seen in steamcmd's app_info_print; newest last.</summary>
+    /// <summary>Public depot manifests of the last few builds seen in steamcmd's app_info_print (filled by Check); newest last.</summary>
     public List<DepotSnapshot> DepotHistory { get; set; } = new();
     /// <summary>When the last steamcmd update that got past its download start ended; a Steam-written acf older than this is not trusted.</summary>
     public DateTime? LastRunUtc { get; set; }

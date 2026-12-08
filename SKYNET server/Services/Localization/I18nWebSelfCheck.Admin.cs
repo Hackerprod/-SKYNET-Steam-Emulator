@@ -157,6 +157,13 @@ public static partial class I18nWebSelfCheck
             check(embedded.StartsWith(expectedStart, StringComparison.Ordinal), $"admin Dota ({lang}): the update snapshot embedded in the page is in {lang} ({embedded[..Math.Min(40, embedded.Length)]})");
         }
 
+        foreach (var (lang, line) in new[] { ("en", "Update Dota 2 with the Steam client on this PC, then press Check."), ("es", "Actualiza Dota 2 con el cliente de Steam de este PC y pulsa Comprobar.") })
+        {
+            var page = Html(lang, "/admin/dota");
+            check(page.Contains(line, StringComparison.Ordinal) && !page.Contains("updStartBtn", StringComparison.Ordinal) && !page.Contains("handler=StartUpdate", StringComparison.Ordinal) && page.Contains("updCheckBtn", StringComparison.Ordinal),
+                $"admin Dota ({lang}): the card has Check and the Steam-client instruction in place of the steamcmd Update and Verify buttons");
+        }
+
         File.Delete(game.OuterAcf); // from here on a server that only has steamcmd's own record
         var real = File.ReadAllText(GameUpdateSelfCheck.FixturePath("app_info_print_570.txt"));
         check(game.Service.StartCheck(570).Accepted, "admin Dota: a check starts");
@@ -205,10 +212,10 @@ public static partial class I18nWebSelfCheck
         State("failure, disk full", true);
 
         game.Free = 500L * 1073741824;
-        game.Live = 1;
-        var refused = game.Service.StartUpdate(570, false, alice);
-        game.Live = 0;
-        check(!refused.Accepted, "admin Dota: an update is refused while a dedicated server runs");
+        game.SteamCmdScan = new GameProcessScan(true, false);
+        var refused = game.Service.StartCheck(570);
+        game.SteamCmdScan = new GameProcessScan(false, false);
+        check(!refused.Accepted, "admin Dota: a check is refused while a steamcmd process of the steamcmd folder is running");
 
         // The handlers a script calls: the message follows the language, the data does not; the wire of the English text is the service's own.
         string TokenOf(Browser b) => Token_(b.Get("/admin/dota").Body);
@@ -217,14 +224,14 @@ public static partial class I18nWebSelfCheck
             var browser = Fresh(lang);
             var token = TokenOf(browser);
             var ajax = new Dictionary<string, string> { ["X-Requested-With"] = "XMLHttpRequest", ["RequestVerificationToken"] = token };
-            game.Live = 1;
-            var start = browser.Send(HttpMethod.Post, "/admin/dota?handler=StartUpdate", new Dictionary<string, string> { ["verify"] = "false" }, ajax);
-            game.Live = 0;
+            game.SteamCmdScan = new GameProcessScan(true, false);
+            var start = browser.Send(HttpMethod.Post, "/admin/dota?handler=CheckUpdate", new Dictionary<string, string>(), ajax);
+            game.SteamCmdScan = new GameProcessScan(false, false);
             check(start.Body.StartsWith("{"), $"admin Dota JSON ({lang}): the start answer is JSON ({(int)start.Status} {start.Body[..Math.Min(200, start.Body.Length)]})");
             var body = Pj(start.Body)!;
             var expected = lang == "en" ? refused.Message : null;
             var message = body["message"]!.GetValue<string>();
-            check(body["success"]!.GetValue<bool>() == false && (lang == "en" ? message == refused.Message : message != refused.Message && !EnglishWords.IsMatch(message)) && body["status"]!["running"] != null, $"admin Dota JSON ({lang}): a refused update says so in {lang}, success=false, the status travels with it ({message})");
+            check(body["success"]!.GetValue<bool>() == false && (lang == "en" ? message == refused.Message : message != refused.Message && !EnglishWords.IsMatch(message)) && body["status"]!["running"] != null, $"admin Dota JSON ({lang}): a refused check says so in {lang}, success=false, the status travels with it ({message})");
             var import = browser.Send(HttpMethod.Post, "/admin/dota?handler=ImportDotaItems", new Dictionary<string, string>(), ajax);
             var importJson = Pj(import.Body)!.AsObject();
             check(importJson["success"]!.GetValue<bool>() == false && importJson.ContainsKey("importNever") && importJson.ContainsKey("hasImportDetails") && importJson.ContainsKey("lastImportAt") && importJson["message"]!.GetValue<string>().StartsWith(lang == "en" ? "Could not import catalog: " : "No se pudo importar el catálogo: ", StringComparison.Ordinal), $"admin Dota JSON ({lang}): the import answer carries the never-imported flag the script reads, and its message is in {lang}");

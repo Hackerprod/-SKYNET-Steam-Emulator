@@ -376,14 +376,11 @@
   <data name="Msg.Admin.CouldNotStart" xml:space="preserve"><value>No se pudo iniciar: {0}</value></data>
   <data name="Msg.Admin.CouldNotComplete" xml:space="preserve"><value>No se pudo completar: {0}</value></data>
   <data name="Admin.Updates.Title" xml:space="preserve"><value>Actualizaciones del juego</value></data>
-  <data name="Admin.Updates.Subtitle" xml:space="preserve"><value>Comprueba si Valve publicó una build más reciente de Dota 2 y actualiza la copia del juego de este servidor.</value></data>
+  <data name="Admin.Updates.Subtitle" xml:space="preserve"><value>Comprueba si Valve publicó una build de Dota 2 más reciente que la copia del juego de este servidor.</value></data>
   <data name="Admin.Updates.Installed" xml:space="preserve"><value>Build instalada</value></data>
   <data name="Admin.Updates.Latest" xml:space="preserve"><value>Última build</value></data>
   <data name="Admin.Updates.Check" xml:space="preserve"><value>Comprobar ahora</value></data>
-  <data name="Admin.Updates.Start" xml:space="preserve"><value>Actualizar</value></data>
-  <data name="Admin.Updates.Verify" xml:space="preserve"><value>Verificar archivos (lento)</value></data>
-  <data name="Admin.Updates.CancelDownload" xml:space="preserve"><value>Cancelar descarga</value></data>
-  <data name="Admin.Updates.Footer" xml:space="preserve"><value>Actualizar descarga solo lo que cambió. Verificar archivos revisa cada archivo y puede tardar horas. Cierra antes el juego y los servidores dedicados; la actualización se rechaza mientras estén en marcha.</value></data>
+  <data name="Admin.Updates.Footer" xml:space="preserve"><value>Actualiza Dota 2 con el cliente de Steam de este PC y pulsa Comprobar. SKYNET detecta la nueva build y la sirve a los lanzadores.</value></data>
   <data name="Js.Admin.Updates.Unknown" xml:space="preserve"><value>desconocida</value></data>
   <data name="Js.Admin.Updates.RecordsDiffer" xml:space="preserve"><value>registro de steamcmd {0} / registro de la biblioteca de Steam {1}</value></data>
   <data name="Js.Admin.Updates.FromLibrary" xml:space="preserve"><value>del registro de la biblioteca de Steam</value></data>
@@ -396,6 +393,7 @@
   <data name="Js.Admin.Updates.NewerAvailable" xml:space="preserve"><value>Hay una build más reciente. Es solo orientativo: la propia actualización le pregunta a Steam qué descargar.</value></data>
   <data name="Js.Admin.Updates.UpToDate" xml:space="preserve"><value>Al día según la última comprobación.</value></data>
   <data name="Js.Admin.Updates.Incomplete" xml:space="preserve"><value>Esta copia no está al día: steamcmd no pudo dejar todos los archivos en la build actual.</value></data>
+  <data name="Js.Admin.Updates.Unconfirmed" xml:space="preserve"><value>No confirmado frente a los archivos actuales de Steam; pulsa Comprobar ahora.</value></data>
   <data name="Js.Admin.Updates.FreeSpace" xml:space="preserve"><value>Espacio libre en la unidad del juego: {0} (una actualización no empieza con menos de {1}).</value></data>
   <data name="Js.Admin.Updates.FreeSpaceUnknown" xml:space="preserve"><value>No se pudo leer el espacio libre de la unidad del juego.</value></data>
   <data name="Js.Admin.Updates.Updating" xml:space="preserve"><value>Actualizando…</value></data>
@@ -609,7 +607,6 @@
   <data name="Svc.Update.WarnRecordsDiffer" xml:space="preserve"><value>Los dos registros de la build instalada no coinciden ({0} para steamcmd, {1} para la biblioteca de Steam). La detección usa el de steamcmd y es solo orientativa, porque steamcmd decide qué descargar.</value></data>
   <data name="Svc.Update.WarnRecordsDifferSteam" xml:space="preserve"><value>Los dos registros de la build instalada no coinciden ({0} para steamcmd, {1} para la biblioteca de Steam). La detección usa el que escribió el cliente de Steam.</value></data>
   <data name="Svc.Update.Incomplete" xml:space="preserve"><value>Actualización incompleta: steamcmd dejó el/los depot(s) {0} en una versión anterior, así que esta copia NO está al día. Actualiza Dota 2 con el cliente de Steam de este PC y pulsa Comprobar. Los lanzadores no reciben que esté al día hasta entonces.</value></data>
-  <data name="Svc.Update.IncompleteNoSteam" xml:space="preserve"><value>Actualización incompleta: steamcmd dejó el/los depot(s) {0} en una versión anterior, así que esta copia NO está confirmada como al día y no se ofrece a los lanzadores como tal.</value></data>
   <data name="Svc.Update.Unconfirmed" xml:space="preserve"><value>No confirmado frente a los archivos actuales de Steam; pulsa Comprobar.</value></data>
   <data name="Svc.Update.WarnSteamCmdMissing" xml:space="preserve"><value>No se encontró steamcmd en la ruta configurada, así que las actualizaciones no están disponibles.</value></data>
   <data name="Svc.Update.PhaseChecking" xml:space="preserve"><value>Preguntando a Steam por la última build...</value></data>

@@ -376,14 +376,11 @@
   <data name="Msg.Admin.CouldNotStart" xml:space="preserve"><value>Could not start: {0}</value></data>
   <data name="Msg.Admin.CouldNotComplete" xml:space="preserve"><value>Could not complete: {0}</value></data>
   <data name="Admin.Updates.Title" xml:space="preserve"><value>Game updates</value></data>
-  <data name="Admin.Updates.Subtitle" xml:space="preserve"><value>Check whether Valve published a newer Dota 2 build and update this server's own copy of the game.</value></data>
+  <data name="Admin.Updates.Subtitle" xml:space="preserve"><value>Check whether Valve published a newer Dota 2 build than this server's copy of the game.</value></data>
   <data name="Admin.Updates.Installed" xml:space="preserve"><value>Installed build</value></data>
   <data name="Admin.Updates.Latest" xml:space="preserve"><value>Latest build</value></data>
   <data name="Admin.Updates.Check" xml:space="preserve"><value>Check now</value></data>
-  <data name="Admin.Updates.Start" xml:space="preserve"><value>Update</value></data>
-  <data name="Admin.Updates.Verify" xml:space="preserve"><value>Verify files (slow)</value></data>
-  <data name="Admin.Updates.CancelDownload" xml:space="preserve"><value>Cancel download</value></data>
-  <data name="Admin.Updates.Footer" xml:space="preserve"><value>Update downloads only what changed. Verify files re-checks every file and can take hours. Close the game and any dedicated servers first; the update is refused while they run.</value></data>
+  <data name="Admin.Updates.Footer" xml:space="preserve"><value>Update Dota 2 with the Steam client on this PC, then press Check. SKYNET detects the new build and serves it to the launchers.</value></data>
   <data name="Js.Admin.Updates.Unknown" xml:space="preserve"><value>unknown</value></data>
   <data name="Js.Admin.Updates.RecordsDiffer" xml:space="preserve"><value>steamcmd record {0} / Steam library record {1}</value></data>
   <data name="Js.Admin.Updates.FromLibrary" xml:space="preserve"><value>from the Steam library record</value></data>
@@ -396,6 +393,7 @@
   <data name="Js.Admin.Updates.NewerAvailable" xml:space="preserve"><value>A newer build is available. This is advisory: the update itself asks Steam what to download.</value></data>
   <data name="Js.Admin.Updates.UpToDate" xml:space="preserve"><value>Up to date as far as the last check knows.</value></data>
   <data name="Js.Admin.Updates.Incomplete" xml:space="preserve"><value>This copy is not up to date: steamcmd could not bring every file to the current build.</value></data>
+  <data name="Js.Admin.Updates.Unconfirmed" xml:space="preserve"><value>Not confirmed against Steam's current files; press Check now.</value></data>
   <data name="Js.Admin.Updates.FreeSpace" xml:space="preserve"><value>Free space on the game drive: {0} (an update will not start below {1}).</value></data>
   <data name="Js.Admin.Updates.FreeSpaceUnknown" xml:space="preserve"><value>The free space of the game drive could not be read.</value></data>
   <data name="Js.Admin.Updates.Updating" xml:space="preserve"><value>Updating…</value></data>
@@ -609,7 +607,6 @@
   <data name="Svc.Update.WarnRecordsDiffer" xml:space="preserve"><value>The two records of the installed build disagree ({0} for steamcmd, {1} for the Steam library). Detection uses the steamcmd one and is advisory only, because steamcmd decides what to download.</value></data>
   <data name="Svc.Update.WarnRecordsDifferSteam" xml:space="preserve"><value>The two records of the installed build disagree ({0} for steamcmd, {1} for the Steam library). Detection uses the one the Steam client wrote.</value></data>
   <data name="Svc.Update.Incomplete" xml:space="preserve"><value>Update incomplete: steamcmd left depot(s) {0} on an older version, so this copy is NOT up to date. Update Dota 2 with the Steam client on this PC, then press Check. Launchers are not told it is current until then.</value></data>
-  <data name="Svc.Update.IncompleteNoSteam" xml:space="preserve"><value>Update incomplete: steamcmd left depot(s) {0} on an older version, so this copy is NOT confirmed up to date and is not offered to launchers as such.</value></data>
   <data name="Svc.Update.Unconfirmed" xml:space="preserve"><value>Not confirmed against Steam's current files; press Check.</value></data>
   <data name="Svc.Update.WarnSteamCmdMissing" xml:space="preserve"><value>steamcmd was not found at the configured path, so updates are not available.</value></data>
   <data name="Svc.Update.PhaseChecking" xml:space="preserve"><value>Asking Steam for the latest build...</value></data>

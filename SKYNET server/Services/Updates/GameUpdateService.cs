@@ -609,7 +609,7 @@ public sealed class GameUpdateService
         var available = "unknown";
         if (state.LatestBuildId != 0 && usedBuild != 0)
         {
-            available = state.LatestBuildId == usedBuild ? "no" : "yes";
+            available = usedBuild >= state.LatestBuildId ? "no" : "yes";
         }
 
         // steamcmd can report success and an up-to-date acf while some depots stay on an older version: say so, never "up to date".
@@ -619,7 +619,7 @@ public sealed class GameUpdateService
         if (depotVerdict.Verdict == DepotVerdict.Incomplete)
         {
             available = "incomplete";
-            var incomplete = IncompleteText(depotVerdict.StaleIds, outer != 0);
+            var incomplete = IncompleteText(depotVerdict.StaleIds);
             if (state.LastResultKind == "success")
             {
                 resultMessage = resultMessage + " " + incomplete;
@@ -629,7 +629,12 @@ public sealed class GameUpdateService
                 resultMessage = incomplete;
             }
         }
-        else if (depotVerdict.Verdict == DepotVerdict.Unknown && (state.LastResultKind == "success" || state.LastResultKind == "check" && resultMessage.StartsWith("Up to date", StringComparison.Ordinal)))
+        else if (depotVerdict.Verdict == DepotVerdict.Unknown && available == "no")
+        {
+            available = "unconfirmed";
+        }
+
+        if (depotVerdict.Verdict == DepotVerdict.Unknown && (state.LastResultKind == "success" || state.LastResultKind == "check" && resultMessage.StartsWith("Up to date", StringComparison.Ordinal)))
         {
             resultMessage = resultMessage + " " + UnconfirmedText;
         }
@@ -677,13 +682,8 @@ public sealed class GameUpdateService
 
     private const string UnconfirmedText = "Not confirmed against Steam's current files; press Check.";
 
-    private static string IncompleteText(IReadOnlyList<string> staleIds, bool inSteamLibrary)
-    {
-        var ids = string.Join(", ", staleIds);
-        return inSteamLibrary
-            ? $"Update incomplete: steamcmd left depot(s) {ids} on an older version, so this copy is NOT up to date. Update Dota 2 with the Steam client on this PC, then press Check. Launchers are not told it is current until then."
-            : $"Update incomplete: steamcmd left depot(s) {ids} on an older version, so this copy is NOT confirmed up to date and is not offered to launchers as such.";
-    }
+    private static string IncompleteText(IReadOnlyList<string> staleIds) =>
+        $"Update incomplete: steamcmd left depot(s) {string.Join(", ", staleIds)} on an older version, so this copy is NOT up to date. Update Dota 2 with the Steam client on this PC, then press Check. Launchers are not told it is current until then.";
 
     private static string Local(DateTime? utc) => utc is { } t ? t.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : string.Empty;
 
@@ -930,25 +930,6 @@ public sealed class GameUpdateService
         lock (output) return (result, output.ToString());
     }
 
-    // After a successful update, still holding the gate: what Steam publishes now, to compare with what steamcmd left. Errors are swallowed.
-    private (ulong Build, Dictionary<string, string> Depots)? CheckDepotsAfterUpdate(GameUpdateApp app)
-    {
-        try
-        {
-            var (result, text) = RunCheckProcess(app);
-            if (!result.TimedOut && TryParseLatest(text, out var build, out _) && TryParseDepots(text, out var depots))
-            {
-                return (build, depots);
-            }
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            _logger.LogWarning("depot check after update failed: {Type}", ex.GetType().Name);
-        }
-
-        return null;
-    }
-
     private void RunCheck(GameUpdateApp app)
     {
         var state = _store.Load(app.AppId);
@@ -1017,7 +998,6 @@ public sealed class GameUpdateService
         var kind = "failure";
         var message = "steamcmd could not be run.";
         var catalog = string.Empty;
-        (ulong Build, Dictionary<string, string> Depots)? afterDepots = null;
         using var sampler = new CancellationTokenSource();
         var sampling = Task.Factory.StartNew(() => SampleDisk(app.InstallRoot, app.AppId, sampler.Token), TaskCreationOptions.LongRunning);
         try
@@ -1074,7 +1054,6 @@ public sealed class GameUpdateService
             {
                 kind = "success";
                 message = AfterSuccess(app, before, versionBefore, out catalog);
-                afterDepots = CheckDepotsAfterUpdate(app);
             }
             else if (DiskFull.IsMatch(run.OutputTail))
             {
@@ -1103,11 +1082,6 @@ public sealed class GameUpdateService
                 state.LastResultMessage = message;
                 state.LastResultCatalog = kind == "success" ? catalog : string.Empty;
                 state.LastResultAtUtc = _now();
-                if (afterDepots is { } fresh)
-                {
-                    state.RecordDepots(fresh.Build, fresh.Depots);
-                }
-
                 bool touchedFiles;
                 lock (_sync) touchedFiles = _pastDownloadStart;
                 if (touchedFiles || kind == "success")

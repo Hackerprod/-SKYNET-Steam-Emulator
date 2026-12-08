@@ -136,7 +136,7 @@ public static partial class GameUpdateSelfCheck
                 "http: the status is 401 JSON for anonymous and non-admin callers (and the page redirects to the login); nothing about the game is leaked");
 
             // POSTs that must never reach the service.
-            var posts = new[] { "CheckUpdate", "StartUpdate", "CancelUpdate" };
+            var posts = new[] { "CheckUpdate" };
             var bad = new List<string>();
             foreach (var handler in posts)
             {
@@ -149,8 +149,8 @@ public static partial class GameUpdateSelfCheck
             check(bad.Count == 0 && rig.Runner.Requests.Count == 0 && AuditMax() == auditStart, "http: every update POST from no session or a non-admin is answered by the gate (401 JSON / redirect); the service is never reached" + (bad.Count == 0 ? string.Empty : " (" + string.Join(",", bad) + ")"));
 
             // CSRF.
-            var noToken = Send(Req(HttpMethod.Post, Page + "?handler=StartUpdate", "tok-admin", true, Form(("verify", "false"))));
-            var cookieOnly = Send(Req(HttpMethod.Post, Page + "?handler=StartUpdate", "tok-admin", true, Form(("verify", "false")), afCookie));
+            var noToken = Send(Req(HttpMethod.Post, Page + "?handler=CheckUpdate", "tok-admin", true, Form()));
+            var cookieOnly = Send(Req(HttpMethod.Post, Page + "?handler=CheckUpdate", "tok-admin", true, Form(), afCookie));
             var wrong = Send(Req(HttpMethod.Post, Page + "?handler=CheckUpdate", "tok-admin", true, Form(), afCookie, "not-a-token"));
             check(noToken.Status == HttpStatusCode.BadRequest && cookieOnly.Status == HttpStatusCode.BadRequest && wrong.Status == HttpStatusCode.BadRequest && rig.Runner.Requests.Count == 0 && AuditMax() == auditStart,
                 "http: an administrator's POST without a valid antiforgery token is 400 and starts nothing");
@@ -164,43 +164,24 @@ public static partial class GameUpdateSelfCheck
             var checkPost = Send(Req(HttpMethod.Post, Page + "?handler=CheckUpdate", "tok-admin", true, Form(), afCookie, afToken));
             check(checkPost.Status == HttpStatusCode.OK && checkPost.Body.Contains("\"success\":true", StringComparison.Ordinal) && checkPost.Body.Contains("\"phase\":\"checking\"", StringComparison.Ordinal),
                 "http: Check now starts the check and answers with the status");
-            var busy = Send(Req(HttpMethod.Post, Page + "?handler=StartUpdate", "tok-admin", true, Form(("verify", "false")), afCookie, afToken));
-            check(busy.Body.Contains("\"success\":false", StringComparison.Ordinal) && busy.Body.Contains("Another steamcmd job", StringComparison.Ordinal), "http: an update while the check runs is refused in plain words");
             rig.Runner.Lines(File.ReadAllText(FixturePath("app_info_print_570.txt")).Split('\n'));
             rig.Runner.Finish();
             rig.Idle();
 
             rig.Runner.Requests.Clear();
-            rig.Live = 1;
-            var refused = Send(Req(HttpMethod.Post, Page + "?handler=StartUpdate", "tok-admin", true, Form(("verify", "false")), afCookie, afToken));
-            check(refused.Body.Contains("\"success\":false", StringComparison.Ordinal) && refused.Body.Contains("Close the game and any dedicated servers", StringComparison.Ordinal) && rig.Runner.Requests.Count == 0, "http: a live dedicated server refuses the start with the plain message");
-            rig.Live = 0;
-
-            var started = Send(Req(HttpMethod.Post, Page + "?handler=StartUpdate", "tok-admin", true,
-                Form(("verify", "true"), ("installRoot", @"C:\Windows"), ("appId", "1"), ("DotaExePath", @"C:\Windows\x.exe"), ("steamcmd", "evil.exe")), afCookie, afToken));
-            rig.Wait(() => rig.Runner.Started);
-            WorkshopProcessRequest? sent;
-            lock (rig.Runner.Requests) sent = rig.Runner.Requests.LastOrDefault();
-            check(started.Body.Contains("\"success\":true", StringComparison.Ordinal) && sent != null && sent.Arguments.Contains(rig.Root) && sent.Arguments.Contains("validate") && sent.Arguments.Contains("570")
-                  && !sent.Arguments.Any(a => a.Contains("Windows", StringComparison.OrdinalIgnoreCase) || a.Contains("evil", StringComparison.OrdinalIgnoreCase)) && sent.ExePath == rig.SteamCmd,
-                "http: Verify files binds verify=true; a forged installRoot, appId or exe in the request changes nothing (the folder and steamcmd come from the configuration)");
-            var early = Send(Req(HttpMethod.Post, Page + "?handler=CancelUpdate", "tok-admin", true, Form(), afCookie, afToken));
-            check(early.Body.Contains("\"success\":false", StringComparison.Ordinal), "http: Cancel before the download is refused");
-            rig.Runner.Lines("Update state (0x61) downloading, progress: 20.00 (200 / 1000)");
-            rig.Wait(() => rig.Service.GetSnapshot(570).Phase == "downloading");
-            var cancel = Send(Req(HttpMethod.Post, Page + "?handler=CancelUpdate", "tok-admin", true, Form(), afCookie, afToken));
-            check(cancel.Body.Contains("\"success\":true", StringComparison.Ordinal), "http: Cancel during the download is accepted");
-            check(rig.Idle() && rig.Service.GetSnapshot(570).LastResultKind == "cancelled", "http: the job ends cancelled");
+            var gone = new[] { "StartUpdate", "CancelUpdate" }.Select(h => Send(Req(HttpMethod.Post, $"{Page}?handler={h}", "tok-admin", true, Form(("verify", "true")), afCookie, afToken))).ToList();
+            check(gone.All(g => g.Status != HttpStatusCode.OK && !g.Body.Contains("\"success\":true", StringComparison.Ordinal)) && rig.Runner.Requests.Count == 0,
+                "http: the StartUpdate and CancelUpdate handlers are gone: an administrator's POST starts nothing");
 
             // Audit rows: the four kinds, with the actor and no secrets or paths.
             List<AdminAuditEntry> rows;
             rows = audit.Recent(100).Where(r => r.Id > auditStart).OrderBy(r => r.Id).ToList();
             var actions = rows.Select(r => r.Action).ToList();
-            check(new[] { "game.update.check", "game.update.start", "game.update.cancel", "game.update.done" }.All(a => actions.Contains(a)) && rows.All(r => r.ActorName == "alice" && r.Target == "app:570"),
-                "audit: game.update.check, start, cancel and done are recorded with the administrator and app:570");
+            check(actions.Contains("game.update.check") && !actions.Contains("game.update.start") && rows.All(r => r.ActorName == "alice" && r.Target == "app:570"),
+                "audit: game.update.check is recorded with the administrator and app:570");
             check(rows.All(r => r.Detail.Length <= 30 && !r.Detail.Contains(":\\") && !r.Detail.Contains("steamcmd", StringComparison.OrdinalIgnoreCase) && !r.Detail.Contains(work, StringComparison.OrdinalIgnoreCase))
-                  && rows.Any(r => r.Action == "game.update.start" && r.Detail == "ok verify") && rows.Any(r => r.Action == "game.update.start" && r.Detail == "refused normal") && rows.Any(r => r.Action == "game.update.done" && r.Detail == "cancelled"),
-                "audit: the detail is the outcome only (ok/refused, the mode, success/failure/cancelled): no path, no steamcmd text");
+                  && rows.Any(r => r.Action == "game.update.check" && r.Detail == "ok"),
+                "audit: the detail is the outcome only (ok/refused): no path, no steamcmd text");
         }
         finally
         {
