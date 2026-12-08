@@ -12,8 +12,26 @@ public sealed class ConfigStore
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    public static string RootDir { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SKYNET", "client");
+    /// <summary>Environment variable that replaces the data folder (config.json, launcher.log, ...). Absolute paths only: a relative value is ignored.</summary>
+    public const string ClientDirVariable = "SKYNET_CLIENT_DIR";
+
+    /// <summary>Set when SKYNET_CLIENT_DIR was present but unusable (not absolute); the start-up code logs it once.</summary>
+    public static string? RootDirNote { get; private set; }
+
+    public static string RootDir { get; } = ResolveRootDir();
+
+    private static string ResolveRootDir()
+    {
+        var value = Environment.GetEnvironmentVariable(ClientDirVariable);
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            // Drive-qualified (C:\x) or UNC only: "\x" and "C:x" are rooted but depend on the working directory.
+            if (Path.IsPathRooted(value) && (value.StartsWith(@"\\", StringComparison.Ordinal) || (value.Length > 2 && value[1] == ':' && (value[2] == '\\' || value[2] == '/'))))
+                return Path.GetFullPath(value);
+            RootDirNote = $"{ClientDirVariable}='{value}' ignored: it must be an absolute path (drive or UNC); using the default folder"; // i18n-ignore: launcher.log line, English by design
+        }
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SKYNET", "client");
+    }
 
     private static string ConfigPath => Path.Combine(RootDir, "config.json");
 

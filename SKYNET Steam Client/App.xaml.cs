@@ -118,12 +118,14 @@ public partial class App : Application
             return;
         }
 
+        if (ConfigStore.RootDirNote != null) LogToFile(ConfigStore.RootDirNote);
         Store.Load();
         Server.Configure(Store.Config.ServerUrl);
 
         // Headless launch (used by the server for dedicated servers and by the test tools):
-        //   "SKYNET Steam Client.exe" --launch <gameId|exePath> [--role client|dedicated] [--log-suffix S] [--hidden] [--pid-file F] [-- game args]
+        //   "SKYNET Steam Client.exe" --launch <gameId|exePath> [--role client|dedicated] [--log-suffix S] [--hidden] [--pid-file F] [--report-pid F] [-- game args]
         // Launches the game with the hook injected and waits for it to exit, or, with --pid-file, writes the game pid to F and exits at once.
+        // --report-pid F writes the game pid to F (atomically, creating its folder) and keeps waiting: for a caller that watches the game while the launcher stays (the Aether client).
         var launchRequest = ParseLaunchArgs(e.Args);
         if (launchRequest != null)
         {
@@ -182,6 +184,7 @@ public partial class App : Application
         public string Target = "";
         public string? ExtraArguments;
         public string? PidFile;
+        public string? ReportPidFile;
         public LaunchOptions Options = new();
     }
 
@@ -201,6 +204,7 @@ public partial class App : Application
                 case "--role" when hasValue: request.Options.Role = args[++i]; break;
                 case "--log-suffix" when hasValue: request.Options.LogSuffix = args[++i]; break;
                 case "--pid-file" when hasValue: request.PidFile = args[++i]; request.Options.NoObserve = true; break;   // the launcher exits at once: nobody left to observe
+                case "--report-pid" when hasValue: request.ReportPidFile = args[++i]; break;   // unlike --pid-file the launcher stays and observes
                 case "--hidden": request.Options.Hidden = true; break;
                 case "--diagnose" when hasValue: request.Options.Diagnose = string.Equals(args[++i], "on", StringComparison.OrdinalIgnoreCase) ? true : string.Equals(args[i], "off", StringComparison.OrdinalIgnoreCase) ? false : (bool?)null; break;
             }
@@ -258,6 +262,22 @@ public partial class App : Application
         catch { }
     }
 
+    /// <summary>Writes the pid to <paramref name="file"/> so a reader of the exact name never sees a partial number: temp file, then move (net472 File.Move cannot overwrite, so the target goes first). A failure is logged and does not stop the launch.</summary>
+    private static void WriteReportedPid(string file, int pid)
+    {
+        try
+        {
+            var folder = Path.GetDirectoryName(Path.GetFullPath(file));
+            if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+            var temp = file + ".tmp";
+            File.WriteAllText(temp, pid.ToString());
+            if (File.Exists(file)) File.Delete(file);
+            File.Move(temp, file);
+            LogToFile($"reported pid={pid} to {file}");
+        }
+        catch (Exception ex) { LogToFile($"report-pid FAILED ({file}): {ex.Message}"); }
+    }
+
     private async void RunHeadless(LaunchRequest request)
     {
         try
@@ -291,6 +311,9 @@ public partial class App : Application
             }
 
             LogToFile($"launched pid={result.Process!.Id}");
+
+            if (!string.IsNullOrWhiteSpace(request.ReportPidFile))
+                WriteReportedPid(request.ReportPidFile!, result.Process.Id);
 
             // A caller that supervises the game itself (the server's dedicated launcher) passes --pid-file: the pid is
             // written there and the launcher exits at once; the game keeps running.
