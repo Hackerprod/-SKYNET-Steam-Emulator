@@ -34,7 +34,7 @@ function idList(req: BackendRequest, field: string): number[] | null {
     const raw = pick(body, field);
     const ids: number[] = [];
     if (Array.isArray(raw)) {
-        for (const item of raw as unknown[]) {
+        for (const item of raw) {
             const id = safeId(item);
             if (id != null && ids.length < MAX_LIST) {
                 ids.push(id);
@@ -74,7 +74,7 @@ export const handleSchedules = secured((req) => {
     const names = pick(body, "schedules");
     const out: { name: string; id: number }[] = [];
     if (Array.isArray(names)) {
-        for (const name of names as unknown[]) {
+        for (const name of names) {
             if (typeof name === "string" && name.length <= 64 && out.length < MAX_LIST) {
                 out.push({ name, id: out.length + 1 });
             }

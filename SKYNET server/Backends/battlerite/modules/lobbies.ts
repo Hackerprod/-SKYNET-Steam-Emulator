@@ -83,7 +83,7 @@ function rowsOf(source: Record<string, unknown>, name: string, max: number): Rec
     const value = pick(source, name);
     const out: Record<string, unknown>[] = [];
     if (Array.isArray(value)) {
-        for (const item of value as unknown[]) {
+        for (const item of value) {
             if (item != null && typeof item === "object" && !Array.isArray(item) && out.length < max) {
                 out.push(item as Record<string, unknown>);
             }

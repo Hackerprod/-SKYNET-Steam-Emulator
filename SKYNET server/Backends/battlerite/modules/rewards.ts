@@ -110,7 +110,7 @@ export const handleRewardsGet = secured((req) => {
     const raw = body == null ? undefined : pick(body, "rewardGuids");
     const rewards: unknown[] = [];
     if (Array.isArray(raw)) {
-        for (const guid of raw as unknown[]) {
+        for (const guid of raw) {
             if (typeof guid === "string" && guid.length <= 64 && rewards.length < MAX_LIST) {
                 rewards.push({ guid: guid, stackables: [] });
             }
@@ -124,7 +124,7 @@ export const handleQuestRewardsGet = secured((req) => {
     const raw = body == null ? undefined : pick(body, "questIds");
     const rewards: unknown[] = [];
     if (Array.isArray(raw)) {
-        for (const item of raw as unknown[]) {
+        for (const item of raw) {
             const id = safeId(item);
             if (id != null && rewards.length < MAX_LIST) {
                 rewards.push({ questId: id, rewardGuid: "", stackables: [], compensationStackables: [] });

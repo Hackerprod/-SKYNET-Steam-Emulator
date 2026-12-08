@@ -11,7 +11,7 @@ export const handleTwitchUsers = secured((req) => {
     const raw = body == null ? undefined : pick(body, "userIds");
     const users: { userId: string }[] = [];
     if (Array.isArray(raw)) {
-        for (const item of raw as unknown[]) {
+        for (const item of raw) {
             const id = anyId(item);
             if (id != null && users.length < 64 && loadAccount(id) != null) {
                 users.push({ userId: String(id) });

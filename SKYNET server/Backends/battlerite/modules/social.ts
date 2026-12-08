@@ -57,7 +57,7 @@ export const handleSocialUsers = secured((req, session) => {
         return errorReply(400, "invalid request");
     }
     const users: unknown[] = [];
-    for (const item of raw as unknown[]) {
+    for (const item of raw) {
         const id = anyId(item);
         const profile = id == null || users.length >= 64 ? null : socialProfile(id, session.userId);
         if (profile != null) {

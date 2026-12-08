@@ -71,7 +71,7 @@ function flag(raw: Record<string, unknown>, key: string, fallback: boolean): boo
 
 // Rows of an operator list: null (use the default) when it is not an array or is longer than the cap.
 function rows(value: unknown): unknown[] | null {
-    return Array.isArray(value) && (value as unknown[]).length <= MAX_CHEST_ROWS ? (value as unknown[]) : null;
+    return Array.isArray(value) && value.length <= MAX_CHEST_ROWS ? value : null;
 }
 
 function int(value: unknown, min: number, max: number): number | null {

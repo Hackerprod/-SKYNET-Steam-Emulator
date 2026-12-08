@@ -84,7 +84,7 @@ function idsOf(body: Record<string, unknown> | null, field: string): number[] {
     const raw = body == null ? undefined : pick(body, field);
     const out: number[] = [];
     if (Array.isArray(raw)) {
-        for (const item of raw as unknown[]) {
+        for (const item of raw) {
             const id = anyId(item);
             if (id != null && out.length < MAX_LIST && out.indexOf(id) < 0) {
                 out.push(id);
