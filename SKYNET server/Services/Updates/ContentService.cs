@@ -416,7 +416,7 @@ public sealed class ContentService
                 InstalledBuildId = outOfDate ? installedBuild : string.Empty,
                 InstalledClientVersion = outOfDate ? installedVersion : 0,
                 LastIndexFailed = app.Error.Length > 0 && app.Manifest != null,
-                Message = app.Error.Length > 0 ? (app.Manifest != null ? "The last index failed (" + app.Error + ") and the previous one is still served. You can try again." : app.Error) : app.Message
+                Message = app.Error.Length > 0 ? (app.Manifest != null ? (outOfDate ? "The last index failed (" + app.Error + "). Launchers wait until a Check succeeds." : "The last index failed (" + app.Error + ") and the previous one is still served. You can try again.") : app.Error) : app.Message
             };
         }
 
@@ -645,7 +645,7 @@ public sealed class ContentService
         catch (OperationCanceledException)
         {
             kind = "cancelled";
-            message = "The index was cancelled. The previous one stays published.";
+            message = OutOfDate(appId, app, out _, out _) ? "The index was cancelled. Launchers wait until a Check succeeds." : "The index was cancelled. The previous one stays published.";
             lock (app.Sync) app.Message = message;
         }
         catch (ContentIndexException ex)

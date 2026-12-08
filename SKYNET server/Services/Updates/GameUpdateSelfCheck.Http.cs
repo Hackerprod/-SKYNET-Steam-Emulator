@@ -162,16 +162,17 @@ public static partial class GameUpdateSelfCheck
                 "http: an administrator gets the status (both manifests, no-store, no absolute path)");
 
             var checkPost = Send(Req(HttpMethod.Post, Page + "?handler=CheckUpdate", "tok-admin", true, Form(), afCookie, afToken));
-            check(checkPost.Status == HttpStatusCode.OK && checkPost.Body.Contains("\"success\":true", StringComparison.Ordinal) && checkPost.Body.Contains("\"phase\":\"checking\"", StringComparison.Ordinal),
-                "http: Check now starts the check and answers with the status");
+            check(checkPost.Status == HttpStatusCode.OK && checkPost.Body.Contains("\"success\":true", StringComparison.Ordinal) && checkPost.Body.Contains("\"phase\":\"checking\"", StringComparison.Ordinal)
+                  && checkPost.Body.Contains("\"content\":{", StringComparison.Ordinal),
+                "http: Check now starts the check (and the index when it is missing or old, as part of it) and answers with both statuses");
             rig.Runner.Lines(File.ReadAllText(FixturePath("app_info_print_570.txt")).Split('\n'));
             rig.Runner.Finish();
             rig.Idle();
 
             rig.Runner.Requests.Clear();
-            var gone = new[] { "StartUpdate", "CancelUpdate" }.Select(h => Send(Req(HttpMethod.Post, $"{Page}?handler={h}", "tok-admin", true, Form(("verify", "true")), afCookie, afToken))).ToList();
+            var gone = new[] { "StartUpdate", "CancelUpdate", "BuildIndex", "ContentStatus" }.Select(h => Send(Req(HttpMethod.Post, $"{Page}?handler={h}", "tok-admin", true, Form(("verify", "true")), afCookie, afToken))).ToList();
             check(gone.All(g => g.Status != HttpStatusCode.OK && !g.Body.Contains("\"success\":true", StringComparison.Ordinal)) && rig.Runner.Requests.Count == 0,
-                "http: the StartUpdate and CancelUpdate handlers are gone: an administrator's POST starts nothing");
+                "http: the StartUpdate, CancelUpdate, BuildIndex and ContentStatus handlers are gone: an administrator's POST starts nothing");
 
             // Audit rows: the four kinds, with the actor and no secrets or paths.
             List<AdminAuditEntry> rows;

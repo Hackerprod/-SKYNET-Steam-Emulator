@@ -125,7 +125,7 @@ public static partial class I18nWebSelfCheck
             var en = Pj(StatusJson("en"))!["status"]!.AsObject();
             var spanish = Pj(StatusJson("es"))!["status"]!.AsObject();
             var rawJson = JsonSerializer.Serialize(new { success = true, status = game.Service.GetSnapshot(570) }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-            check(StatusJson("en") == rawJson, $"admin Dota ({label}): the English status JSON is byte-identical to the service snapshot");
+            check(Pj(StatusJson("en"))!.AsObject().Where(p => p.Key != "content").All(p => p.Value!.ToJsonString() == Pj(rawJson)![p.Key]!.ToJsonString()), $"admin Dota ({label}): the English status JSON is byte-identical to the service snapshot");
             var bad = new List<string>();
             foreach (var (name, node) in en)
             {
@@ -219,6 +219,8 @@ public static partial class I18nWebSelfCheck
 
         // The handlers a script calls: the message follows the language, the data does not; the wire of the English text is the service's own.
         string TokenOf(Browser b) => Token_(b.Get("/admin/dota").Body);
+        rig.Content.StartIndex(570, false, alice); // an index that is current: a Check then asks only steamcmd, which is busy here
+        rig.Content.IndexThread(570)?.Join(30000);
         foreach (var lang in new[] { "en", "es" })
         {
             var browser = Fresh(lang);
@@ -251,12 +253,12 @@ public static partial class I18nWebSelfCheck
 
         // ---- the content index card -----------------------------------------------------------------------------------------------
         Render("/admin/dota (index card)", "/admin/dota", "Dota");
-        var contentEn = Fresh("en").Send(HttpMethod.Get, "/admin/dota?handler=ContentStatus", null, new Dictionary<string, string> { ["X-Requested-With"] = "XMLHttpRequest" }).Body;
-        var contentEs = Fresh("es").Send(HttpMethod.Get, "/admin/dota?handler=ContentStatus", null, new Dictionary<string, string> { ["X-Requested-With"] = "XMLHttpRequest" }).Body;
-        var contentRaw = JsonSerializer.Serialize(new { success = true, status = rig.Content.GetSnapshot(570) }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        check(contentEn == contentRaw, "admin Dota (index card): the English status JSON is byte-identical to the service snapshot");
-        var cEn = Pj(contentEn)!["status"]!.AsObject();
-        var cEs = Pj(contentEs)!["status"]!.AsObject();
+        var contentEn = StatusJson("en");
+        var contentEs = StatusJson("es");
+        var contentRaw = JsonSerializer.Serialize(rig.Content.GetSnapshot(570), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        check(Pj(contentEn)!["content"]!.ToJsonString() == Pj(contentRaw)!.ToJsonString(), "admin Dota (index card): the English index status travels with the check status and equals the service snapshot");
+        var cEn = Pj(contentEn)!["content"]!.AsObject();
+        var cEs = Pj(contentEs)!["content"]!.AsObject();
         check(cEn.Where(p => p.Key is not ("problem" or "message")).All(p => p.Value!.ToJsonString() == cEs[p.Key]!.ToJsonString()), "admin Dota (index card): every data field is the same in both languages");
 
         // The localized copy loses no field: every property survives a round trip in English, and the Spanish copy differs only in display texts.
@@ -366,6 +368,14 @@ public static partial class I18nWebSelfCheck
             var head = T("Fetched item 5 as revision 1 (1 files). It is public now.");
             check(one.Contains("(1 archivo)") && many.Contains("(3 archivos)") && droppedOne.Contains("2 archivos") && droppedOne.Contains("; 1 omitido (tipo") && droppedMany.Contains("(1 archivo; 2 omitidos (tipo") && head.Contains("(1 archivo).") && head.EndsWith("Ahora es público.", StringComparison.Ordinal),
                 $"admin Spanish plurals: one reads 1 archivo / 1 omitido, many keep the plural ({one} / {droppedOne} / {droppedMany} / {head})");
+            var reuse = T("Indexed 9 files (3 read, 6 unchanged). Reused 5 MB from the game's own VPK checksums; read 6 MB.");
+            var spot = T("Indexed 9 files (9 read, 0 unchanged). A spot-check of the reused chunks did not match, so the whole game was read.");
+            check(reuse == "Indexados 9 archivos (3 leídos, 6 sin cambios). Reutilizados 5 MB de las sumas VPK del propio juego; leídos 6 MB." && spot.Contains("se leyó el juego entero") && !EnglishWords.IsMatch(spot),
+                $"admin Spanish index message: the reuse and spot-check sentences are translated ({reuse} / {spot})");
+            var waitCancel = T("The index was cancelled. Launchers wait until a Check succeeds.");
+            var waitFail = T("The last index failed (A file could not be read (is it locked?): a.bin). Launchers wait until a Check succeeds.");
+            check(waitCancel.StartsWith("Se canceló el índice.", StringComparison.Ordinal) && waitFail.Contains("esperan") && !EnglishWords.IsMatch(waitCancel) && !EnglishWords.IsMatch(waitFail),
+                $"admin Spanish index message: the launchers-wait texts are translated ({waitCancel} / {waitFail})");
             var ids = SkynetClientText.EnglishEntries().Select(e => (e.Key, Text: rm.GetString(e.Key, es) ?? string.Empty)).Where(e => Regex.IsMatch(e.Text, @"\bids?\b")).Select(e => e.Key).ToList();
             check(ids.Count == 0, $"Spanish writes ID in capitals everywhere{(ids.Count > 0 ? " (" + string.Join(", ", ids.Take(5)) + ")" : "")}");
             check(T("steamcmd was not found at the configured path.") == "No se encontró steamcmd en la ruta configurada." && T("Import refused: only app 570 is supported") == "Importación rechazada: solo se admite la app 570" && T("The last index failed (A file disappeared while indexing: x.pak) and the previous one is still served. You can try again.").Contains("Un archivo desapareció durante la indexación: x.pak"), "admin Spanish: fixed service sentences and reasons nested in a sentence are translated");
@@ -379,7 +389,7 @@ public static partial class I18nWebSelfCheck
         var root = FindSourceRoot();
         if (root != null)
         {
-            var scripts = new[] { "Admin/Index.cshtml", "Admin/Dota.cshtml", "Admin/Dota/_Updates.cshtml", "Admin/Dota/_ContentIndex.cshtml", "Admin/Workshop.cshtml" };
+            var scripts = new[] { "Admin/Index.cshtml", "Admin/Dota.cshtml", "Admin/Dota/_Updates.cshtml", "Admin/Workshop.cshtml" };
             var textReads = new List<string>();
             foreach (var relative in scripts)
             {

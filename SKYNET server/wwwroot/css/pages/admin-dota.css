@@ -426,3 +426,7 @@
     width: auto;
   }
 }
+
+.dota-grid-wide {
+  grid-column: 1 / -1;
+}

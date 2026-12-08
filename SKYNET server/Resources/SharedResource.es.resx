@@ -376,11 +376,16 @@
   <data name="Msg.Admin.CouldNotStart" xml:space="preserve"><value>No se pudo iniciar: {0}</value></data>
   <data name="Msg.Admin.CouldNotComplete" xml:space="preserve"><value>No se pudo completar: {0}</value></data>
   <data name="Admin.Updates.Title" xml:space="preserve"><value>Actualizaciones del juego</value></data>
-  <data name="Admin.Updates.Subtitle" xml:space="preserve"><value>Comprueba si Valve publicó una build de Dota 2 más reciente que la copia del juego de este servidor.</value></data>
+  <data name="Admin.Updates.Subtitle" xml:space="preserve"><value>Compara la copia de Dota 2 de este servidor con la última build de Valve y mantiene al día el índice de actualización, la lista de archivos de la que se descargan los lanzadores de la red.</value></data>
   <data name="Admin.Updates.Installed" xml:space="preserve"><value>Build instalada</value></data>
   <data name="Admin.Updates.Latest" xml:space="preserve"><value>Última build</value></data>
   <data name="Admin.Updates.Check" xml:space="preserve"><value>Comprobar ahora</value></data>
-  <data name="Admin.Updates.Footer" xml:space="preserve"><value>Actualiza Dota 2 con el cliente de Steam de este PC y pulsa Comprobar. SKYNET detecta la nueva build y la sirve a los lanzadores.</value></data>
+  <data name="Admin.Updates.Index" xml:space="preserve"><value>Índice de actualización</value></data>
+  <data name="Js.Admin.Content.NotBuilt" xml:space="preserve"><value>El índice de actualización aún no se ha generado. Pulsa Comprobar.</value></data>
+  <data name="Js.Admin.Content.Reused" xml:space="preserve"><value>Reutilizados {0} de las sumas VPK del propio juego; leídos {1}.</value></data>
+  <data name="Js.Admin.Updates.GameOpen" xml:space="preserve"><value>El juego o un servidor dedicado está abierto. El índice no se actualiza mientras usa el disco: ciérralo y pulsa Comprobar.</value></data>
+  <data name="Js.Admin.Updates.Checking" xml:space="preserve"><value>Comprobando...</value></data>
+  <data name="Admin.Updates.Footer" xml:space="preserve"><value>Actualiza Dota 2 con el cliente de Steam de este PC y pulsa Comprobar. SKYNET detecta la nueva build, pone al día el índice de actualización (solo lee lo que cambió) y la sirve a los lanzadores.</value></data>
   <data name="Js.Admin.Updates.Unknown" xml:space="preserve"><value>desconocida</value></data>
   <data name="Js.Admin.Updates.RecordsDiffer" xml:space="preserve"><value>registro de steamcmd {0} / registro de la biblioteca de Steam {1}</value></data>
   <data name="Js.Admin.Updates.FromLibrary" xml:space="preserve"><value>del registro de la biblioteca de Steam</value></data>
@@ -396,44 +401,24 @@
   <data name="Js.Admin.Updates.Unconfirmed" xml:space="preserve"><value>No confirmado frente a los archivos actuales de Steam; pulsa Comprobar ahora.</value></data>
   <data name="Js.Admin.Updates.FreeSpace" xml:space="preserve"><value>Espacio libre en la unidad del juego: {0} (una actualización no empieza con menos de {1}).</value></data>
   <data name="Js.Admin.Updates.FreeSpaceUnknown" xml:space="preserve"><value>No se pudo leer el espacio libre de la unidad del juego.</value></data>
-  <data name="Js.Admin.Updates.Updating" xml:space="preserve"><value>Actualizando…</value></data>
-  <data name="Js.Admin.Updates.VerifyPrefix" xml:space="preserve"><value>Verificar archivos: </value></data>
-  <data name="Js.Admin.Updates.Progress" xml:space="preserve"><value>{0} de {1} ({2}%)</value></data>
-  <data name="Js.Admin.Updates.Downloaded" xml:space="preserve"><value>{0} descargados</value></data>
-  <data name="Js.Admin.Updates.WaitingStart" xml:space="preserve"><value>Esperando a que empiece la descarga</value></data>
-  <data name="Admin.Content.Title" xml:space="preserve"><value>Índice de actualización</value></data>
-  <data name="Admin.Content.Subtitle" xml:space="preserve"><value>La lista de archivos del juego con la que se comparan los launchers de la red. Solo se genera cuando lo pides.</value></data>
-  <data name="Admin.Content.State" xml:space="preserve"><value>Estado</value></data>
-  <data name="Admin.Content.Published" xml:space="preserve"><value>Índice publicado</value></data>
-  <data name="Admin.Content.GameOpen" xml:space="preserve"><value>El juego o un servidor dedicado está abierto. Indexar lee archivos del mismo disco y puede ralentizarlo. Ciérralo antes o genera el índice igualmente.</value></data>
-  <data name="Admin.Content.Build" xml:space="preserve"><value>Generar índice</value></data>
-  <data name="Admin.Content.Footer" xml:space="preserve"><value>La primera generación lee todos los archivos del juego y puede tardar mucho en un disco lento; las siguientes leen solo lo que cambió. No se ejecuta durante una actualización del juego.</value></data>
-  <data name="Js.Admin.Content.StateReady" xml:space="preserve"><value>Listo</value></data>
-  <data name="Js.Admin.Content.StateIndexing" xml:space="preserve"><value>Indexando</value></data>
+  <data name="Js.Admin.Content.StateReady" xml:space="preserve"><value>Al día</value></data>
+  <data name="Js.Admin.Content.StateIndexing" xml:space="preserve"><value>Generándose</value></data>
   <data name="Js.Admin.Content.StateRefreshing" xml:space="preserve"><value>Esperando la actualización</value></data>
   <data name="Js.Admin.Content.StateUnavailable" xml:space="preserve"><value>Sin generar</value></data>
   <data name="Js.Admin.Content.StateError" xml:space="preserve"><value>Falló</value></data>
-  <data name="Js.Admin.Content.UpdateRunning" xml:space="preserve"><value>Hay una actualización del juego en curso; los launchers esperan.</value></data>
-  <data name="Js.Admin.Content.GameChanged" xml:space="preserve"><value>El juego cambió; vuelve a generar el índice.</value></data>
   <data name="Js.Admin.Content.StateOutOfDate" xml:space="preserve"><value>Anterior al juego</value></data>
   <data name="Js.Admin.Content.OutOfDateRegenerating" xml:space="preserve"><value>El índice es anterior a la versión instalada ({0} frente a {1}); se está regenerando. Los launchers esperan a que termine.</value></data>
-  <data name="Js.Admin.Content.OutOfDatePending" xml:space="preserve"><value>El índice es anterior a la versión instalada ({0} frente a {1}) y los launchers esperan. Vuelve a generar el índice.</value></data>
+  <data name="Js.Admin.Content.OutOfDatePending" xml:space="preserve"><value>El índice es anterior a la versión instalada ({0} frente a {1}) y los launchers esperan. Pulsa Comprobar.</value></data>
   <data name="Js.Admin.Content.FilesOne" xml:space="preserve"><value>{0} archivo</value></data>
   <data name="Js.Admin.Content.FilesOther" xml:space="preserve"><value>{0} archivos</value></data>
-  <data name="Js.Admin.Content.None" xml:space="preserve"><value>ninguno</value></data>
   <data name="Js.Admin.Content.Built" xml:space="preserve"><value>generado {0}</value></data>
   <data name="Js.Admin.Content.BuiltIn" xml:space="preserve"><value>{0} en {1}</value></data>
-  <data name="Js.Admin.Content.ClientVersion" xml:space="preserve"><value>versión del cliente {0}</value></data>
   <data name="Js.Admin.Content.NotServed" xml:space="preserve"><value>Los launchers aún no pueden actualizarse desde este servidor.</value></data>
-  <data name="Js.Admin.Content.FreeSpace" xml:space="preserve"><value>Espacio libre en la unidad del juego: {0}.</value></data>
   <data name="Js.Admin.Content.Scanning" xml:space="preserve"><value>Listando los archivos del juego...</value></data>
   <data name="Js.Admin.Content.Saving" xml:space="preserve"><value>Guardando...</value></data>
   <data name="Js.Admin.Content.Hashing" xml:space="preserve"><value>Leyendo los archivos modificados...</value></data>
   <data name="Js.Admin.Content.ProgressFiles" xml:space="preserve"><value>{0} de {1} ({2}%) | {3} de {4} archivos</value></data>
   <data name="Js.Admin.Content.FilesFound" xml:space="preserve"><value>{0} archivos encontrados</value></data>
-  <data name="Js.Admin.Content.BuildAnyway" xml:space="preserve"><value>Generar índice igualmente</value></data>
-  <data name="Js.Admin.Content.Rebuild" xml:space="preserve"><value>Regenerar índice</value></data>
-  <data name="Js.Admin.Content.Build" xml:space="preserve"><value>Generar índice</value></data>
   <data name="Admin.Workshop.Subtitle" xml:space="preserve"><value>Scripts de bots de Dota 2 alojados en este servidor. Los elementos importados a mano empiezan ocultos; muéstralos cuando estés listo.</value></data>
   <data name="Admin.Workshop.Back" xml:space="preserve"><value>Volver a Admin</value></data>
   <data name="Admin.Workshop.Sugg.Title" xml:space="preserve"><value>Scripts de bots sugeridos</value></data>
@@ -669,6 +654,11 @@
   <data name="Svc.Content.NoneBuilding" xml:space="preserve"><value>No se está generando ningún índice.</value></data>
   <data name="Svc.Content.CancellingIndex" xml:space="preserve"><value>Cancelando el índice...</value></data>
   <data name="Svc.Content.Indexed" xml:space="preserve"><value>Indexados {0} archivos ({1} leídos, {2} sin cambios).</value></data>
+  <data name="Svc.Content.VpkReused" xml:space="preserve"><value>Reutilizados {0} MB de las sumas VPK del propio juego; leídos {1} MB.</value></data>
+  <data name="Svc.Content.VpkSpotCheck" xml:space="preserve"><value>Una comprobación al azar de los trozos reutilizados no coincidió, así que se leyó el juego entero.</value></data>
+  <data name="Svc.Content.VpkDirectory" xml:space="preserve"><value>No se pudo verificar el archivo de sumas VPK del juego, así que se leyó el juego entero.</value></data>
+  <data name="Svc.Content.IndexCancelledWaiting" xml:space="preserve"><value>Se canceló el índice. Los launchers esperan hasta que una comprobación termine bien.</value></data>
+  <data name="Svc.Content.LastFailedWaiting" xml:space="preserve"><value>El último índice falló ({0}). Los launchers esperan hasta que una comprobación termine bien.</value></data>
   <data name="Svc.Content.IndexCancelled" xml:space="preserve"><value>Se canceló el índice. El anterior sigue publicado.</value></data>
   <data name="Svc.Content.IndexFailed" xml:space="preserve"><value>No se pudo generar el índice.</value></data>
   <data name="Svc.Content.ManifestTooLarge" xml:space="preserve"><value>El manifiesto supera el tamaño permitido.</value></data>

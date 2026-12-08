@@ -20,6 +20,11 @@
                 <p id="updLatest" class="ui-stat__value dota-ctn-state">-</p>
                 <p id="updLatestDetail" class="dota-ctn-state-detail"></p>
             </div>
+            <div class="ui-well ui-cell dota-grid-wide">
+                <p class="ui-eyebrow">@L["Admin.Updates.Index"]</p>
+                <p id="updIndex" class="ui-stat__value dota-ctn-state">-</p>
+                <p id="updIndexDetail" class="dota-ctn-state-detail"></p>
+            </div>
         </div>
 
         <p id="updVerdict" class="ui-alert ui-alert--strong ui-alert--wrap dota-box-5 is-hidden"></p>
@@ -31,15 +36,20 @@
                 <div id="updBar" class="ui-progress__bar dota-ctn-bar" style="width:0%"></div>
             </div>
             <p id="updProgressText" class="dota-ctn-progress-text"></p>
+            <p id="updReuseText" class="dota-ctn-progress-text is-hidden"></p>
             <p id="updCancelNote" class="dota-upd-cancel-note is-hidden"></p>
         </div>
 
         <p id="updResult" class="ui-alert ui-alert--wrap dota-box-5 is-hidden"></p>
+        <p id="updIndexNote" class="ui-alert ui-alert--info ui-alert--wrap dota-box-5 is-hidden"></p>
         <p id="updHint" class="dota-upd-hint is-hidden"></p>
 
         <div class="ui-action-row">
             <form method="post" asp-page-handler="CheckUpdate" OnComplete="onUpdateAction" class="dota-form-2">
-                <button type="submit" id="updCheckBtn" class="ui-btn ui-btn--outline ui-btn--dims ui-btn--block dota-upd-check-btn">@L["Admin.Updates.Check"]</button>
+                <button type="submit" id="updCheckBtn" class="ui-btn ui-btn--primary ui-btn--dims ui-btn--block ui-btn--action">@L["Admin.Updates.Check"]</button>
+            </form>
+            <form method="post" asp-page-handler="CancelCheck" OnComplete="onUpdateAction" id="updCancelForm" class="dota-form-2 is-hidden">
+                <button type="submit" id="updCancelBtn" class="ui-btn ui-btn--danger ui-btn--block ui-btn--action">@L["Common.Action.Cancel"]</button>
             </form>
         </div>
         <p class="dota-footer">@L["Admin.Updates.Footer"]</p>
@@ -50,6 +60,7 @@
     (function () {
         var timer = null;
         var initial = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(SKYNET_server.Services.Localization.AdminText.Localize(Model.UpdateSnapshot), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)).Replace("<", "\\u003c"));
+        var initialContent = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(SKYNET_server.Services.Localization.AdminText.Localize(Model.ContentSnapshot), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)).Replace("<", "\\u003c"));
         var wasRunning = false;
 
         function $(id) { return document.getElementById(id); }
@@ -66,10 +77,14 @@
             Object.keys(tones).forEach(function (k) { tones[k].split(' ').forEach(function (c) { el.classList.remove(c); }); });
             (tones[tone] || tones.info).split(' ').forEach(function (c) { el.classList.add(c); });
         }
+        function ver(build, version) { return build && build !== '0' ? build : version; }
 
-        window.renderUpdate = function (s) {
+        // One card, one Check: s is the update snapshot (the steamcmd question), c the index snapshot (what launchers download from).
+        window.renderUpdate = function (s, c) {
             if (!s) { return; }
-            var running = !!s.running;
+            c = c || {};
+            var indexing = !!c.indexing;
+            var running = !!s.running || indexing;
             $('updInstalled').textContent = s.installedUsed ? String(s.installedUsed) : (s.supported ? SN.t('Js.Admin.Updates.Unknown') : '-');
             var detail = [];
             if (s.installedDiffer) { detail.push(SN.t('Js.Admin.Updates.RecordsDiffer', s.installedInner, s.installedOuter)); }
@@ -79,23 +94,36 @@
             $('updLatest').textContent = s.latest ? String(s.latest) : SN.t('Js.Admin.Updates.NotChecked');
             $('updLatestDetail').textContent = s.latest ? (s.latestAt ? SN.t('Js.Admin.Updates.PublishedChecked', s.latestAt, s.lastCheck) : SN.t('Js.Admin.Updates.Checked', s.lastCheck)) : SN.t('Js.Admin.Updates.PressCheck');
 
+            var names = { ready: SN.t('Js.Admin.Content.StateReady'), indexing: SN.t('Js.Admin.Content.StateIndexing'), refreshing: SN.t('Js.Admin.Content.StateRefreshing'), unavailable: SN.t('Js.Admin.Content.StateUnavailable'), error: SN.t('Js.Admin.Content.StateError') };
+            $('updIndex').textContent = c.state === undefined ? '-' : (c.outOfDate && !c.updateRunning && !indexing ? SN.t('Js.Admin.Content.StateOutOfDate') : (names[c.state] || c.state));
+            $('updIndexDetail').textContent = c.published
+                ? mb(c.totalBytes) + ' | ' + SN.t(c.fileCount === 1 ? 'Js.Admin.Content.FilesOne' : 'Js.Admin.Content.FilesOther', c.fileCount) + ' | ' + (c.durationSeconds ? SN.t('Js.Admin.Content.BuiltIn', SN.t('Js.Admin.Content.Built', c.indexedAt), dur(c.durationSeconds)) : SN.t('Js.Admin.Content.Built', c.indexedAt))
+                : SN.t('Js.Admin.Content.NotServed');
+
+            // one verdict: a problem first, then what the check found, then the state of the index
             var verdict = $('updVerdict');
+            var builds = [ver(c.buildId, c.clientVersion), ver(c.installedBuildId, c.installedClientVersion)];
             if (!s.supported) { box(verdict, s.problem, 'warn'); }
+            else if (c.lastIndexFailed || c.state === 'error') { box(verdict, c.message, 'bad'); }
             else if (s.updateAvailable === 'incomplete') { box(verdict, SN.t('Js.Admin.Updates.Incomplete'), 'bad'); }
+            else if (c.outOfDate && !c.updateRunning) { box(verdict, SN.t(indexing ? 'Js.Admin.Content.OutOfDateRegenerating' : 'Js.Admin.Content.OutOfDatePending', builds[0], builds[1]), 'warn'); }
             else if (s.updateAvailable === 'unconfirmed') { box(verdict, SN.t('Js.Admin.Updates.Unconfirmed'), 'info'); }
             else if (s.updateAvailable === 'yes') { box(verdict, SN.t('Js.Admin.Updates.NewerAvailable'), 'warn'); }
-            else if (s.updateAvailable === 'no') { box(verdict, SN.t('Js.Admin.Updates.UpToDate'), 'ok'); }
+            else if (s.updateAvailable === 'no' && c.state === 'ready') { box(verdict, SN.t('Js.Admin.Updates.UpToDate'), 'ok'); }
+            else if (!c.published && !indexing && c.supported) { box(verdict, SN.t('Js.Admin.Content.NotBuilt'), 'info'); }
             else { box(verdict, '', 'info'); }
 
             var warnings = $('updWarnings');
             warnings.textContent = '';
-            (s.warnings || []).forEach(function (w) {
+            var list = (s.warnings || []).slice();
+            if (c.gameOpen && !indexing && (c.outOfDate || !c.published)) { list.push(SN.t('Js.Admin.Updates.GameOpen')); }
+            list.forEach(function (w) {
                 var p = document.createElement('p');
                 p.className = 'ui-alert ui-alert--warn ui-alert--wrap dota-box-5';
                 p.textContent = w;
                 warnings.appendChild(p);
             });
-            warnings.classList.toggle('is-hidden', !(s.warnings && s.warnings.length));
+            warnings.classList.toggle('is-hidden', !list.length);
 
             $('updDisk').textContent = s.freeBytes >= 0
                 ? SN.t('Js.Admin.Updates.FreeSpace', gb(s.freeBytes), gb(s.floorBytes))
@@ -103,26 +131,25 @@
 
             var progress = $('updProgress');
             progress.classList.toggle('is-hidden', !running);
+            var bar = $('updBar');
             if (running) {
-                var known = s.bytesTotal > 0 && s.percent >= 0;
-                var live = s.phase === 'starting' || s.phase === 'preparing' || (s.phase === 'downloading' && !known);
-                var elapsed = s.elapsedSeconds ? ' · ' + dur(s.elapsedSeconds) : '';
-                var label = live ? SN.t('Js.Admin.Updates.Updating') : s.phaseText;
-                $('updPhase').textContent = (s.verify ? SN.t('Js.Admin.Updates.VerifyPrefix') : '') + label + (live ? '' : (s.elapsedSeconds ? ' (' + dur(s.elapsedSeconds) + ')' : ''));
-                var bar = $('updBar');
-                var pct = known ? s.percent : 0;
+                var known = indexing && c.stage === 'hashing' && c.bytesTotal > 0;
+                var pct = known ? Math.min(100, c.bytesDone * 100 / c.bytesTotal) : 0;
+                var elapsed = s.elapsedSeconds ? ' (' + dur(s.elapsedSeconds) + ')' : '';
+                $('updPhase').textContent = indexing
+                    ? (c.stage === 'scanning' ? SN.t('Js.Admin.Content.Scanning') : c.stage === 'done' ? SN.t('Js.Admin.Content.Saving') : SN.t('Js.Admin.Content.Hashing'))
+                    : (s.phaseText || SN.t('Js.Admin.Updates.Checking')) + elapsed;
                 bar.classList.toggle('upd-indeterminate', !known);
                 bar.style.width = known ? pct + '%' : '';
-                if (known) { $('updBarBox').setAttribute('aria-valuenow', String(Math.round(pct))); }
-                else { $('updBarBox').removeAttribute('aria-valuenow'); }
-                var parts = [];
-                if (known) { parts.push(SN.t('Js.Admin.Updates.Progress', mb(s.bytesDone), mb(s.bytesTotal), pct.toFixed(1))); }
-                else if (s.diskBytes > 0) { parts.push(SN.t('Js.Admin.Updates.Downloaded', mb(s.diskBytes)) + (live ? elapsed : '')); }
-                if (s.speedBytesPerSecond > 0) { parts.push(mb(s.speedBytesPerSecond) + '/s'); }
+                if (known) { $('updBarBox').setAttribute('aria-valuenow', String(Math.round(pct))); } else { $('updBarBox').removeAttribute('aria-valuenow'); }
+                $('updProgressText').textContent = !indexing ? '' : known ? SN.t('Js.Admin.Content.ProgressFiles', mb(c.bytesDone), mb(c.bytesTotal), pct.toFixed(1), c.filesDone, c.filesTotal)
+                    : (c.filesDone ? SN.t('Js.Admin.Content.FilesFound', c.filesDone) : '');
+                var reuse = $('updReuseText');
+                reuse.textContent = indexing && c.reusedBytes > 0 ? SN.t('Js.Admin.Content.Reused', mb(c.reusedBytes), mb(c.readBytes)) : '';
+                reuse.classList.toggle('is-hidden', !reuse.textContent);
                 var note = $('updCancelNote');
-                note.textContent = s.cancelNote || '';
-                note.classList.toggle('is-hidden', !s.cancelNote);
-                $('updProgressText').textContent = parts.length ? parts.join(' | ') : (live ? SN.t('Js.Admin.Updates.WaitingStart') + elapsed : '');
+                note.textContent = !indexing && s.cancelNote ? s.cancelNote : '';
+                note.classList.toggle('is-hidden', !note.textContent);
             }
 
             var result = $('updResult');
@@ -130,12 +157,15 @@
                 var tone = s.updateAvailable === 'incomplete' && (s.lastResultKind === 'success' || s.lastResultKind === 'check') ? 'bad' : s.lastResultKind === 'success' ? 'ok' : s.lastResultKind === 'failure' ? 'bad' : s.lastResultKind === 'cancelled' ? 'warn' : 'info';
                 box(result, s.lastResultMessage + (s.lastResultAt ? ' (' + s.lastResultAt + ')' : ''), tone);
             } else { box(result, '', 'info'); }
+            var indexNote = $('updIndexNote');
+            indexNote.textContent = !running && !c.lastIndexFailed && c.message ? c.message : '';
+            indexNote.classList.toggle('is-hidden', !indexNote.textContent);
             var hint = $('updHint');
             hint.textContent = s.hint && !running ? s.hint : '';
             hint.classList.toggle('is-hidden', !(s.hint && !running));
 
-            var ready = s.supported && s.steamCmdFound;
-            $('updCheckBtn').disabled = running || !ready;
+            $('updCheckBtn').disabled = running || !s.supported;
+            $('updCancelForm').classList.toggle('is-hidden', !c.canCancel);
 
             if (wasRunning && !running && s.lastResultKind === 'success' && s.steamInfVersion) {
                 var input = document.getElementById('DotaClientVersion');
@@ -154,18 +184,17 @@
             try {
                 var resp = await fetch('?handler=UpdateStatus', { credentials: 'include', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
                 var data = await resp.json();
-                if (data && data.status) { window.renderUpdate(data.status); return; }
+                if (data && data.status) { window.renderUpdate(data.status, data.content); return; }
             } catch (e) { }
             schedule(true);
         }
 
         window.onUpdateAction = function (data) {
             if (data && data.message) { showToast(data.message, data.success ? 'success' : 'error'); }
-            if (data && data.status) { window.renderUpdate(data.status); }
-            if (data && data.content && window.renderContent) { window.renderContent(data.content); }
+            if (data && data.status) { window.renderUpdate(data.status, data.content); }
         };
 
-        wasRunning = !!initial.running;
-        window.renderUpdate(initial);
+        wasRunning = !!initial.running || !!initialContent.indexing;
+        window.renderUpdate(initial, initialContent);
     })();
 </script>

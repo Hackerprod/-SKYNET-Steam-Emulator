@@ -376,11 +376,16 @@
   <data name="Msg.Admin.CouldNotStart" xml:space="preserve"><value>Could not start: {0}</value></data>
   <data name="Msg.Admin.CouldNotComplete" xml:space="preserve"><value>Could not complete: {0}</value></data>
   <data name="Admin.Updates.Title" xml:space="preserve"><value>Game updates</value></data>
-  <data name="Admin.Updates.Subtitle" xml:space="preserve"><value>Check whether Valve published a newer Dota 2 build than this server's copy of the game.</value></data>
+  <data name="Admin.Updates.Subtitle" xml:space="preserve"><value>Compares this server's copy of Dota 2 with the latest Valve build and keeps the update index, the list of files that launchers on the network download from, current.</value></data>
   <data name="Admin.Updates.Installed" xml:space="preserve"><value>Installed build</value></data>
   <data name="Admin.Updates.Latest" xml:space="preserve"><value>Latest build</value></data>
   <data name="Admin.Updates.Check" xml:space="preserve"><value>Check now</value></data>
-  <data name="Admin.Updates.Footer" xml:space="preserve"><value>Update Dota 2 with the Steam client on this PC, then press Check. SKYNET detects the new build and serves it to the launchers.</value></data>
+  <data name="Admin.Updates.Index" xml:space="preserve"><value>Update index</value></data>
+  <data name="Js.Admin.Content.NotBuilt" xml:space="preserve"><value>The update index has not been built yet. Press Check.</value></data>
+  <data name="Js.Admin.Content.Reused" xml:space="preserve"><value>Reused {0} from the game's own VPK checksums; read {1}.</value></data>
+  <data name="Js.Admin.Updates.GameOpen" xml:space="preserve"><value>The game or a dedicated server is open. The index is not updated while it uses the disk: close it and press Check.</value></data>
+  <data name="Js.Admin.Updates.Checking" xml:space="preserve"><value>Checking...</value></data>
+  <data name="Admin.Updates.Footer" xml:space="preserve"><value>Update Dota 2 with the Steam client on this PC, then press Check. SKYNET detects the new build, brings the update index up to date (it reads only what changed) and serves it to the launchers.</value></data>
   <data name="Js.Admin.Updates.Unknown" xml:space="preserve"><value>unknown</value></data>
   <data name="Js.Admin.Updates.RecordsDiffer" xml:space="preserve"><value>steamcmd record {0} / Steam library record {1}</value></data>
   <data name="Js.Admin.Updates.FromLibrary" xml:space="preserve"><value>from the Steam library record</value></data>
@@ -396,44 +401,24 @@
   <data name="Js.Admin.Updates.Unconfirmed" xml:space="preserve"><value>Not confirmed against Steam's current files; press Check now.</value></data>
   <data name="Js.Admin.Updates.FreeSpace" xml:space="preserve"><value>Free space on the game drive: {0} (an update will not start below {1}).</value></data>
   <data name="Js.Admin.Updates.FreeSpaceUnknown" xml:space="preserve"><value>The free space of the game drive could not be read.</value></data>
-  <data name="Js.Admin.Updates.Updating" xml:space="preserve"><value>Updating…</value></data>
-  <data name="Js.Admin.Updates.VerifyPrefix" xml:space="preserve"><value>Verify files: </value></data>
-  <data name="Js.Admin.Updates.Progress" xml:space="preserve"><value>{0} of {1} ({2}%)</value></data>
-  <data name="Js.Admin.Updates.Downloaded" xml:space="preserve"><value>{0} downloaded</value></data>
-  <data name="Js.Admin.Updates.WaitingStart" xml:space="preserve"><value>Waiting for the download to start</value></data>
-  <data name="Admin.Content.Title" xml:space="preserve"><value>Update index</value></data>
-  <data name="Admin.Content.Subtitle" xml:space="preserve"><value>The list of game files that launchers on the network compare against. It is built only when you ask for it.</value></data>
-  <data name="Admin.Content.State" xml:space="preserve"><value>State</value></data>
-  <data name="Admin.Content.Published" xml:space="preserve"><value>Published index</value></data>
-  <data name="Admin.Content.GameOpen" xml:space="preserve"><value>The game or a dedicated server is open. Indexing reads files from the same disk and can slow it down. Close it first, or build the index anyway.</value></data>
-  <data name="Admin.Content.Build" xml:space="preserve"><value>Build index</value></data>
-  <data name="Admin.Content.Footer" xml:space="preserve"><value>The first build reads every game file and can take a long time on a slow disk; later builds read only what changed. It does not run during a game update.</value></data>
-  <data name="Js.Admin.Content.StateReady" xml:space="preserve"><value>Ready</value></data>
-  <data name="Js.Admin.Content.StateIndexing" xml:space="preserve"><value>Indexing</value></data>
+  <data name="Js.Admin.Content.StateReady" xml:space="preserve"><value>Current</value></data>
+  <data name="Js.Admin.Content.StateIndexing" xml:space="preserve"><value>Being generated</value></data>
   <data name="Js.Admin.Content.StateRefreshing" xml:space="preserve"><value>Waiting for the update</value></data>
   <data name="Js.Admin.Content.StateUnavailable" xml:space="preserve"><value>Not built</value></data>
   <data name="Js.Admin.Content.StateError" xml:space="preserve"><value>Failed</value></data>
-  <data name="Js.Admin.Content.UpdateRunning" xml:space="preserve"><value>A game update is running; launchers wait.</value></data>
-  <data name="Js.Admin.Content.GameChanged" xml:space="preserve"><value>The game changed; rebuild the index.</value></data>
   <data name="Js.Admin.Content.StateOutOfDate" xml:space="preserve"><value>Older than the game</value></data>
   <data name="Js.Admin.Content.OutOfDateRegenerating" xml:space="preserve"><value>The index is older than the installed build ({0} vs {1}); regenerating. Launchers wait until it is done.</value></data>
-  <data name="Js.Admin.Content.OutOfDatePending" xml:space="preserve"><value>The index is older than the installed build ({0} vs {1}) and launchers wait. Rebuild the index.</value></data>
+  <data name="Js.Admin.Content.OutOfDatePending" xml:space="preserve"><value>The index is older than the installed build ({0} vs {1}) and launchers wait. Press Check.</value></data>
   <data name="Js.Admin.Content.FilesOne" xml:space="preserve"><value>{0} file</value></data>
   <data name="Js.Admin.Content.FilesOther" xml:space="preserve"><value>{0} files</value></data>
-  <data name="Js.Admin.Content.None" xml:space="preserve"><value>none</value></data>
   <data name="Js.Admin.Content.Built" xml:space="preserve"><value>built {0}</value></data>
   <data name="Js.Admin.Content.BuiltIn" xml:space="preserve"><value>{0} in {1}</value></data>
-  <data name="Js.Admin.Content.ClientVersion" xml:space="preserve"><value>client version {0}</value></data>
   <data name="Js.Admin.Content.NotServed" xml:space="preserve"><value>Launchers cannot update from this server yet.</value></data>
-  <data name="Js.Admin.Content.FreeSpace" xml:space="preserve"><value>Free space on the game drive: {0}.</value></data>
   <data name="Js.Admin.Content.Scanning" xml:space="preserve"><value>Listing game files...</value></data>
   <data name="Js.Admin.Content.Saving" xml:space="preserve"><value>Saving...</value></data>
   <data name="Js.Admin.Content.Hashing" xml:space="preserve"><value>Reading changed files...</value></data>
   <data name="Js.Admin.Content.ProgressFiles" xml:space="preserve"><value>{0} of {1} ({2}%) | {3} of {4} files</value></data>
   <data name="Js.Admin.Content.FilesFound" xml:space="preserve"><value>{0} files found</value></data>
-  <data name="Js.Admin.Content.BuildAnyway" xml:space="preserve"><value>Build index anyway</value></data>
-  <data name="Js.Admin.Content.Rebuild" xml:space="preserve"><value>Rebuild index</value></data>
-  <data name="Js.Admin.Content.Build" xml:space="preserve"><value>Build index</value></data>
   <data name="Admin.Workshop.Subtitle" xml:space="preserve"><value>Dota 2 bot scripts hosted by this server. Manually imported items start hidden; show them when you are ready.</value></data>
   <data name="Admin.Workshop.Back" xml:space="preserve"><value>Back to Admin</value></data>
   <data name="Admin.Workshop.Sugg.Title" xml:space="preserve"><value>Suggested bot scripts</value></data>
@@ -669,6 +654,11 @@
   <data name="Svc.Content.NoneBuilding" xml:space="preserve"><value>No index is being built.</value></data>
   <data name="Svc.Content.CancellingIndex" xml:space="preserve"><value>Cancelling the index...</value></data>
   <data name="Svc.Content.Indexed" xml:space="preserve"><value>Indexed {0} files ({1} read, {2} unchanged).</value></data>
+  <data name="Svc.Content.VpkReused" xml:space="preserve"><value>Reused {0} MB from the game's own VPK checksums; read {1} MB.</value></data>
+  <data name="Svc.Content.VpkSpotCheck" xml:space="preserve"><value>A spot-check of the reused chunks did not match, so the whole game was read.</value></data>
+  <data name="Svc.Content.VpkDirectory" xml:space="preserve"><value>The game's VPK checksum file could not be verified, so the whole game was read.</value></data>
+  <data name="Svc.Content.IndexCancelledWaiting" xml:space="preserve"><value>The index was cancelled. Launchers wait until a Check succeeds.</value></data>
+  <data name="Svc.Content.LastFailedWaiting" xml:space="preserve"><value>The last index failed ({0}). Launchers wait until a Check succeeds.</value></data>
   <data name="Svc.Content.IndexCancelled" xml:space="preserve"><value>The index was cancelled. The previous one stays published.</value></data>
   <data name="Svc.Content.IndexFailed" xml:space="preserve"><value>The index could not be built.</value></data>
   <data name="Svc.Content.ManifestTooLarge" xml:space="preserve"><value>The manifest is larger than the allowed size.</value></data>

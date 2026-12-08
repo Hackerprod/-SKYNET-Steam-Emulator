@@ -17,7 +17,7 @@ public static partial class I18nWebSelfCheck
         "Games/Index.cshtml", "Achievements/Index.cshtml", "Privacy.cshtml", "Error.cshtml",
         "Shared/_LangMenu.cshtml", "Shared/_StatusToast.cshtml",
         "Admin/Index.cshtml", "Admin/_Coordinators.cshtml", "Admin/GcConsole.cshtml", "Backends/Index.cshtml", "Backends/View.cshtml", "Captures/Index.cshtml", "Captures/View.cshtml", "Shared/_Layout.cshtml", "Admin/Dota.cshtml", "Admin/Dota/_Installation.cshtml", "Admin/Dota/_Version.cshtml", "Admin/Dota/_Items.cshtml", "Admin/Dota/_Updates.cshtml",
-        "Admin/Dota/_ContentIndex.cshtml", "Admin/Dota/_Workshop.cshtml", "Admin/Workshop.cshtml", "Admin/_WorkshopImportFields.cshtml"
+        "Admin/Dota/_Workshop.cshtml", "Admin/Workshop.cshtml", "Admin/_WorkshopImportFields.cshtml"
     };
 
     private static readonly string[] LintScripts = { "setup-wizard.js", "FriendActions.js", "BackendsCommon.js", "CaptureDelete.js", "site.js", "CallHelper.js", "plugins.js" };

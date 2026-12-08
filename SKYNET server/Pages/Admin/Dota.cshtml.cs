@@ -151,59 +151,43 @@ public class DotaModel : StatusPageModel
     public IActionResult OnGetUpdateStatus()
     {
         Response.Headers["Cache-Control"] = "no-store";
-        return new JsonResult(new { success = true, status = AdminText.Localize(_updates.GetSnapshot(UpdateAppId)) });
+        return new JsonResult(new { success = true, status = AdminText.Localize(_updates.GetSnapshot(UpdateAppId)), content = AdminText.Localize(_content.GetSnapshot(UpdateAppId)) });
     }
 
-    // Check also looks at the published index: when it was built for another build than the installed copy (Steam updated it), it is regenerated now.
+    // Check is the one operation of the card: it asks Valve for the latest build (steamcmd), evaluates the installed copy and brings the published
+    // index up to date for it (a first index, or a regeneration when the copy changed). An index that is already current is not touched.
     public IActionResult OnPostCheckUpdate()
     {
-        var reindex = _content.ReindexIfOutOfDate(UpdateAppId, CurrentActor());
-        if (reindex != null)
+        var actor = CurrentActor();
+        var index = _content.EnsureCurrent(UpdateAppId, actor);
+        if (index != null)
         {
-            Audit("game.index.start", reindex.Accepted, "after check");
+            Audit("game.index.start", index.Accepted, "after check");
         }
 
-        return UpdateAction("game.update.check", _updates.StartCheck(UpdateAppId), string.Empty);
+        var check = _updates.StartCheck(UpdateAppId);
+        var result = !check.Accepted && index is { Accepted: true } ? index : check;
+        return CheckAction("game.update.check", result, check.Accepted || index is { Accepted: true });
     }
 
-
-    // ---- content index (what the launchers download from; built only on request) ----
-
-    public IActionResult OnGetContentStatus()
+    // Cancel stops the index part of Check (the steamcmd question is short and has nothing to cancel).
+    public IActionResult OnPostCancelCheck()
     {
-        Response.Headers["Cache-Control"] = "no-store";
-        return new JsonResult(new { success = true, status = AdminText.Localize(_content.GetSnapshot(UpdateAppId)) });
+        var result = _content.CancelIndex(UpdateAppId);
+        return CheckAction("game.index.cancel", result, result.Accepted);
     }
 
-    public IActionResult OnPostBuildIndex(bool force) => ContentAction("game.index.start", _content.StartIndex(UpdateAppId, force, CurrentActor()), force ? "confirmed" : string.Empty);
-
-    public IActionResult OnPostCancelIndex() => ContentAction("game.index.cancel", _content.CancelIndex(UpdateAppId), string.Empty);
-
-    private IActionResult ContentAction(string action, GameUpdateStartResult result, string mode)
+    private IActionResult CheckAction(string action, GameUpdateStartResult result, bool accepted)
     {
-        Audit(action, result.Accepted, mode);
+        Audit(action, accepted, string.Empty);
         if (Request.Headers["X-Requested-With"] != "XMLHttpRequest")
         {
-            SetStatus(result.Accepted ? UiText.Message(result.Message) : UiText.T("Msg.Admin.CouldNotStart", UiText.Message(result.Message)), result.Accepted);
+            SetStatus(accepted ? UiText.Message(result.Message) : UiText.T("Msg.Admin.CouldNotStart", UiText.Message(result.Message)), accepted);
             return RedirectToPage();
         }
 
         Response.Headers["Cache-Control"] = "no-store";
-        return new JsonResult(new { success = result.Accepted, message = UiText.Message(result.Message), status = AdminText.Localize(_content.GetSnapshot(UpdateAppId)) });
-    }
-
-    private IActionResult UpdateAction(string action, GameUpdateStartResult result, string mode)
-    {
-        Audit(action, result.Accepted, mode);
-        var isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
-        if (!isAjax)
-        {
-            SetStatus(result.Accepted ? UiText.Message(result.Message) : UiText.T("Msg.Admin.CouldNotStart", UiText.Message(result.Message)), result.Accepted);
-            return RedirectToPage();
-        }
-
-        Response.Headers["Cache-Control"] = "no-store";
-        return new JsonResult(new { success = result.Accepted, message = UiText.Message(result.Message), status = AdminText.Localize(_updates.GetSnapshot(UpdateAppId)), content = AdminText.Localize(_content.GetSnapshot(UpdateAppId)) });
+        return new JsonResult(new { success = accepted, message = UiText.Message(result.Message), status = AdminText.Localize(_updates.GetSnapshot(UpdateAppId)), content = AdminText.Localize(_content.GetSnapshot(UpdateAppId)) });
     }
 
     private AdminActor CurrentActor() =>

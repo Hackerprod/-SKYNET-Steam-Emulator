@@ -76,6 +76,8 @@ public static class AdminText
         FilesTotal = s.FilesTotal,
         BytesDone = s.BytesDone,
         BytesTotal = s.BytesTotal,
+        ReusedBytes = s.ReusedBytes,
+        ReadBytes = s.ReadBytes,
         CanCancel = s.CanCancel,
         GameOpen = s.GameOpen,
         UpdateRunning = s.UpdateRunning,
