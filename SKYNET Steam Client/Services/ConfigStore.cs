@@ -26,9 +26,13 @@ public sealed class ConfigStore
         if (!string.IsNullOrWhiteSpace(value))
         {
             // Drive-qualified (C:\x) or UNC only: "\x" and "C:x" are rooted but depend on the working directory.
-            if (Path.IsPathRooted(value) && (value.StartsWith(@"\\", StringComparison.Ordinal) || (value.Length > 2 && value[1] == ':' && (value[2] == '\\' || value[2] == '/'))))
-                return Path.GetFullPath(value);
-            RootDirNote = $"{ClientDirVariable}='{value}' ignored: it must be an absolute path (drive or UNC); using the default folder"; // i18n-ignore: launcher.log line, English by design
+            try
+            {
+                if (Path.IsPathRooted(value) && (value.StartsWith(@"\\", StringComparison.Ordinal) || (value.Length > 2 && value[1] == ':' && (value[2] == '\\' || value[2] == '/'))))
+                    return Path.GetFullPath(value);
+            }
+            catch (Exception) { /* "\\", "\\server", invalid characters: unusable, same as a relative value */ }
+            RootDirNote = $"{ClientDirVariable}='{value}' ignored: it must be a valid absolute path (drive or UNC); using the default folder"; // i18n-ignore: launcher.log line, English by design
         }
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SKYNET", "client");
     }
