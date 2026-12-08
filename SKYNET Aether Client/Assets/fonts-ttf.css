@@ -1,0 +1,9 @@
+/* Inter as ttf: the engine skips woff2 (the server's fonts.css), so the client ships ttf files derived from the same
+   woff2 files (lossless container conversion). Urls are resolved by Program.FontResolver against the fonts folder. */
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 300; src: url('fonts/inter-latin-300-normal.ttf'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; src: url('fonts/inter-latin-400-normal.ttf'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; src: url('fonts/inter-latin-500-normal.ttf'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; src: url('fonts/inter-latin-600-normal.ttf'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 700; src: url('fonts/inter-latin-700-normal.ttf'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 800; src: url('fonts/inter-latin-800-normal.ttf'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 900; src: url('fonts/inter-latin-900-normal.ttf'); }

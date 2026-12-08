@@ -1,0 +1,7 @@
+<Project>
+  <!-- Imported before the SDK props so restore output (obj) also leaves the repo; only for this folder. -->
+  <PropertyGroup Condition="'$(AetherClientOut)' != ''">
+    <BaseOutputPath>$(AetherClientOut)\bin\</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(AetherClientOut)\obj\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>

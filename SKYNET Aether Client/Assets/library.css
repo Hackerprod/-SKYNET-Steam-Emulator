@@ -1,0 +1,21 @@
+/* Library screen: only what the shared server CSS does not cover. */
+.lib { padding: 24px; }
+.lib-head { display: flex; flex-direction: row; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.lib-title-row { display: flex; flex-direction: row; align-items: baseline; gap: 12px; }
+.lib-sort { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.lib-status { min-height: 1.25rem; margin: 0 0 16px 0; font-size: 12px; color: #888; }
+.lib-status--err { color: #f87171; }
+.lib-grid { display: flex; flex-direction: row; flex-wrap: wrap; gap: 16px; }
+.lib-card { width: 320px; padding: 16px; flex: none; }
+.lib-card__row { display: flex; flex-direction: row; align-items: center; gap: 12px; }
+.lib-card__icon { width: 48px; height: 48px; border-radius: 10px; background-color: #0a0a0a; flex-shrink: 0; }
+.lib-card__initial { width: 48px; height: 48px; border-radius: 10px; background-color: #222; color: #fff; font-size: 20px; font-weight: 900; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.lib-card__text { flex-grow: 1; min-width: 0; }
+.lib-card__name { font-size: 14px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-card__sub { font-size: 11px; color: #888; }
+.lib-card__actions { display: flex; flex-direction: row; gap: 8px; margin-top: 14px; }
+.lib-card__actions .ui-btn { flex-grow: 1; }
+.lib-card__note { margin-top: 8px; font-size: 10px; color: #888; }
+/* The server badge set has no "success" variant; same metrics as ui-badge--info, green. */
+.lib-badge-running { flex-shrink: 0; padding-top: .25rem; padding-bottom: .25rem; font-size: 9px; font-weight: 700; color: #4ade80; background-color: #0a0a0a; border-color: rgba(74,222,128,.35); }
+.lib-empty { color: #888; font-size: 13px; }

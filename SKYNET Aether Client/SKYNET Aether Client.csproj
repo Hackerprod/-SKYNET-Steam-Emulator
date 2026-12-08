@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Prototype of the new SKYNET client front end on AetherUI (library screen). Dev-only: not part of the launcher
+    output, the updater manifest or any solution. The launcher (net472) stays the launch/injection core and is
+    driven through its CLI (launch option with the game id).
+
+    Build (output and obj outside the repo):
+      dotnet build "SKYNET Aether Client.csproj" -c Release -p:AetherClientOut=D:\SkynetScratch\aether-client\out\client
+    AetherEngineRoot: a read-only copy of the AetherUI source (default below); the native aether_core.dll is taken
+    from <AetherEngineRoot>\artifacts\native\win-x64\bin by the binding project.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <AssemblyName>SKYNET.Aether.Client</AssemblyName>
+    <RootNamespace>SKYNET.Aether.Client</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+    <UseWindowsForms>true</UseWindowsForms> <!-- System.Drawing only: PNG icons -> premultiplied BGRA -->
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AetherEngineRoot Condition="'$(AetherEngineRoot)' == ''">D:\SkynetScratch\aether-client\engine</AetherEngineRoot>
+    <LauncherRoot>$(MSBuildThisFileDirectory)..\SKYNET Steam Client\</LauncherRoot>
+    <ServerCssRoot>$(MSBuildThisFileDirectory)..\SKYNET server\wwwroot\css\</ServerCssRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(AetherEngineRoot)\bindings\dotnet\src\AetherUI.Core\AetherUI.Core.csproj" />
+    <ProjectReference Include="$(AetherEngineRoot)\bindings\dotnet\src\AetherUI.Windows\AetherUI.Windows.csproj" />
+  </ItemGroup>
+
+  <!-- Launcher config POCOs and JSON options, linked (read side only; this client never saves). -->
+  <ItemGroup>
+    <Compile Include="$(LauncherRoot)Models\GameEntry.cs" Link="Linked\GameEntry.cs" />
+    <Compile Include="$(LauncherRoot)Models\GameIniSettings.cs" Link="Linked\GameIniSettings.cs" />
+    <Compile Include="$(LauncherRoot)Models\AppConfig.cs" Link="Linked\AppConfig.cs" />
+    <Compile Include="$(LauncherRoot)Models\CaptureModels.cs" Link="Linked\CaptureModels.cs" /> <!-- GameCompatHint, referenced by AppConfig -->    <Compile Include="$(LauncherRoot)Services\SteamLanguage.cs" Link="Linked\SteamLanguage.cs" /> <!-- used by GameIniSettings -->
+    <Compile Include="$(LauncherRoot)Services\ConfigStore.cs" Link="Linked\ConfigStore.cs" />
+  </ItemGroup>
+
+  <!-- Server CSS reused by link (copied to the output only), client-owned CSS and ttf Inter. -->
+  <ItemGroup>
+    <None Include="$(ServerCssRoot)base.css" Link="css\base.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)components\button.css" Link="css\components\button.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)components\badge.css" Link="css\components\badge.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)components\card.css" Link="css\components\card.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)components\type.css" Link="css\components\type.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Assets\library.css" Link="css\library.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Assets\fonts-ttf.css" Link="css\fonts-ttf.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Assets\fonts\*.ttf" Link="fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
