@@ -62,13 +62,24 @@ internal sealed class LibraryView : UiComponent
             if (_checking) { _checkAgain = true; return; }
             _checking = true;
         }
+        // One worker owns _checking. A trigger that arrives while it runs sets _checkAgain; the result, the "run again?"
+        // decision and the end of the check are one step under the lock, so a trigger is either seen here or starts a new worker.
         _ = Task.Run(async () =>
         {
-            var result = await ServerStatus.CheckAsync().ConfigureAwait(false);
-            bool again;
-            lock (_sync) { again = _checkAgain; _checkAgain = false; }
-            Update(() => { _server = result; _checking = false; });
-            if (again) CheckServer();
+            while (true)
+            {
+                var result = await ServerStatus.CheckAsync().ConfigureAwait(false);
+                bool again;
+                lock (_sync)
+                {
+                    _server = result;
+                    again = _checkAgain;
+                    _checkAgain = false;
+                    if (!again) _checking = false;
+                }
+                Update(() => { });   // re-render
+                if (!again) break;
+            }
         });
     }
 
