@@ -563,7 +563,9 @@ public static partial class PluginSelfCheck
         FailsCleanly("an import over a live manifest with duplicate keys", () => packager.Import(PluginKind.Backend, MakeZip(Path.Combine(zips, "dl.zip"), GoodBackend("sample-mod", "D"))));
         FailsCleanly("a rollback over a live manifest with duplicate keys", () => packager.Rollback(PluginKind.Backend, "sample-mod"));
         File.WriteAllText(manifestPath, ManifestOpen + "\"enabled\": \"yes\" }");
-        FailsCleanly("an import over a live manifest with a non-boolean enabled", () => packager.Import(PluginKind.Backend, MakeZip(Path.Combine(zips, "nb.zip"), GoodBackend("sample-mod", "E"))));
+        // a non-boolean live value is a broken choice: the import repairs it and takes the zip's value
+        var repaired = packager.Import(PluginKind.Backend, MakeZip(Path.Combine(zips, "nb.zip"), GoodBackend("sample-mod", "E")));
+        check(repaired.Success && !File.ReadAllText(manifestPath).Contains("\"yes\"", StringComparison.Ordinal), $"backend: an import over a live manifest with a non-boolean enabled repairs it ({repaired.Code}: {repaired.Detail})");
         File.WriteAllText(manifestPath, goodManifest);
         var dupZip = GoodBackend("sample-mod", "F");
         dupZip[0] = ("sample-mod/backend.json", Bytes(ManifestOpen + "\"enabled\": true, \"ENABLED\": false, \"enabled\": true }"));

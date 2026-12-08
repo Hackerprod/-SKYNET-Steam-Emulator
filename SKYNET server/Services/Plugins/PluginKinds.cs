@@ -255,15 +255,16 @@ public sealed class BackendPluginKind : PluginKindSpec
 
         var options = new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip };
         // The catalog reads property names case-insensitively, so this does too. The caller treats any exception as a failed import.
-        static bool? Read(System.Text.Json.Nodes.JsonObject o) => o.FirstOrDefault(p => string.Equals(p.Key, "enabled", StringComparison.OrdinalIgnoreCase)).Value?.GetValue<bool>();
+        // With two spellings present the catalog takes the last one, so this does too.
+        static bool? Read(System.Text.Json.Nodes.JsonObject o) => o.LastOrDefault(p => string.Equals(p.Key, "enabled", StringComparison.OrdinalIgnoreCase)).Value?.GetValue<bool>();
         bool? liveEnabled;
         try
         {
             liveEnabled = Read(System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(livePath), documentOptions: options)!.AsObject());
         }
-        catch (System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or FormatException)
         {
-            return; // a broken live manifest has no choice to keep, and an import must be able to repair it
+            return; // a broken live manifest (or a non-boolean enabled) has no choice to keep, and an import must be able to repair it
         }
 
         var stagedPath = Path.Combine(staged, "backend.json");
