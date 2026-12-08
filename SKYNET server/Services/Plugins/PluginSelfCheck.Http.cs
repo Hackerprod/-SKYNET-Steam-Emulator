@@ -102,7 +102,12 @@ public static partial class PluginSelfCheck
                 text = "request failed: " + ex.GetType().Name;
             }
 
-            check(text.Contains("\"success\":false", StringComparison.Ordinal) && text.Contains("larger than 64 MiB", StringComparison.Ordinal) && Tree(f.GcRoot) == tree, $"plugins http: an upload over the cap gets the 'larger than 64 MiB' message and changes nothing ({text})");
+            // A client that is still sending may see the server close the connection instead of reading the answer: both are fine.
+            var readable = text.Contains("\"success\":false", StringComparison.Ordinal) && text.Contains("larger than 64 MiB", StringComparison.Ordinal);
+            var aborted = text.StartsWith("request failed:", StringComparison.Ordinal);
+            var stateAfter = Send(HttpMethod.Get, "/admin?handler=GcState", "tok-admin", null, false, out var stateStatus, out _, out _);
+            check((readable || aborted) && Tree(f.GcRoot) == tree && stateStatus == HttpStatusCode.OK && stateAfter.Contains("\"rows\"", StringComparison.Ordinal),
+                $"plugins http: an upload over the cap gets the 'larger than 64 MiB' message (or the connection is closed), changes nothing and the server keeps serving ({text})");
         }
 
         var staging = Path.Combine(f.Work, "plugindata", "Plugins", "staging");

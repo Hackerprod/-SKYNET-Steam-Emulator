@@ -347,7 +347,11 @@ public sealed class PluginPackager
             return Locked(() =>
             {
                 RecoverKind(spec);
-                spec.PrepareStaged(id, staged, spec.FolderOf(id));
+                if (!TryPrepare(spec, id, staged, out var prepareFailure))
+                {
+                    return PluginOutcome.Fail(PluginOutcome.Failed, prepareFailure, id);
+                }
+
                 var (added, changed, removed) = Compare(spec, spec.FolderOf(id), staged);
                 Swap(spec, id, staged, null);
                 return new PluginOutcome(true, PluginOutcome.Imported, string.Empty, id, added, changed, removed, Slots(spec, id).Count);
@@ -397,7 +401,12 @@ public sealed class PluginPackager
                     return PluginOutcome.Fail(PluginOutcome.Refused, ex.Message, id);
                 }
 
-                spec.PrepareStaged(id, staged, spec.FolderOf(id));
+                if (!TryPrepare(spec, id, staged, out var prepareFailure))
+                {
+                    MoveDirectory(staged, slot); // the previous version goes back where it was
+                    return PluginOutcome.Fail(PluginOutcome.Failed, prepareFailure, id);
+                }
+
                 var (added, changed, removed) = Compare(spec, spec.FolderOf(id), staged);
                 Swap(spec, id, staged, slot);
                 return new PluginOutcome(true, PluginOutcome.RolledBack, string.Empty, id, added, changed, removed, Slots(spec, id).Count);
@@ -411,6 +420,23 @@ public sealed class PluginPackager
         finally
         {
             TryDelete(scratch);
+        }
+    }
+
+    // Whatever goes wrong while the kind adjusts the staged folder (an odd manifest, a file error) is a failed import, never a crash.
+    private bool TryPrepare(PluginKindSpec spec, string id, string staged, out string failure)
+    {
+        try
+        {
+            spec.PrepareStaged(id, staged, spec.FolderOf(id));
+            failure = string.Empty;
+            return true;
+        }
+        catch (Exception ex) when (ex is not SimulatedCrash and not OutOfMemoryException)
+        {
+            _logger?.LogWarning(ex, "Plugin {Kind} {Id}: could not prepare the staged folder", spec.Label, id);
+            failure = "the manifest could not be adjusted (" + ex.Message + ")";
+            return false;
         }
     }
 

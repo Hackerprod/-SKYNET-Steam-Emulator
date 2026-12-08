@@ -540,6 +540,42 @@ public static partial class PluginSelfCheck
         packager.Import(PluginKind.Backend, MakeZip(Path.Combine(zips, "on.zip"), offZip));
         check(catalog.Find("sample-mod") is { Enabled: true }, "backend: a zip that says enabled=false does not switch a live module off");
 
+        // The catalog reads names case-insensitively, so does the import: {"Enabled": false} stays off and leaves one spelling behind.
+        const string ManifestOpen = "{ \"id\": \"sample-mod\", \"appIds\": [1], \"hosts\": [\"sample-mod.example.test\"], ";
+        File.WriteAllText(manifestPath, ManifestOpen + "\"Enabled\": false }");
+        packager.Import(PluginKind.Backend, MakeZip(Path.Combine(zips, "case.zip"), GoodBackend("sample-mod", "C")));
+        check(catalog.Find("sample-mod") is { Enabled: false, Name: "Sample C" } && File.ReadAllText(manifestPath).Split("nabled", StringSplitOptions.None).Length == 2, "backend: a live {\"Enabled\": false} stays disabled and the manifest ends with one enabled key");
+
+        // A manifest the adjustment cannot handle (duplicate keys, a non-boolean) is a clean failure; nothing changes and no previous version is lost.
+        var slotsDir = Path.Combine(data, "Plugins", "previous", "backend-sample-mod");
+        void FailsCleanly(string name, Func<PluginOutcome> action)
+        {
+            var liveBefore = Tree(Path.Combine(root, "sample-mod"));
+            var slotsBefore = Tree(slotsDir);
+            var count = packager.PreviousCount(PluginKind.Backend, "sample-mod");
+            var result = action();
+            check(!result.Success && result.Code == PluginOutcome.Failed && Tree(Path.Combine(root, "sample-mod")) == liveBefore && Tree(slotsDir) == slotsBefore && packager.PreviousCount(PluginKind.Backend, "sample-mod") == count && NoLeftovers(root, staging) && result.Detail.Length > 0,
+                $"backend: {name} fails cleanly and keeps the live folder and every previous version ({result.Code}: {result.Detail})");
+        }
+
+        var goodManifest = File.ReadAllText(manifestPath);
+        File.WriteAllText(manifestPath, ManifestOpen + "\"enabled\": true, \"enabled\": false }");
+        FailsCleanly("an import over a live manifest with duplicate keys", () => packager.Import(PluginKind.Backend, MakeZip(Path.Combine(zips, "dl.zip"), GoodBackend("sample-mod", "D"))));
+        FailsCleanly("a rollback over a live manifest with duplicate keys", () => packager.Rollback(PluginKind.Backend, "sample-mod"));
+        File.WriteAllText(manifestPath, ManifestOpen + "\"enabled\": \"yes\" }");
+        FailsCleanly("an import over a live manifest with a non-boolean enabled", () => packager.Import(PluginKind.Backend, MakeZip(Path.Combine(zips, "nb.zip"), GoodBackend("sample-mod", "E"))));
+        File.WriteAllText(manifestPath, goodManifest);
+        var dupZip = GoodBackend("sample-mod", "F");
+        dupZip[0] = ("sample-mod/backend.json", Bytes(ManifestOpen + "\"enabled\": true, \"ENABLED\": false, \"enabled\": true }"));
+        FailsCleanly("an import of a zip with duplicate keys", () => packager.Import(PluginKind.Backend, MakeZip(Path.Combine(zips, "dz.zip"), dupZip)));
+        var slot = Directory.GetDirectories(slotsDir).OrderByDescending(d => d, StringComparer.Ordinal).First();
+        var slotManifest = Path.Combine(slot, "backend.json");
+        var slotOriginal = File.ReadAllText(slotManifest);
+        File.WriteAllText(slotManifest, ManifestOpen + "\"enabled\": true, \"enabled\": true }");
+        FailsCleanly("a rollback of a previous version with duplicate keys", () => packager.Rollback(PluginKind.Backend, "sample-mod"));
+        check(Directory.Exists(slot), "backend: that previous version is back in its own slot");
+        File.WriteAllText(slotManifest, slotOriginal);
+
         var beforeTree = Tree(root);
         void Refuses(string name, string zip, string? mention = null)
         {
@@ -553,6 +589,8 @@ public static partial class PluginSelfCheck
         Refuses("a .dll", Z("dll", good.Append(("other-mod/contracts/x.dll", File.ReadAllBytes(typeof(Microsoft.Extensions.Logging.ILogger).Assembly.Location))).ToArray()), ".dll");
         Refuses("zip-slip", Z("slip", good.Append(("../x.ts", Bytes("x"))).ToArray()));
         Refuses("game data in the zip", Z("gamedata", good.Append(("other-mod/fixtures/gamedata/a.json", Bytes("{}"))).ToArray()), "game data");
+        Refuses("game data spelled GameData", Z("gamedata2", good.Append(("other-mod/fixtures/GameData/x.txt", Bytes("x"))).ToArray()), "game data");
+        Refuses("game data spelled GAMEDATA", Z("gamedata3", good.Append(("other-mod/fixtures/GAMEDATA/x.json", Bytes("{}"))).ToArray()), "game data");
         Refuses("unknown entryVersion", Z("ev", ("other-mod/backend.json", Bytes("{ \"id\": \"other-mod\", \"entryVersion\": 9, \"hosts\": [\"a.example.test\"] }")), ("other-mod/main.ts", Bytes("export function handle(): void {}\n"))), "entryVersion");
         Refuses("id that does not match the folder", Z("id", ("other-mod/backend.json", Bytes("{ \"id\": \"different\", \"hosts\": [\"a.example.test\"] }")), ("other-mod/main.ts", Bytes("export function handle(): void {}\n"))), "id must equal");
         Refuses("broken manifest", Z("broken", ("other-mod/backend.json", Bytes("{ nope")), ("other-mod/main.ts", Bytes("export {}\n"))), "backend.json");

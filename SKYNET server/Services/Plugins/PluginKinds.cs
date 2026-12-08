@@ -224,7 +224,7 @@ public sealed class BackendPluginKind : PluginKindSpec
     public override bool AllowsFile(string rel) =>
         base.AllowsFile(rel) || (rel.StartsWith("fixtures/", StringComparison.Ordinal) && rel.EndsWith(".txt", StringComparison.OrdinalIgnoreCase));
 
-    public override bool ExcludedFromExport(string rel) => rel.StartsWith("fixtures/gamedata/", StringComparison.Ordinal);
+    public override bool ExcludedFromExport(string rel) => rel.StartsWith("fixtures/gamedata/", StringComparison.OrdinalIgnoreCase) || string.Equals(rel, "fixtures/gamedata", StringComparison.OrdinalIgnoreCase);
 
     public override void Validate(string id, string folder)
     {
@@ -254,24 +254,32 @@ public sealed class BackendPluginKind : PluginKindSpec
         }
 
         var options = new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip };
+        // The catalog reads property names case-insensitively, so this does too. The caller treats any exception as a failed import.
+        static bool? Read(System.Text.Json.Nodes.JsonObject o) => o.FirstOrDefault(p => string.Equals(p.Key, "enabled", StringComparison.OrdinalIgnoreCase)).Value?.GetValue<bool>();
         bool? liveEnabled;
         try
         {
-            liveEnabled = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(livePath), documentOptions: options)?["enabled"]?.GetValue<bool>();
+            liveEnabled = Read(System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(livePath), documentOptions: options)!.AsObject());
         }
-        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or FormatException or IOException)
+        catch (System.Text.Json.JsonException)
         {
-            return; // an unreadable live manifest has no choice to keep
+            return; // a broken live manifest has no choice to keep, and an import must be able to repair it
         }
 
         var stagedPath = Path.Combine(staged, "backend.json");
         var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(stagedPath), documentOptions: options)!.AsObject();
-        var current = node["enabled"]?.GetValue<bool>();
         var wanted = liveEnabled ?? true;
-        if (current != wanted)
+        if (Read(node) != wanted)
         {
+            foreach (var key in node.Select(p => p.Key).Where(k => string.Equals(k, "enabled", StringComparison.OrdinalIgnoreCase)).ToList())
+            {
+                node.Remove(key);
+            }
+
             node["enabled"] = wanted;
-            File.WriteAllText(stagedPath, node.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            var temp = stagedPath + ".tmp";
+            File.WriteAllText(temp, node.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temp, stagedPath, overwrite: true);
         }
     }
 
