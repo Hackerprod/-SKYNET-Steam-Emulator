@@ -73,24 +73,29 @@ public static class ContentClientApi
 
         http.Response.Headers["Cache-Control"] = "no-store";
         var s = content.GetSnapshot(id, forAdmin: false);
+        // An index built for another build than the installed copy describes the old game: it is announced as "refreshing" with nothing of it
+        // (no manifest id, build or sizes), so a launcher that does not know "indexStale" still waits instead of reading it as current.
+        var old = s.OutOfDate;
         var body = new Dictionary<string, object?>
         {
             ["appId"] = id,
             ["state"] = s.State,
-            ["manifestId"] = s.ManifestId,
-            ["clientVersion"] = s.ClientVersion,
-            ["versionDate"] = s.VersionDate,
-            ["buildId"] = s.BuildId,
-            ["totalBytes"] = s.TotalBytes,
-            ["fileCount"] = s.FileCount,
-            ["indexedUtc"] = s.IndexedUtc,
+            ["manifestId"] = old ? string.Empty : s.ManifestId,
+            ["clientVersion"] = old ? 0 : s.ClientVersion,
+            ["versionDate"] = old ? string.Empty : s.VersionDate,
+            ["buildId"] = old ? string.Empty : s.BuildId,
+            ["totalBytes"] = old ? 0 : s.TotalBytes,
+            ["fileCount"] = old ? 0 : s.FileCount,
+            ["indexedUtc"] = old ? string.Empty : s.IndexedUtc,
             ["chunkSize"] = ContentHasher.ChunkSize,
             ["chunkHash"] = "sha256",
-            ["largestFileBytes"] = s.LargestFileBytes,
-            ["message"] = s.State == "ready" ? (s.LastIndexFailed ? "The last index failed; the previous one is still served." : string.Empty) : s.State == "refreshing" ? "The server is updating the game. Try again in a few minutes." : s.Message
+            ["largestFileBytes"] = old ? 0 : s.LargestFileBytes,
+            ["indexStale"] = old,
+            ["message"] = old ? "The server is preparing the update for the new build. Try again in a few minutes."
+                : s.State == "ready" ? (s.LastIndexFailed ? "The last index failed; the previous one is still served." : string.Empty) : s.State == "refreshing" ? "The server is updating the game. Try again in a few minutes." : s.Message
         };
         // Steam's own state of the served build, when the server's copy has it complete (see ContentSteamState); omitted otherwise.
-        if (s.ManifestId.Length > 0 && content.SteamStateOf(id, s.BuildId) is { } steam)
+        if (!old && s.ManifestId.Length > 0 && content.SteamStateOf(id, s.BuildId) is { } steam)
         {
             body["steam"] = new
             {

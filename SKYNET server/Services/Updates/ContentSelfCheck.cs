@@ -382,13 +382,17 @@ public static partial class ContentSelfCheck
               && ContentSteamState.Parse(inner.Replace("\"5036119865\"", "\"999999999999999999\""), 27105673UL) == null, "steam state: a depot over 2^50 bytes, or sizes whose sum passes it, are not published");
     }
 
+    // The build and client version the rig's "installed copy" reports; the stale-index checks move it like a Steam update would.
+    private static (string Build, uint Version) _installed = ("100", 7007);
+
     private static void RunApi(string work, Action<bool, string> check)
     {
         var rig = new GameUpdateSelfCheck.Rig(work, "content");
         var gate = new ContentGate();
         var audit = new List<string>();
-        var content = new ContentService(rig.DataRoot, new ContentOptions { ProbeCache = TimeSpan.Zero }, gate, rig.Service, new RigProbe(rig), () => rig.Live,
-            _ => ("100", 7007, "Dec 03 2026"), (actor, action, target, detail) => { lock (audit) audit.Add(action + "|" + detail); });
+        _installed = ("100", 7007);
+        var content = new ContentService(rig.DataRoot, new ContentOptions { ProbeCache = TimeSpan.Zero, IdentityCache = TimeSpan.Zero }, gate, rig.Service, new RigProbe(rig), () => rig.Live,
+            _ => (_installed.Build, _installed.Version, "Dec 03 2026"), (actor, action, target, detail) => { lock (audit) audit.Add(action + "|" + detail); });
         rig.Service.ContentGate = gate;
         rig.Service.UpdateFinished = content.OnUpdateFinished;
         var root = rig.Root;

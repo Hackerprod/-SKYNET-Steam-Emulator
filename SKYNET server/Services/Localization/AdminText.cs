@@ -80,6 +80,9 @@ public static class AdminText
         GameOpen = s.GameOpen,
         UpdateRunning = s.UpdateRunning,
         Stale = s.Stale,
+        OutOfDate = s.OutOfDate,
+        InstalledBuildId = s.InstalledBuildId,
+        InstalledClientVersion = s.InstalledClientVersion,
         LastIndexFailed = s.LastIndexFailed,
         Message = UiText.Message(s.Message),
         FreeBytes = s.FreeBytes

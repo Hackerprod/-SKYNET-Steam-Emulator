@@ -154,7 +154,17 @@ public class DotaModel : StatusPageModel
         return new JsonResult(new { success = true, status = AdminText.Localize(_updates.GetSnapshot(UpdateAppId)) });
     }
 
-    public IActionResult OnPostCheckUpdate() => UpdateAction("game.update.check", _updates.StartCheck(UpdateAppId), string.Empty);
+    // Check also looks at the published index: when it was built for another build than the installed copy (Steam updated it), it is regenerated now.
+    public IActionResult OnPostCheckUpdate()
+    {
+        var reindex = _content.ReindexIfOutOfDate(UpdateAppId, CurrentActor());
+        if (reindex != null)
+        {
+            Audit("game.index.start", reindex.Accepted, "after check");
+        }
+
+        return UpdateAction("game.update.check", _updates.StartCheck(UpdateAppId), string.Empty);
+    }
 
 
     // ---- content index (what the launchers download from; built only on request) ----
@@ -193,7 +203,7 @@ public class DotaModel : StatusPageModel
         }
 
         Response.Headers["Cache-Control"] = "no-store";
-        return new JsonResult(new { success = result.Accepted, message = UiText.Message(result.Message), status = AdminText.Localize(_updates.GetSnapshot(UpdateAppId)) });
+        return new JsonResult(new { success = result.Accepted, message = UiText.Message(result.Message), status = AdminText.Localize(_updates.GetSnapshot(UpdateAppId)), content = AdminText.Localize(_content.GetSnapshot(UpdateAppId)) });
     }
 
     private AdminActor CurrentActor() =>

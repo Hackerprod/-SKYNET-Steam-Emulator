@@ -363,6 +363,12 @@ app.Services.GetRequiredService<SKYNET_server.Services.Plugins.PluginPackager>()
 {
     var contentService = app.Services.GetRequiredService<ContentService>();
     app.Services.GetRequiredService<GameUpdateService>().UpdateFinished = contentService.OnUpdateFinished;
+    // A copy updated while the server was off (the Steam client does it) leaves the published index older than the game: regenerate it once, in the background.
+    app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() =>
+    {
+        try { contentService.ReindexIfOutOfDate(570, new AdminActor(string.Empty, 0)); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { app.Logger.LogWarning("start-up index check failed: {Type}", ex.GetType().Name); }
+    }));
 }
 _ = app.Services.GetRequiredService<DotaDB>();
 _ = app.Services.GetRequiredService<DedicatedServerService>();

@@ -28,6 +28,65 @@ public static partial class ContentSelfCheck
         check(s.State == "ready" && (differentFrom == null || s.ManifestId != differentFrom), what);
     }
 
+    // The copy is updated by something else (the Steam client): the published index describes the old build and must not be served as current.
+    private static void RunStaleIndex(string work, Action<bool, string> check, GameUpdateSelfCheck.Rig rig, ContentService content, string serverCfg,
+        Func<string, string?, string?, Action<HttpRequestMessage>?, Answer> send, Func<Answer, string> text)
+    {
+        Answer Info() => send("/api/updates/570/info", "tok-c", null, null);
+        var current = content.GetSnapshot(570);
+        var okInfo = text(Info());
+        check(!current.OutOfDate && okInfo.Contains("\"state\":\"ready\"") && okInfo.Contains("\"indexStale\":false") && okInfo.Contains("\"manifestId\":\"" + current.ManifestId + "\""),
+            "stale index: with the copy at the build the index was built from, info is ready and not marked stale");
+
+        _installed = ("200", 7010);
+        var stale = content.GetSnapshot(570);
+        var staleInfo = text(Info());
+        check(stale.OutOfDate && stale.State == "refreshing" && stale.InstalledBuildId == "200" && stale.InstalledClientVersion == 7010 && stale.BuildId == "100",
+            "stale index: after the installed build changes the snapshot says the index is older, with both builds");
+        check(staleInfo.Contains("\"state\":\"refreshing\"") && staleInfo.Contains("\"indexStale\":true") && staleInfo.Contains("\"manifestId\":\"\"") && !staleInfo.Contains(current.ManifestId, StringComparison.Ordinal)
+              && staleInfo.Contains("\"buildId\":\"\"") && staleInfo.Contains("\"clientVersion\":0") && staleInfo.Contains("preparing the update") && !staleInfo.Contains("\"steam\""),
+            "stale index: info withholds the old manifest id, build and sizes, says refreshing, indexStale and a plain message");
+        var manifestNow = send($"/api/updates/570/manifest/{current.ManifestId}", "tok-c", null, null);
+        var fileNow = send($"/api/updates/570/file?manifest={current.ManifestId}&path=" + Uri.EscapeDataString("game/dota/pak01_000.vpk"), "tok-c", "bytes=0-10", null);
+        check(manifestNow.Status == 503 && fileNow.Status == 503 && !content.TryGetServing(570, out _, out _, out var servingState) && servingState == "refreshing",
+            "stale index: the old manifest and its files answer 503 while it is older than the installed build");
+
+        // Check on the admin page: a game open refuses it like any index, otherwise it starts by itself and a second request does not start another
+        rig.Scan = new GameProcessScan(true, false);
+        var refused = content.ReindexIfOutOfDate(570, Alice);
+        check(refused != null && !refused.Accepted && refused.Message.Contains("open", StringComparison.Ordinal) && !content.GetSnapshot(570).Indexing && gateFree(content), "stale index: with a game open the automatic re-index is refused and nothing starts");
+        rig.Scan = new GameProcessScan(false, false);
+        File.AppendAllText(serverCfg, "after the steam update");
+        var cfgLock = new FileStream(serverCfg, FileMode.Open, FileAccess.Read, FileShare.None);
+        var started = content.ReindexIfOutOfDate(570, Alice);
+        var second = content.ReindexIfOutOfDate(570, Alice);
+        check(started is { Accepted: true } && second is { Accepted: false } && content.Gate.Owner(570) == ContentGate.Index, "stale index: Check starts the index by itself, and a second request does not start another");
+        content.IndexThread(570)?.Join(20000);
+        var failed = content.GetSnapshot(570);
+        check(failed.OutOfDate && failed.State == "refreshing" && failed.LastIndexFailed && text(Info()).Contains("\"indexStale\":true") && gateFree(content),
+            "stale index: a re-index that fails (a locked file) frees the gate and launchers stay without the old index");
+        cfgLock.Dispose();
+        var again = content.ReindexIfOutOfDate(570, Alice);
+        check(again is { Accepted: true }, "stale index: the next Check starts it again");
+        WaitReady(content, "stale index: the regenerated index is published and the state returns to ready", check, differentFrom: current.ManifestId);
+        var fresh = content.GetSnapshot(570);
+        var freshInfo = text(Info());
+        check(!fresh.OutOfDate && fresh.BuildId == "200" && fresh.ClientVersion == 7010 && freshInfo.Contains("\"indexStale\":false") && freshInfo.Contains("\"buildId\":\"200\"") && freshInfo.Contains("\"manifestId\":\"" + fresh.ManifestId + "\""),
+            "stale index: after regeneration info is normal again and carries the new build");
+        check(content.ReindexIfOutOfDate(570, Alice) == null, "stale index: with the index current Check starts nothing");
+
+        // an index of another build with no usable build ids falls back to the client version; none known at all is not stale
+        var older = new ContentManifest(570, "0", 7000, "x", DateTime.UtcNow, new List<ContentFile>());
+        check(ContentService.BuiltForAnotherBuild(older, "200", 7010) && !ContentService.BuiltForAnotherBuild(older, "200", 7000) && !ContentService.BuiltForAnotherBuild(older, "200", 0)
+              && !ContentService.BuiltForAnotherBuild(new ContentManifest(570, "200", 0, "x", DateTime.UtcNow, new List<ContentFile>()), "200", 7010)
+              && ContentService.BuiltForAnotherBuild(new ContentManifest(570, "200", 7010, "x", DateTime.UtcNow, new List<ContentFile>()), "201", 7010), "stale index: the build decides, the client version only when a build is unknown");
+
+        // nothing was ever indexed: Check never starts a first index by itself
+        var empty = new ContentService(Path.Combine(work, "stale-none"), new ContentOptions { IdentityCache = TimeSpan.Zero }, new ContentGate(), rig.Service, new RigProbe(rig), () => 0, _ => ("300", 7011, "x"));
+        check(empty.ReindexIfOutOfDate(570, Alice) == null && !empty.GetSnapshot(570).OutOfDate && !empty.GetSnapshot(570).Indexing, "stale index: with no index published Check does not start a first one");
+        _installed = ("100", 7007);
+    }
+
     private static void RunApiCore(string work, Action<bool, string> check, GameUpdateSelfCheck.Rig rig, ContentService content, List<string> audit, string address, string root, byte[] pak)
     {
         using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.None }) { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(60) };
@@ -343,6 +402,8 @@ public static partial class ContentSelfCheck
         {
             check(true, "file: concurrency and takeover checks skipped (no sparse file)");
         }
+
+        RunStaleIndex(work, check, rig, content, serverCfg, Send, Text);
 
         // the stream limit depends on a game being open
         rig.Scan = new GameProcessScan(true, false);

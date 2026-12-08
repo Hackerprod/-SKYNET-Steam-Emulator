@@ -57,6 +57,8 @@ public sealed class ContentOptions
     public long MaxManifestJsonBytes { get; init; } = 512L * 1024 * 1024;
     public TimeSpan ReindexMinInterval { get; init; } = TimeSpan.FromMinutes(5);
     public TimeSpan ProbeCache { get; init; } = TimeSpan.FromSeconds(10);
+    /// <summary>How long the installed build read for the "is the index older than the copy" test is reused (it is asked on every client request).</summary>
+    public TimeSpan IdentityCache { get; init; } = TimeSpan.FromSeconds(5);
 }
 
 /// <summary>What the status page and the client info show. Neutral texts, no absolute paths.</summary>
@@ -87,6 +89,10 @@ public sealed class ContentSnapshot
     public bool GameOpen { get; set; }
     public bool UpdateRunning { get; init; }
     public bool Stale { get; init; }
+    /// <summary>The installed copy is another build than the one the published index was built from: launchers are not served until it is regenerated.</summary>
+    public bool OutOfDate { get; init; }
+    public string InstalledBuildId { get; init; } = string.Empty;
+    public uint InstalledClientVersion { get; init; }
     public bool LastIndexFailed { get; init; }
     public string Message { get; init; } = string.Empty;
     public long FreeBytes { get; set; } = -1;
@@ -116,6 +122,8 @@ public sealed class ContentService
         public DateTime LastReindexScheduled = DateTime.MinValue;
         public long ProbeAt = long.MinValue;
         public bool ProbeValue;
+        public long IdentityAt = long.MinValue;
+        public (string BuildId, uint ClientVersion, string VersionDate) Identity;
     }
 
     private sealed class Current
@@ -225,10 +233,10 @@ public sealed class ContentService
 
     // ---- state -------------------------------------------------------------------------------------
 
-    private string StateOf(uint appId, AppState app)
+    private string StateOf(uint appId, AppState app, bool outOfDate)
     {
         // caller holds app.Sync
-        if (Gate.Owner(appId) == ContentGate.Update || app.Stale)
+        if (Gate.Owner(appId) == ContentGate.Update || app.Stale || outOfDate)
         {
             return "refreshing";
         }
@@ -250,13 +258,78 @@ public sealed class ContentService
     public bool TryGetServing(uint appId, out ContentManifest manifest, out byte[] gzip, out string state)
     {
         var app = Load(appId);
+        var outOfDate = OutOfDate(appId, app, out _, out _);
         lock (app.Sync)
         {
-            state = StateOf(appId, app);
+            state = StateOf(appId, app, outOfDate);
             manifest = app.Manifest!;
             gzip = app.Gzip;
             return app.Manifest != null && (state == "ready" || state == "indexing");
         }
+    }
+
+    /// <summary>
+    /// True when a manifest is published and the installed copy (the build <see cref="GameUpdateService.Evaluate"/> believes, and steam.inf's client version)
+    /// is not the one it was built from, so serving it would hand launchers the old game. Reads two small files, no hashing, and is reused for
+    /// <see cref="ContentOptions.IdentityCache"/>. The build decides when both sides know it; the client version only when one of them does not.
+    /// While a steamcmd update owns the folder the state is already "refreshing", so nothing is read.
+    /// </summary>
+    private bool OutOfDate(uint appId, AppState app, out string installedBuild, out uint installedVersion)
+    {
+        installedBuild = string.Empty;
+        installedVersion = 0;
+        if (Gate.Owner(appId) == ContentGate.Update)
+        {
+            return false;
+        }
+
+        ContentManifest? manifest;
+        (string BuildId, uint ClientVersion, string VersionDate) current;
+        bool fresh;
+        lock (app.Sync)
+        {
+            manifest = app.Manifest;
+            current = app.Identity;
+            fresh = app.IdentityAt != long.MinValue && Environment.TickCount64 - app.IdentityAt < (long)Options.IdentityCache.TotalMilliseconds;
+        }
+
+        if (manifest == null)
+        {
+            return false;
+        }
+
+        if (!fresh)
+        {
+            try
+            {
+                current = _version(appId);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                return false;
+            }
+
+            lock (app.Sync)
+            {
+                app.Identity = current;
+                app.IdentityAt = Environment.TickCount64;
+            }
+        }
+
+        installedBuild = current.BuildId;
+        installedVersion = current.ClientVersion;
+        return BuiltForAnotherBuild(manifest, current.BuildId, current.ClientVersion);
+    }
+
+    internal static bool BuiltForAnotherBuild(ContentManifest manifest, string installedBuild, uint installedVersion)
+    {
+        if (ulong.TryParse(manifest.BuildId, NumberStyles.None, CultureInfo.InvariantCulture, out var built) && built != 0
+            && ulong.TryParse(installedBuild, NumberStyles.None, CultureInfo.InvariantCulture, out var installed) && installed != 0)
+        {
+            return built != installed;
+        }
+
+        return manifest.ClientVersion != 0 && installedVersion != 0 && manifest.ClientVersion != installedVersion;
     }
 
     public bool StillServing(uint appId, string manifestId) =>
@@ -311,6 +384,7 @@ public sealed class ContentService
     {
         var supported = _updates.TryResolveApp(appId, out var game, out var problem);
         var app = Load(appId);
+        var outOfDate = OutOfDate(appId, app, out var installedBuild, out var installedVersion);
         ContentSnapshot snapshot;
         lock (app.Sync)
         {
@@ -321,7 +395,7 @@ public sealed class ContentService
                 AppId = appId,
                 Supported = supported,
                 Problem = problem,
-                State = StateOf(appId, app),
+                State = StateOf(appId, app, outOfDate),
                 Published = manifest != null,
                 ManifestId = manifest?.ManifestId ?? string.Empty,
                 BuildId = manifest?.BuildId ?? string.Empty,
@@ -342,6 +416,9 @@ public sealed class ContentService
                 CanCancel = app.Indexing && app.Cancel is { IsCancellationRequested: false },
                 UpdateRunning = Gate.Owner(appId) == ContentGate.Update,
                 Stale = app.Stale,
+                OutOfDate = outOfDate,
+                InstalledBuildId = outOfDate ? installedBuild : string.Empty,
+                InstalledClientVersion = outOfDate ? installedVersion : 0,
                 LastIndexFailed = app.Error.Length > 0 && app.Manifest != null,
                 Message = app.Error.Length > 0 ? (app.Manifest != null ? "The last index failed (" + app.Error + ") and the previous one is still served. You can try again." : app.Error) : app.Message
             };
@@ -397,6 +474,27 @@ public sealed class ContentService
 
         thread.Start();
         return new GameUpdateStartResult(true, previous == null ? "Building the index. The first run reads the whole game and can take a long time." : "Updating the index (only changed files are read).");
+    }
+
+    /// <summary>
+    /// Starts the re-index when the published one was built for another build than the installed copy (null when it is current or there is none: a first
+    /// index is always the admin's call). Never runs beside another index or an update and, with a game open, is refused like any index. Called when the
+    /// admin presses Check and once at server start; nothing polls.
+    /// </summary>
+    public GameUpdateStartResult? ReindexIfOutOfDate(uint appId, AdminActor actor)
+    {
+        if (!_updates.TryResolveApp(appId, out _, out _))
+        {
+            return null;
+        }
+
+        var app = Load(appId);
+        lock (app.Sync)
+        {
+            app.IdentityAt = long.MinValue;
+        }
+
+        return OutOfDate(appId, app, out _, out _) ? StartIndex(appId, allowGameOpen: false, actor) : null;
     }
 
     private bool GameOpenFresh(uint appId, GameUpdateApp game)
@@ -600,6 +698,7 @@ public sealed class ContentService
             app.DurationSeconds = seconds;
             app.Message = message;
             app.Error = string.Empty;
+            app.IdentityAt = long.MinValue;
         }
     }
 
@@ -613,6 +712,7 @@ public sealed class ContentService
             app.Gzip = manifest.ToGzip();
             app.Error = string.Empty;
             app.Stale = false;
+            app.IdentityAt = long.MinValue;
         }
     }
 }
