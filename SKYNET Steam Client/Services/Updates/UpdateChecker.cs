@@ -7,6 +7,8 @@ internal enum UpdateState { Unsupported, UpToDate, UpdateAvailable, NoIndex, Ser
 internal sealed class UpdateStatus
 {
     public UpdateState State { get; set; }
+    /// <summary>With <see cref="UpdateState.ServerUpdating"/>: the server is regenerating its index for the new build of the game (not applying an update).</summary>
+    public bool IndexStale { get; set; }
     public bool ManagedBySteam { get; set; }
     /// <summary>The install is a Steam library folder whose state file SKYNET can record an update in.</summary>
     public bool SteamAcfSupported { get; set; }
@@ -86,7 +88,7 @@ internal sealed class UpdateStatus
                         : Loc.T(ExactByRecord ? "Hs.Behind.Record" : "Hs.Behind.Sizes", versions);
                     break;
                 case UpdateState.NoIndex: text = Loc.T("Hs.NoIndex"); break;
-                case UpdateState.ServerUpdating: text = Loc.T("Hs.ServerUpdating"); break;
+                case UpdateState.ServerUpdating: text = Loc.T(IndexStale ? "Hs.IndexPreparing" : "Hs.ServerUpdating"); break;
                 case UpdateState.NoNetwork: text = Loc.T("Hs.NoNetwork"); break;
                 case UpdateState.NotSignedIn: text = Loc.T("Hs.NotSignedIn"); break;
                 default: text = Loc.T("Hs.Failed"); break;
@@ -169,6 +171,8 @@ internal static class UpdateChecker
             status.ServerVersion = info.ClientVersion;
             status.ServerBuild = info.BuildId;
             status.SteamUpdateOffered = status.SteamAcfSupported && info.Steam != null;
+            // an index the server marks as older than its game is never compared with, whatever else the answer says
+            if (info.IndexStale) { status.State = UpdateState.ServerUpdating; status.IndexStale = true; return status; }
             if (info.State == "refreshing") { status.State = UpdateState.ServerUpdating; return status; }
             if (info.ManifestId.Length == 0 || (info.State != "ready" && info.State != "indexing")) { status.State = UpdateState.NoIndex; status.Detail = info.Message; return status; }
 

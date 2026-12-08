@@ -42,6 +42,7 @@ internal static partial class I18nSelfCheck
         yield return ("steam-nostate", St(UpdateState.UpdateAvailable, s => { s.ManagedBySteam = true; s.SteamAcfSupported = true; s.Verified = true; s.LocalVersion = 7004; s.ServerVersion = 7007; s.ChangedFiles = 3; s.DownloadBytes = 3 * 1024 * 1024; }));
         yield return ("noindex", St(UpdateState.NoIndex));
         yield return ("serverupdating", St(UpdateState.ServerUpdating));
+        yield return ("indexpreparing", St(UpdateState.ServerUpdating, s => s.IndexStale = true));
         yield return ("nonetwork", St(UpdateState.NoNetwork));
         yield return ("notsignedin", St(UpdateState.NotSignedIn));
         yield return ("error-refused", St(UpdateState.Error, s => s.SetDetail("Chk.Refused")));

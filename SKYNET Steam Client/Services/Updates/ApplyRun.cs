@@ -120,6 +120,7 @@ internal sealed partial class ApplyRun
             _info = info;
             var answer = FromAnswer(info.Answer, out var stopResult);
             if (stopResult != null) return stopResult;
+            if (info.IndexStale) return R(ApplyOutcome.ServerBusy, "Apply.IndexPreparing");
             if (info.State == "refreshing") return R(ApplyOutcome.ServerBusy, "Apply.ServerUpdating");
             if (info.ManifestId.Length == 0 || (info.State != "ready" && info.State != "indexing")) return R(ApplyOutcome.NoIndex, "Apply.NotIndexed");
 

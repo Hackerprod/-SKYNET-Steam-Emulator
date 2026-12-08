@@ -18,6 +18,8 @@ internal sealed class InfoResult
     public long TotalBytes { get; set; }
     public int FileCount { get; set; }
     public string Message { get; set; } = "";
+    /// <summary>The server says its index describes an older build than the installed game and is being regenerated: nothing in this answer may be trusted as current.</summary>
+    public bool IndexStale { get; set; }
     /// <summary>Steam's state of the served build, validated; null when the server does not publish it or what it published is unusable.</summary>
     public SteamInfo? Steam { get; set; }
 }
@@ -199,6 +201,7 @@ internal sealed class UpdateClient : IDisposable
             result.State = Str("state");
             result.ManifestId = Str("manifestId");
             result.Message = Str("message");
+            result.IndexStale = r.TryGetProperty("indexStale", out var stale) && stale.ValueKind == JsonValueKind.True;
             if (r.TryGetProperty("clientVersion", out var cv) && cv.ValueKind == JsonValueKind.Number && cv.TryGetUInt32(out var v)) result.ClientVersion = v;
             if (r.TryGetProperty("buildId", out var bi))
             {

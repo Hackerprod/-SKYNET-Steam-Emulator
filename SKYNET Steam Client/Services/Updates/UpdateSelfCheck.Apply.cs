@@ -564,6 +564,13 @@ internal static partial class UpdateSelfCheck
         var verify = UpdatePlanner.PlanByHash(manB!, rootR3, (a, b) => { }, default)!;
         Check(verify.ChangedList.Count == 0 && verify.Matched.Count == B.Count, "replan after files were replaced: every file of the final tree hashes equal to the manifest");
 
+        // an index the server marks as older than its game: UPDATE changes nothing and says why
+        var rootS = NewInstall(work, "index-stale", A);
+        h.Delays.Clear(); fake.IndexStale = true; fake.InfoState = "refreshing";
+        r = await h.Go(fake, rootS);
+        fake.IndexStale = false; fake.InfoState = "ready";
+        Check(r.Outcome == ApplyOutcome.ServerBusy && r.Message.Contains("preparing the update for the new build") && TreeIs(rootS, A) && h.Delays.Count == 0, "indexStale: UPDATE stops before reading the manifest, says the server is preparing the update, and changes nothing");
+
         // 409 (the file differs from the server's index): replans, three times at most, and the hashes survive each one
         var rootR4 = NewInstall(work, "replan-409", A);
         h.Delays.Clear(); UpdatePlanner.FilesHashed = 0; logs.Clear(); h.Log = l => { lock (logs) logs.Add(l); };

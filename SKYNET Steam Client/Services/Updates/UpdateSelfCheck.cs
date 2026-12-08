@@ -30,6 +30,7 @@ internal static partial class UpdateSelfCheck
         private readonly Thread _thread;
         public string BaseUrl { get; }
         public int InfoStatus = 200, ManifestStatus = 200;
+        public bool IndexStale;
         public string InfoState = "ready", ManifestId = "m1", ManifestIdInPayload = "", RetryAfter = "";
         public uint Version = 7007;
         public byte[] ManifestJson = new byte[0];
@@ -91,7 +92,8 @@ internal static partial class UpdateSelfCheck
                 InfoHits++;
                 OnInfo?.Invoke();
                 if (InfoStatus != 200) { res.StatusCode = InfoStatus; if (RetryAfter.Length > 0) res.Headers["Retry-After"] = RetryAfter; res.Close(); return; }
-                var body = new Dictionary<string, object> { ["appId"] = 570, ["state"] = InfoState, ["manifestId"] = InfoState == "ready" || InfoState == "indexing" || InfoState == "refreshing" ? ManifestId : "", ["clientVersion"] = Version, ["buildId"] = BuildId.ToString(), ["totalBytes"] = 1, ["fileCount"] = 1, ["message"] = "" };
+                var body = new Dictionary<string, object> { ["appId"] = 570, ["state"] = InfoState, ["manifestId"] = IndexStale ? "" : InfoState == "ready" || InfoState == "indexing" || InfoState == "refreshing" ? ManifestId : "", ["clientVersion"] = Version, ["buildId"] = BuildId.ToString(), ["totalBytes"] = 1, ["fileCount"] = 1, ["message"] = "" };
+                if (IndexStale) body["indexStale"] = true;
                 if (SteamInfo != null) body["steam"] = SteamInfo;
                 var json = JsonSerializer.Serialize(body);
                 Send(res, 200, Encoding.UTF8.GetBytes(json), false);
@@ -355,6 +357,16 @@ internal static partial class UpdateSelfCheck
         // server answers
         fake.InfoStatus = 503; Check((await Run(fake, exe)).State == UpdateState.ServerUpdating, "server: 503 on info => the server is updating"); fake.InfoStatus = 200;
         fake.InfoState = "refreshing"; Check((await Run(fake, exe)).State == UpdateState.ServerUpdating, "server: state refreshing => the server is updating"); fake.InfoState = "ready";
+        // the server's index is older than its installed game: never "up to date", never an update on offer, a plain message; also when an older server only says refreshing
+        fake.InfoState = "refreshing"; fake.IndexStale = true; var preparing = await Run(fake, exe, full: true);
+        Check(preparing.State == UpdateState.ServerUpdating && preparing.IndexStale && preparing.Headline.Contains("preparing the update for the new build") && !preparing.Headline.Contains("Up to date") && !UpdateGate.CanUpdate(preparing, out _),
+            "server: indexStale (state refreshing, no manifest id) => 'preparing the update for the new build', no update on offer, not up to date, also on a full check");
+        fake.InfoState = "ready"; var readyStale = await Run(fake, exe);
+        Check(readyStale.State == UpdateState.ServerUpdating && readyStale.IndexStale && !UpdateGate.CanUpdate(readyStale, out _), "server: indexStale wins even if the state says ready");
+        fake.IndexStale = false; fake.InfoState = "refreshing"; var oldRefreshing = await Run(fake, exe);
+        Check(oldRefreshing.State == UpdateState.ServerUpdating && !oldRefreshing.IndexStale && oldRefreshing.Headline.Contains("The server is updating the game"), "server: a plain 'refreshing' keeps the old wording");
+        fake.InfoState = "ready";
+        Check((await Run(fake, exe)).State == UpdateState.UpToDate, "server: once the flag is gone the same copy reads up to date again");
         fake.ManifestStatus = 503; Check((await Run(fake, exe)).State == UpdateState.ServerUpdating, "server: 503 on the manifest => the server is updating"); fake.ManifestStatus = 200;
         fake.ManifestStatus = 409; Check((await Run(fake, exe)).State == UpdateState.ServerUpdating, "server: 409 on the manifest => the server is updating"); fake.ManifestStatus = 200;
         fake.ManifestStatus = 410; Check((await Run(fake, exe)).State == UpdateState.ServerUpdating, "server: 410 (the manifest changed) => the server is updating"); fake.ManifestStatus = 200;

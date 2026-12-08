@@ -32,6 +32,7 @@ internal static partial class I18nSelfCheck
         yield return ("Apply.GameRunning", new object[] { busy }, "Close the game or the dedicated server first (" + busy + " is running).");
         yield return ("Apply.NotSignedIn", new object[0], "Sign in on the SKYNET web page first.");
         yield return ("Apply.ServerUpdating", new object[0], "The server is updating the game. Try again in a few minutes.");
+        yield return ("Apply.IndexPreparing", new object[0], "The server is preparing the update for the new build. Try again in a few minutes.");
         yield return ("Apply.NotIndexed", new object[0], "The server has not indexed this game yet.");
         yield return ("Apply.ServerRereading", new object[0], "The server is still re-reading its files. Try again in a few minutes.");
         yield return ("Apply.Notice.Waiting", new object[0], "The server is re-reading its files; waiting for it.");
