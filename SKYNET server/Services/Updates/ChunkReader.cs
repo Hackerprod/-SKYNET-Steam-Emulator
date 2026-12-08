@@ -1,42 +1,10 @@
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Runtime.ExceptionServices;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using SKYNET.Content;
 
 namespace SKYNET_server.Services.Updates;
-
-/// <summary>Windows background mode of the calling thread (low CPU and disk priority); a no-op elsewhere.</summary>
-internal static class BackgroundMode
-{
-    [DllImport("kernel32.dll")]
-    private static extern IntPtr GetCurrentThread();
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool SetThreadPriority(IntPtr thread, int priority);
-
-    private const int Begin = 0x00010000;
-    private const int End = 0x00020000;
-
-    public static bool Enter()
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return false;
-        }
-
-        try { return SetThreadPriority(GetCurrentThread(), Begin); } catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return false; }
-    }
-
-    public static void Leave(bool entered)
-    {
-        if (entered)
-        {
-            SetThreadPriority(GetCurrentThread(), End);
-        }
-    }
-}
 
 /// <summary>
 /// Reads a file in 4 MiB blocks on a reader thread while the calling thread hashes them (bounded queue), so the disk is never idle while a
@@ -71,7 +39,6 @@ internal static class ChunkReader
         Exception? failure = null;
         var reader = new Thread(() =>
         {
-            var background = BackgroundMode.Enter();
             try
             {
                 ReadLoop(stream, length, count, skip, queue, stop.Token);
@@ -86,7 +53,6 @@ internal static class ChunkReader
             }
             finally
             {
-                BackgroundMode.Leave(background);
                 queue.CompleteAdding();
             }
         }) { IsBackground = true, Name = "content-read" };

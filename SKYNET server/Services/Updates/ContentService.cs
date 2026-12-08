@@ -442,7 +442,7 @@ public sealed class ContentService
 
         if (!allowGameOpen && GameOpenFresh(appId, game))
         {
-            return new GameUpdateStartResult(false, "The game or a dedicated server is open. Indexing reads every changed file and slows the disk; close it, or confirm to index anyway.");
+            return new GameUpdateStartResult(false, "The game or a dedicated server is open, so the index is not updated. Close it and press Check.");
         }
 
         var app = Load(appId);
@@ -462,7 +462,7 @@ public sealed class ContentService
             app.Progress = new ContentIndexProgress("scanning", 0, 0, 0, 0);
         }
 
-        var thread = new Thread(() => RunIndex(appId, app, game, previous, cancel, actor)) { IsBackground = true, Name = "content-index", Priority = ThreadPriority.Lowest };
+        var thread = new Thread(() => RunIndex(appId, app, game, previous, cancel, actor)) { IsBackground = true, Name = "content-index" };
         lock (app.Sync)
         {
             app.Thread = thread;
@@ -613,15 +613,15 @@ public sealed class ContentService
     private void RunIndex(uint appId, AppState app, GameUpdateApp game, ContentManifest? previous, CancellationTokenSource cancel, AdminActor actor)
     {
         var started = Stopwatch.StartNew();
-        var background = BackgroundMode.Enter();
-
         var kind = "failure";
         string message;
         try
         {
             var cachePath = Path.Combine(Folder(appId), VpkCacheFile);
+            var loadedCache = VpkCache.Load(cachePath);
+            var damagedCache = loadedCache == null && File.Exists(cachePath);
             var result = ContentIndexer.Run(appId, game.InstallRoot, previous, () => _version(appId), p => { lock (app.Sync) app.Progress = p; },
-                () => cancel.IsCancellationRequested || _stopping.IsCancellationRequested, _now(), VpkCache.Load(cachePath));
+                () => cancel.IsCancellationRequested || _stopping.IsCancellationRequested, _now(), loadedCache);
             var seconds = (int)started.Elapsed.TotalSeconds;
             message = $"Indexed {result.Manifest.Files.Count} files ({result.Hashed} read, {result.Reused} unchanged).";
             if (result.ReusedBytes > 0)
@@ -638,7 +638,7 @@ public sealed class ContentService
             }
 
             Publish(appId, app, result.Manifest, seconds, message);
-            SaveVpkCache(appId, result.Cache, cachePath);
+            SaveVpkCache(appId, result.Cache, cachePath, damagedCache);
             _logger.LogInformation("content index: {Files} files, {Read} MB read, {Reused} MB reused from VPK checksums", result.Manifest.Files.Count, result.ReadBytes / (1024 * 1024), result.ReusedBytes / (1024 * 1024));
             kind = "success";
         }
@@ -661,7 +661,6 @@ public sealed class ContentService
         }
         finally
         {
-            BackgroundMode.Leave(background);
 
             lock (app.Sync)
             {
@@ -681,7 +680,7 @@ public sealed class ContentService
     private const string VpkCacheFile = "vpk-cache.json.gz";
 
     // The cache of the index just published (written whole, only after a completed index; a cancelled or failed run leaves the previous file). Losing it only costs a full read next time.
-    private void SaveVpkCache(uint appId, VpkCache? cache, string path)
+    private void SaveVpkCache(uint appId, VpkCache? cache, string path, bool damaged)
     {
         try
         {
@@ -689,6 +688,10 @@ public sealed class ContentService
             {
                 Directory.CreateDirectory(Folder(appId));
                 cache.Save(path);
+            }
+            else if (damaged)
+            {
+                File.Delete(path); // an unreadable cache is replaced by the new one, or removed when this run has none
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
