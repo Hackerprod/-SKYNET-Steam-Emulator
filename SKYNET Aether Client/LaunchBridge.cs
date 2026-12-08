@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using SKYNET.Client.Models;
+using SKYNET.Client.Services;
 
 namespace SKYNET.Aether.Client;
 
@@ -11,20 +12,22 @@ internal sealed class GameRun
     public required string GameId { get; init; }
     public required string Name { get; init; }
     public required string ExePath { get; init; }
-    public required bool IsX64 { get; init; }
     public required Process Launcher { get; init; }
+    /// <summary>File the launcher writes the game pid to (--report-pid); unique per run.</summary>
+    public required string ReportFile { get; init; }
     // Written on a pool thread, read on the UI thread: GameStartTicks is written first, then the volatile GamePid publishes both.
     public volatile int GamePid;
     public long GameStartTicks;
     public volatile bool Stopping;
+    /// <summary>Why STOP will never be available for this run (the reported process is not the game exe); null while it can still become available.</summary>
+    public volatile string? StopBlocked;
 }
 
 /// <summary>
-/// Starts games through the existing launcher CLI (`--launch &lt;id&gt;`, never `--pid-file`: the launcher stays alive as
-/// observer) and stops them. "Launcher process exited" means "game exited". The game pid is found as the child of the
-/// launcher process whose image is the game's exe, and only for x64 games (an x86 game may be created by the
-/// EasyHook32 helper service, so its parent is not guaranteed); until the launcher offers --report-pid, STOP is
-/// therefore only available for x64 games.
+/// Starts games through the existing launcher CLI (`--launch &lt;id&gt; --report-pid &lt;file&gt;`, never `--pid-file`: the
+/// launcher stays alive as observer) and stops them. "Launcher process exited" means "game exited". The game pid comes
+/// from the launcher itself through the report file, for x64 and x86 games alike; STOP only acts on a pid whose image is
+/// the game's exe. Closing this client does not touch a running launcher or game: the launcher owns the game.
 /// </summary>
 internal sealed class LaunchBridge
 {
@@ -33,8 +36,11 @@ internal sealed class LaunchBridge
 
     /// <summary>Raised on a pool thread when a run ended: (run, launcher exit code).</summary>
     public event Action<GameRun, int>? RunEnded;
-    /// <summary>Raised on a pool thread when the state of a run changed (game pid found).</summary>
+    /// <summary>Raised on a pool thread when the state of a run changed (game pid reported, or STOP ruled out).</summary>
     public event Action? RunChanged;
+
+    /// <summary>Folder of the report files, inside the client data folder (one test boundary: SKYNET_CLIENT_DIR).</summary>
+    public static string RunDir => Path.Combine(ConfigStore.RootDir, "aether-run");
 
     public static string? FindLauncher()
     {
@@ -62,6 +68,8 @@ internal sealed class LaunchBridge
         var launcher = FindLauncher();
         if (launcher is null) return "Launcher not found (set SKYNET_LAUNCHER_EXE)";
 
+        // A name nobody else uses and this client never reuses: the file cannot be stale, and a reader of the exact name never sees a partial pid.
+        var reportFile = Path.Combine(RunDir, Guid.NewGuid().ToString("N") + ".pid");
         var psi = new ProcessStartInfo(launcher)
         {
             UseShellExecute = false,
@@ -70,6 +78,8 @@ internal sealed class LaunchBridge
         };
         psi.ArgumentList.Add("--launch");
         psi.ArgumentList.Add(game.Id);
+        psi.ArgumentList.Add("--report-pid");
+        psi.ArgumentList.Add(reportFile);
 
         Process proc;
         try { proc = Process.Start(psi) ?? throw new InvalidOperationException("no process"); }
@@ -80,8 +90,8 @@ internal sealed class LaunchBridge
             GameId = game.Id,
             Name = game.Name,
             ExePath = game.ExecutablePath,
-            IsX64 = ProcessTools.IsX64Image(game.ExecutablePath),
             Launcher = proc,
+            ReportFile = reportFile,
         };
         lock (_gate) _runs[game.Id] = run;
 
@@ -91,48 +101,90 @@ internal sealed class LaunchBridge
             int code;
             try { code = proc.ExitCode; } catch { code = -1; }
             lock (_gate) _runs.Remove(game.Id);
+            DeleteReportFiles(run);
             RunEnded?.Invoke(run, code);
         };
-        _ = Task.Run(() => WatchChild(run));
+        _ = Task.Run(() => WaitForReport(run));
         return null;
     }
 
-    private void WatchChild(GameRun run)
+    private static void DeleteReportFiles(GameRun run)
     {
-        if (!run.IsX64) return;
-        var deadline = DateTime.UtcNow.AddMinutes(2);
+        foreach (var f in new[] { run.ReportFile, run.ReportFile + ".tmp" })
+            try { File.Delete(f); } catch { /* best effort: the name is unique, nothing reads it again */ }
+    }
+
+    /// <summary>
+    /// Waits for the launcher's report file (200 ms poll, no time cap: the launcher resolves the session, which can include
+    /// LAN discovery, before it launches; the only bound is the launcher exiting). Then checks that the reported process is the game exe.
+    /// </summary>
+    private void WaitForReport(GameRun run)
+    {
         try
         {
-            while (DateTime.UtcNow < deadline && !run.Launcher.HasExited)
+            string? text = null;
+            while (text is null)
             {
-                foreach (var pid in ProcessTools.ChildrenOf(run.Launcher.Id))
+                if (File.Exists(run.ReportFile))
                 {
-                    if (!string.Equals(ProcessTools.ImagePath(pid), run.ExePath, StringComparison.OrdinalIgnoreCase)) continue;
-                    try
-                    {
-                        using var p = Process.GetProcessById(pid);
-                        run.GameStartTicks = p.StartTime.Ticks;
-                    }
-                    catch { continue; }
-                    run.GamePid = pid;
-                    RunChanged?.Invoke();
-                    return;
+                    try { text = File.ReadAllText(run.ReportFile).Trim(); }
+                    catch (IOException) { /* the launcher's move or a scanner still holds it: look again */ }
+                    catch (UnauthorizedAccessException) { }
+                    if (text is not null) break;
                 }
-                Thread.Sleep(400);
+                if (run.Launcher.HasExited) return;
+                Thread.Sleep(200);
             }
+
+            if (!int.TryParse(text, out var pid) || pid <= 0)
+            {
+                run.StopBlocked = "the launcher reported an unreadable game pid; STOP is not available for this game";
+                RunChanged?.Invoke();
+                return;
+            }
+
+            var image = ProcessTools.ImagePath(pid);
+            if (image is null)
+            {
+                run.StopBlocked = "the reported game process cannot be inspected (it may have exited); STOP is not available for this game";
+                RunChanged?.Invoke();
+                return;
+            }
+            if (!SamePath(image, run.ExePath))
+            {
+                run.StopBlocked = $"the reported process is not the game exe ({Path.GetFileName(image)}); STOP is not available for this game";
+                RunChanged?.Invoke();
+                return;
+            }
+
+            try
+            {
+                using var p = Process.GetProcessById(pid);
+                run.GameStartTicks = p.StartTime.Ticks;
+            }
+            catch (ArgumentException) { return; }   // exited meanwhile; the launcher exit ends the run
+            catch (InvalidOperationException) { return; }
+            run.GamePid = pid;
+            RunChanged?.Invoke();
         }
         catch { /* the launcher exited meanwhile */ }
+    }
+
+    private static bool SamePath(string a, string b)
+    {
+        try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
+        catch (ArgumentException) { return false; }
     }
 
     /// <summary>Why STOP is unavailable for this game, or null when it can be used.</summary>
     public static string? StopUnavailableReason(GameRun run)
     {
-        if (!run.IsX64) return "STOP is not available for 32-bit games yet (needs launcher --report-pid)";
-        if (run.GamePid == 0) return "Waiting for the game process";
+        if (run.StopBlocked is { } blocked) return blocked;
+        if (run.GamePid == 0) return "Waiting for the launcher to report the game process (STOP needs a launcher with --report-pid)";
         return null;
     }
 
-    /// <summary>STOP: CloseMainWindow, 1.5 s, Kill; by the pid found as the launcher's child, never by name.</summary>
+    /// <summary>STOP: CloseMainWindow, 1.5 s, Kill; by the pid the launcher reported (image checked), never by name.</summary>
     public void Stop(GameRun run)
     {
         if (StopUnavailableReason(run) is not null || run.Stopping) return;
@@ -154,54 +206,10 @@ internal sealed class LaunchBridge
 
 internal static class ProcessTools
 {
-    /// <summary>True when the PE header of the exe says x64 (machine 0x8664).</summary>
-    public static bool IsX64Image(string path)
-    {
-        try
-        {
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var br = new BinaryReader(fs);
-            if (br.ReadUInt16() != 0x5A4D) return false;
-            fs.Position = 0x3C;
-            var pe = br.ReadInt32();
-            fs.Position = pe;
-            if (br.ReadUInt32() != 0x00004550) return false;
-            return br.ReadUInt16() == 0x8664;
-        }
-        catch { return false; }
-    }
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct ProcessEntry32
-    {
-        public int dwSize, cntUsage, th32ProcessID;
-        public IntPtr th32DefaultHeapID;
-        public int th32ModuleID, cntThreads, th32ParentProcessID, pcPriClassBase, dwFlags;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile;
-    }
-
-    [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool Process32FirstW(IntPtr snap, ref ProcessEntry32 e);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool Process32NextW(IntPtr snap, ref ProcessEntry32 e);
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool QueryFullProcessImageNameW(IntPtr h, uint flags, char[] buf, ref int size);
-
-    public static List<int> ChildrenOf(int parentPid)
-    {
-        var result = new List<int>();
-        var snap = CreateToolhelp32Snapshot(0x2, 0);
-        if (snap == IntPtr.Zero || snap == new IntPtr(-1)) return result;
-        try
-        {
-            var e = new ProcessEntry32 { dwSize = Marshal.SizeOf<ProcessEntry32>() };
-            for (var ok = Process32FirstW(snap, ref e); ok; ok = Process32NextW(snap, ref e))
-                if (e.th32ParentProcessID == parentPid) result.Add(e.th32ProcessID);
-        }
-        finally { CloseHandle(snap); }
-        return result;
-    }
 
     public static string? ImagePath(int pid)
     {
