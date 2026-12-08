@@ -415,6 +415,9 @@
   <data name="Js.Admin.Content.StateError" xml:space="preserve"><value>Falló</value></data>
   <data name="Js.Admin.Content.UpdateRunning" xml:space="preserve"><value>Hay una actualización del juego en curso; los launchers esperan.</value></data>
   <data name="Js.Admin.Content.GameChanged" xml:space="preserve"><value>El juego cambió; vuelve a generar el índice.</value></data>
+  <data name="Js.Admin.Content.StateOutOfDate" xml:space="preserve"><value>Anterior al juego</value></data>
+  <data name="Js.Admin.Content.OutOfDateRegenerating" xml:space="preserve"><value>El índice es anterior a la versión instalada ({0} frente a {1}); se está regenerando. Los launchers esperan a que termine.</value></data>
+  <data name="Js.Admin.Content.OutOfDatePending" xml:space="preserve"><value>El índice es anterior a la versión instalada ({0} frente a {1}) y los launchers esperan. Vuelve a generar el índice.</value></data>
   <data name="Js.Admin.Content.FilesOne" xml:space="preserve"><value>{0} archivo</value></data>
   <data name="Js.Admin.Content.FilesOther" xml:space="preserve"><value>{0} archivos</value></data>
   <data name="Js.Admin.Content.None" xml:space="preserve"><value>ninguno</value></data>

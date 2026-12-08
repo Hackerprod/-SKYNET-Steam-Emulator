@@ -415,6 +415,9 @@
   <data name="Js.Admin.Content.StateError" xml:space="preserve"><value>Failed</value></data>
   <data name="Js.Admin.Content.UpdateRunning" xml:space="preserve"><value>A game update is running; launchers wait.</value></data>
   <data name="Js.Admin.Content.GameChanged" xml:space="preserve"><value>The game changed; rebuild the index.</value></data>
+  <data name="Js.Admin.Content.StateOutOfDate" xml:space="preserve"><value>Older than the game</value></data>
+  <data name="Js.Admin.Content.OutOfDateRegenerating" xml:space="preserve"><value>The index is older than the installed build ({0} vs {1}); regenerating. Launchers wait until it is done.</value></data>
+  <data name="Js.Admin.Content.OutOfDatePending" xml:space="preserve"><value>The index is older than the installed build ({0} vs {1}) and launchers wait. Rebuild the index.</value></data>
   <data name="Js.Admin.Content.FilesOne" xml:space="preserve"><value>{0} file</value></data>
   <data name="Js.Admin.Content.FilesOther" xml:space="preserve"><value>{0} files</value></data>
   <data name="Js.Admin.Content.None" xml:space="preserve"><value>none</value></data>

@@ -162,6 +162,7 @@
         window.onUpdateAction = function (data) {
             if (data && data.message) { showToast(data.message, data.success ? 'success' : 'error'); }
             if (data && data.status) { window.renderUpdate(data.status); }
+            if (data && data.content && window.renderContent) { window.renderContent(data.content); }
         };
 
         wasRunning = !!initial.running;

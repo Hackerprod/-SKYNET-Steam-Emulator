@@ -64,8 +64,12 @@
         window.renderContent = function (s) {
             if (!s) { return; }
             var names = { ready: SN.t('Js.Admin.Content.StateReady'), indexing: SN.t('Js.Admin.Content.StateIndexing'), refreshing: SN.t('Js.Admin.Content.StateRefreshing'), unavailable: SN.t('Js.Admin.Content.StateUnavailable'), error: SN.t('Js.Admin.Content.StateError') };
-            $('ctnState').textContent = names[s.state] || s.state;
-            $('ctnStateDetail').textContent = s.state === 'refreshing' ? (s.updateRunning ? SN.t('Js.Admin.Content.UpdateRunning') : SN.t('Js.Admin.Content.GameChanged')) : '';
+            $('ctnState').textContent = s.outOfDate && !s.updateRunning ? SN.t('Js.Admin.Content.StateOutOfDate') : (names[s.state] || s.state);
+            var ver = function (build, version) { return build && build !== '0' ? build : version; };
+            $('ctnStateDetail').textContent = s.state !== 'refreshing' ? ''
+                : s.updateRunning ? SN.t('Js.Admin.Content.UpdateRunning')
+                : s.outOfDate ? SN.t(s.indexing ? 'Js.Admin.Content.OutOfDateRegenerating' : 'Js.Admin.Content.OutOfDatePending', ver(s.buildId, s.clientVersion), ver(s.installedBuildId, s.installedClientVersion))
+                : SN.t('Js.Admin.Content.GameChanged');
             $('ctnPublished').textContent = s.published ? SN.t(s.fileCount === 1 ? 'Js.Admin.Content.FilesOne' : 'Js.Admin.Content.FilesOther', s.fileCount) : SN.t('Js.Admin.Content.None');
             $('ctnPublishedDetail').textContent = s.published
                 ? gb(s.totalBytes) + ' | ' + (s.durationSeconds ? SN.t('Js.Admin.Content.BuiltIn', SN.t('Js.Admin.Content.Built', s.indexedAt), dur(s.durationSeconds)) : SN.t('Js.Admin.Content.Built', s.indexedAt)) + (s.clientVersion ? ' | ' + SN.t('Js.Admin.Content.ClientVersion', s.clientVersion) : '')
