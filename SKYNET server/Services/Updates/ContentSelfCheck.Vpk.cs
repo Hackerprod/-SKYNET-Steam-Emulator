@@ -154,7 +154,7 @@ public static partial class ContentSelfCheck
             "vpk: a v2 directory gives the ranges, their MD5s and the size each archive must have");
 
         var flagged = VpkDirectory.TryParse(VpkDir(archives, 0x10000), out var f, out _);
-        check(flagged && f!.Archives.ContainsKey(0) && f.Archives.ContainsKey(3) && f.Archives.Count == 2, "vpk: the 0x10000 flag on an archive number is masked off");
+        check(flagged && f!.Archives.Count == 0 && f.Extent.Count == 0, "vpk: entries carrying the 0x10000 flag do not describe their chunk (as in the real directory): they are ignored");
 
         var bad = new List<byte[]>
         {
@@ -250,7 +250,8 @@ public static partial class ContentSelfCheck
             var f1 = VpkRun(rootFlag, null, null);
             Touch(rootFlag);
             var f2 = VpkRun(rootFlag, f1.Manifest, f1.Cache);
-            check(f2.ReusedBytes == total && f2.Cache != null, "vpk reuse: directory entries carrying the 0x10000 flag are matched to their archive");
+            check(f2.ReusedBytes == 0 && f2.BytesHashed >= total && f2.Cache != null && SameManifest(f2, VpkRun(rootFlag, null, null)),
+                "vpk reuse: archives whose directory entries carry the 0x10000 flag are read normally and never reused");
 
             // a directory that cannot be trusted: everything is read, the manifest is the same
             foreach (var (name, directory) in new (string, byte[])[]
@@ -305,6 +306,10 @@ public static partial class ContentSelfCheck
             var cutFile = File.ReadAllBytes(cachePath);
             File.WriteAllBytes(Path.Combine(work, "cut.gz"), cutFile.AsSpan(0, cutFile.Length / 2).ToArray());
             var cut = VpkCache.Load(Path.Combine(work, "cut.gz"));
+            var nullFields = VpkCache.Load(Gz("{\"v\":1,\"chunkSize\":1048576,\"files\":[{\"n\":null,\"s\":100,\"m\":null,\"h\":null}]}"));
+            var nullList = VpkCache.Load(Gz("{\"v\":1,\"chunkSize\":1048576,\"files\":null}"));
+            var wrongTypes = VpkCache.Load(Gz("{\"v\":\"1\",\"chunkSize\":1048576,\"files\":[1,2]}"));
+            check(nullFields == null && nullList == null && wrongTypes == null, "vpk cache: null names, null checksums, a null list and wrong value types read as no cache, never an exception");
             check(missingCache == null && junk == null && oldFormat == null && otherChunk == null && wrongLengths == null && cut == null, "vpk cache: missing, garbage, an old format, another chunk size, wrong lengths and a truncated file all read as no cache");
             var noCache = VpkRun(root, null, junk);
             Touch(root);
@@ -378,6 +383,13 @@ public static partial class ContentSelfCheck
             content.CancelIndex(570);
             content.IndexThread(570)?.Join(30000);
             check(VpkCache.Load(cachePath) is { Files.Count: 2 } && !File.Exists(cachePath + ".tmp"), "vpk service: cancelling an index never leaves a half-written cache");
+
+            // a damaged cache file is read as no cache (a full read) and replaced by the next completed index
+            File.WriteAllText(cachePath, "{\"v\":1,\"files\":[{\"n\":null}]}");
+            Touch(rig.Root);
+            content.StartIndex(570, false, Alice);
+            content.IndexThread(570)?.Join(30000);
+            check(content.GetSnapshot(570).State == "ready" && VpkCache.Load(cachePath) is { Files.Count: 2 }, "vpk service: a damaged cache file costs a full read and is replaced by the new cache");
         }
         finally
         {

@@ -78,7 +78,15 @@ public sealed class VpkDirectory
         var ambiguous = new HashSet<(int, uint)>();
         for (var at = (int)sumsStart; at < sumsStart + sums; at += EntrySize)
         {
-            var archive = (int)(BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(at)) & 0xFFFF);
+            var archiveField = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(at));
+            if (archiveField > 0xFFFF)
+            {
+                // Entries carrying the 0x10000 flag (about half of the game's archives) do not describe the MD5 of the chunk at that offset of that archive
+                // (checked on the real directory); nothing is known about what they hash, so their archives are always read.
+                continue;
+            }
+
+            var archive = (int)archiveField;
             var offset = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(at + 4));
             var length = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(at + 8));
             if (length == 0)
@@ -177,8 +185,10 @@ public sealed class VpkCache
 
             return cache;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or FormatException or KeyNotFoundException or InvalidOperationException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // whatever is wrong with the file (a null field, a wrong type, bad base64, a damaged gzip): there is no cache
+
             return null;
         }
     }
