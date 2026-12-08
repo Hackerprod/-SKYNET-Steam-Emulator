@@ -49,7 +49,9 @@ internal static class ServerStatus
                 return new ServerStatusResult(ServerState.Error, "", "", false, null, false, null, 0, "config.json unreadable: " + ex.Message);
             }
 
-            var configured = cfg.ServerUrl ?? "";
+            if (string.IsNullOrWhiteSpace(cfg.ServerUrl))
+                return new ServerStatusResult(ServerState.Error, "", "", false, null, false, null, 0, "config.json has no server URL (serverUrl is missing or empty); set it in the launcher");
+            var configured = cfg.ServerUrl;
             var url = await Client.EnsureServerAsync(cfg).ConfigureAwait(false);   // may replace cfg.ServerUrl in memory
             if (url is null)
                 return new ServerStatusResult(cfg.AutoDiscoverServer ? ServerState.NotFound : ServerState.Unreachable,
