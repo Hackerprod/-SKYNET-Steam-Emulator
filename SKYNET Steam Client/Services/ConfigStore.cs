@@ -1,7 +1,21 @@
+using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using SKYNET.Client.Models;
 
 namespace SKYNET.Client.Services;
+
+public enum ConfigWriteStatus { Ok, Busy, Unreadable, Failed }
+
+/// <summary>Outcome of <see cref="ConfigStore.Mutate"/>. The stamp is config.json's last-write ticks and length taken inside the lock after a successful write.</summary>
+public sealed class ConfigWriteResult
+{
+    public ConfigWriteStatus Status { get; set; }
+    public string? Message { get; set; }
+    public long StampTicks { get; set; }
+    public long StampLength { get; set; }
+    public bool Ok => Status == ConfigWriteStatus.Ok;
+}
 
 /// <summary>Loads and saves <see cref="AppConfig"/> to %AppData%\SKYNET\client\config.json.</summary>
 public sealed class ConfigStore
@@ -50,7 +64,10 @@ public sealed class ConfigStore
         {
             if (File.Exists(ConfigPath))
             {
-                var json = File.ReadAllText(ConfigPath);
+                // Two attempts: a read that hits the instant of a Mutate's File.Replace fails once and must not turn into defaults (a --launch would exit 2).
+                string json;
+                try { json = File.ReadAllText(ConfigPath); }
+                catch (IOException) { System.Threading.Thread.Sleep(25); json = File.ReadAllText(ConfigPath); }
                 Config = JsonSerializer.Deserialize<AppConfig>(json, JsonOpts) ?? new AppConfig();
             }
             else
@@ -77,5 +94,120 @@ public sealed class ConfigStore
             else File.Move(tmp, ConfigPath);
         }
         catch { /* best-effort persistence */ }
+    }
+
+    // ---- Safe write path: read-modify-write under a file lock (client and every headless launcher; net472 APIs only) ----
+
+    private static string LockPath => Path.Combine(RootDir, "config.json.lock");
+
+    /// <summary>config.json last-write ticks and length; (0, -1) when the file is missing or cannot be read.</summary>
+    public static (long Ticks, long Length) Stamp()
+    {
+        try
+        {
+            var fi = new FileInfo(ConfigPath);
+            return fi.Exists ? (fi.LastWriteTimeUtc.Ticks, fi.Length) : (0, -1);
+        }
+        catch { return (0, -1); }
+    }
+
+    private static bool IsSharing(IOException ex)
+    {
+        var code = ex.HResult & 0xFFFF;
+        return code == 32 || code == 33;   // ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION
+    }
+
+    /// <summary>
+    /// Reads config.json fresh, runs <paramref name="action"/> on it and writes it back, all under <c>config.json.lock</c> (an exclusive file lock
+    /// in the data folder; the OS frees it if the holder dies). The action must be pure: no I/O, no waiting, no nested Mutate. Nothing in memory is
+    /// replaced (a caller that needs its own copy updated sets it itself), so this is safe from a process whose windows hold <see cref="Config"/> objects.
+    /// An unreadable or JSON-null config.json is never overwritten (<see cref="ConfigWriteStatus.Unreadable"/>, action not run).
+    /// A third-party holder of config.json can stall every writer for up to <paramref name="budgetMs"/> (the lock is held during the Replace retries).
+    /// The WPF launcher's whole-file <see cref="Save"/> does not take the lock; the Aether client refuses to write while that launcher runs.
+    /// </summary>
+    public static ConfigWriteResult Mutate(Action<AppConfig> action, int budgetMs = 5000)
+    {
+        var sw = Stopwatch.StartNew();
+        FileStream? lockFile = null;
+        try
+        {
+            try { Directory.CreateDirectory(RootDir); }
+            catch (Exception ex) { return Fail(ConfigWriteStatus.Failed, ex.Message); }
+
+            long deniedAt = -1;
+            while (true)
+            {
+                try { lockFile = new FileStream(LockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); break; }
+                catch (UnauthorizedAccessException ex)
+                {
+                    // Transient AV/reader denial: retried for about 250 ms only, then the OS message.
+                    if (deniedAt < 0) deniedAt = sw.ElapsedMilliseconds;
+                    if (sw.ElapsedMilliseconds - deniedAt >= 250 || sw.ElapsedMilliseconds >= budgetMs) return Fail(ConfigWriteStatus.Failed, ex.Message);
+                }
+                catch (IOException ex) when (IsSharing(ex))
+                {
+                    if (sw.ElapsedMilliseconds >= budgetMs) return Fail(ConfigWriteStatus.Busy, null);
+                }
+                catch (Exception ex) { return Fail(ConfigWriteStatus.Failed, ex.Message); }
+                System.Threading.Thread.Sleep(25);
+            }
+
+            AppConfig cfg;
+            try
+            {
+                if (File.Exists(ConfigPath))
+                {
+                    string json;
+                    using (var fs = new FileStream(ConfigPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    using (var rd = new StreamReader(fs, Encoding.UTF8, true))
+                        json = rd.ReadToEnd();
+                    var parsed = JsonSerializer.Deserialize<AppConfig>(json, JsonOpts);
+                    if (parsed is null) return Fail(ConfigWriteStatus.Unreadable, "config.json is empty or null"); // i18n-ignore: detail text for the log or notice, English by design
+                    cfg = parsed;
+                }
+                else cfg = new AppConfig();
+            }
+            catch (Exception ex) { return Fail(ConfigWriteStatus.Unreadable, ex.Message); }
+            cfg.Games ??= new();
+            cfg.CompatHints ??= new();
+
+            try { action(cfg); }
+            catch (Exception ex) { return Fail(ConfigWriteStatus.Failed, ex.Message); }
+
+            var tmp = ConfigPath + "." + Process.GetCurrentProcess().Id + "." + Guid.NewGuid().ToString("N") + ".tmp";   // never WPF's config.json.tmp
+            try
+            {
+                File.WriteAllText(tmp, JsonSerializer.Serialize(cfg, JsonOpts), new UTF8Encoding(false));
+                long replaceDeniedAt = -1;
+                while (true)
+                {
+                    try
+                    {
+                        if (File.Exists(ConfigPath)) File.Replace(tmp, ConfigPath, null);
+                        else File.Move(tmp, ConfigPath);
+                        break;
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                        if (replaceDeniedAt < 0) replaceDeniedAt = sw.ElapsedMilliseconds;
+                        if (sw.ElapsedMilliseconds - replaceDeniedAt >= 250 || sw.ElapsedMilliseconds >= budgetMs) throw;
+                    }
+                    catch (IOException ex) when (IsSharing(ex))
+                    {
+                        // A reader without FileShare.Delete (antivirus, the launcher's File.ReadAllText): retry inside the budget.
+                        if (sw.ElapsedMilliseconds >= budgetMs) return Fail(ConfigWriteStatus.Busy, null);
+                    }
+                    System.Threading.Thread.Sleep(25);
+                }
+            }
+            catch (Exception ex) { return Fail(ConfigWriteStatus.Failed, ex.Message); }
+            finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
+
+            var (ticks, len) = Stamp();
+            return new ConfigWriteResult { Status = ConfigWriteStatus.Ok, StampTicks = ticks, StampLength = len };
+        }
+        finally { lockFile?.Dispose(); }
+
+        static ConfigWriteResult Fail(ConfigWriteStatus s, string? m) => new() { Status = s, Message = m };
     }
 }

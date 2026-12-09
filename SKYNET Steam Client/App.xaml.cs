@@ -292,6 +292,8 @@ public partial class App : Application
             }
             LogToFile($"resolved game: {game.Name} appId={game.AppId} role={request.Options.Role} exe={game.ExecutablePath}");
 
+            var urlBeforeResolve = Store.Config.ServerUrl;
+            var libraryGameId = Store.Config.Games.Any(g => g.Id == game.Id) ? game.Id : null;   // a raw exe outside the library writes nothing but the URL
             WebUser? user = null;
             try
             {
@@ -302,16 +304,19 @@ public partial class App : Application
             catch (Exception ex) { LogToFile($"session error: {ex.Message}"); }
 
             var result = Launcher.Launch(game, Store.Config, user, request.ExtraArguments, request.Options);
-            Store.Save();
+            // Nothing is saved with the whole-file Save here: PersistLaunchAsync writes only what this launch changed, under the config lock.
+            var urlChanged = Store.Config.ServerUrl != urlBeforeResolve ? Store.Config.ServerUrl : null;
             if (!result.Success)
             {
                 LogToFile($"launch FAILED: {result.Error}");
+                await PersistLaunchAsync(urlChanged, null, default, 0);
                 Shutdown(1);
                 return;
             }
 
             LogToFile($"launched pid={result.Process!.Id}");
 
+            // The pid is known: the supervisor contract (report-pid, pid-file) comes first, the config write after it.
             if (!string.IsNullOrWhiteSpace(request.ReportPidFile))
                 WriteReportedPid(request.ReportPidFile!, result.Process.Id);
 
@@ -320,10 +325,12 @@ public partial class App : Application
             if (!string.IsNullOrWhiteSpace(request.PidFile))
             {
                 File.WriteAllText(request.PidFile, result.Process.Id.ToString());
+                await PersistLaunchAsync(urlChanged, libraryGameId, game.LastPlayedUtc ?? DateTimeOffset.UtcNow, game.AppId);
                 Shutdown(0);
                 return;
             }
 
+            await PersistLaunchAsync(urlChanged, libraryGameId, game.LastPlayedUtc ?? DateTimeOffset.UtcNow, game.AppId);
             LogToFile("waiting for exit...");
             await Task.Run(() => result.Process.WaitForExit());
             LogToFile("game exited.");
@@ -334,6 +341,26 @@ public partial class App : Application
             LogToFile($"UNHANDLED: {ex}");
             Shutdown(3);
         }
+    }
+
+    /// <summary>
+    /// Persists what a headless launch changed through <see cref="ConfigStore.Mutate"/> (read fresh, modify, write, under the config lock): the discovered
+    /// server URL, and for a library game its last-played time and resolved AppId. A failure is only logged; it never fails the launch or changes an exit code.
+    /// </summary>
+    private static async Task PersistLaunchAsync(string? url, string? gameId, DateTimeOffset at, uint appId)
+    {
+        if (url == null && gameId == null) return;
+        try
+        {
+            var r = await Task.Run(() => ConfigStore.Mutate(c =>
+            {
+                if (url != null) c.ServerUrl = url;
+                var g = gameId == null ? null : c.Games.FirstOrDefault(x => x.Id == gameId);   // a game the client removed meanwhile is not found
+                if (g != null) { g.LastPlayedUtc = at; if (g.AppId == 0) g.AppId = appId; }
+            }));
+            if (!r.Ok) LogToFile($"config not saved: {r.Status} {r.Message}");
+        }
+        catch (Exception ex) { LogToFile($"config not saved: {ex.Message}"); }
     }
 
     private static GameEntry? ResolveGame(string target)

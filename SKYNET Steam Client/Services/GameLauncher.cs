@@ -251,7 +251,14 @@ public sealed class GameLauncher
                 if (changed)
                 {
                     if (hint.InjectAfterModules.Count == 0 && !app.CompatHints.ContainsKey(key)) { /* no entry and none cached: nothing to remember */ }
-                    else { app.CompatHints[key] = hint; App.Store.Save(); }
+                    else
+                    {
+                        // The in-memory hint stays; the file write is a short read-modify-write under the config lock (this runs on the WPF UI thread through PlayFlow, next to a 1 s call).
+                        app.CompatHints[key] = hint;
+                        var saved = hint;
+                        var r = ConfigStore.Mutate(c => c.CompatHints[key] = saved, budgetMs: 1000);
+                        if (!r.Ok) App.LogToFile($"config not saved (compat hint): {r.Status} {r.Message}"); // i18n-ignore: launcher.log line, English by design
+                    }
                 }
             }
             else if (app.CompatHints != null && app.CompatHints.TryGetValue(key, out var cached)) hint = cached;

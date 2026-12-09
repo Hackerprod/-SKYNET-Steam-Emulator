@@ -191,10 +191,12 @@ public sealed class ServerClient
     /// Best-effort "launcher closed" notice so friends see us offline right away. Bounded to
     /// about 2 seconds and never throws; a crash falls back to the server's presence timeout.
     /// </summary>
-    public void GoOffline()
+    public void GoOffline() => GoOffline(CurrentToken);
+
+    /// <summary>Takes the session <paramref name="token"/> offline; clears <see cref="CurrentToken"/> only if it still is that token (a newer session stays).</summary>
+    public void GoOffline(string? token)
     {
-        var token = CurrentToken;
-        CurrentToken = null;
+        if (CurrentToken == token) CurrentToken = null;
         if (string.IsNullOrWhiteSpace(token)) return;
         try
         {
