@@ -18,7 +18,7 @@ internal static partial class I18nSelfCheck
     private static readonly string[] TranslatedCs = { "Views/OptionsWindow.xaml.cs", "Views/Dialog.xaml.cs", "Services/TrayIconService.cs", "MainWindow.xaml.cs", "Views/GameSettingsWindow.xaml.cs", "Views/PlayFlow.cs" };
     private static readonly string[] TranslatedVmCs = { "ViewModels/GameCardVm.cs", "ViewModels/UserItemVm.cs", "ViewModels/AdminOverviewVm.cs" };
     // Texts that are the same in both languages on purpose (names, file names, a word that is identical in Spanish).
-    private static readonly HashSet<string> SameInBoth = new() { "Common.No", "Settings.IniHeader", "Hs.Basis.Verified", "Upd.Speed", "Library.Sort.AppId", "Card.AppId", "User.App", "Problem.HeadNoConf" };
+    private static readonly HashSet<string> SameInBoth = new() { "Common.No", "Settings.IniHeader", "Hs.Basis.Verified", "Upd.Speed", "Library.Sort.AppId", "Card.AppId", "User.App", "Problem.HeadNoConf", "Client.Server.Error", "Client.Server.ErrorAt", "Client.Admin.RoleAdmin" };
 
     private static readonly Regex KeyLiteral = new("\"[A-Z][A-Za-z0-9]*(?:\\.[A-Za-z0-9]+)+\"");
 
@@ -119,6 +119,11 @@ internal static partial class I18nSelfCheck
         var skip = new[] { Path.Combine("bin", ""), Path.Combine("obj", "") };
         var files = Directory.EnumerateFiles(src, "*.*", SearchOption.AllDirectories)
             .Where(f => (f.EndsWith(".cs") || f.EndsWith(".xaml")) && !f.Substring(src.Length).Split(Path.DirectorySeparatorChar).Any(seg => seg == "bin" || seg == "obj")).ToList();
+        // The Aether client (sibling folder, when present) uses the Client.* keys of the same tables: its sources count as users, and a key it misses is caught too.
+        var aether = Path.Combine(Path.GetFullPath(Path.Combine(src, "..")), "SKYNET Aether Client");
+        var aetherFound = Directory.Exists(aether);
+        if (aetherFound)
+            files.AddRange(Directory.EnumerateFiles(aether, "*.cs", SearchOption.AllDirectories).Where(f => !f.Substring(aether.Length).Split(Path.DirectorySeparatorChar).Any(seg => seg == "bin" || seg == "obj")));
         var en = Loc.EnglishTable; var es = Loc.SpanishTable;
         var prefixes = new HashSet<string>(en.Keys.Select(k => k.Split('.')[0]));
         var keyLiteral = new Regex("\"([A-Z][A-Za-z0-9]*(?:\\.[A-Za-z0-9]+)+)\"");
@@ -151,7 +156,7 @@ internal static partial class I18nSelfCheck
             Check(codes.Count >= 3 && unmapped.Count == 0, "scan: every confidence code RunVerdict produces (" + string.Join(", ", codes) + ") has a Spanish word" + (unmapped.Count == 0 ? "" : " (missing: " + string.Join(", ", unmapped) + ")"));
         }
         else Check(false, "scan: RunVerdict.cs not found, the confidence codes could not be read");
-        var orphans = en.Keys.Where(k => !seen.Contains(k) && !used.Contains(k)).ToList();
+        var orphans = en.Keys.Where(k => !seen.Contains(k) && !used.Contains(k) && (aetherFound || !k.StartsWith("Client."))).ToList();   // without the Aether client folder its keys cannot be seen as used
         Check(orphans.Count == 0, "scan: no key of the tables is unused" + (orphans.Count == 0 ? "" : " (unused: " + string.Join(", ", orphans) + ")"));
         Check(en.Keys.All(es.ContainsKey) && es.Keys.All(en.ContainsKey), "tables: the English and Spanish key sets are identical (no orphan Spanish key, no untranslated key)");
         var same = en.Where(kv => es.TryGetValue(kv.Key, out var v) && v == kv.Value && !SameInBoth.Contains(kv.Key)).Select(kv => kv.Key).ToList();
