@@ -162,6 +162,12 @@ internal sealed class LibraryScreen
         _ = ReloadAsync(ownWrite, ++_reloadSeq);
     }
 
+    /// <summary>The reload of a client write as an awaitable: it ends when the games it read are applied (or a newer read took over), so the caller can open a game that was just added. UI thread.</summary>
+    public Task ReloadNowAsync() => ReloadAsync(ownWrite: true, ++_reloadSeq);
+
+    /// <summary>ADD GAME (set by the shell once the flow exists; it needs this screen's reload and status).</summary>
+    internal AddGame? AddFlow { get; set; }
+
     private async Task ReloadAsync(bool ownWrite, int seq)
     {
         var read = await Task.Run(() => ConfigReader.ReadLibrary());
@@ -270,7 +276,12 @@ internal sealed class LibraryScreen
             + "<div class=\"users-box-2\"><i class=\"fas fa-search ui-search-icon\"></i><input type=\"text\" id=\"library-search\" class=\"ui-input ui-input--search\" placeholder=\"" + tip
             + "\" aria-label=\"" + tip + "\" value=\"" + E(_search) + "\" autocomplete=\"off\"");
         w.WriteEventAttribute("oninput", (UiEventHandler)(e => { _search = e.Value ?? ""; _invalidate(); }));
-        w.WriteLiteral("></div></div>");
+        w.WriteLiteral("></div>");
+        // ADD GAME: the launcher's button (the OS file dialog, then the new game's settings); always shown, also with an empty library; dimmed while a dialog is open or the game is being written.
+        var addBusy = AddFlow is null || AddFlow.Busy;
+        w.WriteLiteral("<button id=\"library-add\" class=\"ui-btn ui-btn--primary ui-btn--md" + (addBusy ? " ui-btn--dims\" disabled" : "\""));
+        if (!addBusy) w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _ = AddFlow!.RunAsync(); }));
+        w.WriteLiteral(">" + E(Loc.T("Library.Add")) + "</button></div>");
         ServerStrip(w);
         if (_configError is not null && _configError.Display.Length > 0)
             w.WriteLiteral("<div class=\"ui-alert ui-alert--danger\">" + E(_configError.Display) + "</div>");

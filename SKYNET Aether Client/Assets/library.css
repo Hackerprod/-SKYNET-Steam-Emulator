@@ -5,3 +5,5 @@
 /* Options screen: the server URL field and DETECT in one row (layout only; the field and the button use the server classes). */
 .opt-row { display: flex; flex-direction: row; align-items: center; gap: 12px; }
 .opt-row .ui-input { flex: 1; min-width: 0; }
+/* Game settings: a checkbox row that cannot be pressed (Dump while Diagnose is off); no server class dims a check row. */
+.gs-dim { opacity: .5; }

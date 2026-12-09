@@ -18,56 +18,97 @@ internal sealed record ResetLine(string DescriptionKey, ResetOutcome Outcome, st
     };
 }
 
+/// <summary>Which of the client's two folders a path must be to be deleted.</summary>
+internal enum ResetKind { Temp, Data }
+
 /// <summary>
 /// The launcher's "reset client" (App.ResetClientData): the temporary data folder always, the data folder only when asked. Game files and server data are never touched. The folders are
-/// parameters (the shell passes the real ones, a test its own); nothing else is deleted. A folder that is a drive root, has no parent or is a user or system folder (the profile, Documents,
-/// AppData, Windows, Program Files, the temp folder itself) is refused: a wrong SKYNET_CLIENT_DIR must not become a recursive delete of it. Pool thread.
+/// parameters (the shell passes the real ones, a test its own). Instead of a list of folders that must never be deleted, a folder is deletable only when it IS the expected one, by
+/// construction: the path is canonicalised first (a <c>\\?\</c>, <c>\\?\UNC\</c> or <c>\\.\</c> prefix stripped, then <c>GetFullPath</c>, trailing separators trimmed; it must be a fully
+/// qualified drive or UNC path with a parent), its last name must be <c>SKYNETSteamClient</c> (the temp folder) or <c>client</c> (the data folder, <c>%APPDATA%\SKYNET\client</c>; a
+/// <c>SKYNET_CLIENT_DIR</c> copy must keep that name to be reset), and a data folder that has any content must hold at least one of the client's own files or folders (<c>config.json*</c>,
+/// <c>launcher.log*</c>, <c>aether-client.log*</c>, <c>aether-run</c>, <c>diagnostics</c>): a foreign <c>client</c> folder is refused, but one that holds a <c>config.json</c> is deleted. An empty or missing
+/// folder is fine. The canonical string that was checked is the one that is deleted; a junction or link in that place is removed, never its target's content. Pool thread.
 /// </summary>
 internal static class ClientReset
 {
+    public const string TempLeaf = "SKYNETSteamClient";
+    public const string DataLeaf = "client";
+
     public static List<ResetLine> Run(string tempDir, string dataDir, bool removeConfiguration)
     {
-        var report = new List<ResetLine> { Delete(tempDir, "Reset.TempData") };
-        report.Add(removeConfiguration ? Delete(dataDir, "Reset.ConfigLogs") : new ResetLine("Reset.ConfigLogs", ResetOutcome.Kept));
+        var report = new List<ResetLine> { Delete(tempDir, "Reset.TempData", ResetKind.Temp) };
+        report.Add(removeConfiguration ? Delete(dataDir, "Reset.ConfigLogs", ResetKind.Data) : new ResetLine("Reset.ConfigLogs", ResetOutcome.Kept));
         return report;
     }
 
-    private static ResetLine Delete(string path, string descriptionKey)
+    private static ResetLine Delete(string path, string descriptionKey, ResetKind kind)
     {
-        if (IsUnsafe(path)) return new ResetLine(descriptionKey, ResetOutcome.Refused, path);
+        if (!Check(path, kind, out var canonical)) return new ResetLine(descriptionKey, ResetOutcome.Refused, path);
         try
         {
-            Directory.Delete(path, recursive: true);
+            Directory.Delete(canonical, recursive: true);
             return new ResetLine(descriptionKey, ResetOutcome.Removed);
         }
         catch (DirectoryNotFoundException) { return new ResetLine(descriptionKey, ResetOutcome.NotFound); }
         catch (Exception ex) { return new ResetLine(descriptionKey, ResetOutcome.Failed, ex.Message); }
     }
 
-    /// <summary>True for an empty or relative path, a drive or UNC root, and the folders listed in the class comment.</summary>
-    internal static bool IsUnsafe(string? path)
+    /// <summary>True when <paramref name="path"/> may be deleted as this kind of folder (see the class comment). Touches the disk only to list a data folder's top-level names.</summary>
+    internal static bool IsExpected(string? path, ResetKind kind) => Check(path, kind, out _);
+
+    private static bool Check(string? path, ResetKind kind, out string canonical)
     {
-        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path)) return true;
-        var full = Norm(path);
-        var root = Path.GetPathRoot(Path.GetFullPath(path));
-        if (string.IsNullOrEmpty(root) || string.Equals(root.TrimEnd('\\', '/'), full, StringComparison.OrdinalIgnoreCase) || Directory.GetParent(full) is null) return true;
-        foreach (var f in Protected())
-            if (!string.IsNullOrWhiteSpace(f) && string.Equals(Norm(f), full, StringComparison.OrdinalIgnoreCase)) return true;
-        return false;
+        canonical = "";
+        var full = Canonical(path);
+        if (full is null) return false;
+        var leaf = Path.GetFileName(full);
+        if (!string.Equals(leaf, kind == ResetKind.Temp ? TempLeaf : DataLeaf, StringComparison.OrdinalIgnoreCase)) return false;
+        if (string.IsNullOrEmpty(Path.GetDirectoryName(full))) return false;   // a drive root or a UNC share root has no parent
+        if (kind == ResetKind.Data && !HoldsOnlyOursOrNothing(full)) return false;
+        canonical = full;
+        return true;
     }
 
-    private static string Norm(string p) => Path.GetFullPath(p).TrimEnd('\\', '/');
-
-    private static IEnumerable<string> Protected()
+    /// <summary>The fully qualified path without an extended prefix and without a trailing separator, or null when it is not one (relative, drive-relative, a device name).</summary>
+    internal static string? Canonical(string? path)
     {
-        foreach (var f in new[]
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        try
         {
-            Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.CommonApplicationData,
-            Environment.SpecialFolder.Desktop, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.Windows, Environment.SpecialFolder.System,
-            Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86,
-        })
-            yield return Environment.GetFolderPath(f);
-        yield return Path.GetTempPath();
-        yield return Environment.GetEnvironmentVariable("USERPROFILE") ?? "";
+            var p = StripPrefix(path);
+            if (!Path.IsPathFullyQualified(p)) return null;
+            var full = StripPrefix(Path.GetFullPath(p)).TrimEnd('\\', '/');
+            return full.Length == 0 || !Path.IsPathFullyQualified(full) ? null : full;
+        }
+        catch (Exception) { return null; }
     }
+
+    private static string StripPrefix(string p)
+    {
+        if (p.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) return @"\\" + p[8..];
+        if (p.StartsWith(@"\\?\", StringComparison.Ordinal) || p.StartsWith(@"\\.\", StringComparison.Ordinal)) return p[4..];
+        return p;
+    }
+
+    private static bool HoldsOnlyOursOrNothing(string dir)
+    {
+        try
+        {
+            if (!Directory.Exists(dir)) return true;
+            var any = false;
+            foreach (var entry in Directory.EnumerateFileSystemEntries(dir))
+            {
+                any = true;
+                if (IsOwn(Path.GetFileName(entry))) return true;
+            }
+            return !any;
+        }
+        catch (Exception) { return false; }
+    }
+
+    private static bool IsOwn(string name) =>
+        name.Equals("aether-run", StringComparison.OrdinalIgnoreCase) || name.Equals("diagnostics", StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith("config.json", StringComparison.OrdinalIgnoreCase) || name.StartsWith("launcher.log", StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith("aether-client.log", StringComparison.OrdinalIgnoreCase);
 }

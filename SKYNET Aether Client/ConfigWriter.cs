@@ -46,7 +46,7 @@ internal sealed class ConfigWriter
 
     /// <summary>
     /// Queues <paramref name="action"/> (it sets ABSOLUTE values, never toggles; pure: it runs on a fresh copy of the file). A failure sets the notice
-    /// unless <paramref name="silent"/>; a success clears it. UI thread only.
+    /// unless <paramref name="silent"/>; a success clears it (a silent one does not). UI thread only.
     /// </summary>
     public async Task<WriteOutcome> WriteAsync(Action<AppConfig> action, bool silent = false)
     {
@@ -64,7 +64,7 @@ internal sealed class ConfigWriter
         finally { mine.SetResult(true); }
 
         Pending--;
-        if (outcome.Ok) SetNotice(null);
+        if (outcome.Ok) { if (!silent) SetNotice(null); }   // a silent success is nothing the user did: it must not clear a failure line that was not read yet
         else if (!silent) SetNotice(NoticeFor(outcome));
         Applied?.Invoke(outcome);
         return outcome;

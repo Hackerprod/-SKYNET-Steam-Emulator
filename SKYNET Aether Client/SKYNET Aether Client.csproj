@@ -21,7 +21,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>false</IsPackable>
-    <UseWindowsForms>true</UseWindowsForms> <!-- System.Drawing only: PNG icons -> premultiplied BGRA -->
+    <UseWindowsForms>true</UseWindowsForms> <!-- System.Drawing (PNG icons -> premultiplied BGRA, IconExtractor) and the OS open-file dialog of FilePicker.cs, the only file that names it -->
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AetherEngineRoot Condition="'$(AetherEngineRoot)' == ''">D:\SkynetScratch\aether-client\engine-2f920fb</AetherEngineRoot>
@@ -74,6 +74,7 @@
     <Compile Include="$(LauncherRoot)Services\NetRelayCa.cs" Link="Linked\NetRelayCa.cs" />
     <Compile Include="$(LauncherRoot)Services\PlaySupport.cs" Link="Linked\PlaySupport.cs" />
     <Compile Include="$(LauncherRoot)Services\CliResult.cs" Link="Linked\CliResult.cs" />
+    <Compile Include="$(LauncherRoot)Services\IconExtractor.cs" Link="Linked\IconExtractor.cs" /> <!-- ADD GAME and CHANGE: the exe's icon (System.Drawing + shell32, no WPF type) -->
   </ItemGroup>
 
   <!-- Game updates: the launcher's Services\Updates sources (and the Shared content hashing they use), WPF-free. -->

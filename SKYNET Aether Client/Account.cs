@@ -39,6 +39,12 @@ internal sealed class Account : IAccountView
 
     public Account(AvatarImages avatars) { _avatars = avatars; }
 
+    /// <summary>Seam (bound by the shell to a silent write): a resolve that found another server by discovery reports (the URL its config copy had, the URL found). Null = the URL is not kept.</summary>
+    public Action<string, string>? PersistUrl { get; set; }
+
+    /// <summary>The write of <see cref="PersistUrl"/>: the found URL replaces the stored one only while the file still holds the one the resolve started with (a URL saved in Options meanwhile is never overwritten).</summary>
+    internal static Action<AppConfig> UrlCas(string before, string after) => c => { if (c.ServerUrl == before) c.ServerUrl = after; };
+
     /// <summary>The launcher's server client of this client's session: the PLAY flow and the capture card reach the server through it (<see cref="PlayServer"/>), with <see cref="BaseUrl"/>.</summary>
     public ServerClient Server => _client;
 
@@ -261,8 +267,10 @@ internal sealed class Account : IAccountView
             if (!discover && cfg.ServerUrl != _lastUrl) _client.Configure(cfg.ServerUrl);
             _lastUrl = cfg.ServerUrl;
             _resolvedOnce = true;
+            var before = cfg.ServerUrl;   // this resolve's own copy: the value discovery may replace
 
             var result = await Task.Run(() => _client.ResolveSessionAsync(cfg, presence: true, discover: discover));
+            if (!string.Equals(cfg.ServerUrl, before, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(cfg.ServerUrl)) PersistUrl?.Invoke(before, cfg.ServerUrl);   // a server found by discovery is kept, as the launcher does
             if (_paused || _shutdown)
             {
                 // Signed out while the resolve ran: the session it just made must not stay.

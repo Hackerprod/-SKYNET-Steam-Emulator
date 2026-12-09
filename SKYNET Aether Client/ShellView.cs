@@ -37,13 +37,14 @@ internal sealed class ShellView : UiComponent
     private readonly CapturePanel _capture;
     private readonly OptionsScreen _options;
     private Screen _screenValue = Screen.Library;   // UI thread only
-    /// <summary>The screen shown; leaving Options (by any way) ends its pending read, DETECT and dialogs.</summary>
+    /// <summary>The screen shown; leaving Options or the game settings (by any way) ends their pending reads, DETECT, icon waits and dialogs.</summary>
     private Screen _screen
     {
         get => _screenValue;
         set
         {
             if (_screenValue == Screen.Options && value != Screen.Options) _options.Closed();
+            if (_screenValue == Screen.Game && value != Screen.Game) _detail.Closed();
             _screenValue = value;
         }
     }
@@ -91,7 +92,14 @@ internal sealed class ShellView : UiComponent
                 StateHasChanged();
             },
             () => { Show(Screen.Library); StateHasChanged(); }, StateHasChanged);
-        _detail = new GameScreen(_library, _updates, onPress, StateHasChanged, () => Show(Screen.Library));
+        // Add game and game settings: the one file picker gate (ADD GAME and CHANGE share its busy flag), the real icon extraction and the screens' seams.
+        var picker = new PickGate(new RealFilePicker(), StateHasChanged);
+        _library.AddFlow = new AddGame(writer, picker, IconExtractor.ExtractPng, ConfigWriter.LauncherRunning, _library.ReloadNowAsync, OpenDetail, () => _screen == Screen.Library,
+            _library.SetFlowStatus, StateHasChanged, ms => Task.Delay(ms));
+        var form = new GameForm(writer, _modals, picker, IconExtractor.ExtractPng, id => _updates.IsActive(id) || bridge.Get(id) != null, _updates.IsActive, _updates.Open, _library.GameById,
+            _library.ReloadNowAsync, _library.TryPlayAsync, _library.SetFlowStatus, () => Show(Screen.Library), StateHasChanged, ms => Task.Delay(ms));
+        _detail = new GameScreen(_library, _updates, form, onPress, StateHasChanged, () => Show(Screen.Library));
+        account.PersistUrl = (before, after) => _ = writer.WriteAsync(Account.UrlCas(before, after), silent: true);   // a server found by discovery is kept, as the launcher does
         // A write that worked: its own stamp is known (no second reload from the poll) and the library reads the file once (games only).
         writer.Applied += o => { if (o.Ok) { watcher.Known = (o.StampTicks, o.StampLength); _library.Reload(ownWrite: true); } StateHasChanged(); };
         writer.NoticeChanged += StateHasChanged;

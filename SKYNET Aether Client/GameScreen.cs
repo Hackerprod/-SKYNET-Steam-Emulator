@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using AetherUI.Events;
 using AetherUI.Runtime;
 using SKYNET.Client.Models;
 using SKYNET.Client.Services;
@@ -8,25 +9,30 @@ using SKYNET.Client.Services.Updates;
 namespace SKYNET.Aether.Client;
 
 /// <summary>
-/// The game detail: the launcher's game settings window as a screen, read-only for now (editing is a later slice): the game's executable, AppId and folder, LAUNCH NOW,
-/// the report folder button and, for a game that can be updated, the UPDATES block (CHECK, FULL CHECK, UPDATE, cancel). The block only renders the state of
-/// <see cref="GameUpdates"/>, which owns the operations and outlives this screen. Server markup and classes only; every pressable has a unique id; every text is a
-/// Loc key rendered at draw time and every dynamic string goes through HtmlEncode. UI thread only.
+/// The game settings screen (the launcher's game settings window as a screen; the logic and the values are <see cref="GameForm"/>): display name, executable (read-only field + CHANGE), AppId,
+/// launch arguments, the SKYNET (steam_api.ini) block (server URL, game language, the three flags), the UPDATES block for a game that can be updated (CHECK, FULL CHECK, UPDATE, cancel) fed with
+/// the form's executable and typed AppId, and the footer: the report folder button when one exists, LAUNCH NOW, CANCEL and SAVE. The updates block only renders the state of
+/// <see cref="GameUpdates"/>, which owns the operations and outlives this screen. Server markup and classes only; every pressable and input has a unique id; every text is a Loc key rendered at
+/// draw time and every dynamic string goes through HtmlEncode. The fields are controlled inputs (value = the form's, oninput writes it, no render per keystroke) and the checkboxes use the
+/// Options idiom. Ids: detail-back, gs-name, gs-exe, gs-exe-change, gs-appid, gs-args, gs-url, gs-lang, gs-active, gs-diag, gs-dump (and gs-*-label), detail-diag, detail-play, detail-cancel,
+/// detail-save, upd-*. UI thread only.
 /// </summary>
 internal sealed class GameScreen
 {
     private readonly LibraryScreen _library;
     private readonly GameUpdates _updates;
+    private readonly GameForm _form;
     private readonly Action _onPress;
     private readonly Action _invalidate;
     private readonly Action _back;
     private string? _diagFor;     // the game whose report folder was looked up
     private string? _diagDir;     // its newest report folder, null = none
 
-    public GameScreen(LibraryScreen library, GameUpdates updates, Action onPress, Action invalidate, Action back)
+    public GameScreen(LibraryScreen library, GameUpdates updates, GameForm form, Action onPress, Action invalidate, Action back)
     {
         _library = library;
         _updates = updates;
+        _form = form;
         _onPress = onPress;
         _invalidate = invalidate;
         _back = back;
@@ -37,9 +43,10 @@ internal sealed class GameScreen
     /// <summary>Text with line breaks as markup breaks (the engine reads the markup's own break).</summary>
     private static string Lines(string s) => E(s).Replace("\r\n", "\n").Replace("\n", "<br>");
 
-    /// <summary>The detail was opened: the updates of an idle game start "not checked" and the report folder is looked up once (one directory listing, off the UI thread).</summary>
+    /// <summary>The screen opened: the form takes the game as the library last read it, the updates of an idle game start "not checked" and the report folder is looked up once (one directory listing, off the UI thread).</summary>
     public void Opened(string id)
     {
+        if (_library.GameById(id) is { } game) _form.Open(game);
         _updates.Open(id);
         _diagFor = id;
         _diagDir = null;
@@ -49,11 +56,16 @@ internal sealed class GameScreen
         }, TaskScheduler.Default);
     }
 
+    /// <summary>The screen was left, by any way (the shell's screen setter).</summary>
+    public void Closed() => _form.Closed();
+
+    private bool UpdatesShown => _form.TypedAppId is { } a && UpdateLayout.IsUpdatable(a);
+
     public void Render(MarkupWriter w, GameEntry game)
     {
+        if (!_form.IsOpen) return;
         var name = game.Name.Length > 0 ? game.Name : Loc.T("Card.Unnamed");
-        var exeFolder = "";
-        try { exeFolder = string.IsNullOrWhiteSpace(game.ExecutablePath) ? "" : Path.GetDirectoryName(game.ExecutablePath) ?? ""; } catch (ArgumentException) { }
+        var working = _form.Working;
 
         w.WriteLiteral("<div class=\"games-box\"><header class=\"ui-card ui-hero\"><div class=\"ui-hero__glow\"></div><div class=\"games-stack\"><div class=\"games-box-2\">"
             + "<span class=\"ui-pill ui-pill--accent\">" + E(Loc.T("Settings.Header")) + "</span><h1 class=\"ui-hero-title\">" + E(name) + "</h1><p class=\"ui-note games-subtitle\">"
@@ -62,39 +74,82 @@ internal sealed class GameScreen
         w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _back(); }));
         w.WriteLiteral(">" + E(Loc.T("Client.Detail.Back")) + "</button></div></div></header>");
 
-        w.WriteLiteral("<section class=\"ui-card\"><div class=\"games-box-5\">");
-        Field(w, Loc.T("Settings.Executable"), game.ExecutablePath);
-        Field(w, Loc.T("Settings.AppId"), game.AppId == 0 ? "-" : game.AppId.ToString());
-        Field(w, Loc.T("Client.Detail.Folder"), exeFolder);
-        w.WriteLiteral("</div></section>");
+        if (_form.ChangedOnDisk(game)) w.WriteLiteral("<div class=\"ui-alert ui-alert--warn\">" + E(Loc.T("Client.Settings.ChangedOnDisk")) + "</div>");
 
-        w.WriteLiteral("<div class=\"ui-action-row\"><button id=\"detail-play\" class=\"ui-btn ui-btn--primary ui-btn--md ui-btn--action\"");
-        w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _ = LaunchNowAsync(game); }));
-        w.WriteLiteral(">" + E(Loc.T("Settings.LaunchNow")) + "</button>");
+        // The game: name, executable (read-only + CHANGE), AppId, launch arguments.
+        w.WriteLiteral("<section class=\"ui-card\">");
+        Label(w, "gs-name", "Settings.DisplayName");
+        Input(w, "gs-name", _form.Name, "", false, e => _form.SetName(e.Value));
+        Label(w, "gs-exe", "Settings.Executable");
+        w.WriteLiteral("<div class=\"opt-row\">");
+        Input(w, "gs-exe", _form.Exe, "", true, null);
+        var changeBusy = working || _form.PickerBusy;
+        w.WriteLiteral("<button id=\"gs-exe-change\" class=\"ui-btn ui-btn--outline ui-btn--md" + (changeBusy ? " ui-btn--dims\" disabled" : "\""));
+        if (!changeBusy) w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _ = _form.ChangeExeAsync(); }));
+        w.WriteLiteral(">" + E(Loc.T("Settings.Change")) + "</button></div>");
+        Label(w, "gs-appid", "Settings.AppId");
+        // The updates block follows the typed AppId: a render only when "is updatable" flips, never per keystroke.
+        Input(w, "gs-appid", _form.AppIdText, " inputmode=\"numeric\" pattern=\"[0-9]*\"", false, e =>
+        {
+            var before = UpdatesShown;
+            _form.SetAppId(e.Value);
+            if (UpdatesShown != before) _invalidate();
+        });
+        Label(w, "gs-args", "Settings.LaunchArgs");
+        Input(w, "gs-args", _form.Args, "", false, e => _form.SetArgs(e.Value));
+        w.WriteLiteral("</section>");
+
+        // The SKYNET (steam_api.ini) block.
+        w.WriteLiteral("<section class=\"ui-card\"><div class=\"ui-section-head\"><h2 class=\"ui-title\">" + E(Loc.T("Settings.IniHeader")) + "</h2></div>");
+        Label(w, "gs-url", "Options.ServerUrl");
+        Input(w, "gs-url", _form.Url, "", false, e => _form.SetUrl(e.Value));
+        Label(w, "gs-lang", "Settings.GameLanguage");
+        Input(w, "gs-lang", _form.Lang, "", false, e => _form.SetLang(e.Value));
+        CheckRow(w, "gs-active", "Settings.ActiveWeb", null, _form.Active, true, false, _form.ToggleActive);
+        CheckRow(w, "gs-diag", "Settings.Diagnose", "Settings.Diagnose.Tip", _form.Diag, true, false, _form.ToggleDiag);
+        w.WriteLiteral("<p class=\"ui-hint\">" + E(Loc.T("Settings.Diagnose.Hint")) + "</p>");
+        CheckRow(w, "gs-dump", "Settings.Dump", "Settings.Dump.Tip", _form.Dump, _form.Diag, !_form.Diag, _form.ToggleDump);
+        w.WriteLiteral("<p class=\"ui-hint\">" + E(Loc.T("Settings.Dump.Hint")) + "</p></section>");
+
+        if (UpdatesShown) UpdatesBlock(w, game.Id);
+        _library.RenderStatus(w);
+
+        w.WriteLiteral("<div class=\"ui-action-row\">");
         if (_diagFor == game.Id && _diagDir is { } dir)
         {
             w.WriteLiteral("<button id=\"detail-diag\" class=\"ui-btn ui-btn--outline ui-btn--md\"");
             w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); OpenFolder(dir); }));
             w.WriteLiteral(">" + E(Loc.T("Problem.Open")) + "</button>");
         }
-        w.WriteLiteral("</div>");
-        _library.RenderStatus(w);
-
-        if (UpdateLayout.IsUpdatable(game.AppId)) UpdatesBlock(w, game);
-        w.WriteLiteral("</div>");
+        FooterButton(w, "detail-play", "ui-btn ui-btn--primary ui-btn--md ui-btn--action", "Settings.LaunchNow", working, () => _ = _form.LaunchNowAsync());
+        FooterButton(w, "detail-cancel", "ui-btn ui-btn--outline ui-btn--md", "Common.Cancel", false, _back);
+        FooterButton(w, "detail-save", "ui-btn ui-btn--primary ui-btn--md", "Common.Save", working, () => _ = _form.SaveAsync());
+        w.WriteLiteral("</div></div>");
     }
 
-    private static void Field(MarkupWriter w, string label, string value)
+    private static void Label(MarkupWriter w, string id, string key) => w.WriteLiteral("<label class=\"ui-label\" for=\"" + id + "\">" + E(Loc.T(key)) + "</label>");
+
+    private static void Input(MarkupWriter w, string id, string value, string extra, bool readOnly, UiEventHandler? onInput)
     {
-        w.WriteLiteral("<div class=\"ui-well ui-cell\"><p class=\"ui-eyebrow\">" + E(label) + "</p><p class=\"ui-note ui-phase-text\">" + E(value) + "</p></div>");
+        w.WriteLiteral("<input type=\"text\" id=\"" + id + "\" class=\"ui-input ui-input--md\"" + extra + (readOnly ? " readonly" : "") + " value=\"" + E(value) + "\" autocomplete=\"off\"");
+        if (onInput is not null) w.WriteEventAttribute("oninput", onInput);
+        w.WriteLiteral(">");
     }
 
-    /// <summary>LAUNCH NOW: the card's PLAY flow (refused while this game updates, the unfinished-install confirm), then back to the library once the game started; a failure stays as the status line.</summary>
-    private async Task LaunchNowAsync(GameEntry game)
+    /// <summary>The Options checkbox idiom; a disabled one (Dump while Diagnose is off) is dimmed and has no handler.</summary>
+    private void CheckRow(MarkupWriter w, string id, string labelKey, string? tipKey, bool on, bool enabled, bool dim, Action toggle)
     {
-        var started = await _library.TryPlayAsync(game);
-        if (started) _back();
-        _invalidate();
+        w.WriteLiteral("<label id=\"" + id + "-label\" class=\"ui-check-row" + (dim ? " gs-dim" : "") + "\"" + (tipKey is null ? "" : " title=\"" + E(Loc.T(tipKey)) + "\"")
+            + "><input id=\"" + id + "\" type=\"checkbox\" class=\"ui-check-input\"" + (on ? " checked" : "") + (enabled ? "" : " disabled"));
+        if (enabled) w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); toggle(); }));
+        w.WriteLiteral("><span>" + E(Loc.T(labelKey)) + "</span></label>");
+    }
+
+    private void FooterButton(MarkupWriter w, string id, string cls, string labelKey, bool dimmed, Action click)
+    {
+        w.WriteLiteral("<button id=\"" + id + "\" class=\"" + cls + (dimmed ? " ui-btn--dims\" disabled" : "\""));
+        if (!dimmed) w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); click(); }));
+        w.WriteLiteral(">" + E(Loc.T(labelKey)) + "</button>");
     }
 
     private static void OpenFolder(string dir)
@@ -104,11 +159,10 @@ internal sealed class GameScreen
 
     // ---------------------------------------------------------------- UPDATES
 
-    private void UpdatesBlock(MarkupWriter w, GameEntry game)
+    private void UpdatesBlock(MarkupWriter w, string id)
     {
-        var id = game.Id;
-        var exe = game.ExecutablePath.Trim();
-        var appId = game.AppId;
+        var exe = _form.Exe.Trim();
+        var appId = _form.EffectiveAppId;
         var u = _updates.Get(id);
         var status = u.Status != null ? u.Status() : Loc.T("Upd.NotChecked");
         var can = UpdateGate.CanUpdate(u.Last, out var reason);
