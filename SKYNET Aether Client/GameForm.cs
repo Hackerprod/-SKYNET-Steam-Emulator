@@ -10,6 +10,9 @@ internal sealed record GameValues(string Name, string Exe, string Args, uint App
     public static GameValues From(GameEntry g) => new(g.Name ?? "", g.ExecutablePath ?? "", g.LaunchArguments ?? "", g.AppId, g.Ini?.ServerUrl ?? "", g.Ini?.Language ?? "",
         g.Ini?.UseActiveWebUser ?? true, g.Ini?.DiagnoseProblems ?? false, g.Ini?.DiagnoseDump ?? false);
 
+    /// <summary>The text fields trimmed, as Apply trims them.</summary>
+    public GameValues Trimmed() => this with { Name = Name.Trim(), Exe = Exe.Trim(), Args = Args.Trim(), Url = Url.Trim(), Lang = Lang.Trim() };
+
     /// <summary>The same values, with a URL that differs only as the launcher normalises it (IniWriter adds the trailing slash on every launch) counted equal.</summary>
     public bool SameAs(GameValues o) => this with { Url = UrlKey(Url) } == o with { Url = UrlKey(o.Url) };
 
@@ -155,8 +158,9 @@ internal sealed class GameForm
             _ = _modals.AskAsync(Owner, Modals.Info("Settings.InvalidAppId.Title", () => Loc.T("Settings.InvalidAppId.Text")));
             return null;
         }
-        return new GameValues(string.IsNullOrWhiteSpace(Name) ? _base.Name : Name.Trim(), Exe.Trim(), Args.Trim(), appId,
-            string.IsNullOrWhiteSpace(Url) ? _base.Url : Url.Trim(), string.IsNullOrWhiteSpace(Lang) ? _base.Lang : Lang.Trim(), Active, Diag, Dump);
+        var bt = _base.Trimmed();
+        return new GameValues(string.IsNullOrWhiteSpace(Name) ? bt.Name : Name.Trim(), Exe.Trim(), Args.Trim(), appId,
+            string.IsNullOrWhiteSpace(Url) ? bt.Url : Url.Trim(), string.IsNullOrWhiteSpace(Lang) ? bt.Lang : Lang.Trim(), Active, Diag, Dump);
     }
 
     /// <summary>The write: absolute values, only the fields that differ from the form's baseline, on whatever game the fresh file holds under this id (a missing game changes nothing).</summary>
@@ -216,7 +220,7 @@ internal sealed class GameForm
         var gen = _gen;
         var v = Validate();
         if (v is null) return (Commit.Invalid, false);
-        var b = _base;
+        var b = _base.Trimmed();   // a stored value with edge spaces equals its trimmed form: an untouched form writes nothing
         var job = _iconJob;
         var differs = v != b;
         if (!differs && job is null) return (Commit.Nothing, false);
@@ -240,8 +244,17 @@ internal sealed class GameForm
             }
             if (gen != _gen) return (Commit.Abandoned, skipped);
             if (!differs && !setIcon) return (Commit.Nothing, skipped);
-            var outcome = await _writer.WriteAsync(Mutation(Id, b, v, setIcon, png));
+            var id = Id;
+            var found = false;
+            var inner = Mutation(id, b, v, setIcon, png);
+            var outcome = await _writer.WriteAsync(c => { found = c.Games.Any(x => x.Id == id); inner(c); });
             if (!outcome.Ok) return (Commit.Failed, skipped);
+            if (!found)
+            {
+                // The game left config.json meanwhile (removed in the launcher or by hand): nothing was saved, and it is said.
+                if (gen == _gen) { Say(new LocText("Client.Settings.GameGone"), true); _invalidate(); }
+                return (Commit.Failed, skipped);
+            }
             if (gen == _gen)
             {
                 _base = v;
@@ -264,8 +277,9 @@ internal sealed class GameForm
         if (gen != _gen) return;
         if (result is Commit.Written or Commit.Nothing)
         {
-            Say(skipped ? new LocText("Client.Settings.IconSkipped") : null, false);
-            _leave();
+            Say(null, false);
+            _leave();   // leaving ends this screen (Closed); the note is set AFTER it, on the library's own status line, so it survives the exit
+            if (skipped) _setStatus(new LocText("Client.Settings.IconSkipped"), false);
         }
         else _invalidate();
     }

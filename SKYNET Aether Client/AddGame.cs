@@ -38,11 +38,13 @@ internal sealed class AddGame
     private readonly Action<LocText?, bool> _setStatus;
     private readonly Action _invalidate;
     private readonly Func<int, Task> _delay;
+    private readonly Func<string, bool> _gameExists;         // the library already holds the game
     private bool _adding;
 
-    public AddGame(ConfigWriter writer, PickGate gate, Func<string, byte[]?> extractIcon, Func<bool> launcherRunning, Func<Task> reloadNow, Action<string> open, Func<bool> libraryShown,
-        Action<LocText?, bool> setStatus, Action invalidate, Func<int, Task> delay)
+    public AddGame(ConfigWriter writer, PickGate gate, Func<string, byte[]?> extractIcon, Func<bool> launcherRunning, Func<Task> reloadNow, Func<string, bool> gameExists, Action<string> open,
+        Func<bool> libraryShown, Action<LocText?, bool> setStatus, Action invalidate, Func<int, Task> delay)
     {
+        _gameExists = gameExists;
         _writer = writer;
         _gate = gate;
         _extractIcon = extractIcon;
@@ -76,8 +78,9 @@ internal sealed class AddGame
             var entry = await Task.Run(() => Build(path, png));
             var outcome = await _writer.WriteAsync(c => { if (!c.Games.Any(g => g.Id == entry.Id)) c.Games.Add(entry); });
             if (!outcome.Ok) return;   // the shell's notice says why; nothing opens
-            await _reloadNow();
-            if (_libraryShown()) _open(entry.Id);
+            // A newer reload can take over ours and return before the game is in the list: by id, read again (a few times) until the library holds it.
+            for (var i = 0; i < 3 && !_gameExists(entry.Id); i++) await _reloadNow();
+            if (_libraryShown() && _gameExists(entry.Id)) _open(entry.Id);
         }
         finally { _adding = false; _invalidate(); }
     }

@@ -94,7 +94,7 @@ internal sealed class ShellView : UiComponent
             () => { Show(Screen.Library); StateHasChanged(); }, StateHasChanged);
         // Add game and game settings: the one file picker gate (ADD GAME and CHANGE share its busy flag), the real icon extraction and the screens' seams.
         var picker = new PickGate(new RealFilePicker(), StateHasChanged);
-        _library.AddFlow = new AddGame(writer, picker, IconExtractor.ExtractPng, ConfigWriter.LauncherRunning, _library.ReloadNowAsync, OpenDetail, () => _screen == Screen.Library,
+        _library.AddFlow = new AddGame(writer, picker, IconExtractor.ExtractPng, ConfigWriter.LauncherRunning, _library.ReloadNowAsync, id => _library.GameById(id) != null, OpenDetail, () => _screen == Screen.Library,
             _library.SetFlowStatus, StateHasChanged, ms => Task.Delay(ms));
         var form = new GameForm(writer, _modals, picker, IconExtractor.ExtractPng, id => _updates.IsActive(id) || bridge.Get(id) != null, _updates.IsActive, _updates.Open, _library.GameById,
             _library.ReloadNowAsync, _library.TryPlayAsync, _library.SetFlowStatus, () => Show(Screen.Library), StateHasChanged, ms => Task.Delay(ms));
