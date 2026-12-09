@@ -19,7 +19,10 @@ namespace SKYNET.Aether.Client.Shell;
 /// <summary>
 /// The window's root, with the markup and CSS of the server's app shell (header, brand, nav, language menu, user area, mobile menu button and
 /// drawer, main/content): the server's stylesheets are linked at build time, so a server CSS edit changes this look. Only screens that exist are
-/// in the navigation (Library, shown as DASHBOARD, and Stats); Options is reached by the gear, the drawer link, the strip's SERVER OPTIONS and the LOGIN press while the server is unavailable; the screen is kept in memory only. Every pressable element and scroll container has
+/// in the navigation (Library, shown as DASHBOARD, Users, Stats and Admin). Game settings and Options are modals on <see cref="ModalController"/>,
+/// opened over whichever screen is current (the gear, the drawer link, the strip's SERVER OPTIONS and the LOGIN press while the server is
+/// unavailable open Options; a library card or ADD GAME opens game settings); the confirm/info dialogs (<see cref="Modals"/>) keep their own
+/// queue and overlay (z-index 110, above the two modals' 100) and are unaffected by this. Every pressable element and scroll container has
 /// a unique id (the engine restores the pressed state across re-renders by id).
 /// </summary>
 internal sealed class ShellView : UiComponent
@@ -32,7 +35,7 @@ internal sealed class ShellView : UiComponent
         @"components\shared.css", "shell.css", @"pages\games.css", @"pages\users.css", @"pages\admin.css", "library.css", "site.css", "state.css",
     ];
 
-    private enum Screen { Library, Users, Stats, Admin, Game, Options }
+    private enum Screen { Library, Users, Stats, Admin }
 
     private readonly string _css;
     private readonly Account _account;
@@ -40,24 +43,15 @@ internal sealed class ShellView : UiComponent
     private readonly Modals _modals;
     private readonly GameUpdates _updates;
     private readonly GameScreen _detail;
-    private string _gameId = "";               // the game of the detail screen
+    private readonly ModalController _gameModal = new();      // game settings (CHECK/UPDATE, SKYNET block, LAUNCH NOW, CANCEL, SAVE), z=100 default
+    private readonly ModalController _optionsModal = new();   // Options (URL/DETECT, discovery, tray, RESET CLIENT), z=100 default
+    private string _gameId = "";               // the game the settings modal shows
     private readonly LibraryScreen _library;
     private readonly UsersScreen _users;
     private readonly AdminScreen _admin;
     private readonly CapturePanel _capture;
     private readonly OptionsScreen _options;
-    private Screen _screenValue = Screen.Library;   // UI thread only
-    /// <summary>The screen shown; leaving Options or the game settings (by any way) ends their pending reads, DETECT, icon waits and dialogs.</summary>
-    private Screen _screen
-    {
-        get => _screenValue;
-        set
-        {
-            if (_screenValue == Screen.Options && value != Screen.Options) _options.Closed();
-            if (_screenValue == Screen.Game && value != Screen.Game) _detail.Closed();
-            _screenValue = value;
-        }
-    }
+    private Screen _screen = Screen.Library;   // UI thread only
     private bool _langOpen;                    // the language menu body is emitted only while open (the engine does not hide a closed details)
     private bool _navOpen;                     // the mobile drawer
 
@@ -78,6 +72,8 @@ internal sealed class ShellView : UiComponent
         Action onPress = () => { _langOpen = false; };
         var watcher = new ConfigWatcher();
         Action<Action> post = work => ui.Post(_ => work(), null);
+        _gameModal.Changed += StateHasChanged;
+        _optionsModal.Changed += StateHasChanged;
         _modals = new Modals(StateHasChanged);
         _updates = new GameUpdates(UpdateEnvReal.Create(account), post, StateHasChanged, id => _modals.AskAsync(id, Modals.CloseSteam), _modals.CancelOwner);
         // The PLAY flow and the capture card: the seams are bound here, to the real trust store, the real shell start, the launcher process runner and the account's server client.
@@ -90,7 +86,7 @@ internal sealed class ShellView : UiComponent
             () => Environment.TickCount64, ms => Task.Delay(ms));
         var flow = new PlayFlow(_updates, _modals, account, relayCa, new SteamShellStart(), playServer, bridge, tracker, writer, id => _library!.GameById(id), PlayFlow.ReadFreshConfig,
             (text, isError) => _library!.SetFlowStatus(text, isError), StateHasChanged);
-        _library = new LibraryScreen(icons, account, avatars, writer, watcher, _updates, _modals, bridge, flow, _capture, OpenDetail, () => Show(Screen.Options), StateHasChanged, post, onPress, ExplorerFolder.Open);
+        _library = new LibraryScreen(icons, account, avatars, writer, watcher, _updates, _modals, bridge, flow, _capture, OpenDetail, OpenOptions, StateHasChanged, post, onPress, ExplorerFolder.Open);
         // Options: the real seams are bound here (the discovery broadcast, the delete of the client's folders, the window close); the screen's logic never reaches them any other way.
         _options = new OptionsScreen(writer, _modals, () => ConfigReader.ReadApp(), port => ServerDiscovery.Discover(port), ConfigWriter.LauncherRunning,
             removeConfiguration => ClientReset.Run(Path.Combine(Path.GetTempPath(), "SKYNETSteamClient"), ConfigStore.RootDir, removeConfiguration),
@@ -99,17 +95,17 @@ internal sealed class ShellView : UiComponent
             {
                 account.ServerSettingsSaved(urlChanged);   // the session moves to the saved server (discovering once)
                 _library!.RecheckServer();                 // the strip checks the saved settings
-                if (_screen == Screen.Options) Show(Screen.Library);
+                if (_optionsModal.IsOpen) CloseOptions();
                 StateHasChanged();
             },
-            () => { Show(Screen.Library); StateHasChanged(); }, StateHasChanged);
+            () => { CloseOptions(); StateHasChanged(); }, StateHasChanged);
         // Add game and game settings: the one file picker gate (ADD GAME and CHANGE share its busy flag), the real icon extraction and the screens' seams.
         var picker = new PickGate(new RealFilePicker(), StateHasChanged);
         _library.AddFlow = new AddGame(writer, picker, IconExtractor.ExtractPng, ConfigWriter.LauncherRunning, _library.ReloadNowAsync, id => _library.GameById(id) != null, OpenDetail, () => _screen == Screen.Library,
             _library.SetFlowStatus, StateHasChanged, ms => Task.Delay(ms));
         var form = new GameForm(writer, _modals, picker, IconExtractor.ExtractPng, id => _updates.IsActive(id) || bridge.Get(id) != null, _updates.IsActive, _updates.Open, _library.GameById,
-            _library.ReloadNowAsync, _library.TryPlayAsync, _library.SetFlowStatus, () => Show(Screen.Library), StateHasChanged, ms => Task.Delay(ms));
-        _detail = new GameScreen(_library, _updates, form, onPress, StateHasChanged, () => Show(Screen.Library), ExplorerFolder.Open);
+            _library.ReloadNowAsync, _library.TryPlayAsync, _library.SetFlowStatus, CloseGameSettings, StateHasChanged, ms => Task.Delay(ms));
+        _detail = new GameScreen(_library, _updates, form, onPress, StateHasChanged, CloseGameSettings, ExplorerFolder.Open);
         account.PersistUrl = (before, after) => _ = writer.WriteAsync(Account.UrlCas(before, after), silent: true);   // a server found by discovery is kept, as the launcher does
         // A write that worked: its own stamp is known (no second reload from the poll) and the library reads the file once (games only).
         writer.Applied += o => { if (o.Ok) { watcher.Known = (o.StampTicks, o.StampLength); _library.Reload(ownWrite: true); } StateHasChanged(); };
@@ -128,15 +124,8 @@ internal sealed class ShellView : UiComponent
     /// <summary>The Admin entry exists only for an admin session; the screen falls back to the library when the flag goes away.</summary>
     private bool AdminAllowed => _account.IsSignedIn && _account.IsAdmin;
 
-    /// <summary>The screen to draw: Admin falls back to the library when the flag goes away, the detail when its game is gone from config.json (removed in the other launcher or by hand), for good.</summary>
-    private Screen Current
-    {
-        get
-        {
-            if (_screen == Screen.Game && _library.GameById(_gameId) == null) _screen = Screen.Library;
-            return _screen == Screen.Admin && !AdminAllowed ? Screen.Library : _screen;
-        }
-    }
+    /// <summary>The screen to draw: Admin falls back to the library when the flag goes away.</summary>
+    private Screen Current => _screen == Screen.Admin && !AdminAllowed ? Screen.Library : _screen;
 
     /// <summary>Cancels every game operation and waits a few seconds for their workers (the process ends with its threads); called by <see cref="Program"/> after the window closed.</summary>
     public void CancelUpdates(int waitMs) => _updates.CancelAll(waitMs);
@@ -144,15 +133,39 @@ internal sealed class ShellView : UiComponent
     private void OpenDetail(string id)
     {
         _gameId = id;
-        _screen = Screen.Game;
         _account.ShowUsers(false);
         _detail.Opened(id);
+        _gameModal.Show(w => { if (_library.GameById(_gameId) is { } g) _detail.Render(w, g); });
+    }
+
+    /// <summary>CANCEL, the back chip, Escape or a backdrop click: the same as leaving the old game settings screen.</summary>
+    private void CloseGameSettings()
+    {
+        _gameModal.Close();
+        _detail.Closed();
+    }
+
+    private void OpenOptions()
+    {
+        var opening = !_optionsModal.IsOpen;
+        _optionsModal.Show(w => _options.Render(w, () => _langOpen = false));
+        if (opening) _options.Open();
+    }
+
+    /// <summary>CANCEL, a successful SAVE, Escape or a backdrop click: the same as leaving the old Options screen.</summary>
+    private void CloseOptions()
+    {
+        _optionsModal.Close();
+        _options.Closed();
     }
 
     private static string E(string s) => WebUtility.HtmlEncode(s);
 
     protected override void BuildRenderTree(MarkupWriter w)
     {
+        // The game settings modal's game is gone from config.json (removed in the other launcher or by hand): close it, for good, as the old screen's Current getter did.
+        if (_gameModal.IsOpen && _library.GameById(_gameId) == null) CloseGameSettings();
+
         var signedIn = _account.IsSignedIn;
         var userName = signedIn ? _account.User!.DisplayName : "";
         var current = Current;
@@ -162,7 +175,7 @@ internal sealed class ShellView : UiComponent
         Press(w, "a", "nav-brand", "shell-brand", () => Show(Screen.Library));
         w.WriteLiteral("><img class=\"shell-brand__logo\" src=\"" + AssetImages.Scheme + "skynet-logo.png\" alt=\"SKYNET\"><span class=\"shell-brand__name\">SKYNET<span class=\"shell-accent\">EMU</span></span></a>");
         w.WriteLiteral("<nav class=\"shell-nav\">");
-        Press(w, "a", "nav-library", "shell-nav__link" + Active(current is Screen.Library or Screen.Game), () => Show(Screen.Library));
+        Press(w, "a", "nav-library", "shell-nav__link" + Active(current == Screen.Library || _gameModal.IsOpen), () => Show(Screen.Library));
         w.WriteLiteral(">" + E(Loc.T("Nav.Dashboard")) + "</a>");
         Press(w, "a", "nav-users", "shell-nav__link" + Active(current == Screen.Users), () => Show(Screen.Users));
         w.WriteLiteral(">" + E(Loc.T("Nav.Users")) + "</a>");
@@ -188,7 +201,7 @@ internal sealed class ShellView : UiComponent
             Press(w, "a", "shell-login", "shell-login", Login);
             w.WriteLiteral(">" + E(Loc.T("Client.Login")) + "</a>");
         }
-        Press(w, "a", "shell-options", "shell-signout", () => Show(Screen.Options));
+        Press(w, "a", "shell-options", "shell-signout", OpenOptions);
         w.WriteLiteral(" title=\"" + E(Loc.T("Options.WindowTitle")) + "\" aria-label=\"" + E(Loc.T("Options.WindowTitle")) + "\"><i class=\"fas fa-gear shell-icon\"></i></a>");
         Press(w, "button", "menu-open", "shell-menu-btn", () => _navOpen = true);
         w.WriteLiteral(" aria-label=\"" + E(Loc.T("Client.Menu.Open")) + "\"><i class=\"fas fa-bars shell-icon\"></i></button></div></header>");
@@ -209,14 +222,14 @@ internal sealed class ShellView : UiComponent
                 break;
             case Screen.Users: _users.Render(w); break;
             case Screen.Admin: _admin.Render(w); break;
-            case Screen.Game: if (_library.GameById(_gameId) is { } game) _detail.Render(w, game); break;
-            case Screen.Options: _options.Render(w, () => _langOpen = false); break;
             default: _library.Render(w); break;
         }
         w.WriteLiteral("</div></main>");
 
         Drawer(w, signedIn, userName);
         _library.RenderRemoveModal(w);
+        _gameModal.Render(w);
+        _optionsModal.Render(w);
         _modals.Render(w, () => _langOpen = false);
         w.WriteLiteral("</body>");
     }
@@ -241,9 +254,7 @@ internal sealed class ShellView : UiComponent
 
     private void Show(Screen screen)
     {
-        var opening = screen == Screen.Options && _screen != Screen.Options;
         _screen = screen;
-        if (opening) _options.Open();
         _account.ShowUsers(screen == Screen.Users);
         if (screen == Screen.Admin) _account.LoadAdmin();
     }
@@ -257,7 +268,7 @@ internal sealed class ShellView : UiComponent
     /// <summary>Opens the server's login page in the default browser and refreshes the session; the presence loop notices the login. With the server unavailable the press opens Options instead (the launcher's rule: there is nothing to log in to until the address is right).</summary>
     private void Login()
     {
-        if (_account.Session == SessionKind.Unavailable) Show(Screen.Options);
+        if (_account.Session == SessionKind.Unavailable) OpenOptions();
         else _account.Login(_library.FallbackUrl("login"));
     }
 
@@ -298,7 +309,7 @@ internal sealed class ShellView : UiComponent
         Press(w, "button", "drawer-close", "shell-drawer__close", () => { });
         w.WriteLiteral(" aria-label=\"" + E(Loc.T("Client.Menu.Close")) + "\"><i class=\"fas fa-times shell-icon\"></i></button></div><nav id=\"drawer-nav\" class=\"shell-drawer__nav\">");
         var current = Current;
-        Press(w, "a", "drawer-library", "shell-drawer__link" + Active(current is Screen.Library or Screen.Game), () => Show(Screen.Library));
+        Press(w, "a", "drawer-library", "shell-drawer__link" + Active(current == Screen.Library || _gameModal.IsOpen), () => Show(Screen.Library));
         w.WriteLiteral(">" + E(Loc.T("Nav.Dashboard")) + "</a>");
         Press(w, "a", "drawer-users", "shell-drawer__link" + Active(current == Screen.Users), () => Show(Screen.Users));
         w.WriteLiteral(">" + E(Loc.T("Nav.Users")) + "</a>");
@@ -309,7 +320,7 @@ internal sealed class ShellView : UiComponent
             Press(w, "a", "drawer-admin", "shell-drawer__link" + Active(current == Screen.Admin), () => Show(Screen.Admin));
             w.WriteLiteral(">" + E(Loc.T("Nav.Admin")) + "</a>");
         }
-        Press(w, "a", "drawer-options", "shell-drawer__link" + Active(current == Screen.Options), () => Show(Screen.Options));
+        Press(w, "a", "drawer-options", "shell-drawer__link" + Active(_optionsModal.IsOpen), OpenOptions);
         w.WriteLiteral(">" + E(Loc.T("Options.WindowTitle")) + "</a>");
         w.WriteLiteral("</nav><div class=\"shell-drawer__foot\"><div class=\"shell-drawer__lang\"><p class=\"shell-drawer__lang-label\">"
             + "<i class=\"fas fa-globe shell-icon-gap\" aria-hidden=\"true\"></i>" + E(Loc.T("Client.Lang.Label")) + "</p><div class=\"sn-lang-grid\">");
