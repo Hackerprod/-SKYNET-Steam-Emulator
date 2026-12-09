@@ -39,7 +39,7 @@ A Game Coordinator can ask the server to start a dedicated game server. The serv
 "SKYNET Steam Client.exe" --launch <game exe> --role dedicated --log-suffix dedicated_<lobby>_<port> [--hidden] --pid-file <file> -- <game args>
 ```
 
-The launcher does the same steps as for a client with role `dedicated`, writes the game pid to the pid file and exits; the server tracks the game process. With `--hidden` the game is created suspended with its window hidden, the hook is injected, and the game is resumed only after the hook signals that the `steam_api64.dll` copies are armed (named event `Local\SKYNET_HOOK_READY_<pid>`); the hook then keeps every window of the process hidden. In the dedicated role the hook registers the game server with `/api/gameservers/*` and routes all Game Coordinator traffic as game-server traffic. The server matches the registration to the reservation by port. The launcher is looked up at `..\Client\SKYNET Steam Client.exe` (published layout) or at `..\SKYNET Steam Client\bin\{Release,Debug}\net472\` (repository). The Game Coordinator that implements the start decides the game arguments (see Game Coordinator).
+The launcher does the same steps as for a client with role `dedicated`, writes the game pid to the pid file and exits; the server tracks the game process. With `--hidden` the game is created suspended with its window hidden, the hook is injected, and the game is resumed only after the hook signals that the `steam_api64.dll` copies are armed (named event `Local\SKYNET_HOOK_READY_<pid>`); the hook then keeps every window of the process hidden. In the dedicated role the hook registers the game server with `/api/gameservers/*` and routes all Game Coordinator traffic as game-server traffic. The server matches the registration to the reservation by port. The launcher is looked up at `..\SKYNET Client\SKYNET Steam Client.exe` (published layout) or at `..\SKYNET Steam Client\bin\{Release,Debug}\net472\` (repository). The Game Coordinator that implements the start decides the game arguments (see Game Coordinator).
 
 ## Repository layout
 
@@ -50,6 +50,7 @@ SKYNET server/          Server, Razor UI, API, Game Coordinator host
   Persistence/          SQLite contexts and migrations (steam.db and the Game Coordinator state)
   Data/                 Runtime databases and generated sdr-relays.ini (git-ignored)
 SKYNET Steam Client/    Launcher (WPF)
+SKYNET Aether Client/   Client front end on the AetherUI engine (.NET 10), published beside the launcher
 SKYNET.Hook/            The hook
   Entry/                HookEntryPoint (injection entry, arming, hits table)
   Core/                 ShimImports + ShimThunks (IAT patching, fake registry), SteamClientShim (fake steamclient64), Ifaces (interface objects), CallbackHub (the two callback queues), Session, EventLoop, SpecStore, HookConfig, SdrCertPatcher
@@ -60,7 +61,7 @@ DeveloperTools/         SkynetHookCheck, SkynetGc, SkynetIfaceHook, SkynetMcp, I
 languages/              How to add a web UI or launcher language (drop-in JSON packs)
 Shared/                 P2P transport wire contract shared with the server
 external/Ts.NET-Runtime Git submodule: the TypeScript host that runs the GC modules
-build-publish.cmd       Publishes the self-contained server and the launcher to Publish\SKYNET\SKYNET Server and Publish\SKYNET\SKYNET Client, and packs Publish\SKYNET.zip
+build-publish.cmd       Publishes the self-contained server, the launcher and (when AETHER_ENGINE_ROOT is set) the Aether client to Publish\SKYNET\SKYNET Server, SKYNET Client and SKYNET Aether Client, and packs Publish\SKYNET.zip
 ```
 
 ## Requirements
@@ -70,6 +71,7 @@ build-publish.cmd       Publishes the self-contained server and the launcher to 
 | Windows x64 | Launcher, hook and the games. |
 | .NET 8 SDK | Builds and runs the server and the tools. |
 | .NET Framework 4.7.2 Developer Pack | Builds the launcher and the hook. |
+| .NET 10 SDK, AetherUI source, VC runtime dlls | Optional. Build the Aether client (see Aether client package). |
 | Node.js and npm | Optional. Runs typecheck, lint and format checks on the Game Coordinator scripts and the backend modules. |
 | A Steamworks game (x64 or 32-bit) | Needed to run a client or a dedicated server. |
 
@@ -87,8 +89,14 @@ dotnet build "SKYNET server\SKYNET server.csproj" -c Debug
 dotnet build "SKYNET Steam Client\SKYNET Steam Client.csproj" -c Release   # also builds SKYNET.Hook and copies it beside the launcher
 dotnet build "SKYNET.Hook\SKYNET.Hook.csproj" -c Release                   # the hook alone
 dotnet build "DeveloperTools\SkynetHookCheck\SkynetHookCheck.csproj" -c Release
-.\build-publish.cmd                                                          # Publish\SKYNET (SKYNET Server, SKYNET Client) and Publish\SKYNET.zip
+.\build-publish.cmd                                                          # Publish\SKYNET (SKYNET Server, SKYNET Client, SKYNET Aether Client) and Publish\SKYNET.zip
 ```
+
+### Aether client package
+
+`SKYNET Aether Client` is published self-contained (win-x64, no .NET runtime needed on the user's PC) into its own folder beside `SKYNET Client`, with `aether_core.dll`, the four app-local VC runtime dlls (`msvcp140`, `msvcp140_1`, `vcruntime140`, `vcruntime140_1`) and `THIRD-PARTY\AetherUI-LICENSE.txt` (AetherUI is MIT). It finds the launcher at `..\SKYNET Client` (published layout); from a `bin` folder it needs `SKYNET_LAUNCHER_EXE`. The build takes the engine from properties, not from the repository: `AETHER_ENGINE_ROOT` (source tree), optional `AETHER_NATIVE_DLL` and `VC_REDIST_CRT_DIR` for `build-publish.cmd`, or `-p:AetherEngineRoot`, `-p:AetherNativeLibraryPath`, `-p:VcRedistCrtDir` for `dotnet publish`; without a root `build-publish.cmd` skips this folder. `tools\verify-aether-publish.ps1` checks the folder (files, self-contained runtime, `aether_core.dll` machine and imports, build inputs unchanged, no scratch path). The VC dlls are redistributed under the REDIST.TXT terms of the Visual Studio they come from.
+
+Limits: declared target is Windows 10 and 11 x64, the oldest tested version is not stated; the Direct2D/DirectWrite minimum is not verified on any machine; where the engine (source and `aether_core.dll`) comes from for a release is not decided, so the CI job only builds when the repository variable `AETHER_ENGINE_ROOT` is set.
 
 The web UI styles are plain CSS under `SKYNET server/wwwroot/css` (base, shell, shared components, one file per page area); there is no CSS build step.
 
