@@ -109,6 +109,29 @@ internal sealed class Account : IAccountView
     }
 
     /// <summary>
+    /// The in-app login form's submit (plan-A20, <c>AuthScreen</c>): POSTs the new bearer-token endpoint and, on success, routes
+    /// through <see cref="Apply"/> exactly as the browser-login/presence-resolve path already does - every existing consumer
+    /// (header, drawer, Admin nav, avatar cache) updates the same way. Returns null on success, a machine-readable reason code
+    /// on failure (never a localized string - the screen maps it to a client-only Loc key).
+    /// </summary>
+    public async Task<string?> LoginAsync(string username, string password, bool rememberMe)
+    {
+        var result = await Task.Run(() => _client.LoginWebAsync(username, password, rememberMe));
+        if (!result.Ok || result.User is null) return result.Reason ?? "invalid_credentials";
+        Apply(SessionResult.Ok(result.User, result.Token));
+        return null;
+    }
+
+    /// <summary>The in-app register form's submit (plan-A20, <c>AuthScreen</c>); same success path as <see cref="LoginAsync"/>.</summary>
+    public async Task<string?> RegisterAsync(string username, string password, string confirmPassword)
+    {
+        var result = await Task.Run(() => _client.RegisterWebAsync(username, password, confirmPassword));
+        if (!result.Ok || result.User is null) return result.Reason ?? "registration_failed";
+        Apply(SessionResult.Ok(result.User, result.Token));
+        return null;
+    }
+
+    /// <summary>
     /// The server signs a web user out only through the browser's cookie, so: hold the presence loop, drop the local user at once, open
     /// <c>/logout</c> in the default browser and take the launcher session offline (off the UI thread: it blocks up to 2 s).
     /// </summary>
@@ -128,6 +151,10 @@ internal sealed class Account : IAccountView
         var baseUrl = BaseUrl;
         Browser.Open(baseUrl is null ? fallbackUrl : baseUrl + "logout");
         _ = Task.Run(() => _client.GoOffline(offlineToken));
+        // plan-A20 §6: GoOffline above only ever marks the PRESENCE session offline; it never revokes a token the new
+        // login/register endpoints minted. The browser /logout open above stays too (harmless no-op when there is no
+        // browser cookie session) - this call closes the token-revocation gap for the in-app flow specifically.
+        _ = _client.LogoutWebAsync(offlineToken);
         _invalidate();
     }
 

@@ -7,6 +7,7 @@ using SKYNET.Client.Services;
 using SKYNET.Aether.Client.Dialogs.GameSettings;
 using SKYNET.Aether.Client.Dialogs.Options;
 using SKYNET.Aether.Client.Screens.Admin;
+using SKYNET.Aether.Client.Screens.Auth;
 using SKYNET.Aether.Client.Screens.Library;
 using SKYNET.Aether.Client.Screens.Profile;
 using SKYNET.Aether.Client.Screens.Users;
@@ -36,10 +37,10 @@ internal sealed class ShellView : UiComponent
         "fonts-ttf.css", @"lib\fontawesome\css\all.min.css", "fa-ttf.css", "base.css", @"components\button.css", @"components\badge.css",
         @"components\feedback.css", @"components\overlay.css", @"components\card.css", @"components\type.css", @"components\form.css",
         @"components\shared.css", @"components\file-explorer.css", "shell.css", @"pages\games.css", @"pages\users.css", @"pages\admin.css",
-        @"pages\dashboard.css", "library.css", "site.css", "state.css",
+        @"pages\dashboard.css", @"pages\auth.css", "library.css", "site.css", "state.css",
     ];
 
-    private enum Screen { Library, Users, Stats, Admin }
+    private enum Screen { Library, Users, Stats, Admin, Login }
 
     private readonly string _css;
     private readonly Account _account;
@@ -63,6 +64,7 @@ internal sealed class ShellView : UiComponent
     private readonly LibraryScreen _library;
     private readonly UsersScreen _users;
     private readonly AdminScreen _admin;
+    private readonly AuthScreen _auth;
     private readonly ProfileNameModal _nameEditor;
     private readonly AvatarEditor _avatarEditor;
     private readonly FileExplorerPicker _filePicker;   // the concrete type, not just the IFilePicker PickGate holds: ShellView needs ClosedExternally, outside that interface
@@ -144,6 +146,7 @@ internal sealed class ShellView : UiComponent
             _ = writer.WriteAsync(c => { if (string.IsNullOrWhiteSpace(c.UiLanguage)) c.UiLanguage = detected; }, silent: true);
         _users = new UsersScreen(account, avatars, onPress, _library.GameName);
         _admin = new AdminScreen(account, avatars, _capture, onPress);
+        _auth = new AuthScreen(account, StateHasChanged, onPress, () => Show(Screen.Library));
         _nameEditor = new ProfileNameModal(account, StateHasChanged, _nameModal.Close, onPress);
         _avatarEditor = new AvatarEditor(account, picker, text => _ = _modals.AskAsync("avatar", Modals.Info("Client.Profile.Avatar.Title", () => text.Display)), StateHasChanged);
         _library.CheckRequested += account.Refresh;   // the strip's triggers (launcher exit, CHECK) also refresh the presence session
@@ -274,6 +277,7 @@ internal sealed class ShellView : UiComponent
                 break;
             case Screen.Users: _users.Render(w); break;
             case Screen.Admin: _admin.Render(w); break;
+            case Screen.Login: _auth.Render(w); break;
             default: _library.Render(w); break;
         }
         w.WriteLiteral("</div></main>");
@@ -313,6 +317,7 @@ internal sealed class ShellView : UiComponent
         _screen = screen;
         _account.ShowUsers(screen == Screen.Users);
         if (screen == Screen.Admin) _account.LoadAdmin();
+        if (screen == Screen.Login) _auth.Reset();
     }
 
     private void SignOut()
@@ -321,11 +326,11 @@ internal sealed class ShellView : UiComponent
         _account.SignOut(_library.FallbackUrl("logout"));
     }
 
-    /// <summary>Opens the server's login page in the default browser and refreshes the session; the presence loop notices the login. With the server unavailable the press opens Options instead (the launcher's rule: there is nothing to log in to until the address is right).</summary>
+    /// <summary>Shows the in-app login/register screen (plan-A20) instead of shelling out to the browser; the server's own /login, /register pages and their browser-redirect handling are unmodified and still work for anyone who reaches them directly. With the server unavailable the press opens Options instead (the launcher's rule: there is nothing to log in to until the address is right).</summary>
     private void Login()
     {
         if (_account.Session == SessionKind.Unavailable) OpenOptions();
-        else _account.Login(_library.FallbackUrl("login"));
+        else Show(Screen.Login);
     }
 
     /// <summary>Applies the language live and stores it as the launcher's <c>uiLanguage</c> (choosing is storing, also for the detected one). A write that fails leaves the language applied and shows the notice.</summary>
