@@ -5,6 +5,8 @@
 
 .fx-dialog {
   max-width: 48rem;
+  height: 90vh;
+  height: 90dvh;
 }
 
 .dota-row {
@@ -25,7 +27,13 @@
 .dota-box {
   font-weight: 700;
   color: #3b82f6;
+}
+
+.fx-row--selected {
   background-color: rgba(59,130,246,.1);
+}
+.fx-row--selected:hover {
+  background-color: rgba(59,130,246,.15);
 }
 
 .dota-box-2 {
@@ -107,17 +115,22 @@
   flex-shrink: 0;
 }
 
-.fx-crumbs {
-  display: flex;
-  align-items: center;
-  gap: .25rem;
-}
-
-.fx-crumb {
-  flex-shrink: 0;
+.fx-path-input {
+  flex: 1 1 0%;
+  min-width: 0;
   min-height: 1.75rem;
   padding: .25rem .625rem;
-  font-size: 10px;
+  border-radius: .375rem;
+  border-width: 1px;
+  border-color: #333;
+  background-color: #0a0a0a;
+  color: #e4e4e7;
+  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
+  font-size: 11px;
+}
+.fx-path-input:focus {
+  outline: none;
+  border-color: #3b82f6;
 }
 
 .fx-err {
@@ -139,12 +152,19 @@
   flex: 0 0 auto;
   width: 13rem;
   margin-top: 0;
+  max-height: none;
+  height: 100%;
 }
 
 .fx-list {
   flex: 1 1 0%;
   min-width: 0;
   margin-top: 0;
+  max-height: none;
+  height: 100%;
+}
+.fx-list > :not([hidden]) ~ :not([hidden]) {
+  border-top-width: 0;
 }
 
 .fx-tree-row {
@@ -185,4 +205,17 @@
 .fx-filter-label {
   font-size: 11px;
   color: #888;
+}
+
+/* ---- mobile: no room for a side tree or row metadata, navigate via the path input / back-forward / taps ---- */
+@media (max-width: 40rem) {
+  .fx-tree {
+    display: none;
+  }
+  .fx-meta {
+    display: none;
+  }
+  #fxHint {
+    display: none;
+  }
 }

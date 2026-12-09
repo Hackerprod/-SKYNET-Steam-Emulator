@@ -21,8 +21,7 @@
         <div class="fx-toolbar">
             <button type="button" id="fxBack" onclick="fxBack()" disabled class="ui-icon-btn fx-nav-btn" aria-label="@L["Admin.Explorer.Back"]"><i class="fas fa-chevron-left"></i></button>
             <button type="button" id="fxForward" onclick="fxForward()" disabled class="ui-icon-btn fx-nav-btn" aria-label="@L["Admin.Explorer.Forward"]"><i class="fas fa-chevron-right"></i></button>
-            <button type="button" id="fxUp" onclick="fxUp()" class="ui-btn ui-btn--outline ui-btn--md fx-nav-btn">@L["Admin.Common.Up"]</button>
-            <div id="fxCrumbs" class="ui-browse-path fx-crumbs"></div>
+            <input type="text" id="fxPathInput" class="fx-path-input" autocomplete="off" spellcheck="false" onkeydown="fxPathInputKeydown(event)" />
         </div>
         <p id="fxErr" class="ui-alert ui-alert--danger ui-alert--strong fx-err is-hidden"></p>
         <div class="fx-body">

@@ -35,6 +35,11 @@ function openFileExplorer() {
     fxShow(true);
     fxNavigate('', true);
 }
+function fxPathInputKeydown(e) {
+    if (e.key !== 'Enter') { return; }
+    e.preventDefault();
+    fxNavigate(e.target.value.trim(), true);
+}
 function closeFileExplorer() {
     var el = fxEl();
     if (el && !el.classList.contains('is-hidden')) { fxShow(false); fxSeq++; }
@@ -89,28 +94,9 @@ function fxForward() {
     fxNavigate(fxHistory[fxHistoryIndex], false);
     fxUpdateNavButtons();
 }
-function fxUp() { fxNavigate(fxParent, true); }
-
-function fxRenderCrumbs(path) {
-    var crumbs = document.getElementById('fxCrumbs');
-    crumbs.textContent = '';
-    if (!path) { return; }
-    var drive = path.substring(0, 2);
-    var rest = path.substring(3).split(/[\\/]/).filter(function (s) { return s.length > 0; });
-    var acc = drive + '\\';
-    addCrumb(drive + '\\', acc);
-    rest.forEach(function (segment) {
-        acc = acc + (acc.charAt(acc.length - 1) === '\\' ? '' : '\\') + segment;
-        addCrumb(segment, acc);
-    });
-    function addCrumb(label, full) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'ui-btn ui-btn--outline fx-crumb';
-        b.textContent = label;
-        b.onclick = function () { fxNavigate(full, true); };
-        crumbs.appendChild(b);
-    }
+function fxRenderPathInput(path) {
+    var input = document.getElementById('fxPathInput');
+    if (document.activeElement !== input) { input.value = path || ''; }
 }
 
 // ---- list pane --------------------------------------------------------------------------------------------------
@@ -123,8 +109,7 @@ function fxSize(bytes) {
 function fxRenderList(data) {
     fxCurrent = data.path || '';
     fxParent = data.parent || '';
-    document.getElementById('fxUp').disabled = !fxCurrent;
-    fxRenderCrumbs(fxCurrent);
+    fxRenderPathInput(fxCurrent);
     if (fxMode() === 'folder') {
         document.getElementById('fxPickedText').textContent = fxCurrent || SN.t('Js.Admin.Common.Drives');
         var folderBtn = document.getElementById('fxFolderBtn');
@@ -144,6 +129,7 @@ function fxRenderList(data) {
         b.type = 'button';
         var isFile = entry.type === 'file';
         b.className = 'dota-row ' + (isFile ? 'dota-box' : 'dota-box-2');
+        if (isFile) { b.setAttribute('data-full-path', entry.fullPath); }
         var icon = document.createElement('i');
         icon.className = 'fas ' + (isFile ? 'fa-file' : entry.type === 'drive' ? 'fa-hdd' : 'fa-folder') + ' dota-box-3';
         var label = document.createElement('span');
@@ -173,6 +159,10 @@ function fxPickFile(fullPath) {
     document.getElementById('fxPickedPath').value = fullPath;
     document.getElementById('fxPickedText').textContent = fullPath;
     document.getElementById('fxOpenBtn').disabled = false;
+    var rows = document.getElementById('fxList').querySelectorAll('[data-full-path]');
+    rows.forEach(function (row) {
+        row.classList.toggle('fx-row--selected', row.getAttribute('data-full-path') === fullPath);
+    });
 }
 
 // ---- tree pane: one synthetic root (the server's disks), lazy-expanding drive/folder rows below it --------------
