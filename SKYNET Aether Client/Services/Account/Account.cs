@@ -341,6 +341,23 @@ internal sealed class Account : IAccountView
         _invalidate();
     }
 
+    /// <summary>
+    /// A successful self-edit of persona and/or avatar (the profile modal's own Save, already confirmed by the server): mutates the cached
+    /// <see cref="WebUser"/> in place (the same instance the header and drawer already read) and the avatar cache, then re-renders at once,
+    /// the same idiom <see cref="Apply"/> uses on sign-in. Either argument may be null (that part did not change). UI thread.
+    /// </summary>
+    public void ApplySelfProfile(string? newName, byte[]? newAvatarPng)
+    {
+        if (User is not { } u) return;
+        if (newName is not null) u.DisplayName = newName;
+        if (newAvatarPng is not null)
+        {
+            u.AvatarPng = newAvatarPng;
+            _avatars.Set(u.SteamId, newAvatarPng);
+        }
+        _invalidate();
+    }
+
     // ---- Users ----
 
     /// <summary>The Users screen opened or closed (called by the shell); opening loads the list.</summary>
