@@ -96,7 +96,8 @@ internal sealed class ProcessRunner : ILauncherRunner
         var env = Environment.GetEnvironmentVariable("SKYNET_LAUNCHER_EXE");
         if (!string.IsNullOrWhiteSpace(env)) return File.Exists(env) ? env : null;
         const string name = "SKYNET Steam Client.exe";
-        foreach (var dir in new[] { AppContext.BaseDirectory, Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "SKYNET Steam Client")) })
+        // Published layout: this client sits in "SKYNET Aether Client" beside "SKYNET Client" (the server's own lookup uses the same name). From a bin\ folder only SKYNET_LAUNCHER_EXE finds it.
+        foreach (var dir in new[] { AppContext.BaseDirectory, Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "SKYNET Steam Client")), Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "SKYNET Client")) })
         {
             var p = Path.Combine(dir, name);
             if (File.Exists(p)) return p;

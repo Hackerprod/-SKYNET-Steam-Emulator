@@ -1,15 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Prototype of the new SKYNET client front end on AetherUI (library screen). Dev-only: not part of the launcher
-    output, the updater manifest or any solution. The launcher (net472) stays the launch/injection core and is
-    driven through its CLI (launch option with the game id).
+    SKYNET client front end on the AetherUI engine (library, game settings, Options, Stats, Users and Admin screens). Published as
+    "SKYNET Aether Client" beside "SKYNET Client" (the net472 launcher, which stays the launch/injection core and is driven through
+    its CLI); not part of the launcher output, the updater manifest or any solution.
 
-    Build (output and obj outside the repo):
-      dotnet build "SKYNET Aether Client.csproj" -c Release -p:AetherClientOut=D:\SkynetScratch\aether-client\out\client
-    AetherEngineRoot: a read-only copy of the AetherUI source (default below: commit 2f920fb, ABI 0.50, which has UiDispatcher, StateHasChanged from
-    any thread and the text-edit input (caret, Backspace/Delete, Home/End); an engine commit that is not on origin); the native aether_core.dll is taken from
-    <AetherEngineRoot>\artifacts\native\win-x64\bin by the binding project. The previous copy (1931411, ABI 0.49, append-only text box) is
-    ...\engine-1931411: pass -p:AetherEngineRoot=<that> to build against it as a fallback. engine-fcfe105 (no dispatcher) no longer works: the client posts through the dispatcher.
+    Engine inputs (properties; pass them with -p:):
+      AetherEngineRoot  the AetherUI source tree (bindings\dotnet\src\...); also the source of its LICENSE.
+      AetherNativeLibraryPath  the x64 aether_core.dll to ship (default <AetherEngineRoot>\artifacts\native\win-x64\bin\aether_core.dll). It is the
+                        binding project's own property: it must be a global property (-p:), a value set here would not reach the
+                        binding project (ProjectReference AdditionalProperties does not reach the copy-to-output step of the
+                        transitive Interop project). With it nothing is written into the engine tree.
+      VcRedistCrtDir    folder with msvcp140.dll, msvcp140_1.dll, vcruntime140.dll, vcruntime140_1.dll (x64, Microsoft.VC143.CRT), shipped
+                        app-local beside aether_core.dll; their redistribution terms are the REDIST.TXT of the Visual Studio they come from.
+    The default of AetherEngineRoot is a development copy; where the engine comes from for a release is not decided here.
+
+    Build:   dotnet build "SKYNET Aether Client.csproj" -c Release -p:AetherClientOut=<folder for bin and obj outside the repo>
+    Publish: dotnet publish "SKYNET Aether Client.csproj" -c Release -r win-x64 -p:SelfContained=true -o <dir>
+             (build-publish.cmd does this and runs tools\verify-aether-publish.ps1)
     SKYNET_AETHER_CSS_LOG=1 at run time writes the engine's CSS diagnostics to aether-client.log in the client data folder.
   -->
   <PropertyGroup>
@@ -25,6 +32,9 @@
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AetherEngineRoot Condition="'$(AetherEngineRoot)' == ''">D:\SkynetScratch\aether-client\engine-2f920fb</AetherEngineRoot>
+    <AetherNativeCheckPath>$(AetherNativeLibraryPath)</AetherNativeCheckPath>
+    <AetherNativeCheckPath Condition="'$(AetherNativeCheckPath)' == ''">$(AetherEngineRoot)\artifacts\native\win-x64\bin\aether_core.dll</AetherNativeCheckPath>
+    <VcRedistCrtDir Condition="'$(VcRedistCrtDir)' == ''">C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Redist\MSVC\14.44.35112\x64\Microsoft.VC143.CRT</VcRedistCrtDir>
     <LauncherRoot>$(MSBuildThisFileDirectory)..\SKYNET Steam Client\</LauncherRoot>
     <ServerCssRoot>$(MSBuildThisFileDirectory)..\SKYNET server\wwwroot\css\</ServerCssRoot>
   </PropertyGroup>
@@ -33,6 +43,19 @@
     <ProjectReference Include="$(AetherEngineRoot)\bindings\dotnet\src\AetherUI.Core\AetherUI.Core.csproj" />
     <ProjectReference Include="$(AetherEngineRoot)\bindings\dotnet\src\AetherUI.Windows\AetherUI.Windows.csproj" />
   </ItemGroup>
+
+  <!-- Shipped with the client: the app-local VC runtime of aether_core.dll and the AetherUI licence (MIT; its binaries are redistributed). -->
+  <ItemGroup>
+    <Content Include="$(VcRedistCrtDir)\msvcp140.dll;$(VcRedistCrtDir)\msvcp140_1.dll;$(VcRedistCrtDir)\vcruntime140.dll;$(VcRedistCrtDir)\vcruntime140_1.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <Content Include="$(AetherEngineRoot)\LICENSE" Link="THIRD-PARTY\AetherUI-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="CheckAetherInputs" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="!Exists('$(AetherEngineRoot)\bindings\dotnet\src\AetherUI.Windows\AetherUI.Windows.csproj')" Text="AetherEngineRoot '$(AetherEngineRoot)' is not an AetherUI source tree: pass -p:AetherEngineRoot=&lt;folder&gt;." />
+    <Error Condition="!Exists('$(AetherNativeCheckPath)')" Text="aether_core.dll not found at '$(AetherNativeCheckPath)': pass -p:AetherNativeLibraryPath=&lt;file&gt;." />
+    <Error Condition="!Exists('$(AetherEngineRoot)\LICENSE')" Text="The AetherUI LICENSE was not found in '$(AetherEngineRoot)'." />
+    <Error Condition="!Exists('$(VcRedistCrtDir)\msvcp140.dll') Or !Exists('$(VcRedistCrtDir)\msvcp140_1.dll') Or !Exists('$(VcRedistCrtDir)\vcruntime140.dll') Or !Exists('$(VcRedistCrtDir)\vcruntime140_1.dll')" Text="The VC runtime dlls (msvcp140, msvcp140_1, vcruntime140, vcruntime140_1) were not found in '$(VcRedistCrtDir)': pass -p:VcRedistCrtDir=&lt;folder&gt;." />
+  </Target>
 
   <!-- Launcher config POCOs, JSON options and ConfigStore (the client reads config.json itself and writes it only through ConfigStore.Mutate, under config.json.lock), linked. -->
   <ItemGroup>
