@@ -32,8 +32,13 @@ namespace SKYNET.Aether.Client.Platform;
 /// </summary>
 internal sealed class FileExplorerPicker : IFilePicker
 {
-    /// <summary>The real browse call, or a harness's own delay-wrapping substitute of it (verification only; production always uses the default, real <see cref="LocalFileBrowser.TryBrowse"/>).</summary>
-    internal delegate (bool Ok, LocalFileBrowser.Listing? Listing, LocalFileBrowser.BrowseError Error) BrowseFunc(string? path, IReadOnlySet<string>? extensions);
+    /// <summary>
+    /// The off-UI-thread browse call. The default (every real caller) is <see cref="LocalFileBrowser.TryBrowse"/> on the thread pool.
+    /// A verification harness can substitute its own async wrapper around that same real call (e.g. to insert a <c>Task.Delay</c> for a
+    /// specific test path, so it -- not <see cref="LocalFileBrowser"/> or real timing -- controls which background navigate finishes
+    /// first); production code never passes this parameter.
+    /// </summary>
+    internal delegate Task<(bool Ok, LocalFileBrowser.Listing? Listing, LocalFileBrowser.BrowseError Error)> BrowseFunc(string? path, IReadOnlySet<string>? extensions);
 
     private readonly ModalController _modal;
     private readonly Action _invalidate;
@@ -70,7 +75,7 @@ internal sealed class FileExplorerPicker : IFilePicker
     {
         _modal = modal;
         _invalidate = invalidate;
-        _browse = browse ?? LocalFileBrowser.TryBrowse;
+        _browse = browse ?? ((path, extensions) => Task.Run(() => LocalFileBrowser.TryBrowse(path, extensions)));
     }
 
     public Task<string?> PickFileAsync(string titleKey, string filterKey)
@@ -102,6 +107,10 @@ internal sealed class FileExplorerPicker : IFilePicker
 
     /// <summary>The backdrop/Escape case: <see cref="ModalController.Close"/> already ran before this is called (ShellView's self-heal check, same idiom as <c>ProfileNameModal.Closed</c>). Idempotent.</summary>
     public void ClosedExternally() => EndSession(null);
+
+    // ---- read-only introspection (a verification harness asserts against these; nothing in ShellView/PickGate needs them)
+    internal string CurrentPath => _currentPath;
+    internal bool IsSessionOpen => _pending is not null;
 
     // ---- session end (Cancel / Open / backdrop-Escape), all the same idempotent shape
     internal void Cancel() => EndSession(null);
@@ -157,7 +166,7 @@ internal sealed class FileExplorerPicker : IFilePicker
 
     private async Task RunNavigate(string path, bool record, int gen, int seq)
     {
-        var result = await Task.Run(() => _browse(path, _extensions));
+        var result = await _browse(path, _extensions);
         if (gen != _gen || seq != _navSeq) return;   // a stray session, or an overtaken double-click back/forward: dropped silently
         var (ok, listing, err) = result;
         if (!ok || listing is null)
@@ -220,7 +229,7 @@ internal sealed class FileExplorerPicker : IFilePicker
 
     private async Task LoadTreeAsync(string path, int gen)
     {
-        var result = await Task.Run(() => _browse(path, null));   // the tree is dirs-only, regardless of the picker's own file filter
+        var result = await _browse(path, null);   // the tree is dirs-only, regardless of the picker's own file filter
         if (gen != _gen) return;   // a stray session: dropped silently, including the loading flag (the next session already cleared it)
         _treeLoading.Remove(path);
         var (ok, listing, _) = result;
