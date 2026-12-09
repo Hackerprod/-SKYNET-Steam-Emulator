@@ -575,6 +575,7 @@ api.MapGet("/captures/{session}/info", (string session, CaptureStore captures) =
 
 api.MapGet("/captures", (CaptureStore captures) => Results.Json(captures.List()));
 api.MapCaptureBrowser();
+api.MapFileExplorer();
 
 api.MapPost("/auth/steam/session", (HttpRequest request, ApiSessionRequest payload, SteamApiStateService state) =>
 {
