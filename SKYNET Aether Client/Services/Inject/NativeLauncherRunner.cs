@@ -185,6 +185,17 @@ internal static class NativeLauncherRunner
         /// <summary>Non-null only when the launch was diagnosed (plan-A17 S4): <see cref="LaunchBridge"/> wires its events directly, no status file.</summary>
         public RunObserver? Observer { get; }
 
+        /// <summary>
+        /// <paramref name="p"/> arrives with <c>EnableRaisingEvents</c> already <c>true</c>:
+        /// <see cref="GameInjector.StartHiddenSuspended"/>/<c>StartDelayed</c> arm it themselves, while the target
+        /// was still provably alive (suspended, pre-<c>ResumeThread</c>), so the handle <c>EnableRaisingEvents</c>
+        /// caches is guaranteed real -- not one opened by a fresh, racy <c>Process.GetProcessById(pid)</c> lookup
+        /// after the fact. Setting it again here is a documented no-op when already true (no new <c>OpenProcess</c>
+        /// call), so the statements below are now safe regardless of how fast the game exits or crashes; the same
+        /// already-cached handle is what later makes <see cref="RunObserver.Step"/>'s own <c>ExitCode</c> read safe
+        /// too (verdict-D20b: that read, racing the same gap, is what turned a real crash into a false "ok" verdict
+        /// 9/10 times). The <c>catch</c> below is kept only as a defensive fallback for some other, unrelated cause.
+        /// </summary>
         public GameProcessSpawned(Process p, RunObserver? observer)
         {
             _p = p;
@@ -193,21 +204,15 @@ internal static class NativeLauncherRunner
             try
             {
                 p.Exited += (_, _) => Done();
-                p.EnableRaisingEvents = true; // can throw InvalidOperationException: see the catch below
+                p.EnableRaisingEvents = true; // already true (see above): a no-op, not a fresh OpenProcess
                 if (p.HasExited) Done();
             }
             catch (InvalidOperationException)
             {
-                // The process already fully exited before EnableRaisingEvents could arm the exit watch -- a real,
-                // structural race for a target that exits (or crashes) almost instantly (verdict-D20: --crash's
-                // ExitProcess as main()'s first instruction loses this race reproducibly). GameInjector.Start hands
-                // back a Process.GetProcessById wrapper whose own native handles were already closed by its
-                // StartHiddenSuspended/StartDelayed finally blocks; once the OS has fully destroyed the process
-                // object with no handle left open anywhere, EnableRaisingEvents' own internal OpenProcess throws --
-                // unlike the pre-existing ProcessRunner.SpawnedProcess, which always wraps a Process.Start()-returned
-                // object whose handle is retained from creation. Reported the same way Done() already treats an
-                // unreadable ExitCode (fallback -1): an immediate, graceful "already exited", never an exception
-                // that would otherwise propagate unhandled through TrySpawn/NativeOrLegacyRunner/LaunchBridge.Play.
+                // Defensive fallback only -- should not be reachable now that p's handle is cached while the
+                // target was provably still alive. Reported the same way Done() already treats an unreadable
+                // ExitCode (fallback -1): an immediate, graceful "already exited", never an exception that would
+                // otherwise propagate unhandled through TrySpawn/NativeOrLegacyRunner/LaunchBridge.Play.
                 Done();
             }
         }

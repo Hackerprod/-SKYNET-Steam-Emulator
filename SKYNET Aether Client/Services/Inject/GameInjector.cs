@@ -47,7 +47,14 @@ internal static class GameInjector
     private const uint MEM_COMMIT = 0x1000, MEM_RESERVE = 0x2000, PAGE_READWRITE = 0x04;
     private const uint FILE_MAP_WRITE = 0x0002, FILE_MAP_READ = 0x0004;
 
-    /// <summary>Outcome of <see cref="Start"/>: the started game process, or an English failure message (the caller renders it as a <c>LocText</c>, same as <c>HookInjector.Start</c>'s own thrown exceptions do today).</summary>
+    /// <summary>
+    /// Outcome of <see cref="Start"/>: the started game process, or an English failure message (the caller renders it
+    /// as a <c>LocText</c>, same as <c>HookInjector.Start</c>'s own thrown exceptions do today).
+    /// <see cref="Process"/> is returned with <c>EnableRaisingEvents</c> already <c>true</c> (see
+    /// <see cref="StartHiddenSuspended"/>/<see cref="StartDelayed"/>): the caller's own later
+    /// <c>Exited</c>/<c>EnableRaisingEvents</c>/<c>HasExited</c>/<c>ExitCode</c> use the handle that call already
+    /// cached, instead of each opening a fresh one by pid.
+    /// </summary>
     public sealed class StartResult
     {
         public bool Ok { get; }
@@ -82,10 +89,10 @@ internal static class GameInjector
             var packed = outDir + "|" + role + "|" + logSuffix + "|0"; // parentPid=0: not a child, same as every HookInjector.Start call site today
             if (packed.Length > ArgsMappingMaxChars) return StartResult.Failure("the handshake payload (" + packed.Length + " chars) exceeds the " + ArgsMappingMaxChars + "-char cap");
 
-            var pid = waitModules.Count > 0
+            var proc = waitModules.Count > 0
                 ? StartDelayed(exePath, gameArgs, workDir, bootstrapDll, packed, waitModules, settleMs, Log)
                 : StartHiddenSuspended(exePath, gameArgs, workDir, bootstrapDll, packed, Log);
-            return StartResult.Success(Process.GetProcessById(pid));
+            return StartResult.Success(proc);
         }
         catch (Exception ex) { return StartResult.Failure(ex.Message); }
     }
@@ -110,10 +117,27 @@ internal static class GameInjector
         return Path.Combine(Path.GetDirectoryName(shadowHook)!, BootstrapDllName);
     }
 
-    /// <summary>Form (2): the game starts suspended and hidden (plan-A17 §4 row 2; row 1 "visible CreateAndInject" is folded in, per plan-A15). Mirrors <c>HookInjector.Start</c>'s own hidden branch, substituting the handshake+remote-LoadLibraryW for <c>RemoteHooking.Inject</c>.</summary>
-    private static int StartHiddenSuspended(string exePath, string gameArgs, string workDir, string bootstrapDll, string packed, Action<string> log)
+    /// <summary>
+    /// Form (2): the game starts suspended and hidden (plan-A17 §4 row 2; row 1 "visible CreateAndInject" is folded
+    /// in, per plan-A15). Mirrors <c>HookInjector.Start</c>'s own hidden branch, substituting the handshake+remote-
+    /// LoadLibraryW for <c>RemoteHooking.Inject</c>.
+    /// <c>EnableRaisingEvents</c> is armed on the returned <see cref="Process"/> wrapper right here, before
+    /// <see cref="HiddenStart.Resume"/> -- while the target is still suspended it cannot possibly have exited yet,
+    /// so this <c>Process.GetProcessById</c>+<c>OpenProcess</c> is guaranteed to succeed and cache a real, live
+    /// handle. That cached handle is what makes every later read (<c>NativeLauncherRunner.GameProcessSpawned</c>'s
+    /// own <c>EnableRaisingEvents</c>/<c>HasExited</c>, and <c>RunObserver.Step</c>'s own <c>ExitCode</c> read) safe
+    /// even once the game exits or crashes an instant after being resumed: none of them need to open a fresh handle
+    /// by pid again, so none of them can lose the pid-recycling race verdict-D20/D20b found. Holding
+    /// <c>GameInjector</c>'s own <c>hProcess</c> open for longer (the previous attempt at this fix) does NOT work --
+    /// measured directly: a fresh <c>OpenProcess(pid)</c> lookup for an already-exited process can still fail even
+    /// while an unrelated handle to it remains open elsewhere; only a handle obtained while the process was
+    /// provably still running avoids that lookup altogether.
+    /// </summary>
+    private static Process StartHiddenSuspended(string exePath, string gameArgs, string workDir, string bootstrapDll, string packed, Action<string> log)
     {
         var pid = HiddenStart.StartSuspendedHidden(exePath, gameArgs, workDir, out var hThread, out var hProcess);
+        var proc = Process.GetProcessById(pid);
+        proc.EnableRaisingEvents = true; // safe: still suspended, cannot have exited yet (see the ctor comment above)
         var hArgsMap = IntPtr.Zero;
         try
         {
@@ -125,15 +149,26 @@ internal static class GameInjector
             ready.WaitOne(60000); // not checked, same as HookInjector.Start today: it resumes regardless once the wait returns
             HiddenStart.Resume(hThread);
         }
-        catch { HiddenStart.Terminate(hProcess); throw; }
+        catch { HiddenStart.Terminate(hProcess); proc.Dispose(); throw; }
         finally { CloseIfOpen(hArgsMap); HiddenStart.Close(hThread); HiddenStart.Close(hProcess); }
-        return pid;
+        return proc;
     }
 
-    /// <summary>Form (3): the game starts normally (not suspended) and is injected once <paramref name="waitModules"/> are all loaded, plus <paramref name="settleMs"/> (plan-A17 §4 row 3). Mirrors <c>HookInjector.Start</c>'s delayed branch.</summary>
-    private static int StartDelayed(string exePath, string gameArgs, string workDir, string bootstrapDll, string packed, IReadOnlyList<string> waitModules, int settleMs, Action<string> log)
+    /// <summary>
+    /// Form (3): the game starts normally (not suspended) and is injected once <paramref name="waitModules"/> are
+    /// all loaded, plus <paramref name="settleMs"/> (plan-A17 §4 row 3). Mirrors <c>HookInjector.Start</c>'s delayed
+    /// branch. Same <c>EnableRaisingEvents</c> arming as <see cref="StartHiddenSuspended"/>, done as early as
+    /// possible (the very next statement after <see cref="HiddenStart.StartNormal"/> returns, before
+    /// <see cref="WaitForModules"/> or the settle delay can run) -- this form never suspends the target, so unlike
+    /// the hidden-suspended form this is not a 100%-provable window, but it is the earliest possible one and no
+    /// worse than the pre-existing, already-safe <c>ProcessRunner.SpawnedProcess</c> (<c>Process.Start</c> itself
+    /// arms no earlier than its own <c>CreateProcess</c> returning, either).
+    /// </summary>
+    private static Process StartDelayed(string exePath, string gameArgs, string workDir, string bootstrapDll, string packed, IReadOnlyList<string> waitModules, int settleMs, Action<string> log)
     {
         var pid = HiddenStart.StartNormal(exePath, gameArgs, workDir, hidden: true, out var hThread0, out var hProcess0);
+        var proc = Process.GetProcessById(pid);
+        proc.EnableRaisingEvents = true;
         var hArgsMap = IntPtr.Zero;
         try
         {
@@ -147,9 +182,9 @@ internal static class GameInjector
                 throw new InvalidOperationException("remote LoadLibraryW of " + Path.GetFileName(bootstrapDll) + " failed");
             ready.WaitOne(10000); // not checked, same as HookInjector.Start's own delayed branch today
         }
-        catch { HiddenStart.Terminate(hProcess0); throw; }
+        catch { HiddenStart.Terminate(hProcess0); proc.Dispose(); throw; }
         finally { CloseIfOpen(hArgsMap); HiddenStart.Close(hThread0); HiddenStart.Close(hProcess0); }
-        return pid;
+        return proc;
     }
 
     /// <summary>Polls the process's own module list every 50 ms until every named module is loaded; false on timeout. x64 target only (mirrors <c>HookInjector.WaitForModules</c>'s own non-WOW64 branch -- a WOW64/32-bit target is a later slice, S5, and never reaches this method since GameInjector is not wired for x86 launches yet).</summary>
