@@ -51,7 +51,7 @@
   <ItemGroup>
     <Content Include="$(VcRedistCrtDir)\msvcp140.dll;$(VcRedistCrtDir)\msvcp140_1.dll;$(VcRedistCrtDir)\vcruntime140.dll;$(VcRedistCrtDir)\vcruntime140_1.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <Content Include="$(AetherEngineRoot)\LICENSE" Link="THIRD-PARTY\AetherUI-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <!-- NEEDS-OWNER-CHECK: target URL not yet confirmed final by the owner (see plan-A16.md §10 / verdict-B18.md). -->
+    <!-- Shortcut to the .NET 10 Desktop Runtime download; URL confirmed final by the owner. -->
     <Content Include="Assets\dotnet-desktop-runtime.url" Link="GET .NET 10 DESKTOP RUNTIME.url" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
