@@ -15,9 +15,11 @@
     The default of AetherEngineRoot is a development copy; where the engine comes from for a release is not decided here.
 
     Build:   dotnet build "SKYNET Aether Client.csproj" -c Release -p:AetherClientOut=<folder for bin and obj outside the repo>
-    Publish: dotnet publish "SKYNET Aether Client.csproj" -c Release -r win-x64 -p:SelfContained=true -o <dir>
+    Publish: dotnet publish "SKYNET Aether Client.csproj" -c Release -r win-x64 -p:SelfContained=false -o <dir>
              (build-publish.cmd does this and runs tools\verify-aether-publish.ps1)
     SKYNET_AETHER_CSS_LOG=1 at run time writes the engine's CSS diagnostics to aether-client.log in the client data folder.
+    Published framework-dependent: running the exe needs the .NET 10 Desktop Runtime (x64) installed (UseWindowsForms=true pulls
+    Microsoft.WindowsDesktop.App, not just Microsoft.NETCore.App).
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -49,6 +51,8 @@
   <ItemGroup>
     <Content Include="$(VcRedistCrtDir)\msvcp140.dll;$(VcRedistCrtDir)\msvcp140_1.dll;$(VcRedistCrtDir)\vcruntime140.dll;$(VcRedistCrtDir)\vcruntime140_1.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <Content Include="$(AetherEngineRoot)\LICENSE" Link="THIRD-PARTY\AetherUI-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <!-- NEEDS-OWNER-CHECK: target URL not yet confirmed final by the owner (see plan-A16.md §10 / verdict-B18.md). -->
+    <Content Include="Assets\dotnet-desktop-runtime.url" Link="GET .NET 10 DESKTOP RUNTIME.url" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <Target Name="CheckAetherInputs" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
