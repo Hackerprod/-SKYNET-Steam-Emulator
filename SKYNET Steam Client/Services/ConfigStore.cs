@@ -62,12 +62,20 @@ public sealed class ConfigStore
     {
         try
         {
-            if (File.Exists(ConfigPath))
+            // File.Exists can be false for an instant while a Mutate's File.Replace swaps the file: look twice before treating it as a first run
+            // (the first-run branch below writes DEFAULTS over config.json).
+            var present = File.Exists(ConfigPath);
+            for (var i = 0; i < 3 && !present; i++) { System.Threading.Thread.Sleep(25); present = File.Exists(ConfigPath); }
+            if (present)
             {
-                // Two attempts: a read that hits the instant of a Mutate's File.Replace fails once and must not turn into defaults (a --launch would exit 2).
+                // Shared read (ReadWrite|Delete, so it never blocks a Mutate's File.Replace) with a few attempts: a read that hits the instant of a
+                // Replace (sharing violation or file not found for a few ms) must not turn into defaults (a --launch would exit 2 "game not found").
                 string json;
-                try { json = File.ReadAllText(ConfigPath); }
-                catch (IOException) { System.Threading.Thread.Sleep(25); json = File.ReadAllText(ConfigPath); }
+                for (var attempt = 0; ; attempt++)
+                {
+                    try { json = ReadShared(ConfigPath); break; }
+                    catch (IOException) when (attempt < 4) { System.Threading.Thread.Sleep(25); }
+                }
                 Config = JsonSerializer.Deserialize<AppConfig>(json, JsonOpts) ?? new AppConfig();
             }
             else
@@ -81,6 +89,13 @@ public sealed class ConfigStore
             LoadFailed = true;
             Config = new AppConfig();
         }
+    }
+
+    private static string ReadShared(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var rd = new StreamReader(fs, Encoding.UTF8, true);
+        return rd.ReadToEnd();
     }
 
     public void Save()
