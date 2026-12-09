@@ -28,6 +28,16 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        // plan-A17 S1 verification mode: exercises SKYNET.Bootstrap64/32.dll directly
+        // (named-shared-memory handshake, real ready-event name), separate from the
+        // EasyHook-based paths below. See BootstrapMode.cs.
+        if (args.Length > 0 && args[0] == "bootstrap")
+        {
+            var rest = new string[args.Length - 1];
+            Array.Copy(args, 1, rest, 0, rest.Length);
+            return BootstrapMode.Run(rest);
+        }
+
         string target = "", path = "createandinject", waitModule = "", outDir = "", extraArgs = ""; int seconds = 60; uint appId = 0; var child = false;
         for (int i = 0; i < args.Length; i++)
             switch (args[i])

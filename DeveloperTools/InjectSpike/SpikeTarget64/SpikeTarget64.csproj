@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Injection spike target (S1), x64 twin of SpikeTarget32: a console that spins GetTickCount on 3 threads, used to exercise SKYNET.Bootstrap64.dll. Never shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>SpikeTarget64</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\SpikeTarget32\Program.cs" Link="Program.cs" />
+  </ItemGroup>
+</Project>

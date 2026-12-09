@@ -18,18 +18,24 @@ namespace SKYNET.Client
 
 namespace SKYNET.Client.Models
 {
-    internal sealed class GameEntry { public uint AppId { get; set; } public string ExecutablePath { get; set; } = ""; }
+    internal sealed class GameEntry { public string Name { get; set; } = ""; public uint AppId { get; set; } public string ExecutablePath { get; set; } = ""; }
 
     internal sealed class GameCompatHint { public System.Collections.Generic.List<string> InjectAfterModules { get; set; } = new System.Collections.Generic.List<string>(); public int InjectSettleMs { get; set; } }
 }
 
 namespace SKYNET.Client.Services
 {
+    // Mirrors the real HookArch (SKYNET Steam Client\Services\GameLauncher.cs); this
+    // harness only ever exercises x64 targets, so X86 exists solely so options.Arch ==
+    // HookArch.X86 compiles against the real, unmodified HookInjector.cs linked above.
+    internal enum HookArch { X64, X86 }
+
     internal sealed class LaunchOptions
     {
         public string Role { get; set; } = "client";
         public string LogSuffix { get; set; } = "";
         public bool Hidden { get; set; }
+        public HookArch Arch { get; set; } = HookArch.X64;
         public SKYNET.Client.Models.GameCompatHint? Compat { get; set; }
     }
 

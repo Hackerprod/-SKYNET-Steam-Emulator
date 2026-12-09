@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    S1 throwaway managed entry point for SKYNET.Bootstrap(64|32).dll (plan-A17 S8 table,
+    row S1: "Still calls a throwaway no-op managed entry, not the real hook"). AnyCPU so
+    the same build works whether the bootstrap DLL hosts it inside a 32-bit or a 64-bit
+    target process. S2 replaces this with the real SKYNET.Hook.Bridge(.x86), which calls
+    the unchanged HookEntryPoint. Never shipped.
+  -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>InjectSpike.NoOpEntry</AssemblyName>
+    <RootNamespace>InjectSpike.NoOpEntry</RootNamespace>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+</Project>
