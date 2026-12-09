@@ -6,10 +6,10 @@
 
     Build (output and obj outside the repo):
       dotnet build "SKYNET Aether Client.csproj" -c Release -p:AetherClientOut=D:\SkynetScratch\aether-client\out\client
-    AetherEngineRoot: a read-only copy of the AetherUI source (default below: commit 1931411, ABI 0.49, which has UiDispatcher and
-    StateHasChanged from any thread; an engine commit that is not on origin); the native aether_core.dll is taken from
-    <AetherEngineRoot>\artifacts\native\win-x64\bin by the binding project. The previous copy (fcfe105, same ABI, no dispatcher) is
-    ...\engine-fcfe105; pass -p:AetherEngineRoot=<that> to build against it (the client no longer works on it: it posts through the dispatcher).
+    AetherEngineRoot: a read-only copy of the AetherUI source (default below: commit 2f920fb, ABI 0.50, which has UiDispatcher, StateHasChanged from
+    any thread and the text-edit input (caret, Backspace/Delete, Home/End); an engine commit that is not on origin); the native aether_core.dll is taken from
+    <AetherEngineRoot>\artifacts\native\win-x64\bin by the binding project. The previous copy (1931411, ABI 0.49, append-only text box) is
+    ...\engine-1931411: pass -p:AetherEngineRoot=<that> to build against it as a fallback. engine-fcfe105 (no dispatcher) no longer works: the client posts through the dispatcher.
     SKYNET_AETHER_CSS_LOG=1 at run time writes the engine's CSS diagnostics to aether-client.log in the client data folder.
   -->
   <PropertyGroup>
@@ -24,7 +24,7 @@
     <UseWindowsForms>true</UseWindowsForms> <!-- System.Drawing only: PNG icons -> premultiplied BGRA -->
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <AetherEngineRoot Condition="'$(AetherEngineRoot)' == ''">D:\SkynetScratch\aether-client\engine-1931411</AetherEngineRoot>
+    <AetherEngineRoot Condition="'$(AetherEngineRoot)' == ''">D:\SkynetScratch\aether-client\engine-2f920fb</AetherEngineRoot>
     <LauncherRoot>$(MSBuildThisFileDirectory)..\SKYNET Steam Client\</LauncherRoot>
     <ServerCssRoot>$(MSBuildThisFileDirectory)..\SKYNET server\wwwroot\css\</ServerCssRoot>
   </PropertyGroup>
