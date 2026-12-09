@@ -25,7 +25,7 @@ namespace SKYNET.Aether.Client.Platform;
 /// <c>Directory</c>/<c>DriveInfo</c> call mid-syscall; closing the modal mid-enumeration leaves it to finish on the
 /// thread pool and throws its result away, it does not stop it instantly.
 /// </para>
-/// Ids: fx-title, fx-hint, fx-close, fx-back, fx-forward, fx-up, fx-crumbs (+ fx-crumb-{n}), fx-err, fx-tree
+/// Ids: fx-title, fx-hint, fx-close, fx-back, fx-forward, fx-path-input, fx-err, fx-tree
 /// (+ fx-tree-{n} / fx-tree-{n}-disc, fx-root / fx-root-disc), fx-list (+ fx-list-{n}), fx-picked-text,
 /// fx-filter-label, fx-open, fx-cancel. UI thread only (background work always re-enters through the UI
 /// <c>SynchronizationContext</c> captured by <c>await</c>, never a raw <c>ContinueWith</c>).
@@ -67,9 +67,13 @@ internal sealed class FileExplorerPicker : IFilePicker
 
     private string? _pickedPath;
 
+    // Whether fx-path-input currently has focus; gates whether Render emits a value= attribute for it (the
+    // engine-native equivalent of the server's `document.activeElement !== input` guard, see plan-A19c §2).
+    private bool _pathInputFocused;
+
     // Reset at the top of every Render call (§1's engine-mandated id deviation: a full filesystem path is not a safe
     // id suffix, so dynamic rows get a sequential counter instead).
-    private int _crumbSeq, _treeSeq, _listSeq;
+    private int _treeSeq, _listSeq;
 
     public FileExplorerPicker(ModalController modal, Action invalidate, BrowseFunc? browse = null)
     {
@@ -98,6 +102,7 @@ internal sealed class FileExplorerPicker : IFilePicker
         _treeExpanded.Clear();
         _treeLoading.Clear();
         _pickedPath = null;
+        _pathInputFocused = false;
 
         _modal.Show(Render);
         _ = NavigateAsync("", record: true);
@@ -148,8 +153,6 @@ internal sealed class FileExplorerPicker : IFilePicker
         _historyIndex++;
         _ = NavigateAsync(_history[_historyIndex], record: false);
     }
-
-    internal void Up() => _ = NavigateAsync(_parentPath, record: true);
 
     internal void RowClick(LocalFileBrowser.Entry entry)
     {
@@ -261,7 +264,6 @@ internal sealed class FileExplorerPicker : IFilePicker
 
     public void Render(MarkupWriter w)
     {
-        _crumbSeq = 0;
         _treeSeq = 0;
         _listSeq = 0;
 
@@ -279,13 +281,18 @@ internal sealed class FileExplorerPicker : IFilePicker
         w.WriteLiteral("<button type=\"button\" id=\"fx-forward\" class=\"ui-icon-btn fx-nav-btn\" aria-label=\"" + E(Loc.T("Client.Explorer.Forward")) + "\"" + (CanForward ? "" : " disabled"));
         if (CanForward) w.WriteEventAttribute("onclick", (Action)Forward);
         w.WriteLiteral("><i class=\"fas fa-chevron-right\"></i></button>");
-        var canUp = _currentPath.Length > 0;
-        w.WriteLiteral("<button type=\"button\" id=\"fx-up\" class=\"ui-btn ui-btn--outline ui-btn--md fx-nav-btn\"" + (canUp ? "" : " disabled"));
-        if (canUp) w.WriteEventAttribute("onclick", (Action)Up);
-        w.WriteLiteral(">" + E(Loc.T("Client.Explorer.Up")) + "</button>");
-        w.WriteLiteral("<div id=\"fx-crumbs\" class=\"ui-browse-path fx-crumbs\">");
-        RenderCrumbs(w);
-        w.WriteLiteral("</div></div>");
+        w.WriteLiteral("<input type=\"text\" id=\"fx-path-input\" class=\"fx-path-input\" autocomplete=\"off\" spellcheck=\"false\"");
+        if (!_pathInputFocused) w.WriteLiteral(" value=\"" + E(_currentPath) + "\"");
+        w.WriteEventAttribute("onkeydown", (UiEventHandler)(e =>
+        {
+            if (e.Key != UiKey.Enter) return;
+            e.PreventDefault();
+            _ = NavigateAsync((e.Value ?? "").Trim(), record: true);
+        }));
+        w.WriteEventAttribute("onfocus", (Action)(() => _pathInputFocused = true));
+        w.WriteEventAttribute("onblur", (Action)(() => _pathInputFocused = false));
+        w.WriteLiteral(">");
+        w.WriteLiteral("</div>");
 
         if (_error != LocalFileBrowser.BrowseError.None)
             w.WriteLiteral("<p id=\"fx-err\" class=\"ui-alert ui-alert--danger ui-alert--strong fx-err\">" + E(Loc.T(ErrorKey(_error))) + "</p>");
@@ -318,28 +325,6 @@ internal sealed class FileExplorerPicker : IFilePicker
         LocalFileBrowser.BrowseError.DriveNotReady => "Client.Explorer.Err.DriveNotReady",
         _ => "Client.Explorer.Err.AccessDenied",
     };
-
-    private void RenderCrumbs(MarkupWriter w)
-    {
-        var path = _currentPath;
-        if (path.Length == 0) return;
-        var drive = path.Substring(0, 2);
-        var rest = path.Length > 3 ? path.Substring(3).Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
-        var acc = drive + "\\";
-        WriteCrumb(w, drive + "\\", acc);
-        foreach (var segment in rest)
-        {
-            acc = acc.EndsWith('\\') ? acc + segment : acc + "\\" + segment;
-            WriteCrumb(w, segment, acc);
-        }
-    }
-
-    private void WriteCrumb(MarkupWriter w, string label, string full)
-    {
-        w.WriteLiteral("<button type=\"button\" id=\"fx-crumb-" + _crumbSeq++ + "\" class=\"ui-btn ui-btn--outline fx-crumb\"");
-        w.WriteEventAttribute("onclick", (Action)(() => { _ = NavigateAsync(full, record: true); }));
-        w.WriteLiteral(">" + E(label) + "</button>");
-    }
 
     private void RenderList(MarkupWriter w)
     {
