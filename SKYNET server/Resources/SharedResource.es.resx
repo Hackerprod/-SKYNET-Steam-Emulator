@@ -334,6 +334,14 @@
   <data name="Admin.Dota.Browse.Hint" xml:space="preserve"><value>Carpetas del PC que ejecuta este servidor. Busca steamapps\common\dota 2 beta\game\bin\win64.</value></data>
   <data name="Admin.Dota.Browse.UseThis" xml:space="preserve"><value>Usar este</value></data>
   <data name="Js.Admin.Dota.NoneSelected" xml:space="preserve"><value>Ningún dota2.exe seleccionado.</value></data>
+  <data name="Admin.Explorer.Title" xml:space="preserve"><value>Explorar</value></data>
+  <data name="Admin.Explorer.Hint" xml:space="preserve"><value>Carpetas y archivos del PC que ejecuta este servidor.</value></data>
+  <data name="Admin.Explorer.Back" xml:space="preserve"><value>Atrás</value></data>
+  <data name="Admin.Explorer.Forward" xml:space="preserve"><value>Adelante</value></data>
+  <data name="Admin.Explorer.Open" xml:space="preserve"><value>Abrir</value></data>
+  <data name="Admin.Explorer.SelectFolder" xml:space="preserve"><value>Seleccionar esta carpeta</value></data>
+  <data name="Admin.Explorer.ServerRoot" xml:space="preserve"><value>Discos del servidor</value></data>
+  <data name="Js.Admin.Explorer.NoneSelected" xml:space="preserve"><value>Ningún archivo seleccionado.</value></data>
   <data name="Js.Admin.Dota.CatalogUpdated" xml:space="preserve"><value>Catálogo actualizado.</value></data>
   <data name="Js.Admin.Dota.CatalogFailed" xml:space="preserve"><value>No se pudo actualizar el catálogo.</value></data>
   <data name="Js.Admin.Dota.VersionSaved" xml:space="preserve"><value>ClientVersion guardada.</value></data>
