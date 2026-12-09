@@ -14,7 +14,8 @@ internal sealed class AssetImages : IImageResourceLoader
         var path = Path.GetFullPath(Path.Combine(Root, source[Scheme.Length..]));
         if (!path.StartsWith(Root, StringComparison.OrdinalIgnoreCase)) throw new UnauthorizedAccessException(source);
         if (!File.Exists(path)) throw new InvalidDataException("no image");
-        return ValueTask.FromResult(GameIcons.Decode(File.ReadAllBytes(path)));
+        try { return ValueTask.FromResult(GameIcons.Decode(File.ReadAllBytes(path))); }
+        catch (IOException) { throw new InvalidDataException("bad image"); }
     }
 }
 

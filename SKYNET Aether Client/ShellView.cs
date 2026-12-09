@@ -136,7 +136,7 @@ internal sealed class ShellView : UiComponent
         w.WriteLiteral("></div><div class=\"shell-drawer__panel" + (_navOpen ? " is-open" : "") + "\"><div class=\"shell-drawer__head\">"
             + "<span class=\"shell-brand__name\">SKYNET<span class=\"shell-accent\">EMU</span></span>");
         Press(w, "button", "drawer-close", "shell-drawer__close", () => { });
-        w.WriteLiteral(" aria-label=\"" + E(Loc.T("Client.Menu.Close")) + "\"><i class=\"fas fa-times shell-icon\"></i></button></div><nav class=\"shell-drawer__nav\">");
+        w.WriteLiteral(" aria-label=\"" + E(Loc.T("Client.Menu.Close")) + "\"><i class=\"fas fa-times shell-icon\"></i></button></div><nav id=\"drawer-nav\" class=\"shell-drawer__nav\">");
         Press(w, "a", "drawer-library", "shell-drawer__link" + Active(_screen == Screen.Library), () => Show(Screen.Library));
         w.WriteLiteral(">" + E(Loc.T("Nav.Dashboard")) + "</a>");
         Press(w, "a", "drawer-stats", "shell-drawer__link" + Active(_screen == Screen.Stats), () => Show(Screen.Stats));
