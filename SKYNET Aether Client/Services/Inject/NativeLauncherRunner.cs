@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SKYNET.Client.Diag;
 using SKYNET.Client.Models;
 using SKYNET.Client.Services;
 
@@ -11,9 +12,12 @@ namespace SKYNET.Aether.Client.Services.Inject;
 /// (<c>ShellView.cs</c>); x64 PLAY only, folding the hidden-suspended and delayed-for-compat-hint forms
 /// (plan-A17 §4 rows 1-3). STOP needs no change: <c>LaunchBridge</c> already stops by the pid its own
 /// report-pid file names, and that pid is now the game's own pid the instant <see cref="Spawn"/> returns --
-/// there is no separate launcher process any more for this path. Hang detection (<c>--status-file</c>,
-/// <c>RunObserver</c>, a later slice S4) and the admin network/GC capture toggles (<c>RealSteamCapture</c>'s
-/// equivalent, S6) are not implemented by this path yet: a launch that asks for either of those, or whose
+/// there is no separate launcher process any more for this path. Hang detection (plan-A17 S4) is in-process:
+/// a diagnosed launch gets its own <see cref="RunObserver"/>, constructed before the game starts (so its log-
+/// family snapshot is not skewed) and attached to the real game <see cref="Process"/> the instant <see cref="GameInjector"/>
+/// returns it -- no <c>--status-file</c>, no polling, see <see cref="GameProcessSpawned.Observer"/> and
+/// <c>LaunchBridge.Play</c>'s own wiring of it. The admin network/GC capture toggles (<c>RealSteamCapture</c>'s
+/// equivalent, S6) are not implemented by this path yet: a launch that asks for that, or whose
 /// exe is not a 64-bit image (x86 is S5), or whose native injection files are not shipped beside the client
 /// yet, transparently falls back to the legacy CLI runner instead of silently losing the feature --
 /// <see cref="LaunchBridge"/>/<c>CaptureTracker</c> (which stays on its own, always-legacy runner; S6 is
@@ -74,7 +78,6 @@ internal static class NativeLauncherRunner
 
         var game = gameById(gameId);
         if (game is null) { unsupported = true; return null; } // let the legacy CLI give its own "unknown game" answer
-        if (diagnoseRequested) { unsupported = true; return null; } // hang detection / status-file feed: S4, not this slice
 
         var app = readApp();
         if ((app.NetworkCapture || app.GcCapture) && currentUser()?.IsAdmin == true) { unsupported = true; return null; } // admin capture: S6, not this slice
@@ -99,16 +102,32 @@ internal static class NativeLauncherRunner
         var (waitModules, settleMs) = ResolveWait(app, appId);
         var workDir = string.IsNullOrWhiteSpace(game.ExeFolder) ? Path.GetDirectoryName(game.ExecutablePath)! : game.ExeFolder;
 
+        // plan-A17 S4: the observer is built BEFORE the game starts (RunObserver's ctor snapshots the hook log
+        // family's current lengths, exactly as GameLauncher.Launch already does for the legacy CLI path), then
+        // attached to the real Process once GameInjector returns it. No status file: LaunchBridge wires its
+        // VerdictChanged/Finished events straight into GameRun.Diag/FinalDiag (see GameProcessSpawned.Observer).
+        RunObserver? observer = null;
+        if (diagnoseRequested)
+        {
+            try { observer = new RunObserver(game, logSuffix: "", null); observer.DumpEnabled = game.Ini.DiagnoseDump; }
+            catch { observer?.Dispose(); observer = null; }
+        }
+
         GameInjector.StartResult result;
         using (SteamEnvironment.Apply())
             result = GameInjector.Start(game.ExecutablePath, game.LaunchArguments, workDir, baseDir, outDir, "client", "", waitModules, settleMs);
 
-        if (!result.Ok) return Fail(resultFile, new LocText("Launch.InjectFailed", result.Error ?? ""), out error);
+        if (!result.Ok)
+        {
+            observer?.Dispose();
+            return Fail(resultFile, new LocText("Launch.InjectFailed", result.Error ?? ""), out error);
+        }
 
         var proc = result.Process!;
         if (reportFile != null) { try { File.WriteAllText(reportFile, proc.Id.ToString()); } catch { } } // the pid is already known: LaunchBridge.WaitForReport's poll finds it at once
+        try { observer?.Attach(proc); } catch { observer?.Dispose(); observer = null; }
         GameWindowActivator.BringToFrontWhenReady(proc);
-        return new GameProcessSpawned(proc);
+        return new GameProcessSpawned(proc, observer);
     }
 
     private static ISpawned? Fail(string? resultFile, LocText failure, out LocText? error)
@@ -157,19 +176,40 @@ internal static class NativeLauncherRunner
         return (new List<string>(), 0);
     }
 
-    /// <summary>Wraps the game process itself (there is no separate launcher process on this path) -- same shape as <c>ProcessRunner.SpawnedProcess</c>.</summary>
-    private sealed class GameProcessSpawned : ISpawned
+    /// <summary>Wraps the game process itself (there is no separate launcher process on this path) -- same shape as <c>ProcessRunner.SpawnedProcess</c>, plus the in-process observer of a diagnosed run (plan-A17 S4).</summary>
+    private sealed class GameProcessSpawned : ISpawned, IObservedSpawned
     {
         private readonly Process _p;
         private readonly TaskCompletionSource<int> _exit = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public GameProcessSpawned(Process p)
+        /// <summary>Non-null only when the launch was diagnosed (plan-A17 S4): <see cref="LaunchBridge"/> wires its events directly, no status file.</summary>
+        public RunObserver? Observer { get; }
+
+        public GameProcessSpawned(Process p, RunObserver? observer)
         {
             _p = p;
+            Observer = observer;
             Id = p.Id;
-            p.Exited += (_, _) => Done();
-            p.EnableRaisingEvents = true;
-            if (p.HasExited) Done();
+            try
+            {
+                p.Exited += (_, _) => Done();
+                p.EnableRaisingEvents = true; // can throw InvalidOperationException: see the catch below
+                if (p.HasExited) Done();
+            }
+            catch (InvalidOperationException)
+            {
+                // The process already fully exited before EnableRaisingEvents could arm the exit watch -- a real,
+                // structural race for a target that exits (or crashes) almost instantly (verdict-D20: --crash's
+                // ExitProcess as main()'s first instruction loses this race reproducibly). GameInjector.Start hands
+                // back a Process.GetProcessById wrapper whose own native handles were already closed by its
+                // StartHiddenSuspended/StartDelayed finally blocks; once the OS has fully destroyed the process
+                // object with no handle left open anywhere, EnableRaisingEvents' own internal OpenProcess throws --
+                // unlike the pre-existing ProcessRunner.SpawnedProcess, which always wraps a Process.Start()-returned
+                // object whose handle is retained from creation. Reported the same way Done() already treats an
+                // unreadable ExitCode (fallback -1): an immediate, graceful "already exited", never an exception
+                // that would otherwise propagate unhandled through TrySpawn/NativeOrLegacyRunner/LaunchBridge.Play.
+                Done();
+            }
         }
 
         private void Done()

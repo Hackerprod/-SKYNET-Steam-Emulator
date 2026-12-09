@@ -16,12 +16,10 @@ namespace SKYNET.Client
     }
 }
 
-namespace SKYNET.Client.Models
-{
-    internal sealed class GameEntry { public string Name { get; set; } = ""; public uint AppId { get; set; } public string ExecutablePath { get; set; } = ""; }
-
-    internal sealed class GameCompatHint { public System.Collections.Generic.List<string> InjectAfterModules { get; set; } = new System.Collections.Generic.List<string>(); public int InjectSettleMs { get; set; } }
-}
+// plan-A17 S4: the real GameEntry.cs/GameIniSettings.cs/CaptureModels.cs (GameCompatHint) are now linked
+// (InjectSpike.Driver.csproj) -- RunObserver.cs needs the real GameEntry's .Ini/.ExeFolder/.Id, which this
+// harness's old 3-field fake GameEntry never had, and LaunchOptions.Compat's GameCompatHint now binds to
+// that same real type instead of a second, fake one of the same name (that would no longer compile).
 
 namespace SKYNET.Client.Services
 {

@@ -100,18 +100,51 @@ internal sealed class LaunchBridge
         };
         lock (_gate) _runs[game.Id] = run;
 
-        _ = proc.Exit.ContinueWith(t =>
+        // plan-A17 S4: a native-injected, diagnosed run carries its own in-process RunObserver (no separate
+        // launcher process, so no status file for it to write) -- see NativeLauncherRunner.cs. Its events are
+        // wired directly into run.Diag/FinalDiag with the exact same DiagStatus.From(...) conversion the
+        // legacy launcher's own DiagStatusSink uses before writing the file, so DiagRunUi (the card line, the
+        // Problem detected dialog) reads the identical shape of object either way. Everything else (the legacy
+        // CLI runner, or a run that was not diagnosed) keeps the status-file feed exactly as before.
+        TaskCompletionSource<bool>? observerDone = null;
+        if (run.DiagOn && proc is IObservedSpawned { Observer: { } observer })
         {
-            var code = t.IsCompletedSuccessfully ? t.Result : -1;
-            lock (_gate) _runs.Remove(game.Id);
-            if (code == 1) run.Failure = ReadFailure(run);   // before the files go
-            if (run.DiagOn) run.FinalDiag = ReadStatus(run) ?? run.Diag;   // the launcher's last write came before its exit
-            DeleteReportFiles(run);
-            RunEnded?.Invoke(run, code);
-        }, TaskScheduler.Default);
+            observerDone = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var done = observerDone;
+            observer.VerdictChanged += (_, v) =>
+            {
+                run.Diag = DiagStatus.From(v, finished: false, worstWasEarlier: false, bundleDir: null);
+                DiagChanged?.Invoke();
+            };
+            observer.Finished += r =>
+            {
+                run.FinalDiag = DiagStatus.From(r.Verdict, finished: true, r.WorstWasEarlier, r.BundleDir);
+                run.Diag = run.FinalDiag;
+                done.TrySetResult(true);
+            };
+        }
+
+        _ = proc.Exit.ContinueWith(t => _ = FinishRun(run, t.IsCompletedSuccessfully ? t.Result : -1, observerDone), TaskScheduler.Default);
         _ = Task.Run(() => WaitForReport(run));
-        if (run.DiagOn) _ = Task.Run(() => WatchStatus(run));
+        if (run.DiagOn && observerDone == null) _ = Task.Run(() => WatchStatus(run));
         return null;
+    }
+
+    /// <summary>
+    /// Ends the run: with <paramref name="observerDone"/> (plan-A17 S4, native-observed diagnosis) waits for the
+    /// observer's own <c>Finished</c> event to have set <c>run.FinalDiag</c> already -- bounded the same 20 s the
+    /// legacy launcher's own <c>DiagStatusSink.WaitFinished</c> gives its process before it lets itself exit, so
+    /// the game's own, much earlier, process exit never races the verdict the Problem detected dialog reads.
+    /// Without it (the legacy CLI runner, or no diagnosis): byte-identical to before S4.
+    /// </summary>
+    private async Task FinishRun(GameRun run, int code, TaskCompletionSource<bool>? observerDone)
+    {
+        lock (_gate) _runs.Remove(run.GameId);
+        if (code == 1) run.Failure = ReadFailure(run);   // before the files go
+        if (observerDone != null) await Task.WhenAny(observerDone.Task, Task.Delay(TimeSpan.FromSeconds(20)));
+        else if (run.DiagOn) run.FinalDiag = ReadStatus(run) ?? run.Diag;   // the launcher's last write came before its exit
+        DeleteReportFiles(run);
+        RunEnded?.Invoke(run, code);
     }
 
     private static DiagStatus? ReadStatus(GameRun run)

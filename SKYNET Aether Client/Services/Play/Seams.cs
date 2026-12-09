@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using SKYNET.Client.Diag;
 using SKYNET.Client.Models;
 using SKYNET.Client.Services;
 
@@ -75,6 +76,18 @@ internal interface ISpawned
     Task<int> Exit { get; }
     /// <summary>Kills the process this object started (by handle, never by name).</summary>
     void Kill();
+}
+
+/// <summary>
+/// A spawned process that also carries an in-process hang/crash observer (plan-A17 S4: <c>GameInjector</c>/
+/// <c>NativeLauncherRunner</c>, see <c>Services\Inject\</c>). There is no separate launcher process on that
+/// path to write a <c>--status-file</c>, so <see cref="Observer"/>'s own events are what <see cref="LaunchBridge"/>
+/// wires straight into <c>GameRun.Diag</c>/<c>FinalDiag</c> instead. Null when the launch was not diagnosed
+/// (the game's "Diagnose problems" setting was off): no observer exists, nothing is watched.
+/// </summary>
+internal interface IObservedSpawned
+{
+    RunObserver? Observer { get; }
 }
 
 /// <summary>Starts the launcher with command-line arguments (hidden). The only way the client reaches the launcher.</summary>
