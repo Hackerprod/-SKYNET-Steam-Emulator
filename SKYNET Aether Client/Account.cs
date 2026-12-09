@@ -3,8 +3,6 @@ using SKYNET.Client.Services;
 
 namespace SKYNET.Aether.Client;
 
-internal enum SessionKind { Checking, SignedIn, NotLoggedIn, Unavailable }
-
 /// <summary>
 /// The client's own presence session on the server and what hangs off it: the signed-in user, the Users list and the Admin overview.
 /// It is a port of the launcher's presence loop (resolve the active web user, long-poll the event stream, re-resolve when the token is
@@ -15,7 +13,7 @@ internal enum SessionKind { Checking, SignedIn, NotLoggedIn, Unavailable }
 /// resumes there (the engine installs its synchronization context for the window thread); every I/O call runs in <c>Task.Run</c>.
 /// </para>
 /// </summary>
-internal sealed class Account
+internal sealed class Account : IAccountView
 {
     private const int RetryMs = 5000;           // no session / server unavailable (the launcher's presence behaviour)
     private const int AfterRejectMs = 1000;     // the launcher's pause after a rejected token
@@ -39,6 +37,9 @@ internal sealed class Account
     private bool _adminBusy;
 
     public Account(AvatarImages avatars) { _avatars = avatars; }
+
+    /// <summary>The launcher's server client of this client's session: the PLAY flow and the capture card reach the server through it (<see cref="PlayServer"/>), with <see cref="BaseUrl"/>.</summary>
+    public ServerClient Server => _client;
 
     public SessionKind Session { get; private set; } = SessionKind.Checking;
     public WebUser? User { get; private set; }

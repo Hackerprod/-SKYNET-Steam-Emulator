@@ -15,12 +15,14 @@ internal sealed class AdminScreen
 {
     private readonly Account _account;
     private readonly AvatarImages _avatars;
+    private readonly CapturePanel _capture;
     private readonly Action _onPress;   // the shell's "a pressable was pressed" hook
 
-    public AdminScreen(Account account, AvatarImages avatars, Action onPress)
+    public AdminScreen(Account account, AvatarImages avatars, CapturePanel capture, Action onPress)
     {
         _account = account;
         _avatars = avatars;
+        _capture = capture;
         _onPress = onPress;
     }
 
@@ -30,7 +32,13 @@ internal sealed class AdminScreen
     {
         w.WriteLiteral("<div class=\"adm-box\">");
         if (UsersScreen.WriteSessionState(w, _account)) { w.WriteLiteral("</div>"); return; }
-        if (!_account.AdminLoaded) { w.WriteLiteral("<p class=\"ui-note\">" + E(Loc.T("Client.Loading")) + "</p></div>"); return; }
+        if (!_account.AdminLoaded)
+        {
+            w.WriteLiteral("<p class=\"ui-note\">" + E(Loc.T("Client.Loading")) + "</p>");
+            _capture.Render(w, _onPress);   // the capture settings are the launcher's own, they do not wait for the server
+            w.WriteLiteral("</div>");
+            return;
+        }
 
         var o = _account.Admin;
         w.WriteLiteral("<section class=\"ui-card adm-section\"><p class=\"ui-kicker\">" + E(Loc.T("Nav.Admin")) + "</p><div class=\"ui-section-head\"><div><h1 class=\"adm-title\">"
@@ -44,7 +52,9 @@ internal sealed class AdminScreen
 
         if (o is null)
         {
-            w.WriteLiteral("</section><div class=\"ui-alert ui-alert--danger\">" + E(Loc.T("Admin.Empty")) + "</div></div>");
+            w.WriteLiteral("</section><div class=\"ui-alert ui-alert--danger\">" + E(Loc.T("Admin.Empty")) + "</div>");
+            _capture.Render(w, _onPress);
+            w.WriteLiteral("</div>");
             return;
         }
 
@@ -59,6 +69,7 @@ internal sealed class AdminScreen
         LobbiesCard(w, o);
         ServersCard(w, o);
         NetworkCard(w, o);
+        _capture.Render(w, _onPress);
         w.WriteLiteral("</div>");
     }
 

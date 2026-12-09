@@ -17,7 +17,7 @@ internal static class Lang
 
     public static void Init()
     {
-        var launcher = LaunchBridge.FindLauncher();
+        var launcher = ProcessRunner.Find();
         if (launcher is not null)
             Loc.LoadDropIns(Path.Combine(Path.GetDirectoryName(launcher)!, "languages"), Log);
 

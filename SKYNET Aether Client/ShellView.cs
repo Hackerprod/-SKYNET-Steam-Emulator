@@ -33,6 +33,7 @@ internal sealed class ShellView : UiComponent
     private readonly LibraryScreen _library;
     private readonly UsersScreen _users;
     private readonly AdminScreen _admin;
+    private readonly CapturePanel _capture;
     private Screen _screen = Screen.Library;   // UI thread only
     private bool _langOpen;                    // the language menu body is emitted only while open (the engine does not hide a closed details)
     private bool _navOpen;                     // the mobile drawer
@@ -55,7 +56,17 @@ internal sealed class ShellView : UiComponent
         Action<Action> post = work => ui.Post(_ => work(), null);
         _modals = new Modals(StateHasChanged);
         _updates = new GameUpdates(UpdateEnvReal.Create(account), post, StateHasChanged, id => _modals.AskAsync(id, Modals.CloseSteam), _modals.CancelOwner);
-        _library = new LibraryScreen(icons, account, avatars, writer, watcher, _updates, _modals, OpenDetail, StateHasChanged, post, onPress);
+        // The PLAY flow and the capture card: the seams are bound here, to the real trust store, the real shell start, the launcher process runner and the account's server client.
+        var runner = new ProcessRunner();
+        var playServer = new PlayServer(account.Server);
+        var relayCa = new RelayCaStore();
+        var bridge = new LaunchBridge(runner);
+        var tracker = new CaptureTracker(runner, playServer, post, () => { StateHasChanged(); _capture!.EnsureLoop(); }, LaunchBridge.RunDir, preflightMs: 15000, pollMs: 100);
+        _capture = new CapturePanel(account, playServer, relayCa, _modals, writer, tracker, ownWrite => _library!.Reload(ownWrite), StateHasChanged, ConfigWriter.LauncherRunning,
+            () => Environment.TickCount64, ms => Task.Delay(ms));
+        var flow = new PlayFlow(_updates, _modals, account, relayCa, new SteamShellStart(), playServer, bridge, tracker, writer, id => _library!.GameById(id), PlayFlow.ReadFreshConfig,
+            (text, isError) => _library!.SetFlowStatus(text, isError), StateHasChanged);
+        _library = new LibraryScreen(icons, account, avatars, writer, watcher, _updates, _modals, bridge, flow, _capture, OpenDetail, StateHasChanged, post, onPress);
         _detail = new GameScreen(_library, _updates, onPress, StateHasChanged, () => Show(Screen.Library));
         // A write that worked: its own stamp is known (no second reload from the poll) and the library reads the file once (games only).
         writer.Applied += o => { if (o.Ok) { watcher.Known = (o.StampTicks, o.StampLength); _library.Reload(ownWrite: true); } StateHasChanged(); };
@@ -64,7 +75,7 @@ internal sealed class ShellView : UiComponent
         if (Lang.DetectedToSave is { } detected)   // a first run: the launcher saves the detected language once; so do we (nothing the user did: no notice)
             _ = writer.WriteAsync(c => { if (string.IsNullOrWhiteSpace(c.UiLanguage)) c.UiLanguage = detected; }, silent: true);
         _users = new UsersScreen(account, avatars, onPress, _library.GameName);
-        _admin = new AdminScreen(account, avatars, onPress);
+        _admin = new AdminScreen(account, avatars, _capture, onPress);
         _library.CheckRequested += account.Refresh;   // the strip's triggers (launcher exit, CHECK) also refresh the presence session
         account.Start(StateHasChanged);
     }
@@ -100,6 +111,7 @@ internal sealed class ShellView : UiComponent
         var signedIn = _account.IsSignedIn;
         var userName = signedIn ? _account.User!.DisplayName : "";
         var current = Current;
+        _capture.AdminVisible = current == Screen.Admin;   // the card's 1 s loop follows the screen that is drawn (the Admin fallback to the library counts)
 
         w.WriteLiteral("<style>" + _css + "</style><body class=\"shell-body\"><header class=\"shell-header\"><div class=\"shell-header__start\">");
         Press(w, "a", "nav-brand", "shell-brand", () => Show(Screen.Library));

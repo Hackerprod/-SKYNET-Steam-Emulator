@@ -35,7 +35,13 @@ internal sealed partial class Modals
 
     public static ModalSpec Unfinished(LocText text) => new("unfinished", "Play.UnfinishedTitle", () => text.Display, "Play.LaunchAnyway", Danger: true);
 
-    public static ModalSpec UpdateBusy => new("info", "Settings.UpdateBusy.Title", () => Loc.T("Settings.UpdateBusy.Text"), "Common.Close", Danger: false, HasCancel: false);
+    /// <summary>An info dialog (one button, no cancel); the title is a key, the text a renderer so it follows the language.</summary>
+    public static ModalSpec Info(string titleKey, Func<string> text) => new("info", titleKey, text, "Common.Close", Danger: false, HasCancel: false);
+
+    /// <summary>A confirm dialog with the given id prefix (<c>&lt;prefix&gt;-modal|-backdrop|-cancel|-confirm</c>).</summary>
+    public static ModalSpec Confirm(string prefix, string titleKey, Func<string> text, string confirmKey, bool danger) => new(prefix, titleKey, text, confirmKey, danger);
+
+    public static ModalSpec UpdateBusy = new("info", "Settings.UpdateBusy.Title", () => Loc.T("Settings.UpdateBusy.Text"), "Common.Close", Danger: false, HasCancel: false);
 
     /// <summary>Shows the dialog (after the one on screen, if any); true = the confirm button, false = cancel, backdrop or the owner went away.</summary>
     public Task<bool> AskAsync(string owner, ModalSpec spec)

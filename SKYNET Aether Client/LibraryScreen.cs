@@ -19,7 +19,9 @@ namespace SKYNET.Aether.Client;
 internal sealed class LibraryScreen
 {
     private readonly GameIcons _icons;
-    private readonly LaunchBridge _bridge = new();
+    private readonly LaunchBridge _bridge;
+    private readonly PlayFlow _flow;
+    private readonly CapturePanel _capture;   // gets the capture fields of every clean read
     private readonly Action _invalidate;
     private readonly Action<Action> _post;   // runs the action on the UI thread; safe from any thread, never inline
     private List<GameEntry> _games = new();
@@ -46,9 +48,12 @@ internal sealed class LibraryScreen
     /// <summary>Raised (UI thread) on every server check trigger: start, launcher exit and the Check chip; the shell refreshes the account session with it.</summary>
     public event Action? CheckRequested;
 
-    public LibraryScreen(GameIcons icons, Account account, AvatarImages avatars, ConfigWriter writer, ConfigWatcher watcher, GameUpdates updates, Modals modals, Action<string> openDetail,
-        Action invalidate, Action<Action> post, Action onPress)
+    public LibraryScreen(GameIcons icons, Account account, AvatarImages avatars, ConfigWriter writer, ConfigWatcher watcher, GameUpdates updates, Modals modals, LaunchBridge bridge, PlayFlow flow,
+        CapturePanel capture, Action<string> openDetail, Action invalidate, Action<Action> post, Action onPress)
     {
+        _bridge = bridge;
+        _flow = flow;
+        _capture = capture;
         _updates = updates;
         _modals = modals;
         _openDetail = openDetail;
@@ -80,6 +85,8 @@ internal sealed class LibraryScreen
                     2 => new LocText("Client.Status.UnknownGame"),
                     _ => new LocText("Client.Status.LauncherError", code),
                 }, true);
+                if (code == 1 && run.Failure is { } why)
+                    _ = _modals.AskAsync(run.GameId, Modals.Info("Dlg.LaunchFailed", () => why.Display.Length > 0 ? why.Display : Loc.T("Dlg.UnknownError")));   // the launcher's own reason (an old launcher gives none: the short line stays)
                 CheckServer();   // a launch that failed on the server is the moment the strip matters most
                 _invalidate();
             });
@@ -121,7 +128,8 @@ internal sealed class LibraryScreen
     /// <param name="Failed">The read did not work: <c>Error</c> is why, and nothing else of the record is meaningful (the screen keeps its last good data).</param>
     /// <param name="Error">With a good read: a note about the file (not found, entries skipped).</param>
     /// <param name="Stamp">config.json's stamp taken just before the read.</param>
-    private sealed record ConfigRead(bool Failed, List<GameEntry> Games, LocText? Error, string SortMode, bool Descending, (long, long) Stamp);
+    /// <param name="Emulation">The capture card's three fields (AppConfig defaults when the file is missing).</param>
+    private sealed record ConfigRead(bool Failed, List<GameEntry> Games, LocText? Error, string SortMode, bool Descending, (long, long) Stamp, bool Emulation = true, bool Gc = false, bool Net = false);
 
     private static readonly string[] SortModes = { "RecentlyPlayed", "Name", "DateAdded", "AppId" };
 
@@ -156,7 +164,7 @@ internal sealed class LibraryScreen
                 }
                 var note = skipped == 0 ? null : new LocText(skipped == 1 ? "Client.Config.Skipped.one" : "Client.Config.Skipped.other", skipped);
                 var mode = SortModes.Contains(cfg.LibrarySortMode) ? cfg.LibrarySortMode : "RecentlyPlayed";   // unknown value = recently played, as the launcher
-                return new ConfigRead(false, games, note, mode, cfg.LibrarySortDescending, stamp);
+                return new ConfigRead(false, games, note, mode, cfg.LibrarySortDescending, stamp, cfg.Emulation, cfg.GcCapture, cfg.NetworkCapture);
             }
             catch (IOException) when (attempt == 0) { Thread.Sleep(50); }
             catch (Exception ex)
@@ -181,6 +189,7 @@ internal sealed class LibraryScreen
         _updates.Reconcile(present);
         _configError = read.Error;
         _watcher.Known = read.Stamp;
+        _capture.ApplyConfig(read.Emulation, read.Gc, read.Net);   // every clean read, the client's own writes' reloads included (the sort fields are the ones an own write must not apply)
         if (applySort) { _sortMode = read.SortMode; _descending = read.Descending; }
     }
 
@@ -206,6 +215,9 @@ internal sealed class LibraryScreen
     }
 
     private void SetStatus(LocText? text, bool error) { _status = text; _statusIsError = error; }
+
+    /// <summary>The play flow's status line (UI thread).</summary>
+    public void SetFlowStatus(LocText? text, bool error) => SetStatus(text, error);
 
     /// <summary>Applies a state change and asks the shell for a re-render. UI thread only (click handlers).</summary>
     private void Update(Action change)
@@ -246,9 +258,9 @@ internal sealed class LibraryScreen
         _removeId = null;
         _invalidate();
         if (id is null) return;
-        _updates.Abort(id);   // a running update of the game ends (otherwise a long download would go on with no screen to show it)
         var outcome = await _writer.WriteAsync(c => c.Games.RemoveAll(g => g.Id == id));
-        if (!outcome.Ok) return;
+        if (!outcome.Ok) return;   // the game stays: its update is not touched
+        _updates.Abort(id);   // a running update of the game ends (otherwise a long download would go on with no screen to show it)
         _icons.Set(id, null);
         await Task.Run(() => SKYNET.Client.Diag.DiagBundles.DeleteFor(id));
     }
@@ -470,14 +482,8 @@ internal sealed class LibraryScreen
     private void Play(GameEntry game) => _ = TryPlayAsync(game);
 
     /// <summary>
-    /// PLAY / LAUNCH NOW. Refused with a message while this game's update runs; a game whose last update did not finish asks first (the launcher's warning, "launch anyway");
-    /// then the launcher starts. True when the launch was started. UI thread (the awaits resume there).
+    /// PLAY / LAUNCH NOW: the whole play flow (<see cref="PlayFlow"/>: the update gate, the admin Emulation switch, the recorders, the relay certificate, the launcher). True when
+    /// something was started. UI thread (the awaits resume there).
     /// </summary>
-    public async Task<bool> TryPlayAsync(GameEntry game)
-    {
-        if (!await _updates.MayPlayAsync(game.Id, game.ExecutablePath, _modals)) return false;
-        var error = _bridge.Play(game);
-        Update(() => SetStatus(error ?? new LocText("Client.Status.Launching", game.Name), error != null));
-        return error is null;
-    }
+    public Task<bool> TryPlayAsync(GameEntry game) => _flow.PlayAsync(game);
 }

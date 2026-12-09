@@ -338,7 +338,7 @@ internal sealed class GameUpdates
         if (u.Kind == UpdateKind.Preparing) _cancelAsk(id);
     }
 
-    /// <summary>config.json no longer lists some game (removed in the other launcher or by hand): its pending confirm is answered "cancel" and nothing starts from it; idle state is dropped.</summary>
+    /// <summary>config.json no longer lists some game (removed in the other launcher or by hand): its pending confirm is answered "cancel", a check or update of it is aborted (resumable) and nothing starts from it; idle state is dropped.</summary>
     public void Reconcile(ICollection<string> present)
     {
         _env.AssertUi();
@@ -346,8 +346,8 @@ internal sealed class GameUpdates
         {
             if (present.Contains(id)) continue;
             var u = _map[id];
-            if (u.Kind == UpdateKind.Preparing) Abort(id);
-            else if (u.Kind == UpdateKind.Idle) _map.Remove(id);
+            if (u.Kind == UpdateKind.Idle) _map.Remove(id);
+            else Abort(id);   // a pending confirm is answered "cancel"; a check, a running or a stopping update ends (resumable) when the game is gone from a clean read
         }
     }
 

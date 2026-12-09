@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using SKYNET.Client.Models;
@@ -12,9 +11,13 @@ internal sealed class GameRun
     public required string GameId { get; init; }
     public required string Name { get; init; }
     public required string ExePath { get; init; }
-    public required Process Launcher { get; init; }
+    public required ISpawned Launcher { get; init; }
     /// <summary>File the launcher writes the game pid to (--report-pid); unique per run.</summary>
     public required string ReportFile { get; init; }
+    /// <summary>File the launcher writes why a launch failed to (--result-file, exit code 1 only); unique per run.</summary>
+    public required string ResultFile { get; init; }
+    /// <summary>Why the launch failed, read from <see cref="ResultFile"/> before the run's files are deleted; set only for exit code 1 and only when the launcher wrote it (an older launcher does not).</summary>
+    public volatile LocText? Failure;
     // Written on a pool thread, read on the UI thread: GameStartTicks is written first, then the volatile GamePid publishes both.
     public volatile int GamePid;
     public long GameStartTicks;
@@ -24,7 +27,7 @@ internal sealed class GameRun
 }
 
 /// <summary>
-/// Starts games through the existing launcher CLI (`--launch &lt;id&gt; --report-pid &lt;file&gt;`, never `--pid-file`: the
+/// Starts games through the existing launcher CLI (`--launch &lt;id&gt; --report-pid &lt;file&gt; --result-file &lt;file&gt;`, never `--pid-file`: the
 /// launcher stays alive as observer) and stops them. "Launcher process exited" means "game exited". The game pid comes
 /// from the launcher itself through the report file, for x64 and x86 games alike; STOP only acts on a pid whose image is
 /// the game's exe. Closing this client does not touch a running launcher or game: the launcher owns the game.
@@ -32,6 +35,7 @@ internal sealed class GameRun
 internal sealed class LaunchBridge
 {
     private readonly object _gate = new();
+    private readonly ILauncherRunner _runner;
     private readonly Dictionary<string, GameRun> _runs = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Raised on a pool thread when a run ended: (run, launcher exit code).</summary>
@@ -42,18 +46,7 @@ internal sealed class LaunchBridge
     /// <summary>Folder of the report files, inside the client data folder (one test boundary: SKYNET_CLIENT_DIR).</summary>
     public static string RunDir => Path.Combine(ConfigStore.RootDir, "aether-run");
 
-    public static string? FindLauncher()
-    {
-        var env = Environment.GetEnvironmentVariable("SKYNET_LAUNCHER_EXE");
-        if (!string.IsNullOrWhiteSpace(env)) return File.Exists(env) ? env : null;
-        const string name = "SKYNET Steam Client.exe";
-        foreach (var dir in new[] { AppContext.BaseDirectory, Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "SKYNET Steam Client")) })
-        {
-            var p = Path.Combine(dir, name);
-            if (File.Exists(p)) return p;
-        }
-        return null;
-    }
+    public LaunchBridge(ILauncherRunner runner) { _runner = runner; }
 
     public bool IsRunning(string gameId) { lock (_gate) return _runs.ContainsKey(gameId); }
 
@@ -65,25 +58,13 @@ internal sealed class LaunchBridge
     public LocText? Play(GameEntry game)
     {
         lock (_gate) if (_runs.ContainsKey(game.Id)) return new LocText("Client.Launch.AlreadyRunning");
-        var launcher = FindLauncher();
-        if (launcher is null) return new LocText("Client.Launch.NoLauncher");
 
         // A name nobody else uses and this client never reuses: the file cannot be stale, and a reader of the exact name never sees a partial pid.
-        var reportFile = Path.Combine(RunDir, Guid.NewGuid().ToString("N") + ".pid");
-        var psi = new ProcessStartInfo(launcher)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WorkingDirectory = Path.GetDirectoryName(launcher)!,
-        };
-        psi.ArgumentList.Add("--launch");
-        psi.ArgumentList.Add(game.Id);
-        psi.ArgumentList.Add("--report-pid");
-        psi.ArgumentList.Add(reportFile);
-
-        Process proc;
-        try { proc = Process.Start(psi) ?? throw new InvalidOperationException("no process"); }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { return new LocText("Client.Launch.CannotStart", ex.Message); }
+        var stem = Path.Combine(RunDir, Guid.NewGuid().ToString("N"));
+        var reportFile = stem + ".pid";
+        var resultFile = stem + ".result";
+        var proc = _runner.Spawn(new[] { "--launch", game.Id, "--report-pid", reportFile, "--result-file", resultFile }, out var error);
+        if (proc is null) return error ?? new LocText("Client.Launch.CannotStart", "");
 
         var run = new GameRun
         {
@@ -92,25 +73,32 @@ internal sealed class LaunchBridge
             ExePath = game.ExecutablePath,
             Launcher = proc,
             ReportFile = reportFile,
+            ResultFile = resultFile,
         };
         lock (_gate) _runs[game.Id] = run;
 
-        proc.EnableRaisingEvents = true;
-        proc.Exited += (_, _) =>
+        _ = proc.Exit.ContinueWith(t =>
         {
-            int code;
-            try { code = proc.ExitCode; } catch { code = -1; }
+            var code = t.IsCompletedSuccessfully ? t.Result : -1;
             lock (_gate) _runs.Remove(game.Id);
+            if (code == 1) run.Failure = ReadFailure(run);   // before the files go
             DeleteReportFiles(run);
             RunEnded?.Invoke(run, code);
-        };
+        }, TaskScheduler.Default);
         _ = Task.Run(() => WaitForReport(run));
         return null;
     }
 
+    /// <summary>The launcher's own reason for exit code 1 (an old launcher writes none: the short status line stays the only text).</summary>
+    private static LocText? ReadFailure(GameRun run)
+    {
+        var r = CliResult.Read(run.ResultFile);
+        return r is { Ok: false } ? r.ToLocText() : null;
+    }
+
     private static void DeleteReportFiles(GameRun run)
     {
-        foreach (var f in new[] { run.ReportFile, run.ReportFile + ".tmp" })
+        foreach (var f in new[] { run.ReportFile, run.ReportFile + ".tmp", run.ResultFile, run.ResultFile + ".tmp" })
             try { File.Delete(f); } catch { /* best effort: the name is unique, nothing reads it again */ }
     }
 

@@ -26,7 +26,11 @@ internal sealed class ConfigWriter
     /// <summary>The launcher's single-instance mutex (SingleInstanceGuard.MutexName).</summary>
     internal const string LauncherMutexName = "SKYNET.SteamClient.SingleInstance";
 
+    private readonly Func<bool> _launcherRunning;
     private Task _last = Task.CompletedTask;
+
+    /// <param name="launcherRunning">The write guard (null: <see cref="LauncherRunning"/>, the real mutex check; a test passes its own so it never depends on the machine's launcher).</param>
+    public ConfigWriter(Func<bool>? launcherRunning = null) { _launcherRunning = launcherRunning ?? LauncherRunning; }
 
     /// <summary>Queued plus running writes; the sort fields of a reload are applied only while this is 0.</summary>
     public int Pending { get; private set; }
@@ -67,9 +71,9 @@ internal sealed class ConfigWriter
     }
 
     /// <summary>Pool thread. Guard, then Mutate.</summary>
-    private static WriteOutcome Write(Action<AppConfig> action)
+    private WriteOutcome Write(Action<AppConfig> action)
     {
-        if (LauncherRunning()) return new WriteOutcome(WriteStatus.OldLauncher, null, 0, 0);
+        if (_launcherRunning()) return new WriteOutcome(WriteStatus.OldLauncher, null, 0, 0);
         var r = ConfigStore.Mutate(action);
         return new WriteOutcome(r.Status switch
         {
@@ -99,6 +103,9 @@ internal sealed class ConfigWriter
         WriteStatus.OldLauncher => new LocText("Client.Config.OldLauncher"),
         _ => new LocText("Client.Config.SaveFailed", o.Message ?? ""),
     };
+
+    /// <summary>Shows the "exit the old launcher" notice without writing: the capture card's network toggle changes the Windows trust store, so it checks the guard before anything is asked. UI thread.</summary>
+    public void ShowOldLauncher() => SetNotice(new LocText("Client.Config.OldLauncher"));
 
     /// <summary>Clears the notice (its close button, or a foreign-change reload that made the file the truth). UI thread.</summary>
     public void ClearNotice() => SetNotice(null);

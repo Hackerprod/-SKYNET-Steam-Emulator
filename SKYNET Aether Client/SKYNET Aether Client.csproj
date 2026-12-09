@@ -67,6 +67,15 @@
     <Compile Include="$(LauncherRoot)Services\LocStrings.cs" Link="Linked\LocStrings.cs" />
   </ItemGroup>
 
+  <!-- PLAY flow and capture card: the ini writer (the per-game server URL rule), the relay CA class (named only from RelayCaStore.cs), the capture session names, the AppID/relay query and the CLI answer file. -->
+  <ItemGroup>
+    <Compile Include="$(LauncherRoot)Services\IniWriter.cs" Link="Linked\IniWriter.cs" />
+    <Compile Include="$(LauncherRoot)Services\CaptureSessions.cs" Link="Linked\CaptureSessions.cs" />
+    <Compile Include="$(LauncherRoot)Services\NetRelayCa.cs" Link="Linked\NetRelayCa.cs" />
+    <Compile Include="$(LauncherRoot)Services\PlaySupport.cs" Link="Linked\PlaySupport.cs" />
+    <Compile Include="$(LauncherRoot)Services\CliResult.cs" Link="Linked\CliResult.cs" />
+  </ItemGroup>
+
   <!-- Game updates: the launcher's Services\Updates sources (and the Shared content hashing they use), WPF-free. -->
   <Import Project="Linked.props" />
 
