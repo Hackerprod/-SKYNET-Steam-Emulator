@@ -7,6 +7,7 @@ using SKYNET.Aether.Client.Dialogs.GameSettings;
 using SKYNET.Aether.Client.Dialogs.Options;
 using SKYNET.Aether.Client.Screens.Admin;
 using SKYNET.Aether.Client.Screens.Library;
+using SKYNET.Aether.Client.Screens.Profile;
 using SKYNET.Aether.Client.Screens.Users;
 using SKYNET.Aether.Client.Services.Account;
 using SKYNET.Aether.Client.Services.Config;
@@ -39,16 +40,19 @@ internal sealed class ShellView : UiComponent
 
     private readonly string _css;
     private readonly Account _account;
+    private readonly AvatarImages _avatars;
     private readonly ConfigWriter _writer;
     private readonly Modals _modals;
     private readonly GameUpdates _updates;
     private readonly GameScreen _detail;
     private readonly ModalController _gameModal = new();      // game settings (CHECK/UPDATE, SKYNET block, LAUNCH NOW, CANCEL, SAVE), z=100 default
     private readonly ModalController _optionsModal = new();   // Options (URL/DETECT, discovery, tray, RESET CLIENT), z=100 default
+    private readonly ModalController _profileModal = new();   // the signed-in user's own profile edit (name, avatar), z=100 default
     private string _gameId = "";               // the game the settings modal shows
     private readonly LibraryScreen _library;
     private readonly UsersScreen _users;
     private readonly AdminScreen _admin;
+    private readonly ProfileEditModal _profile;
     private readonly CapturePanel _capture;
     private readonly OptionsScreen _options;
     private Screen _screen = Screen.Library;   // UI thread only
@@ -60,6 +64,7 @@ internal sealed class ShellView : UiComponent
     public ShellView(GameIcons icons, Account account, AvatarImages avatars, ConfigWriter writer, ShellLifecycle lifecycle, CancellationToken stopWatcher)
     {
         _account = account;
+        _avatars = avatars;
         _writer = writer;
         var sb = new StringBuilder();
         foreach (var f in CssFiles)
@@ -74,6 +79,7 @@ internal sealed class ShellView : UiComponent
         Action<Action> post = work => ui.Post(_ => work(), null);
         _gameModal.Changed += StateHasChanged;
         _optionsModal.Changed += StateHasChanged;
+        _profileModal.Changed += StateHasChanged;
         _modals = new Modals(StateHasChanged);
         _updates = new GameUpdates(UpdateEnvReal.Create(account), post, StateHasChanged, id => _modals.AskAsync(id, Modals.CloseSteam), _modals.CancelOwner);
         // The PLAY flow and the capture card: the seams are bound here, to the real trust store, the real shell start, the launcher process runner and the account's server client.
@@ -115,6 +121,7 @@ internal sealed class ShellView : UiComponent
             _ = writer.WriteAsync(c => { if (string.IsNullOrWhiteSpace(c.UiLanguage)) c.UiLanguage = detected; }, silent: true);
         _users = new UsersScreen(account, avatars, onPress, _library.GameName);
         _admin = new AdminScreen(account, avatars, _capture, onPress);
+        _profile = new ProfileEditModal(account, avatars, picker, StateHasChanged, _profileModal.Close, onPress);
         _library.CheckRequested += account.Refresh;   // the strip's triggers (launcher exit, CHECK) also refresh the presence session
         _library.CloseToTrayRead = lifecycle.SetCloseToTray;   // the config's close-to-tray flag, on every clean read (a SAVE in Options reloads at once)
         lifecycle.Start(post);
@@ -159,12 +166,23 @@ internal sealed class ShellView : UiComponent
         _options.Closed();
     }
 
+    /// <summary>The pencil button next to the header's or the drawer's user block.</summary>
+    private void OpenProfile()
+    {
+        _profile.Open();
+        _profileModal.Show(w => _profile.Render(w));
+    }
+
     private static string E(string s) => WebUtility.HtmlEncode(s);
 
     protected override void BuildRenderTree(MarkupWriter w)
     {
         // The game settings modal's game is gone from config.json (removed in the other launcher or by hand): close it, for good, as the old screen's Current getter did.
         if (_gameModal.IsOpen && _library.GameById(_gameId) == null) CloseGameSettings();
+        // Escape or a backdrop click closes the profile overlay directly (the ModalController's own handling, no callback here): catch it so
+        // an unsaved avatar pick is reverted in the shared cache instead of lingering on the header/drawer thumbnail. A no-op once Cancel or
+        // a successful Save already closed the form (Discard is idempotent).
+        if (!_profileModal.IsOpen) _profile.Discard();
 
         var signedIn = _account.IsSignedIn;
         var userName = signedIn ? _account.User!.DisplayName : "";
@@ -191,7 +209,12 @@ internal sealed class ShellView : UiComponent
         LanguageMenu(w);
         if (signedIn)
         {
-            w.WriteLiteral("<div class=\"shell-user\"><p class=\"shell-user__name\">" + E(userName) + "</p><p class=\"shell-user__status\">" + E(Loc.T("Status.Online")) + "</p></div>");
+            var headerAvatar = _avatars.Url(_account.User!.SteamId);
+            w.WriteLiteral("<div class=\"shell-user\">");
+            if (headerAvatar is not null) w.WriteLiteral("<img id=\"shell-user-avatar\" class=\"users-img\" src=\"" + E(headerAvatar) + "\" alt=\"\">");
+            w.WriteLiteral("<p class=\"shell-user__name\">" + E(userName) + "</p><p class=\"shell-user__status\">" + E(Loc.T("Status.Online")) + "</p></div>");
+            Press(w, "button", "shell-user-edit", "ui-icon-btn ui-icon-frame", OpenProfile);
+            w.WriteLiteral(" title=\"" + E(Loc.T("Client.Profile.Edit.Title")) + "\" aria-label=\"" + E(Loc.T("Client.Profile.Edit.Title")) + "\"><i class=\"fas fa-pen shell-icon\"></i></button>");
             Press(w, "a", "shell-signout", "shell-signout", SignOut);
             w.WriteLiteral(" title=\"" + E(Loc.T("Client.SignOut")) + "\" aria-label=\"" + E(Loc.T("Client.SignOut"))
                 + "\"><i class=\"fas fa-right-from-bracket shell-icon\"></i></a>");
@@ -230,6 +253,7 @@ internal sealed class ShellView : UiComponent
         _library.RenderRemoveModal(w);
         _gameModal.Render(w);
         _optionsModal.Render(w);
+        _profileModal.Render(w);
         _modals.Render(w, () => _langOpen = false);
         w.WriteLiteral("</body>");
     }
@@ -332,8 +356,13 @@ internal sealed class ShellView : UiComponent
         w.WriteLiteral("</div></div>");
         if (signedIn)
         {
-            w.WriteLiteral("<div class=\"shell-drawer__user\"><div class=\"shell-drawer__who\"><p class=\"shell-drawer__name\">" + E(userName) + "</p><p class=\"shell-user__status\">"
+            var drawerAvatar = _avatars.Url(_account.User!.SteamId);
+            w.WriteLiteral("<div class=\"shell-drawer__user\">");
+            if (drawerAvatar is not null) w.WriteLiteral("<img id=\"drawer-user-avatar\" class=\"users-img\" src=\"" + E(drawerAvatar) + "\" alt=\"\">");
+            w.WriteLiteral("<div class=\"shell-drawer__who\"><p class=\"shell-drawer__name\">" + E(userName) + "</p><p class=\"shell-user__status\">"
                 + E(Loc.T("Status.Online")) + "</p></div>");
+            Press(w, "a", "drawer-user-edit", "ui-icon-btn ui-icon-frame", OpenProfile);
+            w.WriteLiteral(" title=\"" + E(Loc.T("Client.Profile.Edit.Title")) + "\" aria-label=\"" + E(Loc.T("Client.Profile.Edit.Title")) + "\"><i class=\"fas fa-pen shell-icon\"></i></a>");
             Press(w, "a", "drawer-signout", "ui-icon-btn ui-icon-frame", SignOut);
             w.WriteLiteral(" title=\"" + E(Loc.T("Client.SignOut")) + "\" aria-label=\"" + E(Loc.T("Client.SignOut"))
                 + "\"><i class=\"fas fa-right-from-bracket shell-icon\"></i></a></div>");
