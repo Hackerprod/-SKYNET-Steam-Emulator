@@ -2,6 +2,11 @@ using AetherUI.Primitives;
 using AetherUI.Runtime;
 using AetherUI.Windows.Hosting;
 
+using SKYNET.Aether.Client.Platform;
+using SKYNET.Aether.Client.Services.Account;
+using SKYNET.Aether.Client.Services.Config;
+using SKYNET.Aether.Client.Shell;
+using SKYNET.Aether.Client.Ui;
 namespace SKYNET.Aether.Client;
 
 internal static class Program
