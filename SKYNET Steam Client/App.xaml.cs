@@ -123,7 +123,7 @@ public partial class App : Application
         Server.Configure(Store.Config.ServerUrl);
 
         // Headless launch (used by the server for dedicated servers and by the test tools):
-        //   "SKYNET Steam Client.exe" --launch <gameId|exePath> [--role client|dedicated] [--log-suffix S] [--hidden] [--pid-file F] [--report-pid F] [-- game args]
+        //   "SKYNET Steam Client.exe" --launch <gameId|exePath> [--role client|dedicated] [--log-suffix S] [--hidden] [--pid-file F] [--report-pid F] [--result-file F] [--status-file F] [--diagnose on|off] [-- game args]
         // Launches the game with the hook injected and waits for it to exit, or, with --pid-file, writes the game pid to F and exits at once.
         // --report-pid F writes the game pid to F (atomically, creating its folder) and keeps waiting: for a caller that watches the game while the launcher stays (the Aether client).
         var launchRequest = ParseLaunchArgs(e.Args);
@@ -196,6 +196,7 @@ public partial class App : Application
         public string? PidFile;
         public string? ReportPidFile;
         public string? ResultFile;
+        public string? StatusFile;
         public LaunchOptions Options = new();
     }
 
@@ -242,6 +243,7 @@ public partial class App : Application
                 case "--pid-file" when hasValue: request.PidFile = args[++i]; request.Options.NoObserve = true; break;   // the launcher exits at once: nobody left to observe
                 case "--report-pid" when hasValue: request.ReportPidFile = args[++i]; break;   // unlike --pid-file the launcher stays and observes
                 case "--result-file" when hasValue: request.ResultFile = args[++i]; break;   // a failed launch tells why (CliResult); nothing is written on success
+                case "--status-file" when hasValue: request.StatusFile = args[++i]; break;   // the diagnosis feed (DiagStatus): written only while the run is diagnosed, never with --pid-file
                 case "--hidden": request.Options.Hidden = true; break;
                 case "--diagnose" when hasValue: request.Options.Diagnose = string.Equals(args[++i], "on", StringComparison.OrdinalIgnoreCase) ? true : string.Equals(args[i], "off", StringComparison.OrdinalIgnoreCase) ? false : (bool?)null; break;
             }
@@ -340,6 +342,16 @@ public partial class App : Application
             }
             catch (Exception ex) { LogToFile($"session error: {ex.Message}"); }
 
+            // A diagnosed run (never with --pid-file: NoObserve) feeds the status file and is waited for after the game ends, so its final report exists before this process goes.
+            // Not diagnosed: nothing is subscribed, written or waited for.
+            Diag.DiagStatusSink? diag = null;
+            if (GameLauncher.DiagnosisEnabled(game, request.Options))
+            {
+                var sink = diag = new Diag.DiagStatusSink(request.StatusFile, LogToFile);
+                Launcher.DiagStatusChanged += (_, v) => sink.Verdict(v);
+                Launcher.DiagFinished += r => sink.Finished(r.Verdict, r.WorstWasEarlier, r.BundleDir);
+            }
+
             var result = Launcher.Launch(game, Store.Config, user, request.ExtraArguments, request.Options);
             // Nothing is saved with the whole-file Save here: PersistLaunchAsync writes only what this launch changed, under the config lock.
             var urlChanged = Store.Config.ServerUrl != urlBeforeResolve ? Store.Config.ServerUrl : null;
@@ -368,10 +380,21 @@ public partial class App : Application
                 return;
             }
 
+            if (diag != null)
+            {
+                diag.Watching();
+                if (diag.HasFile) LogToFile($"diagnosis on, status file {request.StatusFile}");
+            }
             await PersistLaunchAsync(urlChanged, libraryGameId, game.LastPlayedUtc ?? DateTimeOffset.UtcNow, game.AppId);
             LogToFile("waiting for exit...");
             await Task.Run(() => result.Process.WaitForExit());
             LogToFile("game exited.");
+            if (diag != null)
+            {
+                // The final verdict needs about 5 s of quiet after the last process of the tree is gone, plus a poll; the observer is a pool timer that dies with this process.
+                var reported = await Task.Run(() => diag.WaitFinished(TimeSpan.FromSeconds(20), () => Diag.RunObserver.Instances > 0));
+                LogToFile(reported ? "diagnosis report written." : "diagnosis report not finished: gave up waiting.");
+            }
             Shutdown(0);
         }
         catch (Exception ex)
