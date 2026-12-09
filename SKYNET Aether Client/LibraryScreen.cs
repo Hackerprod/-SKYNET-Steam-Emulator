@@ -30,8 +30,11 @@ internal sealed class LibraryScreen
     private bool _checking;
     private bool _checkAgain;   // a trigger arrived while a check was running: its answer may predate the trigger
 
-    public LibraryScreen(GameIcons icons, Action invalidate, Action<Action> post)
+    private readonly Action _onPress;   // the shell's "a pressable was pressed" hook (closes its language menu)
+
+    public LibraryScreen(GameIcons icons, Action invalidate, Action<Action> post, Action onPress)
     {
+        _onPress = onPress;
         _icons = icons;
         _invalidate = invalidate;
         _post = post;
@@ -138,6 +141,7 @@ internal sealed class LibraryScreen
     /// <summary>Applies a state change and asks the shell for a re-render. UI thread only (click handlers).</summary>
     private void Update(Action change)
     {
+        _onPress();
         change();
         _invalidate();
     }
@@ -152,70 +156,93 @@ internal sealed class LibraryScreen
 
     private static string E(string s) => WebUtility.HtmlEncode(s);
 
-    public void Render(MarkupWriter writer)
-    {
-        writer.WriteLiteral("<main class=\"lib\"><div class=\"lib-head\"><div class=\"lib-title-row\"><span class=\"ui-title\">" + E(Loc.T("Library.Title")) + "</span><span class=\"ui-caption\">"
-            + E(Loc.N("Library.Count.one", "Library.Count.other", _games.Count)) + "</span></div><div class=\"lib-sort\">");
-        Chip(writer, Loc.T("Library.Sort.Recent"), _sortMode == "Recent", () => Update(() => _sortMode = "Recent"));
-        Chip(writer, Loc.T("Library.Sort.Name"), _sortMode == "Name", () => Update(() => _sortMode = "Name"));
-        Chip(writer, Loc.T(_descending ? "Client.Sort.Desc" : "Client.Sort.Asc"), false, () => Update(() => _descending = !_descending));
-        writer.WriteLiteral("</div></div>");
-        ServerStrip(writer);
-        writer.WriteLiteral("<p class=\"lib-status" + (_statusIsError ? " lib-status--err" : "") + "\">" + E(_status?.Display ?? "") + "</p>");
+    /// <summary>Read-only view of the server check for the shell's header (login or user). UI thread only.</summary>
+    public (ServerStatusResult? Result, bool Checking) CurrentServer => (_server, _checking);
 
-        if (_games.Count == 0)
-            writer.WriteLiteral("<p class=\"lib-empty\">" + E(Loc.T("Client.Library.Empty")) + "</p>");
-        writer.WriteLiteral("<div class=\"lib-grid\">");
-        foreach (var game in Sorted()) Card(writer, game);
-        writer.WriteLiteral("</div></main>");
+    /// <summary>A text as an element id: every character outside [A-Za-z0-9-] becomes _ plus the hex of its UTF-8 bytes, so ids are unique and valid.</summary>
+    internal static string Id(string s)
+    {
+        var sb = new StringBuilder();
+        foreach (var b in Encoding.UTF8.GetBytes(s))
+        {
+            var c = (char)b;
+            if (b < 128 && (char.IsAsciiLetterOrDigit(c) || c == '-')) sb.Append(c);
+            else sb.Append('_').Append(b.ToString("X2"));
+        }
+        return sb.ToString();
     }
 
-    /// <summary>Server connection and signed-in user: a badge, one text line and a Check chip. The text says only what was checked.</summary>
+    /// <summary>Screen root: the server Games page's structure (hero, section head, strip, card grid) with the server's component classes.</summary>
+    public void Render(MarkupWriter w)
+    {
+        var count = E(Loc.N("Library.Count.one", "Library.Count.other", _games.Count));
+        w.WriteLiteral("<div class=\"games-box\"><header class=\"ui-card ui-hero\"><div class=\"ui-hero__glow\"></div><div class=\"games-stack\"><div class=\"games-box-2\">"
+            + "<span class=\"ui-pill ui-pill--accent\">" + E(Loc.T("Client.Library.Eyebrow")) + "</span><h1 class=\"ui-hero-title\">" + E(Loc.T("Library.Title"))
+            + "</h1><p class=\"ui-note games-subtitle\">" + count + "</p></div><div class=\"games-row\">");
+        Chip(w, "sort-recent", Loc.T("Library.Sort.Recent"), _sortMode == "Recent", () => Update(() => _sortMode = "Recent"));
+        Chip(w, "sort-name", Loc.T("Library.Sort.Name"), _sortMode == "Name", () => Update(() => _sortMode = "Name"));
+        Chip(w, "sort-dir", Loc.T(_descending ? "Client.Sort.Desc" : "Client.Sort.Asc"), false, () => Update(() => _descending = !_descending));
+        w.WriteLiteral("</div></div></header>");
+
+        w.WriteLiteral("<div class=\"ui-section-head\"><div><h2 class=\"ui-title\">" + E(Loc.T("Library.Title")) + "</h2><p class=\"ui-summary-line\">" + count + "</p></div></div>");
+        ServerStrip(w);
+        if (_status is not null && _status.Display.Length > 0)
+            w.WriteLiteral(_statusIsError ? "<div class=\"ui-alert ui-alert--danger\">" + E(_status.Display) + "</div>" : "<p class=\"ui-note\">" + E(_status.Display) + "</p>");
+
+        if (_games.Count == 0)
+            w.WriteLiteral("<p class=\"ui-note\">" + E(Loc.T("Client.Library.Empty")) + "</p>");
+        w.WriteLiteral("<div class=\"ui-card-grid\">");
+        foreach (var game in Sorted()) Card(w, game);
+        w.WriteLiteral("</div></div>");
+    }
+
+    /// <summary>Server connection and signed-in user: a client-only strip (no server counterpart) built from server classes; the alert tone is the state.</summary>
     private void ServerStrip(MarkupWriter w)
     {
         string badge, tone, text;
         var s = _server;
-        if (_checking || s is null) { badge = Loc.T("Client.Server.Checking"); tone = "lib-badge-idle"; text = Loc.T("Client.Server.CheckingText"); }
+        if (_checking || s is null) { badge = Loc.T("Client.Server.Checking"); tone = "info"; text = Loc.T("Client.Server.CheckingText"); }
         else
         {
             var via = s.FoundByDiscovery ? Loc.T("Client.Server.Via", s.ConfiguredUrl) : "";
             switch (s.State)
             {
                 case ServerState.SignedIn:
-                    badge = Loc.T("Status.Online"); tone = "lib-badge-ok";
+                    badge = Loc.T("Status.Online"); tone = "info";
                     text = Loc.T(s.IsAdmin ? "Client.Server.SignedInAdmin" : "Client.Server.SignedIn", s.UserName, s.Url, via);
                     break;
                 case ServerState.NotLoggedIn:
-                    badge = Loc.T("Banner.NotSignedIn.Title"); tone = "lib-badge-warn";
+                    badge = Loc.T("Banner.NotSignedIn.Title"); tone = "warn";
                     text = Loc.T("Client.Server.NotSignedInText", s.Url, via, s.LoginUrl);
                     break;
                 case ServerState.NotFound:
-                    badge = Loc.T("Status.Offline"); tone = "lib-badge-bad";
+                    badge = Loc.T("Status.Offline"); tone = "danger";
                     text = Loc.T("Client.Server.NotFoundText", s.Url, s.DiscoveryPort);
                     break;
                 case ServerState.ConfigUnreadable:
-                    badge = Loc.T("Client.Server.NotChecked"); tone = "lib-badge-idle";
+                    badge = Loc.T("Client.Server.NotChecked"); tone = "info";
                     text = Loc.T("Client.Server.NotCheckedText");
                     break;
                 case ServerState.Unreachable:
-                    badge = Loc.T("Status.Offline"); tone = "lib-badge-bad";
+                    badge = Loc.T("Status.Offline"); tone = "danger";
                     text = Loc.T("Client.Server.UnreachableText", s.Url);
                     break;
                 default:
-                    badge = Loc.T("Client.Server.Error"); tone = "lib-badge-bad";
+                    badge = Loc.T("Client.Server.Error"); tone = "danger";
                     var detail = s.Detail ?? new LocText("Client.Server.Unknown");
                     text = s.Url.Length > 0 ? Loc.T("Client.Server.ErrorAt", s.Url, detail) : detail.Display;
                     break;
             }
         }
-        w.WriteLiteral("<div class=\"lib-server\"><span class=\"ui-badge " + tone + "\">" + E(badge) + "</span><span class=\"lib-server__text\">" + E(text) + "</span>");
-        Chip(w, Loc.T("Client.Check"), false, () => CheckServer());
-        w.WriteLiteral("</div>");
+        w.WriteLiteral("<div class=\"ui-alert ui-alert--" + tone + "\"><div class=\"ui-action-row\"><span class=\"ui-badge ui-badge--info\">" + E(badge) + "</span><span class=\"ui-note\">" + E(text) + "</span>");
+        w.WriteLiteral("<button id=\"check\" class=\"ui-btn ui-btn--outline ui-btn--md\"");
+        w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); CheckServer(); _invalidate(); }));
+        w.WriteLiteral(">" + E(Loc.T("Client.Check")) + "</button></div></div>");
     }
 
-    internal static void Chip(MarkupWriter w, string label, bool on, Action click)
+    private void Chip(MarkupWriter w, string id, string label, bool on, Action click)
     {
-        w.WriteLiteral("<button class=\"ui-chip " + (on ? "ui-chip--on" : "ui-chip--off") + "\"");
+        w.WriteLiteral("<button id=\"" + id + "\" class=\"ui-chip " + (on ? "ui-chip--on" : "ui-chip--off") + "\"");
         w.WriteEventAttribute("onclick", click);   // writes the whole ' onclick="token"' attribute
         w.WriteLiteral(">" + E(label) + "</button>");
     }
@@ -225,36 +252,37 @@ internal sealed class LibraryScreen
         var run = _bridge.Get(game.Id);
         var running = run != null;
         var name = game.Name.Length > 0 ? game.Name : Loc.T("Card.Unnamed");
-        w.WriteLiteral("<div class=\"ui-card lib-card\"><div class=\"lib-card__row\">");
+        var id = Id(game.Id);
+        w.WriteLiteral("<article class=\"ui-card ui-card--lift\"><div class=\"games-box-3\"><div class=\"ui-card-top\"><div class=\"lib-card__id\">");
         if (game.IconPng is { Length: > 0 })
             w.WriteLiteral("<img class=\"lib-card__icon\" src=\"" + GameIcons.Scheme + E(game.Id) + "\" width=\"48\" height=\"48\">");
         else
             w.WriteLiteral("<div class=\"lib-card__initial\">" + E(game.Name.Length > 0 ? game.Name[..1].ToUpperInvariant() : "?") + "</div>");
-        w.WriteLiteral("<div class=\"lib-card__text\"><div class=\"lib-card__name\">" + E(name) + "</div><div class=\"lib-card__sub\">"
-            + E(game.AppId == 0 ? Loc.T("Card.NoAppId") : Loc.T("Card.AppId", game.AppId)) + "</div></div>");
-        if (running) w.WriteLiteral("<span class=\"ui-badge lib-badge-running\">" + E(Loc.T("Card.Running")) + "</span>");
-        w.WriteLiteral("</div><div class=\"lib-card__actions\">");
+        w.WriteLiteral("<div class=\"games-box-4\"><span class=\"ui-micro\">" + E(game.AppId == 0 ? Loc.T("Card.NoAppId") : Loc.T("Card.AppId", game.AppId))
+            + "</span><h2 class=\"games-heading\">" + E(name) + "</h2></div></div>");
+        if (running) w.WriteLiteral("<span class=\"ui-badge ui-badge--info\">" + E(Loc.T("Card.Running")) + "</span>");
+        w.WriteLiteral("</div><div class=\"ui-action-row\">");
 
         var stopReason = running ? LaunchBridge.StopUnavailableReason(run!) : null;
         if (!running)
         {
-            w.WriteLiteral("<button class=\"ui-btn ui-btn--primary ui-btn--md\"");
-            w.WriteEventAttribute("onclick", (Action)(() => Play(game)));
+            w.WriteLiteral("<button id=\"play-" + id + "\" class=\"ui-btn ui-btn--primary ui-btn--md ui-btn--action\"");
+            w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); Play(game); }));
             w.WriteLiteral(">" + E(Loc.T("Card.Play")) + "</button>");
         }
         else if (stopReason is null)
         {
-            w.WriteLiteral("<button class=\"ui-btn ui-btn--danger ui-btn--md\"");
-            w.WriteEventAttribute("onclick", (Action)(() => _bridge.Stop(run!)));
+            w.WriteLiteral("<button id=\"stop-" + id + "\" class=\"ui-btn ui-btn--danger ui-btn--md ui-btn--action\"");
+            w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _bridge.Stop(run!); _invalidate(); }));
             w.WriteLiteral(">" + E(Loc.T("Card.Stop")) + "</button>");
         }
         else
         {
-            w.WriteLiteral("<button class=\"ui-btn ui-btn--danger ui-btn--md ui-btn--dims\" disabled>" + E(Loc.T("Card.Stop")) + "</button>");
+            w.WriteLiteral("<button id=\"stop-" + id + "\" class=\"ui-btn ui-btn--danger ui-btn--md ui-btn--action ui-btn--dims\" disabled>" + E(Loc.T("Card.Stop")) + "</button>");
         }
         w.WriteLiteral("</div>");
-        if (stopReason is not null) w.WriteLiteral("<div class=\"lib-card__note\">" + E(stopReason.Display) + "</div>");
-        w.WriteLiteral("</div>");
+        if (stopReason is not null) w.WriteLiteral("<p class=\"ui-hint\">" + E(stopReason.Display) + "</p>");
+        w.WriteLiteral("</div></article>");
     }
 
     private void Play(GameEntry game)
