@@ -31,10 +31,17 @@ internal sealed class LibraryScreen
     private bool _checkAgain;   // a trigger arrived while a check was running: its answer may predate the trigger
 
     private readonly Action _onPress;   // the shell's "a pressable was pressed" hook (closes its language menu)
+    private readonly Account _account;
+    private readonly AvatarImages _avatars;
 
-    public LibraryScreen(GameIcons icons, Action invalidate, Action<Action> post, Action onPress)
+    /// <summary>Raised (UI thread) on every server check trigger: start, launcher exit and the Check chip; the shell refreshes the account session with it.</summary>
+    public event Action? CheckRequested;
+
+    public LibraryScreen(GameIcons icons, Account account, AvatarImages avatars, Action invalidate, Action<Action> post, Action onPress)
     {
         _onPress = onPress;
+        _account = account;
+        _avatars = avatars;
         _icons = icons;
         _invalidate = invalidate;
         _post = post;
@@ -69,6 +76,7 @@ internal sealed class LibraryScreen
     /// <summary>Checks the server and the signed-in user: at start, after every launcher exit and on the Check chip. No timer: every probe is a session on the server.</summary>
     private void CheckServer()
     {
+        CheckRequested?.Invoke();
         if (_checking) { _checkAgain = true; return; }
         _checking = true;
         _ = CheckLoopAsync();
@@ -159,6 +167,12 @@ internal sealed class LibraryScreen
     /// <summary>Read-only view of the server check for the shell's header (login or user). UI thread only.</summary>
     public (ServerStatusResult? Result, bool Checking) CurrentServer => (_server, _checking);
 
+    /// <summary>Name of the library game with this AppId (first match), else null. UI thread only.</summary>
+    public string? GameName(uint appId) => appId == 0 ? null : _games.FirstOrDefault(g => g.AppId == appId)?.Name;
+
+    /// <summary>A server page of the URL the last status check used (for when the account client has not resolved a server yet), else null.</summary>
+    public string? FallbackUrl(string page) => string.IsNullOrEmpty(_server?.Url) ? null : _server!.Url.TrimEnd('/') + "/" + page;
+
     /// <summary>A text as an element id: every character outside [A-Za-z0-9-] becomes _ plus the hex of its UTF-8 bytes, so ids are unique and valid.</summary>
     internal static string Id(string s)
     {
@@ -176,7 +190,9 @@ internal sealed class LibraryScreen
     public void Render(MarkupWriter w)
     {
         var count = E(Loc.N("Library.Count.one", "Library.Count.other", _games.Count));
-        w.WriteLiteral("<div class=\"games-box\"><header class=\"ui-card ui-hero\"><div class=\"ui-hero__glow\"></div><div class=\"games-stack\"><div class=\"games-box-2\">"
+        w.WriteLiteral("<div class=\"games-box\">");
+        ProfileCard(w);
+        w.WriteLiteral("<header class=\"ui-card ui-hero\"><div class=\"ui-hero__glow\"></div><div class=\"games-stack\"><div class=\"games-box-2\">"
             + "<span class=\"ui-pill ui-pill--accent\">" + E(Loc.T("Client.Library.Eyebrow")) + "</span><h1 class=\"ui-hero-title\">" + E(Loc.T("Library.Title"))
             + "</h1><p class=\"ui-note games-subtitle\">" + count + "</p></div><div class=\"games-row\">");
         Chip(w, "sort-recent", Loc.T("Library.Sort.Recent"), _sortMode == "Recent", () => Update(() => _sortMode = "Recent"));
@@ -194,6 +210,21 @@ internal sealed class LibraryScreen
         w.WriteLiteral("<div class=\"ui-card-grid\">");
         foreach (var game in Sorted()) Card(w, game);
         w.WriteLiteral("</div></div>");
+    }
+
+    /// <summary>The signed-in user, from the server's Profile page hero (the nearest real markup; no friend actions or level here). Absent when not signed in.</summary>
+    private void ProfileCard(MarkupWriter w)
+    {
+        if (!_account.IsSignedIn) return;
+        var u = _account.User!;
+        var avatar = _avatars.Url(u.SteamId);
+        w.WriteLiteral("<section class=\"ui-card profile-section\"><div class=\"ui-hero__glow--soft\"></div><div class=\"profile-stack\"><div class=\"profile-box-2\">");
+        if (avatar is not null) w.WriteLiteral("<img class=\"profile-img\" src=\"" + E(avatar) + "\" alt=\"\">");
+        w.WriteLiteral("<div class=\"profile-row\"><div class=\"" + (u.Online ? "profile-box-3" : "profile-box-4") + "\"></div></div></div><div class=\"profile-box-5\">"
+            + "<div class=\"profile-row-2\"><h1 class=\"profile-heading\">" + E(u.DisplayName) + "</h1></div><p class=\"ui-note profile-text\">SteamID " + u.SteamId
+            + "<span class=\"profile-label\"> &middot; </span><br class=\"profile-account\">" + E(Loc.T("Client.Profile.Account", u.AccountId)) + "</p>"
+            + "<div class=\"profile-row-3\"><span class=\"ui-tag " + (u.Online ? "profile-label-2" : "ui-tag--muted") + "\"><i class=\"fas fa-circle profile-icon\"></i> "
+            + E(Loc.T(u.Online ? "Status.Online" : "Status.Offline")) + "</span></div></div></div></section>");
     }
 
     /// <summary>Server connection and signed-in user: a client-only strip (no server counterpart) built from server classes; the alert tone is the state.</summary>
@@ -237,7 +268,23 @@ internal sealed class LibraryScreen
         w.WriteLiteral("<div class=\"ui-alert ui-alert--" + tone + "\"><div class=\"ui-action-row\"><span class=\"ui-badge ui-badge--info\">" + E(badge) + "</span><span class=\"ui-note\">" + E(text) + "</span>");
         w.WriteLiteral("<button id=\"check\" class=\"ui-btn ui-btn--outline ui-btn--md\"");
         w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); CheckServer(); _invalidate(); }));
-        w.WriteLiteral(">" + E(Loc.T("Client.Check")) + "</button></div></div>");
+        w.WriteLiteral(">" + E(Loc.T("Client.Check")) + "</button>");
+        var state = _checking ? null : s?.State;
+        if (state == ServerState.NotLoggedIn)
+        {
+            w.WriteLiteral("<button id=\"strip-login\" class=\"ui-btn ui-btn--primary ui-btn--md\"");
+            w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _account.Login(FallbackUrl("login")); _invalidate(); }));
+            w.WriteLiteral(">" + E(Loc.T("Banner.OpenLogin")) + "</button>");
+        }
+        else if (state is ServerState.Unreachable or ServerState.NotFound or ServerState.Error)
+        {
+            // The launcher's SERVER OPTIONS action arrives with the Options slice; the button keeps its place and says why it does nothing.
+            w.WriteLiteral("<button id=\"strip-options\" class=\"ui-btn ui-btn--outline ui-btn--md ui-btn--dims\" disabled>" + E(Loc.T("Banner.ServerOptions")) + "</button>");
+        }
+        w.WriteLiteral("</div>");
+        if (state is ServerState.Unreachable or ServerState.NotFound or ServerState.Error)
+            w.WriteLiteral("<p class=\"ui-hint\">" + E(Loc.T("Client.Options.Soon")) + "</p>");
+        w.WriteLiteral("</div>");
     }
 
     private void Chip(MarkupWriter w, string id, string label, bool on, Action click)

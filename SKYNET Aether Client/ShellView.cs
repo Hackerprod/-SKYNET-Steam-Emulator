@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Text;
 using AetherUI.Runtime;
@@ -19,19 +18,23 @@ internal sealed class ShellView : UiComponent
     [
         "fonts-ttf.css", @"lib\fontawesome\css\all.min.css", "fa-ttf.css", "base.css", @"components\button.css", @"components\badge.css",
         @"components\feedback.css", @"components\overlay.css", @"components\card.css", @"components\type.css", @"components\form.css",
-        @"components\shared.css", "shell.css", @"pages\games.css", "library.css", "site.css", "state.css",
+        @"components\shared.css", "shell.css", @"pages\games.css", @"pages\users.css", @"pages\admin.css", "library.css", "site.css", "state.css",
     ];
 
-    private enum Screen { Library, Stats }
+    private enum Screen { Library, Users, Stats, Admin }
 
     private readonly string _css;
+    private readonly Account _account;
     private readonly LibraryScreen _library;
+    private readonly UsersScreen _users;
+    private readonly AdminScreen _admin;
     private Screen _screen = Screen.Library;   // UI thread only
     private bool _langOpen;                    // the language menu body is emitted only while open (the engine does not hide a closed details)
     private bool _navOpen;                     // the mobile drawer
 
-    public ShellView(GameIcons icons)
+    public ShellView(GameIcons icons, Account account, AvatarImages avatars)
     {
+        _account = account;
         var sb = new StringBuilder();
         foreach (var f in CssFiles)
             sb.Append(File.ReadAllText(Path.Combine(Program.BaseDir, "css", f))).Append('\n');
@@ -40,32 +43,50 @@ internal sealed class ShellView : UiComponent
         // The engine installs its UI dispatcher as the synchronization context of the window thread before it creates this view.
         // Posting through it queues the work for the UI thread (never inline) and, once the window is gone, drops it.
         var ui = SynchronizationContext.Current ?? throw new InvalidOperationException("The window thread has no UI synchronization context.");
-        _library = new LibraryScreen(icons, StateHasChanged, work => ui.Post(_ => work(), null), () => { _langOpen = false; });
+        Action onPress = () => { _langOpen = false; };
+        _library = new LibraryScreen(icons, account, avatars, StateHasChanged, work => ui.Post(_ => work(), null), onPress);
+        _users = new UsersScreen(account, avatars, onPress, _library.GameName);
+        _admin = new AdminScreen(account, avatars, onPress);
+        _library.CheckRequested += account.Refresh;   // the strip's triggers (launcher exit, CHECK) also refresh the presence session
+        account.Start(StateHasChanged);
     }
+
+    /// <summary>The Admin entry exists only for an admin session; the screen falls back to the library when the flag goes away.</summary>
+    private bool AdminAllowed => _account.IsSignedIn && _account.IsAdmin;
+
+    private Screen Current => _screen == Screen.Admin && !AdminAllowed ? Screen.Library : _screen;
 
     private static string E(string s) => WebUtility.HtmlEncode(s);
 
     protected override void BuildRenderTree(MarkupWriter w)
     {
-        var (server, checking) = _library.CurrentServer;
-        var signedIn = !checking && server is { State: ServerState.SignedIn };
-        var userName = signedIn ? server!.UserName ?? "" : "";
+        var signedIn = _account.IsSignedIn;
+        var userName = signedIn ? _account.User!.DisplayName : "";
+        var current = Current;
 
         w.WriteLiteral("<style>" + _css + "</style><body class=\"shell-body\"><header class=\"shell-header\"><div class=\"shell-header__start\">");
         Press(w, "a", "nav-brand", "shell-brand", () => Show(Screen.Library));
         w.WriteLiteral("><img class=\"shell-brand__logo\" src=\"" + AssetImages.Scheme + "skynet-logo.png\" alt=\"SKYNET\"><span class=\"shell-brand__name\">SKYNET<span class=\"shell-accent\">EMU</span></span></a>");
         w.WriteLiteral("<nav class=\"shell-nav\">");
-        Press(w, "a", "nav-library", "shell-nav__link" + Active(_screen == Screen.Library), () => Show(Screen.Library));
+        Press(w, "a", "nav-library", "shell-nav__link" + Active(current == Screen.Library), () => Show(Screen.Library));
         w.WriteLiteral(">" + E(Loc.T("Nav.Dashboard")) + "</a>");
-        Press(w, "a", "nav-stats", "shell-nav__link" + Active(_screen == Screen.Stats), () => Show(Screen.Stats));
-        w.WriteLiteral(">" + E(Loc.T("Nav.Stats")) + "</a></nav></div><div class=\"shell-header__end\">");
+        Press(w, "a", "nav-users", "shell-nav__link" + Active(current == Screen.Users), () => Show(Screen.Users));
+        w.WriteLiteral(">" + E(Loc.T("Nav.Users")) + "</a>");
+        Press(w, "a", "nav-stats", "shell-nav__link" + Active(current == Screen.Stats), () => Show(Screen.Stats));
+        w.WriteLiteral(">" + E(Loc.T("Nav.Stats")) + "</a>");
+        if (AdminAllowed)
+        {
+            Press(w, "a", "nav-admin", "shell-nav__link" + Active(current == Screen.Admin), () => Show(Screen.Admin));
+            w.WriteLiteral(">" + E(Loc.T("Nav.Admin")) + "</a>");
+        }
+        w.WriteLiteral("</nav></div><div class=\"shell-header__end\">");
 
         LanguageMenu(w);
         if (signedIn)
         {
             w.WriteLiteral("<div class=\"shell-user\"><p class=\"shell-user__name\">" + E(userName) + "</p><p class=\"shell-user__status\">" + E(Loc.T("Status.Online")) + "</p></div>");
-            // The server's sign-out link; the client keeps no session of its own, so it has no action yet.
-            w.WriteLiteral("<a id=\"shell-signout\" class=\"shell-signout\" title=\"" + E(Loc.T("Client.SignOut")) + "\" aria-label=\"" + E(Loc.T("Client.SignOut"))
+            Press(w, "a", "shell-signout", "shell-signout", SignOut);
+            w.WriteLiteral(" title=\"" + E(Loc.T("Client.SignOut")) + "\" aria-label=\"" + E(Loc.T("Client.SignOut"))
                 + "\"><i class=\"fas fa-right-from-bracket shell-icon\"></i></a>");
         }
         else
@@ -77,11 +98,16 @@ internal sealed class ShellView : UiComponent
         w.WriteLiteral(" aria-label=\"" + E(Loc.T("Client.Menu.Open")) + "\"><i class=\"fas fa-bars shell-icon\"></i></button></div></header>");
 
         w.WriteLiteral("<main id=\"main-scroll\" class=\"shell-main\"><div class=\"shell-content\">");
-        if (_screen == Screen.Stats)
-            w.WriteLiteral("<div class=\"games-box\"><header class=\"ui-card ui-hero\"><div class=\"games-stack\"><div class=\"games-box-2\"><h1 class=\"ui-hero-title\">"
-                + E(Loc.T("Stats.Title")) + "</h1><p class=\"ui-note games-subtitle\">" + E(Loc.T("Stats.Text")) + "</p></div></div></header></div>");
-        else
-            _library.Render(w);
+        switch (current)
+        {
+            case Screen.Stats:
+                w.WriteLiteral("<div class=\"games-box\"><header class=\"ui-card ui-hero\"><div class=\"games-stack\"><div class=\"games-box-2\"><h1 class=\"ui-hero-title\">"
+                    + E(Loc.T("Stats.Title")) + "</h1><p class=\"ui-note games-subtitle\">" + E(Loc.T("Stats.Text")) + "</p></div></div></header></div>");
+                break;
+            case Screen.Users: _users.Render(w); break;
+            case Screen.Admin: _admin.Render(w); break;
+            default: _library.Render(w); break;
+        }
         w.WriteLiteral("</div></main>");
 
         Drawer(w, signedIn, userName);
@@ -106,7 +132,21 @@ internal sealed class ShellView : UiComponent
         }));
     }
 
-    private void Show(Screen screen) => _screen = screen;
+    private void Show(Screen screen)
+    {
+        _screen = screen;
+        _account.ShowUsers(screen == Screen.Users);
+        if (screen == Screen.Admin) _account.LoadAdmin();
+    }
+
+    private void SignOut()
+    {
+        if (_screen == Screen.Admin) _screen = Screen.Library;
+        _account.SignOut(_library.FallbackUrl("logout"));
+    }
+
+    /// <summary>Opens the server's login page in the default browser and refreshes the session; the presence loop notices the login.</summary>
+    private void Login() => _account.Login(_library.FallbackUrl("login"));
 
     /// <summary>Language, as the server's _LangMenu: details.sn-lang.shell-lang > summary + the menu div (emitted only while open, see _langOpen).</summary>
     private void LanguageMenu(MarkupWriter w)
@@ -137,10 +177,19 @@ internal sealed class ShellView : UiComponent
             + "<span class=\"shell-brand__name\">SKYNET<span class=\"shell-accent\">EMU</span></span>");
         Press(w, "button", "drawer-close", "shell-drawer__close", () => { });
         w.WriteLiteral(" aria-label=\"" + E(Loc.T("Client.Menu.Close")) + "\"><i class=\"fas fa-times shell-icon\"></i></button></div><nav id=\"drawer-nav\" class=\"shell-drawer__nav\">");
-        Press(w, "a", "drawer-library", "shell-drawer__link" + Active(_screen == Screen.Library), () => Show(Screen.Library));
+        var current = Current;
+        Press(w, "a", "drawer-library", "shell-drawer__link" + Active(current == Screen.Library), () => Show(Screen.Library));
         w.WriteLiteral(">" + E(Loc.T("Nav.Dashboard")) + "</a>");
-        Press(w, "a", "drawer-stats", "shell-drawer__link" + Active(_screen == Screen.Stats), () => Show(Screen.Stats));
-        w.WriteLiteral(">" + E(Loc.T("Nav.Stats")) + "</a></nav><div class=\"shell-drawer__foot\"><div class=\"shell-drawer__lang\"><p class=\"shell-drawer__lang-label\">"
+        Press(w, "a", "drawer-users", "shell-drawer__link" + Active(current == Screen.Users), () => Show(Screen.Users));
+        w.WriteLiteral(">" + E(Loc.T("Nav.Users")) + "</a>");
+        Press(w, "a", "drawer-stats", "shell-drawer__link" + Active(current == Screen.Stats), () => Show(Screen.Stats));
+        w.WriteLiteral(">" + E(Loc.T("Nav.Stats")) + "</a>");
+        if (AdminAllowed)
+        {
+            Press(w, "a", "drawer-admin", "shell-drawer__link" + Active(current == Screen.Admin), () => Show(Screen.Admin));
+            w.WriteLiteral(">" + E(Loc.T("Nav.Admin")) + "</a>");
+        }
+        w.WriteLiteral("</nav><div class=\"shell-drawer__foot\"><div class=\"shell-drawer__lang\"><p class=\"shell-drawer__lang-label\">"
             + "<i class=\"fas fa-globe shell-icon-gap\" aria-hidden=\"true\"></i>" + E(Loc.T("Client.Lang.Label")) + "</p><div class=\"sn-lang-grid\">");
         foreach (var code in Loc.Languages)
         {
@@ -151,8 +200,10 @@ internal sealed class ShellView : UiComponent
         if (signedIn)
         {
             w.WriteLiteral("<div class=\"shell-drawer__user\"><div class=\"shell-drawer__who\"><p class=\"shell-drawer__name\">" + E(userName) + "</p><p class=\"shell-user__status\">"
-                + E(Loc.T("Status.Online")) + "</p></div><a id=\"drawer-signout\" class=\"ui-icon-btn ui-icon-frame\" title=\"" + E(Loc.T("Client.SignOut")) + "\" aria-label=\""
-                + E(Loc.T("Client.SignOut")) + "\"><i class=\"fas fa-right-from-bracket shell-icon\"></i></a></div>");
+                + E(Loc.T("Status.Online")) + "</p></div>");
+            Press(w, "a", "drawer-signout", "ui-icon-btn ui-icon-frame", SignOut);
+            w.WriteLiteral(" title=\"" + E(Loc.T("Client.SignOut")) + "\" aria-label=\"" + E(Loc.T("Client.SignOut"))
+                + "\"><i class=\"fas fa-right-from-bracket shell-icon\"></i></a></div>");
         }
         else
         {
@@ -160,16 +211,5 @@ internal sealed class ShellView : UiComponent
             w.WriteLiteral(">" + E(Loc.T("Client.Login")) + "</a>");
         }
         w.WriteLiteral("</div></div></div>");
-    }
-
-    /// <summary>Opens the server's login page (the URL the status check found, else the configured server's /login) in the default browser.</summary>
-    private void Login()
-    {
-        var (server, _) = _library.CurrentServer;
-        var url = server?.LoginUrl;
-        if (string.IsNullOrEmpty(url) && !string.IsNullOrEmpty(server?.Url)) url = server!.Url.TrimEnd('/') + "/login";
-        if (string.IsNullOrEmpty(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)) return;
-        try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
-        catch { /* no default browser: nothing to show here */ }
     }
 }

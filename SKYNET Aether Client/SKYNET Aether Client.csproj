@@ -64,6 +64,8 @@
     <None Include="$(ServerCssRoot)site.css" Link="css\site.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)state.css" Link="css\state.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)pages\games.css" Link="css\pages\games.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)pages\users.css" Link="css\pages\users.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)pages\admin.css" Link="css\pages\admin.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)components\button.css" Link="css\components\button.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)components\badge.css" Link="css\components\badge.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)components\feedback.css" Link="css\components\feedback.css" CopyToOutputDirectory="PreserveNewest" />

@@ -19,6 +19,8 @@ internal static class Program
 
         Lang.Init();
         var icons = new GameIcons();
+        var avatars = new AvatarImages();
+        var account = new Account(avatars);
         var options = new UiHostOptions
         {
             Title = SKYNET.Client.Services.Loc.T("Client.WindowTitle"),
@@ -27,7 +29,7 @@ internal static class Program
             MinimumWidth = 420,
             MinimumHeight = 320,
             ClearColor = new ColorRgba(0.039f, 0.039f, 0.039f, 1f),
-            ImageResolver = new ImageResourceResolver(new ImageLoaders(new AssetImages(), icons)),
+            ImageResolver = new ImageResourceResolver(new ImageLoaders(new AssetImages(), icons, avatars)),
             CssDiagnosticSink = CssLog.CreateSink(),
             FontResolver = url =>
             {
@@ -37,6 +39,8 @@ internal static class Program
                     ? File.ReadAllBytes(path) : null;
             },
         };
-        return WindowsUiApplication.Run(() => new ShellView(icons), options);
+        var exit = WindowsUiApplication.Run(() => new ShellView(icons, account, avatars), options);
+        account.Shutdown();   // the launcher session goes offline (the server's presence timeout covers a crash)
+        return exit;
     }
 }
