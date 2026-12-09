@@ -151,6 +151,8 @@ internal sealed class LibraryScreen
         _updates.Reconcile(present);
         _configError = read.Error;
         _watcher.Known = read.Stamp;
+        _closeToTray = read.CloseToTray;
+        _closeToTrayRead?.Invoke(read.CloseToTray);
         _capture.ApplyConfig(read.Emulation, read.Gc, read.Net);   // every clean read, the client's own writes' reloads included (the sort fields are the ones an own write must not apply)
         if (applySort) { _sortMode = read.SortMode; _descending = read.Descending; }
     }
@@ -168,6 +170,15 @@ internal sealed class LibraryScreen
 
     /// <summary>The reload of a client write as an awaitable: it ends when the games it read are applied (or a newer read took over), so the caller can open a game that was just added. UI thread.</summary>
     public Task ReloadNowAsync() => ReloadAsync(ownWrite: true, ++_reloadSeq);
+
+    /// <summary>The close-to-tray flag of every clean read (set by the shell; the lifecycle applies it).</summary>
+    internal Action<bool>? CloseToTrayRead
+    {
+        get => _closeToTrayRead;
+        set { _closeToTrayRead = value; value?.Invoke(_closeToTray); }   // the constructor's first read happened before the shell set this: catch up
+    }
+    private Action<bool>? _closeToTrayRead;
+    private bool _closeToTray = true;
 
     /// <summary>ADD GAME (set by the shell once the flow exists; it needs this screen's reload and status).</summary>
     internal AddGame? AddFlow { get; set; }

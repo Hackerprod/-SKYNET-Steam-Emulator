@@ -47,10 +47,10 @@ internal sealed partial class OptionsScreen
         CheckRow(w, "opt-auto", "Options.AutoDiscover", _auto, () => { onPress(); ToggleAuto(); });
         w.WriteLiteral("</section>");
 
-        // Window: the flag is stored for the launcher; this client has no tray yet.
+        // Window: the close-to-tray flag (the shell reads it from config.json on every clean read).
         w.WriteLiteral("<section class=\"ui-card\"><div class=\"ui-card__header\"><h2 class=\"ui-title\">" + E(Loc.T("Options.Window")) + "</h2></div>");
         CheckRow(w, "opt-tray", "Options.CloseToTray", _tray, () => { onPress(); ToggleTray(); });
-        w.WriteLiteral("<p class=\"ui-hint\">" + E(Loc.T("Client.Options.TrayNote")) + "</p></section>");
+        w.WriteLiteral("</section>");
 
         // Client data.
         w.WriteLiteral("<section class=\"ui-card\"><div class=\"ui-card__header\"><h2 class=\"ui-title\">" + E(Loc.T("Options.ClientData")) + "</h2><p class=\"ui-hint ui-hint--below\">"

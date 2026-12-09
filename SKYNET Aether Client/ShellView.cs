@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Text;
 using AetherUI.Runtime;
@@ -52,7 +51,8 @@ internal sealed class ShellView : UiComponent
     private bool _navOpen;                     // the mobile drawer
 
     /// <param name="stopWatcher">Cancelled by <see cref="Program"/> after the window closed: ends the config.json poll.</param>
-    public ShellView(GameIcons icons, Account account, AvatarImages avatars, ConfigWriter writer, CancellationToken stopWatcher)
+    /// <param name="lifecycle">Tray, close-to-tray and exit; started at the end of this constructor.</param>
+    public ShellView(GameIcons icons, Account account, AvatarImages avatars, ConfigWriter writer, ShellLifecycle lifecycle, CancellationToken stopWatcher)
     {
         _account = account;
         _writer = writer;
@@ -83,7 +83,7 @@ internal sealed class ShellView : UiComponent
         // Options: the real seams are bound here (the discovery broadcast, the delete of the client's folders, the window close); the screen's logic never reaches them any other way.
         _options = new OptionsScreen(writer, _modals, () => ConfigReader.ReadApp(), port => ServerDiscovery.Discover(port), ConfigWriter.LauncherRunning,
             removeConfiguration => ClientReset.Run(Path.Combine(Path.GetTempPath(), "SKYNETSteamClient"), ConfigStore.RootDir, removeConfiguration),
-            CloseMainWindow,
+            lifecycle.Exit,
             urlChanged =>
             {
                 account.ServerSettingsSaved(urlChanged);   // the session moves to the saved server (discovering once)
@@ -109,6 +109,8 @@ internal sealed class ShellView : UiComponent
         _users = new UsersScreen(account, avatars, onPress, _library.GameName);
         _admin = new AdminScreen(account, avatars, _capture, onPress);
         _library.CheckRequested += account.Refresh;   // the strip's triggers (launcher exit, CHECK) also refresh the presence session
+        _library.CloseToTrayRead = lifecycle.SetCloseToTray;   // the config's close-to-tray flag, on every clean read (a SAVE in Options reloads at once)
+        lifecycle.Start(post);
         account.Start(StateHasChanged);
     }
 
@@ -246,13 +248,6 @@ internal sealed class ShellView : UiComponent
     {
         if (_account.Session == SessionKind.Unavailable) Show(Screen.Options);
         else _account.Login(_library.FallbackUrl("login"));
-    }
-
-    /// <summary>The seam of RESET CLIENT's last step: asks this process's main window to close (WM_CLOSE: the normal exit path runs). False when the process has no main window handle.</summary>
-    private static bool CloseMainWindow()
-    {
-        using var p = Process.GetCurrentProcess();
-        return p.CloseMainWindow();
     }
 
     /// <summary>Applies the language live and stores it as the launcher's <c>uiLanguage</c> (choosing is storing, also for the detected one). A write that fails leaves the language applied and shows the notice.</summary>

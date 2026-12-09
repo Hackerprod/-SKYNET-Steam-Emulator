@@ -9,7 +9,8 @@ namespace SKYNET.Aether.Client;
 /// <param name="Error">With a good read: a note about the file (entries skipped).</param>
 /// <param name="Stamp">config.json's stamp taken just before the read.</param>
 /// <param name="Emulation">The capture card's three fields.</param>
-internal sealed record ConfigRead(bool Failed, List<GameEntry> Games, LocText? Error, string SortMode, bool Descending, (long, long) Stamp, bool Emulation = true, bool Gc = false, bool Net = false, bool Missing = false);
+/// <param name="CloseToTray">The launcher's close-to-tray flag (the shell hides the window on close while it is on).</param>
+internal sealed record ConfigRead(bool Failed, List<GameEntry> Games, LocText? Error, string SortMode, bool Descending, (long, long) Stamp, bool Emulation = true, bool Gc = false, bool Net = false, bool Missing = false, bool CloseToTray = true);
 
 /// <summary>The form of Options: a typed read of the config, or why it could not be read.</summary>
 internal sealed record AppRead(AppConfig? Config, LocText? Error);
@@ -52,7 +53,7 @@ internal static class ConfigReader
                 }
                 var note = skipped == 0 ? null : new LocText(skipped == 1 ? "Client.Config.Skipped.one" : "Client.Config.Skipped.other", skipped);
                 var mode = SortModes.Contains(cfg.LibrarySortMode) ? cfg.LibrarySortMode : "RecentlyPlayed";   // unknown value = recently played, as the launcher
-                return new ConfigRead(false, games, note, mode, cfg.LibrarySortDescending, stamp, cfg.Emulation, cfg.GcCapture, cfg.NetworkCapture);
+                return new ConfigRead(false, games, note, mode, cfg.LibrarySortDescending, stamp, cfg.Emulation, cfg.GcCapture, cfg.NetworkCapture, CloseToTray: cfg.CloseMinimizesToTray);
             }
             catch (IOException) when (attempt == 0) { Thread.Sleep(retryMs); }
             catch (Exception ex)

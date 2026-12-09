@@ -37,6 +37,7 @@
     <VcRedistCrtDir Condition="'$(VcRedistCrtDir)' == ''">C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Redist\MSVC\14.44.35112\x64\Microsoft.VC143.CRT</VcRedistCrtDir>
     <LauncherRoot>$(MSBuildThisFileDirectory)..\SKYNET Steam Client\</LauncherRoot>
     <ServerCssRoot>$(MSBuildThisFileDirectory)..\SKYNET server\wwwroot\css\</ServerCssRoot>
+    <ApplicationIcon>$(LauncherRoot)Assets\skynet.ico</ApplicationIcon> <!-- the launcher's icon: the exe, the title bar, the taskbar and the tray icon (WinFormsTray.cs AppIcons) -->
   </PropertyGroup>
 
   <ItemGroup>
