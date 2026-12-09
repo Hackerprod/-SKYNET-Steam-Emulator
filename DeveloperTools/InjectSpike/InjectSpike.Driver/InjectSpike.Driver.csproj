@@ -24,5 +24,8 @@
     <Compile Include="..\..\..\SKYNET Steam Client\Services\HookShadow.cs" Link="Launcher\HookShadow.cs" />
     <Compile Include="..\..\..\SKYNET Steam Client\Services\FileUnblocker.cs" Link="Launcher\FileUnblocker.cs" />
     <!-- The spike hook (x86) is built separately (dotnet build of InjectSpike.Hook32) and copied beside the driver as SKYNET.Hook.dll by the run script. -->
+    <!-- plan-A17 S3 verification (GameInjectorMode.cs): the real, unmodified SKYNET Aether Client\Services\Inject\GameInjector.cs,
+         deliberately self-contained (no Aether-client-only type), so it links here with no additional Shims.cs entries. -->
+    <Compile Include="..\..\..\SKYNET Aether Client\Services\Inject\GameInjector.cs" Link="Launcher\GameInjector.cs" />
   </ItemGroup>
 </Project>

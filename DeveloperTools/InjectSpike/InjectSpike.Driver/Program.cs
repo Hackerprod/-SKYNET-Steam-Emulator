@@ -49,6 +49,16 @@ internal static class Program
             return BridgeMode.Run(rest);
         }
 
+        // plan-A17 S3 verification mode: calls the real, unmodified Aether client
+        // GameInjector.cs directly (linked above) -- the production injection engine
+        // itself, not a reimplementation of its mechanics. See GameInjectorMode.cs.
+        if (args.Length > 0 && args[0] == "gameinjector")
+        {
+            var rest = new string[args.Length - 1];
+            Array.Copy(args, 1, rest, 0, rest.Length);
+            return GameInjectorMode.Run(rest);
+        }
+
         string target = "", path = "createandinject", waitModule = "", outDir = "", extraArgs = ""; int seconds = 60; uint appId = 0; var child = false;
         for (int i = 0; i < args.Length; i++)
             switch (args[i])
