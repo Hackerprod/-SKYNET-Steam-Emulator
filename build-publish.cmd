@@ -29,7 +29,7 @@ if not defined AETHER_ENGINE_ROOT (
     echo === Skipping SKYNET Aether Client: AETHER_ENGINE_ROOT is not set ===
     goto :aetherdone
 )
-echo === Building SKYNET Aether Client (self-contained, win-x64) ===
+echo === Building SKYNET Aether Client (framework-dependent, win-x64) ===
 for %%I in ("%AETHER_ENGINE_ROOT%\.") do set "AEROOT=%%~fI"
 if not defined AETHER_NATIVE_DLL set "AETHER_NATIVE_DLL=%AEROOT%\artifacts\native\win-x64\bin\aether_core.dll"
 for %%I in ("%AETHER_NATIVE_DLL%\..") do set "AENATDIR=%%~fI"
@@ -39,7 +39,7 @@ if defined VC_REDIST_CRT_DIR (
 ) else (
     for /f "usebackq delims=" %%I in (`dotnet msbuild "%AEPROJ%" -getProperty:VcRedistCrtDir`) do set "AEVC=%%I"
 )
-dotnet publish "%AEPROJ%" -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false "-p:AetherEngineRoot=%AEROOT%" "-p:AetherNativeLibraryPath=%AETHER_NATIVE_DLL%" "-p:VcRedistCrtDir=%AEVC%" -o "%OUT%\SKYNET Aether Client"
+dotnet publish "%AEPROJ%" -c Release -r win-x64 --self-contained false -p:DebugType=None -p:DebugSymbols=false "-p:AetherEngineRoot=%AEROOT%" "-p:AetherNativeLibraryPath=%AETHER_NATIVE_DLL%" "-p:VcRedistCrtDir=%AEVC%" -o "%OUT%\SKYNET Aether Client"
 if errorlevel 1 goto :error
 
 echo === Checking the Aether client package ===

@@ -185,9 +185,9 @@ jobs:
           "AE_VC=$($crt.FullName)" >> $env:GITHUB_ENV
           "AE_NATIVE=$native" >> $env:GITHUB_ENV
 
-      - name: Publish (self-contained win-x64)
+      - name: Publish (framework-dependent win-x64)
         if: steps.engine.outputs.present == 'true'
-        run: dotnet publish "SKYNET Aether Client/SKYNET Aether Client.csproj" -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false "-p:AetherEngineRoot=${{ env.AETHER_ENGINE_ROOT }}" "-p:AetherNativeLibraryPath=${{ env.AE_NATIVE }}" "-p:VcRedistCrtDir=${{ env.AE_VC }}" -o aether-out
+        run: dotnet publish "SKYNET Aether Client/SKYNET Aether Client.csproj" -c Release -r win-x64 --self-contained false -p:DebugType=None -p:DebugSymbols=false "-p:AetherEngineRoot=${{ env.AETHER_ENGINE_ROOT }}" "-p:AetherNativeLibraryPath=${{ env.AE_NATIVE }}" "-p:VcRedistCrtDir=${{ env.AE_VC }}" -o aether-out
 
       - name: Verify the published folder
         if: steps.engine.outputs.present == 'true'
