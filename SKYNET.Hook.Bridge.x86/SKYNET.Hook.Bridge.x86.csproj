@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SKYNET.Hook.Bridge.x86 (plan-A17 S2, point 2): the 32-bit build of SKYNET.Hook.Bridge.
+    Same source (..\SKYNET.Hook.Bridge\BridgeEntry.cs, linked unchanged), built x86 against
+    SKYNET.Hook.x86.csproj instead, so SKYNET.Bootstrap32.dll's worker thread (hosting the
+    32-bit CLR) has its own Entry(string) to call. Two assemblies because SKYNET.Hook.dll
+    and SKYNET.Hook.x86.dll both expose a type named SKYNET.Hook.HookEntryPoint and cannot
+    both be referenced unambiguously from one project; the same reason SKYNET.Hook.x86
+    itself exists as a separate project from SKYNET.Hook. Kept in its own folder so obj\/
+    bin\ never collide with the x64 project.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>SKYNET.Hook.Bridge.x86</AssemblyName>
+    <RootNamespace>SKYNET.Hook.Bridge</RootNamespace>
+    <PlatformTarget>x86</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="EasyHook" Version="2.7.7097" />
+    <ProjectReference Include="..\SKYNET.Hook.x86\SKYNET.Hook.x86.csproj" />
+    <Compile Include="..\SKYNET.Hook.Bridge\BridgeEntry.cs" Link="BridgeEntry.cs" />
+  </ItemGroup>
+</Project>
