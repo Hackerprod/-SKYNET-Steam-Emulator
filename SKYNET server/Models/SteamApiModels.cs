@@ -349,6 +349,21 @@ public sealed class ApiWebLoginResult
     public bool IsAdmin { get; set; }
 }
 
+// plan-A20: request bodies of the new thin JSON endpoints wrapping LoginWeb/RegisterWeb (SteamApiStateService.Web.cs), which stay untouched.
+public sealed class ApiWebLoginRequest
+{
+    public string Username { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+    public bool RememberMe { get; set; }
+}
+
+public sealed class ApiWebRegisterRequest
+{
+    public string Username { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+    public string ConfirmPassword { get; set; } = string.Empty;
+}
+
 public sealed class ApiAdminOverview
 {
     public List<ApiUser> Users { get; set; } = new();

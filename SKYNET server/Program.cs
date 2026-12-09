@@ -593,6 +593,41 @@ api.MapPost("/auth/steam/session", (HttpRequest request, ApiSessionRequest paylo
     };
 });
 
+// plan-A20: thin bearer-token wrappers of the real LoginWeb/RegisterWeb/LogoutWeb (SteamApiStateService.Web.cs), reused as-is and
+// unmodified; the Razor Pages (Login.cshtml/Register.cshtml/Logout.cshtml) and their cookie never change and keep working. No
+// antiforgery/CORS needed here: no cookie is minted by this path (the token travels in the JSON body, same Bearer convention as
+// every other /api/* route) and no CORS is configured anywhere in this app, so a cross-origin POST cannot reach these at all.
+api.MapPost("/auth/web/login", (HttpRequest request, ApiWebLoginRequest payload, SteamApiStateService state) =>
+{
+    var result = state.LoginWeb(payload.Username, payload.Password, payload.RememberMe, SteamApiStateService.GetClientIp(request));
+    return result == null
+        ? Results.Json(new { reason = "invalid_credentials" }, statusCode: StatusCodes.Status401Unauthorized)
+        : Results.Ok(result);
+});
+
+api.MapPost("/auth/web/register", (HttpRequest request, ApiWebRegisterRequest payload, SteamApiStateService state) =>
+{
+    // Mirrors RegisterModel.OnPost's own pre-check, in front of the untouched RegisterWeb.
+    if (!string.Equals(payload.Password, payload.ConfirmPassword, StringComparison.Ordinal))
+    {
+        return Results.Json(new { reason = "passwords_differ" }, statusCode: StatusCodes.Status400BadRequest);
+    }
+
+    // RegisterWeb returns a bare null for three distinct internal causes (setup wizard pending, empty username/password,
+    // username already taken); collapsed here to one generic code, exactly matching the real page's own non-disclosure
+    // behavior (plan-A20 §4, B29-confirmed) - never "username_taken" or any other distinguishing reason.
+    var result = state.RegisterWeb(payload.Username, payload.Password, SteamApiStateService.GetClientIp(request));
+    return result == null
+        ? Results.Json(new { reason = "registration_failed" }, statusCode: StatusCodes.Status400BadRequest)
+        : Results.Ok(result);
+});
+
+api.MapPost("/auth/web/logout", (HttpRequest request, SteamApiStateService state) =>
+{
+    state.LogoutWeb(SteamApiStateService.GetBearerToken(request) ?? string.Empty);
+    return Results.Ok();
+});
+
 api.MapGet("/users/me", (HttpRequest request, SteamApiStateService state) =>
 {
     var user = state.GetSelf(SteamApiStateService.GetBearerToken(request) ?? string.Empty);
