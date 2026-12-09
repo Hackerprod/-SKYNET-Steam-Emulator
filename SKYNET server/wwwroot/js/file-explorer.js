@@ -247,7 +247,7 @@ function fxBuildTreeRoot() {
     icon.className = 'fas fa-server dota-box-3';
     var label = document.createElement('span');
     label.className = 'dota-box-4';
-    label.textContent = SN.t('Admin.Explorer.ServerRoot');
+    label.textContent = SN.t('Js.Admin.Explorer.ServerRoot');
     var childUl = document.createElement('ul');
     childUl.className = 'fx-tree-children';
     rootRow.onclick = function () { fxToggleChildren(childUl, disc); };

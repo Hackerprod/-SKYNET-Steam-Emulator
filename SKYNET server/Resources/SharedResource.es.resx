@@ -340,7 +340,7 @@
   <data name="Admin.Explorer.Forward" xml:space="preserve"><value>Adelante</value></data>
   <data name="Admin.Explorer.Open" xml:space="preserve"><value>Abrir</value></data>
   <data name="Admin.Explorer.SelectFolder" xml:space="preserve"><value>Seleccionar esta carpeta</value></data>
-  <data name="Admin.Explorer.ServerRoot" xml:space="preserve"><value>Discos del servidor</value></data>
+  <data name="Js.Admin.Explorer.ServerRoot" xml:space="preserve"><value>Discos del servidor</value></data>
   <data name="Js.Admin.Explorer.NoneSelected" xml:space="preserve"><value>Ningún archivo seleccionado.</value></data>
   <data name="Js.Admin.Dota.CatalogUpdated" xml:space="preserve"><value>Catálogo actualizado.</value></data>
   <data name="Js.Admin.Dota.CatalogFailed" xml:space="preserve"><value>No se pudo actualizar el catálogo.</value></data>
