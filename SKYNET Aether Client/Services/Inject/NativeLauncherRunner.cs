@@ -190,9 +190,26 @@ internal static class NativeLauncherRunner
             _p = p;
             Observer = observer;
             Id = p.Id;
-            p.Exited += (_, _) => Done();
-            p.EnableRaisingEvents = true;
-            if (p.HasExited) Done();
+            try
+            {
+                p.Exited += (_, _) => Done();
+                p.EnableRaisingEvents = true; // can throw InvalidOperationException: see the catch below
+                if (p.HasExited) Done();
+            }
+            catch (InvalidOperationException)
+            {
+                // The process already fully exited before EnableRaisingEvents could arm the exit watch -- a real,
+                // structural race for a target that exits (or crashes) almost instantly (verdict-D20: --crash's
+                // ExitProcess as main()'s first instruction loses this race reproducibly). GameInjector.Start hands
+                // back a Process.GetProcessById wrapper whose own native handles were already closed by its
+                // StartHiddenSuspended/StartDelayed finally blocks; once the OS has fully destroyed the process
+                // object with no handle left open anywhere, EnableRaisingEvents' own internal OpenProcess throws --
+                // unlike the pre-existing ProcessRunner.SpawnedProcess, which always wraps a Process.Start()-returned
+                // object whose handle is retained from creation. Reported the same way Done() already treats an
+                // unreadable ExitCode (fallback -1): an immediate, graceful "already exited", never an exception
+                // that would otherwise propagate unhandled through TrySpawn/NativeOrLegacyRunner/LaunchBridge.Play.
+                Done();
+            }
         }
 
         private void Done()

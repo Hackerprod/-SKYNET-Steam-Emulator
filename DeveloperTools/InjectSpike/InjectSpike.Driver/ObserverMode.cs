@@ -110,12 +110,13 @@ namespace InjectSpike.Driver
 
             var proc = result.Process!;
             Log("GameInjector.Start returned the real game process, pid=" + proc.Id);
-            // Mirrors NativeLauncherRunner's own GameProcessSpawned ctor: Process.ExitCode is unreliable on a
-            // Process obtained via GetProcessById (which is exactly what GameInjector.Start returns) unless
-            // EnableRaisingEvents is set before it exits -- a real .NET Process-class quirk confirmed by a
-            // throwaway isolated repro, not a GameInjector.cs/RunObserver.cs defect. Production already does
-            // this (GameProcessSpawned sets it, before any caller could read ExitCode); this harness must too.
-            proc.EnableRaisingEvents = true;
+            // Mirrors NativeLauncherRunner's own (now-fixed, verdict-D20) GameProcessSpawned ctor: Process.ExitCode
+            // is unreliable on a Process obtained via GetProcessById (exactly what GameInjector.Start returns)
+            // unless EnableRaisingEvents is set before it exits -- but setting EnableRaisingEvents itself throws
+            // InvalidOperationException when the target already exited that fast (--crash's ExitProcess as main()'s
+            // first instruction: a real, structural race, reproduced 2/2 by D). Caught the same way: an already-
+            // exited target is not this harness's failure to report as a crash of itself.
+            try { proc.EnableRaisingEvents = true; } catch (InvalidOperationException) { Log("EnableRaisingEvents: process already exited before it could be armed (the real race verdict-D20 found)"); }
             observer.Attach(proc);
 
             bool ok;
