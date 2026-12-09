@@ -39,7 +39,7 @@ Where each command runs from: `dotnet build` and the git-level commands from `<r
 - Node: `node --max-old-space-size=512 ...`. Keep test sizes small.
 - Self-checks and `tools/verify-setup-*.mjs` use their own data root and spare ports. Point them at an empty folder under `<scratch>` (`verify-setup-http.mjs <build-dir> <scratch-dir>` refuses a non-empty one). Never aim them at a running server or real data.
 - Before a long test, confirm no earlier helper of yours still uses CPU; kill your own PIDs afterwards and delete temp files in `<scratch>`.
-- Do not run `steamcmd`, update installed games or touch a real Steam installation as part of validation.
+- Do not run `steamcmd`, update installed games or touch a real Steam installation as part of validation. `--capture-real` without `--preflight`, and the `steam://run` start of PLAY with the admin Emulation switch off, act on the real Steam: owner-only, never in agent tests.
 
 ## TypeScript runtime cycles
 
