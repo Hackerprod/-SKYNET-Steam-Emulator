@@ -4,7 +4,7 @@ using SKYNET.Client.Services;
 
 namespace SKYNET.Aether.Client;
 
-internal enum ServerState { SignedIn, NotLoggedIn, Unreachable, NotFound, Error }
+internal enum ServerState { SignedIn, NotLoggedIn, Unreachable, NotFound, Error, ConfigUnreadable }
 
 /// <param name="Url">The server URL the verdict is about: the one actually used (discovered or configured).</param>
 /// <param name="ConfiguredUrl">The URL in config.json.</param>
@@ -46,7 +46,8 @@ internal static class ServerStatus
             }
             catch (Exception ex)
             {
-                return new ServerStatusResult(ServerState.Error, "", "", false, null, false, null, 0, new LocText("Client.Config.Unreadable", ex.Message));
+                // The library screen reports why the file cannot be read (one place); the strip only says it did not check.
+                return new ServerStatusResult(ServerState.ConfigUnreadable, "", "", false, null, false, null, 0, null);
             }
 
             if (string.IsNullOrWhiteSpace(cfg.ServerUrl))

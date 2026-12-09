@@ -193,6 +193,10 @@ internal sealed class LibraryScreen
                     badge = Loc.T("Status.Offline"); tone = "lib-badge-bad";
                     text = Loc.T("Client.Server.NotFoundText", s.Url, s.DiscoveryPort);
                     break;
+                case ServerState.ConfigUnreadable:
+                    badge = Loc.T("Client.Server.NotChecked"); tone = "lib-badge-idle";
+                    text = Loc.T("Client.Server.NotCheckedText");
+                    break;
                 case ServerState.Unreachable:
                     badge = Loc.T("Status.Offline"); tone = "lib-badge-bad";
                     text = Loc.T("Client.Server.UnreachableText", s.Url);
