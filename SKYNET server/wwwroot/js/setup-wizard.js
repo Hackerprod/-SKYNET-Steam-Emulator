@@ -340,7 +340,7 @@
     // ---- step 4: Dota -----------------------------------------------------------------------------------
 
     // The folder and the items are applied on the server as soon as they are chosen (not at Finish). The folder is picked in the same
-    // server-side browser as the admin Dota page (js/dota-browser.js); an install found on this machine is only suggested.
+    // server-side file explorer as the admin Dota page (js/file-explorer.js); an install found on this machine is only suggested.
     var dotaDetectTried = false;
 
     function paintDota() {
