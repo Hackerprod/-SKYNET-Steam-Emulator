@@ -9,13 +9,18 @@ namespace SKYNET.Aether.Client;
 /// <summary>
 /// The library screen: games from the launcher's config.json (read-only), sort, PLAY/STOP, one status line. It renders into the shell's
 /// markup and asks the shell for a re-render through <c>invalidate</c>; every text is a Loc key rendered at draw time.
+/// <para>
+/// Threading: all screen state is touched on the UI thread only (constructor, render, click handlers and the work posted back with
+/// <c>post</c>); background threads (launcher exit and report events, the server probe) do their I/O and post the result. So the screen
+/// needs no lock of its own; <see cref="LaunchBridge"/> keeps its own gate because pool threads share it.
+/// </para>
 /// </summary>
 internal sealed class LibraryScreen
 {
-    private readonly object _sync = new();
     private readonly GameIcons _icons;
     private readonly LaunchBridge _bridge = new();
     private readonly Action _invalidate;
+    private readonly Action<Action> _post;   // runs the action on the UI thread; safe from any thread, never inline
     private List<GameEntry> _games = new();
     private string _sortMode = "Recent";   // "Recent" | "Name"
     private bool _descending = true;
@@ -25,62 +30,73 @@ internal sealed class LibraryScreen
     private bool _checking;
     private bool _checkAgain;   // a trigger arrived while a check was running: its answer may predate the trigger
 
-    public LibraryScreen(GameIcons icons, Action invalidate)
+    public LibraryScreen(GameIcons icons, Action invalidate, Action<Action> post)
     {
         _icons = icons;
         _invalidate = invalidate;
+        _post = post;
 
-        Reload();
-        _bridge.RunChanged += () => Update(() => { var r = _bridge.RunningAny(); if (r != null) SetStatus(new LocText("Client.Status.Running", r.Name), false); });
-        _bridge.RunEnded += (run, code) => Update(() =>
+        ApplyConfig(ReadConfig());
+        _bridge.RunChanged += () => _post(() =>
         {
-            Reload();   // the launcher saves LastPlayedUtc: re-read so "Recent" is current
-            if (code == 0) SetStatus(new LocText("Client.Status.Exited", run.Name), false);
-            else SetStatus(code switch
-            {
-                1 => new LocText("Client.Status.LaunchFailed"),
-                2 => new LocText("Client.Status.UnknownGame"),
-                _ => new LocText("Client.Status.LauncherError", code),
-            }, true);
+            var r = _bridge.RunningAny();
+            if (r != null) SetStatus(new LocText("Client.Status.Running", r.Name), false);
+            _invalidate();
         });
-        _bridge.RunEnded += (_, _) => CheckServer();   // a launch that failed on the server is the moment the strip matters most
+        _bridge.RunEnded += (run, code) =>
+        {
+            var config = ReadConfig();   // pool thread: the launcher saved LastPlayedUtc, so re-read to make "Recent" current
+            _post(() =>
+            {
+                ApplyConfig(config);
+                if (code == 0) SetStatus(new LocText("Client.Status.Exited", run.Name), false);
+                else SetStatus(code switch
+                {
+                    1 => new LocText("Client.Status.LaunchFailed"),
+                    2 => new LocText("Client.Status.UnknownGame"),
+                    _ => new LocText("Client.Status.LauncherError", code),
+                }, true);
+                CheckServer();   // a launch that failed on the server is the moment the strip matters most
+                _invalidate();
+            });
+        };
         CheckServer();
     }
 
     /// <summary>Checks the server and the signed-in user: at start, after every launcher exit and on the Check chip. No timer: every probe is a session on the server.</summary>
     private void CheckServer()
     {
-        lock (_sync)
+        if (_checking) { _checkAgain = true; return; }
+        _checking = true;
+        _ = CheckLoopAsync();
+    }
+
+    /// <summary>
+    /// One loop owns <c>_checking</c>. The probe runs on the pool; the continuation resumes on the UI thread (the engine installs its
+    /// synchronization context for the window thread), so the result, the "run again?" decision and the end of the check are one
+    /// UI-thread step: a trigger that arrives while the probe runs is either seen here or starts a new loop.
+    /// </summary>
+    private async Task CheckLoopAsync()
+    {
+        while (true)
         {
-            if (_checking) { _checkAgain = true; return; }
-            _checking = true;
+            var result = await Task.Run(ServerStatus.CheckAsync);
+            _server = result;
+            var again = _checkAgain;
+            _checkAgain = false;
+            if (!again) _checking = false;
+            _invalidate();
+            if (!again) break;
         }
-        // One worker owns _checking. A trigger that arrives while it runs sets _checkAgain; the result, the "run again?"
-        // decision and the end of the check are one step under the lock, so a trigger is either seen here or starts a new worker.
-        _ = Task.Run(async () =>
-        {
-            while (true)
-            {
-                var result = await ServerStatus.CheckAsync().ConfigureAwait(false);
-                bool again;
-                lock (_sync)
-                {
-                    _server = result;
-                    again = _checkAgain;
-                    _checkAgain = false;
-                    if (!again) _checking = false;
-                }
-                Update(() => { });   // re-render
-                if (!again) break;
-            }
-        });
     }
 
     /// <summary>config.json of the launcher (the same file the launcher we start reads).</summary>
     private static string ConfigPath() => Path.Combine(ConfigStore.RootDir, "config.json");
 
-    /// <summary>Read-only load (ConfigStore.Load is not used: it saves a default file when none exists).</summary>
-    private void Reload()
+    private sealed record ConfigRead(List<GameEntry> Games, LocText? Error);
+
+    /// <summary>Read-only load (ConfigStore.Load is not used: it saves a default file when none exists). Touches no screen state: callable from any thread.</summary>
+    private static ConfigRead ReadConfig()
     {
         List<GameEntry> games = new();
         LocText? error = null;
@@ -106,20 +122,23 @@ internal sealed class LibraryScreen
         }
         catch (Exception ex) { error = new LocText("Client.Config.Unreadable", ex.Message); }
 
-        lock (_sync)
-        {
-            _games = games;
-            foreach (var g in games) _icons.Set(g.Id, g.IconPng);
-            if (error != null) SetStatus(error, true);
-        }
+        return new ConfigRead(games, error);
+    }
+
+    /// <summary>UI thread only.</summary>
+    private void ApplyConfig(ConfigRead read)
+    {
+        _games = read.Games;
+        foreach (var g in read.Games) _icons.Set(g.Id, g.IconPng);
+        if (read.Error != null) SetStatus(read.Error, true);
     }
 
     private void SetStatus(LocText? text, bool error) { _status = text; _statusIsError = error; }
 
-    /// <summary>Applies a state change under the lock and asks the shell for a re-render (the engine has no UI-thread dispatcher at this pin: see report).</summary>
+    /// <summary>Applies a state change and asks the shell for a re-render. UI thread only (click handlers).</summary>
     private void Update(Action change)
     {
-        lock (_sync) change();
+        change();
         _invalidate();
     }
 
@@ -135,23 +154,20 @@ internal sealed class LibraryScreen
 
     public void Render(MarkupWriter writer)
     {
-        lock (_sync)
-        {
-            writer.WriteLiteral("<main class=\"lib\"><div class=\"lib-head\"><div class=\"lib-title-row\"><span class=\"ui-title\">" + E(Loc.T("Library.Title")) + "</span><span class=\"ui-caption\">"
-                + E(Loc.N("Library.Count.one", "Library.Count.other", _games.Count)) + "</span></div><div class=\"lib-sort\">");
-            Chip(writer, Loc.T("Library.Sort.Recent"), _sortMode == "Recent", () => Update(() => _sortMode = "Recent"));
-            Chip(writer, Loc.T("Library.Sort.Name"), _sortMode == "Name", () => Update(() => _sortMode = "Name"));
-            Chip(writer, Loc.T(_descending ? "Client.Sort.Desc" : "Client.Sort.Asc"), false, () => Update(() => _descending = !_descending));
-            writer.WriteLiteral("</div></div>");
-            ServerStrip(writer);
-            writer.WriteLiteral("<p class=\"lib-status" + (_statusIsError ? " lib-status--err" : "") + "\">" + E(_status?.Display ?? "") + "</p>");
+        writer.WriteLiteral("<main class=\"lib\"><div class=\"lib-head\"><div class=\"lib-title-row\"><span class=\"ui-title\">" + E(Loc.T("Library.Title")) + "</span><span class=\"ui-caption\">"
+            + E(Loc.N("Library.Count.one", "Library.Count.other", _games.Count)) + "</span></div><div class=\"lib-sort\">");
+        Chip(writer, Loc.T("Library.Sort.Recent"), _sortMode == "Recent", () => Update(() => _sortMode = "Recent"));
+        Chip(writer, Loc.T("Library.Sort.Name"), _sortMode == "Name", () => Update(() => _sortMode = "Name"));
+        Chip(writer, Loc.T(_descending ? "Client.Sort.Desc" : "Client.Sort.Asc"), false, () => Update(() => _descending = !_descending));
+        writer.WriteLiteral("</div></div>");
+        ServerStrip(writer);
+        writer.WriteLiteral("<p class=\"lib-status" + (_statusIsError ? " lib-status--err" : "") + "\">" + E(_status?.Display ?? "") + "</p>");
 
-            if (_games.Count == 0)
-                writer.WriteLiteral("<p class=\"lib-empty\">" + E(Loc.T("Client.Library.Empty")) + "</p>");
-            writer.WriteLiteral("<div class=\"lib-grid\">");
-            foreach (var game in Sorted()) Card(writer, game);
-            writer.WriteLiteral("</div></main>");
-        }
+        if (_games.Count == 0)
+            writer.WriteLiteral("<p class=\"lib-empty\">" + E(Loc.T("Client.Library.Empty")) + "</p>");
+        writer.WriteLiteral("<div class=\"lib-grid\">");
+        foreach (var game in Sorted()) Card(writer, game);
+        writer.WriteLiteral("</div></main>");
     }
 
     /// <summary>Server connection and signed-in user: a badge, one text line and a Check chip. The text says only what was checked.</summary>
@@ -239,7 +255,7 @@ internal sealed class LibraryScreen
 
     private void Play(GameEntry game)
     {
-        // Runs on the UI thread inside an event handler; the lock is not held there.
+        // Runs on the UI thread inside an event handler.
         var error = _bridge.Play(game);
         Update(() => SetStatus(error ?? new LocText("Client.Status.Launching", game.Name), error != null));
     }

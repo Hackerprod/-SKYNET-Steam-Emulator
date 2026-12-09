@@ -20,7 +20,7 @@ internal sealed class ShellView : UiComponent
 
     private readonly string _css;
     private readonly LibraryScreen _library;
-    private volatile Screen _screen = Screen.Library;
+    private Screen _screen = Screen.Library;   // UI thread only
 
     public ShellView(GameIcons icons)
     {
@@ -28,14 +28,11 @@ internal sealed class ShellView : UiComponent
         foreach (var f in CssFiles)
             sb.Append(File.ReadAllText(Path.Combine(Program.BaseDir, "css", f))).Append('\n');
         _css = sb.ToString();
-        _library = new LibraryScreen(icons, Invalidate);
-    }
 
-    /// <summary>Asks for a re-render (the engine has no UI-thread dispatcher at this pin: see report).</summary>
-    private void Invalidate()
-    {
-        // After the window is gone StateHasChanged throws ObjectDisposedException (component) or InvalidOperationException (host).
-        try { StateHasChanged(); } catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException) { }
+        // The engine installs its UI dispatcher as the synchronization context of the window thread before it creates this view.
+        // Posting through it queues the work for the UI thread (never inline) and, once the window is gone, drops it.
+        var ui = SynchronizationContext.Current ?? throw new InvalidOperationException("The window thread has no UI synchronization context.");
+        _library = new LibraryScreen(icons, StateHasChanged, work => ui.Post(_ => work(), null));
     }
 
     protected override void BuildRenderTree(MarkupWriter writer)
@@ -55,6 +52,6 @@ internal sealed class ShellView : UiComponent
     private void Show(Screen screen)
     {
         _screen = screen;
-        Invalidate();
+        StateHasChanged();
     }
 }
