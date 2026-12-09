@@ -87,7 +87,7 @@
     <Compile Include="$(LauncherRoot)Services\Diag\DiagThresholds.cs" Link="Linked\DiagThresholds.cs" />
     <Compile Include="$(LauncherRoot)Services\Diag\DiagUtil.cs" Link="Linked\DiagUtil.cs" />
     <Compile Include="$(LauncherRoot)Services\Diag\DiagNative.cs" Link="Linked\DiagNative.cs" /> <!-- P/Invoke only; DiagDump needs it -->
-    <Compile Include="$(LauncherRoot)Services\Diag\DiagStatus.cs" Link="Linked\DiagStatus.cs" /> <!-- DiagStatus.From is reused in-process by LaunchBridge (S4) to build the exact same feed object the legacy --status-file would have held, with no file -->
+    <Compile Include="$(LauncherRoot)Services\Diag\DiagStatus.cs" Link="Linked\DiagStatus.cs" /> <!-- DiagStatus.From is reused in-process by LaunchBridge (S4) to build the exact same feed object the legacy status file would have held, with no file -->
     <Compile Include="$(LauncherRoot)Services\Diag\DiagText.cs" Link="Linked\DiagText.cs" /> <!-- the card line and the Problem detected text -->
   </ItemGroup>
 
@@ -98,7 +98,7 @@
     two `App.LogToFile(...)` calls are satisfied by this project's own DiagAppLogShim.cs (SKYNET.Client.App),
     never by the real WPF App.xaml.cs (not referenced here, not touched). NativeLauncherRunner.cs attaches one
     RunObserver directly to the Process GameInjector just created; LaunchBridge.cs wires its VerdictChanged/
-    Finished events straight into GameRun.Diag/FinalDiag -- no status file, no DiagStatusSink, for this path.
+    Finished events straight into GameRun.Diag/FinalDiag: no status file, no DiagStatusSink, for this path.
   -->
   <ItemGroup>
     <Compile Include="$(LauncherRoot)Services\Diag\RunObserver.cs" Link="Linked\RunObserver.cs" />

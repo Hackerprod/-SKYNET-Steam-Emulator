@@ -32,7 +32,7 @@
     <!--
       plan-A17 S4 verification (ObserverMode.cs): the real, unmodified RunObserver.cs plus every Diag source it
       needs that nothing before S4 linked here, and the small model/config cluster RunObserver.cs's own chain
-      needs (the real GameEntry, not the old 3-field Shims.cs stub) -- the exact same files SKYNET Aether
+      needs (the real GameEntry, not the old 3-field Shims.cs stub): the exact same files SKYNET Aether
       Client.csproj now links for the same reason (plan-A17 S4). RunObserver.cs's own App.LogToFile(...) calls
       are satisfied by this project's own Shims.cs (SKYNET.Client.App), already present since S0b.
     -->
