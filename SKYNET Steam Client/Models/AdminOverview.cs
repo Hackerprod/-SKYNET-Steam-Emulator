@@ -6,6 +6,7 @@ public sealed class AdminOverview
 {
     public DateTime ServerStartTime { get; set; }
     public List<AdminUser> Users { get; set; } = new();
+    public List<AdminAccount> Accounts { get; set; } = new();
     public List<AdminLobby> Lobbies { get; set; } = new();
     public List<AdminGameServer> GameServers { get; set; } = new();
     public AdminGameServerSettings GameServerSettings { get; set; } = new();
@@ -15,8 +16,16 @@ public sealed class AdminOverview
 public sealed class AdminUser
 {
     public ulong SteamId { get; set; }
+    public uint AccountId { get; set; }
     public string PersonaName { get; set; } = "";
     public string GameState { get; set; } = "offline";
+}
+
+/// <summary>A web account of the server (it gives a user's role); only the Aether client reads it.</summary>
+public sealed class AdminAccount
+{
+    public ulong SteamId { get; set; }
+    public bool IsAdmin { get; set; }
 }
 
 public sealed class AdminLobby
