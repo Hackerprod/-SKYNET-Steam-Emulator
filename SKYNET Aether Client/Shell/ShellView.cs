@@ -35,8 +35,8 @@ internal sealed class ShellView : UiComponent
     [
         "fonts-ttf.css", @"lib\fontawesome\css\all.min.css", "fa-ttf.css", "base.css", @"components\button.css", @"components\badge.css",
         @"components\feedback.css", @"components\overlay.css", @"components\card.css", @"components\type.css", @"components\form.css",
-        @"components\shared.css", "shell.css", @"pages\games.css", @"pages\users.css", @"pages\admin.css", @"pages\dashboard.css",
-        "library.css", "site.css", "state.css",
+        @"components\shared.css", @"components\file-explorer.css", "shell.css", @"pages\games.css", @"pages\users.css", @"pages\admin.css",
+        @"pages\dashboard.css", "library.css", "site.css", "state.css",
     ];
 
     private enum Screen { Library, Users, Stats, Admin }
@@ -51,12 +51,21 @@ internal sealed class ShellView : UiComponent
     private readonly ModalController _gameModal = new();      // game settings (CHECK/UPDATE, SKYNET block, LAUNCH NOW, CANCEL, SAVE), z=100 default
     private readonly ModalController _optionsModal = new();   // Options (URL/DETECT, discovery, tray, RESET CLIENT), z=100 default
     private readonly ModalController _nameModal = new();      // the signed-in user's own display-name edit (pencil button), z=100 default; the avatar has no modal, see AvatarEditor
+    // The client's own file explorer (ADD GAME, CHANGE, the avatar pick), z=100 default like the other three. MUST stay the LAST
+    // ModalController.Render call in BuildRenderTree: every ModalController instance emits the SAME ".aether-modal-overlay" selector
+    // at the SAME cascade-resolved z-index (ModalController.WriteStyles bakes _zIndex into that one shared class, not a per-instance
+    // one), so two simultaneously-open overlays can only be ordered by DOM/render order, never by a different zIndex: argument here -
+    // that would either do nothing or silently promote every other open overlay's resolved z-index too. Reachable for real: pressing
+    // CHANGE while _gameModal is already open (GameForm.ChangeExeAsync, called from GameScreen's CHANGE button, rendered inside
+    // _gameModal's own content) opens this modal on top of it.
+    private readonly ModalController _fileExplorerModal = new();
     private string _gameId = "";               // the game the settings modal shows
     private readonly LibraryScreen _library;
     private readonly UsersScreen _users;
     private readonly AdminScreen _admin;
     private readonly ProfileNameModal _nameEditor;
     private readonly AvatarEditor _avatarEditor;
+    private readonly FileExplorerPicker _filePicker;   // the concrete type, not just the IFilePicker PickGate holds: ShellView needs ClosedExternally, outside that interface
     private readonly CapturePanel _capture;
     private readonly OptionsScreen _options;
     private Screen _screen = Screen.Library;   // UI thread only
@@ -84,6 +93,7 @@ internal sealed class ShellView : UiComponent
         _gameModal.Changed += StateHasChanged;
         _optionsModal.Changed += StateHasChanged;
         _nameModal.Changed += StateHasChanged;
+        _fileExplorerModal.Changed += StateHasChanged;
         _modals = new Modals(StateHasChanged);
         _updates = new GameUpdates(UpdateEnvReal.Create(account), post, StateHasChanged, id => _modals.AskAsync(id, Modals.CloseSteam), _modals.CancelOwner);
         // The PLAY flow and the capture card: the seams are bound here, to the real trust store, the real shell start, the launcher process runner and the account's server client.
@@ -118,7 +128,8 @@ internal sealed class ShellView : UiComponent
             },
             () => { CloseOptions(); StateHasChanged(); }, StateHasChanged);
         // Add game and game settings: the one file picker gate (ADD GAME and CHANGE share its busy flag), the real icon extraction and the screens' seams.
-        var picker = new PickGate(new RealFilePicker(), StateHasChanged);
+        _filePicker = new FileExplorerPicker(_fileExplorerModal, StateHasChanged);
+        var picker = new PickGate(_filePicker, StateHasChanged);
         _library.AddFlow = new AddGame(writer, picker, IconExtractor.ExtractPng, ConfigWriter.LauncherRunning, _library.ReloadNowAsync, id => _library.GameById(id) != null, OpenDetail, () => _screen == Screen.Library,
             _library.SetFlowStatus, StateHasChanged, ms => Task.Delay(ms));
         var form = new GameForm(writer, _modals, picker, IconExtractor.ExtractPng, id => _updates.IsActive(id) || bridge.Get(id) != null, _updates.IsActive, _updates.Open, _library.GameById,
@@ -196,6 +207,9 @@ internal sealed class ShellView : UiComponent
         // a stale in-flight save cannot keep the form in an open state the controller no longer shows. A no-op once Cancel or a successful
         // Save already closed the form (Closed is idempotent).
         if (!_nameModal.IsOpen) _nameEditor.Closed();
+        // Same idiom, for the file explorer's own backdrop/Escape close (ModalController's own handling: the overlay is
+        // already gone by the time this runs, so the picker's pending task must still be completed with "cancelled").
+        if (!_fileExplorerModal.IsOpen) _filePicker.ClosedExternally();
 
         var signedIn = _account.IsSignedIn;
         var userName = signedIn ? _account.User!.DisplayName : "";
@@ -269,6 +283,9 @@ internal sealed class ShellView : UiComponent
         _gameModal.Render(w);
         _optionsModal.Render(w);
         _nameModal.Render(w);
+        // MUST stay the last ModalController.Render call (see the field's own comment): this is what makes the file
+        // explorer's overlay paint on top of _gameModal/_optionsModal/_nameModal whenever one of them is already open.
+        _fileExplorerModal.Render(w);
         _modals.Render(w, () => _langOpen = false);
         w.WriteLiteral("</body>");
     }
