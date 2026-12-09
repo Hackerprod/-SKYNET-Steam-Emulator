@@ -379,7 +379,8 @@ graphify-out/
 !/.github/workflows/
 /.codex/
 # Bundled third-party tools / SDK (kept out of the repo, matches upstream trim)
-/Tools/
+/Tools/*
+!/Tools/verify-aether-publish.ps1
 # !tools/packages.config
 
 # Tabs Studio
