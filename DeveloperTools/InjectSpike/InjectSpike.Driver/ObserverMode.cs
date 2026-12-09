@@ -88,7 +88,13 @@ namespace InjectSpike.Driver
             var verdicts = new List<string>();
             RunReport? finalReport = null;
             var done = new ManualResetEventSlim(false);
-            observer.VerdictChanged += (_, v) => { verdicts.Add(v.State); Log("VerdictChanged: " + v.State + " (" + v.Confidence + ") " + v.Summary); };
+            var sawHung = new ManualResetEventSlim(false); // the card-line signal (RunVerdict.Classify never marks "hung" Final: the player decides, the game may still recover)
+            observer.VerdictChanged += (_, v) =>
+            {
+                verdicts.Add(v.State);
+                Log("VerdictChanged: " + v.State + " (" + v.Confidence + ") " + v.Summary);
+                if (v.State == VerdictState.Hung) sawHung.Set();
+            };
             observer.Finished += r => { finalReport = r; Log("Finished: " + r.Verdict.State + " worstWasEarlier=" + r.WorstWasEarlier + " bundleDir=" + r.BundleDir); done.Set(); };
 
             // hang: the non-suspended/delayed form (plan-A17 §4 row 3), so the target's own ShowWindow runs on
@@ -104,24 +110,51 @@ namespace InjectSpike.Driver
 
             var proc = result.Process!;
             Log("GameInjector.Start returned the real game process, pid=" + proc.Id);
+            // Mirrors NativeLauncherRunner's own GameProcessSpawned ctor: Process.ExitCode is unreliable on a
+            // Process obtained via GetProcessById (which is exactly what GameInjector.Start returns) unless
+            // EnableRaisingEvents is set before it exits -- a real .NET Process-class quirk confirmed by a
+            // throwaway isolated repro, not a GameInjector.cs/RunObserver.cs defect. Production already does
+            // this (GameProcessSpawned sets it, before any caller could read ExitCode); this harness must too.
+            proc.EnableRaisingEvents = true;
             observer.Attach(proc);
 
-            var waited = done.Wait(timeoutMs);
-            if (!waited) Log("FAIL: observer did not finish within " + timeoutMs + " ms");
-
-            var stillRunning = false;
-            try { stillRunning = !proc.HasExited; } catch { }
-            if (stillRunning && VerifiedOwnPid(proc.Id, Path.GetFileName(target)))
+            bool ok;
+            if (scenario == "hang")
             {
-                Log("target still running after the wait -> killing by verified exact pid " + proc.Id);
-                try { proc.Kill(); } catch { }
+                // "hung" is deliberately never Final (RunVerdict.Classify: the player decides, a hung window may still
+                // recover) -- it is exactly the card-line signal DiagRunUi.CardLine shows while the game keeps running.
+                // Wait for that signal first (the real, owner-visible proof of this slice), THEN end the run ourselves
+                // (standing in for the player closing an unresponsive game) to also prove the Finished/dialog half.
+                var sawHungInTime = sawHung.Wait(timeoutMs);
+                Log(sawHungInTime ? "hang confirmed live (card-line signal)" : "FAIL: never saw a Hung VerdictChanged within " + timeoutMs + " ms");
+                var stillRunning1 = false;
+                try { stillRunning1 = !proc.HasExited; } catch { }
+                if (stillRunning1 && VerifiedOwnPid(proc.Id, Path.GetFileName(target)))
+                {
+                    Log("ending the hung run ourselves (standing in for the player closing it) -> killing by verified exact pid " + proc.Id);
+                    try { proc.Kill(); } catch { }
+                }
+                var finishedInTime = done.Wait(Math.Max(timeoutMs / 2, 10000));
+                if (!finishedInTime) Log("FAIL: observer did not report Finished after the kill");
+                ok = sawHungInTime && finishedInTime && finalReport != null;
+            }
+            else
+            {
+                var waited = done.Wait(timeoutMs);
+                if (!waited) Log("FAIL: observer did not finish within " + timeoutMs + " ms");
+                var stillRunning2 = false;
+                try { stillRunning2 = !proc.HasExited; } catch { }
+                if (stillRunning2 && VerifiedOwnPid(proc.Id, Path.GetFileName(target)))
+                {
+                    Log("target still running after the wait -> killing by verified exact pid " + proc.Id);
+                    try { proc.Kill(); } catch { }
+                }
+                ok = waited && finalReport != null && finalReport.Verdict.State == VerdictState.Crashed;
             }
             observer.Dispose();
 
-            var expected = scenario == "hang" ? VerdictState.Hung : VerdictState.Crashed;
-            var ok = waited && finalReport != null && finalReport.Verdict.State == expected;
             Log("verdict sequence: " + string.Join(" -> ", verdicts));
-            Console.WriteLine("OBSERVER_RESULT=" + (ok ? "PASS" : "FAIL") + " scenario=" + scenario + " expected=" + expected
+            Console.WriteLine("OBSERVER_RESULT=" + (ok ? "PASS" : "FAIL") + " scenario=" + scenario
                 + " got=" + (finalReport?.Verdict.State ?? "(none)") + " bundleDir=" + (finalReport?.BundleDir ?? "(none)") + " pid=" + proc.Id);
             return ok ? 0 : 1;
         }
