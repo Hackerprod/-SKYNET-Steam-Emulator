@@ -1,4 +1,6 @@
 /* Shell: top navigation and the Stats placeholder; everything else comes from the shared server CSS and library.css. */
-.shell-nav { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid #222; }
+.shell-nav { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid #222; }
 .shell-brand { font-size: 13px; font-weight: 900; color: #fff; margin-right: 16px; }
 .stats { padding: 24px; }
+/* Chips are one line; a label longer than the space it has (a long translation, a pack) is cut with an ellipsis instead of stretching the layout. */
+.ui-chip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; flex-shrink: 0; }

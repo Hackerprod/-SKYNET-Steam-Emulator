@@ -1,8 +1,10 @@
 /* Library screen: only what the shared server CSS does not cover. */
 .lib { padding: 24px; }
-.lib-head { display: flex; flex-direction: row; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.lib-title-row { display: flex; flex-direction: row; align-items: baseline; gap: 12px; }
-.lib-sort { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+/* The head and the sort row wrap: whatever the language or the window width, a chip that does not fit moves to the next line instead of leaving the window. */
+.lib-head { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 16px; margin-bottom: 12px; }
+.lib-title-row { display: flex; flex-direction: row; align-items: baseline; gap: 12px; min-width: 0; max-width: 100%; }
+.lib-title-row .ui-title, .lib-title-row .ui-caption { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lib-sort { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .lib-status { min-height: 1.25rem; margin: 0 0 16px 0; font-size: 12px; color: #888; }
 .lib-status--err { color: #f87171; }
 .lib-grid { display: flex; flex-direction: row; flex-wrap: wrap; gap: 16px; }
@@ -19,11 +21,12 @@
 /* The server badge set has no "success" variant; same metrics as ui-badge--info, green. */
 .lib-badge-running { flex-shrink: 0; padding-top: .25rem; padding-bottom: .25rem; font-size: 9px; font-weight: 700; color: #4ade80; background-color: #0a0a0a; border-color: rgba(74,222,128,.35); }
 /* Server strip: same badge metrics as the running badge; the server badge set has no success/warning/error variant for this dark card style. */
-.lib-server { display: flex; flex-direction: row; align-items: center; gap: 10px; margin: 0 0 8px 0; }
-.lib-server__text { flex-grow: 1; min-width: 0; font-size: 12px; color: #888; }
+.lib-server { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 8px 0; }
+.lib-server__text { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 12px; color: #888; }
 .lib-badge-ok, .lib-badge-warn, .lib-badge-bad, .lib-badge-idle { flex-shrink: 0; padding-top: .25rem; padding-bottom: .25rem; font-size: 9px; font-weight: 700; background-color: #0a0a0a; }
 .lib-badge-ok { color: #4ade80; border-color: rgba(74,222,128,.35); }
 .lib-badge-warn { color: #facc15; border-color: rgba(250,204,21,.35); }
 .lib-badge-bad { color: #f87171; border-color: rgba(248,113,113,.35); }
+.lib-server .ui-badge { max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lib-badge-idle { color: #888; border-color: #333; }
 .lib-empty { color: #888; font-size: 13px; }
