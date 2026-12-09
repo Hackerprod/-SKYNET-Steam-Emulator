@@ -56,7 +56,7 @@
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <!-- plan-A17 S4: --hangwindow creates one real top-level window (RegisterClassW/CreateWindowExW) to exercise RunObserver's real IsHungAppWindow signal. -->
+      <!-- plan-A17 S4: the hangwindow flag creates one real top-level window (RegisterClassW/CreateWindowExW) to exercise RunObserver's real IsHungAppWindow signal. -->
       <AdditionalDependencies>user32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
