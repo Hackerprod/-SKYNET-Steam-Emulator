@@ -9,7 +9,7 @@ internal enum SessionKind { Checking, SignedIn, NotLoggedIn, Unavailable }
 /// The client's own presence session on the server and what hangs off it: the signed-in user, the Users list and the Admin overview.
 /// It is a port of the launcher's presence loop (resolve the active web user, long-poll the event stream, re-resolve when the token is
 /// rejected) with its own <see cref="ServerClient"/>, and a client instance id of its own (the config's id plus "-aether"), because a second
-/// launcher session with the same id would replace the WPF launcher's. It never saves the config.
+/// launcher session with the same id would replace the WPF launcher's. It does not write the config (writes are <see cref="ConfigWriter"/>'s).
 /// <para>
 /// Threading: every field is touched on the UI thread only. The loop is an async method started on the UI thread, so each continuation
 /// resumes there (the engine installs its synchronization context for the window thread); every I/O call runs in <c>Task.Run</c>.
@@ -43,7 +43,8 @@ internal sealed class Account
     public SessionKind Session { get; private set; } = SessionKind.Checking;
     public WebUser? User { get; private set; }
     public bool IsAdmin { get; private set; }
-    public bool IsSignedIn => Session == SessionKind.SignedIn && User is not null;
+    /// <summary>A user is known: a transient server error (Unavailable) keeps the header, profile and Admin entry; NotLoggedIn and sign-out clear the user.</summary>
+    public bool IsSignedIn => User is not null;
 
     /// <summary>The server's base URL once a resolve has configured it (never the client's built-in default), else null.</summary>
     public string? BaseUrl => _resolvedOnce ? _client.BaseUrl : null;
@@ -90,6 +91,7 @@ internal sealed class Account
     {
         _paused = true;
         Wake();
+        var offlineToken = _client.CurrentToken;   // the session of this press, not whatever exists when the pool runs the call
         Session = SessionKind.NotLoggedIn;
         User = null;
         IsAdmin = false;
@@ -100,7 +102,7 @@ internal sealed class Account
         AdminLoaded = false;
         var baseUrl = BaseUrl;
         Browser.Open(baseUrl is null ? fallbackUrl : baseUrl + "logout");
-        _ = Task.Run(_client.GoOffline);
+        _ = Task.Run(() => _client.GoOffline(offlineToken));
         _invalidate();
     }
 
@@ -145,7 +147,12 @@ internal sealed class Account
                 await ResolveAsync();
                 cursor = null;
                 if (_shutdown || _paused) break;
-                if (string.IsNullOrEmpty(_client.CurrentToken)) { await DelayAsync(RetryMs); continue; }
+                if (string.IsNullOrEmpty(_client.CurrentToken))
+                {
+                    if (_forceResolve) continue;   // a Refresh arrived while this resolve ran: honour it now, not after the retry delay
+                    await DelayAsync(RetryMs);
+                    continue;
+                }
                 if (UsersVisible) _ = LoadUsersAsync();
             }
 
@@ -185,14 +192,39 @@ internal sealed class Account
 
     private sealed record ConfigRead(AppConfig? Config);
 
+    /// <summary>
+    /// AppConfig.ClientInstanceId is a NEW guid on every deserialization, so a config without the field (or no config at all) would open a new
+    /// launcher session on every resolve and leave the old ones ONLINE until the presence timeout. One id per process instead; the file's own id wins.
+    /// </summary>
+    private static readonly string FallbackInstanceId = Guid.NewGuid().ToString("N");
+
     private static ConfigRead LoadConfig()
     {
         try
         {
             var path = Path.Combine(ConfigStore.RootDir, "config.json");
-            return new ConfigRead(File.Exists(path) ? ConfigFile.Load(path) : new AppConfig());
+            AppConfig cfg;
+            var fileId = false;
+            if (File.Exists(path))
+            {
+                cfg = ConfigFile.Load(path);
+                fileId = FileHasInstanceId(path);
+            }
+            else cfg = new AppConfig();
+            if (!fileId) cfg.ClientInstanceId = FallbackInstanceId;
+            return new ConfigRead(cfg);
         }
         catch { return new ConfigRead(null); }
+    }
+
+    /// <summary>True when the JSON root has a non-empty string <c>clientInstanceId</c>.</summary>
+    private static bool FileHasInstanceId(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var doc = System.Text.Json.JsonDocument.Parse(fs);
+        return doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+            && doc.RootElement.TryGetProperty("clientInstanceId", out var p)
+            && p.ValueKind == System.Text.Json.JsonValueKind.String && !string.IsNullOrEmpty(p.GetString());
     }
 
     /// <summary>Resolves the active web user and opens (or replaces) this client's launcher session. UI thread; does nothing while signed out here.</summary>
@@ -229,6 +261,15 @@ internal sealed class Account
         switch (r.Status)
         {
             case SessionStatus.Authenticated when r.User is not null:
+                if (r.User.SteamId != User?.SteamId)
+                {
+                    // A different web user: nothing of the previous one may stay on screen.
+                    Users = Array.Empty<WebUser>();
+                    UsersLoaded = false;
+                    UsersFailed = false;
+                    Admin = null;
+                    AdminLoaded = false;
+                }
                 User = r.User;
                 IsAdmin = r.User.IsAdmin;
                 Session = SessionKind.SignedIn;
@@ -240,6 +281,7 @@ internal sealed class Account
                 Session = SessionKind.NotLoggedIn;
                 Users = Array.Empty<WebUser>();
                 UsersLoaded = false;
+                UsersFailed = false;
                 Admin = null;
                 AdminLoaded = false;
                 break;

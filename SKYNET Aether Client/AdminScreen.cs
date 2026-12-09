@@ -85,10 +85,12 @@ internal sealed class AdminScreen
         w.WriteLiteral("<section><div class=\"ui-card\"><div class=\"ui-card__header adm-row\"><div class=\"adm-box-3\"><h2 class=\"ui-title\">" + E(title) + "</h2>"
             + (hint is null ? "" : "<p class=\"ui-hint ui-hint--below\">" + E(hint) + "</p>") + "</div></div>");
 
-    private static void TableOpen(MarkupWriter w, string scrollId, string first, params string[] others)
+    /// <summary><paramref name="userCols"/>: indices in <paramref name="others"/> that the server marks adm-user (its Users table: AccountID, Role).</summary>
+    private static void TableOpen(MarkupWriter w, string scrollId, string first, string[] others, params int[] userCols)
     {
         var sb = new StringBuilder("<div id=\"" + scrollId + "\" class=\"adm-box-4\"><table class=\"adm-table\"><thead class=\"adm-box-5\"><tr><th class=\"adm-user\">" + E(first) + "</th>");
-        foreach (var h in others) sb.Append("<th class=\"adm-cell\">").Append(E(h)).Append("</th>");
+        for (var i = 0; i < others.Length; i++)
+            sb.Append(Array.IndexOf(userCols, i) >= 0 ? "<th class=\"adm-user\">" : "<th class=\"adm-cell\">").Append(E(others[i])).Append("</th>");
         w.WriteLiteral(sb.Append("</tr></thead><tbody class=\"adm-box-6\">").ToString());
     }
 
@@ -101,7 +103,8 @@ internal sealed class AdminScreen
         var count = Loc.N("Users.Count.one", "Users.Count.other", o.Users.Count);
         CardOpen(w, Loc.T("Users.Title"), Loc.T("Client.Admin.UsersSubtitle") + " - " + count);
         if (o.Users.Count == 0) { w.WriteLiteral("<p class=\"ui-note\">" + E(Loc.T("Admin.None")) + "</p></div></section>"); return; }
-        TableOpen(w, "admin-users-scroll", Loc.T("Client.Admin.Col.User"), "SteamID", "AccountID", Loc.T("Client.Admin.Col.Role"), Loc.T("Client.Admin.Col.State"));
+        TableOpen(w, "admin-users-scroll", Loc.T("Client.Admin.Col.User"),
+            new[] { "SteamID", "AccountID", Loc.T("Client.Admin.Col.Role"), Loc.T("Client.Admin.Col.State") }, 1, 2);
         foreach (var u in o.Users)
         {
             var name = string.IsNullOrWhiteSpace(u.PersonaName) ? "#" + u.SteamId : u.PersonaName;
@@ -124,7 +127,8 @@ internal sealed class AdminScreen
     {
         CardOpen(w, Loc.N("Admin.Lobbies.one", "Admin.Lobbies.other", o.Lobbies.Count), null);
         if (o.Lobbies.Count == 0) { w.WriteLiteral("<p class=\"ui-note\">" + E(Loc.T("Admin.None")) + "</p></div></section>"); return; }
-        TableOpen(w, "admin-lobbies-scroll", Loc.T("Client.Admin.Col.Lobby"), Loc.T("Client.Admin.Col.Members"), Loc.T("Client.Admin.Col.Owner"), "AppID");
+        TableOpen(w, "admin-lobbies-scroll", Loc.T("Client.Admin.Col.Lobby"),
+            new[] { Loc.T("Client.Admin.Col.Members"), Loc.T("Client.Admin.Col.Owner"), "AppID" });
         foreach (var l in o.Lobbies)
         {
             w.WriteLiteral("<tr class=\"adm-row-2\"><td class=\"adm-cell-2\"><div class=\"adm-box-3\"><span class=\"adm-label\">" + E(Loc.T("Admin.Lobby.Title", l.SteamId))
@@ -141,7 +145,8 @@ internal sealed class AdminScreen
     {
         CardOpen(w, Loc.N("Admin.Servers.one", "Admin.Servers.other", o.GameServers.Count), null);
         if (o.GameServers.Count == 0) { w.WriteLiteral("<p class=\"ui-note\">" + E(Loc.T("Admin.None")) + "</p></div></section>"); return; }
-        TableOpen(w, "admin-servers-scroll", Loc.T("Client.Admin.Col.Name"), Loc.T("Client.Admin.Col.Type"), Loc.T("Client.Admin.Col.Map"), Loc.T("Client.Admin.Col.Port"), "AppID");
+        TableOpen(w, "admin-servers-scroll", Loc.T("Client.Admin.Col.Name"),
+            new[] { Loc.T("Client.Admin.Col.Type"), Loc.T("Client.Admin.Col.Map"), Loc.T("Client.Admin.Col.Port"), "AppID" });
         foreach (var g in o.GameServers)
         {
             var type = Loc.T(g.Dedicated ? "Admin.Dedicated" : "Admin.Listen");
