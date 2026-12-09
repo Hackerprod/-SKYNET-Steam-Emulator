@@ -26,7 +26,7 @@ public sealed class ConfigStore
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    /// <summary>Environment variable that replaces the data folder (config.json, launcher.log, ...). Absolute paths only: a relative value is ignored.</summary>
+    /// <summary>Environment variable that replaces the data folder (config.json, launcher.log, ...). Absolute paths only: a relative value is ignored. The Aether client's RESET CLIENT deletes the data folder only when its last name is <c>client</c> (as the default one), so a test folder must be named that.</summary>
     public const string ClientDirVariable = "SKYNET_CLIENT_DIR";
 
     /// <summary>Set when SKYNET_CLIENT_DIR was present but unusable (not absolute); the start-up code logs it once.</summary>
