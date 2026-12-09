@@ -20,7 +20,7 @@ internal sealed class GameRun
     public long GameStartTicks;
     public volatile bool Stopping;
     /// <summary>Why STOP will never be available for this run (the reported process is not the game exe); null while it can still become available.</summary>
-    public volatile string? StopBlocked;
+    public volatile LocText? StopBlocked;
 }
 
 /// <summary>
@@ -62,11 +62,11 @@ internal sealed class LaunchBridge
     public GameRun? Get(string gameId) { lock (_gate) return _runs.GetValueOrDefault(gameId); }
 
     /// <summary>Starts the launcher for the game. Returns an error text, or null when started.</summary>
-    public string? Play(GameEntry game)
+    public LocText? Play(GameEntry game)
     {
-        lock (_gate) if (_runs.ContainsKey(game.Id)) return "Already running";
+        lock (_gate) if (_runs.ContainsKey(game.Id)) return new LocText("Client.Launch.AlreadyRunning");
         var launcher = FindLauncher();
-        if (launcher is null) return "Launcher not found (set SKYNET_LAUNCHER_EXE)";
+        if (launcher is null) return new LocText("Client.Launch.NoLauncher");
 
         // A name nobody else uses and this client never reuses: the file cannot be stale, and a reader of the exact name never sees a partial pid.
         var reportFile = Path.Combine(RunDir, Guid.NewGuid().ToString("N") + ".pid");
@@ -83,7 +83,7 @@ internal sealed class LaunchBridge
 
         Process proc;
         try { proc = Process.Start(psi) ?? throw new InvalidOperationException("no process"); }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { return "Cannot start the launcher: " + ex.Message; }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { return new LocText("Client.Launch.CannotStart", ex.Message); }
 
         var run = new GameRun
         {
@@ -138,7 +138,7 @@ internal sealed class LaunchBridge
 
             if (!int.TryParse(text, out var pid) || pid <= 0)
             {
-                run.StopBlocked = "the launcher reported an unreadable game pid; STOP is not available for this game";
+                run.StopBlocked = new LocText("Client.Stop.BadPid");
                 RunChanged?.Invoke();
                 return;
             }
@@ -146,13 +146,13 @@ internal sealed class LaunchBridge
             var image = ProcessTools.ImagePath(pid);
             if (image is null)
             {
-                run.StopBlocked = "the reported game process cannot be inspected (it may have exited); STOP is not available for this game";
+                run.StopBlocked = new LocText("Client.Stop.NoInspect");
                 RunChanged?.Invoke();
                 return;
             }
             if (!SamePath(image, run.ExePath))
             {
-                run.StopBlocked = $"the reported process is not the game exe ({Path.GetFileName(image)}); STOP is not available for this game";
+                run.StopBlocked = new LocText("Client.Stop.NotGameExe", Path.GetFileName(image));
                 RunChanged?.Invoke();
                 return;
             }
@@ -177,10 +177,10 @@ internal sealed class LaunchBridge
     }
 
     /// <summary>Why STOP is unavailable for this game, or null when it can be used.</summary>
-    public static string? StopUnavailableReason(GameRun run)
+    public static LocText? StopUnavailableReason(GameRun run)
     {
         if (run.StopBlocked is { } blocked) return blocked;
-        if (run.GamePid == 0) return "Waiting for the launcher to report the game process (STOP needs a launcher with --report-pid)";
+        if (run.GamePid == 0) return new LocText("Client.Stop.Waiting");
         return null;
     }
 

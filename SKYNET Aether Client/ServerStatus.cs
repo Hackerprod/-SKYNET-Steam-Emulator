@@ -10,7 +10,7 @@ internal enum ServerState { SignedIn, NotLoggedIn, Unreachable, NotFound, Error 
 /// <param name="ConfiguredUrl">The URL in config.json.</param>
 /// <param name="FoundByDiscovery">True when the configured URL did not answer and broadcast discovery found another server.</param>
 internal sealed record ServerStatusResult(
-    ServerState State, string Url, string ConfiguredUrl, bool FoundByDiscovery, string? UserName, bool IsAdmin, string? LoginUrl, int DiscoveryPort, string? Detail);
+    ServerState State, string Url, string ConfiguredUrl, bool FoundByDiscovery, string? UserName, bool IsAdmin, string? LoginUrl, int DiscoveryPort, LocText? Detail);
 
 /// <summary>The launcher's config.json read the way the library screen does: read-only, never saved.</summary>
 internal static class ConfigFile
@@ -46,11 +46,11 @@ internal static class ServerStatus
             }
             catch (Exception ex)
             {
-                return new ServerStatusResult(ServerState.Error, "", "", false, null, false, null, 0, "config.json unreadable: " + ex.Message);
+                return new ServerStatusResult(ServerState.Error, "", "", false, null, false, null, 0, new LocText("Client.Config.Unreadable", ex.Message));
             }
 
             if (string.IsNullOrWhiteSpace(cfg.ServerUrl))
-                return new ServerStatusResult(ServerState.Error, "", "", false, null, false, null, 0, "config.json has no server URL (serverUrl is missing or empty); set it in the launcher");
+                return new ServerStatusResult(ServerState.Error, "", "", false, null, false, null, 0, new LocText("Client.Server.NoUrl"));
             var configured = cfg.ServerUrl;
             var url = await Client.EnsureServerAsync(cfg).ConfigureAwait(false);   // may replace cfg.ServerUrl in memory
             if (url is null)
@@ -65,12 +65,12 @@ internal static class ServerStatus
                     session.User?.DisplayName, session.User?.IsAdmin == true, null, cfg.DiscoveryPort, null),
                 SessionStatus.NotLoggedIn => new ServerStatusResult(ServerState.NotLoggedIn, url, configured, found,
                     null, false, Client.LoginUrl, cfg.DiscoveryPort, null),
-                _ => new ServerStatusResult(ServerState.Error, url, configured, found, null, false, null, cfg.DiscoveryPort, session.Error),
+                _ => new ServerStatusResult(ServerState.Error, url, configured, found, null, false, null, cfg.DiscoveryPort, session.Error is { } err ? LocText.Literal(err) : null),
             };
         }
         catch (Exception ex)
         {
-            return new ServerStatusResult(ServerState.Error, "", "", false, null, false, null, 0, ex.Message);
+            return new ServerStatusResult(ServerState.Error, "", "", false, null, false, null, 0, LocText.Literal(ex.Message));
         }
         finally { OneAtATime.Release(); }
     }

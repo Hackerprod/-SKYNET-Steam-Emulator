@@ -50,6 +50,12 @@
     <Compile Include="$(LauncherRoot)Models\AdminOverview.cs" Link="Linked\AdminOverview.cs" />
   </ItemGroup>
 
+  <!-- Localization: the launcher's Loc, LocText (inside Loc.cs) and string tables, WPF-free. The client keeps no language of its own. -->
+  <ItemGroup>
+    <Compile Include="$(LauncherRoot)Services\Loc.cs" Link="Linked\Loc.cs" />
+    <Compile Include="$(LauncherRoot)Services\LocStrings.cs" Link="Linked\LocStrings.cs" />
+  </ItemGroup>
+
   <!-- Server CSS reused by link (copied to the output only), client-owned CSS and ttf Inter. -->
   <ItemGroup>
     <None Include="$(ServerCssRoot)base.css" Link="css\base.css" CopyToOutputDirectory="PreserveNewest" />
@@ -58,6 +64,7 @@
     <None Include="$(ServerCssRoot)components\card.css" Link="css\components\card.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)components\type.css" Link="css\components\type.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Assets\library.css" Link="css\library.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Assets\shell.css" Link="css\shell.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Assets\fonts-ttf.css" Link="css\fonts-ttf.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Assets\fonts\*.ttf" Link="fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -1,53 +1,46 @@
 using System.Net;
 using System.Text;
-using System.Text.Json;
 using AetherUI.Runtime;
 using SKYNET.Client.Models;
 using SKYNET.Client.Services;
 
 namespace SKYNET.Aether.Client;
 
-/// <summary>The library screen: games from the launcher's config.json (read-only), sort, PLAY/STOP, one status line.</summary>
-internal sealed class LibraryView : UiComponent
+/// <summary>
+/// The library screen: games from the launcher's config.json (read-only), sort, PLAY/STOP, one status line. It renders into the shell's
+/// markup and asks the shell for a re-render through <c>invalidate</c>; every text is a Loc key rendered at draw time.
+/// </summary>
+internal sealed class LibraryScreen
 {
-    private static readonly string[] CssFiles =
-    [
-        "fonts-ttf.css", "base.css", @"components\button.css", @"components\badge.css",
-        @"components\card.css", @"components\type.css", "library.css",
-    ];
-
     private readonly object _sync = new();
     private readonly GameIcons _icons;
     private readonly LaunchBridge _bridge = new();
-    private readonly string _css;
+    private readonly Action _invalidate;
     private List<GameEntry> _games = new();
     private string _sortMode = "Recent";   // "Recent" | "Name"
     private bool _descending = true;
-    private string _status = "";
+    private LocText? _status;
     private bool _statusIsError;
     private ServerStatusResult? _server;   // null until the first check ends
     private bool _checking;
     private bool _checkAgain;   // a trigger arrived while a check was running: its answer may predate the trigger
 
-    public LibraryView(GameIcons icons)
+    public LibraryScreen(GameIcons icons, Action invalidate)
     {
         _icons = icons;
-        var sb = new StringBuilder();
-        foreach (var f in CssFiles)
-            sb.Append(File.ReadAllText(Path.Combine(Program.BaseDir, "css", f))).Append('\n');
-        _css = sb.ToString();
+        _invalidate = invalidate;
 
         Reload();
-        _bridge.RunChanged += () => Update(() => { var r = _bridge.RunningAny(); if (r != null) SetStatus($"Running: {r.Name}", false); });
+        _bridge.RunChanged += () => Update(() => { var r = _bridge.RunningAny(); if (r != null) SetStatus(new LocText("Client.Status.Running", r.Name), false); });
         _bridge.RunEnded += (run, code) => Update(() =>
         {
             Reload();   // the launcher saves LastPlayedUtc: re-read so "Recent" is current
-            if (code == 0) SetStatus($"{run.Name} exited", false);
+            if (code == 0) SetStatus(new LocText("Client.Status.Exited", run.Name), false);
             else SetStatus(code switch
             {
-                1 => $"Launch failed (exit 1, see launcher.log)",
-                2 => "The launcher does not know this game (exit 2)",
-                _ => $"Launcher error (exit {code}, see launcher.log)",
+                1 => new LocText("Client.Status.LaunchFailed"),
+                2 => new LocText("Client.Status.UnknownGame"),
+                _ => new LocText("Client.Status.LauncherError", code),
             }, true);
         });
         _bridge.RunEnded += (_, _) => CheckServer();   // a launch that failed on the server is the moment the strip matters most
@@ -90,11 +83,11 @@ internal sealed class LibraryView : UiComponent
     private void Reload()
     {
         List<GameEntry> games = new();
-        string? error = null;
+        LocText? error = null;
         try
         {
             var path = ConfigPath();
-            if (!File.Exists(path)) error = "config.json not found";
+            if (!File.Exists(path)) error = new LocText("Client.Config.NotFound");
             else
             {
                 var cfg = ConfigFile.Load(path);
@@ -108,10 +101,10 @@ internal sealed class LibraryView : UiComponent
                     g.ExecutablePath ??= "";
                     games.Add(g);
                 }
-                if (skipped > 0) error = $"{skipped} config entr{(skipped == 1 ? "y" : "ies")} skipped (no id or duplicate id)";
+                if (skipped > 0) error = new LocText(skipped == 1 ? "Client.Config.Skipped.one" : "Client.Config.Skipped.other", skipped);
             }
         }
-        catch (Exception ex) { error = "config.json unreadable: " + ex.Message; }
+        catch (Exception ex) { error = new LocText("Client.Config.Unreadable", ex.Message); }
 
         lock (_sync)
         {
@@ -121,14 +114,13 @@ internal sealed class LibraryView : UiComponent
         }
     }
 
-    private void SetStatus(string text, bool error) { _status = text; _statusIsError = error; }
+    private void SetStatus(LocText? text, bool error) { _status = text; _statusIsError = error; }
 
-    /// <summary>Applies a state change under the lock and asks for a re-render (the engine has no UI-thread dispatcher: see report).</summary>
+    /// <summary>Applies a state change under the lock and asks the shell for a re-render (the engine has no UI-thread dispatcher at this pin: see report).</summary>
     private void Update(Action change)
     {
         lock (_sync) change();
-        // After the window is gone StateHasChanged throws ObjectDisposedException (component) or InvalidOperationException (host).
-        try { StateHasChanged(); } catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException) { }
+        _invalidate();
     }
 
     private IEnumerable<GameEntry> Sorted()
@@ -141,25 +133,24 @@ internal sealed class LibraryView : UiComponent
 
     private static string E(string s) => WebUtility.HtmlEncode(s);
 
-    protected override void BuildRenderTree(MarkupWriter writer)
+    public void Render(MarkupWriter writer)
     {
         lock (_sync)
         {
-            writer.WriteLiteral("<style>" + _css + "</style>");
-            writer.WriteLiteral("<body><main class=\"lib\"><div class=\"lib-head\"><div class=\"lib-title-row\"><span class=\"ui-title\">Library</span><span class=\"ui-caption\">"
-                + _games.Count + (_games.Count == 1 ? " game" : " games") + "</span></div><div class=\"lib-sort\">");
-            Chip(writer, "Recent", _sortMode == "Recent", () => Update(() => _sortMode = "Recent"));
-            Chip(writer, "Name", _sortMode == "Name", () => Update(() => _sortMode = "Name"));
-            Chip(writer, _descending ? "Desc" : "Asc", false, () => Update(() => _descending = !_descending));
+            writer.WriteLiteral("<main class=\"lib\"><div class=\"lib-head\"><div class=\"lib-title-row\"><span class=\"ui-title\">" + E(Loc.T("Library.Title")) + "</span><span class=\"ui-caption\">"
+                + E(Loc.N("Library.Count.one", "Library.Count.other", _games.Count)) + "</span></div><div class=\"lib-sort\">");
+            Chip(writer, Loc.T("Library.Sort.Recent"), _sortMode == "Recent", () => Update(() => _sortMode = "Recent"));
+            Chip(writer, Loc.T("Library.Sort.Name"), _sortMode == "Name", () => Update(() => _sortMode = "Name"));
+            Chip(writer, Loc.T(_descending ? "Client.Sort.Desc" : "Client.Sort.Asc"), false, () => Update(() => _descending = !_descending));
             writer.WriteLiteral("</div></div>");
             ServerStrip(writer);
-            writer.WriteLiteral("<p class=\"lib-status" + (_statusIsError ? " lib-status--err" : "") + "\">" + E(_status) + "</p>");
+            writer.WriteLiteral("<p class=\"lib-status" + (_statusIsError ? " lib-status--err" : "") + "\">" + E(_status?.Display ?? "") + "</p>");
 
             if (_games.Count == 0)
-                writer.WriteLiteral("<p class=\"lib-empty\">No games in the launcher library.</p>");
+                writer.WriteLiteral("<p class=\"lib-empty\">" + E(Loc.T("Client.Library.Empty")) + "</p>");
             writer.WriteLiteral("<div class=\"lib-grid\">");
             foreach (var game in Sorted()) Card(writer, game);
-            writer.WriteLiteral("</div></main></body>");
+            writer.WriteLiteral("</div></main>");
         }
     }
 
@@ -168,40 +159,41 @@ internal sealed class LibraryView : UiComponent
     {
         string badge, tone, text;
         var s = _server;
-        if (_checking || s is null) { badge = "Checking"; tone = "lib-badge-idle"; text = "Checking the server..."; }
+        if (_checking || s is null) { badge = Loc.T("Client.Server.Checking"); tone = "lib-badge-idle"; text = Loc.T("Client.Server.CheckingText"); }
         else
         {
-            var via = s.FoundByDiscovery ? $" (found by discovery; configured: {s.ConfiguredUrl})" : "";
+            var via = s.FoundByDiscovery ? Loc.T("Client.Server.Via", s.ConfiguredUrl) : "";
             switch (s.State)
             {
                 case ServerState.SignedIn:
-                    badge = "Online"; tone = "lib-badge-ok";
-                    text = $"{s.UserName}{(s.IsAdmin ? " (admin)" : "")} on {s.Url}{via}";
+                    badge = Loc.T("Status.Online"); tone = "lib-badge-ok";
+                    text = Loc.T(s.IsAdmin ? "Client.Server.SignedInAdmin" : "Client.Server.SignedIn", s.UserName, s.Url, via);
                     break;
                 case ServerState.NotLoggedIn:
-                    badge = "Not signed in"; tone = "lib-badge-warn";
-                    text = $"{s.Url} answers{via}, but nobody is signed in on the web from this machine. Sign in at {s.LoginUrl}";
+                    badge = Loc.T("Banner.NotSignedIn.Title"); tone = "lib-badge-warn";
+                    text = Loc.T("Client.Server.NotSignedInText", s.Url, via, s.LoginUrl);
                     break;
                 case ServerState.NotFound:
-                    badge = "Offline"; tone = "lib-badge-bad";
-                    text = $"{s.Url} does not answer and no server was found by broadcast on port {s.DiscoveryPort}";
+                    badge = Loc.T("Status.Offline"); tone = "lib-badge-bad";
+                    text = Loc.T("Client.Server.NotFoundText", s.Url, s.DiscoveryPort);
                     break;
                 case ServerState.Unreachable:
-                    badge = "Offline"; tone = "lib-badge-bad";
-                    text = $"{s.Url} does not answer (automatic discovery is off)";
+                    badge = Loc.T("Status.Offline"); tone = "lib-badge-bad";
+                    text = Loc.T("Client.Server.UnreachableText", s.Url);
                     break;
                 default:
-                    badge = "Error"; tone = "lib-badge-bad";
-                    text = (s.Url.Length > 0 ? s.Url + ": " : "") + (s.Detail ?? "unknown error");
+                    badge = Loc.T("Client.Server.Error"); tone = "lib-badge-bad";
+                    var detail = s.Detail ?? new LocText("Client.Server.Unknown");
+                    text = s.Url.Length > 0 ? Loc.T("Client.Server.ErrorAt", s.Url, detail) : detail.Display;
                     break;
             }
         }
         w.WriteLiteral("<div class=\"lib-server\"><span class=\"ui-badge " + tone + "\">" + E(badge) + "</span><span class=\"lib-server__text\">" + E(text) + "</span>");
-        Chip(w, "Check", false, () => CheckServer());
+        Chip(w, Loc.T("Client.Check"), false, () => CheckServer());
         w.WriteLiteral("</div>");
     }
 
-    private static void Chip(MarkupWriter w, string label, bool on, Action click)
+    internal static void Chip(MarkupWriter w, string label, bool on, Action click)
     {
         w.WriteLiteral("<button class=\"ui-chip " + (on ? "ui-chip--on" : "ui-chip--off") + "\"");
         w.WriteEventAttribute("onclick", click);   // writes the whole ' onclick="token"' attribute
@@ -212,13 +204,15 @@ internal sealed class LibraryView : UiComponent
     {
         var run = _bridge.Get(game.Id);
         var running = run != null;
+        var name = game.Name.Length > 0 ? game.Name : Loc.T("Card.Unnamed");
         w.WriteLiteral("<div class=\"ui-card lib-card\"><div class=\"lib-card__row\">");
         if (game.IconPng is { Length: > 0 })
             w.WriteLiteral("<img class=\"lib-card__icon\" src=\"" + GameIcons.Scheme + E(game.Id) + "\" width=\"48\" height=\"48\">");
         else
             w.WriteLiteral("<div class=\"lib-card__initial\">" + E(game.Name.Length > 0 ? game.Name[..1].ToUpperInvariant() : "?") + "</div>");
-        w.WriteLiteral("<div class=\"lib-card__text\"><div class=\"lib-card__name\">" + E(game.Name) + "</div><div class=\"lib-card__sub\">AppId " + game.AppId + "</div></div>");
-        if (running) w.WriteLiteral("<span class=\"ui-badge lib-badge-running\">Running</span>");
+        w.WriteLiteral("<div class=\"lib-card__text\"><div class=\"lib-card__name\">" + E(name) + "</div><div class=\"lib-card__sub\">"
+            + E(game.AppId == 0 ? Loc.T("Card.NoAppId") : Loc.T("Card.AppId", game.AppId)) + "</div></div>");
+        if (running) w.WriteLiteral("<span class=\"ui-badge lib-badge-running\">" + E(Loc.T("Card.Running")) + "</span>");
         w.WriteLiteral("</div><div class=\"lib-card__actions\">");
 
         var stopReason = running ? LaunchBridge.StopUnavailableReason(run!) : null;
@@ -226,20 +220,20 @@ internal sealed class LibraryView : UiComponent
         {
             w.WriteLiteral("<button class=\"ui-btn ui-btn--primary ui-btn--md\"");
             w.WriteEventAttribute("onclick", (Action)(() => Play(game)));
-            w.WriteLiteral(">Play</button>");
+            w.WriteLiteral(">" + E(Loc.T("Card.Play")) + "</button>");
         }
         else if (stopReason is null)
         {
             w.WriteLiteral("<button class=\"ui-btn ui-btn--danger ui-btn--md\"");
             w.WriteEventAttribute("onclick", (Action)(() => _bridge.Stop(run!)));
-            w.WriteLiteral(">Stop</button>");
+            w.WriteLiteral(">" + E(Loc.T("Card.Stop")) + "</button>");
         }
         else
         {
-            w.WriteLiteral("<button class=\"ui-btn ui-btn--danger ui-btn--md ui-btn--dims\" disabled>Stop</button>");
+            w.WriteLiteral("<button class=\"ui-btn ui-btn--danger ui-btn--md ui-btn--dims\" disabled>" + E(Loc.T("Card.Stop")) + "</button>");
         }
         w.WriteLiteral("</div>");
-        if (stopReason is not null) w.WriteLiteral("<div class=\"lib-card__note\">" + E(stopReason) + "</div>");
+        if (stopReason is not null) w.WriteLiteral("<div class=\"lib-card__note\">" + E(stopReason.Display) + "</div>");
         w.WriteLiteral("</div>");
     }
 
@@ -247,6 +241,6 @@ internal sealed class LibraryView : UiComponent
     {
         // Runs on the UI thread inside an event handler; the lock is not held there.
         var error = _bridge.Play(game);
-        Update(() => SetStatus(error ?? $"Launching {game.Name}...", error != null));
+        Update(() => SetStatus(error ?? new LocText("Client.Status.Launching", game.Name), error != null));
     }
 }

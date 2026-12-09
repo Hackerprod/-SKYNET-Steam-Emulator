@@ -17,10 +17,11 @@ internal static class Program
         using var mutex = new Mutex(true, MutexName, out var first);
         if (!first) return 0;
 
+        Lang.Init();
         var icons = new GameIcons();
         var options = new UiHostOptions
         {
-            Title = "SKYNET Library (Aether prototype)",
+            Title = SKYNET.Client.Services.Loc.T("Client.WindowTitle"),
             Width = 1100,
             Height = 720,
             MinimumWidth = 420,
@@ -36,6 +37,6 @@ internal static class Program
                     ? File.ReadAllBytes(path) : null;
             },
         };
-        return WindowsUiApplication.Run(() => new LibraryView(icons), options);
+        return WindowsUiApplication.Run(() => new ShellView(icons), options);
     }
 }
