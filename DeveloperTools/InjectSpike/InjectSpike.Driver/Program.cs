@@ -59,6 +59,17 @@ internal static class Program
             return GameInjectorMode.Run(rest);
         }
 
+        // plan-A17 S4 verification mode: attaches the real, unmodified RunObserver.cs to the real Process
+        // the real, unmodified GameInjector.cs just returned, against a deliberately crashing or hung own
+        // target -- the exact in-process observer mechanism NativeLauncherRunner.cs now wires in production,
+        // with no status file. See ObserverMode.cs.
+        if (args.Length > 0 && args[0] == "observer")
+        {
+            var rest = new string[args.Length - 1];
+            Array.Copy(args, 1, rest, 0, rest.Length);
+            return ObserverMode.Run(rest);
+        }
+
         string target = "", path = "createandinject", waitModule = "", outDir = "", extraArgs = ""; int seconds = 60; uint appId = 0; var child = false;
         for (int i = 0; i < args.Length; i++)
             switch (args[i])

@@ -17,6 +17,8 @@
   <ItemGroup>
     <Using Include="System.IO" />
     <PackageReference Include="EasyHook" Version="2.7.7097" />
+    <!-- plan-A17 S4: RunObserver.cs's own dependency chain (GameEntry/ConfigStore/AppConfig/Loc) needs System.Text.Json under net472, same version the real launcher's own csproj already references. -->
+    <PackageReference Include="System.Text.Json" Version="8.0.5" />
     <Compile Include="..\..\..\SKYNET Steam Client\Services\HookInjector.cs" Link="Launcher\HookInjector.cs" />
     <Compile Include="..\..\..\SKYNET Steam Client\Services\HiddenStart.cs" Link="Launcher\HiddenStart.cs" />
     <Compile Include="..\..\..\SKYNET Steam Client\Services\LongPath.cs" Link="Launcher\LongPath.cs" />
@@ -27,5 +29,33 @@
     <!-- plan-A17 S3 verification (GameInjectorMode.cs): the real, unmodified SKYNET Aether Client\Services\Inject\GameInjector.cs,
          deliberately self-contained (no Aether-client-only type), so it links here with no additional Shims.cs entries. -->
     <Compile Include="..\..\..\SKYNET Aether Client\Services\Inject\GameInjector.cs" Link="Launcher\GameInjector.cs" />
+    <!--
+      plan-A17 S4 verification (ObserverMode.cs): the real, unmodified RunObserver.cs plus every Diag source it
+      needs that nothing before S4 linked here, and the small model/config cluster RunObserver.cs's own chain
+      needs (the real GameEntry, not the old 3-field Shims.cs stub) -- the exact same files SKYNET Aether
+      Client.csproj now links for the same reason (plan-A17 S4). RunObserver.cs's own App.LogToFile(...) calls
+      are satisfied by this project's own Shims.cs (SKYNET.Client.App), already present since S0b.
+    -->
+    <Compile Include="..\..\..\SKYNET Steam Client\Models\GameEntry.cs" Link="Launcher\GameEntry.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Models\GameIniSettings.cs" Link="Launcher\GameIniSettings.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Models\AppConfig.cs" Link="Launcher\AppConfig.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Models\CaptureModels.cs" Link="Launcher\CaptureModels.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\SteamLanguage.cs" Link="Launcher\SteamLanguage.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\ConfigStore.cs" Link="Launcher\ConfigStore.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\Loc.cs" Link="Launcher\Loc.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\LocStrings.cs" Link="Launcher\LocStrings.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\CaptureSessions.cs" Link="Launcher\CaptureSessions.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\Diag\DiagBundle.cs" Link="Launcher\DiagBundle.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\Diag\DiagDump.cs" Link="Launcher\DiagDump.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\Diag\RunVerdict.cs" Link="Launcher\RunVerdict.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\Diag\DiagThresholds.cs" Link="Launcher\DiagThresholds.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\Diag\DiagUtil.cs" Link="Launcher\DiagUtil.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\Diag\DiagNative.cs" Link="Launcher\DiagNative.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\Diag\LogFamilyTail.cs" Link="Launcher\LogFamilyTail.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\Diag\PeSections.cs" Link="Launcher\PeSections.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\Diag\DiagEventLog.cs" Link="Launcher\DiagEventLog.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\Diag\DiagRedact.cs" Link="Launcher\DiagRedact.cs" />
+    <Compile Include="..\..\..\SKYNET Steam Client\Services\Diag\RunObserver.cs" Link="Launcher\RunObserver.cs" />
+    <Compile Include="..\..\..\Shared\DiagMarkers.cs" Link="Launcher\DiagMarkers.cs" />
   </ItemGroup>
 </Project>
