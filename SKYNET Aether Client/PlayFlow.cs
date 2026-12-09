@@ -105,7 +105,9 @@ internal sealed class PlayFlow
         if (relay.Info != null) await RelayCertificateAsync(url, relay.Info, cfg);
         if (Gone(id)) return false;
 
-        var error = _bridge.Play(game);
+        // The game's "Diagnose problems" in the fresh config decides, as the launcher's own rule does; off: the launcher gets no diagnosis argument and the client watches nothing.
+        var diagnose = cfg.Games.FirstOrDefault(g => string.Equals(g.Id, id, StringComparison.OrdinalIgnoreCase)) is { } saved && saved.Ini.DiagnoseProblems;
+        var error = _bridge.Play(game, diagnose);
         _setStatus(error ?? new LocText("Client.Status.Launching", game.Name), error != null);
         _invalidate();
         return error is null;

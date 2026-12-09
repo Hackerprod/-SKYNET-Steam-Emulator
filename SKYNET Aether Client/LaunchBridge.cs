@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using SKYNET.Client.Diag;
 using SKYNET.Client.Models;
 using SKYNET.Client.Services;
 
@@ -24,6 +25,14 @@ internal sealed class GameRun
     public volatile bool Stopping;
     /// <summary>Why STOP will never be available for this run (the reported process is not the game exe); null while it can still become available.</summary>
     public volatile LocText? StopBlocked;
+    /// <summary>The game's "Diagnose problems" setting was on when it was started: the launcher was given <c>--status-file</c> and <see cref="StatusFile"/> is watched. False: none of the diagnosis exists for this run.</summary>
+    public bool DiagOn { get; init; }
+    /// <summary>The launcher's diagnosis feed of this run (<c>--status-file</c>, unique per run); null when not diagnosed.</summary>
+    public string? StatusFile { get; init; }
+    /// <summary>The newest status read while the game ran (null until the launcher wrote one).</summary>
+    public volatile DiagStatus? Diag;
+    /// <summary>The status read once after the launcher exited, before the files are deleted: the report of the run (null when not diagnosed or nothing readable).</summary>
+    public volatile DiagStatus? FinalDiag;
 }
 
 /// <summary>
@@ -42,6 +51,12 @@ internal sealed class LaunchBridge
     public event Action<GameRun, int>? RunEnded;
     /// <summary>Raised on a pool thread when the state of a run changed (game pid reported, or STOP ruled out).</summary>
     public event Action? RunChanged;
+    /// <summary>Raised on a pool thread when a diagnosed run's status file changed (a separate event: the shared status line is not rewritten per change).</summary>
+    public event Action? DiagChanged;
+
+    /// <summary>Test seams: how often the status file of a running game is looked at (ms), and how many status files were read by any bridge (0 for a client that never diagnoses).</summary>
+    internal static int DiagPollMs = 1000;
+    internal static int DiagReads;
 
     /// <summary>Folder of the report files, inside the client data folder (one test boundary: SKYNET_CLIENT_DIR).</summary>
     public static string RunDir => Path.Combine(ConfigStore.RootDir, "aether-run");
@@ -54,8 +69,11 @@ internal sealed class LaunchBridge
 
     public GameRun? Get(string gameId) { lock (_gate) return _runs.GetValueOrDefault(gameId); }
 
-    /// <summary>Starts the launcher for the game. Returns an error text, or null when started.</summary>
-    public LocText? Play(GameEntry game)
+    /// <summary>
+    /// Starts the launcher for the game. Returns an error text, or null when started. <paramref name="diagnose"/> (the game's setting, read fresh by the caller): the launcher gets
+    /// <c>--status-file</c> and <c>--diagnose on</c> together (so client and launcher cannot disagree if the config changes meanwhile) and the status file is watched; false: no argument, no file, no task.
+    /// </summary>
+    public LocText? Play(GameEntry game, bool diagnose)
     {
         lock (_gate) if (_runs.ContainsKey(game.Id)) return new LocText("Client.Launch.AlreadyRunning");
 
@@ -63,7 +81,10 @@ internal sealed class LaunchBridge
         var stem = Path.Combine(RunDir, Guid.NewGuid().ToString("N"));
         var reportFile = stem + ".pid";
         var resultFile = stem + ".result";
-        var proc = _runner.Spawn(new[] { "--launch", game.Id, "--report-pid", reportFile, "--result-file", resultFile }, out var error);
+        var statusFile = diagnose ? stem + ".diag" : null;
+        var args = new List<string> { "--launch", game.Id, "--report-pid", reportFile, "--result-file", resultFile };
+        if (statusFile != null) args.AddRange(new[] { "--status-file", statusFile, "--diagnose", "on" });
+        var proc = _runner.Spawn(args, out var error);
         if (proc is null) return error ?? new LocText("Client.Launch.CannotStart", "");
 
         var run = new GameRun
@@ -74,6 +95,8 @@ internal sealed class LaunchBridge
             Launcher = proc,
             ReportFile = reportFile,
             ResultFile = resultFile,
+            DiagOn = diagnose,
+            StatusFile = statusFile,
         };
         lock (_gate) _runs[game.Id] = run;
 
@@ -82,11 +105,48 @@ internal sealed class LaunchBridge
             var code = t.IsCompletedSuccessfully ? t.Result : -1;
             lock (_gate) _runs.Remove(game.Id);
             if (code == 1) run.Failure = ReadFailure(run);   // before the files go
+            if (run.DiagOn) run.FinalDiag = ReadStatus(run) ?? run.Diag;   // the launcher's last write came before its exit
             DeleteReportFiles(run);
             RunEnded?.Invoke(run, code);
         }, TaskScheduler.Default);
         _ = Task.Run(() => WaitForReport(run));
+        if (run.DiagOn) _ = Task.Run(() => WatchStatus(run));
         return null;
+    }
+
+    private static DiagStatus? ReadStatus(GameRun run)
+    {
+        Interlocked.Increment(ref DiagReads);
+        return DiagStatus.Read(run.StatusFile!);
+    }
+
+    /// <summary>
+    /// The diagnosed run's feed: once per <see cref="DiagPollMs"/> a stat of the status file (no timer; the loop ends with the launcher or the report) and, when its stamp or length changed, a read.
+    /// A file that is missing, locked, partial or not a status keeps the previous state.
+    /// </summary>
+    private async Task WatchStatus(GameRun run)
+    {
+        try
+        {
+            long ticks = -1, length = -1;
+            while (!run.Launcher.HasExited)
+            {
+                var info = new FileInfo(run.StatusFile!);
+                if (info.Exists && (info.LastWriteTimeUtc.Ticks != ticks || info.Length != length))
+                {
+                    var stamp = (info.LastWriteTimeUtc.Ticks, info.Length);
+                    if (ReadStatus(run) is { } s)   // a failed read (the launcher's replace was in flight) is looked at again next time
+                    {
+                        (ticks, length) = stamp;
+                        run.Diag = s;
+                        DiagChanged?.Invoke();
+                        if (s.Finished) return;   // nothing more will come
+                    }
+                }
+                await Task.Delay(DiagPollMs);
+            }
+        }
+        catch { /* the run ended meanwhile: the exit continuation reads the file once more */ }
     }
 
     /// <summary>The launcher's own reason for exit code 1 (an old launcher writes none: the short status line stays the only text).</summary>
@@ -98,7 +158,9 @@ internal sealed class LaunchBridge
 
     private static void DeleteReportFiles(GameRun run)
     {
-        foreach (var f in new[] { run.ReportFile, run.ReportFile + ".tmp", run.ResultFile, run.ResultFile + ".tmp" })
+        var files = new List<string> { run.ReportFile, run.ReportFile + ".tmp", run.ResultFile, run.ResultFile + ".tmp" };
+        if (run.StatusFile != null) { files.Add(run.StatusFile); files.Add(run.StatusFile + ".tmp"); }
+        foreach (var f in files)
             try { File.Delete(f); } catch { /* best effort: the name is unique, nothing reads it again */ }
     }
 

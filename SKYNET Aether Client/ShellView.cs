@@ -79,7 +79,7 @@ internal sealed class ShellView : UiComponent
             () => Environment.TickCount64, ms => Task.Delay(ms));
         var flow = new PlayFlow(_updates, _modals, account, relayCa, new SteamShellStart(), playServer, bridge, tracker, writer, id => _library!.GameById(id), PlayFlow.ReadFreshConfig,
             (text, isError) => _library!.SetFlowStatus(text, isError), StateHasChanged);
-        _library = new LibraryScreen(icons, account, avatars, writer, watcher, _updates, _modals, bridge, flow, _capture, OpenDetail, () => Show(Screen.Options), StateHasChanged, post, onPress);
+        _library = new LibraryScreen(icons, account, avatars, writer, watcher, _updates, _modals, bridge, flow, _capture, OpenDetail, () => Show(Screen.Options), StateHasChanged, post, onPress, ExplorerFolder.Open);
         // Options: the real seams are bound here (the discovery broadcast, the delete of the client's folders, the window close); the screen's logic never reaches them any other way.
         _options = new OptionsScreen(writer, _modals, () => ConfigReader.ReadApp(), port => ServerDiscovery.Discover(port), ConfigWriter.LauncherRunning,
             removeConfiguration => ClientReset.Run(Path.Combine(Path.GetTempPath(), "SKYNETSteamClient"), ConfigStore.RootDir, removeConfiguration),
@@ -98,7 +98,7 @@ internal sealed class ShellView : UiComponent
             _library.SetFlowStatus, StateHasChanged, ms => Task.Delay(ms));
         var form = new GameForm(writer, _modals, picker, IconExtractor.ExtractPng, id => _updates.IsActive(id) || bridge.Get(id) != null, _updates.IsActive, _updates.Open, _library.GameById,
             _library.ReloadNowAsync, _library.TryPlayAsync, _library.SetFlowStatus, () => Show(Screen.Library), StateHasChanged, ms => Task.Delay(ms));
-        _detail = new GameScreen(_library, _updates, form, onPress, StateHasChanged, () => Show(Screen.Library));
+        _detail = new GameScreen(_library, _updates, form, onPress, StateHasChanged, () => Show(Screen.Library), ExplorerFolder.Open);
         account.PersistUrl = (before, after) => _ = writer.WriteAsync(Account.UrlCas(before, after), silent: true);   // a server found by discovery is kept, as the launcher does
         // A write that worked: its own stamp is known (no second reload from the poll) and the library reads the file once (games only).
         writer.Applied += o => { if (o.Ok) { watcher.Known = (o.StampTicks, o.StampLength); _library.Reload(ownWrite: true); } StateHasChanged(); };

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using AetherUI.Events;
 using AetherUI.Runtime;
@@ -25,11 +24,13 @@ internal sealed class GameScreen
     private readonly Action _onPress;
     private readonly Action _invalidate;
     private readonly Action _back;
+    private readonly Action<string> _openFolder;   // opens a folder in the OS file manager (real: RelayCaStore.cs; no default, so a test cannot reach a real one)
     private string? _diagFor;     // the game whose report folder was looked up
     private string? _diagDir;     // its newest report folder, null = none
 
-    public GameScreen(LibraryScreen library, GameUpdates updates, GameForm form, Action onPress, Action invalidate, Action back)
+    public GameScreen(LibraryScreen library, GameUpdates updates, GameForm form, Action onPress, Action invalidate, Action back, Action<string> openFolder)
     {
+        _openFolder = openFolder;
         _library = library;
         _updates = updates;
         _form = form;
@@ -118,7 +119,7 @@ internal sealed class GameScreen
         if (_diagFor == game.Id && _diagDir is { } dir)
         {
             w.WriteLiteral("<button id=\"detail-diag\" class=\"ui-btn ui-btn--outline ui-btn--md\"");
-            w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); OpenFolder(dir); }));
+            w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _openFolder(dir); }));
             w.WriteLiteral(">" + E(Loc.T("Problem.Open")) + "</button>");
         }
         FooterButton(w, "detail-play", "ui-btn ui-btn--primary ui-btn--md ui-btn--action", "Settings.LaunchNow", working, () => _ = _form.LaunchNowAsync());
@@ -150,11 +151,6 @@ internal sealed class GameScreen
         w.WriteLiteral("<button id=\"" + id + "\" class=\"" + cls + (dimmed ? " ui-btn--dims\" disabled" : "\""));
         if (!dimmed) w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); click(); }));
         w.WriteLiteral(">" + E(Loc.T(labelKey)) + "</button>");
-    }
-
-    private static void OpenFolder(string dir)
-    {
-        try { Process.Start(new ProcessStartInfo("explorer.exe", "\"" + dir + "\"") { UseShellExecute = false })?.Dispose(); } catch { /* nothing to open it with */ }
     }
 
     // ---------------------------------------------------------------- UPDATES

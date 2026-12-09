@@ -6,7 +6,7 @@ namespace SKYNET.Aether.Client;
 /// One confirm (or info) dialog. Ids are <c>&lt;Prefix&gt;-modal|-backdrop|-cancel|-confirm</c>. Title and button are Loc keys and the text a renderer
 /// over keys and arguments, so everything is re-rendered in the current language. An info dialog has no cancel button.
 /// </summary>
-internal sealed record ModalSpec(string Prefix, string TitleKey, Func<string> Text, string ConfirmKey, bool Danger, bool HasCancel = true);
+internal sealed record ModalSpec(string Prefix, string TitleKey, Func<string> Text, string ConfirmKey, bool Danger, bool HasCancel = true, string CancelKey = "Common.Cancel");
 
 /// <summary>
 /// The shell's confirm dialogs (the server's sn-confirm markup, see <c>ModalsView.cs</c>). One is shown at a time, later asks wait their turn; every ask is a
@@ -38,8 +38,8 @@ internal sealed partial class Modals
     /// <summary>An info dialog (one button, no cancel); the title is a key, the text a renderer so it follows the language.</summary>
     public static ModalSpec Info(string titleKey, Func<string> text) => new("info", titleKey, text, "Common.Close", Danger: false, HasCancel: false);
 
-    /// <summary>A confirm dialog with the given id prefix (<c>&lt;prefix&gt;-modal|-backdrop|-cancel|-confirm</c>).</summary>
-    public static ModalSpec Confirm(string prefix, string titleKey, Func<string> text, string confirmKey, bool danger) => new(prefix, titleKey, text, confirmKey, danger);
+    /// <summary>A confirm dialog with the given id prefix (<c>&lt;prefix&gt;-modal|-backdrop|-cancel|-confirm</c>); the cancel button reads <paramref name="cancelKey"/> (Cancel, or Close for a dialog whose "no" is just closing).</summary>
+    public static ModalSpec Confirm(string prefix, string titleKey, Func<string> text, string confirmKey, bool danger, string cancelKey = "Common.Cancel") => new(prefix, titleKey, text, confirmKey, danger, true, cancelKey);
 
     public static ModalSpec UpdateBusy = new("info", "Settings.UpdateBusy.Title", () => Loc.T("Settings.UpdateBusy.Text"), "Common.Close", Danger: false, HasCancel: false);
 

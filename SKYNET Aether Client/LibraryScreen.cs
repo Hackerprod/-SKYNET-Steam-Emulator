@@ -47,13 +47,15 @@ internal sealed class LibraryScreen
     private readonly Modals _modals;
     private readonly Action<string> _openDetail;   // the shell shows the game's detail screen
     private readonly Action _openOptions;          // the shell shows the Options screen (the strip's SERVER OPTIONS)
+    private readonly Action<string> _openFolder;   // opens a folder in the OS file manager (real: RelayCaStore.cs; no default, so a test cannot reach a real one)
 
     /// <summary>Raised (UI thread) on every server check trigger: start, launcher exit and the Check chip; the shell refreshes the account session with it.</summary>
     public event Action? CheckRequested;
 
     public LibraryScreen(GameIcons icons, Account account, AvatarImages avatars, ConfigWriter writer, ConfigWatcher watcher, GameUpdates updates, Modals modals, LaunchBridge bridge, PlayFlow flow,
-        CapturePanel capture, Action<string> openDetail, Action openOptions, Action invalidate, Action<Action> post, Action onPress)
+        CapturePanel capture, Action<string> openDetail, Action openOptions, Action invalidate, Action<Action> post, Action onPress, Action<string> openFolder)
     {
+        _openFolder = openFolder;
         _bridge = bridge;
         _flow = flow;
         _capture = capture;
@@ -77,6 +79,7 @@ internal sealed class LibraryScreen
             if (r != null) SetStatus(new LocText("Client.Status.Running", r.Name), false);
             _invalidate();
         });
+        _bridge.DiagChanged += () => _post(_invalidate);   // the card line of a diagnosed run
         _bridge.RunEnded += (run, code) =>
         {
             _post(() =>
@@ -91,6 +94,7 @@ internal sealed class LibraryScreen
                 }, true);
                 if (code == 1 && run.Failure is { } why)
                     _ = _modals.AskAsync(run.GameId, Modals.Info("Dlg.LaunchFailed", () => why.Display.Length > 0 ? why.Display : Loc.T("Dlg.UnknownError")));   // the launcher's own reason (an old launcher gives none: the short line stays)
+                _ = DiagRunUi.ShowAsync(_modals, run, _openFolder);   // a diagnosed run that ended with a problem: one dialog (nothing for any other run)
                 CheckServer();   // a launch that failed on the server is the moment the strip matters most
                 _invalidate();
             });
@@ -390,7 +394,7 @@ internal sealed class LibraryScreen
         else
             w.WriteLiteral("<div class=\"lib-card__initial\">" + E(game.Name.Length > 0 ? game.Name[..1].ToUpperInvariant() : "?") + "</div>");
         w.WriteLiteral("<div class=\"games-box-4\"><span class=\"ui-micro\">" + E(game.AppId == 0 ? Loc.T("Card.NoAppId") : Loc.T("Card.AppId", game.AppId))
-            + "</span><h2 class=\"games-heading\">" + E(name) + "</h2></div></div>");
+            + "</span><h2 class=\"games-heading\">" + E(name) + "</h2>" + (run != null ? DiagRunUi.CardLine(run, id) : "") + "</div></div>");
         if (running) w.WriteLiteral("<span class=\"ui-badge ui-badge--info\">" + E(Loc.T("Card.Running")) + "</span>");
         w.WriteLiteral("</div><div class=\"ui-action-row\">");
 

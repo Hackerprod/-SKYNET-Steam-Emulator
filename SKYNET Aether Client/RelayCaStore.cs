@@ -17,6 +17,15 @@ internal sealed class RelayCaStore : IRelayCa
     public int RemoveAll() => NetRelayCa.RemoveAll();
 }
 
+/// <summary>OPEN DIAGNOSTICS FOLDER: the folder in the OS file manager. The only place that starts Explorer; the screens take it as a constructor parameter without a default.</summary>
+internal static class ExplorerFolder
+{
+    public static void Open(string dir)
+    {
+        try { Process.Start(new ProcessStartInfo("explorer.exe", "\"" + dir + "\"") { UseShellExecute = false })?.Dispose(); } catch { /* nothing to open it with */ }
+    }
+}
+
 /// <summary>PLAY with the admin Emulation switch off and no recorder: the real Steam is asked to start the game, as the WPF launcher does.</summary>
 internal sealed class SteamShellStart : IShellStart
 {

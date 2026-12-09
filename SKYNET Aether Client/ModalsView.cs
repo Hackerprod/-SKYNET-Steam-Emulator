@@ -24,7 +24,7 @@ internal sealed partial class Modals
         {
             w.WriteLiteral("<button id=\"" + p + "-cancel\" class=\"sn-confirm__cancel\"");
             w.WriteEventAttribute("onclick", (Action)(() => { onPress(); Answer(false); }));
-            w.WriteLiteral(">" + E(Loc.T("Common.Cancel")) + "</button>");
+            w.WriteLiteral(">" + E(Loc.T(s.CancelKey)) + "</button>");
         }
         w.WriteLiteral("<button id=\"" + p + "-confirm\" class=\"sn-confirm__btn sn-confirm__btn--" + (s.Danger ? "danger" : "primary") + "\"");
         w.WriteEventAttribute("onclick", (Action)(() => { onPress(); Answer(true); }));
