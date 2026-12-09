@@ -38,6 +38,17 @@ internal static class Program
             return BootstrapMode.Run(rest);
         }
 
+        // plan-A17 S2 verification mode: exercises the real SKYNET.Hook.Bridge(.x86) and,
+        // through it, the real unchanged HookEntryPoint -- same bootstrap mechanics as
+        // "bootstrap" above, now pointed at the real bridge instead of S1's no-op stand-in.
+        // See BridgeMode.cs.
+        if (args.Length > 0 && args[0] == "bridge")
+        {
+            var rest = new string[args.Length - 1];
+            Array.Copy(args, 1, rest, 0, rest.Length);
+            return BridgeMode.Run(rest);
+        }
+
         string target = "", path = "createandinject", waitModule = "", outDir = "", extraArgs = ""; int seconds = 60; uint appId = 0; var child = false;
         for (int i = 0; i < args.Length; i++)
             switch (args[i])
