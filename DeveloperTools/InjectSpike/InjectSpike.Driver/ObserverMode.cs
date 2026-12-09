@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using SKYNET.Client.Diag;
 using SKYNET.Client.Models;
+using SKYNET.Client.Services;
 
 namespace InjectSpike.Driver
 {
