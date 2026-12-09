@@ -97,30 +97,6 @@ public class WorkshopModel : StatusPageModel
         return new JsonResult(new { success = ok, message = ok ? UiText.T("Msg.Admin.SteamCmdPathSaved") : UiText.Message(error), steamCmd = SteamCmdJson() });
     }
 
-    // Same server-side folder browser as the Dota path picker: names only, local paths, admin only.
-    public IActionResult OnGetBrowse(string? path)
-    {
-        Response.Headers["Cache-Control"] = "no-store";
-        if (!IsAdmin())
-        {
-            return Denied();
-        }
-
-        if (!AdminFileBrowser.TryBrowse(path, out var listing, out var error) || listing == null)
-        {
-            return new JsonResult(new { success = false, message = UiText.Message(error) }) { StatusCode = StatusCodes.Status400BadRequest };
-        }
-
-        return new JsonResult(new
-        {
-            success = true,
-            path = listing.Path,
-            parent = listing.Parent,
-            truncated = listing.Truncated,
-            entries = listing.Entries.Where(e => e.Type != "file").Select(e => new { name = e.Name, fullPath = e.FullPath, type = e.Type })
-        });
-    }
-
     public IActionResult OnGetFetchStatus()
     {
         Response.Headers["Cache-Control"] = "no-store";

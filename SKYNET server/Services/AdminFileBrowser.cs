@@ -1,10 +1,13 @@
+using SKYNET_server.Services.Localization;
+
 namespace SKYNET_server.Services;
 
 /// <summary>
-/// Server-side folder browser used by the admin page to pick the Dota 2 dota2.exe on the machine running the server.
-/// The capability is deliberate and admin-only (callers must check the admin session first). It only ever lists
-/// directory names and a file called dota2.exe; it never reads file contents, follows UNC/network paths or accepts
-/// anything but a fully qualified local path.
+/// Server-side folder/file browser behind the admin-only file explorer (the Dota install path picker, the first-run
+/// wizard's copy of it, and Workshop's steamcmd-path/import-folder folder pickers). The capability is deliberate and
+/// admin-gated (callers must check the admin or setup session first). It only ever lists directory names and, when an
+/// extension filter is given, file names matching it; it never reads file contents, follows UNC/network paths or
+/// accepts anything but a fully qualified local path.
 /// </summary>
 public static class AdminFileBrowser
 {
@@ -17,6 +20,10 @@ public static class AdminFileBrowser
         public string FullPath { get; init; } = string.Empty;
         /// <summary>drive, dir or file</summary>
         public string Type { get; init; } = "dir";
+        /// <summary>Files only.</summary>
+        public long? SizeBytes { get; init; }
+        /// <summary>Dirs and files.</summary>
+        public DateTime? ModifiedUtc { get; init; }
     }
 
     public sealed class Listing
@@ -118,7 +125,12 @@ public static class AdminFileBrowser
         }
     }
 
-    public static bool TryBrowse(string? path, out Listing? listing, out string error)
+    /// <param name="extensions">
+    /// Lower-case, no dot. Null/empty lists no file entries at all (dirs only, e.g. the tree's lazy-expand and
+    /// Workshop's folder picks). A non-empty set lists files whose extension is in the set (e.g. Dota/Setup pass
+    /// {"exe"} to show every *.exe in the folder; ValidateDotaExe still re-validates the submitted path server-side).
+    /// </param>
+    public static bool TryBrowse(string? path, out Listing? listing, out string error, IReadOnlySet<string>? extensions = null)
     {
         listing = null;
         error = string.Empty;
@@ -161,11 +173,14 @@ public static class AdminFileBrowser
         var truncated = false;
         try
         {
-            var names = new DirectoryInfo(full).EnumerateDirectories()
-                .Where(d => (d.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0)
-                .Select(d => d.Name)
-                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase);
-            foreach (var name in names)
+            // Sorting by Name only (no I/O) so the per-entry try/catch below is the first thing that touches each
+            // entry's own attributes/stat - one bad entry is then just omitted, not fatal to the rest of the listing.
+            // Residual limitation, not fixed here: EnumerateDirectories()'s own enumerator can still throw while
+            // advancing past a single malformed/ACL-restricted child *before* yielding it - that failure still hits
+            // the outer catch below and fails the whole listing, the same as today.
+            var dirs = new DirectoryInfo(full).EnumerateDirectories()
+                .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase);
+            foreach (var dir in dirs)
             {
                 if (entries.Count >= MaxEntries)
                 {
@@ -173,13 +188,53 @@ public static class AdminFileBrowser
                     break;
                 }
 
-                entries.Add(new Entry { Name = name, FullPath = Path.Combine(full, name), Type = "dir" });
+                try
+                {
+                    if ((dir.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0)
+                    {
+                        continue;
+                    }
+
+                    entries.Add(new Entry { Name = dir.Name, FullPath = dir.FullName, Type = "dir", ModifiedUtc = dir.LastWriteTimeUtc });
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+                {
+                    // this one entry's stat failed; it is just missing from the list, the rest of the listing still succeeds
+                }
             }
 
-            var exe = Path.Combine(full, ExeName);
-            if (File.Exists(exe))
+            if (extensions is { Count: > 0 })
             {
-                entries.Add(new Entry { Name = ExeName, FullPath = exe, Type = "file" });
+                var files = new DirectoryInfo(full).EnumerateFiles()
+                    .OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase);
+                foreach (var file in files)
+                {
+                    if (entries.Count >= MaxEntries)
+                    {
+                        truncated = true;
+                        break;
+                    }
+
+                    try
+                    {
+                        if ((file.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0)
+                        {
+                            continue;
+                        }
+
+                        var ext = file.Extension.Length > 0 ? file.Extension.TrimStart('.').ToLowerInvariant() : string.Empty;
+                        if (ext.Length == 0 || !extensions.Contains(ext))
+                        {
+                            continue;
+                        }
+
+                        entries.Add(new Entry { Name = file.Name, FullPath = file.FullName, Type = "file", SizeBytes = file.Length, ModifiedUtc = file.LastWriteTimeUtc });
+                    }
+                    catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+                    {
+                        // same per-entry isolation as directories, above
+                    }
+                }
             }
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
@@ -192,6 +247,37 @@ public static class AdminFileBrowser
         var parent = isRoot ? string.Empty : Directory.GetParent(full)?.FullName ?? string.Empty;
         listing = new Listing { Path = full, Parent = parent, Entries = entries, Truncated = truncated };
         return true;
+    }
+
+    /// <summary>
+    /// Shapes a browse request into the JSON the file-explorer component (<c>wwwroot/js/file-explorer.js</c>) expects:
+    /// on success, {success, path, parent, truncated, entries:[{name, fullPath, type, sizeBytes, modifiedUtc}]}; on
+    /// failure, {success:false, message} with the error already localized. Shared by the admin-gated
+    /// <c>/api/admin/fs/browse</c> endpoint and Setup's own setup-session-gated handler, so this shaping (and the
+    /// sizeBytes/modifiedUtc projection) exists exactly once even though there remain two call paths.
+    /// </summary>
+    public static (bool Success, object Payload) BrowseJson(string? path, IReadOnlySet<string>? extensions = null)
+    {
+        if (!TryBrowse(path, out var listing, out var error, extensions) || listing == null)
+        {
+            return (false, new { success = false, message = UiText.Message(error) });
+        }
+
+        return (true, new
+        {
+            success = true,
+            path = listing.Path,
+            parent = listing.Parent,
+            truncated = listing.Truncated,
+            entries = listing.Entries.Select(e => new
+            {
+                name = e.Name,
+                fullPath = e.FullPath,
+                type = e.Type,
+                sizeBytes = e.SizeBytes,
+                modifiedUtc = e.ModifiedUtc
+            })
+        });
     }
 
     /// <summary>

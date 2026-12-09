@@ -23,10 +23,10 @@
     <partial name="/Pages/Admin/Dota/_Items.cshtml" model="Model" />
     <partial name="/Pages/Admin/Dota/_Workshop.cshtml" model="Model" />
 
-    <partial name="_DotaBrowser" view-data="@(new ViewDataDictionary(ViewData) { { "Admin", true }, { "BrowseUrl", "?handler=Browse" } })" />
+    <partial name="_FileExplorer" view-data="@(new ViewDataDictionary(ViewData) { { "Admin", true }, { "BrowseUrl", "/api/admin/fs/browse" }, { "PickMode", "file" }, { "Ext", "exe" } })" />
 </div>
 
-<script src="~/js/dota-browser.js" asp-append-version="true"></script>
+<script src="~/js/file-explorer.js" asp-append-version="true"></script>
 <script>
     function reloadWithToast(message) {
         try { sessionStorage.setItem('adminToast', message || SN.t('Js.Admin.Common.Done')); } catch (e) { }
@@ -39,7 +39,7 @@
         } catch (e) { }
     })();
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') { closeDotaBrowse(); } // i18n-ignore: key name
+        if (e.key === 'Escape') { closeFileExplorer(); } // i18n-ignore: key name
     });
 
     // ---- Dota cards ----
@@ -81,19 +81,19 @@
         }
     }
 
-    // ---- Dota folder browser: wwwroot/js/dota-browser.js, markup Pages/Shared/_DotaBrowser.cshtml ----
+    // ---- Dota folder picker: wwwroot/js/file-explorer.js, markup Pages/Shared/_FileExplorer.cshtml ----
     function onDotaPathSet(data) {
         if (data && data.success) {
-            closeDotaBrowse();
+            closeFileExplorer();
             reloadWithToast(data.message);
         } else {
-            dotaBrowseError(data && data.message ? data.message : SN.t('Js.Admin.Dota.PathFailed'));
+            fxError(data && data.message ? data.message : SN.t('Js.Admin.Dota.PathFailed'));
         }
     }
 
 </script>
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/components/dota-browser.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/file-explorer.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/pages/admin-dota.css" asp-append-version="true" />
 }

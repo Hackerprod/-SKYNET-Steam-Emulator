@@ -165,7 +165,7 @@ public static partial class I18nWebSelfCheck
         {
             var browser = new Browser(http, lang, null);
             var wizard = browser.Get("/setup").Body;
-            check(browser.Cookies.ContainsKey(SetupGate.SessionCookieName) && wizard.Contains("id=\"startBtn\"") && wizard.Contains("id=\"adminForm\"") && wizard.Contains("id=\"dotaLoadItems\"") && wizard.Contains("id=\"dotaBrowse\"") && wizard.Contains("id=\"step-5\"") && !wizard.Contains("id=\"step-6\"") && !wizard.Contains("codeInput"), $"setup page ({lang}): opening it issues the setup session and shows the 5-step wizard (summary first), with no code field");
+            check(browser.Cookies.ContainsKey(SetupGate.SessionCookieName) && wizard.Contains("id=\"startBtn\"") && wizard.Contains("id=\"adminForm\"") && wizard.Contains("id=\"dotaLoadItems\"") && wizard.Contains("id=\"fxExplorer\"") && wizard.Contains("id=\"step-5\"") && !wizard.Contains("id=\"step-6\"") && !wizard.Contains("codeInput"), $"setup page ({lang}): opening it issues the setup session and shows the 5-step wizard (summary first), with no code field");
             var token = Token(wizard);
             var headers = new Dictionary<string, string> { ["X-Requested-With"] = "XMLHttpRequest", ["RequestVerificationToken"] = token };
             var validate = browser.Send(HttpMethod.Post, "/setup?handler=Validate", new Dictionary<string, string> { ["step"] = "admin", ["username"] = "ab", ["password"] = "x", ["confirm"] = "y" }, headers);

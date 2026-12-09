@@ -334,6 +334,14 @@
   <data name="Admin.Dota.Browse.Hint" xml:space="preserve"><value>Folders of the PC running this server. Look for steamapps\common\dota 2 beta\game\bin\win64.</value></data>
   <data name="Admin.Dota.Browse.UseThis" xml:space="preserve"><value>Use this</value></data>
   <data name="Js.Admin.Dota.NoneSelected" xml:space="preserve"><value>No dota2.exe selected.</value></data>
+  <data name="Admin.Explorer.Title" xml:space="preserve"><value>Browse</value></data>
+  <data name="Admin.Explorer.Hint" xml:space="preserve"><value>Folders and files of the PC running this server.</value></data>
+  <data name="Admin.Explorer.Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Admin.Explorer.Forward" xml:space="preserve"><value>Forward</value></data>
+  <data name="Admin.Explorer.Open" xml:space="preserve"><value>Open</value></data>
+  <data name="Admin.Explorer.SelectFolder" xml:space="preserve"><value>Select this folder</value></data>
+  <data name="Js.Admin.Explorer.ServerRoot" xml:space="preserve"><value>Server disks</value></data>
+  <data name="Js.Admin.Explorer.NoneSelected" xml:space="preserve"><value>No file selected.</value></data>
   <data name="Js.Admin.Dota.CatalogUpdated" xml:space="preserve"><value>Catalog updated.</value></data>
   <data name="Js.Admin.Dota.CatalogFailed" xml:space="preserve"><value>Could not update catalog.</value></data>
   <data name="Js.Admin.Dota.VersionSaved" xml:space="preserve"><value>ClientVersion saved.</value></data>

@@ -19,7 +19,7 @@
                         <p id="dotaExeText" class="dota-dota-exe-text-2">@(string.IsNullOrWhiteSpace(Model.DotaRoot) ? L["Admin.Dota.Install.NotConfigured"] : L["Admin.Dota.Install.NotFound"]) @L["Admin.Dota.Install.PressChange"]</p>
                     }
                 </div>
-                <button type="button" onclick="openDotaBrowse()" class="ui-btn ui-btn--outline ui-btn--lg dota-change">@L["Admin.Dota.Install.Change"]</button>
+                <button type="button" onclick="openFileExplorer()" class="ui-btn ui-btn--outline ui-btn--lg dota-change">@L["Admin.Dota.Install.Change"]</button>
             </div>
             @if (Model.DotaExeFound)
             {

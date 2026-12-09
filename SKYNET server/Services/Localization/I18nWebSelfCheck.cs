@@ -310,6 +310,7 @@ public static partial class I18nWebSelfCheck
         app.MapLegacyRoutes();
         app.MapRazorPages();
         Updates.ContentClientApi.Map(app.MapGroup("/api"));
+        app.MapGroup("/api").MapFileExplorer();
         // What a request thread sees: both cultures, formatted values, and the same from a task started inside the request.
         app.MapGet("/_probe", async () =>
         {
