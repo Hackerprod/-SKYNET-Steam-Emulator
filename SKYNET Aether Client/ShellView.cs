@@ -25,6 +25,7 @@ internal sealed class ShellView : UiComponent
 
     private readonly string _css;
     private readonly Account _account;
+    private readonly ConfigWriter _writer;
     private readonly LibraryScreen _library;
     private readonly UsersScreen _users;
     private readonly AdminScreen _admin;
@@ -32,9 +33,11 @@ internal sealed class ShellView : UiComponent
     private bool _langOpen;                    // the language menu body is emitted only while open (the engine does not hide a closed details)
     private bool _navOpen;                     // the mobile drawer
 
-    public ShellView(GameIcons icons, Account account, AvatarImages avatars)
+    /// <param name="stopWatcher">Cancelled by <see cref="Program"/> after the window closed: ends the config.json poll.</param>
+    public ShellView(GameIcons icons, Account account, AvatarImages avatars, ConfigWriter writer, CancellationToken stopWatcher)
     {
         _account = account;
+        _writer = writer;
         var sb = new StringBuilder();
         foreach (var f in CssFiles)
             sb.Append(File.ReadAllText(Path.Combine(Program.BaseDir, "css", f))).Append('\n');
@@ -44,7 +47,14 @@ internal sealed class ShellView : UiComponent
         // Posting through it queues the work for the UI thread (never inline) and, once the window is gone, drops it.
         var ui = SynchronizationContext.Current ?? throw new InvalidOperationException("The window thread has no UI synchronization context.");
         Action onPress = () => { _langOpen = false; };
-        _library = new LibraryScreen(icons, account, avatars, StateHasChanged, work => ui.Post(_ => work(), null), onPress);
+        var watcher = new ConfigWatcher();
+        _library = new LibraryScreen(icons, account, avatars, writer, watcher, StateHasChanged, work => ui.Post(_ => work(), null), onPress);
+        // A write that worked: its own stamp is known (no second reload from the poll) and the library reads the file once (games only).
+        writer.Applied += o => { if (o.Ok) { watcher.Known = (o.StampTicks, o.StampLength); _library.Reload(ownWrite: true); } StateHasChanged(); };
+        writer.NoticeChanged += StateHasChanged;
+        _ = watcher.RunAsync(() => _library.Reload(ownWrite: false), stopWatcher);
+        if (Lang.DetectedToSave is { } detected)   // a first run: the launcher saves the detected language once; so do we (nothing the user did: no notice)
+            _ = writer.WriteAsync(c => { if (string.IsNullOrWhiteSpace(c.UiLanguage)) c.UiLanguage = detected; }, silent: true);
         _users = new UsersScreen(account, avatars, onPress, _library.GameName);
         _admin = new AdminScreen(account, avatars, onPress);
         _library.CheckRequested += account.Refresh;   // the strip's triggers (launcher exit, CHECK) also refresh the presence session
@@ -98,6 +108,13 @@ internal sealed class ShellView : UiComponent
         w.WriteLiteral(" aria-label=\"" + E(Loc.T("Client.Menu.Open")) + "\"><i class=\"fas fa-bars shell-icon\"></i></button></div></header>");
 
         w.WriteLiteral("<main id=\"main-scroll\" class=\"shell-main\"><div class=\"shell-content\">");
+        if (_writer.Notice is { } notice && notice.Display.Length > 0)
+        {
+            // The one line a failed (or refused) config write leaves; closed by its button, cleared by the next good write.
+            w.WriteLiteral("<div class=\"ui-alert ui-alert--danger\"><div class=\"ui-action-row\"><span class=\"ui-note\">" + E(notice.Display) + "</span>");
+            Press(w, "button", "cfg-notice-close", "ui-btn ui-btn--outline ui-btn--md", _writer.ClearNotice);
+            w.WriteLiteral(">" + E(Loc.T("Common.Close")) + "</button></div></div>");
+        }
         switch (current)
         {
             case Screen.Stats:
@@ -111,6 +128,7 @@ internal sealed class ShellView : UiComponent
         w.WriteLiteral("</div></main>");
 
         Drawer(w, signedIn, userName);
+        _library.RenderRemoveModal(w);
         w.WriteLiteral("</body>");
     }
 
@@ -148,6 +166,13 @@ internal sealed class ShellView : UiComponent
     /// <summary>Opens the server's login page in the default browser and refreshes the session; the presence loop notices the login.</summary>
     private void Login() => _account.Login(_library.FallbackUrl("login"));
 
+    /// <summary>Applies the language live and stores it as the launcher's <c>uiLanguage</c> (choosing is storing, also for the detected one). A write that fails leaves the language applied and shows the notice.</summary>
+    private void ChooseLanguage(string code)
+    {
+        Loc.SetLanguage(code);
+        _ = _writer.WriteAsync(c => c.UiLanguage = code);
+    }
+
     /// <summary>Language, as the server's _LangMenu: details.sn-lang.shell-lang > summary + the menu div (emitted only while open, see _langOpen).</summary>
     private void LanguageMenu(MarkupWriter w)
     {
@@ -160,7 +185,7 @@ internal sealed class ShellView : UiComponent
             w.WriteLiteral("<div id=\"lang-menu\" class=\"sn-lang-menu\">");
             foreach (var code in Loc.Languages)
             {
-                Press(w, "a", "lang-opt-" + LibraryScreen.Id(code), "sn-lang-opt", () => Loc.SetLanguage(code));
+                Press(w, "a", "lang-opt-" + LibraryScreen.Id(code), "sn-lang-opt", () => ChooseLanguage(code));
                 w.WriteLiteral(" lang=\"" + E(code) + "\"" + (code == Loc.Language ? " aria-current=\"true\"" : "") + ">" + E(Loc.NativeName(code)) + "</a>");
             }
             w.WriteLiteral("</div>");
@@ -193,7 +218,7 @@ internal sealed class ShellView : UiComponent
             + "<i class=\"fas fa-globe shell-icon-gap\" aria-hidden=\"true\"></i>" + E(Loc.T("Client.Lang.Label")) + "</p><div class=\"sn-lang-grid\">");
         foreach (var code in Loc.Languages)
         {
-            Press(w, "a", "drawer-lang-" + LibraryScreen.Id(code), "sn-lang-opt sn-lang-opt-box", () => Loc.SetLanguage(code), keepDrawer: true);
+            Press(w, "a", "drawer-lang-" + LibraryScreen.Id(code), "sn-lang-opt sn-lang-opt-box", () => ChooseLanguage(code), keepDrawer: true);
             w.WriteLiteral(" lang=\"" + E(code) + "\"" + (code == Loc.Language ? " aria-current=\"true\"" : "") + ">" + E(Loc.NativeName(code)) + "</a>");
         }
         w.WriteLiteral("</div></div>");

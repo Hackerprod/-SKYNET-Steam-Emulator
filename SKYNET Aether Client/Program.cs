@@ -21,6 +21,8 @@ internal static class Program
         var icons = new GameIcons();
         var avatars = new AvatarImages();
         var account = new Account(avatars);
+        var writer = new ConfigWriter();
+        using var stopWatcher = new CancellationTokenSource();
         var options = new UiHostOptions
         {
             Title = SKYNET.Client.Services.Loc.T("Client.WindowTitle"),
@@ -39,7 +41,8 @@ internal static class Program
                     ? File.ReadAllBytes(path) : null;
             },
         };
-        var exit = WindowsUiApplication.Run(() => new ShellView(icons, account, avatars), options);
+        var exit = WindowsUiApplication.Run(() => new ShellView(icons, account, avatars, writer, stopWatcher.Token), options);
+        stopWatcher.Cancel();
         account.Shutdown();   // the launcher session goes offline (the server's presence timeout covers a crash)
         return exit;
     }

@@ -12,7 +12,7 @@ internal enum ServerState { SignedIn, NotLoggedIn, Unreachable, NotFound, Error,
 internal sealed record ServerStatusResult(
     ServerState State, string Url, string ConfiguredUrl, bool FoundByDiscovery, string? UserName, bool IsAdmin, string? LoginUrl, int DiscoveryPort, LocText? Detail);
 
-/// <summary>The launcher's config.json read the way the library screen does: read-only, never saved.</summary>
+/// <summary>The launcher's config.json read the way the library screen does: opened with ReadWrite|Delete sharing so it never blocks a writer. This reads only; writes are ConfigWriter's.</summary>
 internal static class ConfigFile
 {
     public static AppConfig Load(string path)

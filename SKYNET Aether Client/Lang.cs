@@ -6,10 +6,15 @@ namespace SKYNET.Aether.Client;
 /// <summary>
 /// Interface language, resolved the way the launcher does at start-up: the built-in English and Spanish tables plus the drop-in packs
 /// of the LAUNCHER's <c>languages</c> folder (the client ships none), then the language stored in config.json (<c>uiLanguage</c>), else the
-/// Windows display language. Read-only: a never-chosen language is detected in memory and not saved (this client does not write the config).
+/// Windows display language. This class only reads: a never-chosen language is applied in memory
+/// and, when config.json exists with an empty <c>uiLanguage</c>, <see cref="DetectedToSave"/> carries the detected code for the shell to store (the
+/// launcher does the same at its first start); the client never creates config.json for it.
 /// </summary>
 internal static class Lang
 {
+    /// <summary>The detected language code to store once (config.json exists, <c>uiLanguage</c> empty), else null.</summary>
+    public static string? DetectedToSave { get; private set; }
+
     public static void Init()
     {
         var launcher = LaunchBridge.FindLauncher();
@@ -20,7 +25,11 @@ internal static class Lang
         try
         {
             var path = Path.Combine(ConfigStore.RootDir, "config.json");
-            if (File.Exists(path)) stored = ConfigFile.Load(path).UiLanguage;
+            if (File.Exists(path))
+            {
+                stored = ConfigFile.Load(path).UiLanguage;
+                if (string.IsNullOrWhiteSpace(stored)) DetectedToSave = Loc.Detect(CultureInfo.CurrentUICulture);
+            }
         }
         catch { /* an unreadable config: the library screen reports it; the language falls back to the system one */ }
 

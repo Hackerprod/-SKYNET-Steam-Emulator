@@ -7,8 +7,9 @@ using SKYNET.Client.Services;
 namespace SKYNET.Aether.Client;
 
 /// <summary>
-/// The library screen: games from the launcher's config.json (read-only), sort, PLAY/STOP, one status line. It renders into the shell's
-/// markup and asks the shell for a re-render through <c>invalidate</c>; every text is a Loc key rendered at draw time.
+/// The library screen: games from the launcher's config.json (read here, changed only through <see cref="ConfigWriter"/>: sort, remove), sort,
+/// PLAY/STOP, one status line. It renders into the shell's markup and asks the shell for a re-render through <c>invalidate</c>; every text is a Loc key
+/// rendered at draw time.
 /// <para>
 /// Threading: all screen state is touched on the UI thread only (constructor, render, click handlers and the work posted back with
 /// <c>post</c>); background threads (launcher exit and report events, the server probe) do their I/O and post the result. So the screen
@@ -22,8 +23,11 @@ internal sealed class LibraryScreen
     private readonly Action _invalidate;
     private readonly Action<Action> _post;   // runs the action on the UI thread; safe from any thread, never inline
     private List<GameEntry> _games = new();
-    private string _sortMode = "Recent";   // "Recent" | "Name"
+    private string _sortMode = "RecentlyPlayed";   // the persisted values the launcher reads: RecentlyPlayed | Name | DateAdded | AppId
     private bool _descending = true;
+    private LocText? _configError;   // why config.json could not be read (or a note about it); cleared by the next clean read, separate from launch messages
+    private string? _removeId;       // the game whose remove confirmation is open
+    private int _reloadSeq;          // only the newest reload applies (an older read may finish later)
     private LocText? _status;
     private bool _statusIsError;
     private ServerStatusResult? _server;   // null until the first check ends
@@ -33,12 +37,16 @@ internal sealed class LibraryScreen
     private readonly Action _onPress;   // the shell's "a pressable was pressed" hook (closes its language menu)
     private readonly Account _account;
     private readonly AvatarImages _avatars;
+    private readonly ConfigWriter _writer;
+    private readonly ConfigWatcher _watcher;
 
     /// <summary>Raised (UI thread) on every server check trigger: start, launcher exit and the Check chip; the shell refreshes the account session with it.</summary>
     public event Action? CheckRequested;
 
-    public LibraryScreen(GameIcons icons, Account account, AvatarImages avatars, Action invalidate, Action<Action> post, Action onPress)
+    public LibraryScreen(GameIcons icons, Account account, AvatarImages avatars, ConfigWriter writer, ConfigWatcher watcher, Action invalidate, Action<Action> post, Action onPress)
     {
+        _writer = writer;
+        _watcher = watcher;
         _onPress = onPress;
         _account = account;
         _avatars = avatars;
@@ -46,7 +54,7 @@ internal sealed class LibraryScreen
         _invalidate = invalidate;
         _post = post;
 
-        ApplyConfig(ReadConfig());
+        ApplyConfig(ReadConfig(), applySort: true);
         _bridge.RunChanged += () => _post(() =>
         {
             var r = _bridge.RunningAny();
@@ -55,10 +63,9 @@ internal sealed class LibraryScreen
         });
         _bridge.RunEnded += (run, code) =>
         {
-            var config = ReadConfig();   // pool thread: the launcher saved LastPlayedUtc, so re-read to make "Recent" current
             _post(() =>
             {
-                ApplyConfig(config);
+                Reload(ownWrite: false);   // the launcher saved LastPlayedUtc: re-read to make "Recently played" current
                 if (code == 0) SetStatus(new LocText("Client.Status.Exited", run.Name), false);
                 else SetStatus(code switch
                 {
@@ -104,21 +111,33 @@ internal sealed class LibraryScreen
     /// <summary>config.json of the launcher (the same file the launcher we start reads).</summary>
     private static string ConfigPath() => Path.Combine(ConfigStore.RootDir, "config.json");
 
-    private sealed record ConfigRead(List<GameEntry> Games, LocText? Error);
+    /// <param name="Failed">The read did not work: <c>Error</c> is why, and nothing else of the record is meaningful (the screen keeps its last good data).</param>
+    /// <param name="Error">With a good read: a note about the file (not found, entries skipped).</param>
+    /// <param name="Stamp">config.json's stamp taken just before the read.</param>
+    private sealed record ConfigRead(bool Failed, List<GameEntry> Games, LocText? Error, string SortMode, bool Descending, (long, long) Stamp);
 
-    /// <summary>Read-only load (ConfigStore.Load is not used: it saves a default file when none exists). Touches no screen state: callable from any thread.</summary>
+    private static readonly string[] SortModes = { "RecentlyPlayed", "Name", "DateAdded", "AppId" };
+
+    /// <summary>
+    /// Read-only load (ConfigStore.Load is not used: it saves a default file when none exists). Touches no screen state: callable from any thread.
+    /// An IOException or a vanished file (the instant of a launcher's File.Replace) is retried once after about 50 ms before it is reported.
+    /// </summary>
     private static ConfigRead ReadConfig()
     {
-        List<GameEntry> games = new();
-        LocText? error = null;
-        try
+        var stamp = ConfigStore.Stamp();
+        for (var attempt = 0; ; attempt++)
         {
-            var path = ConfigPath();
-            if (!File.Exists(path)) error = new LocText("Client.Config.NotFound");
-            else
+            try
             {
+                var path = ConfigPath();
+                if (!File.Exists(path))
+                {
+                    if (attempt == 0) { Thread.Sleep(50); continue; }
+                    return new ConfigRead(false, new List<GameEntry>(), new LocText("Client.Config.NotFound"), "RecentlyPlayed", true, stamp);
+                }
                 var cfg = ConfigFile.Load(path);
                 // Tolerate a hand-edited file: skip null entries and entries without an id, keep the first of duplicate ids.
+                var games = new List<GameEntry>();
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var skipped = 0;
                 foreach (var g in cfg.Games ?? new List<GameEntry>())
@@ -128,20 +147,52 @@ internal sealed class LibraryScreen
                     g.ExecutablePath ??= "";
                     games.Add(g);
                 }
-                if (skipped > 0) error = new LocText(skipped == 1 ? "Client.Config.Skipped.one" : "Client.Config.Skipped.other", skipped);
+                var note = skipped == 0 ? null : new LocText(skipped == 1 ? "Client.Config.Skipped.one" : "Client.Config.Skipped.other", skipped);
+                var mode = SortModes.Contains(cfg.LibrarySortMode) ? cfg.LibrarySortMode : "RecentlyPlayed";   // unknown value = recently played, as the launcher
+                return new ConfigRead(false, games, note, mode, cfg.LibrarySortDescending, stamp);
+            }
+            catch (IOException) when (attempt == 0) { Thread.Sleep(50); }
+            catch (Exception ex)
+            {
+                return new ConfigRead(true, new List<GameEntry>(), new LocText("Client.Config.Unreadable", ex.Message + " [" + ConfigStore.RootDir + "]"), "RecentlyPlayed", true, stamp);
             }
         }
-        catch (Exception ex) { error = new LocText("Client.Config.Unreadable", ex.Message); }
-
-        return new ConfigRead(games, error);
     }
 
-    /// <summary>UI thread only.</summary>
-    private void ApplyConfig(ConfigRead read)
+    /// <summary>
+    /// UI thread only. A failed read changes only <c>_configError</c> (the games and the sort of the last good read stay) and makes the watcher retry on its
+    /// next tick; a clean read replaces the games, sets the error line to its own note (null when none) and remembers the stamp.
+    /// <paramref name="applySort"/>: take the persisted sort fields too (see <see cref="Reload"/>).
+    /// </summary>
+    private void ApplyConfig(ConfigRead read, bool applySort)
     {
+        if (read.Failed) { _configError = read.Error; _watcher.Invalidate(); return; }
         _games = read.Games;
         foreach (var g in read.Games) _icons.Set(g.Id, g.IconPng);
-        if (read.Error != null) SetStatus(read.Error, true);
+        _configError = read.Error;
+        _watcher.Known = read.Stamp;
+        if (applySort) { _sortMode = read.SortMode; _descending = read.Descending; }
+    }
+
+    /// <summary>
+    /// Re-reads config.json on the pool and applies it on the UI thread (only the newest request applies). A reload that follows the client's own write
+    /// (<paramref name="ownWrite"/>) applies the games only, never the sort fields: the screen already holds the newest press and a later write may still be
+    /// queued. Any other reload (a launched game ended, the file changed on disk) applies the persisted sort only while no write is pending; then the file is
+    /// the truth and the "not saved" notice is cleared. UI thread.
+    /// </summary>
+    public void Reload(bool ownWrite)
+    {
+        _ = ReloadAsync(ownWrite, ++_reloadSeq);
+    }
+
+    private async Task ReloadAsync(bool ownWrite, int seq)
+    {
+        var read = await Task.Run(ReadConfig);
+        if (seq != _reloadSeq) return;
+        var applySort = !ownWrite && _writer.Pending == 0;
+        ApplyConfig(read, applySort);
+        if (applySort && !read.Failed) _writer.ClearNotice();
+        _invalidate();
     }
 
     private void SetStatus(LocText? text, bool error) { _status = text; _statusIsError = error; }
@@ -156,10 +207,39 @@ internal sealed class LibraryScreen
 
     private IEnumerable<GameEntry> Sorted()
     {
+        // The launcher's SortGames, mode by mode.
         var g = _games.AsEnumerable();
-        if (_sortMode == "Name")
-            return _descending ? g.OrderByDescending(x => x.Name, StringComparer.OrdinalIgnoreCase) : g.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase);
-        return _descending ? g.OrderByDescending(x => x.LastPlayedUtc ?? x.AddedUtc) : g.OrderBy(x => x.LastPlayedUtc ?? x.AddedUtc);
+        return _sortMode switch
+        {
+            "Name" => _descending ? g.OrderByDescending(x => x.Name, StringComparer.OrdinalIgnoreCase) : g.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase),
+            "DateAdded" => _descending ? g.OrderByDescending(x => x.AddedUtc) : g.OrderBy(x => x.AddedUtc),
+            "AppId" => _descending ? g.OrderByDescending(x => x.AppId) : g.OrderBy(x => x.AppId),
+            _ => _descending ? g.OrderByDescending(x => x.LastPlayedUtc ?? x.AddedUtc) : g.OrderBy(x => x.LastPlayedUtc ?? x.AddedUtc),
+        };
+    }
+
+    /// <summary>Sort press: the order changes at once, then the absolute mode and direction are written (a failed write leaves the order and shows the notice).</summary>
+    private void SetSort(string mode, bool descending)
+    {
+        Update(() => { _sortMode = mode; _descending = descending; });
+        _ = _writer.WriteAsync(c => { c.LibrarySortMode = mode; c.LibrarySortDescending = descending; });
+    }
+
+    private void AskRemove(string id) => Update(() => _removeId = id);
+
+    private void CancelRemove() => Update(() => _removeId = null);
+
+    /// <summary>Confirmed: the game leaves config.json; on success its diagnostic bundles go too (as the launcher) and the icon is forgotten. On failure the game stays and the notice says why.</summary>
+    private async Task ConfirmRemoveAsync()
+    {
+        var id = _removeId;
+        _removeId = null;
+        _invalidate();
+        if (id is null) return;
+        var outcome = await _writer.WriteAsync(c => c.Games.RemoveAll(g => g.Id == id));
+        if (!outcome.Ok) return;
+        _icons.Set(id, null);
+        await Task.Run(() => SKYNET.Client.Diag.DiagBundles.DeleteFor(id));
     }
 
     private static string E(string s) => WebUtility.HtmlEncode(s);
@@ -195,13 +275,17 @@ internal sealed class LibraryScreen
         w.WriteLiteral("<header class=\"ui-card ui-hero\"><div class=\"ui-hero__glow\"></div><div class=\"games-stack\"><div class=\"games-box-2\">"
             + "<span class=\"ui-pill ui-pill--accent\">" + E(Loc.T("Client.Library.Eyebrow")) + "</span><h1 class=\"ui-hero-title\">" + E(Loc.T("Library.Title"))
             + "</h1><p class=\"ui-note games-subtitle\">" + count + "</p></div><div class=\"games-row\">");
-        Chip(w, "sort-recent", Loc.T("Library.Sort.Recent"), _sortMode == "Recent", () => Update(() => _sortMode = "Recent"));
-        Chip(w, "sort-name", Loc.T("Library.Sort.Name"), _sortMode == "Name", () => Update(() => _sortMode = "Name"));
-        Chip(w, "sort-dir", Loc.T(_descending ? "Client.Sort.Desc" : "Client.Sort.Asc"), false, () => Update(() => _descending = !_descending));
+        Chip(w, "sort-recent", Loc.T("Library.Sort.Recent"), _sortMode == "RecentlyPlayed", () => SetSort("RecentlyPlayed", _descending));
+        Chip(w, "sort-name", Loc.T("Library.Sort.Name"), _sortMode == "Name", () => SetSort("Name", _descending));
+        Chip(w, "sort-date", Loc.T("Library.Sort.DateAdded"), _sortMode == "DateAdded", () => SetSort("DateAdded", _descending));
+        Chip(w, "sort-appid", Loc.T("Library.Sort.AppId"), _sortMode == "AppId", () => SetSort("AppId", _descending));
+        Chip(w, "sort-dir", Loc.T(_descending ? "Client.Sort.Desc" : "Client.Sort.Asc"), false, () => SetSort(_sortMode, !_descending));
         w.WriteLiteral("</div></div></header>");
 
         w.WriteLiteral("<div class=\"ui-section-head\"><div><h2 class=\"ui-title\">" + E(Loc.T("Library.Title")) + "</h2><p class=\"ui-summary-line\">" + count + "</p></div></div>");
         ServerStrip(w);
+        if (_configError is not null && _configError.Display.Length > 0)
+            w.WriteLiteral("<div class=\"ui-alert ui-alert--danger\">" + E(_configError.Display) + "</div>");
         if (_status is not null && _status.Display.Length > 0)
             w.WriteLiteral(_statusIsError ? "<div class=\"ui-alert ui-alert--danger\">" + E(_status.Display) + "</div>" : "<p class=\"ui-note\">" + E(_status.Display) + "</p>");
 
@@ -327,9 +411,33 @@ internal sealed class LibraryScreen
         {
             w.WriteLiteral("<button id=\"stop-" + id + "\" class=\"ui-btn ui-btn--danger ui-btn--md ui-btn--action ui-btn--dims\" disabled>" + E(Loc.T("Card.Stop")) + "</button>");
         }
+        // Remove: the server's icon-button pair (as the drawer's sign-out); the launcher has the same X on every card and no "running" check.
+        w.WriteLiteral("<button id=\"remove-" + id + "\" class=\"ui-icon-btn ui-icon-frame\" title=\"" + E(Loc.T("Common.Remove")) + "\" aria-label=\"" + E(Loc.T("Common.Remove")) + "\"");
+        w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); AskRemove(game.Id); }));
+        w.WriteLiteral("><i class=\"fas fa-times shell-icon\"></i></button>");
         w.WriteLiteral("</div>");
         if (stopReason is not null) w.WriteLiteral("<p class=\"ui-hint\">" + E(stopReason.Display) + "</p>");
         w.WriteLiteral("</div></article>");
+    }
+
+    /// <summary>
+    /// The remove confirmation in the server's confirm markup (_Layout.cshtml snConfirm, shell.css .sn-confirm*), emitted at the shell root only while
+    /// open (the server toggles is-hidden). A press on the backdrop cancels, as on the server.
+    /// </summary>
+    public void RenderRemoveModal(MarkupWriter w)
+    {
+        if (_removeId is null) return;
+        var game = _games.FirstOrDefault(g => g.Id == _removeId);
+        var name = game is null ? "" : game.Name.Length > 0 ? game.Name : Loc.T("Card.Unnamed");
+        w.WriteLiteral("<div id=\"remove-modal\" class=\"sn-confirm\"><div id=\"remove-backdrop\" class=\"ui-modal__backdrop\"");
+        w.WriteEventAttribute("onclick", (Action)CancelRemove);
+        w.WriteLiteral("></div><div class=\"ui-modal__center\"><div class=\"ui-card sn-confirm__dialog\"><div class=\"sn-confirm__head\"><div class=\"sn-confirm__icon\"></div>"
+            + "<h3 class=\"sn-confirm__title\">" + E(Loc.T("Remove.Title")) + "</h3></div><p class=\"ui-note sn-confirm__msg\">" + E(Loc.T("Remove.Text", name))
+            + "</p><div class=\"sn-confirm__actions\"><button id=\"remove-cancel\" class=\"sn-confirm__cancel\"");
+        w.WriteEventAttribute("onclick", (Action)CancelRemove);
+        w.WriteLiteral(">" + E(Loc.T("Common.Cancel")) + "</button><button id=\"remove-confirm\" class=\"sn-confirm__btn sn-confirm__btn--danger\"");
+        w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _ = ConfirmRemoveAsync(); }));
+        w.WriteLiteral(">" + E(Loc.T("Common.Remove")) + "</button></div></div></div></div>");
     }
 
     private void Play(GameEntry game)

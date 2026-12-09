@@ -34,7 +34,7 @@
     <ProjectReference Include="$(AetherEngineRoot)\bindings\dotnet\src\AetherUI.Windows\AetherUI.Windows.csproj" />
   </ItemGroup>
 
-  <!-- Launcher config POCOs and JSON options, linked (read side only; this client never saves). -->
+  <!-- Launcher config POCOs, JSON options and ConfigStore (the client reads config.json itself and writes it only through ConfigStore.Mutate, under config.json.lock), linked. -->
   <ItemGroup>
     <Compile Include="$(LauncherRoot)Models\GameEntry.cs" Link="Linked\GameEntry.cs" />
     <Compile Include="$(LauncherRoot)Models\GameIniSettings.cs" Link="Linked\GameIniSettings.cs" />
@@ -49,6 +49,16 @@
     <Compile Include="$(LauncherRoot)Services\ServerDiscovery.cs" Link="Linked\ServerDiscovery.cs" />
     <Compile Include="$(LauncherRoot)Models\UserSession.cs" Link="Linked\UserSession.cs" />
     <Compile Include="$(LauncherRoot)Models\AdminOverview.cs" Link="Linked\AdminOverview.cs" />
+  </ItemGroup>
+
+  <!-- Diagnostic bundles: DiagBundles.DeleteFor removes a removed game's bundles and dump (the same code the launcher runs), WPF-free. -->
+  <ItemGroup>
+    <Compile Include="$(LauncherRoot)Services\Diag\DiagBundle.cs" Link="Linked\DiagBundle.cs" />
+    <Compile Include="$(LauncherRoot)Services\Diag\DiagDump.cs" Link="Linked\DiagDump.cs" />
+    <Compile Include="$(LauncherRoot)Services\Diag\RunVerdict.cs" Link="Linked\RunVerdict.cs" />
+    <Compile Include="$(LauncherRoot)Services\Diag\DiagThresholds.cs" Link="Linked\DiagThresholds.cs" />
+    <Compile Include="$(LauncherRoot)Services\Diag\DiagUtil.cs" Link="Linked\DiagUtil.cs" />
+    <Compile Include="$(LauncherRoot)Services\Diag\DiagNative.cs" Link="Linked\DiagNative.cs" /> <!-- P/Invoke only; DiagDump needs it -->
   </ItemGroup>
 
   <!-- Localization: the launcher's Loc, LocText (inside Loc.cs) and string tables, WPF-free. The client keeps no language of its own. -->
