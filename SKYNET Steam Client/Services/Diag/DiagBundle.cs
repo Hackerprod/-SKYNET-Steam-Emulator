@@ -162,6 +162,7 @@ public static class DiagBundles
     /// <summary>Removes every bundle and the dump of a game (the game was removed from the library).</summary>
     public static void DeleteFor(string gameId)
     {
+        if (string.IsNullOrEmpty(gameId)) return;   // an empty id would match bundles whose run.json has no game id
         try
         {
             DiagDump.DeleteFor(gameId);

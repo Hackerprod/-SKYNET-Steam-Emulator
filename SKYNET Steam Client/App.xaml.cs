@@ -356,7 +356,7 @@ public partial class App : Application
             {
                 if (url != null) c.ServerUrl = url;
                 var g = gameId == null ? null : c.Games.FirstOrDefault(x => x.Id == gameId);   // a game the client removed meanwhile is not found
-                if (g != null) { g.LastPlayedUtc = at; if (g.AppId == 0) g.AppId = appId; }
+                if (g != null) { g.LastPlayedUtc = at; if (appId != 0 && g.AppId != appId) g.AppId = appId; }   // the resolved AppId (steam_appid.txt wins), as the old whole-file Save stored it
             }));
             if (!r.Ok) LogToFile($"config not saved: {r.Status} {r.Message}");
         }

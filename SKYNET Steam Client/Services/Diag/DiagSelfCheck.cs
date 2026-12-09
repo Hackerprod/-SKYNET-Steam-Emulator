@@ -264,7 +264,38 @@ internal static partial class DiagSelfCheck
         Check(DiagBundles.NewestFor("game3") != null && DiagBundles.NewestFor("nobody") == null, "bundles: the newest folder of a game is found");
         DiagBundles.DeleteFor("game3");
         Check(DiagBundles.NewestFor("game3") == null, "bundles: removing a game removes its bundles");
+        DumpIds();
         DiagBundles.RootOverride = Path.Combine(_work, "diagnostics");
+    }
+
+    /// <summary>The dump folder id rule: only a plain folder name inside dumps passes; a rejected id writes nothing and deletes nothing, and a valid id removes only its own dump.</summary>
+    private static void DumpIds()
+    {
+        var root = DiagBundles.RootDir;
+        var victim = Path.Combine(_work, "victim");
+        Directory.CreateDirectory(victim);
+        File.WriteAllText(Path.Combine(victim, "keep.txt"), "keep");
+        var otherDump = Path.Combine(root, DiagBundles.DumpFolder, "abc");
+        Directory.CreateDirectory(otherDump);
+        File.WriteAllText(Path.Combine(otherDump, "hang.dmp"), "other");
+        var bad = new[] { "", ".", "..", @"..\..\victim", @"..\victim", victim, "a\\b", "a/b", "x:y", "abc.", "abc ", "abc..", new string('z', 300) };
+        foreach (var id in bad)
+        {
+            var shown = id.Length > 40 ? id.Substring(0, 12) + "...(" + id.Length + ")" : id;
+            Check(DiagDump.FolderFor(id) == null && DiagDump.PathFor(id) == null, "dump id: '" + shown + "' is rejected");
+            DiagDump.DeleteFor(id);
+            DiagBundles.DeleteFor(id);
+            Check(DiagDump.Write(0, id).Contains("invalid game id"), "dump id: '" + shown + "' writes nothing");
+        }
+        Check(Directory.Exists(victim) && File.ReadAllText(Path.Combine(victim, "keep.txt")) == "keep" && File.Exists(Path.Combine(otherDump, "hang.dmp")) && Directory.Exists(Path.Combine(root, DiagBundles.DumpFolder)),
+            "dump id: nothing outside this game's own folder was deleted by a rejected id");
+        var folder = DiagDump.FolderFor("game-A_1");
+        Check(folder != null && string.Equals(Path.GetDirectoryName(folder), Path.GetFullPath(Path.Combine(root, DiagBundles.DumpFolder)), StringComparison.OrdinalIgnoreCase) && DiagDump.PathFor("game-A_1") == Path.Combine(folder!, "hang.dmp"), "dump id: a plain id maps to its own folder in dumps");
+        Directory.CreateDirectory(folder!);
+        File.WriteAllText(Path.Combine(folder!, "hang.dmp"), "mine");
+        DiagBundles.DeleteFor("game-A_1");
+        Check(!Directory.Exists(folder!) && File.Exists(Path.Combine(otherDump, "hang.dmp")), "dump id: a valid id removes only its own dump");
+        Directory.Delete(victim, true);
     }
 
     private static void Config()

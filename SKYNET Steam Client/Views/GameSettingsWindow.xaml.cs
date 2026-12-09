@@ -119,10 +119,8 @@ public partial class GameSettingsWindow : Window
     // ---- Updates: read-only check against the server's content index ----
     private System.Threading.CancellationTokenSource? _checkCts;
 
-    /// <summary>Game updates from the SKYNET server exist only for these games; every other game's settings have no UPDATES section at all.</summary>
-    public static readonly uint[] UpdatableAppIds = { 570 };
-
-    public static bool IsUpdatable(uint appId) => Array.IndexOf(UpdatableAppIds, appId) >= 0;
+    /// <summary>Game updates exist only for the games <c>UpdateLayout.IsUpdatable</c> names; every other game's settings have no UPDATES section at all.</summary>
+    public static bool IsUpdatable(uint appId) => SKYNET.Client.Services.Updates.UpdateLayout.IsUpdatable(appId);
 
     // The XAML texts follow the language by themselves ({loc:T}); the status and detail lines are set from code, so each is kept as a renderer
     // that runs again when the language changes (and the UPDATE tooltip is recomputed). Raised under Loc's lock on any thread: only queue.

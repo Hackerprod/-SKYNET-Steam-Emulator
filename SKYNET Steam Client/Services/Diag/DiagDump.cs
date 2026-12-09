@@ -16,12 +16,33 @@ public static class DiagDump
     public static Func<string, long>? FreeBytesProbe;
     public static Func<int, string, int>? WriterOverride;
 
-    public static string PathFor(string gameId) => Path.Combine(DiagBundles.RootDir, DiagBundles.DumpFolder, gameId, "hang.dmp");
+    /// <summary>
+    /// The dump folder of a game: <c>&lt;diagnostics&gt;\dumps\&lt;gameId&gt;</c>, or null when the id is not a plain folder name. An id is accepted only when the resolved folder sits
+    /// directly in the dumps folder AND its name equals the id (ordinal), which rejects empty or over-long (255) ids, ".", "..", rooted or separated ids, alternate streams, and ids that Windows would
+    /// normalise to another name (a trailing dot or space). Every dump path goes through here, so no id can reach a folder outside <c>dumps</c> or another game's dump.
+    /// </summary>
+    public static string? FolderFor(string? gameId)
+    {
+        if (gameId == null || gameId.Length == 0 || gameId.Length > 255 || gameId == "." || gameId == ".." || gameId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
+        try
+        {
+            var dumps = Path.GetFullPath(Path.Combine(DiagBundles.RootDir, DiagBundles.DumpFolder)).TrimEnd('\\', '/');
+            var full = Path.GetFullPath(Path.Combine(dumps, gameId));
+            var parent = Path.GetDirectoryName(full);
+            if (parent == null || !string.Equals(parent.TrimEnd('\\', '/'), dumps, StringComparison.OrdinalIgnoreCase)) return null;
+            return string.Equals(Path.GetFileName(full), gameId, StringComparison.Ordinal) ? full : null;
+        }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>The dump file of a game, or null for an id <see cref="FolderFor"/> rejects.</summary>
+    public static string? PathFor(string? gameId) => FolderFor(gameId) is { } folder ? Path.Combine(folder, "hang.dmp") : null;
 
     /// <summary>Writes the dump; returns the note that goes into the bundle (what happened, in a few words).</summary>
     public static string Write(int pid, string gameId)
     {
         var final = PathFor(gameId);
+        if (final == null) return "skipped, invalid game id";
         var dir = Path.GetDirectoryName(final)!;
         Directory.CreateDirectory(dir);
         long free;
@@ -49,6 +70,6 @@ public static class DiagDump
 
     public static void DeleteFor(string gameId)
     {
-        try { var d = Path.GetDirectoryName(PathFor(gameId))!; if (Directory.Exists(d)) Directory.Delete(d, true); } catch { }
+        try { var d = FolderFor(gameId); if (d != null && Directory.Exists(d)) Directory.Delete(d, true); } catch { }
     }
 }

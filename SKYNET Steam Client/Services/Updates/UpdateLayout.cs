@@ -10,6 +10,11 @@ internal static class UpdateLayout
 {
     public const int MaxLevelsUp = 6;
 
+    /// <summary>Game updates from the SKYNET server exist only for these games; every other game has no UPDATES section at all.</summary>
+    public static readonly uint[] UpdatableAppIds = { 570 };
+
+    public static bool IsUpdatable(uint appId) => Array.IndexOf(UpdatableAppIds, appId) >= 0;
+
     public static string? FindRoot(string exePath)
     {
         if (string.IsNullOrWhiteSpace(exePath)) return null;
