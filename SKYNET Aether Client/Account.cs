@@ -35,6 +35,7 @@ internal sealed class Account : IAccountView
     private bool _usersBusy;
     private long _usersAt = long.MinValue / 2;
     private bool _adminBusy;
+    private string? _staleToken;         // the session of the server the user just moved away from: taken offline there before the new URL is configured
 
     public Account(AvatarImages avatars) { _avatars = avatars; }
 
@@ -74,6 +75,19 @@ internal sealed class Account : IAccountView
         _forceResolve = true;
         Wake();
         EnsureLoop();
+    }
+
+    /// <summary>
+    /// Options saved a server setting: the session is resolved once now, WITH discovery (as the launcher's RefreshSessionAsync: an unreachable saved URL and auto-discover on broadcast for
+    /// the server). When the URL changed, the old session does not stay: its token is dropped and the resolve first sends "offline" to the OLD server with the OLD token (on the pool; the new
+    /// URL is configured only after that), so neither does the old server keep this client online until its timeout nor does the old token travel to the new server. UI thread.
+    /// </summary>
+    public void ServerSettingsSaved(bool urlChanged)
+    {
+        if (_shutdown) return;
+        if (urlChanged && !string.IsNullOrEmpty(_client.CurrentToken)) _staleToken = _client.CurrentToken;
+        _discoverNext = true;
+        Refresh();
     }
 
     /// <summary>Opens the server's login page in the browser and resolves again; the retry loop notices the login.</summary>
@@ -237,6 +251,9 @@ internal sealed class Account : IAccountView
             if (_paused || _shutdown) return;
             var discover = _discoverNext;
             _discoverNext = false;
+            var stale = _staleToken;
+            _staleToken = null;
+            if (!string.IsNullOrEmpty(stale)) await Task.Run(() => _client.GoOffline(stale));   // still configured for the old server here; also drops the cached token
 
             var cfg = (await Task.Run(LoadConfig)).Config;
             if (cfg is null || string.IsNullOrWhiteSpace(cfg.ServerUrl)) { Apply(SessionResult.Unavailable()); return; }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 using AetherUI.Runtime;
@@ -8,7 +9,7 @@ namespace SKYNET.Aether.Client;
 /// <summary>
 /// The window's root, with the markup and CSS of the server's app shell (header, brand, nav, language menu, user area, mobile menu button and
 /// drawer, main/content): the server's stylesheets are linked at build time, so a server CSS edit changes this look. Only screens that exist are
-/// in the navigation (Library, shown as DASHBOARD, and Stats); the screen is kept in memory only. Every pressable element and scroll container has
+/// in the navigation (Library, shown as DASHBOARD, and Stats); Options is reached by the gear, the drawer link, the strip's SERVER OPTIONS and the LOGIN press while the server is unavailable; the screen is kept in memory only. Every pressable element and scroll container has
 /// a unique id (the engine restores the pressed state across re-renders by id).
 /// </summary>
 internal sealed class ShellView : UiComponent
@@ -21,7 +22,7 @@ internal sealed class ShellView : UiComponent
         @"components\shared.css", "shell.css", @"pages\games.css", @"pages\users.css", @"pages\admin.css", "library.css", "site.css", "state.css",
     ];
 
-    private enum Screen { Library, Users, Stats, Admin, Game }
+    private enum Screen { Library, Users, Stats, Admin, Game, Options }
 
     private readonly string _css;
     private readonly Account _account;
@@ -34,7 +35,18 @@ internal sealed class ShellView : UiComponent
     private readonly UsersScreen _users;
     private readonly AdminScreen _admin;
     private readonly CapturePanel _capture;
-    private Screen _screen = Screen.Library;   // UI thread only
+    private readonly OptionsScreen _options;
+    private Screen _screenValue = Screen.Library;   // UI thread only
+    /// <summary>The screen shown; leaving Options (by any way) ends its pending read, DETECT and dialogs.</summary>
+    private Screen _screen
+    {
+        get => _screenValue;
+        set
+        {
+            if (_screenValue == Screen.Options && value != Screen.Options) _options.Closed();
+            _screenValue = value;
+        }
+    }
     private bool _langOpen;                    // the language menu body is emitted only while open (the engine does not hide a closed details)
     private bool _navOpen;                     // the mobile drawer
 
@@ -66,7 +78,19 @@ internal sealed class ShellView : UiComponent
             () => Environment.TickCount64, ms => Task.Delay(ms));
         var flow = new PlayFlow(_updates, _modals, account, relayCa, new SteamShellStart(), playServer, bridge, tracker, writer, id => _library!.GameById(id), PlayFlow.ReadFreshConfig,
             (text, isError) => _library!.SetFlowStatus(text, isError), StateHasChanged);
-        _library = new LibraryScreen(icons, account, avatars, writer, watcher, _updates, _modals, bridge, flow, _capture, OpenDetail, StateHasChanged, post, onPress);
+        _library = new LibraryScreen(icons, account, avatars, writer, watcher, _updates, _modals, bridge, flow, _capture, OpenDetail, () => Show(Screen.Options), StateHasChanged, post, onPress);
+        // Options: the real seams are bound here (the discovery broadcast, the delete of the client's folders, the window close); the screen's logic never reaches them any other way.
+        _options = new OptionsScreen(writer, _modals, () => ConfigReader.ReadApp(), port => ServerDiscovery.Discover(port), ConfigWriter.LauncherRunning,
+            removeConfiguration => ClientReset.Run(Path.Combine(Path.GetTempPath(), "SKYNETSteamClient"), ConfigStore.RootDir, removeConfiguration),
+            CloseMainWindow,
+            urlChanged =>
+            {
+                account.ServerSettingsSaved(urlChanged);   // the session moves to the saved server (discovering once)
+                _library!.RecheckServer();                 // the strip checks the saved settings
+                if (_screen == Screen.Options) Show(Screen.Library);
+                StateHasChanged();
+            },
+            () => { Show(Screen.Library); StateHasChanged(); }, StateHasChanged);
         _detail = new GameScreen(_library, _updates, onPress, StateHasChanged, () => Show(Screen.Library));
         // A write that worked: its own stamp is known (no second reload from the poll) and the library reads the file once (games only).
         writer.Applied += o => { if (o.Ok) { watcher.Known = (o.StampTicks, o.StampLength); _library.Reload(ownWrite: true); } StateHasChanged(); };
@@ -143,6 +167,8 @@ internal sealed class ShellView : UiComponent
             Press(w, "a", "shell-login", "shell-login", Login);
             w.WriteLiteral(">" + E(Loc.T("Client.Login")) + "</a>");
         }
+        Press(w, "a", "shell-options", "shell-signout", () => Show(Screen.Options));
+        w.WriteLiteral(" title=\"" + E(Loc.T("Options.WindowTitle")) + "\" aria-label=\"" + E(Loc.T("Options.WindowTitle")) + "\"><i class=\"fas fa-gear shell-icon\"></i></a>");
         Press(w, "button", "menu-open", "shell-menu-btn", () => _navOpen = true);
         w.WriteLiteral(" aria-label=\"" + E(Loc.T("Client.Menu.Open")) + "\"><i class=\"fas fa-bars shell-icon\"></i></button></div></header>");
 
@@ -163,6 +189,7 @@ internal sealed class ShellView : UiComponent
             case Screen.Users: _users.Render(w); break;
             case Screen.Admin: _admin.Render(w); break;
             case Screen.Game: if (_library.GameById(_gameId) is { } game) _detail.Render(w, game); break;
+            case Screen.Options: _options.Render(w, () => _langOpen = false); break;
             default: _library.Render(w); break;
         }
         w.WriteLiteral("</div></main>");
@@ -193,7 +220,9 @@ internal sealed class ShellView : UiComponent
 
     private void Show(Screen screen)
     {
+        var opening = screen == Screen.Options && _screen != Screen.Options;
         _screen = screen;
+        if (opening) _options.Open();
         _account.ShowUsers(screen == Screen.Users);
         if (screen == Screen.Admin) _account.LoadAdmin();
     }
@@ -204,8 +233,19 @@ internal sealed class ShellView : UiComponent
         _account.SignOut(_library.FallbackUrl("logout"));
     }
 
-    /// <summary>Opens the server's login page in the default browser and refreshes the session; the presence loop notices the login.</summary>
-    private void Login() => _account.Login(_library.FallbackUrl("login"));
+    /// <summary>Opens the server's login page in the default browser and refreshes the session; the presence loop notices the login. With the server unavailable the press opens Options instead (the launcher's rule: there is nothing to log in to until the address is right).</summary>
+    private void Login()
+    {
+        if (_account.Session == SessionKind.Unavailable) Show(Screen.Options);
+        else _account.Login(_library.FallbackUrl("login"));
+    }
+
+    /// <summary>The seam of RESET CLIENT's last step: asks this process's main window to close (WM_CLOSE: the normal exit path runs). False when the process has no main window handle.</summary>
+    private static bool CloseMainWindow()
+    {
+        using var p = Process.GetCurrentProcess();
+        return p.CloseMainWindow();
+    }
 
     /// <summary>Applies the language live and stores it as the launcher's <c>uiLanguage</c> (choosing is storing, also for the detected one). A write that fails leaves the language applied and shows the notice.</summary>
     private void ChooseLanguage(string code)
@@ -255,6 +295,8 @@ internal sealed class ShellView : UiComponent
             Press(w, "a", "drawer-admin", "shell-drawer__link" + Active(current == Screen.Admin), () => Show(Screen.Admin));
             w.WriteLiteral(">" + E(Loc.T("Nav.Admin")) + "</a>");
         }
+        Press(w, "a", "drawer-options", "shell-drawer__link" + Active(current == Screen.Options), () => Show(Screen.Options));
+        w.WriteLiteral(">" + E(Loc.T("Options.WindowTitle")) + "</a>");
         w.WriteLiteral("</nav><div class=\"shell-drawer__foot\"><div class=\"shell-drawer__lang\"><p class=\"shell-drawer__lang-label\">"
             + "<i class=\"fas fa-globe shell-icon-gap\" aria-hidden=\"true\"></i>" + E(Loc.T("Client.Lang.Label")) + "</p><div class=\"sn-lang-grid\">");
         foreach (var code in Loc.Languages)

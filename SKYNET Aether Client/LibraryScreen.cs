@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using AetherUI.Events;
 using AetherUI.Runtime;
 using SKYNET.Client.Models;
 using SKYNET.Client.Services;
@@ -35,6 +36,7 @@ internal sealed class LibraryScreen
     private ServerStatusResult? _server;   // null until the first check ends
     private bool _checking;
     private bool _checkAgain;   // a trigger arrived while a check was running: its answer may predate the trigger
+    private string _search = "";   // the RAW text of the search box (trimmed only when filtering, so the input's value is what was typed); in memory only, as the launcher's
 
     private readonly Action _onPress;   // the shell's "a pressable was pressed" hook (closes its language menu)
     private readonly Account _account;
@@ -44,12 +46,13 @@ internal sealed class LibraryScreen
     private readonly GameUpdates _updates;
     private readonly Modals _modals;
     private readonly Action<string> _openDetail;   // the shell shows the game's detail screen
+    private readonly Action _openOptions;          // the shell shows the Options screen (the strip's SERVER OPTIONS)
 
     /// <summary>Raised (UI thread) on every server check trigger: start, launcher exit and the Check chip; the shell refreshes the account session with it.</summary>
     public event Action? CheckRequested;
 
     public LibraryScreen(GameIcons icons, Account account, AvatarImages avatars, ConfigWriter writer, ConfigWatcher watcher, GameUpdates updates, Modals modals, LaunchBridge bridge, PlayFlow flow,
-        CapturePanel capture, Action<string> openDetail, Action invalidate, Action<Action> post, Action onPress)
+        CapturePanel capture, Action<string> openDetail, Action openOptions, Action invalidate, Action<Action> post, Action onPress)
     {
         _bridge = bridge;
         _flow = flow;
@@ -57,6 +60,7 @@ internal sealed class LibraryScreen
         _updates = updates;
         _modals = modals;
         _openDetail = openDetail;
+        _openOptions = openOptions;
         _writer = writer;
         _watcher = watcher;
         _onPress = onPress;
@@ -66,7 +70,7 @@ internal sealed class LibraryScreen
         _invalidate = invalidate;
         _post = post;
 
-        ApplyConfig(ReadConfig(), applySort: true);
+        ApplyConfig(ConfigReader.ReadLibrary(), applySort: true);
         _bridge.RunChanged += () => _post(() =>
         {
             var r = _bridge.RunningAny();
@@ -93,6 +97,9 @@ internal sealed class LibraryScreen
         };
         CheckServer();
     }
+
+    /// <summary>The shell's trigger after Options saved a server setting: the strip checks again (and the account session follows through <see cref="CheckRequested"/>). UI thread.</summary>
+    public void RecheckServer() => CheckServer();
 
     /// <summary>Checks the server and the signed-in user: at start, after every launcher exit and on the Check chip. No timer: every probe is a session on the server.</summary>
     private void CheckServer()
@@ -122,66 +129,17 @@ internal sealed class LibraryScreen
         }
     }
 
-    /// <summary>config.json of the launcher (the same file the launcher we start reads).</summary>
-    private static string ConfigPath() => Path.Combine(ConfigStore.RootDir, "config.json");
-
-    /// <param name="Failed">The read did not work: <c>Error</c> is why, and nothing else of the record is meaningful (the screen keeps its last good data).</param>
-    /// <param name="Error">With a good read: a note about the file (not found, entries skipped).</param>
-    /// <param name="Stamp">config.json's stamp taken just before the read.</param>
-    /// <param name="Emulation">The capture card's three fields (AppConfig defaults when the file is missing).</param>
-    private sealed record ConfigRead(bool Failed, List<GameEntry> Games, LocText? Error, string SortMode, bool Descending, (long, long) Stamp, bool Emulation = true, bool Gc = false, bool Net = false);
-
-    private static readonly string[] SortModes = { "RecentlyPlayed", "Name", "DateAdded", "AppId" };
-
-    /// <summary>
-    /// Read-only load (ConfigStore.Load is not used: it saves a default file when none exists). Touches no screen state: callable from any thread.
-    /// An IOException or a vanished file (the instant of a launcher's File.Replace) is retried once after about 50 ms before it is reported.
-    /// </summary>
-    private static ConfigRead ReadConfig()
-    {
-        var stamp = ConfigStore.Stamp();
-        for (var attempt = 0; ; attempt++)
-        {
-            try
-            {
-                var path = ConfigPath();
-                if (!File.Exists(path))
-                {
-                    if (attempt == 0) { Thread.Sleep(50); continue; }
-                    return new ConfigRead(false, new List<GameEntry>(), new LocText("Client.Config.NotFound"), "RecentlyPlayed", true, stamp);
-                }
-                var cfg = ConfigFile.Load(path);
-                // Tolerate a hand-edited file: skip null entries and entries without an id, keep the first of duplicate ids.
-                var games = new List<GameEntry>();
-                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                var skipped = 0;
-                foreach (var g in cfg.Games ?? new List<GameEntry>())
-                {
-                    if (g is null || string.IsNullOrWhiteSpace(g.Id) || !seen.Add(g.Id)) { skipped++; continue; }
-                    g.Name ??= "";
-                    g.ExecutablePath ??= "";
-                    games.Add(g);
-                }
-                var note = skipped == 0 ? null : new LocText(skipped == 1 ? "Client.Config.Skipped.one" : "Client.Config.Skipped.other", skipped);
-                var mode = SortModes.Contains(cfg.LibrarySortMode) ? cfg.LibrarySortMode : "RecentlyPlayed";   // unknown value = recently played, as the launcher
-                return new ConfigRead(false, games, note, mode, cfg.LibrarySortDescending, stamp, cfg.Emulation, cfg.GcCapture, cfg.NetworkCapture);
-            }
-            catch (IOException) when (attempt == 0) { Thread.Sleep(50); }
-            catch (Exception ex)
-            {
-                return new ConfigRead(true, new List<GameEntry>(), new LocText("Client.Config.Unreadable", ex.Message + " [" + ConfigStore.RootDir + "]"), "RecentlyPlayed", true, stamp);
-            }
-        }
-    }
-
     /// <summary>
     /// UI thread only. A failed read changes only <c>_configError</c> (the games and the sort of the last good read stay) and makes the watcher retry on its
-    /// next tick; a clean read replaces the games, sets the error line to its own note (null when none) and remembers the stamp.
+    /// next tick. A file that stayed missing (<see cref="ConfigRead.Missing"/>) is not a clean read either: the games, the sort, the capture fields and the running
+    /// updates of the last good read stay, only the "not found" line shows and the stamp is remembered (the file coming back, e.g. a launcher's first save, changes it
+    /// and is read on the next tick). A clean read replaces the games, sets the error line to its own note (null when none) and remembers the stamp.
     /// <paramref name="applySort"/>: take the persisted sort fields too (see <see cref="Reload"/>).
     /// </summary>
     private void ApplyConfig(ConfigRead read, bool applySort)
     {
         if (read.Failed) { _configError = read.Error; _watcher.Invalidate(); return; }
+        if (read.Missing) { _configError = read.Error; _watcher.Known = read.Stamp; return; }
         var present = read.Games.Select(g => g.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var gone in _games.Where(g => !present.Contains(g.Id))) _modals.CancelOwner(gone.Id);   // a game that vanished: nothing waits for an answer about it
         _games = read.Games;
@@ -206,7 +164,7 @@ internal sealed class LibraryScreen
 
     private async Task ReloadAsync(bool ownWrite, int seq)
     {
-        var read = await Task.Run(ReadConfig);
+        var read = await Task.Run(() => ConfigReader.ReadLibrary());
         if (seq != _reloadSeq) return;
         var applySort = !ownWrite && _writer.Pending == 0;
         ApplyConfig(read, applySort);
@@ -305,16 +263,26 @@ internal sealed class LibraryScreen
         Chip(w, "sort-dir", Loc.T(_descending ? "Client.Sort.Desc" : "Client.Sort.Asc"), false, () => SetSort(_sortMode, !_descending));
         w.WriteLiteral("</div></div></header>");
 
-        w.WriteLiteral("<div class=\"ui-section-head\"><div><h2 class=\"ui-title\">" + E(Loc.T("Library.Title")) + "</h2><p class=\"ui-summary-line\">" + count + "</p></div></div>");
+        // The search box is the server's (Users page): users-box-2 > icon + input.ui-input--search. A controlled input: value = the typed text, oninput writes it first and
+        // re-renders (the engine keeps focus and caret across the rebuild by the id).
+        var tip = E(Loc.T("Library.Search.Tip"));
+        w.WriteLiteral("<div class=\"ui-section-head\"><div><h2 class=\"ui-title\">" + E(Loc.T("Library.Title")) + "</h2><p class=\"ui-summary-line\">" + count + "</p></div>"
+            + "<div class=\"users-box-2\"><i class=\"fas fa-search ui-search-icon\"></i><input type=\"text\" id=\"library-search\" class=\"ui-input ui-input--search\" placeholder=\"" + tip
+            + "\" aria-label=\"" + tip + "\" value=\"" + E(_search) + "\" autocomplete=\"off\"");
+        w.WriteEventAttribute("oninput", (UiEventHandler)(e => { _search = e.Value ?? ""; _invalidate(); }));
+        w.WriteLiteral("></div></div>");
         ServerStrip(w);
         if (_configError is not null && _configError.Display.Length > 0)
             w.WriteLiteral("<div class=\"ui-alert ui-alert--danger\">" + E(_configError.Display) + "</div>");
         RenderStatus(w);
 
-        if (_games.Count == 0)
+        var view = LibrarySearch.View(Sorted(), _games.Count, _search, Loc.T("Card.Unnamed"));
+        if (view.State == LibraryList.Empty)
             w.WriteLiteral("<p class=\"ui-note\">" + E(Loc.T("Client.Library.Empty")) + "</p>");
+        else if (view.State == LibraryList.NoMatch)
+            w.WriteLiteral("<p class=\"ui-note\">" + E(Loc.T("Library.NoMatch")) + "</p>");
         w.WriteLiteral("<div class=\"ui-card-grid\">");
-        foreach (var game in Sorted()) Card(w, game);
+        foreach (var game in view.Shown) Card(w, game);
         w.WriteLiteral("</div></div>");
     }
 
@@ -384,13 +352,12 @@ internal sealed class LibraryScreen
         }
         else if (state is ServerState.Unreachable or ServerState.NotFound or ServerState.Error)
         {
-            // The launcher's SERVER OPTIONS action arrives with the Options slice; the button keeps its place and says why it does nothing.
-            w.WriteLiteral("<button id=\"strip-options\" class=\"ui-btn ui-btn--outline ui-btn--md ui-btn--dims\" disabled>" + E(Loc.T("Banner.ServerOptions")) + "</button>");
+            // The launcher's SERVER OPTIONS action: opens the Options screen.
+            w.WriteLiteral("<button id=\"strip-options\" class=\"ui-btn ui-btn--outline ui-btn--md\"");
+            w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _openOptions(); _invalidate(); }));
+            w.WriteLiteral(">" + E(Loc.T("Banner.ServerOptions")) + "</button>");
         }
-        w.WriteLiteral("</div>");
-        if (state is ServerState.Unreachable or ServerState.NotFound or ServerState.Error)
-            w.WriteLiteral("<p class=\"ui-hint\">" + E(Loc.T("Client.Options.Soon")) + "</p>");
-        w.WriteLiteral("</div>");
+        w.WriteLiteral("</div></div>");
     }
 
     private void Chip(MarkupWriter w, string id, string label, bool on, Action click)
@@ -404,7 +371,7 @@ internal sealed class LibraryScreen
     {
         var run = _bridge.Get(game.Id);
         var running = run != null;
-        var name = game.Name.Length > 0 ? game.Name : Loc.T("Card.Unnamed");
+        var name = LibrarySearch.DisplayName(game, Loc.T("Card.Unnamed"));
         var id = Id(game.Id);
         w.WriteLiteral("<article class=\"ui-card ui-card--lift\"><div class=\"games-box-3\"><div class=\"ui-card-top\"><div class=\"lib-card__id\">");
         if (game.IconPng is { Length: > 0 })
@@ -454,7 +421,7 @@ internal sealed class LibraryScreen
     {
         if (_removeId is null) return;
         var game = _games.FirstOrDefault(g => g.Id == _removeId);
-        var name = game is null ? "" : game.Name.Length > 0 ? game.Name : Loc.T("Card.Unnamed");
+        var name = game is null ? "" : LibrarySearch.DisplayName(game, Loc.T("Card.Unnamed"));
         w.WriteLiteral("<div id=\"remove-modal\" class=\"sn-confirm\"><div id=\"remove-backdrop\" class=\"ui-modal__backdrop\"");
         w.WriteEventAttribute("onclick", (Action)CancelRemove);
         w.WriteLiteral("></div><div class=\"ui-modal__center\"><div class=\"ui-card sn-confirm__dialog\"><div class=\"sn-confirm__head\"><div class=\"sn-confirm__icon\"></div>"

@@ -12,7 +12,8 @@ internal sealed record PreflightAnswer(LocText? Refusal, bool SignedOut);
 /// is per process. There is no STOP: closing the game ends the capture, and closing this client leaves the launcher and the capture running.
 /// <para>
 /// States (the WPF launcher's status line): none ever, waiting for the result, running (pid; counts once the server answered), ended (counts, or "ended, no answer yet"), failed (the
-/// launcher's reason). A launcher that exits with no result file is a failed start (<c>Client.Capture.NoAnswer</c>), never "finished": finished means the captured game ended.
+/// launcher's reason). A launcher that exits with no result file is a failed start, never "finished" (finished means the captured game ended): no answer (<c>Client.Capture.NoAnswer</c>) for exit 0
+/// or a kill on the limit, unknown game for exit 2, the launcher error with its code for any other exit (see <see cref="NoFileText"/>).
 /// </para>
 /// Threading: state is UI-thread only; the spawn waits and the file polls run on the pool and post their result back through <c>post</c>.
 /// </summary>
@@ -57,6 +58,19 @@ internal sealed class CaptureTracker
 
     private static LocText NoAnswer => new("Client.Capture.NoAnswer");
 
+    /// <summary>What a launcher that left no result file has to say: the answer file is missing, so the exit code decides. Killed by this client on the limit, or exit 0 (an older launcher raised its
+    /// WPF window and exited, or exited without answering): no answer. Exit 2: unknown game. Any other code (1, 3, -1, a crash code): the launcher's own error with the code.</summary>
+    internal static LocText NoFileText(int? exitCode, bool killed) => killed || exitCode is null or 0
+        ? NoAnswer
+        : exitCode == 2 ? new LocText("Client.Status.UnknownGame") : new LocText("Client.Status.LauncherError", exitCode.Value);
+
+    /// <summary>The launcher's answer (null: no file) with how the wait ended: <paramref name="ExitCode"/> of a launcher that exited, <paramref name="Killed"/> when this client killed it on the limit.</summary>
+    internal sealed record WaitOutcome(CliResult? Result, int? ExitCode, bool Killed)
+    {
+        /// <summary>The refusal text of a failed answer: the file's own message, else (no file) the exit-code text, else no answer.</summary>
+        public LocText Failure() => Result is not null ? Result.ToLocText() ?? NoAnswer : NoFileText(ExitCode, Killed);
+    }
+
     /// <summary>A capture is waiting for its result or running (a second one is refused).</summary>
     public bool IsBusy => _phase is Phase.Waiting or Phase.Running;
 
@@ -89,26 +103,29 @@ internal sealed class CaptureTracker
         if (proc is null) return new PreflightAnswer(error ?? NoAnswer, false);
         var answer = await Task.Run(() => WaitResult(proc, file, _preflightMs));
         TryDelete(file);
-        if (answer is null) return new PreflightAnswer(NoAnswer, false);
-        return answer.Ok ? new PreflightAnswer(null, answer.SignedOut) : new PreflightAnswer(answer.ToLocText() ?? NoAnswer, false);
+        return answer.Result is { Ok: true } ok ? new PreflightAnswer(null, ok.SignedOut) : new PreflightAnswer(answer.Failure(), false);
     }
 
     /// <summary>
-    /// Pool thread. The result file, or null when the launcher exited without one (or, with a limit, when it did not answer in time: then the process is killed).
+    /// Pool thread. The result file (null when the launcher exited without one, or, with a limit, did not answer in time: then the process is killed), plus the exit code or the kill.
     /// <paramref name="limitMs"/> below 0 waits as long as the launcher lives (a capture's watcher waits up to 120 s for the game on its own).
     /// </summary>
-    private CliResult? WaitResult(ISpawned proc, string file, int limitMs)
+    internal WaitOutcome WaitResult(ISpawned proc, string file, int limitMs)
     {
         var start = Environment.TickCount64;
         while (true)
         {
             var r = CliResult.Read(file);
-            if (r != null) return r;
-            if (proc.HasExited) return CliResult.Read(file);   // the file may have appeared between the two looks
+            if (r != null) return new WaitOutcome(r, null, false);
+            if (proc.HasExited)
+            {
+                r = CliResult.Read(file);   // the file may have appeared between the two looks
+                return new WaitOutcome(r, proc.Exit.IsCompletedSuccessfully ? proc.Exit.Result : null, false);
+            }
             if (limitMs >= 0 && Environment.TickCount64 - start >= limitMs)
             {
                 proc.Kill();
-                return CliResult.Read(file);
+                return new WaitOutcome(CliResult.Read(file), null, true);
             }
             Thread.Sleep(_pollMs);
         }
@@ -153,10 +170,10 @@ internal sealed class CaptureTracker
         return null;
     }
 
-    private void Result(int generation, CliResult? r)
+    private void Result(int generation, WaitOutcome w)
     {
         if (generation != _generation) return;
-        if (r is { Ok: true })
+        if (w.Result is { Ok: true } r)
         {
             _session = r.Session;
             _url = r.Url;
@@ -165,7 +182,7 @@ internal sealed class CaptureTracker
         }
         else
         {
-            _failure = r?.ToLocText() ?? NoAnswer;
+            _failure = w.Failure();
             _phase = Phase.Failed;
         }
         _changed();
