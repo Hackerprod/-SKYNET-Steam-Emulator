@@ -173,6 +173,26 @@ public sealed partial class SteamApiStateService
         Check(probe != null && probe.SteamId == registered.User.SteamId && probeFailure == SessionFailure.None,
             "a probe session resolves to the web user");
 
+        // ---- a customized PersonaName is never force-reverted on resolve/login (plan-A20) ------
+        sessions.UpdatePersona(viaWeb!.AccessToken, "RenamedHero");
+        Start(sessions, Request(0, "inst-e", web: true), "10.0.0.1", out _);
+        Check(sessions._state.Users[registered.User.SteamId].PersonaName == "RenamedHero",
+            "GetActiveWebUserForIpLocked: a renamed persona survives a session resolve that used to revert it to the web username");
+
+        var afterRenameLogin = sessions.LoginWeb("erin", "pw", false, "10.0.0.1");
+        Check(afterRenameLogin != null && afterRenameLogin.User.PersonaName == "RenamedHero",
+            "LoginWeb: a renamed persona survives a web login that used to revert it to the web username");
+
+        sessions._state.Users[registered.User.SteamId].PersonaName = "";
+        Start(sessions, Request(0, "inst-f", web: true), "10.0.0.1", out _);
+        Check(sessions._state.Users[registered.User.SteamId].PersonaName == "erin",
+            "GetActiveWebUserForIpLocked: a genuinely blank PersonaName still gets defaulted to the web username");
+
+        sessions._state.Users[registered.User.SteamId].PersonaName = "";
+        var afterBlankLogin = sessions.LoginWeb("erin", "pw", false, "10.0.0.1");
+        Check(afterBlankLogin != null && afterBlankLogin.User.PersonaName == "erin",
+            "LoginWeb: a genuinely blank PersonaName still gets defaulted to the web username");
+
         // ---- game servers --------------------------------------------------------------------------
         ApiGameServerState Register(ulong steamId, uint ip, int port, bool anonymous = false) => new()
         {
