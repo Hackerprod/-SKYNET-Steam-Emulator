@@ -21,6 +21,12 @@ internal sealed class GameIcons : IImageResourceLoader
     {
         if (!source.StartsWith(Scheme, StringComparison.Ordinal)) throw new UnauthorizedAccessException(source);
         if (!_png.TryGetValue(source[Scheme.Length..], out var bytes)) throw new InvalidDataException("no icon");
+        return ValueTask.FromResult(Decode(bytes));
+    }
+
+    /// <summary>PNG bytes to premultiplied BGRA; InvalidDataException when the bytes are not an image.</summary>
+    internal static ImageResourceResult Decode(byte[] bytes)
+    {
         try
         {
             using var ms = new MemoryStream(bytes);
@@ -32,7 +38,7 @@ internal sealed class GameIcons : IImageResourceLoader
                 var pixels = new byte[bmp.Width * bmp.Height * 4];
                 for (var y = 0; y < bmp.Height; y++)
                     Marshal.Copy(data.Scan0 + y * data.Stride, pixels, y * bmp.Width * 4, bmp.Width * 4);
-                return ValueTask.FromResult(new ImageResourceResult(new ImageDimensions(bmp.Width, bmp.Height), pixels));
+                return new ImageResourceResult(new ImageDimensions(bmp.Width, bmp.Height), pixels);
             }
             finally { bmp.UnlockBits(data); }
         }

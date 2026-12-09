@@ -1,0 +1,3 @@
+/* Font Awesome solid as ttf: the engine skips woff2 and the server's all.min.css points to ../webfonts/*.ttf that do not exist. fonts/fa-solid-900.ttf is the server's
+   wwwroot/lib/fontawesome/webfonts/fa-solid-900.woff2 converted losslessly (fontTools: TTFont(woff2); font.flavor = None; font.save(ttf); needs brotli). Declared after all.min.css. */
+@font-face { font-family: 'Font Awesome 6 Free'; font-style: normal; font-weight: 900; src: url('fonts/fa-solid-900.ttf'); }

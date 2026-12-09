@@ -60,12 +60,22 @@
   <!-- Server CSS reused by link (copied to the output only), client-owned CSS and ttf Inter. -->
   <ItemGroup>
     <None Include="$(ServerCssRoot)base.css" Link="css\base.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)shell.css" Link="css\shell.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)site.css" Link="css\site.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)state.css" Link="css\state.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)pages\games.css" Link="css\pages\games.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)components\button.css" Link="css\components\button.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)components\badge.css" Link="css\components\badge.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)components\feedback.css" Link="css\components\feedback.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)components\overlay.css" Link="css\components\overlay.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)components\card.css" Link="css\components\card.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)components\type.css" Link="css\components\type.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)components\form.css" Link="css\components\form.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)components\shared.css" Link="css\components\shared.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)..\lib\fontawesome\css\all.min.css" Link="css\lib\fontawesome\css\all.min.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)..\img\skynet-logo.png" Link="img\skynet-logo.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Assets\library.css" Link="css\library.css" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="Assets\shell.css" Link="css\shell.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Assets\fa-ttf.css" Link="css\fa-ttf.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Assets\fonts-ttf.css" Link="css\fonts-ttf.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Assets\fonts\*.ttf" Link="fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

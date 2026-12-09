@@ -27,7 +27,7 @@ internal static class Program
             MinimumWidth = 420,
             MinimumHeight = 320,
             ClearColor = new ColorRgba(0.039f, 0.039f, 0.039f, 1f),
-            ImageResolver = new ImageResourceResolver(icons),
+            ImageResolver = new ImageResourceResolver(new ImageLoaders(new AssetImages(), icons)),
             CssDiagnosticSink = CssLog.CreateSink(),
             FontResolver = url =>
             {
