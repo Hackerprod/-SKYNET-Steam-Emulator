@@ -110,13 +110,12 @@ namespace InjectSpike.Driver
 
             var proc = result.Process!;
             Log("GameInjector.Start returned the real game process, pid=" + proc.Id);
-            // Mirrors NativeLauncherRunner's own (now-fixed, verdict-D20) GameProcessSpawned ctor: Process.ExitCode
-            // is unreliable on a Process obtained via GetProcessById (exactly what GameInjector.Start returns)
-            // unless EnableRaisingEvents is set before it exits -- but setting EnableRaisingEvents itself throws
-            // InvalidOperationException when the target already exited that fast (--crash's ExitProcess as main()'s
-            // first instruction: a real, structural race, reproduced 2/2 by D). Caught the same way: an already-
-            // exited target is not this harness's failure to report as a crash of itself.
-            try { proc.EnableRaisingEvents = true; } catch (InvalidOperationException) { Log("EnableRaisingEvents: process already exited before it could be armed (the real race verdict-D20 found)"); }
+            // Mirrors NativeLauncherRunner's own GameProcessSpawned ctor (verdict-D20/D20b fix): proc arrives with
+            // EnableRaisingEvents already true, armed by GameInjector.StartHiddenSuspended/StartDelayed while the
+            // target was still provably alive (suspended, pre-ResumeThread) -- so the handle it cached is real, and
+            // setting EnableRaisingEvents again here is a documented no-op, not a fresh (and racy) OpenProcess-by-pid
+            // lookup. The catch is a defensive fallback only; it should not reproduce now.
+            try { proc.EnableRaisingEvents = true; } catch (InvalidOperationException) { Log("EnableRaisingEvents: process already exited before it could be armed (defensive fallback; should not reproduce now that GameInjector arms it while the target is still suspended)"); }
             observer.Attach(proc);
 
             bool ok;
