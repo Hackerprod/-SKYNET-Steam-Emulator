@@ -5,10 +5,8 @@
 //   - reads the named-shared-memory handshake Local\SKYNET_HOOK_ARGS_<pid> (handshake.h),
 //     written by GameInjector strictly before this DLL is triggered
 //   - hosts CLR4 via mscoree (ICLRMetaHost/ICLRRuntimeInfo/ICLRRuntimeHost)
-//   - calls a managed assembly's static int Entry(string) -- in this slice (S1) a
-//     throwaway no-op stand-in (DeveloperTools\InjectSpike\InjectSpike.NoOpEntry); S2
-//     replaces it with the real SKYNET.Hook.Bridge(.x86) that calls the unchanged
-//     HookEntryPoint
+//   - calls a managed assembly's static int Entry(string) -- the real SKYNET.Hook.Bridge
+//     (.x86) (plan-A17 S2), which calls the unchanged HookEntryPoint
 //   - the managed side owns setting the named ready event (mirrors the real hook: "the
 //     hook already signals ready before Main"); this native DLL never touches that event
 //
@@ -24,12 +22,19 @@
 #include <stdio.h>
 #include <string.h>
 
-// S1 placeholder: the throwaway no-op managed entry built by
-// DeveloperTools\InjectSpike\InjectSpike.NoOpEntry, copied beside this DLL by the test
-// harness. S2 replaces this with the real bridge assembly's fixed name/type.
-#define SKYNET_BOOTSTRAP_NOOP_ASSEMBLY_NAME L"InjectSpike.NoOpEntry.dll"
-#define SKYNET_BOOTSTRAP_NOOP_TYPE_NAME     L"InjectSpike.NoOpEntry.EntryPoint"
-#define SKYNET_BOOTSTRAP_NOOP_METHOD_NAME   L"Entry"
+// S2: the real bridge assembly's fixed name/type (plan-A17 S2 point 2). One managed
+// assembly per bitness (SKYNET.Hook.Bridge.dll / SKYNET.Hook.Bridge.x86.dll, both built
+// from the same BridgeEntry.cs -- see SKYNET.Hook.Bridge\), selected at compile time by
+// the bitness this native project is building for (_WIN64 is the standard MSVC macro for
+// that, already implicit in this project's two platform configurations). The type/method
+// names are identical in both assemblies (same source file, same namespace in both).
+#ifdef _WIN64
+#define SKYNET_BOOTSTRAP_ENTRY_ASSEMBLY_NAME L"SKYNET.Hook.Bridge.dll"
+#else
+#define SKYNET_BOOTSTRAP_ENTRY_ASSEMBLY_NAME L"SKYNET.Hook.Bridge.x86.dll"
+#endif
+#define SKYNET_BOOTSTRAP_ENTRY_TYPE_NAME     L"SKYNET.Hook.Bridge.BridgeEntry"
+#define SKYNET_BOOTSTRAP_ENTRY_METHOD_NAME   L"Entry"
 
 // Diagnostics: always emitted via OutputDebugStringW (no filesystem assumption about an
 // arbitrary third-party game's own folder). The test harness additionally sets
@@ -111,7 +116,7 @@ static DWORD WINAPI BootstrapWorker(LPVOID param) {
     size_t dirLen = (size_t)(lastSlash - selfPath) + 1;
     wcsncpy(assemblyPath, selfPath, dirLen);
     assemblyPath[dirLen] = 0;
-    wcscat(assemblyPath, SKYNET_BOOTSTRAP_NOOP_ASSEMBLY_NAME);
+    wcscat(assemblyPath, SKYNET_BOOTSTRAP_ENTRY_ASSEMBLY_NAME);
 
     HMODULE hMscoree = LoadLibraryW(L"mscoree.dll");
     if (!hMscoree) {
@@ -160,7 +165,7 @@ static DWORD WINAPI BootstrapWorker(LPVOID param) {
 
     WLog(pid, "calling ExecuteInDefaultAppDomain(Entry) ...");
     DWORD retVal = 0xFFFFFFFF;
-    hr = pRuntimeHost->ExecuteInDefaultAppDomain(assemblyPath, SKYNET_BOOTSTRAP_NOOP_TYPE_NAME, SKYNET_BOOTSTRAP_NOOP_METHOD_NAME, packed, &retVal);
+    hr = pRuntimeHost->ExecuteInDefaultAppDomain(assemblyPath, SKYNET_BOOTSTRAP_ENTRY_TYPE_NAME, SKYNET_BOOTSTRAP_ENTRY_METHOD_NAME, packed, &retVal);
     sprintf(line, "ExecuteInDefaultAppDomain returned hr=0x%08lX retVal=%lu", (unsigned long)hr, (unsigned long)retVal);
     WLog(pid, line);
 
