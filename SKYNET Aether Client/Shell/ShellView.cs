@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using AetherUI.Runtime;
+using SKYNET.Client.Models;
 using SKYNET.Client.Services;
 
 using SKYNET.Aether.Client.Dialogs.GameSettings;
@@ -10,6 +11,7 @@ using SKYNET.Aether.Client.Screens.Library;
 using SKYNET.Aether.Client.Screens.Users;
 using SKYNET.Aether.Client.Services.Account;
 using SKYNET.Aether.Client.Services.Config;
+using SKYNET.Aether.Client.Services.Inject;
 using SKYNET.Aether.Client.Services.Updates;
 using SKYNET.Aether.Client.Ui;
 using SKYNET.Aether.Client.Platform;
@@ -77,11 +79,19 @@ internal sealed class ShellView : UiComponent
         _modals = new Modals(StateHasChanged);
         _updates = new GameUpdates(UpdateEnvReal.Create(account), post, StateHasChanged, id => _modals.AskAsync(id, Modals.CloseSteam), _modals.CancelOwner);
         // The PLAY flow and the capture card: the seams are bound here, to the real trust store, the real shell start, the launcher process runner and the account's server client.
-        var runner = new ProcessRunner();
+        var legacyRunner = new ProcessRunner();
+        // plan-A17 S3, default off: SKYNET_NATIVE_INJECT=1 makes PLAY drive GameInjector in-process instead of the
+        // legacy launcher's --launch CLI (x64 only; unsupported combinations -- diagnose on, admin capture on, x86,
+        // native files not shipped -- fall back to legacyRunner transparently, see NativeLauncherRunner.cs). The
+        // capture card (CaptureTracker, --capture-real/S6) is deliberately left on legacyRunner regardless of the
+        // flag: this slice does not touch that path.
+        ILauncherRunner runner = Environment.GetEnvironmentVariable("SKYNET_NATIVE_INJECT") == "1"
+            ? new NativeOrLegacyRunner(legacyRunner, id => _library!.GameById(id), () => ConfigReader.ReadApp().Config ?? new AppConfig(), () => account.User)
+            : legacyRunner;
         var playServer = new PlayServer(account.Server);
         var relayCa = new RelayCaStore();
         var bridge = new LaunchBridge(runner);
-        var tracker = new CaptureTracker(runner, playServer, post, () => { StateHasChanged(); _capture!.EnsureLoop(); }, LaunchBridge.RunDir, preflightMs: 15000, pollMs: 100);
+        var tracker = new CaptureTracker(legacyRunner, playServer, post, () => { StateHasChanged(); _capture!.EnsureLoop(); }, LaunchBridge.RunDir, preflightMs: 15000, pollMs: 100);
         _capture = new CapturePanel(account, playServer, relayCa, _modals, writer, tracker, ownWrite => _library!.Reload(ownWrite), StateHasChanged, ConfigWriter.LauncherRunning,
             () => Environment.TickCount64, ms => Task.Delay(ms));
         var flow = new PlayFlow(_updates, _modals, account, relayCa, new SteamShellStart(), playServer, bridge, tracker, writer, id => _library!.GameById(id), PlayFlow.ReadFreshConfig,

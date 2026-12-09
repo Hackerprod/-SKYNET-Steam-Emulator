@@ -107,6 +107,44 @@
     <Compile Include="$(LauncherRoot)Services\IconExtractor.cs" Link="Linked\IconExtractor.cs" /> <!-- ADD GAME and CHANGE: the exe's icon (System.Drawing + shell32, no WPF type) -->
   </ItemGroup>
 
+  <!--
+    Native in-process injection (plan-A17 S3), gated OFF by default behind SKYNET_NATIVE_INJECT=1 (ShellView.cs):
+    GameInjector.cs/NativeLauncherRunner.cs (Services\Inject\) need these legacy launcher sources, none of which call
+    into EasyHook's RemoteHooking.* (that stays confined to HookInjector.cs/GameLauncher.cs/RealSteamCapture.cs,
+    deliberately not linked here, plan-A17 §4), plus the shadow-copy helper they extend (HookShadow.cs).
+  -->
+  <ItemGroup>
+    <Compile Include="$(LauncherRoot)Services\HiddenStart.cs" Link="Linked\HiddenStart.cs" />
+    <Compile Include="$(LauncherRoot)Services\LongPath.cs" Link="Linked\LongPath.cs" />
+    <Compile Include="$(LauncherRoot)Services\FileUnblocker.cs" Link="Linked\FileUnblocker.cs" />
+    <Compile Include="$(LauncherRoot)Services\HookShadow.cs" Link="Linked\HookShadow.cs" />
+    <Compile Include="$(LauncherRoot)Services\SteamEnvironment.cs" Link="Linked\SteamEnvironment.cs" />
+    <Compile Include="$(LauncherRoot)Services\GameWindowActivator.cs" Link="Linked\GameWindowActivator.cs" />
+  </ItemGroup>
+
+  <!--
+    Packaging for the same slice: the managed hook + bridge DLLs, built but not referenced as assemblies (this
+    project is net10, SKYNET.Hook/SKYNET.Hook.Bridge are net472; only their build OUTPUT ships here, the same
+    ReferenceOutputAssembly=false/OutputItemType=Content pattern the legacy launcher's own csproj already uses
+    for SKYNET.Hook.x86.csproj). EasyHook's own managed/native files (EasyHook.dll, EasyHook64.dll,
+    EasyLoad64.dll, EasyHook64Svc.exe, the last two found missing in G6, verdict-B19 §5) come along via the
+    direct PackageReference below, same package the legacy launcher already references (plan-A17 §5).
+    SKYNET.Bootstrap64.dll (SKYNET.Bootstrap.vcxproj, a native MSBuild project outside this csproj's own
+    ProjectReference graph) is picked up with a plain Content Include, Condition="Exists(...)" so a machine
+    without the VS C++ workload still builds this client; the native-inject path simply stays unsupported
+    (NativeLauncherRunner falls back to the legacy CLI runner) until that DLL is built once, same as
+    build-publish.cmd's own graceful skip of SKYNET.Bootstrap.vcxproj (plan-A17 S1).
+  -->
+  <PropertyGroup>
+    <SkynetBootstrapX64Dll Condition="'$(SkynetBootstrapX64Dll)' == ''">$(MSBuildThisFileDirectory)..\SKYNET.Bootstrap\bin\x64\Release\SKYNET.Bootstrap64.dll</SkynetBootstrapX64Dll>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(LauncherRoot)..\SKYNET.Hook\SKYNET.Hook.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <ProjectReference Include="$(LauncherRoot)..\SKYNET.Hook.Bridge\SKYNET.Hook.Bridge.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="EasyHook" Version="2.7.7097" />
+    <Content Include="$(SkynetBootstrapX64Dll)" Link="SKYNET.Bootstrap64.dll" Condition="Exists('$(SkynetBootstrapX64Dll)')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
   <!-- Game updates: the launcher's Services\Updates sources (and the Shared content hashing they use), WPF-free. -->
   <Import Project="Linked.props" />
 
