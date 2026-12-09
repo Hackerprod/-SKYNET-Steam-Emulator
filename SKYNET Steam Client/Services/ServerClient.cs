@@ -337,9 +337,47 @@ public sealed class ServerClient
 
     private static string Slash(string url) => url.EndsWith("/") ? url : url + "/";
 
-    public async Task<byte[]?> FetchAvatarAsync(uint accountId)
+    /// <summary>PATCH api/users/me/persona: sets the signed-in user's display name (the server accepts anything, including empty). True on 2xx; false with no token, an unauthorized/failed response, or a network error.</summary>
+    public async Task<bool> UpdatePersonaAsync(string? token, string personaName)
     {
-        if (_avatarCache.TryGetValue(accountId, out var cached) && DateTime.UtcNow - cached.FetchedUtc < AvatarCacheTtl)
+        if (string.IsNullOrWhiteSpace(token)) return false;
+        try
+        {
+            using var req = new HttpRequestMessage(new HttpMethod("PATCH"), _baseUrl + "api/users/me/persona");
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            req.Content = JsonContent.Create(new PersonaUpdateDto { PersonaName = personaName }, options: Json);
+            using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+            return resp.IsSuccessStatusCode;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>PUT api/users/me/avatar: sets the signed-in user's avatar from source bytes (any format the server can decode, up to its own size limit; the server normalises and stores a fixed-size PNG). True on 2xx; false with no token, a rejected/oversized/undecodable image, or a network error.</summary>
+    public async Task<bool> PutAvatarAsync(string? token, string contentBase64)
+    {
+        if (string.IsNullOrWhiteSpace(token)) return false;
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Put, _baseUrl + "api/users/me/avatar");
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            req.Content = JsonContent.Create(new AvatarUpdateDto { ContentBase64 = contentBase64 }, options: Json);
+            using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+            return resp.IsSuccessStatusCode;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>The cached avatar of an account id (<see cref="AvatarCacheTtl"/>), as every other caller uses it.</summary>
+    public Task<byte[]?> FetchAvatarAsync(uint accountId) => FetchAvatarAsync(accountId, forceRefresh: false);
+
+    /// <summary>
+    /// GET Images/AvatarCache/&lt;accountId&gt;.jpg. With <paramref name="forceRefresh"/> the short-lived cache is bypassed (used right after this
+    /// client's own <see cref="PutAvatarAsync"/> succeeded, so the header shows the server's freshly normalised bytes at once instead of
+    /// whatever was cached up to <see cref="AvatarCacheTtl"/> earlier); the fresh result still refills the cache for later callers.
+    /// </summary>
+    public async Task<byte[]?> FetchAvatarAsync(uint accountId, bool forceRefresh)
+    {
+        if (!forceRefresh && _avatarCache.TryGetValue(accountId, out var cached) && DateTime.UtcNow - cached.FetchedUtc < AvatarCacheTtl)
             return cached.Png;
 
         try
@@ -383,6 +421,16 @@ public sealed class ServerClient
     }
 
     // ---- wire DTOs ----
+    private sealed class PersonaUpdateDto
+    {
+        public string PersonaName { get; set; } = "";
+    }
+
+    private sealed class AvatarUpdateDto
+    {
+        public string ContentBase64 { get; set; } = "";
+    }
+
     private sealed class SessionRequestDto
     {
         public uint AccountId { get; set; }
