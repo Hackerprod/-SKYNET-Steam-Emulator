@@ -61,14 +61,6 @@ public sealed class LaunchOptions
 /// </summary>
 public sealed class GameLauncher
 {
-    /// <summary>What the server said about its relay for one launch: the relay when it serves a module for the game and listens, else null; Hosts are the host patterns of the enabled modules.</summary>
-    public sealed class BackendRelayAnswer
-    {
-        public BackendRelayAnswer(NetRelayInfo? info, IReadOnlyList<string>? hosts = null) { Info = info; Hosts = hosts ?? Array.Empty<string>(); }
-        public NetRelayInfo? Info { get; }
-        public IReadOnlyList<string> Hosts { get; }
-    }
-
     public event Action<GameEntry>? GameExited;
 
     /// <summary>A diagnosed game changed state (raised on a pool thread; the UI marshals).</summary>
@@ -267,40 +259,14 @@ public sealed class GameLauncher
         return hint is { InjectAfterModules.Count: > 0 } ? hint : null;
     }
 
-    /// <summary>
-    /// The relay of the server and the hosts of its enabled backend modules for the game when the relay is listening; no relay otherwise (no module,
-    /// relay down, server unreachable or too old to know modules). Each of the two requests gives up after one second.
-    /// </summary>
-    public static async Task<BackendRelayAnswer> QueryBackendRelayAsync(string serverUrl, uint appId)
-    {
-        var modules = await App.Server.GetBackendsForAppAsync(serverUrl, appId).ConfigureAwait(false);
-        if (modules == null || modules.Modules.Count == 0) return new BackendRelayAnswer(null);
-        var info = await App.Server.GetNetRelayInfoAsync(serverUrl).ConfigureAwait(false);
-        var hosts = modules.Modules.SelectMany(m => m.Hosts).Where(h => !string.IsNullOrWhiteSpace(h)).Select(h => h.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        return new BackendRelayAnswer(info is { Listening: true, Port: > 0 } ? info : null, hosts);
-    }
+    /// <summary>The relay of the server and the hosts of its enabled backend modules for the game (see <see cref="BackendRelay"/>).</summary>
+    public static Task<BackendRelayAnswer> QueryBackendRelayAsync(string serverUrl, uint appId) => BackendRelay.QueryAsync(App.Server, serverUrl, appId);
 
-    /// <summary>steam_appid.txt beside the exe (digits only), else the library entry's AppId; 0 when neither gives one.</summary>
-    public static uint ResolveAppId(GameEntry game)
-    {
-        var fromFile = ReadSteamAppId(game.ExeFolder);
-        return fromFile != 0 ? fromFile : game.AppId;
-    }
+    /// <summary>steam_appid.txt beside the exe (digits only), else the library entry's AppId; 0 when neither gives one (<see cref="GameAppId"/>).</summary>
+    public static uint ResolveAppId(GameEntry game) => GameAppId.Resolve(game);
 
     /// <summary>The AppID in steam_appid.txt next to an exe, 0 when the file is missing or not a number.</summary>
-    public static uint ReadSteamAppId(string? directory)
-    {
-        if (string.IsNullOrWhiteSpace(directory)) return 0;
-        try
-        {
-            var path = Path.Combine(directory, "steam_appid.txt");
-            return File.Exists(path) &&
-                   uint.TryParse(File.ReadAllText(path).Trim('\0', ' ', '\t', '\r', '\n'), out var appId)
-                ? appId
-                : 0;
-        }
-        catch { return 0; }
-    }
+    public static uint ReadSteamAppId(string? directory) => GameAppId.ReadSteamAppId(directory);
 
     /// <summary>
     /// What the 32-bit hook does not do: only the client role, no network/GC capture (the recorders and the capture role are x64 only; the backend relay of a game's modules does work on x86), and its files must be beside the launcher.

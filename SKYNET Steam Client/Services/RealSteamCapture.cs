@@ -40,6 +40,12 @@ public sealed class RealSteamCapture
     /// <summary>Name of the current or last capture session (the folder name on the server), or null before the first capture.</summary>
     public string? Session => _session;
 
+    /// <summary>Why the watcher gave up (the game never appeared, the injection failed), or null. Read-only: the headless <c>--capture-real</c> mode reports it.</summary>
+    public LocText? Failure => _failure;
+
+    /// <summary>The game process the recorders were injected into while it runs, else null.</summary>
+    public Process? CapturedProcess { get { lock (_gate) return _process; } }
+
     /// <summary>Refusal text, or null when a launch of this game may start.</summary>
     public LocText? Preflight(GameEntry game)
     {

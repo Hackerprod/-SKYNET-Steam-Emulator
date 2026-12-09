@@ -133,6 +133,16 @@ public partial class App : Application
             return;
         }
 
+        // Capture of a real-Steam game for the Aether client (the injection stays in the launcher):
+        //   "SKYNET Steam Client.exe" --capture-real <gameId> [--gc] [--net] [--preflight] --result-file F
+        // --preflight only checks the environment and answers in F; without it Steam is asked to start the game and the recorders are injected (an owner-only action: it acts on the real Steam).
+        var captureRequest = ParseCaptureArgs(e.Args);
+        if (captureRequest != null)
+        {
+            RunCaptureReal(captureRequest);
+            return;
+        }
+
         _singleInstance = new SingleInstanceGuard();
         if (!_singleInstance.IsFirstInstance)
         {
@@ -185,7 +195,33 @@ public partial class App : Application
         public string? ExtraArguments;
         public string? PidFile;
         public string? ReportPidFile;
+        public string? ResultFile;
         public LaunchOptions Options = new();
+    }
+
+    private sealed class CaptureRequest
+    {
+        public string GameId = "";
+        public bool Gc, Net, Preflight;
+        public string? ResultFile;
+    }
+
+    private static CaptureRequest? ParseCaptureArgs(string[] args)
+    {
+        var at = Array.FindIndex(args, a => string.Equals(a, "--capture-real", StringComparison.OrdinalIgnoreCase));
+        if (at < 0 || at + 1 >= args.Length) return null;
+        var request = new CaptureRequest { GameId = args[at + 1] };
+        for (var i = at + 2; i < args.Length; i++)
+        {
+            switch (args[i].ToLowerInvariant())
+            {
+                case "--gc": request.Gc = true; break;
+                case "--net": request.Net = true; break;
+                case "--preflight": request.Preflight = true; break;
+                case "--result-file" when i + 1 < args.Length: request.ResultFile = args[++i]; break;
+            }
+        }
+        return request;
     }
 
     private static LaunchRequest? ParseLaunchArgs(string[] args)
@@ -205,6 +241,7 @@ public partial class App : Application
                 case "--log-suffix" when hasValue: request.Options.LogSuffix = args[++i]; break;
                 case "--pid-file" when hasValue: request.PidFile = args[++i]; request.Options.NoObserve = true; break;   // the launcher exits at once: nobody left to observe
                 case "--report-pid" when hasValue: request.ReportPidFile = args[++i]; break;   // unlike --pid-file the launcher stays and observes
+                case "--result-file" when hasValue: request.ResultFile = args[++i]; break;   // a failed launch tells why (CliResult); nothing is written on success
                 case "--hidden": request.Options.Hidden = true; break;
                 case "--diagnose" when hasValue: request.Options.Diagnose = string.Equals(args[++i], "on", StringComparison.OrdinalIgnoreCase) ? true : string.Equals(args[i], "off", StringComparison.OrdinalIgnoreCase) ? false : (bool?)null; break;
             }
@@ -309,6 +346,7 @@ public partial class App : Application
             if (!result.Success)
             {
                 LogToFile($"launch FAILED: {result.Error}");
+                WriteResult(request.ResultFile, CliResult.Failure(result.ErrorText ?? LocText.Literal(result.Error ?? "")));
                 await PersistLaunchAsync(urlChanged, null, default, 0);
                 Shutdown(1);
                 return;
@@ -361,6 +399,87 @@ public partial class App : Application
             if (!r.Ok) LogToFile($"config not saved: {r.Status} {r.Message}");
         }
         catch (Exception ex) { LogToFile($"config not saved: {ex.Message}"); }
+    }
+
+    /// <summary>Best effort: the answer file of a command-line request (no file asked for, or a write that fails, changes nothing else).</summary>
+    private static void WriteResult(string? file, CliResult result)
+    {
+        if (string.IsNullOrWhiteSpace(file)) return;
+        try { if (!result.Write(file!)) LogToFile($"result file not written: {file}"); }
+        catch (Exception ex) { LogToFile($"result file not written: {ex.Message}"); }
+    }
+
+    /// <summary>
+    /// <c>--capture-real</c>. Preflight: the refusal (or the signed-out hint) goes to the result file, exit 1 / 0. Start: the session is resolved like a headless launch (discovery on,
+    /// no presence; a discovered server URL is persisted), Steam is asked to start the game, and once the watcher injected (or gave up) the result file says so; the launcher then stays until
+    /// the game ends, exit 0. Exit 1 a refused or failed start, 2 game not in the library, 3 unhandled.
+    /// </summary>
+    private async void RunCaptureReal(CaptureRequest request)
+    {
+        try
+        {
+            LogToFile($"--capture-real target: {request.GameId} preflight={request.Preflight} gc={request.Gc} net={request.Net}");
+            var game = Store.Config.Games.FirstOrDefault(g => string.Equals(g.Id, request.GameId, StringComparison.OrdinalIgnoreCase));
+            if (game == null)
+            {
+                LogToFile("game not found");
+                Shutdown(2);
+                return;
+            }
+
+            if (request.Preflight)
+            {
+                var refusal = RealCapture.Preflight(game);
+                if (refusal != null) { WriteResult(request.ResultFile, CliResult.Failure(refusal)); Shutdown(1); return; }
+                WriteResult(request.ResultFile, new CliResult { Ok = true, SignedOut = RealSteamCapture.SteamLooksSignedOut() });
+                Shutdown(0);
+                return;
+            }
+
+            var urlBeforeResolve = Store.Config.ServerUrl;
+            try
+            {
+                var session = await Server.ResolveSessionAsync(Store.Config, presence: false);
+                LogToFile($"session: {session.Status} user={session.User?.DisplayName ?? "(none)"}");
+            }
+            catch (Exception ex) { LogToFile($"session error: {ex.Message}"); }
+            var urlChanged = Store.Config.ServerUrl != urlBeforeResolve ? Store.Config.ServerUrl : null;
+            await PersistLaunchAsync(urlChanged, null, default, 0);
+
+            var first = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            RealCapture.Exited += () => first.TrySetResult(true);
+            var error = RealCapture.Start(game, request.Gc, request.Net);
+            if (error != null)
+            {
+                LogToFile($"capture FAILED: {error.English}");
+                WriteResult(request.ResultFile, CliResult.Failure(error));
+                Shutdown(1);
+                return;
+            }
+
+            await first.Task;   // the watcher injected the recorders, or gave up
+            var proc = RealCapture.CapturedProcess;
+            var failure = RealCapture.Failure;
+            if (proc == null || failure != null)
+            {
+                var why = failure ?? new LocText("CapErr.NoGame", game.Name);
+                LogToFile($"capture FAILED: {why.English}");
+                WriteResult(request.ResultFile, CliResult.Failure(why));
+                Shutdown(1);
+                return;
+            }
+
+            LogToFile($"capturing pid={proc.Id} session={RealCapture.Session}");
+            WriteResult(request.ResultFile, new CliResult { Ok = true, Session = RealCapture.Session ?? "", Pid = proc.Id, Url = Server.BaseUrl });
+            await Task.Run(() => { try { proc.WaitForExit(); } catch { } });
+            LogToFile("captured game exited.");
+            Shutdown(0);
+        }
+        catch (Exception ex)
+        {
+            LogToFile($"UNHANDLED: {ex}");
+            Shutdown(3);
+        }
     }
 
     private static GameEntry? ResolveGame(string target)
