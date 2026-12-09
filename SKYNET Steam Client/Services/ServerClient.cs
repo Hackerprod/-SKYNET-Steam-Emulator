@@ -88,6 +88,102 @@ public sealed class ServerClient
     public string? CurrentToken { get; private set; }
 
     /// <summary>
+    /// Result of a plan-A20 in-client login/register call: success carries the same shape the presence resolve already
+    /// uses (<see cref="WebUser"/> + token); failure carries a machine-readable reason code, never a localized string
+    /// (the caller maps it to a client-only Loc key - see AuthScreen).
+    /// </summary>
+    public sealed class WebAuthResult
+    {
+        public bool Ok { get; set; }
+        public WebUser? User { get; set; }
+        public string? Token { get; set; }
+        public string? Reason { get; set; }
+
+        public static WebAuthResult Success(WebUser user, string? token) => new() { Ok = true, User = user, Token = token };
+        public static WebAuthResult Failed(string reason) => new() { Ok = false, Reason = reason };
+    }
+
+    /// <summary>POST api/auth/web/login (plan-A20): the in-client login form. On success sets <see cref="CurrentToken"/> the same way <see cref="ResolveSessionAsync"/>'s presence path does.</summary>
+    public async Task<WebAuthResult> LoginWebAsync(string username, string password, bool rememberMe)
+    {
+        try
+        {
+            using var resp = await _http.PostAsJsonAsync(_baseUrl + "api/auth/web/login",
+                new WebLoginRequestDto { Username = username, Password = password, RememberMe = rememberMe }, Json).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+            {
+                var err = await resp.Content.ReadFromJsonAsync<WebAuthErrorDto>(Json).ConfigureAwait(false);
+                return WebAuthResult.Failed(err?.Reason ?? "invalid_credentials");
+            }
+
+            var dto = await resp.Content.ReadFromJsonAsync<SessionResultDto>(Json).ConfigureAwait(false);
+            if (dto?.User == null) return WebAuthResult.Failed("invalid_credentials");
+
+            var user = ToWebUser(dto);
+            user.AvatarPng = await FetchAvatarAsync(user.AccountId).ConfigureAwait(false);
+            CurrentToken = dto.AccessToken;
+            return WebAuthResult.Success(user, dto.AccessToken);
+        }
+        catch (Exception)
+        {
+            // No server-side reason code applies to a network/transport failure; the login bucket is the
+            // conservative fallback (AuthScreen never shows this raw, only its mapped Loc key).
+            return WebAuthResult.Failed("invalid_credentials");
+        }
+    }
+
+    /// <summary>POST api/auth/web/register (plan-A20): the in-client register form. Same success shape/token handling as <see cref="LoginWebAsync"/>.</summary>
+    public async Task<WebAuthResult> RegisterWebAsync(string username, string password, string confirmPassword)
+    {
+        try
+        {
+            using var resp = await _http.PostAsJsonAsync(_baseUrl + "api/auth/web/register",
+                new WebRegisterRequestDto { Username = username, Password = password, ConfirmPassword = confirmPassword }, Json).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+            {
+                var err = await resp.Content.ReadFromJsonAsync<WebAuthErrorDto>(Json).ConfigureAwait(false);
+                return WebAuthResult.Failed(err?.Reason ?? "registration_failed");
+            }
+
+            var dto = await resp.Content.ReadFromJsonAsync<SessionResultDto>(Json).ConfigureAwait(false);
+            if (dto?.User == null) return WebAuthResult.Failed("registration_failed");
+
+            var user = ToWebUser(dto);
+            user.AvatarPng = await FetchAvatarAsync(user.AccountId).ConfigureAwait(false);
+            CurrentToken = dto.AccessToken;
+            return WebAuthResult.Success(user, dto.AccessToken);
+        }
+        catch (Exception)
+        {
+            return WebAuthResult.Failed("registration_failed");
+        }
+    }
+
+    /// <summary>POST api/auth/web/logout (plan-A20): revokes the given bearer token server-side - the gap the plan flags (GoOffline only ever touched the presence session, never a login/register-issued one). Best-effort, bounded to 2 s; never throws.</summary>
+    public async Task LogoutWebAsync(string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token)) return;
+        try
+        {
+            using var cts = new System.Threading.CancellationTokenSource(2000);
+            using var req = new HttpRequestMessage(HttpMethod.Post, _baseUrl + "api/auth/web/logout");
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            using var resp = await _http.SendAsync(req, cts.Token).ConfigureAwait(false);
+        }
+        catch { }
+    }
+
+    private static WebUser ToWebUser(SessionResultDto dto) => new()
+    {
+        AccountId = dto.User!.AccountId,
+        SteamId = dto.User.SteamId,
+        DisplayName = string.IsNullOrWhiteSpace(dto.User.PersonaName) ? "Player" : dto.User.PersonaName,
+        Online = true,
+        Level = PresenceLevel.Online,
+        IsAdmin = dto.IsAdmin
+    };
+
+    /// <summary>
     /// Resolves the active web user and opens a session. With presence=true the session
     /// is a "launcher" session (heartbeating, shows the user ONLINE); with presence=false
     /// it is a "probe" (identity lookup only, never counts as presence).
@@ -429,6 +525,25 @@ public sealed class ServerClient
     private sealed class AvatarUpdateDto
     {
         public string ContentBase64 { get; set; } = "";
+    }
+
+    private sealed class WebLoginRequestDto
+    {
+        public string Username { get; set; } = "";
+        public string Password { get; set; } = "";
+        public bool RememberMe { get; set; }
+    }
+
+    private sealed class WebRegisterRequestDto
+    {
+        public string Username { get; set; } = "";
+        public string Password { get; set; } = "";
+        public string ConfirmPassword { get; set; } = "";
+    }
+
+    private sealed class WebAuthErrorDto
+    {
+        public string? Reason { get; set; }
     }
 
     private sealed class SessionRequestDto
