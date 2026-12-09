@@ -23,6 +23,30 @@ if not exist "%OUT%\SKYNET Client\SKYNET.Hook.x86.dll" (
     goto :error
 )
 
+REM The Aether client needs the AetherUI engine: set AETHER_ENGINE_ROOT to its source folder (no trailing backslash). Optional:
+REM AETHER_NATIVE_DLL (default <root>\artifacts\native\win-x64\bin\aether_core.dll), VC_REDIST_CRT_DIR (default: the csproj's). Without the root this step is skipped.
+if not defined AETHER_ENGINE_ROOT (
+    echo === Skipping SKYNET Aether Client: AETHER_ENGINE_ROOT is not set ===
+    goto :aetherdone
+)
+echo === Building SKYNET Aether Client (self-contained, win-x64) ===
+for %%I in ("%AETHER_ENGINE_ROOT%\.") do set "AEROOT=%%~fI"
+if not defined AETHER_NATIVE_DLL set "AETHER_NATIVE_DLL=%AEROOT%\artifacts\native\win-x64\bin\aether_core.dll"
+for %%I in ("%AETHER_NATIVE_DLL%\..") do set "AENATDIR=%%~fI"
+set "AEPROJ=%ROOT%SKYNET Aether Client\SKYNET Aether Client.csproj"
+if defined VC_REDIST_CRT_DIR (
+    set "AEVC=%VC_REDIST_CRT_DIR%"
+) else (
+    for /f "usebackq delims=" %%I in (`dotnet msbuild "%AEPROJ%" -getProperty:VcRedistCrtDir`) do set "AEVC=%%I"
+)
+dotnet publish "%AEPROJ%" -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false "-p:AetherEngineRoot=%AEROOT%" "-p:AetherNativeLibraryPath=%AETHER_NATIVE_DLL%" "-p:VcRedistCrtDir=%AEVC%" -o "%OUT%\SKYNET Aether Client"
+if errorlevel 1 goto :error
+
+echo === Checking the Aether client package ===
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%tools\verify-aether-publish.ps1" -PublishDir "%OUT%" -NativeDir "%AENATDIR%" -VcDir "%AEVC%"
+if errorlevel 1 goto :error
+:aetherdone
+
 echo === Packing SKYNET.zip ===
 if exist "%ROOT%Publish\SKYNET.zip" del "%ROOT%Publish\SKYNET.zip"
 powershell -NoProfile -Command "Compress-Archive -Path '%OUT%' -DestinationPath '%ROOT%Publish\SKYNET.zip' -CompressionLevel Optimal"

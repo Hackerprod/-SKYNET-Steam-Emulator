@@ -145,3 +145,51 @@ jobs:
             Write-Error "selftest did not report the expected totals"
             exit 1
           }
+
+  # The Aether client needs the AetherUI engine (source and native aether_core.dll), whose delivery is not decided. Until the repository
+  # variable AETHER_ENGINE_ROOT (and optionally AETHER_NATIVE_DLL) points at an engine tree on the runner, this job only prints a notice.
+  aether-client:
+    name: Build SKYNET Aether Client (when an engine root is provided)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      AETHER_ENGINE_ROOT: ${{ vars.AETHER_ENGINE_ROOT }}
+      AETHER_NATIVE_DLL: ${{ vars.AETHER_NATIVE_DLL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Engine root
+        id: engine
+        shell: pwsh
+        run: |
+          if ($env:AETHER_ENGINE_ROOT -and (Test-Path -LiteralPath "$env:AETHER_ENGINE_ROOT/bindings/dotnet/src")) {
+            "present=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "present=false" >> $env:GITHUB_OUTPUT
+            Write-Output "::notice::Aether client skipped: no engine root (set the repository variable AETHER_ENGINE_ROOT to an AetherUI source tree on the runner)."
+          }
+
+      - if: steps.engine.outputs.present == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      # app-local VC runtime of aether_core.dll, from the Visual Studio on the runner
+      - name: Locate the VC runtime and the native dll
+        if: steps.engine.outputs.present == 'true'
+        shell: pwsh
+        run: |
+          $crt = Get-ChildItem -Directory "$env:ProgramFiles/Microsoft Visual Studio/2022/*/VC/Redist/MSVC/*/x64/Microsoft.VC143.CRT" | Sort-Object FullName | Select-Object -Last 1
+          if (-not $crt) { Write-Error "no Microsoft.VC143.CRT folder in the Visual Studio of the runner"; exit 1 }
+          $native = if ($env:AETHER_NATIVE_DLL) { $env:AETHER_NATIVE_DLL } else { Join-Path $env:AETHER_ENGINE_ROOT "artifacts/native/win-x64/bin/aether_core.dll" }
+          "AE_VC=$($crt.FullName)" >> $env:GITHUB_ENV
+          "AE_NATIVE=$native" >> $env:GITHUB_ENV
+
+      - name: Publish (self-contained win-x64)
+        if: steps.engine.outputs.present == 'true'
+        run: dotnet publish "SKYNET Aether Client/SKYNET Aether Client.csproj" -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false "-p:AetherEngineRoot=${{ env.AETHER_ENGINE_ROOT }}" "-p:AetherNativeLibraryPath=${{ env.AE_NATIVE }}" "-p:VcRedistCrtDir=${{ env.AE_VC }}" -o aether-out
+
+      - name: Verify the published folder
+        if: steps.engine.outputs.present == 'true'
+        shell: pwsh
+        run: ./tools/verify-aether-publish.ps1 -ClientDir aether-out -NativeDir (Split-Path -Parent $env:AE_NATIVE) -VcDir $env:AE_VC
