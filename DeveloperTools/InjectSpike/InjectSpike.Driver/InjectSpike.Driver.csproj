@@ -11,6 +11,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <!-- plan-A17 S4: DiagNative.cs (RunObserver's own P/Invoke helper) uses pointer arithmetic, same as the real SKYNET Aether Client.csproj already allows. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>InjectSpike.Driver</AssemblyName>
     <RootNamespace>InjectSpike.Driver</RootNamespace>
   </PropertyGroup>
