@@ -25,6 +25,8 @@ public sealed class DiagStatus
     public const string Watching = "watching";
     /// <summary>Evidence lines carried (the report keeps all of them in the bundle).</summary>
     public const int MaxEvidence = 8;
+    /// <summary>Largest status file <see cref="Read"/> accepts (the real one is a few KB).</summary>
+    public const int MaxBytes = 256 * 1024;
 
     public int V { get; set; } = Version;
     /// <summary>The verdict state (<see cref="VerdictState"/>), or <see cref="Watching"/> before the first verdict.</summary>
@@ -220,7 +222,13 @@ public sealed class DiagStatus
         try
         {
             using var fs = new System.IO.FileStream(file, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete);
-            using var sr = new System.IO.StreamReader(fs, new UTF8Encoding(false), true);
+            // The real file is a few KB: a bigger one is not ours, and the reader keeps its previous state (null).
+            var buf = new byte[MaxBytes + 1];
+            var n = 0;
+            int got;
+            while (n < buf.Length && (got = fs.Read(buf, n, buf.Length - n)) > 0) n += got;
+            if (n > MaxBytes) return null;
+            using var sr = new System.IO.StreamReader(new System.IO.MemoryStream(buf, 0, n), new UTF8Encoding(false), true);
             return FromJson(sr.ReadToEnd());
         }
         catch (Exception) { return null; }
