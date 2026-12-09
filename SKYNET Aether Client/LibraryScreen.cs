@@ -39,12 +39,19 @@ internal sealed class LibraryScreen
     private readonly AvatarImages _avatars;
     private readonly ConfigWriter _writer;
     private readonly ConfigWatcher _watcher;
+    private readonly GameUpdates _updates;
+    private readonly Modals _modals;
+    private readonly Action<string> _openDetail;   // the shell shows the game's detail screen
 
     /// <summary>Raised (UI thread) on every server check trigger: start, launcher exit and the Check chip; the shell refreshes the account session with it.</summary>
     public event Action? CheckRequested;
 
-    public LibraryScreen(GameIcons icons, Account account, AvatarImages avatars, ConfigWriter writer, ConfigWatcher watcher, Action invalidate, Action<Action> post, Action onPress)
+    public LibraryScreen(GameIcons icons, Account account, AvatarImages avatars, ConfigWriter writer, ConfigWatcher watcher, GameUpdates updates, Modals modals, Action<string> openDetail,
+        Action invalidate, Action<Action> post, Action onPress)
     {
+        _updates = updates;
+        _modals = modals;
+        _openDetail = openDetail;
         _writer = writer;
         _watcher = watcher;
         _onPress = onPress;
@@ -167,8 +174,11 @@ internal sealed class LibraryScreen
     private void ApplyConfig(ConfigRead read, bool applySort)
     {
         if (read.Failed) { _configError = read.Error; _watcher.Invalidate(); return; }
+        var present = read.Games.Select(g => g.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var gone in _games.Where(g => !present.Contains(g.Id))) _modals.CancelOwner(gone.Id);   // a game that vanished: nothing waits for an answer about it
         _games = read.Games;
         foreach (var g in read.Games) _icons.Set(g.Id, g.IconPng);
+        _updates.Reconcile(present);
         _configError = read.Error;
         _watcher.Known = read.Stamp;
         if (applySort) { _sortMode = read.SortMode; _descending = read.Descending; }
@@ -236,6 +246,7 @@ internal sealed class LibraryScreen
         _removeId = null;
         _invalidate();
         if (id is null) return;
+        _updates.Abort(id);   // a running update of the game ends (otherwise a long download would go on with no screen to show it)
         var outcome = await _writer.WriteAsync(c => c.Games.RemoveAll(g => g.Id == id));
         if (!outcome.Ok) return;
         _icons.Set(id, null);
@@ -286,8 +297,7 @@ internal sealed class LibraryScreen
         ServerStrip(w);
         if (_configError is not null && _configError.Display.Length > 0)
             w.WriteLiteral("<div class=\"ui-alert ui-alert--danger\">" + E(_configError.Display) + "</div>");
-        if (_status is not null && _status.Display.Length > 0)
-            w.WriteLiteral(_statusIsError ? "<div class=\"ui-alert ui-alert--danger\">" + E(_status.Display) + "</div>" : "<p class=\"ui-note\">" + E(_status.Display) + "</p>");
+        RenderStatus(w);
 
         if (_games.Count == 0)
             w.WriteLiteral("<p class=\"ui-note\">" + E(Loc.T("Client.Library.Empty")) + "</p>");
@@ -411,6 +421,10 @@ internal sealed class LibraryScreen
         {
             w.WriteLiteral("<button id=\"stop-" + id + "\" class=\"ui-btn ui-btn--danger ui-btn--md ui-btn--action ui-btn--dims\" disabled>" + E(Loc.T("Card.Stop")) + "</button>");
         }
+        // Settings: opens the game's detail screen (the launcher's SETTINGS button).
+        w.WriteLiteral("<button id=\"settings-" + id + "\" class=\"ui-btn ui-btn--outline ui-btn--md ui-btn--action\"");
+        w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _openDetail(game.Id); _invalidate(); }));
+        w.WriteLiteral(">" + E(Loc.T("Card.Settings")) + "</button>");
         // Remove: the server's icon-button pair (as the drawer's sign-out); the launcher has the same X on every card and no "running" check.
         w.WriteLiteral("<button id=\"remove-" + id + "\" class=\"ui-icon-btn ui-icon-frame\" title=\"" + E(Loc.T("Common.Remove")) + "\" aria-label=\"" + E(Loc.T("Common.Remove")) + "\"");
         w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); AskRemove(game.Id); }));
@@ -440,10 +454,30 @@ internal sealed class LibraryScreen
         w.WriteLiteral(">" + E(Loc.T("Common.Remove")) + "</button></div></div></div></div>");
     }
 
-    private void Play(GameEntry game)
+    /// <summary>The one status line (launch progress or failure), shared by the library and the detail screen.</summary>
+    public void RenderStatus(MarkupWriter w)
     {
-        // Runs on the UI thread inside an event handler.
+        if (_status is not null && _status.Display.Length > 0)
+            w.WriteLiteral(_statusIsError ? "<div class=\"ui-alert ui-alert--danger\">" + E(_status.Display) + "</div>" : "<p class=\"ui-note\">" + E(_status.Display) + "</p>");
+    }
+
+    /// <summary>The game of this id in the last good read of config.json, or null (removed meanwhile). UI thread.</summary>
+    public GameEntry? GameById(string id) => _games.FirstOrDefault(g => string.Equals(g.Id, id, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Runs the action on the UI thread (never inline; safe from any thread).</summary>
+    public void Post(Action work) => _post(work);
+
+    private void Play(GameEntry game) => _ = TryPlayAsync(game);
+
+    /// <summary>
+    /// PLAY / LAUNCH NOW. Refused with a message while this game's update runs; a game whose last update did not finish asks first (the launcher's warning, "launch anyway");
+    /// then the launcher starts. True when the launch was started. UI thread (the awaits resume there).
+    /// </summary>
+    public async Task<bool> TryPlayAsync(GameEntry game)
+    {
+        if (!await _updates.MayPlayAsync(game.Id, game.ExecutablePath, _modals)) return false;
         var error = _bridge.Play(game);
         Update(() => SetStatus(error ?? new LocText("Client.Status.Launching", game.Name), error != null));
+        return error is null;
     }
 }

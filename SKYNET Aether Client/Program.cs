@@ -9,6 +9,9 @@ internal static class Program
     // Own guard: never the launcher's SingleInstanceGuard name.
     private const string MutexName = @"Local\SKYNET_AetherClient_SingleInstance";
 
+    /// <summary>The longest the exit waits for cancelled update runs to end (bounded: a run that is slower stays resumable).</summary>
+    private const int CancelWaitMs = 4000;
+
     public static string BaseDir { get; } = AppContext.BaseDirectory;
 
     [STAThread]
@@ -41,8 +44,11 @@ internal static class Program
                     ? File.ReadAllBytes(path) : null;
             },
         };
-        var exit = WindowsUiApplication.Run(() => new ShellView(icons, account, avatars, writer, stopWatcher.Token), options);
+        ShellView? shell = null;
+        var exit = WindowsUiApplication.Run(() => shell = new ShellView(icons, account, avatars, writer, stopWatcher.Token), options);
         stopWatcher.Cancel();
+        // Closing the client cancels every game update and waits a few seconds for the runs to flush their journal: unlike the launcher's window, this process ends with its threads.
+        shell?.CancelUpdates(CancelWaitMs);
         account.Shutdown();   // the launcher session goes offline (the server's presence timeout covers a crash)
         return exit;
     }

@@ -256,6 +256,25 @@ internal sealed class Account
         finally { _resolveGate.Release(); }
     }
 
+    /// <summary>
+    /// The server base URL and a session token for a game update, as the launcher's settings window gets them: the presence session's token, else a probe session (identity
+    /// only, never presence). A null token means no signed-in user; the update code then reports "not signed in" itself. UI thread.
+    /// </summary>
+    public async Task<(string? BaseUrl, string? Token)> UpdateAccessAsync(CancellationToken ct)
+    {
+        var token = _client.CurrentToken;
+        if (string.IsNullOrEmpty(token))
+        {
+            var cfg = (await Task.Run(LoadConfig, ct)).Config;
+            if (cfg is null || string.IsNullOrWhiteSpace(cfg.ServerUrl)) return (null, null);
+            cfg.ClientInstanceId += "-aether";
+            if (!_resolvedOnce) _client.Configure(cfg.ServerUrl);   // no resolve yet: the probe goes to the configured URL
+            var result = await Task.Run(() => _client.ResolveSessionAsync(cfg, presence: false, discover: false), ct);
+            token = result.Status == SessionStatus.Authenticated ? result.AccessToken : null;
+        }
+        return (_client.BaseUrl, string.IsNullOrEmpty(token) ? null : token);
+    }
+
     private void Apply(SessionResult r)
     {
         switch (r.Status)

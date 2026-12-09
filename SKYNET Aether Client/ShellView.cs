@@ -21,11 +21,15 @@ internal sealed class ShellView : UiComponent
         @"components\shared.css", "shell.css", @"pages\games.css", @"pages\users.css", @"pages\admin.css", "library.css", "site.css", "state.css",
     ];
 
-    private enum Screen { Library, Users, Stats, Admin }
+    private enum Screen { Library, Users, Stats, Admin, Game }
 
     private readonly string _css;
     private readonly Account _account;
     private readonly ConfigWriter _writer;
+    private readonly Modals _modals;
+    private readonly GameUpdates _updates;
+    private readonly GameScreen _detail;
+    private string _gameId = "";               // the game of the detail screen
     private readonly LibraryScreen _library;
     private readonly UsersScreen _users;
     private readonly AdminScreen _admin;
@@ -48,7 +52,11 @@ internal sealed class ShellView : UiComponent
         var ui = SynchronizationContext.Current ?? throw new InvalidOperationException("The window thread has no UI synchronization context.");
         Action onPress = () => { _langOpen = false; };
         var watcher = new ConfigWatcher();
-        _library = new LibraryScreen(icons, account, avatars, writer, watcher, StateHasChanged, work => ui.Post(_ => work(), null), onPress);
+        Action<Action> post = work => ui.Post(_ => work(), null);
+        _modals = new Modals(StateHasChanged);
+        _updates = new GameUpdates(UpdateEnvReal.Create(account), post, StateHasChanged, id => _modals.AskAsync(id, Modals.CloseSteam), _modals.CancelOwner);
+        _library = new LibraryScreen(icons, account, avatars, writer, watcher, _updates, _modals, OpenDetail, StateHasChanged, post, onPress);
+        _detail = new GameScreen(_library, _updates, onPress, StateHasChanged, () => Show(Screen.Library));
         // A write that worked: its own stamp is known (no second reload from the poll) and the library reads the file once (games only).
         writer.Applied += o => { if (o.Ok) { watcher.Known = (o.StampTicks, o.StampLength); _library.Reload(ownWrite: true); } StateHasChanged(); };
         writer.NoticeChanged += StateHasChanged;
@@ -64,7 +72,26 @@ internal sealed class ShellView : UiComponent
     /// <summary>The Admin entry exists only for an admin session; the screen falls back to the library when the flag goes away.</summary>
     private bool AdminAllowed => _account.IsSignedIn && _account.IsAdmin;
 
-    private Screen Current => _screen == Screen.Admin && !AdminAllowed ? Screen.Library : _screen;
+    /// <summary>The screen to draw: Admin falls back to the library when the flag goes away, the detail when its game is gone from config.json (removed in the other launcher or by hand), for good.</summary>
+    private Screen Current
+    {
+        get
+        {
+            if (_screen == Screen.Game && _library.GameById(_gameId) == null) _screen = Screen.Library;
+            return _screen == Screen.Admin && !AdminAllowed ? Screen.Library : _screen;
+        }
+    }
+
+    /// <summary>Cancels every game operation and waits a few seconds for their workers (the process ends with its threads); called by <see cref="Program"/> after the window closed.</summary>
+    public void CancelUpdates(int waitMs) => _updates.CancelAll(waitMs);
+
+    private void OpenDetail(string id)
+    {
+        _gameId = id;
+        _screen = Screen.Game;
+        _account.ShowUsers(false);
+        _detail.Opened(id);
+    }
 
     private static string E(string s) => WebUtility.HtmlEncode(s);
 
@@ -78,7 +105,7 @@ internal sealed class ShellView : UiComponent
         Press(w, "a", "nav-brand", "shell-brand", () => Show(Screen.Library));
         w.WriteLiteral("><img class=\"shell-brand__logo\" src=\"" + AssetImages.Scheme + "skynet-logo.png\" alt=\"SKYNET\"><span class=\"shell-brand__name\">SKYNET<span class=\"shell-accent\">EMU</span></span></a>");
         w.WriteLiteral("<nav class=\"shell-nav\">");
-        Press(w, "a", "nav-library", "shell-nav__link" + Active(current == Screen.Library), () => Show(Screen.Library));
+        Press(w, "a", "nav-library", "shell-nav__link" + Active(current is Screen.Library or Screen.Game), () => Show(Screen.Library));
         w.WriteLiteral(">" + E(Loc.T("Nav.Dashboard")) + "</a>");
         Press(w, "a", "nav-users", "shell-nav__link" + Active(current == Screen.Users), () => Show(Screen.Users));
         w.WriteLiteral(">" + E(Loc.T("Nav.Users")) + "</a>");
@@ -123,12 +150,14 @@ internal sealed class ShellView : UiComponent
                 break;
             case Screen.Users: _users.Render(w); break;
             case Screen.Admin: _admin.Render(w); break;
+            case Screen.Game: if (_library.GameById(_gameId) is { } game) _detail.Render(w, game); break;
             default: _library.Render(w); break;
         }
         w.WriteLiteral("</div></main>");
 
         Drawer(w, signedIn, userName);
         _library.RenderRemoveModal(w);
+        _modals.Render(w, () => _langOpen = false);
         w.WriteLiteral("</body>");
     }
 
@@ -203,7 +232,7 @@ internal sealed class ShellView : UiComponent
         Press(w, "button", "drawer-close", "shell-drawer__close", () => { });
         w.WriteLiteral(" aria-label=\"" + E(Loc.T("Client.Menu.Close")) + "\"><i class=\"fas fa-times shell-icon\"></i></button></div><nav id=\"drawer-nav\" class=\"shell-drawer__nav\">");
         var current = Current;
-        Press(w, "a", "drawer-library", "shell-drawer__link" + Active(current == Screen.Library), () => Show(Screen.Library));
+        Press(w, "a", "drawer-library", "shell-drawer__link" + Active(current is Screen.Library or Screen.Game), () => Show(Screen.Library));
         w.WriteLiteral(">" + E(Loc.T("Nav.Dashboard")) + "</a>");
         Press(w, "a", "drawer-users", "shell-drawer__link" + Active(current == Screen.Users), () => Show(Screen.Users));
         w.WriteLiteral(">" + E(Loc.T("Nav.Users")) + "</a>");

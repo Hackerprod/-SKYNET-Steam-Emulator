@@ -67,6 +67,9 @@
     <Compile Include="$(LauncherRoot)Services\LocStrings.cs" Link="Linked\LocStrings.cs" />
   </ItemGroup>
 
+  <!-- Game updates: the launcher's Services\Updates sources (and the Shared content hashing they use), WPF-free. -->
+  <Import Project="Linked.props" />
+
   <!-- Server CSS reused by link (copied to the output only), client-owned CSS and ttf Inter. -->
   <ItemGroup>
     <None Include="$(ServerCssRoot)base.css" Link="css\base.css" CopyToOutputDirectory="PreserveNewest" />

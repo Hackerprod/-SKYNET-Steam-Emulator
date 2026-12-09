@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    The launcher's game-update code, linked as sources (no library: a shared assembly would have to ship inside the launcher folder). The glob takes every file of
+    Services\Updates except the self-checks, which use WPF: a WPF-bound file dropped into that folder fails this project's compile early. The three Shared files are
+    the content hashing the update code uses (the launcher links them from there too).
+  -->
+  <ItemGroup>
+    <Compile Include="$(LauncherRoot)Services\Updates\*.cs" Exclude="$(LauncherRoot)Services\Updates\*SelfCheck*" Link="Linked\Updates\%(Filename)%(Extension)" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\Shared\ContentHasher.cs" Link="Linked\Updates\ContentHasher.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\Shared\ContentPathRules.cs" Link="Linked\Updates\ContentPathRules.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\Shared\ContentExclusions.cs" Link="Linked\Updates\ContentExclusions.cs" />
+  </ItemGroup>
+</Project>
