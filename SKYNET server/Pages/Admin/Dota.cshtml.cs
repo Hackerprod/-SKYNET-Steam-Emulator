@@ -104,29 +104,6 @@ public class DotaModel : StatusPageModel
         });
     }
 
-    public IActionResult OnGetBrowse(string? path)
-    {
-        Response.Headers["Cache-Control"] = "no-store";
-        if (!_state.IsWebAdmin(GetToken()))
-        {
-            return new JsonResult(new { success = false, message = UiText.T("Svc.Common.NotAuthorized") }) { StatusCode = StatusCodes.Status401Unauthorized };
-        }
-
-        if (!AdminFileBrowser.TryBrowse(path, out var listing, out var error) || listing == null)
-        {
-            return new JsonResult(new { success = false, message = UiText.Message(error) }) { StatusCode = StatusCodes.Status400BadRequest };
-        }
-
-        return new JsonResult(new
-        {
-            success = true,
-            path = listing.Path,
-            parent = listing.Parent,
-            truncated = listing.Truncated,
-            entries = listing.Entries.Select(e => new { name = e.Name, fullPath = e.FullPath, type = e.Type })
-        });
-    }
-
     private static string FormatImportTime(DateTime at) =>
         at == DateTime.MinValue ? UiText.T("Admin.Dota.Items.Never") : at.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
