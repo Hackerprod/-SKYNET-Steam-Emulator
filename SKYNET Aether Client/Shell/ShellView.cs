@@ -116,7 +116,8 @@ internal sealed class ShellView : UiComponent
             () => Environment.TickCount64, ms => Task.Delay(ms));
         var flow = new PlayFlow(_updates, _modals, account, relayCa, new SteamShellStart(), playServer, bridge, tracker, writer, id => _library!.GameById(id), PlayFlow.ReadFreshConfig,
             (text, isError) => _library!.SetFlowStatus(text, isError), StateHasChanged);
-        _library = new LibraryScreen(icons, account, avatars, writer, watcher, _updates, _modals, bridge, flow, _capture, OpenDetail, OpenOptions, StateHasChanged, post, onPress, ExplorerFolder.Open);
+        _library = new LibraryScreen(icons, account, avatars, writer, watcher, _updates, _modals, bridge, flow, _capture, OpenDetail, OpenOptions, StateHasChanged, post, onPress, ExplorerFolder.Open,
+            () => _avatarEditor.PickAndUploadAsync(), OpenNameModal);
         // Options: the real seams are bound here (the discovery broadcast, the delete of the client's folders, the window close); the screen's logic never reaches them any other way.
         _options = new OptionsScreen(writer, _modals, () => ConfigReader.ReadApp(), port => ServerDiscovery.Discover(port), ConfigWriter.LauncherRunning,
             removeConfiguration => ClientReset.Run(Path.Combine(Path.GetTempPath(), "SKYNETSteamClient"), ConfigStore.RootDir, removeConfiguration),

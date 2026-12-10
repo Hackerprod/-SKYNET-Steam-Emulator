@@ -56,14 +56,18 @@ internal sealed class LibraryScreen
     private readonly Action<string> _openDetail;   // the shell shows the game's detail screen
     private readonly Action _openOptions;          // the shell shows the Options screen (the strip's SERVER OPTIONS)
     private readonly Action<string> _openFolder;   // opens a folder in the OS file manager (real: RelayCaStore.cs; no default, so a test cannot reach a real one)
+    private readonly Func<Task> _pickAvatar;       // ProfileCard's camera-icon overlay: AvatarEditor.PickAndUploadAsync, same instance ShellView's own avatar uses
+    private readonly Action _openNameModal;        // ProfileCard's pencil button: ShellView.OpenNameModal (the shared name-only modal)
 
     /// <summary>Raised (UI thread) on every server check trigger: start, launcher exit and the Check chip; the shell refreshes the account session with it.</summary>
     public event Action? CheckRequested;
 
     public LibraryScreen(GameIcons icons, Account account, AvatarImages avatars, ConfigWriter writer, ConfigWatcher watcher, GameUpdates updates, Modals modals, LaunchBridge bridge, PlayFlow flow,
-        CapturePanel capture, Action<string> openDetail, Action openOptions, Action invalidate, Action<Action> post, Action onPress, Action<string> openFolder)
+        CapturePanel capture, Action<string> openDetail, Action openOptions, Action invalidate, Action<Action> post, Action onPress, Action<string> openFolder, Func<Task> pickAvatar, Action openNameModal)
     {
         _openFolder = openFolder;
+        _pickAvatar = pickAvatar;
+        _openNameModal = openNameModal;
         _bridge = bridge;
         _flow = flow;
         _capture = capture;
@@ -326,10 +330,17 @@ internal sealed class LibraryScreen
         if (!_account.IsSignedIn) return;
         var u = _account.User!;
         var avatar = _avatars.Url(u.SteamId);
-        w.WriteLiteral("<section class=\"ui-card profile-section\"><div class=\"ui-hero__glow--soft\"></div><div class=\"profile-stack\"><div class=\"profile-box-2\">");
+        w.WriteLiteral("<section class=\"ui-card profile-section\"><div class=\"ui-hero__glow--soft\"></div><div class=\"profile-stack\"><div class=\"profile-box-2 dash-box-3 hover-group\">");
         if (avatar is not null) w.WriteLiteral("<img class=\"profile-img\" src=\"" + E(avatar) + "\" alt=\"\">");
+        w.WriteLiteral("<button id=\"profile-avatar-edit\" class=\"dash-label\"");
+        w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _ = _pickAvatar(); }));
+        w.WriteLiteral(" title=\"" + E(Loc.T("Client.Profile.Avatar.Change")) + "\" aria-label=\"" + E(Loc.T("Client.Profile.Avatar.Change")) + "\"><i class=\"fas fa-camera dash-icon\"></i></button>");
         w.WriteLiteral("<div class=\"profile-row\"><div class=\"" + (u.Online ? "profile-box-3" : "profile-box-4") + "\"></div></div></div><div class=\"profile-box-5\">"
-            + "<div class=\"profile-row-2\"><h1 class=\"profile-heading\">" + E(u.DisplayName) + "</h1></div><p class=\"ui-note profile-text\">SteamID " + u.SteamId
+            + "<div class=\"profile-row-2\"><h1 class=\"profile-heading\">" + E(u.DisplayName) + "</h1>");
+        w.WriteLiteral("<button id=\"profile-name-edit\" class=\"ui-icon-btn ui-icon-frame\"");
+        w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _openNameModal(); }));
+        w.WriteLiteral(" title=\"" + E(Loc.T("Client.Profile.EditName")) + "\" aria-label=\"" + E(Loc.T("Client.Profile.EditName")) + "\"><i class=\"fas fa-pen shell-icon\"></i></button>");
+        w.WriteLiteral("</div><p class=\"ui-note profile-text\">SteamID " + u.SteamId
             + "<span class=\"profile-label\"> &middot; </span><br class=\"profile-account\">" + E(Loc.T("Client.Profile.Account", u.AccountId)) + "</p>"
             + "<div class=\"profile-row-3\"><span class=\"ui-tag " + (u.Online ? "profile-label-2" : "ui-tag--muted") + "\"><i class=\"fas fa-circle profile-icon\"></i> "
             + E(Loc.T(u.Online ? "Status.Online" : "Status.Offline")) + "</span></div></div></div></section>");
