@@ -59,7 +59,7 @@ internal sealed class LibraryScreen
     private readonly Func<Task> _pickAvatar;       // ProfileCard's camera-icon overlay: AvatarEditor.PickAndUploadAsync, same instance ShellView's own avatar uses
     private readonly Action _openNameModal;        // ProfileCard's pencil button: ShellView.OpenNameModal (the shared name-only modal)
 
-    /// <summary>Raised (UI thread) on every server check trigger: start, launcher exit and the Check chip; the shell refreshes the account session with it.</summary>
+    /// <summary>Raised (UI thread) on every server check trigger: start, launcher exit and a saved server setting; the shell refreshes the account session with it.</summary>
     public event Action? CheckRequested;
 
     public LibraryScreen(GameIcons icons, Account account, AvatarImages avatars, ConfigWriter writer, ConfigWatcher watcher, GameUpdates updates, Modals modals, LaunchBridge bridge, PlayFlow flow,
@@ -117,7 +117,7 @@ internal sealed class LibraryScreen
     /// <summary>The shell's trigger after Options saved a server setting: the strip checks again (and the account session follows through <see cref="CheckRequested"/>). UI thread.</summary>
     public void RecheckServer() => CheckServer();
 
-    /// <summary>Checks the server and the signed-in user: at start, after every launcher exit and on the Check chip. No timer: every probe is a session on the server.</summary>
+    /// <summary>Checks the server and the signed-in user: at start, after every launcher exit and on a saved server setting. No timer: every probe is a session on the server.</summary>
     private void CheckServer()
     {
         CheckRequested?.Invoke();
@@ -309,7 +309,6 @@ internal sealed class LibraryScreen
             + "\" aria-label=\"" + tip + "\" value=\"" + E(_search) + "\" autocomplete=\"off\"");
         w.WriteEventAttribute("oninput", (UiEventHandler)(e => { _search = e.Value ?? ""; _invalidate(); }));
         w.WriteLiteral("></div>");
-        ServerStrip(w);
         if (_configError is not null && _configError.Display.Length > 0)
             w.WriteLiteral("<div class=\"ui-alert ui-alert--danger\">" + E(_configError.Display) + "</div>");
         RenderStatus(w);
@@ -329,80 +328,25 @@ internal sealed class LibraryScreen
     {
         if (!_account.IsSignedIn) return;
         var u = _account.User!;
+        // The dot/badge here is the client's OWN reachability to the server (Account.Session), not the persona field
+        // (WebUser.Online is hardcoded true for the signed-in self - see ServerClient.cs - and only means something for
+        // OTHER users, UsersScreen.cs). SignedIn while this card is up <=> SignedIn or Unavailable, never Checking/NotLoggedIn.
+        var online = _account.Session == SessionKind.SignedIn;
         var avatar = _avatars.Url(u.SteamId);
         w.WriteLiteral("<section class=\"ui-card profile-section\"><div class=\"ui-hero__glow--soft\"></div><div class=\"profile-stack\"><div class=\"profile-box-2 dash-box-3 hover-group\">");
         if (avatar is not null) w.WriteLiteral("<img class=\"profile-img\" src=\"" + E(avatar) + "\" alt=\"\">");
         w.WriteLiteral("<button id=\"profile-avatar-edit\" class=\"dash-label\"");
         w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _ = _pickAvatar(); }));
         w.WriteLiteral(" title=\"" + E(Loc.T("Client.Profile.Avatar.Change")) + "\" aria-label=\"" + E(Loc.T("Client.Profile.Avatar.Change")) + "\"><i class=\"fas fa-camera dash-icon\"></i></button>");
-        w.WriteLiteral("<div class=\"profile-row\"><div class=\"" + (u.Online ? "profile-box-3" : "profile-box-4") + "\"></div></div></div><div class=\"profile-box-5\">"
+        w.WriteLiteral("<div class=\"profile-row\"><div class=\"" + (online ? "profile-box-3" : "profile-box-4") + "\"></div></div></div><div class=\"profile-box-5\">"
             + "<div class=\"profile-row-2\"><h1 class=\"profile-heading\">" + E(u.DisplayName) + "</h1>");
         w.WriteLiteral("<button id=\"profile-name-edit\" class=\"ui-icon-btn ui-icon-frame\"");
         w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _openNameModal(); }));
         w.WriteLiteral(" title=\"" + E(Loc.T("Client.Profile.EditName")) + "\" aria-label=\"" + E(Loc.T("Client.Profile.EditName")) + "\"><i class=\"fas fa-pen shell-icon\"></i></button>");
         w.WriteLiteral("</div><p class=\"ui-note profile-text\">SteamID " + u.SteamId
             + "<span class=\"profile-label\"> &middot; </span><br class=\"profile-account\">" + E(Loc.T("Client.Profile.Account", u.AccountId)) + "</p>"
-            + "<div class=\"profile-row-3\"><span class=\"ui-tag " + (u.Online ? "profile-label-2" : "ui-tag--muted") + "\"><i class=\"fas fa-circle profile-icon\"></i> "
-            + E(Loc.T(u.Online ? "Status.Online" : "Status.Offline")) + "</span></div></div></div></section>");
-    }
-
-    /// <summary>Server connection and signed-in user: a client-only strip (no server counterpart) built from server classes; the alert tone is the state.</summary>
-    private void ServerStrip(MarkupWriter w)
-    {
-        string badge, tone, text;
-        var s = _server;
-        if (_checking || s is null) { badge = Loc.T("Client.Server.Checking"); tone = "info"; text = Loc.T("Client.Server.CheckingText"); }
-        else
-        {
-            var via = s.FoundByDiscovery ? Loc.T("Client.Server.Via", s.ConfiguredUrl) : "";
-            switch (s.State)
-            {
-                case ServerState.SignedIn:
-                    badge = Loc.T("Status.Online"); tone = "info";
-                    text = Loc.T(s.IsAdmin ? "Client.Server.SignedInAdmin" : "Client.Server.SignedIn", s.UserName, s.Url, via);
-                    break;
-                case ServerState.NotLoggedIn:
-                    badge = Loc.T("Banner.NotSignedIn.Title"); tone = "warn";
-                    text = Loc.T("Client.Server.NotSignedInText", s.Url, via, s.LoginUrl);
-                    break;
-                case ServerState.NotFound:
-                    badge = Loc.T("Status.Offline"); tone = "danger";
-                    text = Loc.T("Client.Server.NotFoundText", s.Url, s.DiscoveryPort);
-                    break;
-                case ServerState.ConfigUnreadable:
-                    badge = Loc.T("Client.Server.NotChecked"); tone = "info";
-                    text = Loc.T("Client.Server.NotCheckedText");
-                    break;
-                case ServerState.Unreachable:
-                    badge = Loc.T("Status.Offline"); tone = "danger";
-                    text = Loc.T("Client.Server.UnreachableText", s.Url);
-                    break;
-                default:
-                    badge = Loc.T("Client.Server.Error"); tone = "danger";
-                    var detail = s.Detail ?? new LocText("Client.Server.Unknown");
-                    text = s.Url.Length > 0 ? Loc.T("Client.Server.ErrorAt", s.Url, detail) : detail.Display;
-                    break;
-            }
-        }
-        w.WriteLiteral("<div class=\"ui-alert ui-alert--" + tone + "\"><div class=\"ui-action-row\"><span class=\"ui-badge ui-badge--info\">" + E(badge) + "</span><span class=\"ui-note\">" + E(text) + "</span>");
-        w.WriteLiteral("<button id=\"check\" class=\"ui-btn ui-btn--outline ui-btn--md\"");
-        w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); CheckServer(); _invalidate(); }));
-        w.WriteLiteral(">" + E(Loc.T("Client.Check")) + "</button>");
-        var state = _checking ? null : s?.State;
-        if (state == ServerState.NotLoggedIn)
-        {
-            w.WriteLiteral("<button id=\"strip-login\" class=\"ui-btn ui-btn--primary ui-btn--md\"");
-            w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _account.Login(FallbackUrl("login")); _invalidate(); }));
-            w.WriteLiteral(">" + E(Loc.T("Banner.OpenLogin")) + "</button>");
-        }
-        else if (state is ServerState.Unreachable or ServerState.NotFound or ServerState.Error)
-        {
-            // The launcher's SERVER OPTIONS action: opens the Options screen.
-            w.WriteLiteral("<button id=\"strip-options\" class=\"ui-btn ui-btn--outline ui-btn--md\"");
-            w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _openOptions(); _invalidate(); }));
-            w.WriteLiteral(">" + E(Loc.T("Banner.ServerOptions")) + "</button>");
-        }
-        w.WriteLiteral("</div></div>");
+            + "<div class=\"profile-row-3\"><span class=\"ui-tag " + (online ? "profile-label-2" : "ui-tag--muted") + "\"><i class=\"fas fa-circle profile-icon\"></i> "
+            + E(Loc.T(online ? "Status.Online" : "Status.Offline")) + "</span></div></div></div></section>");
     }
 
     private void Chip(MarkupWriter w, string id, string label, bool on, Action click)
