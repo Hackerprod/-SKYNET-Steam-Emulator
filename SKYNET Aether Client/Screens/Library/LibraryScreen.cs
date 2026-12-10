@@ -285,7 +285,6 @@ internal sealed class LibraryScreen
     {
         var count = E(Loc.N("Library.Count.one", "Library.Count.other", _games.Count));
         w.WriteLiteral("<div class=\"games-box\">");
-        ProfileCard(w);
         w.WriteLiteral("<header class=\"ui-card ui-hero\"><div class=\"ui-hero__glow\"></div><div class=\"games-stack\"><div class=\"games-box-2\">"
             + "<span class=\"ui-pill ui-pill--accent\">" + E(Loc.T("Client.Library.Eyebrow")) + "</span><div class=\"games-title-row\"><h1 class=\"ui-hero-title\">" + E(Loc.T("Library.Title")) + "</h1>");
         // ADD GAME: the launcher's button (the OS file dialog, then the new game's settings); always shown, also with an empty library; dimmed while a dialog is open or the game is being written.
@@ -322,6 +321,28 @@ internal sealed class LibraryScreen
         w.WriteLiteral("</div></div>");
     }
 
+    /// <summary>
+    /// Home screen (plan-A24): the profile card plus up to the 3 most recently played games, Play/Stop-only. Independent of the full
+    /// grid's own sort chips/search/ADD GAME, which stay under <see cref="Render"/>.
+    /// </summary>
+    public void RenderHome(MarkupWriter w)
+    {
+        w.WriteLiteral("<div class=\"games-box\">");
+        ProfileCard(w);
+        RenderStatus(w);   // same shared status line Render() and GameScreen.Render() already use
+        var recent = TopRecent(3).ToList();
+        if (recent.Count > 0)
+        {
+            w.WriteLiteral("<div class=\"ui-section-head\"><h2 class=\"ui-title\">" + E(Loc.T("Home.Recent.Title")) + "</h2></div><div class=\"ui-card-grid\">");
+            foreach (var game in recent) MiniCard(w, game);
+            w.WriteLiteral("</div>");
+        }
+        w.WriteLiteral("</div>");
+    }
+
+    /// <summary>Home's own "last played" order (last played, else added), always descending and capped at <paramref name="n"/>; independent of <see cref="_sortMode"/>/<see cref="_descending"/>, which are the full grid's own chip-driven state.</summary>
+    private IEnumerable<GameEntry> TopRecent(int n) => _games.OrderByDescending(x => x.LastPlayedUtc ?? x.AddedUtc).Take(n);
+
     /// <summary>The signed-in user, from the server's Profile page hero (the nearest real markup; no friend actions or level here). Absent when not signed in.</summary>
     private void ProfileCard(MarkupWriter w)
     {
@@ -355,12 +376,12 @@ internal sealed class LibraryScreen
         w.WriteLiteral(">" + E(label) + "</button>");
     }
 
-    private void Card(MarkupWriter w, GameEntry game)
+    /// <summary>The icon/name/AppId header plus running badge, shared by the full library card and the Home mini card; opens the &lt;article&gt; and the action row, left open for the caller.</summary>
+    private void CardHeader(MarkupWriter w, GameEntry game, string id)
     {
         var run = _bridge.Get(game.Id);
         var running = run != null;
         var name = LibrarySearch.DisplayName(game, Loc.T("Card.Unnamed"));
-        var id = Id(game.Id);
         w.WriteLiteral("<article class=\"ui-card ui-card--lift\"><div class=\"games-box-3\"><div class=\"ui-card-top\"><div class=\"lib-card__id\">");
         if (game.IconPng is { Length: > 0 })
             w.WriteLiteral("<img class=\"lib-card__icon\" src=\"" + GameIcons.Scheme + E(game.Id) + "\" width=\"48\" height=\"48\">");
@@ -370,7 +391,13 @@ internal sealed class LibraryScreen
             + "</span><h2 class=\"games-heading\">" + E(name) + "</h2>" + (run != null ? DiagRunUi.CardLine(run, id) : "") + "</div></div>");
         if (running) w.WriteLiteral("<span class=\"ui-badge ui-badge--info\">" + E(Loc.T("Card.Running")) + "</span>");
         w.WriteLiteral("</div><div class=\"ui-action-row\">");
+    }
 
+    /// <summary>The Play-or-Stop button only (no Settings/Remove); shared by the full library card and the Home mini card. Returns the disabled-Stop reason, if any, for the caller's hint line.</summary>
+    private LocText? PlayStopButton(MarkupWriter w, GameEntry game, string id)
+    {
+        var run = _bridge.Get(game.Id);
+        var running = run != null;
         var stopReason = running ? LaunchBridge.StopUnavailableReason(run!) : null;
         if (!running)
         {
@@ -388,6 +415,14 @@ internal sealed class LibraryScreen
         {
             w.WriteLiteral("<button id=\"stop-" + id + "\" class=\"ui-btn ui-btn--danger ui-btn--md ui-btn--action ui-btn--dims\" disabled>" + E(Loc.T("Card.Stop")) + "</button>");
         }
+        return stopReason;
+    }
+
+    private void Card(MarkupWriter w, GameEntry game)
+    {
+        var id = Id(game.Id);
+        CardHeader(w, game, id);
+        var stopReason = PlayStopButton(w, game, id);
         // Settings: opens the game's detail screen (the launcher's SETTINGS button).
         w.WriteLiteral("<button id=\"settings-" + id + "\" class=\"ui-btn ui-btn--outline ui-btn--md ui-btn--action\"");
         w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _openDetail(game.Id); _invalidate(); }));
@@ -396,6 +431,17 @@ internal sealed class LibraryScreen
         w.WriteLiteral("<button id=\"remove-" + id + "\" class=\"ui-icon-btn ui-icon-frame\" title=\"" + E(Loc.T("Common.Remove")) + "\" aria-label=\"" + E(Loc.T("Common.Remove")) + "\"");
         w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); AskRemove(game.Id); }));
         w.WriteLiteral("><i class=\"fas fa-times shell-icon\"></i></button>");
+        w.WriteLiteral("</div>");
+        if (stopReason is not null) w.WriteLiteral("<p class=\"ui-hint\">" + E(stopReason.Display) + "</p>");
+        w.WriteLiteral("</div></article>");
+    }
+
+    /// <summary>Home's "recently played" card (plan-A24): Play/Stop only, no Settings/Remove, and no call into <see cref="_openDetail"/> by construction.</summary>
+    private void MiniCard(MarkupWriter w, GameEntry game)
+    {
+        var id = Id(game.Id);
+        CardHeader(w, game, id);
+        var stopReason = PlayStopButton(w, game, id);
         w.WriteLiteral("</div>");
         if (stopReason is not null) w.WriteLiteral("<p class=\"ui-hint\">" + E(stopReason.Display) + "</p>");
         w.WriteLiteral("</div></article>");
