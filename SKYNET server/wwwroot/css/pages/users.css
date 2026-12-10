@@ -146,8 +146,6 @@
 }
 
 .profile-section {
-  position: relative;
-  overflow: hidden;
 }
 
 .profile-stack {
@@ -157,18 +155,11 @@
   flex-direction: column;
   align-items: center;
   gap: 1rem;
-  padding: 1rem;
-}
-@media (min-width: 640px) {
-  .profile-stack {
-    padding: 1.5rem;
-  }
 }
 @media (min-width: 768px) {
   .profile-stack {
     flex-direction: row;
     gap: 2rem;
-    padding: 2rem;
   }
 }
 
