@@ -294,21 +294,20 @@ internal sealed class LibraryScreen
         Chip(w, "sort-date", Loc.T("Library.Sort.DateAdded"), _sortMode == "DateAdded", () => SetSort("DateAdded", _descending));
         Chip(w, "sort-appid", Loc.T("Library.Sort.AppId"), _sortMode == "AppId", () => SetSort("AppId", _descending));
         Chip(w, "sort-dir", Loc.T(_descending ? "Client.Sort.Desc" : "Client.Sort.Asc"), false, () => SetSort(_sortMode, !_descending));
-        w.WriteLiteral("</div></div></header>");
-
-        // The search box is the server's (Users page): users-box-2 > icon + input.ui-input--search. A controlled input: value = the typed text, oninput writes it first and
-        // re-renders (the engine keeps focus and caret across the rebuild by the id).
-        var tip = E(Loc.T("Library.Search.Tip"));
-        w.WriteLiteral("<div class=\"ui-section-head\"><div><h2 class=\"ui-title\">" + E(Loc.T("Library.Title")) + "</h2><p class=\"ui-summary-line\">" + count + "</p></div>"
-            + "<div class=\"users-box-2\"><i class=\"fas fa-search ui-search-icon\"></i><input type=\"text\" id=\"library-search\" class=\"ui-input ui-input--search\" placeholder=\"" + tip
-            + "\" aria-label=\"" + tip + "\" value=\"" + E(_search) + "\" autocomplete=\"off\"");
-        w.WriteEventAttribute("oninput", (UiEventHandler)(e => { _search = e.Value ?? ""; _invalidate(); }));
-        w.WriteLiteral("></div>");
+        w.WriteLiteral("</div></div>");
         // ADD GAME: the launcher's button (the OS file dialog, then the new game's settings); always shown, also with an empty library; dimmed while a dialog is open or the game is being written.
         var addBusy = AddFlow is null || AddFlow.Busy;
         w.WriteLiteral("<button id=\"library-add\" class=\"ui-btn ui-btn--primary ui-btn--md" + (addBusy ? " ui-btn--dims\" disabled" : "\""));
         if (!addBusy) w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _ = AddFlow!.RunAsync(); }));
-        w.WriteLiteral(">" + E(Loc.T("Library.Add")) + "</button></div>");
+        w.WriteLiteral(">" + E(Loc.T("Library.Add")) + "</button></header>");
+
+        // The search box is the server's (Users page): users-box-2 > icon + input.ui-input--search. A controlled input: value = the typed text, oninput writes it first and
+        // re-renders (the engine keeps focus and caret across the rebuild by the id).
+        var tip = E(Loc.T("Library.Search.Tip"));
+        w.WriteLiteral("<div class=\"users-box-2\"><i class=\"fas fa-search ui-search-icon\"></i><input type=\"text\" id=\"library-search\" class=\"ui-input ui-input--search\" placeholder=\"" + tip
+            + "\" aria-label=\"" + tip + "\" value=\"" + E(_search) + "\" autocomplete=\"off\"");
+        w.WriteEventAttribute("oninput", (UiEventHandler)(e => { _search = e.Value ?? ""; _invalidate(); }));
+        w.WriteLiteral("></div>");
         ServerStrip(w);
         if (_configError is not null && _configError.Display.Length > 0)
             w.WriteLiteral("<div class=\"ui-alert ui-alert--danger\">" + E(_configError.Display) + "</div>");
