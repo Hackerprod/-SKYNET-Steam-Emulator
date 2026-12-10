@@ -353,7 +353,7 @@ internal sealed class LibraryScreen
         // OTHER users, UsersScreen.cs). SignedIn while this card is up <=> SignedIn or Unavailable, never Checking/NotLoggedIn.
         var online = _account.Session == SessionKind.SignedIn;
         var avatar = _avatars.Url(u.SteamId);
-        w.WriteLiteral("<section class=\"ui-card profile-section\"><div class=\"ui-hero__glow--soft\"></div><div class=\"profile-stack\"><div class=\"profile-box-2 dash-box-3 hover-group\">");
+        w.WriteLiteral("<section class=\"ui-card ui-hero profile-section\"><div class=\"ui-hero__glow--soft\"></div><div class=\"profile-stack\"><div class=\"profile-box-2 dash-box-3 hover-group\">");
         if (avatar is not null) w.WriteLiteral("<img class=\"profile-img\" src=\"" + E(avatar) + "\" alt=\"\">");
         w.WriteLiteral("<button id=\"profile-avatar-edit\" class=\"dash-label\"");
         w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _ = _pickAvatar(); }));

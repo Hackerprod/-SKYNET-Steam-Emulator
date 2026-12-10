@@ -45,7 +45,7 @@ internal sealed class AdminScreen
         }
 
         var o = _account.Admin;
-        w.WriteLiteral("<section class=\"ui-card adm-section\"><p class=\"ui-kicker\">" + E(Loc.T("Nav.Admin")) + "</p><div class=\"ui-section-head\"><div><h1 class=\"adm-title\">"
+        w.WriteLiteral("<section class=\"ui-card ui-hero adm-section\"><p class=\"ui-kicker\">" + E(Loc.T("Nav.Admin")) + "</p><div class=\"ui-section-head\"><div><h1 class=\"adm-title\">"
             + E(Loc.T("Client.Admin.Title")) + "</h1><p class=\"ui-note adm-subtitle\">" + E(Loc.T("Client.Admin.Subtitle")) + "</p>");
         if (o is not null)
             w.WriteLiteral("<p class=\"ui-hint ui-hint--below\">" + E(Loc.T("Admin.Started", o.ServerStartTime.ToLocalTime().ToString("g"))) + "</p>");
