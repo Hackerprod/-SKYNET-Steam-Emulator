@@ -288,19 +288,19 @@ internal sealed class LibraryScreen
         ProfileCard(w);
         w.WriteLiteral("<header class=\"ui-card ui-hero\"><div class=\"ui-hero__glow\"></div><div class=\"games-stack\"><div class=\"games-box-2\">"
             + "<span class=\"ui-pill ui-pill--accent\">" + E(Loc.T("Client.Library.Eyebrow")) + "</span><h1 class=\"ui-hero-title\">" + E(Loc.T("Library.Title"))
-            + "</h1><p class=\"ui-note games-subtitle\">" + count + "</p></div><div class=\"games-row\">");
+            + "</h1><p class=\"ui-note games-subtitle\">" + count + "</p></div><div class=\"games-actions\">");
+        // ADD GAME: the launcher's button (the OS file dialog, then the new game's settings); always shown, also with an empty library; dimmed while a dialog is open or the game is being written.
+        // Grouped with the sort chips in games-actions (client-only: no web counterpart for this action) so it is a normal-flow sibling, never absolutely positioned, and can never overlap them.
+        var addBusy = AddFlow is null || AddFlow.Busy;
+        w.WriteLiteral("<button id=\"library-add\" class=\"ui-btn ui-btn--primary ui-btn--md" + (addBusy ? " ui-btn--dims\" disabled" : "\""));
+        if (!addBusy) w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _ = AddFlow!.RunAsync(); }));
+        w.WriteLiteral(">" + E(Loc.T("Library.Add")) + "</button><div class=\"games-row\">");
         Chip(w, "sort-recent", Loc.T("Library.Sort.Recent"), _sortMode == "RecentlyPlayed", () => SetSort("RecentlyPlayed", _descending));
         Chip(w, "sort-name", Loc.T("Library.Sort.Name"), _sortMode == "Name", () => SetSort("Name", _descending));
         Chip(w, "sort-date", Loc.T("Library.Sort.DateAdded"), _sortMode == "DateAdded", () => SetSort("DateAdded", _descending));
         Chip(w, "sort-appid", Loc.T("Library.Sort.AppId"), _sortMode == "AppId", () => SetSort("AppId", _descending));
         Chip(w, "sort-dir", Loc.T(_descending ? "Client.Sort.Desc" : "Client.Sort.Asc"), false, () => SetSort(_sortMode, !_descending));
-        w.WriteLiteral("</div></div>");
-        // ADD GAME: the launcher's button (the OS file dialog, then the new game's settings); always shown, also with an empty library; dimmed while a dialog is open or the game is being written.
-        // Pinned to the hero's top-right corner (games-hero-add, client-only: no web counterpart for this action).
-        var addBusy = AddFlow is null || AddFlow.Busy;
-        w.WriteLiteral("<button id=\"library-add\" class=\"ui-btn ui-btn--primary ui-btn--md games-hero-add" + (addBusy ? " ui-btn--dims\" disabled" : "\""));
-        if (!addBusy) w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _ = AddFlow!.RunAsync(); }));
-        w.WriteLiteral(">" + E(Loc.T("Library.Add")) + "</button></header>");
+        w.WriteLiteral("</div></div></div></header>");
 
         // The search box is the server's (Users page): users-box-2 > icon + input.ui-input--search. A controlled input: value = the typed text, oninput writes it first and
         // re-renders (the engine keeps focus and caret across the rebuild by the id).

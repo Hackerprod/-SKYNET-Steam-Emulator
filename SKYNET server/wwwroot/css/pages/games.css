@@ -34,17 +34,22 @@
   gap: .5rem;
 }
 
-/* Client-only: the launcher's ADD GAME action, pinned to the hero's top-right corner (no web counterpart to match). */
-.games-hero-add {
-  position: absolute;
-  top: 1.25rem;
-  right: 1.25rem;
-  z-index: 10;
+/* Client-only: the launcher's ADD GAME action + sort chips, grouped as the hero's right-hand slot (no web
+   counterpart to match). Never absolutely positioned, so it is geometrically incapable of overlapping
+   .games-box-2 or its own chip row at any width. Below 1024px (mirrors .games-stack's own breakpoint,
+   games.css:13) it stays left-aligned, same as every chip row and as the pre-regression button, with the
+   button above the chips; the explicit flex-start keeps this box's children from flex's default "stretch"
+   (which would otherwise blow the button up to the hero's full width below 1024px). Only >=1024px, where
+   .games-stack puts this box in the hero's own top-right corner, do both become right-aligned. */
+.games-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .75rem;
 }
-@media (min-width: 768px) {
-  .games-hero-add {
-    top: 2rem;
-    right: 2rem;
+@media (min-width: 1024px) {
+  .games-actions {
+    align-items: flex-end;
   }
 }
 
