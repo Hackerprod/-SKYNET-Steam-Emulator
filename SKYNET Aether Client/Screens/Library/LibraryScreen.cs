@@ -296,8 +296,9 @@ internal sealed class LibraryScreen
         Chip(w, "sort-dir", Loc.T(_descending ? "Client.Sort.Desc" : "Client.Sort.Asc"), false, () => SetSort(_sortMode, !_descending));
         w.WriteLiteral("</div></div>");
         // ADD GAME: the launcher's button (the OS file dialog, then the new game's settings); always shown, also with an empty library; dimmed while a dialog is open or the game is being written.
+        // Pinned to the hero's top-right corner (games-hero-add, client-only: no web counterpart for this action).
         var addBusy = AddFlow is null || AddFlow.Busy;
-        w.WriteLiteral("<button id=\"library-add\" class=\"ui-btn ui-btn--primary ui-btn--md" + (addBusy ? " ui-btn--dims\" disabled" : "\""));
+        w.WriteLiteral("<button id=\"library-add\" class=\"ui-btn ui-btn--primary ui-btn--md games-hero-add" + (addBusy ? " ui-btn--dims\" disabled" : "\""));
         if (!addBusy) w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _ = AddFlow!.RunAsync(); }));
         w.WriteLiteral(">" + E(Loc.T("Library.Add")) + "</button></header>");
 
