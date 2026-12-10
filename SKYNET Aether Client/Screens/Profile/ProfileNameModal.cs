@@ -15,10 +15,10 @@ namespace SKYNET.Aether.Client.Screens.Profile;
 /// Bearer-authenticated, no server change needed) via the client's own <see cref="ServerClient"/>.
 /// <para>
 /// The web page's <c>openNameModal()</c> both focuses and <c>select()</c>s the input (select-all on open); the engine's current
-/// text-edit support has no select-all, so this keeps the Clear button as the already-reasoned compensation for that specific,
-/// documented engine gap (empties the field in one press instead).
+/// text-edit support has no select-all. Rather than invent a compensating control the web doesn't have, this keeps the modal
+/// identical to the web's and leaves manual selection to the user (owner's call).
 /// </para>
-/// Ids: pn-dialog, pn-close, pn-name, pn-name-clear, pn-error, pn-cancel, pn-save. UI thread only.
+/// Ids: pn-dialog, pn-name, pn-error, pn-cancel, pn-save. UI thread only.
 /// </summary>
 internal sealed class ProfileNameModal
 {
@@ -81,13 +81,6 @@ internal sealed class ProfileNameModal
         _invalidate();
     }
 
-    /// <summary>The Clear button: empties the field in one press (no select-all on the engine yet; this is the ordinary compensating control).</summary>
-    public void ClearName()
-    {
-        _name = "";
-        _invalidate();
-    }
-
     /// <summary>SAVE: a failure keeps the modal open with the edit intact; success applies the result and closes.</summary>
     public async Task SaveAsync()
     {
@@ -121,28 +114,21 @@ internal sealed class ProfileNameModal
         if (!_openState || _account.User is null) return;
         var changed = _name != _baselineName;
 
-        w.WriteLiteral("<div id=\"pn-dialog\" class=\"ui-card ui-dialog--form\"><div class=\"ui-card-top\"><h3 class=\"ui-title\">" + E(Loc.T("Client.Profile.Name.Title")) + "</h3>");
-        w.WriteLiteral("<button id=\"pn-close\" class=\"ui-icon-btn ui-icon-frame\" title=\"" + E(Loc.T("Common.Close")) + "\" aria-label=\"" + E(Loc.T("Common.Close")) + "\"");
-        w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); Cancel(); }));
-        w.WriteLiteral("><i class=\"fas fa-times shell-icon\"></i></button></div>");
+        w.WriteLiteral("<div id=\"pn-dialog\" class=\"ui-card dash-box-12\"><h3 class=\"dash-title\">" + E(Loc.T("Client.Profile.Name.Title")) + "</h3>");
 
-        w.WriteLiteral("<p class=\"ui-hint ui-hint--below\">" + E(Loc.T("Client.Profile.Name.Hint")) + "</p>");
+        w.WriteLiteral("<p class=\"ui-hint dash-hint\">" + E(Loc.T("Client.Profile.Name.Hint")) + "</p>");
 
-        w.WriteLiteral("<label class=\"ui-label\" for=\"pn-name\">" + E(Loc.T("Client.Profile.Name.Label")) + "</label><div class=\"opt-row\">");
         w.WriteLiteral("<input type=\"text\" id=\"pn-name\" class=\"ui-input ui-input--md\" value=\"" + E(_name) + "\" autocomplete=\"off\"");
         w.WriteEventAttribute("oninput", (UiEventHandler)(e => SetName(e.Value)));
         w.WriteLiteral(">");
-        w.WriteLiteral("<button id=\"pn-name-clear\" class=\"ui-btn ui-btn--outline ui-btn--md\"");
-        w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); ClearName(); }));
-        w.WriteLiteral(">" + E(Loc.T("Client.Profile.Name.Clear")) + "</button></div>");
 
         if (_error is { } err) w.WriteLiteral("<div id=\"pn-error\" class=\"ui-alert ui-alert--danger\">" + E(err.Display) + "</div>");
 
-        w.WriteLiteral("<div class=\"ui-action-row\"><button id=\"pn-cancel\" class=\"ui-btn ui-btn--outline ui-btn--md\"");
+        w.WriteLiteral("<div class=\"dash-row-10\"><button id=\"pn-cancel\" class=\"dash-cancel\"");
         w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); Cancel(); }));
         w.WriteLiteral(">" + E(Loc.T("Common.Cancel")) + "</button>");
         var canSave = changed && !_saving;
-        w.WriteLiteral("<button id=\"pn-save\" class=\"ui-btn ui-btn--primary ui-btn--md" + (canSave ? "\"" : " ui-btn--dims\" disabled"));
+        w.WriteLiteral("<button id=\"pn-save\" class=\"dash-save" + (canSave ? "\"" : " ui-btn--dims\" disabled"));
         if (canSave) w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _ = SaveAsync(); }));
         w.WriteLiteral(">" + E(Loc.T("Common.Save")) + "</button></div></div>");
     }

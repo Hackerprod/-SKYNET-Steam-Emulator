@@ -246,8 +246,6 @@ internal sealed class ShellView : UiComponent
             Press(w, "button", "shell-avatar-edit", "dash-label", () => { _ = _avatarEditor.PickAndUploadAsync(); });
             w.WriteLiteral(" title=\"" + E(Loc.T("Client.Profile.Avatar.Change")) + "\" aria-label=\"" + E(Loc.T("Client.Profile.Avatar.Change")) + "\"><i class=\"fas fa-camera dash-icon\"></i></button></div>");
             w.WriteLiteral("<p class=\"shell-user__name\">" + E(userName) + "</p><p class=\"shell-user__status\">" + E(Loc.T("Status.Online")) + "</p></div>");
-            Press(w, "button", "shell-user-edit", "ui-icon-btn ui-icon-frame", OpenNameModal);
-            w.WriteLiteral(" title=\"" + E(Loc.T("Client.Profile.EditName")) + "\" aria-label=\"" + E(Loc.T("Client.Profile.EditName")) + "\"><i class=\"fas fa-pen shell-icon\"></i></button>");
             Press(w, "a", "shell-signout", "shell-signout", SignOut);
             w.WriteLiteral(" title=\"" + E(Loc.T("Client.SignOut")) + "\" aria-label=\"" + E(Loc.T("Client.SignOut"))
                 + "\"><i class=\"fas fa-right-from-bracket shell-icon\"></i></a>");
