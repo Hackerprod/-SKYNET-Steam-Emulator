@@ -24,7 +24,7 @@ namespace SKYNET.Aether.Client.Shell;
 /// <summary>
 /// The window's root, with the markup and CSS of the server's app shell (header, brand, nav, language menu, user area, mobile menu button and
 /// drawer, main/content): the server's stylesheets are linked at build time, so a server CSS edit changes this look. Only screens that exist are
-/// in the navigation (Library, shown as DASHBOARD, Users, Stats and Admin). Game settings and Options are modals on <see cref="ModalController"/>,
+/// in the navigation (Home, shown as DASHBOARD/INICIO, Library, Users, Stats and Admin). Game settings and Options are modals on <see cref="ModalController"/>,
 /// opened over whichever screen is current (the gear, the drawer link, the strip's SERVER OPTIONS and the LOGIN press while the server is
 /// unavailable open Options; a library card or ADD GAME opens game settings); the confirm/info dialogs (<see cref="Modals"/>) keep their own
 /// queue and overlay (z-index 110, above the two modals' 100) and are unaffected by this. Every pressable element and scroll container has
@@ -41,7 +41,7 @@ internal sealed class ShellView : UiComponent
         @"pages\dashboard.css", @"pages\auth.css", "library.css", "site.css", "state.css",
     ];
 
-    private enum Screen { Library, Users, Stats, Admin, Login }
+    private enum Screen { Home, Library, Users, Stats, Admin, Login }
 
     private readonly string _css;
     private readonly Account _account;
@@ -71,7 +71,7 @@ internal sealed class ShellView : UiComponent
     private readonly FileExplorerPicker _filePicker;   // the concrete type, not just the IFilePicker PickGate holds: ShellView needs ClosedExternally, outside that interface
     private readonly CapturePanel _capture;
     private readonly OptionsScreen _options;
-    private Screen _screen = Screen.Library;   // UI thread only
+    private Screen _screen = Screen.Home;      // UI thread only
     private bool _langOpen;                    // the language menu body is emitted only while open (the engine does not hide a closed details)
     private bool _navOpen;                     // the mobile drawer
 
@@ -148,7 +148,7 @@ internal sealed class ShellView : UiComponent
             _ = writer.WriteAsync(c => { if (string.IsNullOrWhiteSpace(c.UiLanguage)) c.UiLanguage = detected; }, silent: true);
         _users = new UsersScreen(account, avatars, onPress, _library.GameName);
         _admin = new AdminScreen(account, avatars, _capture, onPress);
-        _auth = new AuthScreen(account, StateHasChanged, onPress, () => Show(Screen.Library));
+        _auth = new AuthScreen(account, StateHasChanged, onPress, () => Show(Screen.Home));
         _nameEditor = new ProfileNameModal(account, StateHasChanged, _nameModal.Close, onPress);
         _avatarEditor = new AvatarEditor(account, picker, text => _ = _modals.AskAsync("avatar", Modals.Info("Client.Profile.Avatar.Title", () => text.Display)), StateHasChanged);
         _library.CheckRequested += account.Refresh;   // the strip's triggers (launcher exit, CHECK) also refresh the presence session
@@ -168,7 +168,7 @@ internal sealed class ShellView : UiComponent
     private static readonly bool DebugExportAllowed = Environment.GetEnvironmentVariable("SKYNET_AETHER_DEBUG_EXPORT") == "1";
 
     /// <summary>The screen to draw: Admin falls back to the library when the flag goes away.</summary>
-    private Screen Current => _screen == Screen.Admin && !AdminAllowed ? Screen.Library : _screen;
+    private Screen Current => _screen == Screen.Admin && !AdminAllowed ? Screen.Home : _screen;
 
     /// <summary>Cancels every game operation and waits a few seconds for their workers (the process ends with its threads); called by <see cref="Program"/> after the window closed.</summary>
     public void CancelUpdates(int waitMs) => _updates.CancelAll(waitMs);
@@ -229,11 +229,13 @@ internal sealed class ShellView : UiComponent
         _capture.AdminVisible = current == Screen.Admin;   // the card's 1 s loop follows the screen that is drawn (the Admin fallback to the library counts)
 
         w.WriteLiteral("<style>" + _css + "</style><body class=\"shell-body\"><header class=\"shell-header\"><div class=\"shell-header__start\">");
-        Press(w, "a", "nav-brand", "shell-brand", () => Show(Screen.Library));
+        Press(w, "a", "nav-brand", "shell-brand", () => Show(Screen.Home));
         w.WriteLiteral("><img class=\"shell-brand__logo\" src=\"" + AssetImages.Scheme + "skynet-logo.png\" alt=\"SKYNET\"><span class=\"shell-brand__name\">SKYNET<span class=\"shell-accent\">EMU</span></span></a>");
         w.WriteLiteral("<nav class=\"shell-nav\">");
-        Press(w, "a", "nav-library", "shell-nav__link" + Active(current == Screen.Library || _gameModal.IsOpen), () => Show(Screen.Library));
+        Press(w, "a", "nav-home", "shell-nav__link" + Active(current == Screen.Home), () => Show(Screen.Home));
         w.WriteLiteral(">" + E(Loc.T("Nav.Dashboard")) + "</a>");
+        Press(w, "a", "nav-library", "shell-nav__link" + Active(current == Screen.Library || _gameModal.IsOpen), () => Show(Screen.Library));
+        w.WriteLiteral(">" + E(Loc.T("Nav.Library")) + "</a>");
         Press(w, "a", "nav-users", "shell-nav__link" + Active(current == Screen.Users), () => Show(Screen.Users));
         w.WriteLiteral(">" + E(Loc.T("Nav.Users")) + "</a>");
         Press(w, "a", "nav-stats", "shell-nav__link" + Active(current == Screen.Stats), () => Show(Screen.Stats));
@@ -284,6 +286,8 @@ internal sealed class ShellView : UiComponent
         }
         switch (current)
         {
+            case Screen.Home: _library.RenderHome(w); break;
+            case Screen.Library: _library.Render(w); break;
             case Screen.Stats:
                 w.WriteLiteral("<div class=\"games-box\"><header class=\"ui-card ui-hero\"><div class=\"games-stack\"><div class=\"games-box-2\"><h1 class=\"ui-hero-title\">"
                     + E(Loc.T("Stats.Title")) + "</h1><p class=\"ui-note games-subtitle\">" + E(Loc.T("Stats.Text")) + "</p></div></div></header></div>");
@@ -291,7 +295,7 @@ internal sealed class ShellView : UiComponent
             case Screen.Users: _users.Render(w); break;
             case Screen.Admin: _admin.Render(w); break;
             case Screen.Login: _auth.Render(w); break;
-            default: _library.Render(w); break;
+            default: _library.RenderHome(w); break;   // unreachable in practice; safe fallback to the landing screen
         }
         w.WriteLiteral("</div></main>");
 
@@ -355,7 +359,7 @@ internal sealed class ShellView : UiComponent
 
     private void SignOut()
     {
-        if (_screen == Screen.Admin) _screen = Screen.Library;
+        if (_screen == Screen.Admin) _screen = Screen.Home;
         _account.SignOut(_library.FallbackUrl("logout"));
     }
 
@@ -403,8 +407,10 @@ internal sealed class ShellView : UiComponent
         Press(w, "button", "drawer-close", "shell-drawer__close", () => { });
         w.WriteLiteral(" aria-label=\"" + E(Loc.T("Client.Menu.Close")) + "\"><i class=\"fas fa-times shell-icon\"></i></button></div><nav id=\"drawer-nav\" class=\"shell-drawer__nav\">");
         var current = Current;
-        Press(w, "a", "drawer-library", "shell-drawer__link" + Active(current == Screen.Library || _gameModal.IsOpen), () => Show(Screen.Library));
+        Press(w, "a", "drawer-home", "shell-drawer__link" + Active(current == Screen.Home), () => Show(Screen.Home));
         w.WriteLiteral(">" + E(Loc.T("Nav.Dashboard")) + "</a>");
+        Press(w, "a", "drawer-library", "shell-drawer__link" + Active(current == Screen.Library || _gameModal.IsOpen), () => Show(Screen.Library));
+        w.WriteLiteral(">" + E(Loc.T("Nav.Library")) + "</a>");
         Press(w, "a", "drawer-users", "shell-drawer__link" + Active(current == Screen.Users), () => Show(Screen.Users));
         w.WriteLiteral(">" + E(Loc.T("Nav.Users")) + "</a>");
         Press(w, "a", "drawer-stats", "shell-drawer__link" + Active(current == Screen.Stats), () => Show(Screen.Stats));
