@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 using AetherUI.Runtime;
@@ -159,6 +160,13 @@ internal sealed class ShellView : UiComponent
     /// <summary>The Admin entry exists only for an admin session; the screen falls back to the library when the flag goes away.</summary>
     private bool AdminAllowed => _account.IsSignedIn && _account.IsAdmin;
 
+    /// <summary>
+    /// Debug-only "export current screen as HTML" header button (plan-A23): a developer-build concern, orthogonal to which account is
+    /// signed in, so this is its own env-var gate rather than <see cref="AdminAllowed"/> (same shape as <see cref="CssLog.EnableVariable"/>).
+    /// Read once at startup, default off/invisible, zero render-time cost for a normal run.
+    /// </summary>
+    private static readonly bool DebugExportAllowed = Environment.GetEnvironmentVariable("SKYNET_AETHER_DEBUG_EXPORT") == "1";
+
     /// <summary>The screen to draw: Admin falls back to the library when the flag goes away.</summary>
     private Screen Current => _screen == Screen.Admin && !AdminAllowed ? Screen.Library : _screen;
 
@@ -237,6 +245,12 @@ internal sealed class ShellView : UiComponent
         }
         w.WriteLiteral("</nav></div><div class=\"shell-header__end\">");
 
+        if (DebugExportAllowed)
+        {
+            Press(w, "button", "shell-debug-export", "shell-signout", ExportCurrentScreen);
+            w.WriteLiteral(" title=\"" + E(Loc.T("Client.Debug.Export")) + "\" aria-label=\"" + E(Loc.T("Client.Debug.Export"))
+                + "\"><i class=\"fas fa-code shell-icon\"></i></button>");
+        }
         LanguageMenu(w);
         if (signedIn)
         {
@@ -291,6 +305,26 @@ internal sealed class ShellView : UiComponent
         _fileExplorerModal.Render(w);
         _modals.Render(w, () => _langOpen = false);
         w.WriteLiteral("</body>");
+    }
+
+    /// <summary>
+    /// Debug export button's action (plan-A23): captures the CURRENT full render (same <see cref="RenderMarkup"/> call the engine's own
+    /// repaint uses, so it is byte-identical to what is on screen, header+active screen+drawer+modals), wraps it as a standalone HTML
+    /// file and opens it in the OS default browser so the owner can compare it against a real browser render. Diagnostic/comparison
+    /// only: it must never change behaviour and must never break the client, so every failure (temp dir unwritable, no browser
+    /// association, Process.Start throwing) is a silent no-op.
+    /// </summary>
+    private void ExportCurrentScreen()
+    {
+        try
+        {
+            var html = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>SKYNET Aether export</title></head>"
+                + RenderMarkup() + "</html>";
+            var path = Path.Combine(Path.GetTempPath(), $"skynet-export-{DateTime.Now:yyyyMMdd-HHmmss}.html");
+            File.WriteAllText(path, html);
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch { /* a debug export must never break the client */ }
     }
 
     private static string Active(bool on) => on ? " is-active" : "";
