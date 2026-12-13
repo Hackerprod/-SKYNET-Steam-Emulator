@@ -33,6 +33,14 @@ internal sealed class Account : IAccountView
     private bool _discoverNext = true;   // the first resolve may broadcast-discover the server; later ones never do (it blocks while the server is down)
     private bool _forceResolve;
     private bool _paused;                // the user signed out here: nothing may re-create a session until an explicit action
+    private bool _markerError;
+    private bool _markerUnreadable;
+    private long _generation;
+    private string? _webToken;
+    private string? _webTokenUrl;
+    private ulong? _expectedAuthSteamId;
+    private bool _identityMismatch;
+    private string? _sessionUrl;
     private bool _shutdown;
     private bool _resolvedOnce;
     private string? _lastUrl;            // the config's server URL at the last resolve (a discovered URL is not overwritten on every resolve)
@@ -56,7 +64,11 @@ internal sealed class Account : IAccountView
     public WebUser? User { get; private set; }
     public bool IsAdmin { get; private set; }
     /// <summary>A user is known: a transient server error (Unavailable) keeps the header, profile and Admin entry; NotLoggedIn and sign-out clear the user.</summary>
-    public bool IsSignedIn => User is not null;
+    public bool IsSignedIn => Session == SessionKind.SignedIn && User is not null;
+    public bool SignOutMarkerError => _markerError;
+    public bool SignOutMarkerUnreadable => _markerUnreadable;
+    public bool SignInIdentityMismatch => _identityMismatch;
+    public bool IsLoginHeld => _paused;
 
     /// <summary>The server's base URL once a resolve has configured it (never the client's built-in default), else null.</summary>
     public string? BaseUrl => _resolvedOnce ? _client.BaseUrl : null;
@@ -74,14 +86,17 @@ internal sealed class Account : IAccountView
     public void Start(Action invalidate)
     {
         _invalidate = invalidate;
+        ConfigureClientFromConfig();
+        try { _paused = SignOutMarker.IsSet(); if (_paused) Session = SessionKind.NotLoggedIn; }
+        catch { _paused = true; _markerError = _markerUnreadable = true; Session = SessionKind.NotLoggedIn; }
         EnsureLoop();
     }
 
-    /// <summary>An explicit user action (CHECK, LOGIN, launcher exit): clears the signed-out hold and resolves the session once now.</summary>
+    /// <summary>Schedules a normal session resolve unless an explicit sign-out or a confirmed missing session is holding adoption.</summary>
     public void Refresh()
     {
         if (_shutdown) return;
-        _paused = false;
+        if (_paused) return;
         _forceResolve = true;
         Wake();
         EnsureLoop();
@@ -95,6 +110,7 @@ internal sealed class Account : IAccountView
     public void ServerSettingsSaved(bool urlChanged)
     {
         if (_shutdown) return;
+        if (_paused) { ConfigureClientFromConfig(); _discoverNext = true; return; }
         if (urlChanged && !string.IsNullOrEmpty(_client.CurrentToken)) _staleToken = _client.CurrentToken;
         _discoverNext = true;
         Refresh();
@@ -103,10 +119,17 @@ internal sealed class Account : IAccountView
     /// <summary>Opens the server's login page in the browser and resolves again; the retry loop notices the login.</summary>
     public void Login(string? fallbackUrl)
     {
+        long epoch;
+        try { epoch = SignOutMarker.Epoch(); } catch { _markerError = _markerUnreadable = true; return; }
         var baseUrl = BaseUrl;
         Browser.Open(baseUrl is null ? fallbackUrl : baseUrl + "login");
+        try { _markerError = !SignOutMarker.TryClear(epoch); _markerUnreadable = false; } catch { _markerError = _markerUnreadable = true; }
+        _paused = false;
         Refresh();
     }
+
+    /// <summary>Invalidates an in-flight in-app authentication when its form is reset or changed.</summary>
+    public void InvalidateAuth() => ++_generation;
 
     /// <summary>
     /// The in-app login form's submit (plan-A20, <c>AuthScreen</c>): POSTs the new bearer-token endpoint and, on success, routes
@@ -116,30 +139,64 @@ internal sealed class Account : IAccountView
     /// </summary>
     public async Task<string?> LoginAsync(string username, string password, bool rememberMe)
     {
-        var result = await Task.Run(() => _client.LoginWebAsync(username, password, rememberMe));
+        var generation = ++_generation;
+        RevokeOwnedWebToken();
+        DropPresenceToken();
+        _paused = true;
+        Wake();
+        long markerEpoch;
+        try { markerEpoch = SignOutMarker.Epoch(); } catch { _markerError = _markerUnreadable = true; return "state_unavailable"; }
+        var authUrl = _client.BaseUrl;
+        var result = await Task.Run(() => _client.LoginWebAsync(username, password, rememberMe, setCurrentToken: false, baseUrl: authUrl));
         if (!result.Ok || result.User is null) return result.Reason ?? "invalid_credentials";
+        if (generation != _generation || _shutdown) { _ = _client.LogoutWebAsync(result.Token, authUrl); return "invalid_credentials"; }
+        try { if (!SignOutMarker.TryClear(markerEpoch)) { _markerError = true; _ = _client.LogoutWebAsync(result.Token, authUrl); return "state_unavailable"; } _markerError = _markerUnreadable = false; }
+        catch { _markerError = _markerUnreadable = true; _ = _client.LogoutWebAsync(result.Token, authUrl); return "state_unavailable"; }
+        _paused = false; _identityMismatch = false; _expectedAuthSteamId = result.User.SteamId; _webToken = result.Token; _webTokenUrl = authUrl; _client.AcceptToken(null);
         Apply(SessionResult.Ok(result.User, result.Token));
+        _forceResolve = true; EnsureLoop();
         return null;
     }
 
     /// <summary>The in-app register form's submit (plan-A20, <c>AuthScreen</c>); same success path as <see cref="LoginAsync"/>.</summary>
     public async Task<string?> RegisterAsync(string username, string password, string confirmPassword)
     {
-        var result = await Task.Run(() => _client.RegisterWebAsync(username, password, confirmPassword));
+        var generation = ++_generation;
+        RevokeOwnedWebToken();
+        DropPresenceToken();
+        _paused = true;
+        Wake();
+        long markerEpoch;
+        try { markerEpoch = SignOutMarker.Epoch(); } catch { _markerError = _markerUnreadable = true; return "state_unavailable"; }
+        var authUrl = _client.BaseUrl;
+        var result = await Task.Run(() => _client.RegisterWebAsync(username, password, confirmPassword, setCurrentToken: false, baseUrl: authUrl));
         if (!result.Ok || result.User is null) return result.Reason ?? "registration_failed";
+        if (generation != _generation || _shutdown) { _ = _client.LogoutWebAsync(result.Token, authUrl); return "registration_failed"; }
+        try { if (!SignOutMarker.TryClear(markerEpoch)) { _markerError = true; _ = _client.LogoutWebAsync(result.Token, authUrl); return "state_unavailable"; } _markerError = _markerUnreadable = false; }
+        catch { _markerError = _markerUnreadable = true; _ = _client.LogoutWebAsync(result.Token, authUrl); return "state_unavailable"; }
+        _paused = false; _identityMismatch = false; _expectedAuthSteamId = result.User.SteamId; _webToken = result.Token; _webTokenUrl = authUrl; _client.AcceptToken(null);
         Apply(SessionResult.Ok(result.User, result.Token));
+        _forceResolve = true; EnsureLoop();
         return null;
     }
 
     /// <summary>
-    /// The server signs a web user out only through the browser's cookie, so: hold the presence loop, drop the local user at once, open
-    /// <c>/logout</c> in the default browser and take the launcher session offline (off the UI thread: it blocks up to 2 s).
+    /// Persists the local no-adoption hold before network I/O, drops the local user immediately and closes only tokens Aether owns.
     /// </summary>
-    public void SignOut(string? fallbackUrl)
+    public void SignOut()
     {
+        ++_generation;
         _paused = true;
+        try { SignOutMarker.Set(true); _markerError = _markerUnreadable = false; } catch { _markerError = _markerUnreadable = true; }
         Wake();
         var offlineToken = _client.CurrentToken;   // the session of this press, not whatever exists when the pool runs the call
+        var webToken = _webToken;
+        var sessionUrl = _sessionUrl ?? _webTokenUrl ?? _client.BaseUrl;
+        _webToken = null;
+        _webTokenUrl = null;
+        _expectedAuthSteamId = null;
+        _identityMismatch = false;
+        _sessionUrl = null;
         Session = SessionKind.NotLoggedIn;
         User = null;
         IsAdmin = false;
@@ -148,13 +205,11 @@ internal sealed class Account : IAccountView
         UsersFailed = false;
         Admin = null;
         AdminLoaded = false;
-        var baseUrl = BaseUrl;
-        Browser.Open(baseUrl is null ? fallbackUrl : baseUrl + "logout");
-        _ = Task.Run(() => _client.GoOffline(offlineToken));
-        // plan-A20 §6: GoOffline above only ever marks the PRESENCE session offline; it never revokes a token the new
-        // login/register endpoints minted. The browser /logout open above stays too (harmless no-op when there is no
-        // browser cookie session) - this call closes the token-revocation gap for the in-app flow specifically.
-        _ = _client.LogoutWebAsync(offlineToken);
+        _ = Task.Run(async () =>
+        {
+            _client.GoOffline(offlineToken, sessionUrl);
+            await _client.LogoutWebAsync(webToken, sessionUrl);
+        });
         _invalidate();
     }
 
@@ -183,9 +238,24 @@ internal sealed class Account : IAccountView
 
     private async Task RunLoopAsync()
     {
+        var failed = false;
         try { await LoopAsync(); }
-        catch (Exception) { /* the loop must never take the window down; the next explicit action starts it again */ }
-        finally { _loopRunning = false; }
+        catch (Exception) { failed = true; }
+        finally
+        {
+            _loopRunning = false;
+            if (!_paused && !_shutdown)
+            {
+                if (failed) _ = RestartLoopAfterDelayAsync();
+                else EnsureLoop();
+            }
+        }
+    }
+
+    private async Task RestartLoopAfterDelayAsync()
+    {
+        await Task.Delay(RetryMs);
+        if (!_paused && !_shutdown) EnsureLoop();
     }
 
     private async Task LoopAsync()
@@ -269,6 +339,15 @@ internal sealed class Account : IAccountView
         catch { return new ConfigRead(null); }
     }
 
+    private void ConfigureClientFromConfig()
+    {
+        var cfg = LoadConfig().Config;
+        if (cfg is null || string.IsNullOrWhiteSpace(cfg.ServerUrl)) return;
+        _client.Configure(cfg.ServerUrl);
+        _lastUrl = cfg.ServerUrl;
+        _resolvedOnce = true;
+    }
+
     /// <summary>True when the JSON root has a non-empty string <c>clientInstanceId</c>.</summary>
     private static bool FileHasInstanceId(string path)
     {
@@ -282,10 +361,20 @@ internal sealed class Account : IAccountView
     /// <summary>Resolves the active web user and opens (or replaces) this client's launcher session. UI thread; does nothing while signed out here.</summary>
     private async Task ResolveAsync()
     {
+        var generation = _generation;
         await _resolveGate.WaitAsync();
         try
         {
-            if (_paused || _shutdown) return;
+            if (_paused || _shutdown || generation != _generation) return;
+            long markerEpoch;
+            try
+            {
+                var marker = SignOutMarker.Snapshot();
+                if (marker.SignedOut) { HoldForSharedMarker(); return; }
+                markerEpoch = marker.Epoch;
+                _markerError = _markerUnreadable = false;
+            }
+            catch { _markerError = _markerUnreadable = true; HoldForSharedMarker(); return; }
             var discover = _discoverNext;
             _discoverNext = false;
             var stale = _staleToken;
@@ -300,17 +389,95 @@ internal sealed class Account : IAccountView
             _resolvedOnce = true;
             var before = cfg.ServerUrl;   // this resolve's own copy: the value discovery may replace
 
-            var result = await Task.Run(() => _client.ResolveSessionAsync(cfg, presence: true, discover: discover));
-            if (!string.Equals(cfg.ServerUrl, before, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(cfg.ServerUrl)) PersistUrl?.Invoke(before, cfg.ServerUrl);   // a server found by discovery is kept, as the launcher does
-            if (_paused || _shutdown)
+            var result = await Task.Run(() => _client.ResolveSessionAsync(cfg, presence: true, discover: discover, setCurrentToken: false));
+            try
             {
-                // Signed out while the resolve ran: the session it just made must not stay.
-                if (result.Status == SessionStatus.Authenticated) await Task.Run(_client.GoOffline);
+                var marker = SignOutMarker.Snapshot();
+                if (marker.SignedOut || marker.Epoch != markerEpoch)
+                {
+                    if (result.Status == SessionStatus.Authenticated) await Task.Run(() => _client.GoOffline(result.AccessToken, cfg.ServerUrl));
+                    HoldForSharedMarker();
+                    return;
+                }
+            }
+            catch
+            {
+                _markerError = _markerUnreadable = true;
+                if (result.Status == SessionStatus.Authenticated) await Task.Run(() => _client.GoOffline(result.AccessToken, cfg.ServerUrl));
+                HoldForSharedMarker();
                 return;
             }
+            if (!string.Equals(cfg.ServerUrl, before, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(cfg.ServerUrl)) PersistUrl?.Invoke(before, cfg.ServerUrl);   // a server found by discovery is kept, as the launcher does
+            if (_paused || _shutdown || generation != _generation)
+            {
+                // Signed out while the resolve ran: the session it just made must not stay.
+                if (result.Status == SessionStatus.Authenticated) await Task.Run(() => _client.GoOffline(result.AccessToken, cfg.ServerUrl));
+                return;
+            }
+            if (result.Status == SessionStatus.Authenticated && result.User is not null
+                && !SessionIdentityPolicy.Matches(_expectedAuthSteamId, result.User.SteamId))
+            {
+                _identityMismatch = true;
+                try { SignOutMarker.Set(true); _markerError = _markerUnreadable = false; }
+                catch { _markerError = _markerUnreadable = true; }
+                await Task.Run(() => _client.GoOffline(result.AccessToken, cfg.ServerUrl));
+                HoldForSharedMarker();
+                return;
+            }
+            if (result.Status == SessionStatus.Authenticated) _expectedAuthSteamId = null;
+            if (result.Status == SessionStatus.NotLoggedIn) RevokeOwnedWebToken();
+            if (result.Status == SessionStatus.Authenticated) { _client.AcceptToken(result.AccessToken); _sessionUrl = cfg.ServerUrl; }
+            else if (result.Status == SessionStatus.NotLoggedIn) _client.AcceptToken(null);
             Apply(result);
+            if (result.Status == SessionStatus.NotLoggedIn) _paused = true;
         }
         finally { _resolveGate.Release(); }
+    }
+
+    private void HoldForSharedMarker()
+    {
+        ++_generation;
+        _paused = true;
+        var token = _client.CurrentToken;
+        var webToken = _webToken;
+        var url = _sessionUrl ?? _webTokenUrl ?? _client.BaseUrl;
+        _webToken = null;
+        _webTokenUrl = null;
+        _expectedAuthSteamId = null;
+        _sessionUrl = null;
+        _client.AcceptToken(null);
+        User = null;
+        IsAdmin = false;
+        Session = SessionKind.NotLoggedIn;
+        Users = Array.Empty<WebUser>();
+        UsersLoaded = UsersFailed = false;
+        Admin = null;
+        AdminLoaded = false;
+        _ = Task.Run(async () =>
+        {
+            _client.GoOffline(token, url);
+            await _client.LogoutWebAsync(webToken, url);
+        });
+        _invalidate();
+    }
+
+    private void RevokeOwnedWebToken()
+    {
+        var token = _webToken;
+        var url = _webTokenUrl;
+        _webToken = null;
+        _webTokenUrl = null;
+        _expectedAuthSteamId = null;
+        if (!string.IsNullOrWhiteSpace(token)) _ = _client.LogoutWebAsync(token, url ?? _client.BaseUrl);
+    }
+
+    private void DropPresenceToken()
+    {
+        var token = _client.CurrentToken;
+        var url = _sessionUrl ?? _client.BaseUrl;
+        _client.AcceptToken(null);
+        _sessionUrl = null;
+        if (!string.IsNullOrWhiteSpace(token)) _ = Task.Run(() => _client.GoOffline(token, url));
     }
 
     /// <summary>
@@ -319,6 +486,7 @@ internal sealed class Account : IAccountView
     /// </summary>
     public async Task<(string? BaseUrl, string? Token)> UpdateAccessAsync(CancellationToken ct)
     {
+        if (_paused) return (BaseUrl, null);
         var token = _client.CurrentToken;
         if (string.IsNullOrEmpty(token))
         {

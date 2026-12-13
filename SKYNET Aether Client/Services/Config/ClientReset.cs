@@ -27,7 +27,7 @@ internal enum ResetKind { Temp, Data }
 /// construction: the path is canonicalised first (a <c>\\?\</c>, <c>\\?\UNC\</c> or <c>\\.\</c> prefix stripped, then <c>GetFullPath</c>, trailing separators trimmed; it must be a fully
 /// qualified drive or UNC path with a parent), its last name must be <c>SKYNETSteamClient</c> (the temp folder) or <c>client</c> (the data folder, <c>%APPDATA%\SKYNET\client</c>; a
 /// <c>SKYNET_CLIENT_DIR</c> copy must keep that name to be reset), and a data folder that has any content must hold at least one of the client's own files or folders (<c>config.json*</c>,
-/// <c>launcher.log*</c>, <c>aether-client.log*</c>, <c>aether-run</c>, <c>diagnostics</c>): a foreign <c>client</c> folder is refused, but one that holds a <c>config.json</c> is deleted. An empty or missing
+/// <c>launcher.log*</c>, <c>aether-client.log*</c>, <c>aether-signed-out*</c>, <c>aether-run</c>, <c>diagnostics</c>): a foreign <c>client</c> folder is refused, but one that holds a <c>config.json</c> is deleted. An empty or missing
 /// folder is fine. The canonical string that was checked is the one that is deleted; a junction or link in that place is removed, never its target's content. Pool thread.
 /// </summary>
 internal static class ClientReset
@@ -110,5 +110,6 @@ internal static class ClientReset
     private static bool IsOwn(string name) =>
         name.Equals("aether-run", StringComparison.OrdinalIgnoreCase) || name.Equals("diagnostics", StringComparison.OrdinalIgnoreCase)
         || name.StartsWith("config.json", StringComparison.OrdinalIgnoreCase) || name.StartsWith("launcher.log", StringComparison.OrdinalIgnoreCase)
-        || name.StartsWith("aether-client.log", StringComparison.OrdinalIgnoreCase);
+        || name.StartsWith("aether-client.log", StringComparison.OrdinalIgnoreCase) || name.Equals("aether-signed-out", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("aether-signed-out.lock", StringComparison.OrdinalIgnoreCase) || name.Equals("aether-signed-out.tmp", StringComparison.OrdinalIgnoreCase);
 }

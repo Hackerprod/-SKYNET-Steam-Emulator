@@ -50,6 +50,7 @@ internal sealed class AuthScreen
     public void Reset()
     {
         _gen++;
+        _account.InvalidateAuth();
         _mode = AuthMode.Login;
         _username = "";
         _password = "";
@@ -63,6 +64,7 @@ internal sealed class AuthScreen
     {
         if (_mode == mode) return;
         _gen++;
+        _account.InvalidateAuth();
         _mode = mode;
         _password = "";
         _confirmPassword = "";
@@ -131,6 +133,7 @@ internal sealed class AuthScreen
         "invalid_credentials" => "Auth.Login.InvalidCredentials",
         "passwords_differ" => "Auth.Register.PasswordsDiffer",
         "registration_failed" => "Auth.Register.CreateFailed",
+        "state_unavailable" => "Client.SessionPolicy.Error",
         _ => mode == AuthMode.Login ? "Auth.Login.InvalidCredentials" : "Auth.Register.CreateFailed"
     };
 

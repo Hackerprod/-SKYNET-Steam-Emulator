@@ -104,11 +104,11 @@ public sealed class ServerClient
     }
 
     /// <summary>POST api/auth/web/login (plan-A20): the in-client login form. On success sets <see cref="CurrentToken"/> the same way <see cref="ResolveSessionAsync"/>'s presence path does.</summary>
-    public async Task<WebAuthResult> LoginWebAsync(string username, string password, bool rememberMe)
+    public async Task<WebAuthResult> LoginWebAsync(string username, string password, bool rememberMe, bool setCurrentToken = true, string? baseUrl = null)
     {
         try
         {
-            using var resp = await _http.PostAsJsonAsync(_baseUrl + "api/auth/web/login",
+            using var resp = await _http.PostAsJsonAsync(NormalizeBaseUrl(baseUrl ?? _baseUrl) + "api/auth/web/login",
                 new WebLoginRequestDto { Username = username, Password = password, RememberMe = rememberMe }, Json).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
@@ -121,7 +121,7 @@ public sealed class ServerClient
 
             var user = ToWebUser(dto);
             user.AvatarPng = await FetchAvatarAsync(user.AccountId).ConfigureAwait(false);
-            CurrentToken = dto.AccessToken;
+            if (setCurrentToken) CurrentToken = dto.AccessToken;
             return WebAuthResult.Success(user, dto.AccessToken);
         }
         catch (Exception)
@@ -133,11 +133,11 @@ public sealed class ServerClient
     }
 
     /// <summary>POST api/auth/web/register (plan-A20): the in-client register form. Same success shape/token handling as <see cref="LoginWebAsync"/>.</summary>
-    public async Task<WebAuthResult> RegisterWebAsync(string username, string password, string confirmPassword)
+    public async Task<WebAuthResult> RegisterWebAsync(string username, string password, string confirmPassword, bool setCurrentToken = true, string? baseUrl = null)
     {
         try
         {
-            using var resp = await _http.PostAsJsonAsync(_baseUrl + "api/auth/web/register",
+            using var resp = await _http.PostAsJsonAsync(NormalizeBaseUrl(baseUrl ?? _baseUrl) + "api/auth/web/register",
                 new WebRegisterRequestDto { Username = username, Password = password, ConfirmPassword = confirmPassword }, Json).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
@@ -150,7 +150,7 @@ public sealed class ServerClient
 
             var user = ToWebUser(dto);
             user.AvatarPng = await FetchAvatarAsync(user.AccountId).ConfigureAwait(false);
-            CurrentToken = dto.AccessToken;
+            if (setCurrentToken) CurrentToken = dto.AccessToken;
             return WebAuthResult.Success(user, dto.AccessToken);
         }
         catch (Exception)
@@ -159,14 +159,21 @@ public sealed class ServerClient
         }
     }
 
+    /// <summary>Installs an explicitly accepted web-auth token as the current client token.</summary>
+    public void AcceptToken(string? token) => CurrentToken = token;
+
     /// <summary>POST api/auth/web/logout (plan-A20): revokes the given bearer token server-side - the gap the plan flags (GoOffline only ever touched the presence session, never a login/register-issued one). Best-effort, bounded to 2 s; never throws.</summary>
     public async Task LogoutWebAsync(string? token)
+        => await LogoutWebAsync(token, _baseUrl).ConfigureAwait(false);
+
+    /// <summary>Revokes a web token at the base URL captured when the owning session was created.</summary>
+    public async Task LogoutWebAsync(string? token, string baseUrl)
     {
         if (string.IsNullOrWhiteSpace(token)) return;
         try
         {
             using var cts = new System.Threading.CancellationTokenSource(2000);
-            using var req = new HttpRequestMessage(HttpMethod.Post, _baseUrl + "api/auth/web/logout");
+            using var req = new HttpRequestMessage(HttpMethod.Post, NormalizeBaseUrl(baseUrl) + "api/auth/web/logout");
             req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
             using var resp = await _http.SendAsync(req, cts.Token).ConfigureAwait(false);
         }
@@ -188,7 +195,7 @@ public sealed class ServerClient
     /// is a "launcher" session (heartbeating, shows the user ONLINE); with presence=false
     /// it is a "probe" (identity lookup only, never counts as presence).
     /// </summary>
-    public async Task<SessionResult> ResolveSessionAsync(AppConfig app, bool presence = true, bool discover = true)
+    public async Task<SessionResult> ResolveSessionAsync(AppConfig app, bool presence = true, bool discover = true, bool setCurrentToken = true)
     {
         if (discover)
             await EnsureServerAsync(app).ConfigureAwait(false);
@@ -202,10 +209,11 @@ public sealed class ServerClient
 
         try
         {
-            using var resp = await _http.PostAsJsonAsync(_baseUrl + "api/auth/steam/session", request, Json).ConfigureAwait(false);
+            var sessionBaseUrl = setCurrentToken || string.IsNullOrWhiteSpace(app.ServerUrl) ? _baseUrl : NormalizeBaseUrl(app.ServerUrl);
+            using var resp = await _http.PostAsJsonAsync(sessionBaseUrl + "api/auth/steam/session", request, Json).ConfigureAwait(false);
             if (resp.StatusCode == HttpStatusCode.Unauthorized)
             {
-                if (presence) CurrentToken = null;
+                if (presence && setCurrentToken) CurrentToken = null;
                 return SessionResult.NotLoggedIn();
             }
             if (!resp.IsSuccessStatusCode)
@@ -214,7 +222,7 @@ public sealed class ServerClient
             var dto = await resp.Content.ReadFromJsonAsync<SessionResultDto>(Json).ConfigureAwait(false);
             if (dto?.User == null)
             {
-                if (presence) CurrentToken = null;
+                if (presence && setCurrentToken) CurrentToken = null;
                 return SessionResult.NotLoggedIn();
             }
 
@@ -231,7 +239,7 @@ public sealed class ServerClient
                 IsAdmin = dto.IsAdmin
             };
             user.AvatarPng = await FetchAvatarAsync(user.AccountId).ConfigureAwait(false);
-            if (presence) CurrentToken = dto.AccessToken;
+            if (presence && setCurrentToken) CurrentToken = dto.AccessToken;
             return SessionResult.Ok(user, dto.AccessToken);
         }
         catch (Exception ex)
@@ -291,12 +299,16 @@ public sealed class ServerClient
 
     /// <summary>Takes the session <paramref name="token"/> offline; clears <see cref="CurrentToken"/> only if it still is that token (a newer session stays).</summary>
     public void GoOffline(string? token)
+        => GoOffline(token, _baseUrl);
+
+    /// <summary>Takes the session offline at the base URL captured when that session was created.</summary>
+    public void GoOffline(string? token, string baseUrl)
     {
         if (CurrentToken == token) CurrentToken = null;
         if (string.IsNullOrWhiteSpace(token)) return;
         try
         {
-            var url = _baseUrl + "api/presence/offline";
+            var url = NormalizeBaseUrl(baseUrl) + "api/presence/offline";
             Task.Run(async () =>
             {
                 try
@@ -311,6 +323,8 @@ public sealed class ServerClient
         }
         catch { }
     }
+
+    private static string NormalizeBaseUrl(string value) => value.EndsWith("/", StringComparison.Ordinal) ? value : value + "/";
 
     /// <summary>Community users from the server (requires a session token).</summary>
     public async Task<List<WebUser>> GetUsersAsync(string? token)

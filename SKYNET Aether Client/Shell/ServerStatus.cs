@@ -1,6 +1,7 @@
 using System.Text.Json;
 using SKYNET.Client.Models;
 using SKYNET.Client.Services;
+using SKYNET.Aether.Client.Services.Account;
 
 namespace SKYNET.Aether.Client.Shell;
 
@@ -38,6 +39,8 @@ internal static class ServerStatus
         await OneAtATime.WaitAsync().ConfigureAwait(false);
         try
         {
+            var initialPolicy = SignOutMarker.Snapshot();
+            if (initialPolicy.SignedOut) return HeldResult();
             AppConfig cfg;
             try
             {
@@ -58,8 +61,13 @@ internal static class ServerStatus
                 return new ServerStatusResult(cfg.AutoDiscoverServer ? ServerState.NotFound : ServerState.Unreachable,
                     configured, configured, false, null, false, null, cfg.DiscoveryPort, null);
 
+            var beforeProbe = SignOutMarker.Snapshot();
+            if (beforeProbe.SignedOut || beforeProbe.Epoch != initialPolicy.Epoch) return HeldResult();
+
             var found = !string.Equals(url.TrimEnd('/'), configured.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
             var session = await Client.ResolveSessionAsync(cfg, presence: false, discover: false).ConfigureAwait(false);
+            var afterProbe = SignOutMarker.Snapshot();
+            if (afterProbe.SignedOut || afterProbe.Epoch != initialPolicy.Epoch) return HeldResult();
             return session.Status switch
             {
                 SessionStatus.Authenticated => new ServerStatusResult(ServerState.SignedIn, url, configured, found,
@@ -75,4 +83,6 @@ internal static class ServerStatus
         }
         finally { OneAtATime.Release(); }
     }
+
+    private static ServerStatusResult HeldResult() => new(ServerState.NotLoggedIn, "", "", false, null, false, null, 0, null);
 }

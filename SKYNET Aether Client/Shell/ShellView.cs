@@ -75,6 +75,7 @@ internal sealed class ShellView : UiComponent
     private Screen _screen = Screen.Home;      // UI thread only
     private bool _langOpen;                    // the language menu body is emitted only while open (the engine does not hide a closed details)
     private bool _navOpen;                     // the mobile drawer
+    private bool _protectedWasVisible;
 
     /// <param name="stopWatcher">Cancelled by <see cref="Program"/> after the window closed: ends the config.json poll.</param>
     /// <param name="lifecycle">Tray, close-to-tray and exit; started at the end of this constructor.</param>
@@ -214,6 +215,28 @@ internal sealed class ShellView : UiComponent
 
     protected override void BuildRenderTree(MarkupWriter w)
     {
+        if (!_account.IsSignedIn)
+        {
+            if (_protectedWasVisible) { _auth.Reset(); _protectedWasVisible = false; }
+            CloseProtectedOverlays();
+            w.WriteLiteral("<style>" + _css + "</style><body class=\"shell-body\"><main id=\"main-scroll\" class=\"shell-main\"><div class=\"shell-content\">");
+            if (!_account.SignOutMarkerUnreadable) _auth.Render(w);
+            if (_account.Session == SessionKind.Unavailable || _account.IsLoginHeld || _account.SignOutMarkerUnreadable || _account.SignOutMarkerError)
+            {
+                Press(w, "button", "login-options", "ui-btn ui-btn--outline ui-btn--md", OpenOptions);
+                w.WriteLiteral(">" + E(Loc.T("Options.WindowTitle")) + "</button>");
+            }
+            if (_account.SignOutMarkerError)
+                w.WriteLiteral("<div class=\"ui-alert ui-alert--danger\">" + E(Loc.T("Client.SessionPolicy.Error")) + "</div>");
+            if (_account.SignInIdentityMismatch)
+                w.WriteLiteral("<div class=\"ui-alert ui-alert--danger\">" + E(Loc.T("Client.Auth.IdentityMismatch")) + "</div>");
+            w.WriteLiteral("</div></main>");
+            _optionsModal.Render(w);
+            _modals.Render(w, () => { });
+            w.WriteLiteral("</body>");
+            return;
+        }
+        _protectedWasVisible = true;
         // The game settings modal's game is gone from config.json (removed in the other launcher or by hand): close it, for good, as the old screen's Current getter did.
         if (_gameModal.IsOpen && _library.GameById(_gameId) == null) CloseGameSettings();
         // Escape or a backdrop click closes the name overlay directly (the ModalController's own handling, no callback here): catch it so
@@ -367,8 +390,24 @@ internal sealed class ShellView : UiComponent
 
     private void SignOut()
     {
+        CloseProtectedOverlays();
+        _auth.Reset();
+        _protectedWasVisible = false;
         if (_screen == Screen.Admin) _screen = Screen.Home;
-        _account.SignOut(_library.FallbackUrl("logout"));
+        _account.SignOut();
+    }
+
+    private void CloseProtectedOverlays()
+    {
+        CloseGameSettings();
+        _nameModal.Close();
+        _fileExplorerModal.Close();
+        _nameEditor.Closed();
+        _filePicker.ClosedExternally();
+        _modals.CancelExcept("options");
+        _capture.AdminVisible = false;
+        _langOpen = false;
+        _navOpen = false;
     }
 
     /// <summary>Shows the in-app login/register screen (plan-A20) instead of shelling out to the browser; the server's own /login, /register pages and their browser-redirect handling are unmodified and still work for anyone who reaches them directly. With the server unavailable the press opens Options instead (the launcher's rule: there is nothing to log in to until the address is right).</summary>

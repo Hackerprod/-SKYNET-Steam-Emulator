@@ -80,4 +80,18 @@ internal sealed partial class Modals
         foreach (var a in rest.Skip(1)) _waiting.Enqueue(a);
         _invalidate();
     }
+
+    /// <summary>Cancel all queued dialogs except those owned by the explicitly allowed screen.</summary>
+    public void CancelExcept(string allowedOwner)
+    {
+        var all = new List<Ask>();
+        if (_open != null) all.Add(_open);
+        all.AddRange(_waiting);
+        var keep = all.Where(a => string.Equals(a.Owner, allowedOwner, StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (var ask in all.Except(keep)) ask.Done.TrySetResult(false);
+        _open = keep.FirstOrDefault();
+        _waiting.Clear();
+        foreach (var ask in keep.Skip(1)) _waiting.Enqueue(ask);
+        if (keep.Count != all.Count) _invalidate();
+    }
 }
