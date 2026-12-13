@@ -80,7 +80,7 @@ internal sealed class GameScreen
         if (_form.ChangedOnDisk(game)) w.WriteLiteral("<div class=\"ui-alert ui-alert--warn\">" + E(Loc.T("Client.Settings.ChangedOnDisk")) + "</div>");
 
         // The game: name, executable (read-only + CHANGE), AppId, launch arguments.
-        w.WriteLiteral("<section class=\"ui-card\">");
+        w.WriteLiteral("<section class=\"ui-card\"><div class=\"ui-card__body\">");
         Label(w, "gs-name", "Settings.DisplayName");
         Input(w, "gs-name", _form.Name, "", false, e => _form.SetName(e.Value));
         Label(w, "gs-exe", "Settings.Executable");
@@ -100,10 +100,10 @@ internal sealed class GameScreen
         });
         Label(w, "gs-args", "Settings.LaunchArgs");
         Input(w, "gs-args", _form.Args, "", false, e => _form.SetArgs(e.Value));
-        w.WriteLiteral("</section>");
+        w.WriteLiteral("</div></section>");
 
         // The SKYNET (steam_api.ini) block.
-        w.WriteLiteral("<section class=\"ui-card\"><div class=\"ui-section-head\"><h2 class=\"ui-title\">" + E(Loc.T("Settings.IniHeader")) + "</h2></div>");
+        w.WriteLiteral("<section class=\"ui-card\"><div class=\"ui-section-head\"><h2 class=\"ui-title\">" + E(Loc.T("Settings.IniHeader")) + "</h2></div><div class=\"ui-card__body\">");
         Label(w, "gs-url", "Options.ServerUrl");
         Input(w, "gs-url", _form.Url, "", false, e => _form.SetUrl(e.Value));
         Label(w, "gs-lang", "Settings.GameLanguage");
@@ -112,7 +112,7 @@ internal sealed class GameScreen
         CheckRow(w, "gs-diag", "Settings.Diagnose", "Settings.Diagnose.Tip", _form.Diag, true, false, _form.ToggleDiag);
         w.WriteLiteral("<p class=\"ui-hint\">" + E(Loc.T("Settings.Diagnose.Hint")) + "</p>");
         CheckRow(w, "gs-dump", "Settings.Dump", "Settings.Dump.Tip", _form.Dump, _form.Diag, !_form.Diag, _form.ToggleDump);
-        w.WriteLiteral("<p class=\"ui-hint\">" + E(Loc.T("Settings.Dump.Hint")) + "</p></section>");
+        w.WriteLiteral("<p class=\"ui-hint\">" + E(Loc.T("Settings.Dump.Hint")) + "</p></div></section>");
 
         if (UpdatesShown) UpdatesBlock(w, game.Id);
         _library.RenderStatus(w);

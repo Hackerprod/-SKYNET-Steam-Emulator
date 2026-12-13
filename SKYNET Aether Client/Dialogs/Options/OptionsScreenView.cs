@@ -37,7 +37,7 @@ internal sealed partial class OptionsScreen
         if (_closeFailed) w.WriteLiteral("<div class=\"ui-alert ui-alert--warn\">" + E(Loc.T("Client.Options.CloseManually")) + "</div>");
 
         // Server: URL + DETECT, status, discovery port, auto-discover.
-        w.WriteLiteral("<section class=\"ui-card\"><label class=\"ui-label\" for=\"opt-url\">" + E(Loc.T("Options.ServerUrl")) + "</label><div class=\"opt-row\">");
+        w.WriteLiteral("<section class=\"ui-card\"><div class=\"ui-card__body\"><label class=\"ui-label\" for=\"opt-url\">" + E(Loc.T("Options.ServerUrl")) + "</label><div class=\"opt-row\">");
         Input(w, "opt-url", "ui-input ui-input--md", _url, "", e => SetUrl(e.Value));
         w.WriteLiteral("<button id=\"opt-detect\" class=\"ui-btn ui-btn--outline ui-btn--md" + (_detecting ? " ui-btn--dims\" disabled" : "\""));
         if (!_detecting) w.WriteEventAttribute("onclick", (Action)(() => { onPress(); Detect(); }));
@@ -45,18 +45,18 @@ internal sealed partial class OptionsScreen
         w.WriteLiteral("<label class=\"ui-label\" for=\"opt-port\">" + E(Loc.T("Options.DiscoveryPort")) + "</label>");
         Input(w, "opt-port", "ui-input ui-input--md", _port, " inputmode=\"numeric\" pattern=\"[0-9]*\" maxlength=\"5\"", e => SetPort(e.Value));
         CheckRow(w, "opt-auto", "Options.AutoDiscover", _auto, () => { onPress(); ToggleAuto(); });
-        w.WriteLiteral("</section>");
+        w.WriteLiteral("</div></section>");
 
         // Window: the close-to-tray flag (the shell reads it from config.json on every clean read).
-        w.WriteLiteral("<section class=\"ui-card\"><div class=\"ui-card__header\"><h2 class=\"ui-title\">" + E(Loc.T("Options.Window")) + "</h2></div>");
+        w.WriteLiteral("<section class=\"ui-card\"><div class=\"ui-card__header\"><h2 class=\"ui-title\">" + E(Loc.T("Options.Window")) + "</h2></div><div class=\"ui-card__body\">");
         CheckRow(w, "opt-tray", "Options.CloseToTray", _tray, () => { onPress(); ToggleTray(); });
-        w.WriteLiteral("</section>");
+        w.WriteLiteral("</div></section>");
 
         // Client data.
         w.WriteLiteral("<section class=\"ui-card\"><div class=\"ui-card__header\"><h2 class=\"ui-title\">" + E(Loc.T("Options.ClientData")) + "</h2><p class=\"ui-hint ui-hint--below\">"
-            + E(Loc.T("Options.ClientDataHint")) + "</p></div><div class=\"ui-action-row\"><button id=\"opt-reset\" class=\"ui-btn ui-btn--outline ui-btn--md" + (_resetting ? " ui-btn--dims\" disabled" : "\""));
+            + E(Loc.T("Options.ClientDataHint")) + "</p></div><div class=\"ui-card__body\"><div class=\"ui-action-row\"><button id=\"opt-reset\" class=\"ui-btn ui-btn--outline ui-btn--md" + (_resetting ? " ui-btn--dims\" disabled" : "\""));
         if (!_resetting) w.WriteEventAttribute("onclick", (Action)(() => { onPress(); _ = ResetAsync(); }));
-        w.WriteLiteral(">" + E(Loc.T("Options.ResetClient")) + "</button></div></section>");
+        w.WriteLiteral(">" + E(Loc.T("Options.ResetClient")) + "</button></div></div></section>");
 
         Footer(w, onPress, canSave: true);
         w.WriteLiteral("</div>");

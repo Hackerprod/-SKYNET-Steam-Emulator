@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Text;
+using AetherUI.Events;
 using AetherUI.Runtime;
 using SKYNET.Client.Models;
 using SKYNET.Client.Services;
@@ -228,7 +229,14 @@ internal sealed class ShellView : UiComponent
         var current = Current;
         _capture.AdminVisible = current == Screen.Admin;   // the card's 1 s loop follows the screen that is drawn (the Admin fallback to the library counts)
 
-        w.WriteLiteral("<style>" + _css + "</style><body class=\"shell-body\"><header class=\"shell-header\"><div class=\"shell-header__start\">");
+        w.WriteLiteral("<style>" + _css + "</style><body class=\"shell-body\"");
+        w.WriteEventAttribute("onclick", (UiEventHandler)(e =>
+        {
+            if (!_langOpen || e.Target.Closest("details")?.HasClass("sn-lang") == true) return;
+            _langOpen = false;
+            StateHasChanged();
+        }));
+        w.WriteLiteral("><header class=\"shell-header\"><div class=\"shell-header__start\">");
         Press(w, "a", "nav-brand", "shell-brand", () => Show(Screen.Home));
         w.WriteLiteral("><img class=\"shell-brand__logo\" src=\"" + AssetImages.Scheme + "skynet-logo.png\" alt=\"SKYNET\"><span class=\"shell-brand__name\">SKYNET<span class=\"shell-accent\">EMU</span></span></a>");
         w.WriteLiteral("<nav class=\"shell-nav\">");
@@ -382,7 +390,12 @@ internal sealed class ShellView : UiComponent
     {
         w.WriteLiteral("<details class=\"sn-lang shell-lang\"" + (_langOpen ? " open" : "") + "><summary id=\"lang-summary\" class=\"sn-lang-btn\" title=\"" + E(Loc.T("Client.Lang.Change"))
             + "\" aria-label=\"" + E(Loc.T("Client.Lang.Change")) + "\"");
-        w.WriteEventAttribute("onclick", (Action)(() => { _langOpen = !_langOpen; StateHasChanged(); }));
+        w.WriteEventAttribute("onclick", (UiEventHandler)(e =>
+        {
+            e.PreventDefault();
+            _langOpen = !_langOpen;
+            StateHasChanged();
+        }));
         w.WriteLiteral("><i class=\"fas fa-globe\" aria-hidden=\"true\"></i><span>" + E(Loc.NativeName(Loc.Language)) + "</span><i class=\"fas fa-chevron-down sn-lang-chev\" aria-hidden=\"true\"></i></summary>");
         if (_langOpen)
         {

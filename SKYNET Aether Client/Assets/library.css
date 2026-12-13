@@ -20,3 +20,12 @@
   --aether-modal-card-max-width: 44rem;
 }
 .aether-modal-card { max-height: 90vh; overflow-y: auto; }
+.aether-modal-card:has(.games-box) {
+  background-color: #0a0a0a;
+  border-radius: 1rem;
+  padding: 1.25rem;
+}
+
+@media (max-width: 639px) {
+  .aether-modal-card:has(.games-box) { padding: 1rem; }
+}
