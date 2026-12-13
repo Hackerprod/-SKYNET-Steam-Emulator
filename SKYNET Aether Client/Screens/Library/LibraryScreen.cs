@@ -37,7 +37,7 @@ internal sealed class LibraryScreen
     private string _sortMode = "RecentlyPlayed";   // the persisted values the launcher reads: RecentlyPlayed | Name | DateAdded | AppId
     private bool _descending = true;
     private LocText? _configError;   // why config.json could not be read (or a note about it); cleared by the next clean read, separate from launch messages
-    private string? _removeId;       // the game whose remove confirmation is open
+    private readonly RemoveGameFlow _removeGame;
     private int _reloadSeq;          // only the newest reload applies (an older read may finish later)
     private LocText? _status;
     private bool _statusIsError;
@@ -83,6 +83,21 @@ internal sealed class LibraryScreen
         _icons = icons;
         _invalidate = invalidate;
         _post = post;
+
+        _removeGame = new RemoveGameFlow(
+            ask: id => _modals.AskAsync(id, Modals.Confirm("remove", "Remove.Title",
+                () => Loc.T("Remove.Text", GameById(id) is { } game
+                    ? LibrarySearch.DisplayName(game, Loc.T("Card.Unnamed"))
+                    : Loc.T("Card.Unnamed")),
+                "Common.Remove", danger: true)),
+            exists: id => GameById(id) is not null,
+            write: async id => (await _writer.WriteAsync(c => c.Games.RemoveAll(g => string.Equals(g.Id, id, StringComparison.OrdinalIgnoreCase)))).Ok,
+            afterWrite: async id =>
+            {
+                _updates.Abort(id);
+                _icons.Set(id, null);
+                await Task.Run(() => SKYNET.Client.Diag.DiagBundles.DeleteFor(id));
+            });
 
         ApplyConfig(ConfigReader.ReadLibrary(), applySort: true);
         _bridge.RunChanged += () => _post(() =>
@@ -238,23 +253,7 @@ internal sealed class LibraryScreen
         _ = _writer.WriteAsync(c => { c.LibrarySortMode = mode; c.LibrarySortDescending = descending; });
     }
 
-    private void AskRemove(string id) => Update(() => _removeId = id);
-
-    private void CancelRemove() => Update(() => _removeId = null);
-
-    /// <summary>Confirmed: the game leaves config.json; on success its diagnostic bundles go too (as the launcher) and the icon is forgotten. On failure the game stays and the notice says why.</summary>
-    private async Task ConfirmRemoveAsync()
-    {
-        var id = _removeId;
-        _removeId = null;
-        _invalidate();
-        if (id is null) return;
-        var outcome = await _writer.WriteAsync(c => c.Games.RemoveAll(g => g.Id == id));
-        if (!outcome.Ok) return;   // the game stays: its update is not touched
-        _updates.Abort(id);   // a running update of the game ends (otherwise a long download would go on with no screen to show it)
-        _icons.Set(id, null);
-        await Task.Run(() => SKYNET.Client.Diag.DiagBundles.DeleteFor(id));
-    }
+    private void AskRemove(string id) => _ = _removeGame.RequestAsync(id);
 
     private static string E(string s) => WebUtility.HtmlEncode(s);
 
@@ -445,26 +444,6 @@ internal sealed class LibraryScreen
         w.WriteLiteral("</div>");
         if (stopReason is not null) w.WriteLiteral("<p class=\"ui-hint\">" + E(stopReason.Display) + "</p>");
         w.WriteLiteral("</div></article>");
-    }
-
-    /// <summary>
-    /// The remove confirmation in the server's confirm markup (_Layout.cshtml snConfirm, shell.css .sn-confirm*), emitted at the shell root only while
-    /// open (the server toggles is-hidden). A press on the backdrop cancels, as on the server.
-    /// </summary>
-    public void RenderRemoveModal(MarkupWriter w)
-    {
-        if (_removeId is null) return;
-        var game = _games.FirstOrDefault(g => g.Id == _removeId);
-        var name = game is null ? "" : LibrarySearch.DisplayName(game, Loc.T("Card.Unnamed"));
-        w.WriteLiteral("<div id=\"remove-modal\" class=\"sn-confirm\"><div id=\"remove-backdrop\" class=\"ui-modal__backdrop\"");
-        w.WriteEventAttribute("onclick", (Action)CancelRemove);
-        w.WriteLiteral("></div><div class=\"ui-modal__center\"><div class=\"ui-card sn-confirm__dialog\"><div class=\"sn-confirm__head\"><div class=\"sn-confirm__icon\"></div>"
-            + "<h3 class=\"sn-confirm__title\">" + E(Loc.T("Remove.Title")) + "</h3></div><p class=\"ui-note sn-confirm__msg\">" + E(Loc.T("Remove.Text", name))
-            + "</p><div class=\"sn-confirm__actions\"><button id=\"remove-cancel\" class=\"sn-confirm__cancel\"");
-        w.WriteEventAttribute("onclick", (Action)CancelRemove);
-        w.WriteLiteral(">" + E(Loc.T("Common.Cancel")) + "</button><button id=\"remove-confirm\" class=\"sn-confirm__btn sn-confirm__btn--danger\"");
-        w.WriteEventAttribute("onclick", (Action)(() => { _onPress(); _ = ConfirmRemoveAsync(); }));
-        w.WriteLiteral(">" + E(Loc.T("Common.Remove")) + "</button></div></div></div></div>");
     }
 
     /// <summary>The one status line (launch progress or failure), shared by the library and the detail screen.</summary>
