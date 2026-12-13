@@ -28,6 +28,48 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        // plan-A17 S1 verification mode: exercises SKYNET.Bootstrap64/32.dll directly
+        // (named-shared-memory handshake, real ready-event name), separate from the
+        // EasyHook-based paths below. See BootstrapMode.cs.
+        if (args.Length > 0 && args[0] == "bootstrap")
+        {
+            var rest = new string[args.Length - 1];
+            Array.Copy(args, 1, rest, 0, rest.Length);
+            return BootstrapMode.Run(rest);
+        }
+
+        // plan-A17 S2 verification mode: exercises the real SKYNET.Hook.Bridge(.x86) and,
+        // through it, the real unchanged HookEntryPoint -- same bootstrap mechanics as
+        // "bootstrap" above, now pointed at the real bridge instead of S1's no-op stand-in.
+        // See BridgeMode.cs.
+        if (args.Length > 0 && args[0] == "bridge")
+        {
+            var rest = new string[args.Length - 1];
+            Array.Copy(args, 1, rest, 0, rest.Length);
+            return BridgeMode.Run(rest);
+        }
+
+        // plan-A17 S3 verification mode: calls the real, unmodified Aether client
+        // GameInjector.cs directly (linked above) -- the production injection engine
+        // itself, not a reimplementation of its mechanics. See GameInjectorMode.cs.
+        if (args.Length > 0 && args[0] == "gameinjector")
+        {
+            var rest = new string[args.Length - 1];
+            Array.Copy(args, 1, rest, 0, rest.Length);
+            return GameInjectorMode.Run(rest);
+        }
+
+        // plan-A17 S4 verification mode: attaches the real, unmodified RunObserver.cs to the real Process
+        // the real, unmodified GameInjector.cs just returned, against a deliberately crashing or hung own
+        // target -- the exact in-process observer mechanism NativeLauncherRunner.cs now wires in production,
+        // with no status file. See ObserverMode.cs.
+        if (args.Length > 0 && args[0] == "observer")
+        {
+            var rest = new string[args.Length - 1];
+            Array.Copy(args, 1, rest, 0, rest.Length);
+            return ObserverMode.Run(rest);
+        }
+
         string target = "", path = "createandinject", waitModule = "", outDir = "", extraArgs = ""; int seconds = 60; uint appId = 0; var child = false;
         for (int i = 0; i < args.Length; i++)
             switch (args[i])

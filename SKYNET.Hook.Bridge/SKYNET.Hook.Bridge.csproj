@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SKYNET.Hook.Bridge (plan-A17 S2, point 2): gives mscoree's ICLRRuntimeHost::
+    ExecuteInDefaultAppDomain the static int Entry(string) it can call; see
+    BridgeEntry.cs for the actual contract. x64 bitness (SKYNET.Bootstrap64.dll's worker
+    thread resolves this assembly's fixed file name next to its own module). AnyCPU: the
+    assembly only ever runs inside whichever CLR that worker thread already hosts (always
+    the 64-bit CLR for this project, since it references the x64-only SKYNET.Hook.csproj);
+    AnyCPU is the simplest choice since nothing here needs a specific platform of its own.
+    SKYNET.Hook/SKYNET.Hook.x86 themselves are not touched by this project: it only calls
+    their existing public IEntryPoint (HookEntryPoint's ctor + Run), unchanged.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>SKYNET.Hook.Bridge</AssemblyName>
+    <RootNamespace>SKYNET.Hook.Bridge</RootNamespace>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="EasyHook" Version="2.7.7097" />
+    <ProjectReference Include="..\SKYNET.Hook\SKYNET.Hook.csproj" />
+  </ItemGroup>
+</Project>

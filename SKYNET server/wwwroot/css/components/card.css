@@ -53,7 +53,7 @@
 }
 .ui-card--lift:hover {
   border-color: rgba(59,130,246,.5);
-  transform: translateY(-0.25rem);
+  background-color: #1b1b1b;
 }
 
 .ui-hero__glow {

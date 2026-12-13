@@ -26,7 +26,7 @@ public sealed partial class SteamApiStateService
             {
                 existingUser = CreateUserLocked(account.SteamId, SteamIdToAccountId(account.SteamId), WebAccountAppId, account.Username);
             }
-            else if (!string.Equals(existingUser.PersonaName, account.Username, StringComparison.Ordinal))
+            else if (string.IsNullOrWhiteSpace(existingUser.PersonaName))
             {
                 existingUser.PersonaName = account.Username;
             }

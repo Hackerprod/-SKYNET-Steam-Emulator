@@ -127,7 +127,7 @@
 .dash-box-5 {
   position: relative;
   z-index: 10;
-  padding: 1rem;
+  padding: 1.25rem;
 }
 .dash-box-5 > :not([hidden]) ~ :not([hidden]) {
   margin-top: 1rem;

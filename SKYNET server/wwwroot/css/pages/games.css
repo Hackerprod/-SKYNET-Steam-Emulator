@@ -10,13 +10,6 @@
   flex-direction: column;
   gap: 1.5rem;
 }
-@media (min-width: 1024px) {
-  .games-stack {
-    flex-direction: row;
-    align-items: flex-end;
-    justify-content: space-between;
-  }
-}
 
 .games-box-2 > :not([hidden]) ~ :not([hidden]) {
   margin-top: .75rem;
@@ -32,6 +25,16 @@
   display: flex;
   flex-wrap: wrap;
   gap: .5rem;
+}
+
+/* Client-only: the launcher's ADD GAME action, same line as the hero title, pinned right (no web counterpart
+   to match). flex-wrap so narrow widths drop the button below the title instead of squeezing it. */
+.games-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
 }
 
 .games-box-3 {

@@ -8,7 +8,7 @@
 <div class="wsadm-box">
 <partial name="_StatusToast" model="Model" />
 
-    <section class="ui-card wsadm-section">
+    <section class="ui-card ui-hero wsadm-section">
         <p class="ui-kicker">@L["Layout.Nav.Admin"]</p>
         <div class="ui-section-head">
             <div>
@@ -319,27 +319,10 @@
         </div>
     </div>
 
-    <div id="wsBrowse" class="ui-modal is-hidden" onclick="if(event.target===this)closeWsBrowse()">
-        <div class="ui-card ui-dialog--list" role="dialog" aria-modal="true" aria-labelledby="wsBrowseTitle">
-            <div class="wsadm-row-8">
-                <h2 id="wsBrowseTitle" class="ui-title">@L["Admin.Workshop.Browse.Title"]</h2>
-                <button type="button" onclick="closeWsBrowse()" class="ui-icon-btn wsadm-btn-3" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
-            </div>
-            <p class="wsadm-first-run">@L["Admin.Workshop.Browse.Hint"]</p>
-            <div class="wsadm-row-9">
-                <button type="button" id="wsBrowseUp" onclick="wsBrowseUp()" class="ui-btn ui-btn--outline ui-btn--md wsadm-form-3">@L["Admin.Common.Up"]</button>
-                <button type="button" onclick="loadWsDir('')" class="ui-btn ui-btn--outline ui-btn--md wsadm-form-3">@L["Js.Admin.Common.Drives"]</button>
-                <p id="wsBrowsePath" class="ui-browse-path"></p>
-            </div>
-            <p id="wsBrowseErr" class="ui-alert ui-alert--danger ui-alert--strong wsadm-ws-edit-msg is-hidden"></p>
-            <ul id="wsBrowseList" class="ui-browse-list"></ul>
-            <div class="wsadm-row-10">
-                <button type="button" onclick="closeWsBrowse()" class="ui-btn ui-btn--outline wsadm-cancel">@L["Common.Action.Cancel"]</button>
-                <button type="button" id="wsBrowseUse" onclick="useWsFolder()" disabled class="ui-btn ui-btn--primary ui-btn--dims ui-btn--md wsadm-ws-browse-use">@L["Admin.Workshop.Browse.Use"]</button>
-            </div>
-        </div>
-    </div>
+    <partial name="_FileExplorer" view-data="@(new ViewDataDictionary(ViewData) { { "BrowseUrl", "/api/admin/fs/browse" }, { "PickMode", "folder" } })" />
 </div>
+
+<script src="~/js/file-explorer.js" asp-append-version="true"></script>
 
 <script>
     (function () {
@@ -357,7 +340,7 @@
         el.classList.toggle('is-hidden', !show);
     }
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') { closeWsEdit(); closeWsBrowse(); } // i18n-ignore: key name
+        if (e.key === 'Escape') { closeWsEdit(); closeFileExplorer(); } // i18n-ignore: key name
     });
 
     // ---- add-item tabs ----
@@ -526,89 +509,28 @@
         }
     }
 
-    // ---- server folder browser (admin only) ----
-    var wsBrowseSeq = 0, wsBrowseParent = '', wsBrowseCurrent = '';
+    // ---- server folder picker: wwwroot/js/file-explorer.js, markup Pages/Shared/_FileExplorer.cshtml ----
+    // Two real uses of the same folder-pick dialog (steamcmd path, import source folder); each click remembers
+    // which one, then fxFolderBtn's own handler (wired here, not in the shared component) fills the right target
+    // with the currently browsed path - mirrors the old wsBrowseUse/useWsFolder rule exactly, just generalized.
     var wsBrowseMode = 'import';
     function openWsBrowse(mode) {
         wsBrowseMode = mode === 'steamcmd' ? 'steamcmd' : 'import';
-        wsShow('wsBrowse', true);
-        loadWsDir('');
+        openFileExplorer();
     }
-    function closeWsBrowse() {
-        var el = document.getElementById('wsBrowse');
-        if (el && !el.classList.contains('is-hidden')) { wsShow('wsBrowse', false); wsBrowseSeq++; }
-    }
-    function wsBrowseError(text) {
-        var el = document.getElementById('wsBrowseErr');
-        el.textContent = text || '';
-        el.classList.toggle('is-hidden', !text);
-    }
-    function wsBrowseUp() { loadWsDir(wsBrowseParent); }
-    async function loadWsDir(path) {
-        var seq = ++wsBrowseSeq;
-        wsBrowseError('');
-        try {
-            var resp = await fetch('?handler=Browse&path=' + encodeURIComponent(path || ''), {
-                credentials: 'include', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            });
-            var data = await resp.json();
-            if (seq !== wsBrowseSeq) return;
-            if (!data || !data.success) { wsBrowseError(data && data.message ? data.message : SN.t('Js.Admin.Common.OpenFolderFailed')); return; }
-            renderWsDir(data);
-        } catch (e) {
-            if (seq === wsBrowseSeq) wsBrowseError(SN.t('Js.Admin.Common.ServerUnreachable'));
-        }
-    }
-    function renderWsDir(data) {
-        wsBrowseCurrent = data.path || '';
-        wsBrowseParent = data.parent || '';
-        document.getElementById('wsBrowsePath').textContent = wsBrowseCurrent || SN.t('Js.Admin.Common.Drives');
-        document.getElementById('wsBrowseUp').disabled = !wsBrowseCurrent;
-        document.getElementById('wsBrowseUse').disabled = !wsBrowseCurrent;
-        var list = document.getElementById('wsBrowseList');
-        list.textContent = '';
-        if (!data.entries.length) {
-            var empty = document.createElement('li');
-            empty.className = 'ui-empty-row';
-            empty.textContent = SN.t('Js.Admin.Common.NoFolders');
-            list.appendChild(empty);
-        }
-        data.entries.forEach(function (entry) {
-            var li = document.createElement('li');
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.className = 'wsadm-browse-entry';
-            var icon = document.createElement('i');
-            icon.className = 'fas ' + (entry.type === 'drive' ? 'fa-hdd' : 'fa-folder') + ' wsadm-browse-icon';
-            var label = document.createElement('span');
-            label.className = 'wsadm-browse-name';
-            label.textContent = entry.name;
-            b.appendChild(icon);
-            b.appendChild(label);
-            b.onclick = function () { loadWsDir(entry.fullPath); };
-            li.appendChild(b);
-            list.appendChild(li);
-        });
-        if (data.truncated) {
-            var more = document.createElement('li');
-            more.className = 'ui-empty-row';
-            more.textContent = SN.t('Js.Admin.Common.ListTruncated');
-            list.appendChild(more);
-        }
-    }
-    function useWsFolder() {
-        if (!wsBrowseCurrent) return;
+    document.getElementById('fxFolderBtn').onclick = function () {
+        if (!fxCurrent) return;
         if (wsBrowseMode === 'steamcmd') {
-            document.getElementById('wsScPath').value = wsBrowseCurrent;
-            closeWsBrowse();
-            return;
+            document.getElementById('wsScPath').value = fxCurrent;
+        } else {
+            document.getElementById('wsFolderPath').value = fxCurrent;
+            document.getElementById('wsFolderText').textContent = fxCurrent;
         }
-        document.getElementById('wsFolderPath').value = wsBrowseCurrent;
-        document.getElementById('wsFolderText').textContent = wsBrowseCurrent;
-        closeWsBrowse();
-    }
+        closeFileExplorer();
+    };
 </script>
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/components/file-explorer.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/pages/admin-workshop.css" asp-append-version="true" />
 }

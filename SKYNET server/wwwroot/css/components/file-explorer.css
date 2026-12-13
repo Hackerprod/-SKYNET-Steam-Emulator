@@ -1,0 +1,221 @@
+/* The server's file explorer (tree + toolbar + list): modal #fxExplorer from Pages/Shared/_FileExplorer.cshtml.
+   Shared by the admin Dota page, the first-run wizard and Workshop's two folder pickers. Self-contained: the row/
+   form building blocks below are the same ones dota-browser.css used to provide for the old, single-list picker
+   (same class names, ported here so this component does not depend on that file staying loaded). */
+
+.fx-dialog {
+  max-width: 48rem;
+  height: 90vh;
+  height: 90dvh;
+}
+
+.dota-row {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 3rem;
+  width: 100%;
+  padding: .5rem 1rem;
+  text-align: left;
+  font-size: .875rem;
+  line-height: 1.25rem;
+  transition-property: color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;
+  transition-timing-function: cubic-bezier(.4,0,.2,1);
+  transition-duration: .15s;
+}
+
+.dota-box {
+  font-weight: 700;
+  color: #3b82f6;
+}
+
+.fx-row--selected {
+  background-color: rgba(59,130,246,.1);
+}
+.fx-row--selected:hover {
+  background-color: rgba(59,130,246,.15);
+}
+
+.dota-box-2 {
+  color: #e4e4e7;
+}
+.dota-box-2:hover {
+  background-color: rgba(18,18,18,.5);
+}
+
+.dota-box-3 {
+  flex-shrink: 0;
+  width: 1rem;
+  text-align: center;
+}
+
+.dota-box-4 {
+  min-width: 0;
+  word-break: break-all;
+}
+
+.dota-row-2 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.dota-btn {
+  margin-right: -.5rem;
+  margin-top: -.5rem;
+}
+
+.dota-hint {
+  margin-top: .25rem;
+  font-size: 11px;
+  color: #888;
+}
+
+.dota-form {
+  margin-top: 1rem;
+}
+.dota-form > :not([hidden]) ~ :not([hidden]) {
+  margin-top: .75rem;
+  margin-bottom: 0;
+}
+
+.dota-dota-picked-text {
+  word-break: break-all;
+  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
+  font-size: 11px;
+  color: #888;
+}
+
+.dota-row-4 {
+  display: flex;
+  gap: .75rem;
+}
+
+.dota-cancel {
+  flex: 1 1 0%;
+  min-height: 2.75rem;
+  padding-top: .5rem;
+  padding-bottom: .5rem;
+}
+
+.dota-dota-picked-btn {
+  flex: 1 1 0%;
+}
+
+/* ---- toolbar: back / forward / up + breadcrumb ---- */
+.fx-toolbar {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .75rem;
+}
+
+.fx-nav-btn {
+  flex-shrink: 0;
+}
+
+.fx-path-input {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 1.75rem;
+  padding: .25rem .625rem;
+  border-radius: .375rem;
+  border-width: 1px;
+  border-color: #333;
+  background-color: #0a0a0a;
+  color: #e4e4e7;
+  font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;
+  font-size: 11px;
+}
+.fx-path-input:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+.fx-err {
+  margin-top: .75rem;
+  font-size: .75rem;
+  line-height: 1rem;
+}
+
+/* ---- two-pane body: tree + list ---- */
+.fx-body {
+  display: flex;
+  gap: .75rem;
+  flex: 1 1 0%;
+  min-height: 0;
+  margin-top: .75rem;
+}
+
+.fx-tree {
+  flex: 0 0 auto;
+  width: 13rem;
+  margin-top: 0;
+  max-height: none;
+  height: 100%;
+}
+
+.fx-list {
+  flex: 1 1 0%;
+  min-width: 0;
+  margin-top: 0;
+  max-height: none;
+  height: 100%;
+}
+.fx-list > :not([hidden]) ~ :not([hidden]) {
+  border-top-width: 0;
+}
+
+.fx-tree-row {
+  min-height: 2.25rem;
+  padding: .375rem .5rem;
+  font-size: .8125rem;
+}
+
+.fx-tree-children {
+  padding-left: 1rem;
+  list-style: none;
+}
+.fx-tree-children.is-hidden {
+  display: none;
+}
+
+.fx-disclosure {
+  flex-shrink: 0;
+  width: .75rem;
+  text-align: center;
+  font-size: .625rem;
+  color: #888;
+  transition: transform .15s cubic-bezier(.4,0,.2,1);
+}
+.fx-disclosure--open {
+  transform: rotate(90deg);
+}
+
+.fx-meta {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-left: .75rem;
+  font-size: 11px;
+  color: #888;
+  white-space: nowrap;
+}
+
+.fx-filter-label {
+  font-size: 11px;
+  color: #888;
+}
+
+/* ---- mobile: no room for a side tree or row metadata, navigate via the path input / back-forward / taps ---- */
+@media (max-width: 40rem) {
+  .fx-tree {
+    display: none;
+  }
+  .fx-meta {
+    display: none;
+  }
+  #fxHint {
+    display: none;
+  }
+}

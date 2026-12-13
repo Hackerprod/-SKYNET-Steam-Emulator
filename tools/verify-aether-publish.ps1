@@ -111,7 +111,8 @@ $req = @(
     "msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll",
     "css\base.css", "css\library.css", "css\fa-ttf.css",
     "fonts\fa-solid-900.ttf", "fonts\inter-latin-400-normal.ttf",
-    "img\skynet-logo.png", "THIRD-PARTY\AetherUI-LICENSE.txt"
+    "img\skynet-logo.png", "THIRD-PARTY\AetherUI-LICENSE.txt",
+    "GET .NET 10 DESKTOP RUNTIME.url"
 )
 foreach ($r in $req) {
     $p = Join-Path $ClientDir $r
@@ -124,20 +125,28 @@ if (Test-Path -LiteralPath $licPath) {
     if ((Get-Content -LiteralPath $licPath -Raw) -match "AetherUI contributors") { Pass "licence text names AetherUI contributors" }
     else { Fail "licence text" "THIRD-PARTY\AetherUI-LICENSE.txt does not contain 'AetherUI contributors'" }
 }
+$urlPath = Join-Path $ClientDir "GET .NET 10 DESKTOP RUNTIME.url"
+if (Test-Path -LiteralPath $urlPath) {
+    if ((Get-Content -LiteralPath $urlPath -Raw) -match "dotnet\.microsoft\.com") { Pass "runtime shortcut points at dotnet.microsoft.com" }
+    else { Fail "runtime shortcut" "'GET .NET 10 DESKTOP RUNTIME.url' does not contain 'dotnet.microsoft.com'" }
+}
 
-# ---- 2. self-contained criterion ----
+# ---- 2. framework-dependent criterion (the published client needs the .NET 10 Desktop Runtime on the user's PC;
+#          it ships no bundled CLR/shared framework of its own) ----
 $rc = Join-Path $ClientDir "SKYNET.Aether.Client.runtimeconfig.json"
 if (Test-Path -LiteralPath $rc) {
     try {
         $o = (Get-Content -LiteralPath $rc -Raw | ConvertFrom-Json).runtimeOptions
-        $props = @($o.PSObject.Properties.Name)
-        if ($props -contains "framework" -or $props -contains "frameworks") {
-            Fail "self-contained" "runtimeconfig.json has a framework reference (framework-dependent publish)"
-        } elseif (-not $o.includedFrameworks -or @($o.includedFrameworks).Count -eq 0) {
-            Fail "self-contained" "runtimeconfig.json has no includedFrameworks"
-        } else { Pass "self-contained runtimeconfig (includedFrameworks, no framework reference)" }
-    } catch { Fail "self-contained" "runtimeconfig.json unreadable: $($_.Exception.Message)" }
-} else { Fail "self-contained" "SKYNET.Aether.Client.runtimeconfig.json missing" }
+        $frameworks = @()
+        if ($o.framework) { $frameworks += $o.framework.name }
+        if ($o.frameworks) { $frameworks += $o.frameworks.name }
+        if (@($o.PSObject.Properties.Name) -contains "includedFrameworks") {
+            Fail "framework-dependent" "runtimeconfig.json has includedFrameworks (still a self-contained publish)"
+        } elseif ($frameworks -notcontains "Microsoft.WindowsDesktop.App") {
+            Fail "framework-dependent" "runtimeconfig.json does not require Microsoft.WindowsDesktop.App (frameworks: $($frameworks -join ', '))"
+        } else { Pass "framework-dependent runtimeconfig (requires Microsoft.WindowsDesktop.App)" ($frameworks -join ", ") }
+    } catch { Fail "framework-dependent" "runtimeconfig.json unreadable: $($_.Exception.Message)" }
+} else { Fail "framework-dependent" "SKYNET.Aether.Client.runtimeconfig.json missing" }
 $deps = Join-Path $ClientDir "SKYNET.Aether.Client.deps.json"
 if (Test-Path -LiteralPath $deps) {
     try {

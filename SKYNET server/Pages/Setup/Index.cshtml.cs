@@ -28,6 +28,7 @@ public class IndexModel : PageModel
     }
 
     private const int MaxBrowsePathLength = 520;
+    private static readonly IReadOnlySet<string> DotaExeExtensions = new HashSet<string>(StringComparer.Ordinal) { "exe" };
     private static readonly TimeSpan DotaStepTimeout = TimeSpan.FromSeconds(120);
     private static readonly TimeSpan DotaQuickTimeout = TimeSpan.FromSeconds(15);
 
@@ -147,33 +148,17 @@ public class IndexModel : PageModel
     }
 
     /// <summary>
-    /// The folder browser of the Dota step: the very same listing as the admin Dota page (AdminFileBrowser.TryBrowse: drives, folders
-    /// and dota2.exe files, nothing else), behind the setup session.
+    /// The folder/file picker of the Dota step: the very same listing and JSON shaping as the admin Dota page and the
+    /// shared /api/admin/fs/browse endpoint (AdminFileBrowser.BrowseJson: drives, folders and *.exe files, nothing
+    /// else), behind the setup session instead of the web-admin cookie (no admin session can exist yet during setup).
     /// </summary>
     public async Task<IActionResult> OnGetDotaBrowseAsync(string? path)
     {
         return await RunDotaStepAsync(
-            () =>
-            {
-                if (path is { Length: > MaxBrowsePathLength })
-                {
-                    return (Listing: (AdminFileBrowser.Listing?)null, Error: "The path is too long.");
-                }
-
-                return AdminFileBrowser.TryBrowse(path, out var listing, out var error)
-                    ? (Listing: listing, Error: string.Empty)
-                    : (Listing: (AdminFileBrowser.Listing?)null, Error: error);
-            },
-            result => result.Listing == null
-                ? Json(StatusCodes.Status400BadRequest, new { success = false, message = UiText.Message(result.Error) })
-                : new JsonResult(new
-                {
-                    success = true,
-                    path = result.Listing.Path,
-                    parent = result.Listing.Parent,
-                    truncated = result.Listing.Truncated,
-                    entries = result.Listing.Entries.Select(e => new { name = e.Name, fullPath = e.FullPath, type = e.Type })
-                }),
+            () => path is { Length: > MaxBrowsePathLength }
+                ? (Success: false, Payload: (object)new { success = false, message = UiText.Message("The path is too long.") })
+                : AdminFileBrowser.BrowseJson(path, DotaExeExtensions),
+            result => new JsonResult(result.Payload) { StatusCode = result.Success ? StatusCodes.Status200OK : StatusCodes.Status400BadRequest },
             DotaQuickTimeout);
     }
 

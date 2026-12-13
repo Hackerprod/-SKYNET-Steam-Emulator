@@ -759,7 +759,7 @@ public sealed partial class SteamApiStateService
         }
 
         var account = _state.WebAccounts.Values.FirstOrDefault(item => item.SteamId == session.SteamId);
-        if (account != null && !string.Equals(user.PersonaName, account.Username, StringComparison.Ordinal))
+        if (account != null && string.IsNullOrWhiteSpace(user.PersonaName))
         {
             user.PersonaName = account.Username;
             SaveState();

@@ -15,9 +15,11 @@
     The default of AetherEngineRoot is a development copy; where the engine comes from for a release is not decided here.
 
     Build:   dotnet build "SKYNET Aether Client.csproj" -c Release -p:AetherClientOut=<folder for bin and obj outside the repo>
-    Publish: dotnet publish "SKYNET Aether Client.csproj" -c Release -r win-x64 -p:SelfContained=true -o <dir>
+    Publish: dotnet publish "SKYNET Aether Client.csproj" -c Release -r win-x64 -p:SelfContained=false -o <dir>
              (build-publish.cmd does this and runs tools\verify-aether-publish.ps1)
     SKYNET_AETHER_CSS_LOG=1 at run time writes the engine's CSS diagnostics to aether-client.log in the client data folder.
+    Published framework-dependent: running the exe needs the .NET 10 Desktop Runtime (x64) installed (UseWindowsForms=true pulls
+    Microsoft.WindowsDesktop.App, not just Microsoft.NETCore.App).
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -28,7 +30,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>false</IsPackable>
-    <UseWindowsForms>true</UseWindowsForms> <!-- System.Drawing (PNG icons -> premultiplied BGRA, IconExtractor) and the OS open-file dialog of FilePicker.cs, the only file that names it -->
+    <UseWindowsForms>true</UseWindowsForms> <!-- System.Drawing (PNG icons -> premultiplied BGRA, IconExtractor), the only thing in this project that still names it -->
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AetherEngineRoot Condition="'$(AetherEngineRoot)' == ''">D:\SkynetScratch\aether-client\engine-2f920fb</AetherEngineRoot>
@@ -49,6 +51,8 @@
   <ItemGroup>
     <Content Include="$(VcRedistCrtDir)\msvcp140.dll;$(VcRedistCrtDir)\msvcp140_1.dll;$(VcRedistCrtDir)\vcruntime140.dll;$(VcRedistCrtDir)\vcruntime140_1.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <Content Include="$(AetherEngineRoot)\LICENSE" Link="THIRD-PARTY\AetherUI-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <!-- Shortcut to the .NET 10 Desktop Runtime download; URL confirmed final by the owner. -->
+    <Content Include="Assets\dotnet-desktop-runtime.url" Link="GET .NET 10 DESKTOP RUNTIME.url" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <Target Name="CheckAetherInputs" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
@@ -83,8 +87,26 @@
     <Compile Include="$(LauncherRoot)Services\Diag\DiagThresholds.cs" Link="Linked\DiagThresholds.cs" />
     <Compile Include="$(LauncherRoot)Services\Diag\DiagUtil.cs" Link="Linked\DiagUtil.cs" />
     <Compile Include="$(LauncherRoot)Services\Diag\DiagNative.cs" Link="Linked\DiagNative.cs" /> <!-- P/Invoke only; DiagDump needs it -->
-    <Compile Include="$(LauncherRoot)Services\Diag\DiagStatus.cs" Link="Linked\DiagStatus.cs" /> <!-- the launcher's status-file feed of a diagnosed run (read-only here) -->
+    <Compile Include="$(LauncherRoot)Services\Diag\DiagStatus.cs" Link="Linked\DiagStatus.cs" /> <!-- DiagStatus.From is reused in-process by LaunchBridge (S4) to build the exact same feed object the legacy status file would have held, with no file -->
     <Compile Include="$(LauncherRoot)Services\Diag\DiagText.cs" Link="Linked\DiagText.cs" /> <!-- the card line and the Problem detected text -->
+  </ItemGroup>
+
+  <!--
+    Hang/crash observer (plan-A17 S4): RunObserver, ported unmodified (it only ever needs a Process, the game
+    and a log suffix, never the launcher CLI), plus the four Diag sources it needed that nothing before S4 had
+    linked, and the Shared log-marker constants the hook and the launcher already share. RunObserver.cs's own
+    two `App.LogToFile(...)` calls are satisfied by this project's own DiagAppLogShim.cs (SKYNET.Client.App),
+    never by the real WPF App.xaml.cs (not referenced here, not touched). NativeLauncherRunner.cs attaches one
+    RunObserver directly to the Process GameInjector just created; LaunchBridge.cs wires its VerdictChanged/
+    Finished events straight into GameRun.Diag/FinalDiag: no status file, no DiagStatusSink, for this path.
+  -->
+  <ItemGroup>
+    <Compile Include="$(LauncherRoot)Services\Diag\RunObserver.cs" Link="Linked\RunObserver.cs" />
+    <Compile Include="$(LauncherRoot)Services\Diag\LogFamilyTail.cs" Link="Linked\LogFamilyTail.cs" />
+    <Compile Include="$(LauncherRoot)Services\Diag\PeSections.cs" Link="Linked\PeSections.cs" />
+    <Compile Include="$(LauncherRoot)Services\Diag\DiagEventLog.cs" Link="Linked\DiagEventLog.cs" />
+    <Compile Include="$(LauncherRoot)Services\Diag\DiagRedact.cs" Link="Linked\DiagRedact.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\Shared\DiagMarkers.cs" Link="Linked\DiagMarkers.cs" />
   </ItemGroup>
 
   <!-- Localization: the launcher's Loc, LocText (inside Loc.cs) and string tables, WPF-free. The client keeps no language of its own. -->
@@ -103,6 +125,44 @@
     <Compile Include="$(LauncherRoot)Services\IconExtractor.cs" Link="Linked\IconExtractor.cs" /> <!-- ADD GAME and CHANGE: the exe's icon (System.Drawing + shell32, no WPF type) -->
   </ItemGroup>
 
+  <!--
+    Native in-process injection (plan-A17 S3), gated OFF by default behind SKYNET_NATIVE_INJECT=1 (ShellView.cs):
+    GameInjector.cs/NativeLauncherRunner.cs (Services\Inject\) need these legacy launcher sources, none of which call
+    into EasyHook's RemoteHooking.* (that stays confined to HookInjector.cs/GameLauncher.cs/RealSteamCapture.cs,
+    deliberately not linked here, plan-A17 §4), plus the shadow-copy helper they extend (HookShadow.cs).
+  -->
+  <ItemGroup>
+    <Compile Include="$(LauncherRoot)Services\HiddenStart.cs" Link="Linked\HiddenStart.cs" />
+    <Compile Include="$(LauncherRoot)Services\LongPath.cs" Link="Linked\LongPath.cs" />
+    <Compile Include="$(LauncherRoot)Services\FileUnblocker.cs" Link="Linked\FileUnblocker.cs" />
+    <Compile Include="$(LauncherRoot)Services\HookShadow.cs" Link="Linked\HookShadow.cs" />
+    <Compile Include="$(LauncherRoot)Services\SteamEnvironment.cs" Link="Linked\SteamEnvironment.cs" />
+    <Compile Include="$(LauncherRoot)Services\GameWindowActivator.cs" Link="Linked\GameWindowActivator.cs" />
+  </ItemGroup>
+
+  <!--
+    Packaging for the same slice: the managed hook + bridge DLLs, built but not referenced as assemblies (this
+    project is net10, SKYNET.Hook/SKYNET.Hook.Bridge are net472; only their build OUTPUT ships here, the same
+    ReferenceOutputAssembly=false/OutputItemType=Content pattern the legacy launcher's own csproj already uses
+    for SKYNET.Hook.x86.csproj). EasyHook's own managed/native files (EasyHook.dll, EasyHook64.dll,
+    EasyLoad64.dll, EasyHook64Svc.exe, the last two found missing in G6, verdict-B19 §5) come along via the
+    direct PackageReference below, same package the legacy launcher already references (plan-A17 §5).
+    SKYNET.Bootstrap64.dll (SKYNET.Bootstrap.vcxproj, a native MSBuild project outside this csproj's own
+    ProjectReference graph) is picked up with a plain Content Include, Condition="Exists(...)" so a machine
+    without the VS C++ workload still builds this client; the native-inject path simply stays unsupported
+    (NativeLauncherRunner falls back to the legacy CLI runner) until that DLL is built once, same as
+    build-publish.cmd's own graceful skip of SKYNET.Bootstrap.vcxproj (plan-A17 S1).
+  -->
+  <PropertyGroup>
+    <SkynetBootstrapX64Dll Condition="'$(SkynetBootstrapX64Dll)' == ''">$(MSBuildThisFileDirectory)..\SKYNET.Bootstrap\bin\x64\Release\SKYNET.Bootstrap64.dll</SkynetBootstrapX64Dll>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(LauncherRoot)..\SKYNET.Hook\SKYNET.Hook.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <ProjectReference Include="$(LauncherRoot)..\SKYNET.Hook.Bridge\SKYNET.Hook.Bridge.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="EasyHook" Version="2.7.7097" />
+    <Content Include="$(SkynetBootstrapX64Dll)" Link="SKYNET.Bootstrap64.dll" Condition="Exists('$(SkynetBootstrapX64Dll)')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
   <!-- Game updates: the launcher's Services\Updates sources (and the Shared content hashing they use), WPF-free. -->
   <Import Project="Linked.props" />
 
@@ -115,6 +175,8 @@
     <None Include="$(ServerCssRoot)pages\games.css" Link="css\pages\games.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)pages\users.css" Link="css\pages\users.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)pages\admin.css" Link="css\pages\admin.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)pages\dashboard.css" Link="css\pages\dashboard.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)pages\auth.css" Link="css\pages\auth.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)components\button.css" Link="css\components\button.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)components\badge.css" Link="css\components\badge.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)components\feedback.css" Link="css\components\feedback.css" CopyToOutputDirectory="PreserveNewest" />
@@ -123,6 +185,7 @@
     <None Include="$(ServerCssRoot)components\type.css" Link="css\components\type.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)components\form.css" Link="css\components\form.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)components\shared.css" Link="css\components\shared.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ServerCssRoot)components\file-explorer.css" Link="css\components\file-explorer.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)..\lib\fontawesome\css\all.min.css" Link="css\lib\fontawesome\css\all.min.css" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ServerCssRoot)..\img\skynet-logo.png" Link="img\skynet-logo.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Assets\library.css" Link="css\library.css" CopyToOutputDirectory="PreserveNewest" />

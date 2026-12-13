@@ -248,12 +248,12 @@
     </div>
 </div>
 
-<partial name="_DotaBrowser" view-data="@(new ViewDataDictionary(ViewData) { { "Admin", false }, { "BrowseUrl", "?handler=DotaBrowse" } })" />
+<partial name="_FileExplorer" view-data="@(new ViewDataDictionary(ViewData) { { "Admin", false }, { "BrowseUrl", "?handler=DotaBrowse" }, { "PickMode", "file" }, { "Ext", "exe" } })" />
 
-<script src="~/js/dota-browser.js" asp-append-version="true"></script>
+<script src="~/js/file-explorer.js" asp-append-version="true"></script>
 <script src="~/js/setup-wizard.js" asp-append-version="true"></script>
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/components/dota-browser.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components/file-explorer.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/pages/setup.css" asp-append-version="true" />
 }

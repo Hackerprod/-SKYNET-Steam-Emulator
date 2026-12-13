@@ -340,7 +340,7 @@
     // ---- step 4: Dota -----------------------------------------------------------------------------------
 
     // The folder and the items are applied on the server as soon as they are chosen (not at Finish). The folder is picked in the same
-    // server-side browser as the admin Dota page (js/dota-browser.js); an install found on this machine is only suggested.
+    // server-side file explorer as the admin Dota page (js/file-explorer.js); an install found on this machine is only suggested.
     var dotaDetectTried = false;
 
     function paintDota() {
@@ -391,11 +391,11 @@
     }
 
     function wireDota() {
-        $('dotaChange').addEventListener('click', function () { setError('dotaError', ''); openDotaBrowse(); });
-        $('dotaPickedBtn').addEventListener('click', function () {
-            applyDotaPath($('dotaPickedExe').value, dotaBrowseError, closeDotaBrowse);
+        $('dotaChange').addEventListener('click', function () { setError('dotaError', ''); openFileExplorer(); });
+        $('fxOpenBtn').addEventListener('click', function () {
+            applyDotaPath($('fxPickedPath').value, fxError, closeFileExplorer);
         });
-        document.addEventListener('keydown', function (event) { if (event.key === 'Escape') { closeDotaBrowse(); } }); // i18n-ignore: key name
+        document.addEventListener('keydown', function (event) { if (event.key === 'Escape') { closeFileExplorer(); } }); // i18n-ignore: key name
         $('dotaUseDetected').addEventListener('click', function () {
             applyDotaPath($('dotaDetectedPath').textContent, function (message) { setError('dotaError', message); });
         });

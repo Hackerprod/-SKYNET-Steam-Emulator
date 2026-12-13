@@ -114,6 +114,83 @@ jobs:
           Get-Content diag-check.txt | Write-Output
           if ($p.ExitCode -ne 0 -or -not (Select-String -Path diag-check.txt -Pattern " 0 problems")) { exit 1 }
 
+  bootstrap-native:
+    name: Build SKYNET.Bootstrap native DLLs (plan-A17 S1)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # windows-latest already ships VS2022 with the C++ workload; gated the same way the
+      # aether-client job below gates on an engine root, so a runner image without it only
+      # prints a notice instead of failing the whole workflow.
+      - name: Locate the VS2022 C++ toolchain
+        id: vcvars
+        shell: pwsh
+        run: |
+          $vcvars = Get-ChildItem -Path "$env:ProgramFiles\Microsoft Visual Studio\2022","${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022" -ErrorAction SilentlyContinue -Recurse -Filter vcvarsall.bat | Select-Object -First 1
+          if ($vcvars) {
+            "present=true" >> $env:GITHUB_OUTPUT
+            "path=$($vcvars.FullName)" >> $env:GITHUB_OUTPUT
+          } else {
+            "present=false" >> $env:GITHUB_OUTPUT
+            Write-Output "::notice::SKYNET.Bootstrap skipped: no VS2022 C++ toolchain (vcvarsall.bat) found on this runner."
+          }
+
+      - name: Build SKYNET.Bootstrap64.dll
+        if: steps.vcvars.outputs.present == 'true'
+        shell: cmd
+        run: |
+          call "${{ steps.vcvars.outputs.path }}" x64
+          msbuild "SKYNET.Bootstrap\SKYNET.Bootstrap.vcxproj" /p:Configuration=Release /p:Platform=x64 /nologo
+          msbuild "DeveloperTools\InjectSpike\NativeTarget\InjectSpike.NativeTarget.vcxproj" /p:Configuration=Release /p:Platform=x64 /nologo
+
+      - name: Build SKYNET.Bootstrap32.dll
+        if: steps.vcvars.outputs.present == 'true'
+        shell: cmd
+        run: |
+          call "${{ steps.vcvars.outputs.path }}" x86
+          msbuild "SKYNET.Bootstrap\SKYNET.Bootstrap.vcxproj" /p:Configuration=Release /p:Platform=Win32 /nologo
+          msbuild "DeveloperTools\InjectSpike\NativeTarget\InjectSpike.NativeTarget.vcxproj" /p:Configuration=Release /p:Platform=Win32 /nologo
+
+      - name: Verify all native outputs were produced
+        if: steps.vcvars.outputs.present == 'true'
+        shell: pwsh
+        run: |
+          foreach ($f in "SKYNET.Bootstrap\bin\x64\Release\SKYNET.Bootstrap64.dll","SKYNET.Bootstrap\bin\Win32\Release\SKYNET.Bootstrap32.dll","DeveloperTools\InjectSpike\NativeTarget\bin\x64\Release\InjectSpike.NativeTarget64.exe","DeveloperTools\InjectSpike\NativeTarget\bin\Win32\Release\InjectSpike.NativeTarget32.exe") {
+            if (-not (Test-Path $f)) { Write-Error "$f was not produced"; exit 1 }
+          }
+
+      - uses: actions/setup-dotnet@v4
+        if: steps.vcvars.outputs.present == 'true'
+        with:
+          dotnet-version: "8.0.x"
+
+      # DeveloperTools\InjectSpike's own harness mode (plan-A17 S1 verification):
+      # exercises the just-built DLLs against this harness's own throwaway native target
+      # (InjectSpike.NativeTarget, not managed -- so it cannot itself race the bootstrap's
+      # own mscoree-hosted CLR4 the way SpikeTarget64/32 would), never a real game. Never
+      # shipped.
+      - name: Build InjectSpike.Driver and InjectSpike.NoOpEntry
+        if: steps.vcvars.outputs.present == 'true'
+        run: |
+          dotnet build "DeveloperTools/InjectSpike/InjectSpike.Driver/InjectSpike.Driver.csproj" -c Release
+          dotnet build "DeveloperTools/InjectSpike/InjectSpike.NoOpEntry/InjectSpike.NoOpEntry.csproj" -c Release
+
+      - name: Bootstrap mode self-check (own throwaway native target, x64 and x86)
+        if: steps.vcvars.outputs.present == 'true'
+        shell: pwsh
+        run: |
+          $driver = "DeveloperTools/InjectSpike/InjectSpike.Driver/bin/Release/net472/InjectSpike.Driver.exe"
+          $noop = "DeveloperTools/InjectSpike/InjectSpike.NoOpEntry/bin/Release/InjectSpike.NoOpEntry.dll"
+          $out64 = "$env:RUNNER_TEMP/bootstrap-x64"; New-Item -ItemType Directory -Force -Path $out64 | Out-Null
+          $res64 = & $driver bootstrap --target "DeveloperTools/InjectSpike/NativeTarget/bin/x64/Release/InjectSpike.NativeTarget64.exe" --bootstrap-dll "SKYNET.Bootstrap\bin\x64\Release\SKYNET.Bootstrap64.dll" --noop $noop --out $out64 --timeout-ms 8000
+          $res64 | Write-Output
+          if ($LASTEXITCODE -ne 0 -or -not ($res64 -match "BOOTSTRAP_RESULT=EXITED_CLEAN")) { Write-Error "x64 bootstrap self-check did not report a clean exit"; exit 1 }
+          $out32 = "$env:RUNNER_TEMP/bootstrap-x86"; New-Item -ItemType Directory -Force -Path $out32 | Out-Null
+          $res32 = & $driver bootstrap --target "DeveloperTools/InjectSpike/NativeTarget/bin/Win32/Release/InjectSpike.NativeTarget32.exe" --bootstrap-dll "SKYNET.Bootstrap\bin\Win32\Release\SKYNET.Bootstrap32.dll" --noop $noop --out $out32 --timeout-ms 8000 --cross-bitness --delayed
+          $res32 | Write-Output
+          if ($LASTEXITCODE -ne 0 -or -not ($res32 -match "BOOTSTRAP_RESULT=EXITED_CLEAN")) { Write-Error "x86 bootstrap self-check did not report a clean exit"; exit 1 }
+
   hook:
     name: Build SKYNET.Hook and self-test
     runs-on: windows-latest
@@ -185,9 +262,9 @@ jobs:
           "AE_VC=$($crt.FullName)" >> $env:GITHUB_ENV
           "AE_NATIVE=$native" >> $env:GITHUB_ENV
 
-      - name: Publish (self-contained win-x64)
+      - name: Publish (framework-dependent win-x64)
         if: steps.engine.outputs.present == 'true'
-        run: dotnet publish "SKYNET Aether Client/SKYNET Aether Client.csproj" -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false "-p:AetherEngineRoot=${{ env.AETHER_ENGINE_ROOT }}" "-p:AetherNativeLibraryPath=${{ env.AE_NATIVE }}" "-p:VcRedistCrtDir=${{ env.AE_VC }}" -o aether-out
+        run: dotnet publish "SKYNET Aether Client/SKYNET Aether Client.csproj" -c Release -r win-x64 --self-contained false -p:DebugType=None -p:DebugSymbols=false "-p:AetherEngineRoot=${{ env.AETHER_ENGINE_ROOT }}" "-p:AetherNativeLibraryPath=${{ env.AE_NATIVE }}" "-p:VcRedistCrtDir=${{ env.AE_VC }}" -o aether-out
 
       - name: Verify the published folder
         if: steps.engine.outputs.present == 'true'

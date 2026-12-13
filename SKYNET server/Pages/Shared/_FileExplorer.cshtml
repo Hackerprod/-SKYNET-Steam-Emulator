@@ -1,0 +1,67 @@
+@* The server's file explorer (tree + toolbar + list), shared by the admin Dota page (pickMode="file", Admin=true:
+   "Open" posts the SetDotaPath form), the first-run wizard (pickMode="file", Admin=false: the page script reads the
+   picked path) and Workshop's two folder pickers (pickMode="folder": steamcmd path, import source folder - the page
+   wires fxFolderBtn itself since there are two different targets to fill). Behaviour lives in
+   wwwroot/js/file-explorer.js, styles in css/components/file-explorer.css.
+   ViewData: "BrowseUrl" (the listing endpoint, e.g. "/api/admin/fs/browse" or "?handler=DotaBrowse"), "PickMode"
+   ("file" or "folder"), "Ext" (pickMode="file" only: the lower-case, no-dot extension filter, e.g. "exe"), "Admin"
+   (pickMode="file" only: true posts the SetDotaPath form, false is the setup wizard's plain div). *@
+@{
+    var admin = ViewData["Admin"] is true;
+    var pickMode = ViewData["PickMode"] as string ?? "file";
+    var ext = ViewData["Ext"] as string ?? string.Empty;
+}
+<div id="fxExplorer" class="ui-modal is-hidden" data-browse-url="@ViewData["BrowseUrl"]" data-pick-mode="@pickMode" data-ext="@ext" onclick="if(event.target===this)closeFileExplorer()">
+    <div class="ui-card ui-dialog--list fx-dialog" role="dialog" aria-modal="true" aria-labelledby="fxTitle">
+        <div class="dota-row-2">
+            <h2 id="fxTitle" class="ui-title">@L["Admin.Explorer.Title"]</h2>
+            <button type="button" id="fxClose" onclick="closeFileExplorer()" class="ui-icon-btn dota-btn" aria-label="@L["Admin.Common.Close"]"><i class="fas fa-times"></i></button>
+        </div>
+        <p id="fxHint" class="dota-hint">@L["Admin.Explorer.Hint"]</p>
+        <div class="fx-toolbar">
+            <button type="button" id="fxBack" onclick="fxBack()" disabled class="ui-icon-btn fx-nav-btn" aria-label="@L["Admin.Explorer.Back"]"><i class="fas fa-chevron-left"></i></button>
+            <button type="button" id="fxForward" onclick="fxForward()" disabled class="ui-icon-btn fx-nav-btn" aria-label="@L["Admin.Explorer.Forward"]"><i class="fas fa-chevron-right"></i></button>
+            <input type="text" id="fxPathInput" class="fx-path-input" autocomplete="off" spellcheck="false" onkeydown="fxPathInputKeydown(event)" />
+        </div>
+        <p id="fxErr" class="ui-alert ui-alert--danger ui-alert--strong fx-err is-hidden"></p>
+        <div class="fx-body">
+            <ul id="fxTree" class="ui-browse-list fx-tree"></ul>
+            <ul id="fxList" class="ui-browse-list fx-list"></ul>
+        </div>
+        @if (pickMode == "folder")
+        {
+            <div class="dota-form">
+                <input type="hidden" id="fxPickedPath" value="" />
+                <p id="fxPickedText" class="dota-dota-picked-text"></p>
+                <div class="dota-row-4">
+                    <button type="button" id="fxCancel" onclick="closeFileExplorer()" class="ui-btn ui-btn--outline dota-cancel">@L["Common.Action.Cancel"]</button>
+                    <button type="button" id="fxFolderBtn" disabled class="ui-btn ui-btn--primary ui-btn--dims ui-btn--md dota-dota-picked-btn">@L["Admin.Explorer.SelectFolder"]</button>
+                </div>
+            </div>
+        }
+        else if (admin)
+        {
+            <form method="post" asp-page-handler="SetDotaPath" OnComplete="onDotaPathSet" class="dota-form">
+                <input type="hidden" id="fxPickedPath" name="DotaExePath" value="" />
+                <p id="fxPickedText" class="dota-dota-picked-text">@L["Js.Admin.Explorer.NoneSelected"]</p>
+                <p id="fxFilterLabel" class="fx-filter-label"></p>
+                <div class="dota-row-4">
+                    <button type="button" id="fxCancel" onclick="closeFileExplorer()" class="ui-btn ui-btn--outline dota-cancel">@L["Common.Action.Cancel"]</button>
+                    <button type="submit" id="fxOpenBtn" disabled class="ui-btn ui-btn--primary ui-btn--dims ui-btn--md dota-dota-picked-btn">@L["Admin.Explorer.Open"]</button>
+                </div>
+            </form>
+        }
+        else
+        {
+            <div class="dota-form">
+                <input type="hidden" id="fxPickedPath" value="" />
+                <p id="fxPickedText" class="dota-dota-picked-text">@L["Js.Admin.Explorer.NoneSelected"]</p>
+                <p id="fxFilterLabel" class="fx-filter-label"></p>
+                <div class="dota-row-4">
+                    <button type="button" id="fxCancel" onclick="closeFileExplorer()" class="ui-btn ui-btn--outline dota-cancel">@L["Common.Action.Cancel"]</button>
+                    <button type="button" id="fxOpenBtn" disabled class="ui-btn ui-btn--primary ui-btn--dims ui-btn--md dota-dota-picked-btn">@L["Admin.Explorer.Open"]</button>
+                </div>
+            </div>
+        }
+    </div>
+</div>

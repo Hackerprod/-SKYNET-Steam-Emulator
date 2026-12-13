@@ -7,3 +7,25 @@
 .opt-row .ui-input { flex: 1; min-width: 0; }
 /* Game settings: a checkbox row that cannot be pressed (Dump while Diagnose is off); no server class dims a check row. */
 .gs-dim { opacity: .5; }
+/* ModalController chrome for the game-settings and Options modals (plan-A14 section 3.1): match the server's .ui-modal backdrop, let the
+   screens' own ui-card markup fill the card (no extra padding/radius/shadow from the controller), and scroll a tall card instead of
+   overflowing the viewport (the controller's own card has no max-height). Only chrome: GameScreen.cs and OptionsScreen.cs are unchanged. */
+:root {
+  --aether-modal-overlay-bg: rgba(0, 0, 0, .7);
+  --aether-modal-overlay-blur: 4px;
+  --aether-modal-card-bg: transparent;
+  --aether-modal-card-padding: 0;
+  --aether-modal-card-radius: 0;
+  --aether-modal-card-shadow: none;
+  --aether-modal-card-max-width: 44rem;
+}
+.aether-modal-card { max-height: 90vh; overflow-y: auto; }
+.aether-modal-card:has(.games-box) {
+  background-color: #0a0a0a;
+  border-radius: 1rem;
+  padding: 1.25rem;
+}
+
+@media (max-width: 639px) {
+  .aether-modal-card:has(.games-box) { padding: 1rem; }
+}

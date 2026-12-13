@@ -31,10 +31,6 @@
   margin-bottom: 0;
 }
 
-.dota-section {
-  padding: 1.5rem;
-}
-
 .dota-stack {
   display: flex;
   flex-direction: column;

@@ -243,12 +243,13 @@ public static partial class I18nWebSelfCheck
         }
 
 
-        // Browse errors come from the folder browser service.
+        // Browse errors come from the folder browser service, now behind the shared /api/admin/fs/browse endpoint
+        // (Dota.cshtml.cs's own OnGetBrowse was retired when the admin Dota page moved to the file-explorer component).
         foreach (var (lang, expectedError) in new[] { ("en", "Path is empty."), ("es", "La ruta está vacía.") })
         {
-            var browse = Fresh(lang).Send(HttpMethod.Get, "/admin/dota?handler=Browse&path=%00", null, new Dictionary<string, string> { ["X-Requested-With"] = "XMLHttpRequest" });
+            var browse = Fresh(lang).Get("/api/admin/fs/browse?path=%00");
             var m = browse.Body.Contains("\"message\"") ? Pj(browse.Body)!["message"]!.GetValue<string>() : browse.Body;
-            check(browse.Status == HttpStatusCode.BadRequest && m is not null && (m == expectedError || m == "Invalid characters in path." || m == "Caracteres no válidos en la ruta."), $"admin Dota JSON ({lang}): a folder browser error is shown in {lang} ({m})");
+            check(browse.Status == HttpStatusCode.BadRequest && m is not null && (m == expectedError || m == "Invalid characters in path." || m == "Caracteres no válidos en la ruta."), $"admin fs/browse JSON ({lang}): a folder browser error is shown in {lang} ({m})");
         }
 
         // ---- the content index card -----------------------------------------------------------------------------------------------

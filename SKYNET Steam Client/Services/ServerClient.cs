@@ -88,11 +88,114 @@ public sealed class ServerClient
     public string? CurrentToken { get; private set; }
 
     /// <summary>
+    /// Result of a plan-A20 in-client login/register call: success carries the same shape the presence resolve already
+    /// uses (<see cref="WebUser"/> + token); failure carries a machine-readable reason code, never a localized string
+    /// (the caller maps it to a client-only Loc key - see AuthScreen).
+    /// </summary>
+    public sealed class WebAuthResult
+    {
+        public bool Ok { get; set; }
+        public WebUser? User { get; set; }
+        public string? Token { get; set; }
+        public string? Reason { get; set; }
+
+        public static WebAuthResult Success(WebUser user, string? token) => new() { Ok = true, User = user, Token = token };
+        public static WebAuthResult Failed(string reason) => new() { Ok = false, Reason = reason };
+    }
+
+    /// <summary>POST api/auth/web/login (plan-A20): the in-client login form. On success sets <see cref="CurrentToken"/> the same way <see cref="ResolveSessionAsync"/>'s presence path does.</summary>
+    public async Task<WebAuthResult> LoginWebAsync(string username, string password, bool rememberMe, bool setCurrentToken = true, string? baseUrl = null)
+    {
+        try
+        {
+            using var resp = await _http.PostAsJsonAsync(NormalizeBaseUrl(baseUrl ?? _baseUrl) + "api/auth/web/login",
+                new WebLoginRequestDto { Username = username, Password = password, RememberMe = rememberMe }, Json).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+            {
+                var err = await resp.Content.ReadFromJsonAsync<WebAuthErrorDto>(Json).ConfigureAwait(false);
+                return WebAuthResult.Failed(err?.Reason ?? "invalid_credentials");
+            }
+
+            var dto = await resp.Content.ReadFromJsonAsync<SessionResultDto>(Json).ConfigureAwait(false);
+            if (dto?.User == null) return WebAuthResult.Failed("invalid_credentials");
+
+            var user = ToWebUser(dto);
+            user.AvatarPng = await FetchAvatarAsync(user.AccountId).ConfigureAwait(false);
+            if (setCurrentToken) CurrentToken = dto.AccessToken;
+            return WebAuthResult.Success(user, dto.AccessToken);
+        }
+        catch (Exception)
+        {
+            // No server-side reason code applies to a network/transport failure; the login bucket is the
+            // conservative fallback (AuthScreen never shows this raw, only its mapped Loc key).
+            return WebAuthResult.Failed("invalid_credentials");
+        }
+    }
+
+    /// <summary>POST api/auth/web/register (plan-A20): the in-client register form. Same success shape/token handling as <see cref="LoginWebAsync"/>.</summary>
+    public async Task<WebAuthResult> RegisterWebAsync(string username, string password, string confirmPassword, bool setCurrentToken = true, string? baseUrl = null)
+    {
+        try
+        {
+            using var resp = await _http.PostAsJsonAsync(NormalizeBaseUrl(baseUrl ?? _baseUrl) + "api/auth/web/register",
+                new WebRegisterRequestDto { Username = username, Password = password, ConfirmPassword = confirmPassword }, Json).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+            {
+                var err = await resp.Content.ReadFromJsonAsync<WebAuthErrorDto>(Json).ConfigureAwait(false);
+                return WebAuthResult.Failed(err?.Reason ?? "registration_failed");
+            }
+
+            var dto = await resp.Content.ReadFromJsonAsync<SessionResultDto>(Json).ConfigureAwait(false);
+            if (dto?.User == null) return WebAuthResult.Failed("registration_failed");
+
+            var user = ToWebUser(dto);
+            user.AvatarPng = await FetchAvatarAsync(user.AccountId).ConfigureAwait(false);
+            if (setCurrentToken) CurrentToken = dto.AccessToken;
+            return WebAuthResult.Success(user, dto.AccessToken);
+        }
+        catch (Exception)
+        {
+            return WebAuthResult.Failed("registration_failed");
+        }
+    }
+
+    /// <summary>Installs an explicitly accepted web-auth token as the current client token.</summary>
+    public void AcceptToken(string? token) => CurrentToken = token;
+
+    /// <summary>POST api/auth/web/logout (plan-A20): revokes the given bearer token server-side - the gap the plan flags (GoOffline only ever touched the presence session, never a login/register-issued one). Best-effort, bounded to 2 s; never throws.</summary>
+    public async Task LogoutWebAsync(string? token)
+        => await LogoutWebAsync(token, _baseUrl).ConfigureAwait(false);
+
+    /// <summary>Revokes a web token at the base URL captured when the owning session was created.</summary>
+    public async Task LogoutWebAsync(string? token, string baseUrl)
+    {
+        if (string.IsNullOrWhiteSpace(token)) return;
+        try
+        {
+            using var cts = new System.Threading.CancellationTokenSource(2000);
+            using var req = new HttpRequestMessage(HttpMethod.Post, NormalizeBaseUrl(baseUrl) + "api/auth/web/logout");
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            using var resp = await _http.SendAsync(req, cts.Token).ConfigureAwait(false);
+        }
+        catch { }
+    }
+
+    private static WebUser ToWebUser(SessionResultDto dto) => new()
+    {
+        AccountId = dto.User!.AccountId,
+        SteamId = dto.User.SteamId,
+        DisplayName = string.IsNullOrWhiteSpace(dto.User.PersonaName) ? "Player" : dto.User.PersonaName,
+        Online = true,
+        Level = PresenceLevel.Online,
+        IsAdmin = dto.IsAdmin
+    };
+
+    /// <summary>
     /// Resolves the active web user and opens a session. With presence=true the session
     /// is a "launcher" session (heartbeating, shows the user ONLINE); with presence=false
     /// it is a "probe" (identity lookup only, never counts as presence).
     /// </summary>
-    public async Task<SessionResult> ResolveSessionAsync(AppConfig app, bool presence = true, bool discover = true)
+    public async Task<SessionResult> ResolveSessionAsync(AppConfig app, bool presence = true, bool discover = true, bool setCurrentToken = true)
     {
         if (discover)
             await EnsureServerAsync(app).ConfigureAwait(false);
@@ -106,10 +209,11 @@ public sealed class ServerClient
 
         try
         {
-            using var resp = await _http.PostAsJsonAsync(_baseUrl + "api/auth/steam/session", request, Json).ConfigureAwait(false);
+            var sessionBaseUrl = setCurrentToken || string.IsNullOrWhiteSpace(app.ServerUrl) ? _baseUrl : NormalizeBaseUrl(app.ServerUrl);
+            using var resp = await _http.PostAsJsonAsync(sessionBaseUrl + "api/auth/steam/session", request, Json).ConfigureAwait(false);
             if (resp.StatusCode == HttpStatusCode.Unauthorized)
             {
-                if (presence) CurrentToken = null;
+                if (presence && setCurrentToken) CurrentToken = null;
                 return SessionResult.NotLoggedIn();
             }
             if (!resp.IsSuccessStatusCode)
@@ -118,7 +222,7 @@ public sealed class ServerClient
             var dto = await resp.Content.ReadFromJsonAsync<SessionResultDto>(Json).ConfigureAwait(false);
             if (dto?.User == null)
             {
-                if (presence) CurrentToken = null;
+                if (presence && setCurrentToken) CurrentToken = null;
                 return SessionResult.NotLoggedIn();
             }
 
@@ -135,7 +239,7 @@ public sealed class ServerClient
                 IsAdmin = dto.IsAdmin
             };
             user.AvatarPng = await FetchAvatarAsync(user.AccountId).ConfigureAwait(false);
-            if (presence) CurrentToken = dto.AccessToken;
+            if (presence && setCurrentToken) CurrentToken = dto.AccessToken;
             return SessionResult.Ok(user, dto.AccessToken);
         }
         catch (Exception ex)
@@ -195,12 +299,16 @@ public sealed class ServerClient
 
     /// <summary>Takes the session <paramref name="token"/> offline; clears <see cref="CurrentToken"/> only if it still is that token (a newer session stays).</summary>
     public void GoOffline(string? token)
+        => GoOffline(token, _baseUrl);
+
+    /// <summary>Takes the session offline at the base URL captured when that session was created.</summary>
+    public void GoOffline(string? token, string baseUrl)
     {
         if (CurrentToken == token) CurrentToken = null;
         if (string.IsNullOrWhiteSpace(token)) return;
         try
         {
-            var url = _baseUrl + "api/presence/offline";
+            var url = NormalizeBaseUrl(baseUrl) + "api/presence/offline";
             Task.Run(async () =>
             {
                 try
@@ -215,6 +323,8 @@ public sealed class ServerClient
         }
         catch { }
     }
+
+    private static string NormalizeBaseUrl(string value) => value.EndsWith("/", StringComparison.Ordinal) ? value : value + "/";
 
     /// <summary>Community users from the server (requires a session token).</summary>
     public async Task<List<WebUser>> GetUsersAsync(string? token)
@@ -337,9 +447,47 @@ public sealed class ServerClient
 
     private static string Slash(string url) => url.EndsWith("/") ? url : url + "/";
 
-    public async Task<byte[]?> FetchAvatarAsync(uint accountId)
+    /// <summary>PATCH api/users/me/persona: sets the signed-in user's display name (the server accepts anything, including empty). True on 2xx; false with no token, an unauthorized/failed response, or a network error.</summary>
+    public async Task<bool> UpdatePersonaAsync(string? token, string personaName)
     {
-        if (_avatarCache.TryGetValue(accountId, out var cached) && DateTime.UtcNow - cached.FetchedUtc < AvatarCacheTtl)
+        if (string.IsNullOrWhiteSpace(token)) return false;
+        try
+        {
+            using var req = new HttpRequestMessage(new HttpMethod("PATCH"), _baseUrl + "api/users/me/persona");
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            req.Content = JsonContent.Create(new PersonaUpdateDto { PersonaName = personaName }, options: Json);
+            using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+            return resp.IsSuccessStatusCode;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>PUT api/users/me/avatar: sets the signed-in user's avatar from source bytes (any format the server can decode, up to its own size limit; the server normalises and stores a fixed-size PNG). True on 2xx; false with no token, a rejected/oversized/undecodable image, or a network error.</summary>
+    public async Task<bool> PutAvatarAsync(string? token, string contentBase64)
+    {
+        if (string.IsNullOrWhiteSpace(token)) return false;
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Put, _baseUrl + "api/users/me/avatar");
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            req.Content = JsonContent.Create(new AvatarUpdateDto { ContentBase64 = contentBase64 }, options: Json);
+            using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+            return resp.IsSuccessStatusCode;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>The cached avatar of an account id (<see cref="AvatarCacheTtl"/>), as every other caller uses it.</summary>
+    public Task<byte[]?> FetchAvatarAsync(uint accountId) => FetchAvatarAsync(accountId, forceRefresh: false);
+
+    /// <summary>
+    /// GET Images/AvatarCache/&lt;accountId&gt;.jpg. With <paramref name="forceRefresh"/> the short-lived cache is bypassed (used right after this
+    /// client's own <see cref="PutAvatarAsync"/> succeeded, so the header shows the server's freshly normalised bytes at once instead of
+    /// whatever was cached up to <see cref="AvatarCacheTtl"/> earlier); the fresh result still refills the cache for later callers.
+    /// </summary>
+    public async Task<byte[]?> FetchAvatarAsync(uint accountId, bool forceRefresh)
+    {
+        if (!forceRefresh && _avatarCache.TryGetValue(accountId, out var cached) && DateTime.UtcNow - cached.FetchedUtc < AvatarCacheTtl)
             return cached.Png;
 
         try
@@ -383,6 +531,35 @@ public sealed class ServerClient
     }
 
     // ---- wire DTOs ----
+    private sealed class PersonaUpdateDto
+    {
+        public string PersonaName { get; set; } = "";
+    }
+
+    private sealed class AvatarUpdateDto
+    {
+        public string ContentBase64 { get; set; } = "";
+    }
+
+    private sealed class WebLoginRequestDto
+    {
+        public string Username { get; set; } = "";
+        public string Password { get; set; } = "";
+        public bool RememberMe { get; set; }
+    }
+
+    private sealed class WebRegisterRequestDto
+    {
+        public string Username { get; set; } = "";
+        public string Password { get; set; } = "";
+        public string ConfirmPassword { get; set; } = "";
+    }
+
+    private sealed class WebAuthErrorDto
+    {
+        public string? Reason { get; set; }
+    }
+
     private sealed class SessionRequestDto
     {
         public uint AccountId { get; set; }
