@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../SKYNET Aether Client/Screens/Library/RemoveGameFlow.cs" Link="RemoveGameFlow.cs" />
+    <Compile Include="../../SKYNET Aether Client/Ui/Modals.cs" Link="Modals.cs" />
+  </ItemGroup>
+</Project>

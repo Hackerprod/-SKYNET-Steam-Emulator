@@ -331,7 +331,6 @@ internal sealed class ShellView : UiComponent
         w.WriteLiteral("</div></main>");
 
         Drawer(w, signedIn, userName);
-        _library.RenderRemoveModal(w);
         _gameModal.Render(w);
         _optionsModal.Render(w);
         _nameModal.Render(w);
