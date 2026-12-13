@@ -21,17 +21,19 @@ internal sealed partial class CapturePanel
             + E(Loc.T("Capture.Intro")) + "</p></div>");
         Row(w, "cap-emulation", "Capture.Emulation", "Capture.EmulationHint", _emulation, allowed, () => { onPress(); _ = ToggleEmulationAsync(); });
         Row(w, "cap-gc", "Capture.Gc", "Capture.GcHint", _gc, allowed, () => { onPress(); _ = ToggleGcAsync(); });
-        Row(w, "cap-net", "Capture.Net", "Capture.NetHint", _net, NetEnabled, () => { onPress(); _ = ToggleNetAsync(); });
+        Row(w, "cap-net", "Capture.Net", "Capture.NetHint", _net, NetEnabled, () => { onPress(); _ = ToggleNetAsync(); }, preventDefault: true);
         w.WriteLiteral("<p class=\"ui-note\">" + E(RelayLine()) + "</p><p class=\"ui-note\">" + E(StatusLine()) + "</p>");
         var saved = SavedLine();
         if (saved.Length > 0) w.WriteLiteral("<p class=\"ui-hint\">" + E(saved) + "</p>");
         w.WriteLiteral("</section>");
     }
 
-    private static void Row(MarkupWriter w, string id, string labelKey, string hintKey, bool on, bool enabled, Action click)
+    private static void Row(MarkupWriter w, string id, string labelKey, string hintKey, bool on, bool enabled, Action click, bool preventDefault = false)
     {
         w.WriteLiteral("<label id=\"" + id + "-label\" class=\"ui-check-row\"><input id=\"" + id + "\" type=\"checkbox\" class=\"ui-check-input\"" + (on ? " checked" : "") + (enabled ? "" : " disabled"));
-        if (enabled) w.WriteEventAttribute("onclick", click);
+        if (enabled && preventDefault)
+            w.WriteEventAttribute("onclick", (AetherUI.Events.UiEventHandler)(e => { e.PreventDefault(); click(); }));
+        else if (enabled) w.WriteEventAttribute("onclick", click);
         w.WriteLiteral("><span>" + E(Loc.T(labelKey)) + "</span></label><p class=\"ui-hint\">" + E(Loc.T(hintKey)) + "</p>");
     }
 }
